@@ -106,6 +106,7 @@ test('workspace preview links navigate relative to their source file', async ({ 
   await panel.getByText('docs', { exact: true }).click();
   await panel.getByRole('button', { name: 'guide.md', exact: true }).click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
+  await expect(panel.getByText('docs/guide.md', { exact: true })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'External' })).toHaveAttribute('href', 'https://example.com');
   await panel.getByRole('link', { name: 'Anchor' }).click();
   await expect(panel.getByText('Document anchors are not supported.', { exact: true })).toBeVisible();

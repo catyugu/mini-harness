@@ -26,6 +26,8 @@ Use `attachmentPlacement(name, mimeType)` to choose the default placement: suppo
 
 The [server routes](src/server/setup.ts) expose `GET /api/workspaces/:id/files/preview` and `/files/download` with a `path` query parameter. They resolve the registered workspace and configured File Access provider before reading. Stored attachments continue to use the Sessions attachment route and retain their original session identity across navigation.
 
+Sidebar tabs use the resource name; the preview toolbar shows the workspace-relative path for files and the resource name for attachments and memory resources.
+
 Text previews are bounded, decoded as UTF-8 and marked when truncated. Markdown can switch between the sanitized rendered view and source. Images and videos use recognized media types; unsupported binary content offers download. Workspace downloads are bounded separately. See [`shared/content.ts`](src/shared/content.ts) for supported formats and byte limits, and [`source.ts`](src/browser/source.ts) for display-line limits.
 
 Rendered document links use the preview container's navigation. Relative paths resolve against the source workspace file, and paths beginning with `/` resolve from the workspace root. External URLs keep their normal browser behavior. Attachments and memory resources have no relative file base. Local file destinations open through the existing preview or directory browser. Document anchors are not supported: fragment-only links display a notice, and links to other files ignore the fragment.

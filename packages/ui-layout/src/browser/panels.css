@@ -46,13 +46,11 @@
   }
   .right-panel > header {
     display: flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 52px;
-    padding-inline: 8px;
+    min-height: var(--control-touch);
     border-bottom: 1px solid var(--border);
   }
   .right-start-title {
+    align-self: center;
     flex-shrink: 0;
     padding-inline: 8px;
     font-size: var(--font-ui);
@@ -66,18 +64,22 @@
     flex: 1;
     min-width: 0;
     overflow: auto;
-    gap: 2px;
-    padding: 4px 2px;
   }
   .right-tab {
     display: flex;
-    align-items: center;
     flex-shrink: 0;
     max-width: min(190px, 100%);
-    border-radius: 7px;
+  }
+  .right-tab:hover {
+    background: var(--hover);
   }
   .right-tab:has([aria-selected='true']) {
     background: var(--selected);
+  }
+  .right-tab > button {
+    background: transparent;
+    border-radius: 0;
+    outline-offset: -2px;
   }
   .right-tab .ui-button {
     display: block;
@@ -85,14 +87,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    min-height: 34px;
     padding-inline: 6px;
     font-size: var(--font-meta);
   }
   .right-tab .icon-button {
     width: 22px;
     min-width: 22px;
-    min-height: 34px;
     padding: 3px;
   }
   .right-tab .icon-button svg {

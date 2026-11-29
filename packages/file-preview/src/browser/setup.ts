@@ -40,9 +40,8 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
   const root = document.createElement('section');
   const toolbar = document.createElement('header');
   toolbar.className = 'file-preview-header';
-  const label = document.createElement('strong');
-  label.textContent = name;
-  label.title = resource.kind === 'workspace' ? resource.path : name;
+  const label = document.createElement('span');
+  label.textContent = label.title = resource.kind === 'workspace' ? resource.path : name;
   const raw = button('Source', 'quiet');
   raw.hidden = true;
   const refresh = iconButton('Refresh file', 'refresh');
