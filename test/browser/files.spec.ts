@@ -84,7 +84,8 @@ test('workspace preview links navigate relative to their source file', async ({ 
           '# Guide',
           '[Sibling](./detail%20file.txt)',
           '[Parent](../other.txt)',
-          '[Alias](../docs/../other.txt)',
+          '[Alias](../docs/../other.txt#section)',
+          '[Anchor](#guide)',
           '[Root](/other.txt)',
           '[Directory](./)',
           '[External](https://example.com)',
@@ -102,6 +103,8 @@ test('workspace preview links navigate relative to their source file', async ({ 
   await panel.getByRole('button', { name: 'guide.md', exact: true }).click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
   await expect(panel.getByRole('link', { name: 'External' })).toHaveAttribute('href', 'https://example.com');
+  await panel.getByRole('link', { name: 'Anchor' }).click();
+  await expect(panel.getByText('Document anchors are not supported.', { exact: true })).toBeVisible();
   await panel.getByRole('link', { name: 'Sibling' }).click();
   await expect(panel.getByText('Sibling content', { exact: true })).toBeVisible();
   await guide.click();

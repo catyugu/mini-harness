@@ -28,7 +28,7 @@ The [server routes](src/server/setup.ts) expose `GET /api/workspaces/:id/files/p
 
 Text previews are bounded, decoded as UTF-8 and marked when truncated. Markdown can switch between the sanitized rendered view and source. Images and videos use recognized media types; unsupported binary content offers download. Workspace downloads are bounded separately. See [`shared/content.ts`](src/shared/content.ts) for supported formats and byte limits, and [`source.ts`](src/browser/source.ts) for display-line limits.
 
-Rendered document links use the preview container's navigation. Relative paths resolve against the source workspace file, and paths beginning with `/` resolve from the workspace root. External URLs keep their normal browser behavior. Attachments and memory resources have no relative file base. Local file destinations open through the existing preview or directory browser; document fragments can locate existing anchors in the current view, but cross-file anchor navigation is not supported.
+Rendered document links use the preview container's navigation. Relative paths resolve against the source workspace file, and paths beginning with `/` resolve from the workspace root. External URLs keep their normal browser behavior. Attachments and memory resources have no relative file base. Local file destinations open through the existing preview or directory browser. Document anchors are not supported: fragment-only links display a notice, and links to other files ignore the fragment.
 
 ## View lifetime and failures
 

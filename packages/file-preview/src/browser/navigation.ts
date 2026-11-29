@@ -3,14 +3,13 @@ import type { PreviewResource } from './api.ts';
 
 function linkedPath(source: string, target: string) {
   const base = target.startsWith('/') ? '' : source.slice(0, source.lastIndexOf('/') + 1);
-  const prefix = base.match(/^(?:[a-z]:)?\/+/i)?.[0] ?? '';
   const parts: string[] = [];
-  for (const part of (base.slice(prefix.length) + target).split('/')) {
+  for (const part of (base + target).split('/')) {
     if (!part || part === '.') continue;
     if (part === '..' && parts.length && parts.at(-1) !== '..') parts.pop();
     else parts.push(part);
   }
-  const path = prefix + (parts.join('/') || '.');
+  const path = parts.join('/') || '.';
   return /(?:\/|(?:^|\/)\.{1,2})$/.test(target) ? path + '/' : path;
 }
 
@@ -27,22 +26,15 @@ export function bindNavigation(
     if (href === undefined || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href)) return;
 
     event.preventDefault();
-    const hash = href.indexOf('#');
     let path: string;
-    let fragment: string;
     try {
       path = decodeURIComponent(href.split(/[?#]/, 1)[0]);
-      fragment = hash === -1 ? '' : decodeURIComponent(href.slice(hash + 1));
     } catch {
       status.textContent = 'Invalid link encoding.';
       return;
     }
     if (!path) {
-      if (fragment) {
-        const target = content.querySelector('#' + CSS.escape(fragment));
-        if (target) target.scrollIntoView({ block: 'start' });
-        else status.textContent = 'Link target is not available in this preview.';
-      }
+      if (href.includes('#')) status.textContent = 'Document anchors are not supported.';
       return;
     }
     if (resource.kind !== 'workspace') {
