@@ -31,7 +31,15 @@
     outline-offset: 2px;
   }
   input:not([type]):focus-visible,
-  input:is([type='text'], [type='search'], [type='email'], [type='password'], [type='url'], [type='tel'], [type='number']):focus-visible,
+  input:is(
+      [type='text'],
+      [type='search'],
+      [type='email'],
+      [type='password'],
+      [type='url'],
+      [type='tel'],
+      [type='number']
+    ):focus-visible,
   textarea:focus-visible,
   [contenteditable]:not([contenteditable='false']):focus-visible {
     outline: none;

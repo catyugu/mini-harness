@@ -89,10 +89,16 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
     await page.emulateMedia({ colorScheme });
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
     for (const property of ['background-color', 'color', 'border-radius', 'border-color']) {
-      const value = await code.evaluate((node, name) => getComputedStyle(node).getPropertyValue(name), property);
+      const value = await code.evaluate(
+        (node, name) => getComputedStyle(node).getPropertyValue(name),
+        property,
+      );
       await expect(args).toHaveCSS(property, value);
     }
-    await expect(args).toHaveCSS('font-family', await code.locator('pre').evaluate((node) => getComputedStyle(node).fontFamily));
+    await expect(args).toHaveCSS(
+      'font-family',
+      await code.locator('pre').evaluate((node) => getComputedStyle(node).fontFamily),
+    );
   }
   await page.locator('.tool-card summary').click();
   const reasoning = page.locator('.assistant-reasoning');
