@@ -28,6 +28,8 @@ The [server routes](src/server/setup.ts) expose `GET /api/workspaces/:id/files/p
 
 Text previews are bounded, decoded as UTF-8 and marked when truncated. Markdown can switch between the sanitized rendered view and source. Images and videos use recognized media types; unsupported binary content offers download. Workspace downloads are bounded separately. See [`shared/content.ts`](src/shared/content.ts) for supported formats and byte limits, and [`source.ts`](src/browser/source.ts) for display-line limits.
 
+Rendered document links use the preview container's navigation. Relative paths resolve against the source workspace file, and paths beginning with `/` resolve from the workspace root. External URLs keep their normal browser behavior. Attachments and memory resources have no relative file base. Local file destinations open through the existing preview or directory browser; document fragments can locate existing anchors in the current view, but cross-file anchor navigation is not supported.
+
 ## View lifetime and failures
 
 A sidebar resource is keyed within its workspace. Reopening it selects the existing tab. Workspace paths and stored attachment identities restore across reloads; preview contents are fetched when displayed. Memory resources last for the caller’s browser lifetime. Workspace previews refresh on the shared file invalidation projection, tab activation, window focus and explicit refresh; external processes do not provide a continuous filesystem-watch guarantee.
