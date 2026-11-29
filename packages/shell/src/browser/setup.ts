@@ -64,6 +64,7 @@ function registerConfiguration(ctx: Context) {
 function renderResult(tool: ToolView) {
   if (tool.streams) {
     const pre = document.createElement('pre');
+    pre.className = 'code-block';
     pre.textContent = (tool.streams.stdout ?? '') + (tool.streams.stderr ?? '');
     return pre;
   }
@@ -76,6 +77,7 @@ function renderResult(tool: ToolView) {
           .join('\n');
   if (!result) return;
   const pre = document.createElement('pre');
+  pre.className = 'code-block';
   try {
     const output = JSON.parse(result);
     pre.textContent =
