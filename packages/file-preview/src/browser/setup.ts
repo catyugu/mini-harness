@@ -162,15 +162,14 @@ function setup(ctx: Context) {
     open(resource: PreviewResource, placement: PreviewPlacement) {
       if (lifetime.aborted) return;
       if (resource.kind === 'workspace') {
-        const path = normalizeWorkspacePath(resource.path);
         if (resource.path.endsWith('/')) {
           const files = ctx.get('miniFileTree');
           if (files) {
-            files.open(path, { workspaceId: resource.workspaceId });
+            files.open(resource.path, { workspaceId: resource.workspaceId });
             return;
           }
         }
-        resource = { ...resource, path };
+        resource = { ...resource, path: normalizeWorkspacePath(resource.path) };
       }
       const workspaceId = resource.workspaceId;
       const sessionId = resource.kind === 'workspace' ? undefined : resource.sessionId;
