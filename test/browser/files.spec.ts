@@ -131,9 +131,9 @@ test('workspace preview links navigate relative to their source file', async ({ 
   await panel.getByRole('link', { name: 'Workspace' }).click();
   await expect(panel.getByRole('tab', { name: 'Files', exact: true })).toHaveCount(1);
   const aliases = ['./other.txt', 'docs/../other.txt', 'docs//../other.txt'];
-  await page.getByRole('textbox', { name: 'Message', exact: true }).fill(
-    aliases.map((path) => '@' + JSON.stringify(path)).join(' '),
-  );
+  await page
+    .getByRole('textbox', { name: 'Message', exact: true })
+    .fill(aliases.map((path) => '@' + JSON.stringify(path)).join(' '));
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   for (const path of aliases) {
     await page.locator('.message.user').getByRole('button', { name: path, exact: true }).click();
