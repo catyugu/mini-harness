@@ -84,10 +84,6 @@
 }
 .task-detail {
   margin: 3px 4px 7px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--panel);
 }
 .task-input,
 .task-output-heading {
@@ -101,6 +97,7 @@
 .task-input pre {
   flex: 1;
   min-width: 0;
+  padding: 0;
 }
 .task-detail .ui-button {
   min-height: 24px;
@@ -109,10 +106,8 @@
   flex: none;
 }
 .task-detail pre {
-  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: var(--font-meta) / 1.55 var(--font-mono);
 }
 .task-output-heading {
   font-size: var(--font-meta);
@@ -123,9 +118,7 @@
 .task-output {
   min-height: 38px;
   max-height: 288px;
-  overflow: auto;
   overscroll-behavior: contain;
-  padding: 10px;
 }
 .task-notice {
   font-size: var(--font-meta);

@@ -75,14 +75,6 @@
 .message.assistant > :last-child {
   margin-bottom: 0;
 }
-.tool-card pre {
-  max-width: 100%;
-  margin: 0;
-  padding: 12px;
-  overflow: auto;
-  color: var(--muted);
-  font: var(--font-meta) / 1.5 var(--font-mono);
-}
 .tool-card > summary > .ui-record-label {
   font-weight: 500;
 }
@@ -115,10 +107,11 @@
   font-size: var(--font-meta);
   overflow-wrap: anywhere;
 }
-.tool-content pre {
+.tool-content > pre.code-block {
   max-height: 300px;
-  border-radius: 5px;
-  background: var(--panel);
+}
+.tool-content > pre.code-block + pre.code-block {
+  margin-top: var(--space-1);
 }
 .tool-content img {
   display: block;
@@ -169,9 +162,6 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
 }
-.composer:focus-within {
-  border-color: var(--accent);
-}
 .composer .cm-placeholder {
   color: var(--muted);
 }
@@ -184,7 +174,6 @@
   width: 100%;
   padding: 4px;
   border: 0;
-  outline: 0;
   background: transparent;
   resize: none;
   overflow: auto;
@@ -674,7 +663,6 @@ button.file-card:hover {
 }
 .approval-card pre {
   max-height: 100px;
-  overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

@@ -18,13 +18,6 @@
   max-height: 75vh;
   margin-inline: auto;
 }
-.file-preview {
-  font: var(--font-code) / var(--line-body) var(--font-mono);
-  overflow: auto;
-  padding: 10px;
-  background: var(--surface);
-  border-radius: var(--radius);
-}
 .source-line::before {
   content: attr(data-line);
   display: inline-block;
@@ -33,18 +26,6 @@
   text-align: right;
   color: var(--muted);
   user-select: none;
-}
-.syntax-string {
-  color: light-dark(#14683d, #90d7a6);
-}
-.syntax-comment {
-  color: var(--muted);
-}
-.syntax-keyword {
-  color: light-dark(#67328d, #d6abfb);
-}
-.syntax-number {
-  color: light-dark(#86460b, #f1ae70);
 }
 .file-accessible-source {
   position: absolute;

@@ -2,7 +2,7 @@ const tokens =
   /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\/\/.*$|#.*$)|(\b(?:const|let|var|function|return|export|import|async|await|class|interface|def|fn|if|else|for|while|true|false|null|None|void|public|private)\b)|(\b\d+(?:\.\d+)?\b)/g;
 export function source(content: string, highlight: boolean) {
   const node = document.createElement('pre');
-  node.className = 'file-preview';
+  node.className = 'file-preview code-block';
   const lines = content.split('\n');
   for (const [index, text] of lines.slice(0, 5000).entries()) {
     const line = document.createElement('span');

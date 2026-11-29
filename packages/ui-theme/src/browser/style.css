@@ -55,8 +55,7 @@
     --accent: #30323a;
     --on-accent: #fff;
     --focus: #4a526a;
-    --code: #202023;
-    --code-text: #f3f3f5;
+    --code: var(--panel);
   }
   :root[data-theme='dark'] {
     color-scheme: dark;
@@ -75,7 +74,7 @@
     --bubble: #2a2a2e;
     --accent: #d7d9e6;
     --on-accent: #21222a;
-    --code: #111113;
+    --code: var(--surface);
     --focus: #d7d9e6;
   }
   @media (prefers-color-scheme: dark) {
@@ -97,7 +96,7 @@
       --bubble: #2a2a2e;
       --accent: #d7d9e6;
       --on-accent: #21222a;
-      --code: #111113;
+      --code: var(--surface);
       --focus: #d7d9e6;
     }
   }

@@ -27,7 +27,7 @@ export function createModelPicker(
   button.append(caption, icon('chevron'));
   const id = 'model-options-' + ++nextPicker;
   const popup = fromMarkup(`<div class="ui-popover model-picker" popover="auto">
-      <input class="model-search" type="search" role="combobox" aria-label="Search models"
+      <input class="model-search ui-input" type="search" role="combobox" aria-label="Search models"
         aria-controls="${id}" aria-autocomplete="list" aria-expanded="true" placeholder="Search models">
       <div id="${id}" class="model-results" role="listbox" aria-label="Configured models"></div>
       <p class="model-empty hint" role="status" hidden></p>

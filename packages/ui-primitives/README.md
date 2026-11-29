@@ -23,6 +23,8 @@ Use `ui-row` with optional `ui-wrap`, `ui-stack`, `ui-fill`, `ui-fixed`, `ui-tru
 
 Use a standard, `compact` or `wide` field layout. Rows can wrap when the enclosing inline-size container becomes narrow. `ui-option` styles native listbox options, and `ui-nav-action` works with a compactable `ui-nav-label` inside a navigation container.
 
+Use `code-block` on a `pre` or a container of preformatted content to share the theme-aware code surface, border, spacing and monospace typography. The owner decides headers, wrapping, scrolling limits and interactions. Text inputs, textareas and editable content retain a static surface on focus; non-text controls retain their keyboard focus indicator.
+
 Use `overflowActions(host, label, signal)` for a constrained row with a native overflow popover. Pass the ordered elements to the returned placement function. An owner with fixed sibling controls can supply a bounding element and the available width. The same elements move between the row and the menu as room changes. The primitive measures each contribution in its own max-content box, with the same viewport cap and inherited typography in both locations. Controls can size their own content inside that box.
 
 Use `bindPopover(trigger, panel, signal, options)` for native popovers. The returned function opens the panel with the trigger as its source. The binding tracks the trigger's position and the panel's size while open and reflects native visibility in `aria-expanded`.

@@ -114,7 +114,7 @@ function setup(ctx: Context) {
 
   function createOutput(task: Work, sessionId: string) {
     const lifetime = new AbortController();
-    const node = fromMarkup(`<div class="task-detail">
+    const node = fromMarkup(`<div class="task-detail code-block">
       <div class="task-input"><pre></pre></div>
       <div class="task-output-heading"><span>Output</span></div>
       <p class="task-notice" role="status"></p>

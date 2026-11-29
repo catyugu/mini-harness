@@ -102,7 +102,17 @@ test('the model picker filters providers and restores an accepted choice after r
     },
   });
   await page.goto(host.url + '/#token=' + host.token);
+  const composer = page.locator('.composer');
+  const editor = page.getByRole('textbox', { name: 'Message' });
+  await editor.blur();
+  const border = await composer.evaluate((node) => getComputedStyle(node).borderColor);
+  await editor.focus();
+  await expect(composer).toHaveCSS('border-color', border);
+  await expect(editor).toHaveCSS('outline-style', 'none');
+  await expect(composer.locator('.cm-editor')).toHaveCSS('outline-style', 'none');
   await modelButton(page).click();
+  await expect(modelSearch(page)).toBeFocused();
+  await expect(modelSearch(page)).toHaveCSS('outline-style', 'none');
   await modelSearch(page).fill('private-only');
   await expect(page.getByText('No matching models.')).toBeVisible();
   await modelSearch(page).press('Escape');

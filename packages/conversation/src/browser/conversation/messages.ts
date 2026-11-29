@@ -218,7 +218,7 @@ export function createMessageView(
     body.className = 'tool-content';
     if (data.arguments !== undefined) {
       const args = document.createElement('pre');
-      args.className = 'tool-arguments';
+      args.className = 'tool-arguments code-block';
       args.textContent = JSON.stringify(data.arguments, null, 2);
       body.append(args);
     }
@@ -227,6 +227,7 @@ export function createMessageView(
     const output = custom ? '' : textOf(data.content) || Object.values(data.streams ?? {}).join('');
     if (output) {
       const result = document.createElement('pre');
+      result.className = 'code-block';
       result.textContent = output;
       body.append(result);
     }
