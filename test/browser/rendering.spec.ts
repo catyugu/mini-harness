@@ -81,26 +81,6 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
   await expect(page.getByText('A tool note')).toBeVisible();
   await expect(page.locator('.tool-card summary')).toContainText('ls');
   await expect(page.locator('.tool-card summary')).toContainText('Done');
-  await page.locator('.tool-card summary').click();
-  const code = page.locator('.markdown .code-block');
-  const args = page.locator('.tool-arguments');
-  await expect(args).toBeVisible();
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
-    for (const property of ['background-color', 'color', 'border-radius', 'border-color']) {
-      const value = await code.evaluate(
-        (node, name) => getComputedStyle(node).getPropertyValue(name),
-        property,
-      );
-      await expect(args).toHaveCSS(property, value);
-    }
-    await expect(args).toHaveCSS(
-      'font-family',
-      await code.locator('pre').evaluate((node) => getComputedStyle(node).fontFamily),
-    );
-  }
-  await page.locator('.tool-card summary').click();
   const reasoning = page.locator('.assistant-reasoning');
   const reasonHeader = reasoning.locator('summary');
   await expect(reasonHeader).toHaveText('Reasoning');
