@@ -78,15 +78,18 @@ test('workspace preview links navigate relative to their source file', async ({ 
   const { host } = await launch({
     prepare({ cwd }) {
       mkdirSync(join(cwd, 'docs'));
-      writeFileSync(join(cwd, 'docs', 'guide.md'), [
-        '# Guide',
-        '[Sibling](./detail%20file.txt)',
-        '[Parent](../other.txt)',
-        '[Alias](../docs/../other.txt)',
-        '[Root](/other.txt)',
-        '[Directory](./)',
-        '[External](https://example.com)',
-      ].join('\n'));
+      writeFileSync(
+        join(cwd, 'docs', 'guide.md'),
+        [
+          '# Guide',
+          '[Sibling](./detail%20file.txt)',
+          '[Parent](../other.txt)',
+          '[Alias](../docs/../other.txt)',
+          '[Root](/other.txt)',
+          '[Directory](./)',
+          '[External](https://example.com)',
+        ].join('\n'),
+      );
       writeFileSync(join(cwd, 'docs', 'detail file.txt'), 'Sibling content');
       writeFileSync(join(cwd, 'other.txt'), 'Parent content');
     },
