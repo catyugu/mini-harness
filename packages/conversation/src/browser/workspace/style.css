@@ -41,13 +41,8 @@
   gap: 14px;
 }
 .workspace-rename-form > input {
-  box-sizing: border-box;
-  width: 100%;
   min-height: 42px;
   padding: 8px 11px;
-  border: 1px solid var(--border);
-  border-radius: var(--control-radius);
-  background: var(--surface);
 }
 .workspace-rename-form .form-error:empty {
   display: none;

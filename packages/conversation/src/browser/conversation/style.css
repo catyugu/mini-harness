@@ -162,6 +162,9 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
 }
+.composer:has(.cm-content:focus) {
+  border-color: var(--focus);
+}
 .composer .cm-placeholder {
   color: var(--muted);
 }
@@ -174,6 +177,7 @@
   width: 100%;
   padding: 4px;
   border: 0;
+  outline: none;
   background: transparent;
   resize: none;
   overflow: auto;

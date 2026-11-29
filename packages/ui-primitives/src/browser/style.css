@@ -30,20 +30,6 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
-  input:not([type]):focus-visible,
-  input:is(
-      [type='text'],
-      [type='search'],
-      [type='email'],
-      [type='password'],
-      [type='url'],
-      [type='tel'],
-      [type='number']
-    ):focus-visible,
-  textarea:focus-visible,
-  [contenteditable]:not([contenteditable='false']):focus-visible {
-    outline: none;
-  }
   a,
   .link-button {
     color: var(--focus);
@@ -267,6 +253,20 @@
     border: 1px solid var(--border);
     border-radius: var(--control-radius);
     background: var(--surface);
+  }
+  :is(.ui-field > *, .ui-input):is(
+      input:not([type]),
+      input[type='text'],
+      input[type='search'],
+      input[type='email'],
+      input[type='password'],
+      input[type='url'],
+      input[type='tel'],
+      input[type='number'],
+      textarea
+    ):focus {
+    border-color: var(--focus);
+    outline: none;
   }
   .ui-section {
     display: grid;
