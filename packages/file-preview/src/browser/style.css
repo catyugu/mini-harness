@@ -1,11 +1,11 @@
 .file-preview-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.4rem;
 }
-.file-preview-header strong {
-  font-size: var(--font-ui);
+.file-preview-header > span {
+  color: var(--muted);
+  font-size: var(--font-meta);
   flex: 1;
   min-width: 0;
   overflow: hidden;
