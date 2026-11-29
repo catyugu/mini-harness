@@ -8,6 +8,7 @@
     "./browser/api": "./src/browser/api.ts",
     "./browser/route": "./src/browser/route.ts",
     "./record": "./src/shared/record.ts",
+    "./path": "./src/shared/path.ts",
     "./file-request": "./src/server/file-request.ts",
     "./browser/file-views": "./src/browser/file-views.ts"
   },
@@ -17,6 +18,7 @@
       "./browser/api",
       "./browser/route",
       "./record",
+      "./path",
       "./file-request",
       "./browser/file-views"
     ],

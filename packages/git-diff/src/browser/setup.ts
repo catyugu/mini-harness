@@ -1,4 +1,5 @@
 import { fileRoute, refreshOnFileChange } from '@mini-harness/workspaces/browser/file-views';
+import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
@@ -60,7 +61,7 @@ function setup(ctx: Context) {
   const diff = tabs.register<string>('git-diff.diff', {
     persistence: {
       save: (path) => path,
-      restore: (data) => (typeof data === 'string' ? data : undefined),
+      restore: (data) => (isCanonicalWorkspacePath(data) ? data : undefined),
     },
     title: (path) => 'Diff: ' + (path.split('/').at(-1) ?? path),
     create(path, scope, signal) {
@@ -106,7 +107,8 @@ function setup(ctx: Context) {
         'Git changes',
         (signal) => browserRequest(ctx, fileRoute(scope, '/files/changes'), { signal }),
         ({ files, reason, truncated }, body) => {
-          for (const { path, status } of files) {
+          for (const { path: sourcePath, status } of files) {
+            const path = normalizeWorkspacePath(sourcePath);
             const row = button(path, 'quiet');
             row.classList.add('git-change');
             row.title = path;

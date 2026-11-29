@@ -88,6 +88,8 @@ test('workspace preview links navigate relative to their source file', async ({ 
           '[Anchor](#guide)',
           '[Root](/other.txt)',
           '[Directory](./)',
+          '[Directory alias](../docs//.)',
+          '[Workspace](/)',
           '[External](https://example.com)',
         ].join('\n'),
       );
@@ -99,6 +101,8 @@ test('workspace preview links navigate relative to their source file', async ({ 
   await page.getByRole('button', { name: 'Open workspace panel' }).click();
   const panel = page.getByRole('complementary', { name: 'Workspace panel' });
   await panel.getByRole('button', { name: /Workspace files/ }).click();
+  await panel.getByRole('button', { name: 'other.txt', exact: true }).click();
+  await panel.getByRole('tab', { name: 'Files', exact: true }).click();
   await panel.getByText('docs', { exact: true }).click();
   await panel.getByRole('button', { name: 'guide.md', exact: true }).click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
@@ -117,9 +121,28 @@ test('workspace preview links navigate relative to their source file', async ({ 
     await expect(parent).toHaveCount(1);
     await expect(parent).toHaveAttribute('aria-selected', 'true');
   }
+  for (const name of ['Directory', 'Directory alias']) {
+    await guide.click();
+    await panel.getByRole('link', { name, exact: true }).click();
+    await expect(panel.getByRole('button', { name: 'detail file.txt', exact: true })).toBeVisible();
+    await expect(panel.getByRole('tab', { name: 'docs', exact: true })).toHaveCount(1);
+  }
   await guide.click();
-  await panel.getByRole('link', { name: 'Directory' }).click();
-  await expect(panel.getByRole('button', { name: 'detail file.txt', exact: true })).toBeVisible();
+  await panel.getByRole('link', { name: 'Workspace' }).click();
+  await expect(panel.getByRole('tab', { name: 'Files', exact: true })).toHaveCount(1);
+  const aliases = ['./other.txt', 'docs/../other.txt', 'docs//../other.txt'];
+  await page
+    .getByRole('textbox', { name: 'Message', exact: true })
+    .fill(aliases.map((path) => '@' + JSON.stringify(path)).join(' '));
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  for (const path of aliases) {
+    await page.locator('.message.user').getByRole('button', { name: path, exact: true }).click();
+    await expect(panel.getByRole('tab', { name: 'other.txt', exact: true })).toHaveCount(1);
+    await expect(panel.getByText('Parent content', { exact: true })).toBeVisible();
+  }
+  await page.reload();
+  await expect(panel.getByRole('tab', { name: 'other.txt', exact: true })).toHaveCount(1);
+  await expect(panel.getByText('Parent content', { exact: true })).toBeVisible();
 });
 
 test('an open file preview and diff refresh after an agent write', async ({ page, launch }) => {
