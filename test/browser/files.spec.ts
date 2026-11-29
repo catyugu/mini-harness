@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { browserTest as test } from '../support/browser.ts';
 
@@ -72,6 +72,54 @@ test('workspace source, preview and diff remain available as the panel changes m
     await expect(panel.getByRole('tab', { name: 'notes.md', exact: true })).toHaveCount(disabled ? 0 : 1);
   }
   await expect(panel.getByRole('heading', { name: 'Notes' })).toBeVisible();
+});
+
+test('workspace preview links navigate relative to their source file', async ({ page, launch }) => {
+  const { host } = await launch({
+    prepare({ cwd }) {
+      mkdirSync(join(cwd, 'docs'));
+      writeFileSync(
+        join(cwd, 'docs', 'guide.md'),
+        [
+          '# Guide',
+          '[Sibling](./detail%20file.txt)',
+          '[Parent](../other.txt)',
+          '[Alias](../docs/../other.txt#section)',
+          '[Anchor](#guide)',
+          '[Root](/other.txt)',
+          '[Directory](./)',
+          '[External](https://example.com)',
+        ].join('\n'),
+      );
+      writeFileSync(join(cwd, 'docs', 'detail file.txt'), 'Sibling content');
+      writeFileSync(join(cwd, 'other.txt'), 'Parent content');
+    },
+  });
+  await page.goto(host.url + '/#token=' + host.token);
+  await page.getByRole('button', { name: 'Open workspace panel' }).click();
+  const panel = page.getByRole('complementary', { name: 'Workspace panel' });
+  await panel.getByRole('button', { name: /Workspace files/ }).click();
+  await panel.getByText('docs', { exact: true }).click();
+  await panel.getByRole('button', { name: 'guide.md', exact: true }).click();
+  const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
+  await expect(panel.getByRole('link', { name: 'External' })).toHaveAttribute('href', 'https://example.com');
+  await panel.getByRole('link', { name: 'Anchor' }).click();
+  await expect(panel.getByText('Document anchors are not supported.', { exact: true })).toBeVisible();
+  await panel.getByRole('link', { name: 'Sibling' }).click();
+  await expect(panel.getByText('Sibling content', { exact: true })).toBeVisible();
+  await guide.click();
+  await panel.getByRole('link', { name: 'Parent' }).click();
+  await expect(panel.getByText('Parent content', { exact: true })).toBeVisible();
+  for (const name of ['Alias', 'Root']) {
+    await guide.click();
+    await panel.getByRole('link', { name, exact: true }).click();
+    const parent = panel.getByRole('tab', { name: 'other.txt', exact: true });
+    await expect(parent).toHaveCount(1);
+    await expect(parent).toHaveAttribute('aria-selected', 'true');
+  }
+  await guide.click();
+  await panel.getByRole('link', { name: 'Directory' }).click();
+  await expect(panel.getByRole('button', { name: 'detail file.txt', exact: true })).toBeVisible();
 });
 
 test('an open file preview and diff refresh after an agent write', async ({ page, launch }) => {

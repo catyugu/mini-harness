@@ -6,6 +6,7 @@ import { codeExtensions, extension } from '../shared/content.ts';
 import type { PreviewPlacement, PreviewResource } from './api.ts';
 import { download, fetchContent, nameOf } from './content.ts';
 import { mediaDialog, mediaElement } from './media.ts';
+import { bindNavigation } from './navigation.ts';
 import { source } from './source.ts';
 
 function errorText(error: unknown) {
@@ -52,6 +53,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
   toolbar.append(label, raw, save, refresh);
   const content = document.createElement('div');
   root.append(toolbar, status, content);
+  bindNavigation(ctx, content, resource, status, signal);
   let request: AbortController;
   let showSource = false;
 
