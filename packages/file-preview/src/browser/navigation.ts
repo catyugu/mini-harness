@@ -2,15 +2,8 @@ import type { Context } from 'mini-harness/cordis';
 import type { PreviewResource } from './api.ts';
 
 function linkedPath(source: string, target: string) {
-  const base = target.startsWith('/') ? '' : source.slice(0, source.lastIndexOf('/') + 1);
-  const parts: string[] = [];
-  for (const part of (base + target).split('/')) {
-    if (!part || part === '.') continue;
-    if (part === '..' && parts.length && parts.at(-1) !== '..') parts.pop();
-    else parts.push(part);
-  }
-  const path = parts.join('/') || '.';
-  return /(?:\/|(?:^|\/)\.{1,2})$/.test(target) ? path + '/' : path;
+  const path = target.startsWith('/') ? '.' + target : source.slice(0, source.lastIndexOf('/') + 1) + target;
+  return /(?:^|\/)\.{1,2}$/.test(target) ? path + '/' : path;
 }
 
 export function bindNavigation(

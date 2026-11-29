@@ -1,4 +1,5 @@
 import { refreshOnFileChange, type WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
+import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
 import type { Context } from 'mini-harness/cordis';
@@ -140,7 +141,7 @@ function setup(ctx: Context) {
       },
       restore(resource, { workspaceId }) {
         if (!resource || typeof resource !== 'object' || Array.isArray(resource)) return;
-        if (resource.kind === 'workspace' && typeof resource.path === 'string')
+        if (resource.kind === 'workspace' && isCanonicalWorkspacePath(resource.path))
           return { kind: 'workspace', workspaceId, path: resource.path };
         const { kind, sessionId, id, name, mimeType } = resource;
         if (
@@ -160,12 +161,16 @@ function setup(ctx: Context) {
   ctx.provide('miniFilePreview', {
     open(resource: PreviewResource, placement: PreviewPlacement) {
       if (lifetime.aborted) return;
-      if (resource.kind === 'workspace' && resource.path.endsWith('/')) {
-        const files = ctx.get('miniFileTree');
-        if (files) {
-          files.open(resource.path.replace(/\/$/, '') || '.', { workspaceId: resource.workspaceId });
-          return;
+      if (resource.kind === 'workspace') {
+        const path = normalizeWorkspacePath(resource.path);
+        if (resource.path.endsWith('/')) {
+          const files = ctx.get('miniFileTree');
+          if (files) {
+            files.open(path, { workspaceId: resource.workspaceId });
+            return;
+          }
         }
+        resource = { ...resource, path };
       }
       const workspaceId = resource.workspaceId;
       const sessionId = resource.kind === 'workspace' ? undefined : resource.sessionId;

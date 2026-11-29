@@ -32,7 +32,7 @@ Rendered document links use the preview container's navigation. Relative paths r
 
 ## View lifetime and failures
 
-A sidebar resource is keyed within its workspace. Reopening it selects the existing tab. Workspace paths and stored attachment identities restore across reloads; preview contents are fetched when displayed. Memory resources last for the caller’s browser lifetime. Workspace previews refresh on the shared file invalidation projection, tab activation, window focus and explicit refresh; external processes do not provide a continuous filesystem-watch guarantee.
+A sidebar resource is keyed within its workspace. Workspace file previews use the [canonical workspace path](../workspaces/README.md#removal-and-lifetime) for both identity and resource data. Reopening an equivalent path selects the existing tab. Canonical workspace paths and stored attachment identities restore across reloads; preview contents are fetched when displayed. Memory resources last for the caller’s browser lifetime. Workspace previews refresh on the shared file invalidation projection, tab activation, window focus and explicit refresh; external processes do not provide a continuous filesystem-watch guarantee.
 
 Only one media dialog is active per preview plugin. Opening another or changing workspaces closes it. Closing a view cancels its requests and revokes media object URLs. Aborting a `memory` resource's caller signal also closes its tab or dialog; persistent attachments remain Sessions-owned and are not deleted by closing their preview.
 

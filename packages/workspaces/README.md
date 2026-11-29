@@ -35,6 +35,8 @@ A disconnected HTTP client stops waiting for removal; the catalog still owns set
 
 File-facing features share the internal [workspace file resolver](src/server/file-request.ts): it verifies a requested session belongs to the workspace, prepares the selected resource scope, resolves the current File Access provider and excludes private harness state. [File Access](../file-access/README.md) owns directory confinement; individual features own their content limits and presentation.
 
+Browser file views use [workspace-relative paths](src/shared/path.ts). The canonical form uses slash-separated components, removes redundant separators and dot segments, and represents the root as `.`. Unmatched parent components are retained for File Access to resolve; case, backslashes, and percent escapes are not rewritten. This is lexical identity, not physical file identity: symbolic links, hard links and filesystem-specific case aliases are not merged. Native absolute paths are outside the browser resource contract. Each file-view plugin normalizes its paths before opening tabs and rejects noncanonical stored paths on restoration.
+
 ## Testing
 
 [Workspace API tests](../../test/system/workspace-api.test.ts) cover identity, registration, ordering, persistence and cleanup. [Scoped-provider tests](../../test/plugins/composition.test.ts) cover provider resolution, and [session registry tests](../sessions/tests/registry.test.ts) cover dependent conversation deletion. See [configuration](../../docs/configuration.md) and [session coordination](../../docs/subsystems/sessions.md) for the surrounding flow.
