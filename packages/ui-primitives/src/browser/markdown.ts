@@ -58,32 +58,33 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
     table.replaceWith(wrapper);
     wrapper.append(table);
   }
-  if (interactive) {
-    for (const code of fragment.querySelectorAll('pre > code')) {
-      const pre = code.parentElement;
-      if (!pre) continue;
-      const box = document.createElement('div');
-      box.className = 'code-block';
-      const header = document.createElement('div');
-      header.className = 'code-header';
-      const language = [...code.classList].find((name) => name.startsWith('language-'));
-      const label = document.createElement('span');
-      label.textContent = language?.slice(9) || 'Code';
-      const copy = document.createElement('button');
-      copy.type = 'button';
-      copy.textContent = 'Copy';
-      copy.onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(code.textContent ?? '');
-          copy.textContent = 'Copied';
-        } catch {
-          copy.textContent = 'Copy unavailable';
-        }
-      };
-      header.append(label, copy);
-      pre.replaceWith(box);
-      box.append(header, pre);
+  for (const pre of fragment.querySelectorAll('pre')) {
+    const code = pre.querySelector(':scope > code');
+    if (!interactive || !code) {
+      pre.className = 'code-block';
+      continue;
     }
+    const box = document.createElement('div');
+    box.className = 'code-block';
+    const header = document.createElement('div');
+    header.className = 'code-header';
+    const language = [...code.classList].find((name) => name.startsWith('language-'));
+    const label = document.createElement('span');
+    label.textContent = language?.slice(9) || 'Code';
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.textContent = 'Copy';
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent ?? '');
+        copy.textContent = 'Copied';
+      } catch {
+        copy.textContent = 'Copy unavailable';
+      }
+    };
+    header.append(label, copy);
+    pre.replaceWith(box);
+    box.append(header, pre);
   }
   target.replaceChildren(fragment);
 }

@@ -23,6 +23,7 @@ export const mountApprovals = (ctx: Context) => {
           const title = document.createElement('strong');
           title.textContent = approval.title;
           const command = document.createElement('pre');
+          command.className = 'code-block';
           command.textContent = approval.message;
           const origin = document.createElement('small');
           const workspace =

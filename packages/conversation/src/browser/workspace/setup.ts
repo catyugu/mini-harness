@@ -137,6 +137,7 @@ function workspacePicker(ctx: Context, sessions: () => { workspaceId: string | n
   const editForm = document.createElement('form');
   editForm.className = 'workspace-rename-form';
   const name = document.createElement('input');
+  name.className = 'ui-input';
   name.name = 'name';
   name.required = true;
   name.maxLength = 140;

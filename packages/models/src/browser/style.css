@@ -230,14 +230,6 @@ fieldset:disabled .model-catalog-drag {
   display: flex;
   flex-direction: column;
 }
-.model-picker input {
-  width: 100%;
-  min-height: 36px;
-  padding: 8px 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
 .model-results {
   min-height: 0;
   overflow: auto;
@@ -299,9 +291,6 @@ fieldset:disabled .model-catalog-drag {
 @media (max-width: 560px) {
   .model-select {
     min-height: 40px;
-  }
-  .model-picker input {
-    font-size: 16px;
   }
 }
 .model-picker:popover-open {

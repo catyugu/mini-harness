@@ -254,6 +254,20 @@
     border-radius: var(--control-radius);
     background: var(--surface);
   }
+  :is(.ui-field > *, .ui-input):is(
+      input:not([type]),
+      input[type='text'],
+      input[type='search'],
+      input[type='email'],
+      input[type='password'],
+      input[type='url'],
+      input[type='tel'],
+      input[type='number'],
+      textarea
+    ):focus {
+    border-color: var(--focus);
+    outline: none;
+  }
   .ui-section {
     display: grid;
     gap: 10px;
@@ -417,13 +431,47 @@
     opacity: 1;
   }
 
+  .code-block {
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--ink);
+    background: var(--code);
+    overflow: hidden;
+  }
+  pre.code-block,
+  .code-block pre {
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    font: var(--font-code) / 1.5 var(--font-mono);
+  }
+  .code-block pre > code,
+  pre.code-block > code {
+    font: inherit;
+  }
+  .syntax-string {
+    color: light-dark(#14683d, #90d7a6);
+  }
+  .syntax-comment {
+    color: var(--muted);
+  }
+  .syntax-keyword {
+    color: light-dark(#67328d, #d6abfb);
+  }
+  .syntax-number {
+    color: light-dark(#86460b, #f1ae70);
+  }
+
   .markdown {
     min-width: 0;
     font-family: var(--font-sans);
     line-height: var(--line-body);
     overflow-wrap: anywhere;
   }
-  .markdown :where(p, ul, ol, blockquote, .code-block, pre, .markdown-table) {
+  .markdown :where(p, ul, ol, blockquote, .code-block, .markdown-table) {
     margin-block: 0 0.65em;
   }
   .markdown :where(h1, h2, h3, h4, h5, h6) {
@@ -487,28 +535,12 @@
   .markdown-table code {
     white-space: nowrap;
   }
-  .markdown :where(.code-block, pre) {
-    border-radius: var(--radius);
-    color: var(--code-text);
-    background: var(--code);
-  }
-  .markdown .code-block {
-    overflow: hidden;
-  }
-  .markdown pre {
-    margin: 0;
-    padding: 12px;
-    overflow: auto;
-    font: var(--font-code) / 1.5 var(--font-mono);
-  }
-  .markdown .code-block pre {
-    background: transparent;
-  }
   .markdown .code-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid #ffffff2b;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
     padding: 4px 12px;
     font-size: var(--font-meta);
   }
