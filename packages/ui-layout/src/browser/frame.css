@@ -46,11 +46,15 @@
   }
   .topbar {
     flex: 0 0 auto;
+    grid-column: 1 / -1;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: start;
     gap: var(--space);
     padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-4) var(--space-3);
+  }
+  #sidebarOpen {
+    grid-column: 1;
   }
   #inspectorOpen {
     grid-column: 3;
@@ -108,14 +112,9 @@
 
   /* Feature-contributed pages share the same frame and responsive content rhythm. */
   .plugin-page {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: clamp(14px, 3vw, 28px);
+    padding-block: var(--space-4) var(--space-8);
   }
   .plugin-page > header {
-    max-width: 960px;
-    margin-inline: auto;
     padding: 0 0 14px;
     border-bottom: 1px solid var(--border);
   }
@@ -125,9 +124,8 @@
     margin: 0;
   }
   .plugin-page-body {
-    max-width: 960px;
     min-width: 0;
-    margin: 18px auto 30px;
+    margin-top: 18px;
   }
   .overlay {
     position: fixed;
