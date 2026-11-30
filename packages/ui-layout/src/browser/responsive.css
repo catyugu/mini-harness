@@ -51,8 +51,27 @@
   }
   #mainSlot {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     overflow: auto;
+  }
+  @media (min-width: 1200px) {
+    .main:has(> #mainSlot:not([hidden])) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .main:has(> #mainSlot:not([hidden])) > .topbar {
+      display: contents;
+    }
+    .main:has(> #mainSlot:not([hidden])) > .topbar > button {
+      grid-row: 1;
+      align-self: start;
+      margin: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-4) 0;
+    }
+    #mainSlot {
+      grid-area: 1 / 2;
+    }
   }
   @media (max-height: 650px) {
     .navigation-drawer .sidebar-top {

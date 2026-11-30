@@ -48,9 +48,9 @@ function pluginCatalog(
   );
   entry.prepend(icon('plugin'));
   const page =
-    fromMarkup(`<section id="pluginCatalog" class="catalog-page" tabindex="-1" aria-label="Plugin catalog">
+    fromMarkup(`<section id="pluginCatalog" class="catalog-page ui-content-width" tabindex="-1" aria-label="Plugin catalog">
     <header class="catalog-header">
-      <div class="catalog-heading"><h1>Plugins</h1><p class="hint">Configure built-in capabilities and manage local plugins.</p></div>
+      <h1>Plugins</h1><p class="hint">Configure built-in capabilities and manage local plugins.</p>
     </header>
     <p class="hint catalog-status" role="status"></p>
     <div class="catalog-content"></div>
@@ -111,7 +111,7 @@ function pluginCatalog(
     detailLifetime?.abort();
     detailLifetime = new AbortController();
     const { signal } = detailLifetime;
-    const section = fromMarkup(`<section class="catalog-detail settings-scroll">
+    const section = fromMarkup(`<section class="catalog-detail">
       <header class="catalog-detail-header"><div class="plugin-symbol"></div><h1></h1><p class="hint"></p></header>
     </section>`);
     const back = button('All plugins', 'quiet');
@@ -230,7 +230,6 @@ function pluginCatalog(
           <button class="catalog-description ui-list-item" type="button">
             <span class="plugin-symbol"></span><span><strong></strong><small></small></span>
           </button>
-          <div class="catalog-controls"></div>
         </article>`);
           const open = required(row.querySelector('button'));
           open.dataset.pluginRow = plugin.id;
@@ -239,8 +238,7 @@ function pluginCatalog(
           required(row.querySelector('.plugin-symbol')).append(icon(plugin.icon ?? 'plugin'));
           required(row.querySelector('strong')).textContent = plugin.title;
           required(row.querySelector('small')).textContent = plugin.error ?? plugin.description;
-          if (plugin.external)
-            required(row.querySelector('.catalog-controls')).append(switchFor(plugin, status));
+          if (plugin.external) row.append(switchFor(plugin, status));
           list.append(row);
         }
         return list;

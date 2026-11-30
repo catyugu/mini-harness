@@ -158,12 +158,26 @@ test('plugin catalog applies configuration and removes disabled browser capabili
   launch,
 }) => {
   const { host } = await launch();
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(host.url + '/#token=' + host.token);
-  await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   const catalog = page.getByRole('region', { name: 'Plugin catalog' });
-  await expect(catalog.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible();
+  const heading = catalog.getByRole('heading', { name: 'Plugins', exact: true });
+  const navigation = page.getByRole('button', { name: 'Toggle navigation' });
+  const agent = catalog.getByRole('button', { name: 'Agent settings', exact: true });
+  await expect(heading).toBeInViewport();
+  await navigation.click();
+  await expect(heading).toBeInViewport();
+  await navigation.click();
+  await agent.click();
+  await catalog.getByRole('button', { name: 'All plugins' }).click();
+  await expect(agent).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(heading).toBeInViewport();
+  await expect(agent).toBeInViewport();
+  expect(await catalog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await expect(catalog.getByRole('button', { name: 'Workspace files settings' })).toHaveCount(0);
   await expect(catalog.getByRole('switch', { name: 'Subagents', exact: true })).toHaveCount(0);
   const openBuiltins = async () => {

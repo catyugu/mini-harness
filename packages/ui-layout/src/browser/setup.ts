@@ -159,7 +159,7 @@ function createAppFrame(
       entry.title = title;
       entry.addEventListener('click', () => selectPage(id), { signal: lifetime });
       const frame = fromMarkup(
-        '<section class="plugin-page" tabindex="-1"><header><h1></h1></header><div class="plugin-page-body"></div></section>',
+        '<section class="plugin-page ui-content-width" tabindex="-1"><header><h1></h1></header><div class="plugin-page-body"></div></section>',
       );
       required(frame.querySelector('h1')).textContent = title;
       required(frame.querySelector('.plugin-page-body')).append(content);
