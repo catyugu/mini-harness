@@ -63,6 +63,19 @@ jobs:
         run: pnpm run build
       - name: Run Playwright tests
         run: pnpm run test:playwright
+      - name: Capture catalog layout comparison (temporary)
+        run: |
+          cp test/support/catalog-layout-capture.ts test/browser/catalog-layout-capture.spec.ts
+          CATALOG_CAPTURE_DIR="$RUNNER_TEMP/catalog-layout/after" pnpm exec playwright test -c playwright.config.ts test/browser/catalog-layout-capture.spec.ts
+          git fetch --depth=1 origin 5260f46e52fd96e2acdb16948355f143a2793a8e
+          git restore --source=5260f46e52fd96e2acdb16948355f143a2793a8e -- packages/plugins/src/browser/setup.ts packages/plugins/src/browser/style.css packages/ui-layout/src/browser/frame.css packages/ui-layout/src/browser/responsive.css packages/ui-layout/src/browser/setup.ts
+          pnpm run build
+          CATALOG_CAPTURE_DIR="$RUNNER_TEMP/catalog-layout/before" pnpm exec playwright test -c playwright.config.ts test/browser/catalog-layout-capture.spec.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-page-layout-comparison
+          path: ${{ runner.temp }}/catalog-layout
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

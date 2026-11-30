@@ -158,7 +158,7 @@ test('plugin catalog applies configuration and removes disabled browser capabili
   launch,
 }) => {
   const { host } = await launch();
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 980 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
@@ -166,10 +166,19 @@ test('plugin catalog applies configuration and removes disabled browser capabili
   const heading = catalog.getByRole('heading', { name: 'Plugins', exact: true });
   const navigation = page.getByRole('button', { name: 'Toggle navigation' });
   const agent = catalog.getByRole('button', { name: 'Agent settings', exact: true });
+  const sharesNavigationRow = async () => {
+    const [title, toggle] = await Promise.all([heading.boundingBox(), navigation.boundingBox()]);
+    if (!title || !toggle) throw new Error('Catalog navigation or heading is missing');
+    return title.y < toggle.y + toggle.height && title.x >= toggle.x + toggle.width;
+  };
   await expect(heading).toBeInViewport();
+  await expect.poll(sharesNavigationRow).toBe(true);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await expect.poll(sharesNavigationRow).toBe(false);
   await navigation.click();
-  await expect(heading).toBeInViewport();
+  await expect.poll(sharesNavigationRow).toBe(true);
   await navigation.click();
+  await expect.poll(sharesNavigationRow).toBe(false);
   await agent.click();
   await catalog.getByRole('button', { name: 'All plugins' }).click();
   await expect(agent).toBeFocused();
@@ -177,6 +186,7 @@ test('plugin catalog applies configuration and removes disabled browser capabili
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(heading).toBeInViewport();
   await expect(agent).toBeInViewport();
+  await expect.poll(sharesNavigationRow).toBe(false);
   expect(await catalog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await expect(catalog.getByRole('button', { name: 'Workspace files settings' })).toHaveCount(0);
   await expect(catalog.getByRole('switch', { name: 'Subagents', exact: true })).toHaveCount(0);
