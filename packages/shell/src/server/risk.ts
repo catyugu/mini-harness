@@ -58,15 +58,26 @@ function* simpleCommands(source: string, windows: boolean): Generator<string[]> 
 }
 
 function commandName(word: string, windows: boolean) {
-  if (windows) return word.replace(/^@/, '').split(/[\\/]/).at(-1)!.toLowerCase().replace(/\.(exe|com|cmd|bat)$/, '');
+  if (windows)
+    return word
+      .replace(/^@/, '')
+      .split(/[\\/]/)
+      .at(-1)!
+      .toLowerCase()
+      .replace(/\.(exe|com|cmd|bat)$/, '');
   return word.split('/').at(-1)!;
 }
 
 // Only interpret clusters of switches with known flag-only short options.
 function shortOption(args: string[], name: string, flags: string) {
-  return args.some((arg) => arg === '-' + name ||
-    (arg.startsWith('-') && !arg.startsWith('--') && arg.slice(1).includes(name) &&
-      [...arg.slice(1)].every((flag) => flags.includes(flag))));
+  return args.some(
+    (arg) =>
+      arg === '-' + name ||
+      (arg.startsWith('-') &&
+        !arg.startsWith('--') &&
+        arg.slice(1).includes(name) &&
+        [...arg.slice(1)].every((flag) => flags.includes(flag))),
+  );
 }
 
 function options(args: string[], valueOptions: string[] = []) {
@@ -83,35 +94,63 @@ function detectGit(args: string[]) {
   while (i < args.length) {
     const arg = args[i];
     if (['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env'].includes(arg)) i += 2;
-    else if (/^--(?:git-dir|work-tree|namespace|config-env)=/.test(arg) || ['--no-pager', '--paginate', '--bare', '--no-optional-locks'].includes(arg)) i++;
+    else if (
+      /^--(?:git-dir|work-tree|namespace|config-env)=/.test(arg) ||
+      ['--no-pager', '--paginate', '--bare', '--no-optional-locks'].includes(arg)
+    )
+      i++;
     else break;
   }
   const subcommand = args[i];
   const rest = args.slice(i + 1);
-  const flags = options(rest, subcommand === 'clean'
-    ? ['-e', '--exclude']
-    : subcommand === 'push' ? ['-o', '--push-option', '--receive-pack', '--exec', '--repo'] : ['--pathspec-from-file']);
+  const flags = options(
+    rest,
+    subcommand === 'clean'
+      ? ['-e', '--exclude']
+      : subcommand === 'push'
+        ? ['-o', '--push-option', '--receive-pack', '--exec', '--repo']
+        : ['--pathspec-from-file'],
+  );
   if (flags.includes('--help') || flags.includes('-h')) return;
   if (subcommand === 'reset' && flags.includes('--hard')) return 'hard reset';
-  if (subcommand === 'clean' &&
-      !flags.includes('--dry-run') && !shortOption(flags, 'n', 'dfinqxX') &&
-      (flags.includes('--force') || shortOption(flags, 'f', 'dfinqxX'))) return 'forced clean';
-  if (subcommand === 'push' &&
-      !flags.includes('--dry-run') && !shortOption(flags, 'n', 'dfnuqv') &&
-      (flags.some((arg) => arg === '--force' || arg === '--delete' ||
-        /^--force-with-lease(?:=|$)/.test(arg) || /^\+[^+]/.test(arg) || /^:[^:]/.test(arg)) ||
-        shortOption(flags, 'f', 'dfnuqv') || shortOption(flags, 'd', 'dfnuqv'))) return 'forced or deleting push';
+  if (
+    subcommand === 'clean' &&
+    !flags.includes('--dry-run') &&
+    !shortOption(flags, 'n', 'dfinqxX') &&
+    (flags.includes('--force') || shortOption(flags, 'f', 'dfinqxX'))
+  )
+    return 'forced clean';
+  if (
+    subcommand === 'push' &&
+    !flags.includes('--dry-run') &&
+    !shortOption(flags, 'n', 'dfnuqv') &&
+    (flags.some(
+      (arg) =>
+        arg === '--force' ||
+        arg === '--delete' ||
+        /^--force-with-lease(?:=|$)/.test(arg) ||
+        /^\+[^+]/.test(arg) ||
+        /^:[^:]/.test(arg),
+    ) ||
+      shortOption(flags, 'f', 'dfnuqv') ||
+      shortOption(flags, 'd', 'dfnuqv'))
+  )
+    return 'forced or deleting push';
 }
 
 function detectPowerShell(args: string[]) {
   const index = args.findIndex((arg) => /^(?:-command|-c)$/i.test(arg));
-  if (index < 0 || args.length !== index + 2 ||
-      !args.slice(0, index).every((arg) => /^-(?:noprofile|nologo|noninteractive)$/i.test(arg))) return;
+  if (
+    index < 0 ||
+    args.length !== index + 2 ||
+    !args.slice(0, index).every((arg) => /^-(?:noprofile|nologo|noninteractive)$/i.test(arg))
+  )
+    return;
   const source = args[index + 1];
   if (/[;&|<>()`$]/.test(source)) return;
   for (const [name, ...parameters] of simpleCommands(source, false))
-    if (/^(?:remove-item|ri|rm|del|erase)$/i.test(name) &&
-        parameters.some((arg) => /^-recurse$/i.test(arg))) return 'recursive removal';
+    if (/^(?:remove-item|ri|rm|del|erase)$/i.test(name) && parameters.some((arg) => /^-recurse$/i.test(arg)))
+      return 'recursive removal';
 }
 
 function detect([word, ...args]: string[], windows: boolean) {
@@ -120,8 +159,12 @@ function detect([word, ...args]: string[], windows: boolean) {
   if (flags.includes('--help') || flags.includes('--version') || (windows && flags.includes('/?'))) return;
   switch (name) {
     case 'rm':
-      if (flags.includes('--recursive') || shortOption(flags, 'r', 'dfiIrRv') ||
-          shortOption(flags, 'R', 'dfiIrRv')) return 'recursive removal';
+      if (
+        flags.includes('--recursive') ||
+        shortOption(flags, 'r', 'dfiIrRv') ||
+        shortOption(flags, 'R', 'dfiIrRv')
+      )
+        return 'recursive removal';
       break;
     case 'rd':
     case 'rmdir':
@@ -141,18 +184,23 @@ function detect([word, ...args]: string[], windows: boolean) {
       if (windows) return 'disk operation';
       break;
     case 'shutdown':
-      if (!flags.some((arg) => windows ? /^\/(?:a|\?)$/i.test(arg) : arg === '-c' || arg === '-k')) return 'system operation';
+      if (!flags.some((arg) => (windows ? /^\/(?:a|\?)$/i.test(arg) : arg === '-c' || arg === '-k')))
+        return 'system operation';
       break;
     case 'reboot':
     case 'poweroff':
-      if (!flags.includes('-w') && !flags.includes('--wtmp-only') && !flags.includes('--dry-run')) return 'system operation';
+      if (!flags.includes('-w') && !flags.includes('--wtmp-only') && !flags.includes('--dry-run'))
+        return 'system operation';
       break;
     default:
       if (/^mkfs(?:\.[a-z0-9]+)?$/.test(name)) return 'disk operation';
   }
 }
 
-export function dangerousCommand(command: string, windows = process.platform === 'win32'): string | undefined {
+export function dangerousCommand(
+  command: string,
+  windows = process.platform === 'win32',
+): string | undefined {
   for (const words of simpleCommands(command, windows)) {
     const risk = detect(words, windows);
     if (risk) return risk;

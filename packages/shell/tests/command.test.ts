@@ -77,7 +77,7 @@ test('danger detection recognizes literal commands and options rather than text'
     [false, 'rm -- -rf', false],
     [false, 'echo "hello; rm -rf build"', false],
     [false, 'echo ok # rm -rf build', false],
-    [false, "cat <<EOF\nrm -rf build\nEOF", false],
+    [false, 'cat <<EOF\nrm -rf build\nEOF', false],
     [false, 'rm -rf build', true],
     [false, 'cd src && git reset --hard', true],
     [false, 'git -C repo clean -fd', true],
