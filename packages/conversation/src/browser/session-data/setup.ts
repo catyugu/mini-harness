@@ -1,7 +1,7 @@
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import type { Conversation } from '../../shared/api.ts';
-import type { ConversationBrowserPort } from '../navigation-api.ts';
+import type { ConversationBrowserPort, ConversationStatusSource } from '../navigation-api.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { Selection } from '../selection.ts';
 
@@ -30,7 +30,28 @@ const setup = async (ctx: Context) => {
     },
     { signal },
   );
+  const statuses = new Set<ConversationStatusSource>();
+  const statusChanges = new EventTarget();
+  const statusChanged = () => statusChanges.dispatchEvent(new Event('change'));
   const browser: ConversationBrowserPort = {
+    status: (id) => [...statuses].flatMap((source) => {
+      const status = source.read(id);
+      return status ? [status] : [];
+    }),
+    registerStatus(source) {
+      const lifetime = new AbortController();
+      statuses.add(source);
+      source.subscribe(statusChanged, AbortSignal.any([signal, lifetime.signal]));
+      statusChanged();
+      return () => {
+        lifetime.abort();
+        statuses.delete(source);
+        statusChanged();
+      };
+    },
+    onStatusChange(listener, signal) {
+      statusChanges.addEventListener('change', listener, { signal });
+    },
     workspace: () => selection.scope() || undefined,
     workspaceRecord: (id) => workspaces.get().find((record) => record.id === id),
     session: (id = selection.activeConversation) => sessions.get().find((item) => item.id === id),

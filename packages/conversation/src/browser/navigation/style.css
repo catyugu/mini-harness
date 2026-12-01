@@ -61,11 +61,11 @@
   padding: 2px 5px;
   color: var(--muted);
 }
-.run-state:is([data-state='running'], [data-state='queued']) {
+.run-state[data-tone='info'] {
   color: var(--focus);
   font-weight: 600;
 }
-.run-state[data-state='failed'] {
+.run-state[data-tone='danger'] {
   color: var(--danger);
 }
 .session-row {
@@ -289,8 +289,8 @@
 .workspace-empty {
   padding-inline: 6px;
 }
-.run-state[data-state='approval'] {
-  color: var(--focus);
+.run-state[data-tone='warning'] {
+  color: var(--warning);
   font-weight: 600;
 }
 :where(.session-row, .workspace-row) {

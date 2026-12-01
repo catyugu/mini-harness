@@ -30,7 +30,7 @@ Approvals owns the decision endpoint and listens for explicit Sessions permissio
 
 ## Composition and UI
 
-The base Profile's `core:approvals` entry requires Sessions and change notifications. HTTP routes are installed when Transport routing is present. The same entry owns its browser projection and renders panels in [Conversation](../conversation/README.md)'s `conversation.user-requests` list outlet when available.
+The base Profile's `core:approvals` entry requires Sessions and change notifications. HTTP routes are installed when Transport routing is present. The same entry owns its browser projection and renders panels in [Conversation](../conversation/README.md)'s `conversation.user-requests` list outlet when available. Its projection also supplies the conversation status contribution, independent of the session list.
 
 There is no approval configuration schema or durable request queue. Restart does not recreate pending confirmations. Approval is an optional operation decision; tool policy and process execution remain separate contracts.
 

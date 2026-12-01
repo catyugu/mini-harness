@@ -1,11 +1,12 @@
 import { registerConfiguration } from './configuration.ts';
 import type { Context } from 'mini-harness/cordis';
+import type { ConversationStatus } from '@mini-harness/conversation/browser/navigation-api';
 import { isRunning, type RunInfo } from '@mini-harness/runs/run-state';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { bindPopover, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 
-function runStatus(run?: RunInfo, waitingApproval = false) {
-  if (waitingApproval && isRunning(run)) return 'Awaiting approval';
+function runStatus(run: RunInfo | undefined, statuses: ConversationStatus[]) {
+  if (statuses.length) return statuses.map(({ title }) => title).join(' · ');
   return run ? run.state[0].toUpperCase() + run.state.slice(1) : 'Idle';
 }
 
@@ -76,7 +77,8 @@ const setup = (ctx: Context) => {
     clocks = [];
     const focused = (document.activeElement as HTMLElement | null)?.dataset.childSession;
     panel.replaceChildren(
-      ...children.map(({ id, title, run, waitingApproval }) => {
+      ...children.map(({ id, title, run }) => {
+        const statuses = services.status(id);
         const row = fromMarkup<HTMLButtonElement>(`<button type="button" class="subagent-row">
           <span class="subagent-dot ui-status-dot" aria-hidden="true"></span><span class="subagent-title ui-truncate"></span>
           <span class="subagent-status ui-meta"></span><time></time>
@@ -85,19 +87,19 @@ const setup = (ctx: Context) => {
         row.dataset.state = run?.state ?? 'idle';
         const dot = required(row.querySelector<HTMLElement>('.subagent-dot'));
         dot.dataset.tone =
-          run?.state === 'running' || run?.state === 'queued'
+          statuses[0]?.tone ?? (run?.state === 'running' || run?.state === 'queued'
             ? 'info'
             : run?.state === 'completed'
               ? 'success'
               : run?.state === 'failed' || run?.state === 'interrupted'
                 ? 'danger'
-                : waitingApproval || run?.state === 'cancelled'
+                : run?.state === 'cancelled'
                   ? 'warning'
-                  : 'neutral';
+                  : 'neutral');
         row.setAttribute('aria-label', 'Open conversation: ' + title);
         row.title = title;
         required(row.querySelector('.subagent-title')).textContent = title;
-        required(row.querySelector('.subagent-status')).textContent = runStatus(run, waitingApproval);
+        required(row.querySelector('.subagent-status')).textContent = runStatus(run, statuses);
         if (run) {
           const time = required(row.querySelector('time'));
           time.textContent = duration(run);
@@ -117,6 +119,7 @@ const setup = (ctx: Context) => {
   ctx.effect(() => ctx.miniSlots.register('header.context', trail));
   ctx.effect(() => ctx.miniSlots.register('header.actions', container));
   services.onConversationChange(render, signal);
+  services.onStatusChange(render, signal);
   render();
   const timer = setInterval(() => {
     if (panel.matches(':popover-open')) tick();
@@ -131,10 +134,11 @@ const setup = (ctx: Context) => {
       const update = () => {
         const child = services.session(sessionId);
         text.textContent = child
-          ? child.title + ' · ' + runStatus(child.run, child.waitingApproval)
+          ? child.title + ' · ' + runStatus(child.run, services.status(sessionId))
           : 'Accepted';
       };
       services.onConversationChange(update, lifetime);
+      services.onStatusChange(update, lifetime);
       update();
       return text;
     }),

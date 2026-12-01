@@ -234,6 +234,7 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
     }
     function sessionBranch(items: Conversation[], matches: boolean) {
       return sessionTree(items, {
+        status: (id) => ctx.harnessBrowser.status(id),
         active: state.activeConversation,
         expanded,
         selection,
@@ -407,6 +408,7 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
   }
   state.subscribe(update, signal);
   sessionStore.subscribe(update, signal);
+  ctx.harnessBrowser.onStatusChange(render, signal);
   state.addEventListener(
     'selection',
     (event: Event) => {

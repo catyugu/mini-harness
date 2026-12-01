@@ -34,6 +34,8 @@ The composer dispatches complete registered action commands on submission after 
 
 The browser `conversation/initialize` event allows plugins to initialize a newly created session from workspace draft state. The controller awaits listeners before admitting the first Run.
 
+The navigation service accepts status sources with a reader keyed by conversation ID and a subscription. Each producer owns its state and publishes changes; navigation and child-conversation lists render the supplied labels and tones without projecting them into Sessions.
+
 ## Renderer replacement and ownership
 
 The native composer occupies key `composer` in `conversation.composer-view`; history occupies key `history` in `conversation.history`. A higher-priority contribution with the same key replaces that renderer through [UI Slots](../ui-slots/README.md). It leaves the existing controller and composer model in their owning Entries, so a renderer can unmount and return without duplicating selection, draft or execution state. Unloading those owning Entries also releases their state.
