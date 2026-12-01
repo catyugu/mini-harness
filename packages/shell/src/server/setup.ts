@@ -55,7 +55,7 @@ export function setup(ctx: Context) {
         { additionalProperties: false },
       ),
       background: true,
-      execute: async (args, { signal, write, update, executionId }): Promise<ToolResult> => {
+      execute: async (args, { signal, write, update, executionScope }): Promise<ToolResult> => {
         const cwd = workspace.workspacePath(sessionId);
         if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
         const checkPermission = () => {
@@ -81,7 +81,7 @@ export function setup(ctx: Context) {
                   followFullAccess: true,
                 },
                 signal,
-                executionId,
+                executionScope,
               );
               checkPermission();
               workspace.assertAvailable(sessionId);

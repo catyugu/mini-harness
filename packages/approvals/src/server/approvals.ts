@@ -10,7 +10,7 @@ export class Approvals {
     string,
     { info: Approval; followFullAccess: boolean; settle: (decision: Decision) => void }
   >();
-  private readonly denials = new Map<string, Set<string>>();
+  private denials = new WeakMap<object, Set<string>>();
   readonly events = new EventTarget();
   private changed(id: string) {
     this.events.dispatchEvent(new CustomEvent('change', { detail: { id } }));
@@ -23,7 +23,7 @@ export class Approvals {
   }
   request(
     sessionId: string,
-    runId: string | undefined,
+    executionScope: object | undefined,
     plugin: string,
     prompt: ApprovalPrompt,
     signal: AbortSignal,
@@ -48,13 +48,12 @@ export class Approvals {
     )
       throw new Error('Invalid approval prompt');
     const key = context === undefined ? undefined : JSON.stringify([sessionId, plugin, context, message]);
-    if (runId && key && this.denials.get(runId)?.has(key))
+    if (executionScope && key && this.denials.get(executionScope)?.has(key))
       return Promise.reject(new ApprovalDenied('Operation denied by user'));
     return new Promise<ApprovalGrant>((resolve, reject) => {
       const info = {
         id: randomUUID(),
         sessionId,
-        runId,
         plugin,
         title,
         message,
@@ -68,10 +67,10 @@ export class Approvals {
         this.changed(sessionId);
         if (decision === 'once' || decision === 'session' || decision === 'fullAccess') resolve(decision);
         else if (decision === 'deny' || decision === 'expired') {
-          if (runId && key) {
-            const previous = this.denials.get(runId) ?? new Set();
+          if (executionScope && key) {
+            const previous = this.denials.get(executionScope) ?? new Set();
             previous.add(key);
-            this.denials.set(runId, previous);
+            this.denials.set(executionScope, previous);
           }
           reject(
             new ApprovalDenied(decision === 'expired' ? 'User approval expired' : 'Operation denied by user'),
@@ -98,14 +97,11 @@ export class Approvals {
     for (const { info, settle, followFullAccess } of [...this.pending.values()])
       if (info.sessionId === sessionId && followFullAccess) settle('fullAccess');
   }
-  finishRun(runId: string) {
-    this.denials.delete(runId);
-  }
   cancelSession(id: string) {
     for (const { info, settle } of this.pending.values()) if (info.sessionId === id) settle('cancelled');
   }
   close() {
     for (const request of this.pending.values()) request.settle('cancelled');
-    this.denials.clear();
+    this.denials = new WeakMap();
   }
 }

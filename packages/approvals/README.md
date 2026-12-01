@@ -18,19 +18,19 @@ await ctx.harnessApprovalRequests.request(
 
 The caller declares the offered `choices`. `once` and `deny` are required; `session` is optional. Resolution returns `once`, `session`, or `fullAccess` (an explicit Full access selection released an opted-in request). Denial and expiration reject with `ApprovalDenied`; cancellation rejects with an abort error. Session authorization belongs to the requesting plugin: Approvals does not remember successful grants or match operations. The decision endpoint accepts `{ id, choice }` and rejects choices not offered by that request.
 
-The optional prompt `context` and explicit execution ID identify an operation for repeated-denial handling within one Run. `followFullAccess` defaults to false: callers explicitly choose whether a later Full access selection may release their pending request. Calling the API does not itself skip confirmation merely because a conversation already has Full access.
+The optional prompt `context` and an execution scope object identify an operation for repeated-denial handling. Tools pass `ToolContext.executionScope`, shared by a Run's foreground and independently started tools. `followFullAccess` defaults to false: callers explicitly choose whether a later Full access selection may release their pending request. Calling the API does not itself skip confirmation merely because a conversation already has Full access.
 
 ## Ownership and lifetime
 
-The service derives plugin identity from the caller's Entry/Fiber and validates the session. A pending request follows the supplied signal and caller Fiber. Session deletion and approvals disposal release outstanding requests. Run settlement clears repeated-denial memory for its explicit execution ID.
+The service derives plugin identity from the caller's Entry/Fiber and validates the session. A pending request follows the supplied signal and caller Fiber. Session deletion and approvals disposal release outstanding requests.
 
-Pending requests expire after five minutes by default. A caller can supply `timeoutMs` in its prompt. An identical denied operation with the same session, plugin, context and message is rejected within that run without opening another prompt. That denial memory ends with the run.
+Pending requests expire after five minutes by default. A caller can supply `timeoutMs` in its prompt. An identical denied or expired operation with the same session, plugin, context and message is rejected within the same execution scope without opening another prompt. Its weakly keyed denial record lives as long as the scope, including independent work that outlives its originating Run.
 
 `harnessApprovals` is the decision/projection service: it exposes pending records, decides a request by ID and releases opted-in requests for a session's Full access selection. Operation plugins should use `harnessApprovalRequests`; the shared approval UI uses the decision surface.
 
 ## Composition and UI
 
-The base Profile's `core:approvals` entry requires Sessions, Runs and change notifications. HTTP routes are installed when Transport routing is present. The Web Profile's `core:approval-data` entry owns the browser `miniApprovals` projection, and [Conversation](../conversation/README.md) renders the shared approval panel.
+The base Profile's `core:approvals` entry requires Sessions and change notifications. HTTP routes are installed when Transport routing is present. The Web Profile's `core:approval-data` entry owns the browser `miniApprovals` projection, and [Conversation](../conversation/README.md) renders the shared approval panel.
 
 There is no approval configuration schema or durable request queue. Restart does not recreate pending confirmations. Approval is an optional operation decision; tool policy and process execution remain separate contracts.
 

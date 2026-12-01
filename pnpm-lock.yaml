@@ -132,9 +132,6 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
-      '@mini-harness/runs':
-        specifier: workspace:*
-        version: link:../runs
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime

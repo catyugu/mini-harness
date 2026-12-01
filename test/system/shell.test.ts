@@ -178,7 +178,8 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const run = (value = command) =>
     runTool(tool, 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
 
-  const denied = run();
+  const executionScope = {};
+  const denied = runTool(tool, 'risk', { command }, { executionScope, signal: AbortSignal.timeout(5000) });
   const [first] = await pending();
   assert.equal(first.message, command);
   assert.deepEqual(first.choices, ['deny', 'session', 'once']);
@@ -186,6 +187,24 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.ok(existsSync(target));
   await request('/approvals', 'POST', { id: first.id, choice: 'deny' });
   assert.equal((await denied).state, 'denied');
+  assert.ok(existsSync(target));
+
+  const background = expectPresent(
+    ctx.harnessTools
+      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
+      .find(({ name }) => name === 'start_background'),
+    'background tool',
+  );
+  ctx.harnessRuns.stop(session.id);
+  const receipt = await runTool(background, 'retry-in-background', { tool: 'shell', arguments: { command } }, { executionScope });
+  const base = '/sessions/' + session.id + '/background';
+  const workId = String(receipt.details?.workId);
+  const [retried] = await waitUntil(
+    async () => (await request(base)).body,
+    (items) => items[0]?.id === workId && items[0]?.state === 'completed',
+  );
+  assert.equal(retried.result.toolState, 'denied');
+  assert.deepEqual((await request('/approvals')).body, []);
   assert.ok(existsSync(target));
 
   const allowed = run();

@@ -1,7 +1,6 @@
 import type { ApprovalRequests } from './server/api.ts';
 import { Service, type Plugin } from 'mini-harness/cordis';
 import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
-import { isRunning } from '@mini-harness/runs/run-state';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { Approvals } from './server/approvals.ts';
@@ -12,7 +11,7 @@ export const metadata: PluginInfo = {
 };
 
 const plugin: Plugin.Object = {
-  inject: ['harnessChanges', 'harnessRuns', 'harnessSessions'],
+  inject: ['harnessChanges', 'harnessSessions'],
   provide: ['harnessApprovals', 'harnessApprovalRequests'],
   apply(ctx) {
     const approvals = new Approvals();
@@ -27,12 +26,12 @@ const plugin: Plugin.Object = {
     });
     ctx.provide('harnessApprovals', approvals);
     const requests: ApprovalRequests = Service.track({
-      request(id, prompt, signal, executionId) {
+      request(id, prompt, signal, executionScope) {
         const caller = Service.caller(this);
         const instanceId = entryFiber(caller)?.entry?.options.id ?? 'fiber:' + caller.fiber.uid;
         ctx.harnessSessions.assertAvailable(id);
         return caller.fiber.run(
-          (lifetime) => approvals.request(id, executionId, instanceId, prompt, lifetime),
+          (lifetime) => approvals.request(id, executionScope, instanceId, prompt, lifetime),
           signal,
         );
       },
@@ -45,19 +44,7 @@ const plugin: Plugin.Object = {
         },
       }),
     );
-    ctx.effect(() => {
-      const runs = ctx.harnessRuns;
-      const changed = (event: Event) => {
-        if (!(event instanceof CustomEvent)) return;
-        const run = runs.info(event.detail.id);
-        if (run && !isRunning(run)) approvals.finishRun(run.id);
-      };
-      runs.events.addEventListener('change', changed);
-      return () => {
-        runs.events.removeEventListener('change', changed);
-        approvals.close();
-      };
-    });
+    ctx.effect(() => () => approvals.close());
     ctx.inject(['harnessRoutes'], (web) => {
       web.effect(() => web.harnessRoutes.register('GET', '/api/approvals', () => approvals.list()));
       web.effect(() =>

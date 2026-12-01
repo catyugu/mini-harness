@@ -12,7 +12,7 @@ export interface ApprovalPrompt {
   timeoutMs?: number;
   /** Allow the user to release this request by explicitly selecting Full access. */
   followFullAccess?: boolean;
-  /** Scope repeated denials within this run to this operation. */
+  /** Identify an operation for repeated denials in the supplied execution scope. */
   context?: string;
 }
 
@@ -21,7 +21,7 @@ export interface ApprovalRequests {
     id: string,
     prompt: ApprovalPrompt,
     signal?: AbortSignal,
-    executionId?: string,
+    executionScope?: object,
   ): Promise<ApprovalGrant>;
 }
 
