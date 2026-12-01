@@ -122,7 +122,8 @@ export function apply(ctx: Context) {
       const model = sessions.history(parentId).model;
       if (!model || !models.resolve(model))
         throw new HttpError('invalid_input', 'Send a message to the parent conversation first');
-      if (requireApproval === true) await confirm(parentId, { title: 'Start a follow-up', message }, signal);
+      if (requireApproval === true)
+        await confirm(parentId, { title: 'Start a follow-up', message, choices: ['deny', 'once'] }, signal);
       const child = sessions.create({ parentId, title: 'Task follow-up' });
       const { taskId } = runs.send(child.id, {
         message,

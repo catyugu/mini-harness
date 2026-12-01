@@ -62,10 +62,13 @@ const plugin: Plugin.Object = {
       web.effect(() => web.harnessRoutes.register('GET', '/api/approvals', () => approvals.list()));
       web.effect(() =>
         web.harnessRoutes.register('POST', '/api/approvals', async ({ body }) => {
-          const input = (await body()) as { id?: string; allow?: boolean } | null;
-          if (typeof input?.id !== 'string' || typeof input.allow !== 'boolean')
-            throw new DomainError('invalid_input', 'Choose allow or deny');
-          approvals.decide(input.id, input.allow);
+          const input = (await body()) as { id?: unknown; choice?: unknown } | null;
+          if (
+            typeof input?.id !== 'string' ||
+            (input.choice !== 'once' && input.choice !== 'session' && input.choice !== 'deny')
+          )
+            throw new DomainError('invalid_input', 'Choose an approval decision');
+          approvals.decide(input.id, input.choice);
           return { ok: true };
         }),
       );

@@ -10,13 +10,13 @@ Import [`mini-harness/approvals`](src/server/api.ts), inject `harnessApprovalReq
 // Inside an injected plugin, with an existing session and operation signal:
 await ctx.harnessApprovalRequests.request(
   sessionId,
-  { title: 'Save note', message: 'Write this note to the workspace?' },
+  { title: 'Save note', message: 'Write this note to the workspace?', choices: ['deny', 'once'] },
   signal,
 );
 // Perform the operation after the promise resolves.
 ```
 
-Resolution means approval. The boolean is `false` for an explicit Allow and `true` when an explicit Full access selection released a request with `followFullAccess: true`; it is not an allow/deny flag. Denial rejects with `ApprovalDenied`. Cancellation rejects; expiration rejects with `ApprovalDenied`.
+The caller declares the offered `choices`. `once` and `deny` are required; `session` is optional. Resolution returns `once`, `session`, or `fullAccess` (an explicit Full access selection released an opted-in request). Denial and expiration reject with `ApprovalDenied`; cancellation rejects with an abort error. Session authorization belongs to the requesting plugin: Approvals does not remember successful grants or match operations. The decision endpoint accepts `{ id, choice }` and rejects choices not offered by that request.
 
 The optional prompt `context` and explicit execution ID identify an operation for repeated-denial handling within one Run. `followFullAccess` defaults to false: callers explicitly choose whether a later Full access selection may release their pending request. Calling the API does not itself skip confirmation merely because a conversation already has Full access.
 

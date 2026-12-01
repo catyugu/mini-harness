@@ -1,3 +1,6 @@
+export type ApprovalChoice = 'deny' | 'once' | 'session';
+export type ApprovalGrant = Exclude<ApprovalChoice, 'deny'> | 'fullAccess';
+
 export interface Approval {
   id: string;
   sessionId: string;
@@ -6,4 +9,5 @@ export interface Approval {
   title: string;
   message: string;
   createdAt: string;
+  choices: readonly ApprovalChoice[];
 }

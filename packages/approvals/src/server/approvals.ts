@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { ApprovalPrompt } from './api.ts';
-import type { Approval } from '../shared/request.ts';
+import type { Approval, ApprovalChoice, ApprovalGrant } from '../shared/request.ts';
+import { DomainError } from '@mini-harness/platform/errors';
 import { ApprovalDenied } from './api.ts';
-type Decision = 'allow' | 'automatic' | 'deny' | 'expired' | 'cancelled';
+type Decision = ApprovalGrant | 'deny' | 'expired' | 'cancelled';
 
 export class Approvals {
   private pending = new Map<
@@ -18,7 +19,7 @@ export class Approvals {
     return [...this.pending.values()].some(({ info }) => info.sessionId === sessionId);
   }
   list() {
-    return [...this.pending.values()].map(({ info }) => ({ ...info }));
+    return [...this.pending.values()].map(({ info }) => ({ ...info, choices: [...info.choices] }));
   }
   request(
     sessionId: string,
@@ -26,9 +27,9 @@ export class Approvals {
     plugin: string,
     prompt: ApprovalPrompt,
     signal: AbortSignal,
-  ): Promise<boolean> {
+  ): Promise<ApprovalGrant> {
     signal.throwIfAborted();
-    const { title, message, context, followFullAccess = false, timeoutMs = 300000 } = prompt;
+    const { title, message, choices, context, followFullAccess = false, timeoutMs = 300000 } = prompt;
     if (
       typeof title !== 'string' ||
       !title.trim() ||
@@ -36,6 +37,11 @@ export class Approvals {
       typeof message !== 'string' ||
       !message.trim() ||
       message.length > 16000 ||
+      !Array.isArray(choices) ||
+      !choices.includes('deny') ||
+      !choices.includes('once') ||
+      choices.some((choice) => !['deny', 'once', 'session'].includes(choice)) ||
+      new Set(choices).size !== choices.length ||
       !Number.isInteger(timeoutMs) ||
       timeoutMs < 1 ||
       timeoutMs > 86400000
@@ -44,7 +50,7 @@ export class Approvals {
     const key = context === undefined ? undefined : JSON.stringify([sessionId, plugin, context, message]);
     if (runId && key && this.denials.get(runId)?.has(key))
       return Promise.reject(new ApprovalDenied('Operation denied by user'));
-    return new Promise<boolean>((resolve, reject) => {
+    return new Promise<ApprovalGrant>((resolve, reject) => {
       const info = {
         id: randomUUID(),
         sessionId,
@@ -53,13 +59,14 @@ export class Approvals {
         title,
         message,
         createdAt: new Date().toISOString(),
+        choices: [...choices],
       };
       const finish = (decision: Decision) => {
         this.pending.delete(info.id);
         clearTimeout(timer);
         signal?.removeEventListener('abort', abort);
         this.changed(sessionId);
-        if (decision === 'allow' || decision === 'automatic') resolve(decision === 'automatic');
+        if (decision === 'once' || decision === 'session' || decision === 'fullAccess') resolve(decision);
         else if (decision === 'deny' || decision === 'expired') {
           if (runId && key) {
             const previous = this.denials.get(runId) ?? new Set();
@@ -79,15 +86,17 @@ export class Approvals {
       this.changed(sessionId);
     });
   }
-  decide(id: string, allowed: boolean) {
+  decide(id: string, choice: ApprovalChoice) {
     const request = this.pending.get(id);
-    if (!request) throw new Error('Approval is no longer pending');
-    request.settle(allowed ? 'allow' : 'deny');
+    if (!request) throw new DomainError('conflict', 'Approval is no longer pending');
+    if (!request.info.choices.includes(choice))
+      throw new DomainError('invalid_input', 'Decision is not available for this approval');
+    request.settle(choice);
   }
   /** An explicit Full access selection releases this conversation's pending approvals. */
   approveSession(sessionId: string) {
     for (const { info, settle, followFullAccess } of [...this.pending.values()])
-      if (info.sessionId === sessionId && followFullAccess) settle('automatic');
+      if (info.sessionId === sessionId && followFullAccess) settle('fullAccess');
   }
   finishRun(runId: string) {
     this.denials.delete(runId);

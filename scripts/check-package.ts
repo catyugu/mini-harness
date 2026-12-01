@@ -437,7 +437,7 @@ async function checkPackage() {
       }
     }
     assert.ok(bootstrap.ui.some(({ id }: { id: string }) => id === 'core:conversation'));
-    assert.ok(!bootstrap.ui.some(({ id }: { id: string }) => id === 'shell'));
+    assert.ok(bootstrap.ui.some(({ id }: { id: string }) => id === 'shell'));
     assert.deepEqual(await (await get('/api/greeting/hello/SDK')).json(), {
       greeting: 'Hello, SDK',
     });
@@ -498,7 +498,8 @@ async function checkPackage() {
     const [approval] = approvals;
     assert.equal(approval.sessionId, item.id);
     assert.equal(approval.plugin, 'task-notes');
-    assert.equal((await write('/api/approvals', 'POST', { id: approval.id, allow: true })).status, 200);
+    assert.equal((await write('/api/approvals', 'POST', { id: approval.id, choice: 'session' })).status, 400);
+    assert.equal((await write('/api/approvals', 'POST', { id: approval.id, choice: 'once' })).status, 200);
     const response = await followUp;
     assert.equal(response.status, 200);
     const child = await response.json();

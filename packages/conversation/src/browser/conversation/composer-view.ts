@@ -20,6 +20,7 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
               <button id="permissionSelect" class="permission-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="permissionResults"></button>
               <div id="permissionPicker" class="ui-popover permission-picker" popover="auto">
                 <div id="permissionResults" role="listbox" aria-label="Conversation permissions"></div>
+                <div id="permissionActions" class="ui-stack"></div>
               </div>
               <div id="composerTools" class="ui-fill"></div>
             </div>
@@ -63,6 +64,11 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
   const permissionButton = element<'button'>('permissionSelect');
   const permissionPopup = element('permissionPicker');
   const permissionResults = element('permissionResults');
+  const removePermissionActions = ctx.miniSlots.define(
+    'conversation.permission-actions',
+    element('permissionActions'),
+  );
+  signal.addEventListener('abort', removePermissionActions, { once: true });
   const permissionLabels: Record<ConversationPermission, string> = {
     standard: 'Standard',
     readOnly: 'Read-only',

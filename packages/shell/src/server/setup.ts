@@ -10,6 +10,24 @@ import { dangerousCommand } from './risk.ts';
 export function setup(ctx: Context) {
   ctx.effect(() => ctx.harnessChanges.register('files'));
   const workspace = ctx.harnessSessions;
+  const approvedCommands = new Map<string, Set<string>>();
+  ctx.effect(() =>
+    workspace.beforeDelete({
+      async quiesce(ids) {
+        for (const id of ids) approvedCommands.delete(id);
+      },
+    }),
+  );
+  ctx.effect(() => () => approvedCommands.clear());
+  ctx.inject(['harnessRoutes'], (web) => {
+    web.effect(() =>
+      web.harnessRoutes.register('DELETE', '/api/sessions/:id/shell/approved-commands', ({ params }) => {
+        workspace.assertAvailable(params.id);
+        approvedCommands.delete(params.id);
+        return { ok: true };
+      }),
+    );
+  });
   const windows = process.platform === 'win32';
   const options = ctx.fiber.effectiveConfig as {
     timeoutMs: number;
@@ -48,26 +66,34 @@ export function setup(ctx: Context) {
         checkPermission();
         if (workspace.assertAvailable(sessionId).permission === 'standard') {
           const risk = dangerousCommand(args.command);
-          if (risk) {
+          const key = JSON.stringify([cwd, args.command]);
+          if (risk && !approvedCommands.get(sessionId)?.has(key)) {
             update({ state: 'approval' });
             try {
-              await ctx.harnessApprovalRequests.request(
+              const grant = await ctx.harnessApprovalRequests.request(
                 sessionId,
                 {
                   title: 'Dangerous command: ' + risk,
                   message: args.command,
-                  context: 'shell',
+                  choices: ['deny', 'session', 'once'],
+                  context: cwd,
                   timeoutMs: options.approvalTimeoutMs,
                   followFullAccess: true,
                 },
                 signal,
                 executionId,
               );
+              checkPermission();
+              workspace.assertAvailable(sessionId);
+              if (grant === 'session') {
+                const commands = approvedCommands.get(sessionId) ?? new Set<string>();
+                commands.add(key);
+                approvedCommands.set(sessionId, commands);
+              }
             } catch (error) {
               if (!(error instanceof ApprovalDenied)) throw error;
               return { state: 'denied', content: [{ type: 'text', text: error.message }] };
             }
-            checkPermission();
             update({ state: 'running' });
           }
         }

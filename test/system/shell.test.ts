@@ -175,28 +175,73 @@ test('dangerous Shell commands require approval in Standard mode and expire with
       async () => (await request('/approvals')).body,
       (items) => items.length === 1,
     );
-  const run = () => runTool(tool, 'risk', { command });
+  const run = (value = command) => runTool(tool, 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
 
   const denied = run();
   const [first] = await pending();
   assert.equal(first.message, command);
+  assert.deepEqual(first.choices, ['deny', 'session', 'once']);
+  assert.equal((await request('/approvals', 'POST', { id: first.id, choice: 'fullAccess' })).status, 400);
   assert.ok(existsSync(target));
-  await request('/approvals', 'POST', { id: first.id, allow: false });
+  await request('/approvals', 'POST', { id: first.id, choice: 'deny' });
   assert.equal((await denied).state, 'denied');
   assert.ok(existsSync(target));
 
   const allowed = run();
   const [second] = await pending();
-  await request('/approvals', 'POST', { id: second.id, allow: true });
+  await request('/approvals', 'POST', { id: second.id, choice: 'once' });
   assert.equal((await allowed).state, 'finished');
   assert.ok(!existsSync(target));
 
   mkdirSync(target);
+  const remembered = run();
+  const [third] = await pending();
+  await request('/approvals', 'POST', { id: third.id, choice: 'session' });
+  assert.equal((await remembered).state, 'finished');
+  assert.ok(!existsSync(target));
+
+  mkdirSync(target);
+  assert.equal((await run()).state, 'finished');
+  assert.ok(!existsSync(target));
+
+  const different = run(command + ' ');
+  const [fourth] = await pending();
+  await request('/approvals', 'POST', { id: fourth.id, choice: 'deny' });
+  assert.equal((await different).state, 'denied');
+
+  const child = ctx.harnessSessions.create({ parentId: session.id });
+  const childTool = expectPresent(
+    ctx.harnessTools
+      .list({ resourceId: child.id, scope: ctx.harnessSessions.runScope(child.id) })
+      .find(({ name }) => name === 'shell'),
+    'child shell',
+  );
+  const childRun = runTool(childTool, 'child-risk', { command }, { signal: AbortSignal.timeout(5000) });
+  const [childApproval] = await pending();
+  assert.equal(childApproval.sessionId, child.id);
+  await request('/approvals', 'POST', { id: childApproval.id, choice: 'deny' });
+  assert.equal((await childRun).state, 'denied');
+
+  mkdirSync(target);
+  assert.equal((await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status, 200);
+  const revoked = run();
+  const [fifth] = await pending();
+  await request('/approvals', 'POST', { id: fifth.id, choice: 'deny' });
+  assert.equal((await revoked).state, 'denied');
+  assert.ok(existsSync(target));
+
   await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'fullAccess' });
   assert.equal((await run()).state, 'finished');
   assert.ok(!existsSync(target));
   assert.deepEqual((await request('/approvals')).body, []);
 
+  mkdirSync(target);
+  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
+  const automatic = run();
+  await pending();
+  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'fullAccess' });
+  assert.equal((await automatic).state, 'finished');
+  assert.ok(!existsSync(target));
   mkdirSync(target);
   await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
   await app.runtime.configuration.update({ entries: { shell: { config: { approvalTimeoutMs: 50 } } } });

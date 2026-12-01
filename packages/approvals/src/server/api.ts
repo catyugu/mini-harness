@@ -1,10 +1,13 @@
-import type { Approval } from '../shared/request.ts';
+import type { Approval, ApprovalChoice, ApprovalGrant } from '../shared/request.ts';
+export type { ApprovalChoice, ApprovalGrant } from '../shared/request.ts';
 
 export class ApprovalDenied extends Error {}
 
 export interface ApprovalPrompt {
   title: string;
   message: string;
+  /** Decisions offered to the user; session grants are interpreted by the caller. */
+  choices: readonly ApprovalChoice[];
   /** Time to wait for a decision, in milliseconds. Defaults to five minutes. */
   timeoutMs?: number;
   /** Allow the user to release this request by explicitly selecting Full access. */
@@ -14,7 +17,7 @@ export interface ApprovalPrompt {
 }
 
 export interface ApprovalRequests {
-  request(id: string, prompt: ApprovalPrompt, signal?: AbortSignal, executionId?: string): Promise<boolean>;
+  request(id: string, prompt: ApprovalPrompt, signal?: AbortSignal, executionId?: string): Promise<ApprovalGrant>;
 }
 
 declare module 'mini-harness/cordis' {
@@ -27,7 +30,7 @@ export interface ApprovalPort {
   readonly events: EventTarget;
   has(id: string): boolean;
   list(): Approval[];
-  decide(id: string, allowed: boolean): void;
+  decide(id: string, choice: ApprovalChoice): void;
   approveSession(id: string): void;
 }
 

@@ -2,6 +2,7 @@ import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { button, field } from '@mini-harness/ui-primitives/primitives';
 import { shellLimits } from '../shared/limits.ts';
+import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { ToolView } from '@mini-harness/conversation/browser/history-api';
 
 function registerConfiguration(ctx: Context) {
@@ -121,7 +122,40 @@ function renderDiagnostics({ details }: ToolView) {
   return node;
 }
 
+function registerPermissionActions(ctx: Context) {
+  const conversation = ctx.miniConversation;
+  ctx.effect(() =>
+    ctx.miniSlots.register('conversation.permission-actions', (signal) => {
+      const clear = button('Clear approved commands');
+      clear.classList.add('shell-clear-approvals');
+      const render = () => {
+        clear.hidden = !conversation.get().session;
+      };
+      conversation.subscribe(['session'], render, signal);
+      render();
+      clear.onclick = async () => {
+        const session = conversation.get().session;
+        if (!session) return;
+        clear.disabled = true;
+        try {
+          await browserRequest(ctx, '/sessions/' + session.id + '/shell/approved-commands', {
+            method: 'DELETE',
+            signal,
+          });
+          conversation.report('Approved Shell commands cleared.');
+        } catch (error) {
+          if (!signal.aborted) conversation.report(error instanceof Error ? error : new Error(String(error)));
+        } finally {
+          clear.disabled = false;
+        }
+      };
+      return clear;
+    }),
+  );
+}
+
 const setup = (ctx: Context) => {
+  ctx.inject(['miniConversation', 'miniSlots', 'miniPrimitives'], registerPermissionActions);
   ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
   ctx.effect(() => ctx.miniMessages.registerTool('shell', renderResult));
   ctx.effect(() => ctx.miniMessages.registerTool('shell', renderExitCode, 'summary'));

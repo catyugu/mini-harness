@@ -6,6 +6,8 @@ Shell contributes the `shell` tool and its command-result renderer. It owns work
 
 Shell is enabled by default in the base Profile and can be disabled in Settings → Built-in plugins. Commands use the host environment, working directory and network with your user permissions. Standard mode requests approval for detected dangerous commands and denies them if approval expires. Full access skips the detection; read-only conversations and descendants cannot use Shell. Detection is heuristic accident prevention, not a sandbox or protection against arbitrary programs. See [SECURITY.md](../../SECURITY.md).
 
+Choose **Allow once** to authorize one invocation, **Allow for session** to remember the exact command and working directory in the current conversation, or **Deny** to refuse it. The allowlist is in memory: it is not inherited by children or exported, and ends on session deletion, Shell unload or harness restart. Choose **Clear approved commands** in the conversation permission picker to revoke the current conversation's remembered grants. Revocation does not stop already running commands. Full access does not add grants to the allowlist.
+
 The [configuration schema](src/manifest.ts) defines:
 
 | Setting             | Behavior                                                                           |

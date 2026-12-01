@@ -5,6 +5,7 @@ import { payload } from '@mini-harness/ui-runtime/http';
 export const mountApprovals = (ctx: Context) => {
   const signal = ctx.fiber.signal;
   const { miniApprovals: approvals, harnessBrowser: services } = ctx;
+  const labels = { deny: 'Deny', once: 'Allow once', session: 'Allow for session' };
   const list = document.createElement('div');
   ctx.effect(() => ctx.miniSlots.register('conversation.approvals', list));
   function render() {
@@ -35,16 +36,16 @@ export const mountApprovals = (ctx: Context) => {
           const actions = document.createElement('div');
           actions.className = 'approval-actions';
           card.append(heading, command, actions);
-          for (const allow of [false, true]) {
+          for (const choice of approval.choices) {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'small-button';
-            button.textContent = allow ? 'Allow once' : 'Deny';
+            button.textContent = labels[choice];
             button.onclick = async () => {
               if (services.session()?.id !== approval.sessionId) return;
               for (const action of card.querySelectorAll('button')) action.disabled = true;
               try {
-                await browserRequest(ctx, '/approvals', payload('POST', { id: approval.id, allow }));
+                await browserRequest(ctx, '/approvals', payload('POST', { id: approval.id, choice }));
                 await approvals.refresh();
               } catch (error) {
                 if (!signal.aborted)
