@@ -251,6 +251,14 @@
     "./runs/state": {
       "types": "./dist/types/packages/runs/src/shared/run-state.d.ts",
       "default": "./dist/packages/runs/src/shared/run-state.js"
+    },
+    "./tools/view": {
+      "types": "./dist/types/packages/tools/src/browser/api.d.ts",
+      "default": "./dist/packages/tools/src/browser/api.js"
+    },
+    "./tools/projection": {
+      "types": "./dist/types/packages/tools/src/projection.d.ts",
+      "default": "./dist/packages/tools/src/projection.js"
     }
   },
   "packageManager": "pnpm@10.34.9"

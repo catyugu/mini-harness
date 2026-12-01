@@ -5,7 +5,6 @@
   "type": "module",
   "dependencies": {
     "@mini-harness/approvals": "workspace:*",
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/tools": "workspace:*",

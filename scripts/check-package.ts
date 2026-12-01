@@ -157,7 +157,7 @@ async function checkPackage() {
       import type { InputContext } from 'mini-harness/agent/events';
       import type { PromptPort } from 'mini-harness/agent/prompt';
       import type { CapabilityObservation } from 'mini-harness/observations';
-      import type { ToolProjection } from 'mini-harness/conversation/display-events';
+      import type { ToolProjection } from 'mini-harness/tools/projection';
       import type { RoutePort } from 'mini-harness/transport';
       declare module 'mini-harness/cordis' {
         interface Context { example: { greet(name: string): string } }
@@ -213,7 +213,7 @@ async function checkPackage() {
       ctx.on('harness/observe', (event: CapabilityObservation) => {
         if (event.type === 'run-ended') void event.run.id;
       });
-      ctx.on('conversation/tool-projection', ({ content }: ToolProjection) => content);
+      ctx.on('tools/projection', ({ content }: ToolProjection) => content);
       void records.append({ note: 'seen' });
       // @ts-expect-error Input listeners return native user content.
       ctx.on('agent/prepare-input', () => ({ arbitrary: true }));
@@ -533,8 +533,8 @@ async function checkPackage() {
     const scopedHistory = await (await get('/api/sessions/' + child.childId)).json();
     assert.ok(
       scopedHistory.timeline.some(
-        (message: { role: string; content: unknown }) =>
-          message.role === 'toolResult' && JSON.stringify(message.content).includes('Greeting returned.'),
+        (message: { type: string; content: unknown }) =>
+          message.type === 'record' && JSON.stringify(message.content).includes('Greeting returned.'),
       ),
     );
     const sibling = await (await write('/api/sessions', 'POST', {})).json();

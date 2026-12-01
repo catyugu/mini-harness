@@ -127,7 +127,7 @@ const setup = (ctx: Context) => {
   }, 1000);
   ctx.effect(() => () => clearInterval(timer));
   ctx.effect(() =>
-    ctx.miniMessages.registerTool('delegate', ({ details }, lifetime) => {
+    ctx.miniToolViews.register('delegate', ({ details }, lifetime) => {
       const sessionId = details?.sessionId;
       if (typeof sessionId !== 'string') return;
       const text = document.createElement('span');
@@ -145,7 +145,7 @@ const setup = (ctx: Context) => {
     }),
   );
   ctx.effect(() =>
-    ctx.miniMessages.registerTool(
+    ctx.miniToolViews.register(
       'delegate',
       ({ details }) => {
         const sessionId = details?.sessionId;
@@ -161,7 +161,7 @@ const setup = (ctx: Context) => {
     ),
   );
   ctx.effect(() =>
-    ctx.miniMessages.registerTool(
+    ctx.miniToolViews.register(
       'delegate',
       ({ details }) => {
         if (details?.state !== 'accepted') return;
@@ -174,7 +174,7 @@ const setup = (ctx: Context) => {
   );
 };
 export default {
-  inject: ['harnessBrowser', 'miniSessions', 'miniMessages', 'miniSlots'],
+  inject: ['harnessBrowser', 'miniSessions', 'miniToolViews', 'miniSlots'],
   provide: [],
   apply: setup,
 };

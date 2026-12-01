@@ -3,7 +3,7 @@ import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime
 import { button, field } from '@mini-harness/ui-primitives/primitives';
 import { shellLimits } from '../shared/limits.ts';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
-import type { ToolView } from '@mini-harness/conversation/browser/history-api';
+import type { ToolView } from '@mini-harness/tools/browser/api';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
@@ -157,9 +157,9 @@ function registerPermissionActions(ctx: Context) {
 const setup = (ctx: Context) => {
   ctx.inject(['miniConversation', 'miniSlots', 'miniPrimitives'], registerPermissionActions);
   ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
-  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderResult));
-  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderExitCode, 'summary'));
-  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderInput, 'input'));
-  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderDiagnostics, 'diagnostics'));
+  ctx.effect(() => ctx.miniToolViews.register('shell', renderResult));
+  ctx.effect(() => ctx.miniToolViews.register('shell', renderExitCode, 'summary'));
+  ctx.effect(() => ctx.miniToolViews.register('shell', renderInput, 'input'));
+  ctx.effect(() => ctx.miniToolViews.register('shell', renderDiagnostics, 'diagnostics'));
 };
-export default { inject: ['miniMessages'], provide: [], apply: setup };
+export default { inject: ['miniToolViews'], provide: [], apply: setup };

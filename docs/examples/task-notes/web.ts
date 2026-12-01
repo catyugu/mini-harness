@@ -5,7 +5,7 @@ import type { BrowserPrimitives } from 'mini-harness/ui-primitives';
 import type { RecordRenderer } from 'mini-harness/conversation/history';
 import type { SettingsContribution } from 'mini-harness/ui-settings';
 
-export const inject = ['miniPrimitives', 'miniMessages', 'miniSettingsRegistry'];
+export const inject = ['miniPrimitives', 'miniMessages', 'miniToolViews', 'miniSettingsRegistry'];
 
 export function apply(ctx: Context) {
   const miniPrimitives: BrowserPrimitives = ctx.miniPrimitives;
@@ -13,7 +13,7 @@ export function apply(ctx: Context) {
     miniPrimitives.status(record.title + ': ' + String(record.content ?? ''));
   ctx.effect(() => ctx.miniMessages.registerRecord(browserPluginId(ctx), 'note', renderRecord));
   ctx.effect(() =>
-    ctx.miniMessages.registerTool('save_task_note', () => miniPrimitives.status('Saved to task notes')),
+    ctx.miniToolViews.register('save_task_note', () => miniPrimitives.status('Saved to task notes')),
   );
   ctx.miniSettingsRegistry.registerSection({ id: 'task-notes', title: 'Task notes' }, ctx.fiber.signal);
   ctx.effect(() =>

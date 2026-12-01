@@ -138,9 +138,6 @@ importers:
 
   packages/background:
     dependencies:
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../conversation
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
@@ -506,9 +503,6 @@ importers:
       '@mini-harness/approvals':
         specifier: workspace:*
         version: link:../approvals
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../conversation
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
@@ -592,6 +586,13 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
+
 
   packages/transport:
     dependencies:

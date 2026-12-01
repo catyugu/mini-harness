@@ -43,10 +43,10 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
       writeFileSync(
         join(folder, 'web.js'),
         `
-    export const inject = ["miniMessages"];
+    export const inject = ["miniToolViews"];
 
     export const apply = (ctx) => {
-          ctx.effect(() => ctx.miniMessages.registerTool('ls', (_tool, signal) => {
+          ctx.effect(() => ctx.miniToolViews.register('ls', (_tool, signal) => {
             document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers ?? 0) + 1);
             signal.addEventListener('abort', () => {
               document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers) - 1);
