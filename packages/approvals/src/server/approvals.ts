@@ -28,14 +28,17 @@ export class Approvals {
     signal: AbortSignal,
   ): Promise<boolean> {
     signal.throwIfAborted();
-    const { title, message, context, followFullAccess = false } = prompt;
+    const { title, message, context, followFullAccess = false, timeoutMs = 300000 } = prompt;
     if (
       typeof title !== 'string' ||
       !title.trim() ||
       title.length > 140 ||
       typeof message !== 'string' ||
       !message.trim() ||
-      message.length > 16000
+      message.length > 16000 ||
+      !Number.isInteger(timeoutMs) ||
+      timeoutMs < 1 ||
+      timeoutMs > 86400000
     )
       throw new Error('Invalid approval prompt');
     const key = context === undefined ? undefined : JSON.stringify([sessionId, plugin, context, message]);
@@ -57,18 +60,17 @@ export class Approvals {
         signal?.removeEventListener('abort', abort);
         this.changed(sessionId);
         if (decision === 'allow' || decision === 'automatic') resolve(decision === 'automatic');
-        else if (decision === 'deny') {
+        else if (decision === 'deny' || decision === 'expired') {
           if (runId && key) {
             const previous = this.denials.get(runId) ?? new Set();
             previous.add(key);
             this.denials.set(runId, previous);
           }
-          reject(new ApprovalDenied('Operation denied by user'));
-        } else if (decision === 'expired') reject(new Error('User approval expired'));
-        else reject(new DOMException('Operation cancelled', 'AbortError'));
+          reject(new ApprovalDenied(decision === 'expired' ? 'User approval expired' : 'Operation denied by user'));
+        } else reject(new DOMException('Operation cancelled', 'AbortError'));
       };
       const abort = () => finish('cancelled');
-      const timer = setTimeout(() => finish('expired'), 5 * 60 * 1000);
+      const timer = setTimeout(() => finish('expired'), timeoutMs);
       timer.unref();
       signal?.addEventListener('abort', abort, { once: true });
       this.pending.set(info.id, { info, followFullAccess, settle: finish });

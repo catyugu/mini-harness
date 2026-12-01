@@ -64,7 +64,7 @@ Choose permissions from the left side of the composer:
 | Standard    | Run enabled tools with normal plugin policies.                                                                    |
 | Full access | Release pending plugin confirmations that opt into Full access, while retaining inherited read-only restrictions. |
 
-Permission changes apply to work that has not started and persist per conversation. They do not enable disabled plugins. Shell starts disabled. Enabling it authorizes native command execution with your user permissions, without per-command confirmation. Its plugin settings control the default timeout and per-stream output limit. Review the [security model](../../SECURITY.md) and [Shell configuration](../../packages/shell/README.md) before enabling command execution.
+Permission changes apply to work that has not started and persist per conversation. They do not enable disabled plugins. Shell is enabled by default and runs commands with your user permissions. Standard mode asks before detected dangerous commands, denying them if approval expires; Full access skips detection. Its plugin settings control the command timeout, approval timeout and per-stream output limit. Detection is not a sandbox. Review the [security model](../../SECURITY.md) and [Shell configuration](../../packages/shell/README.md) before enabling command execution.
 
 ## Load skills and instructions
 

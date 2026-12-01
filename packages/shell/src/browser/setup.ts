@@ -13,7 +13,7 @@ function registerConfiguration(ctx: Context) {
       const note = document.createElement('p');
       note.className = 'hint';
       note.textContent =
-        'Enabling Shell authorizes commands to run with your user permissions without per-command confirmation. Use only trusted workspaces.';
+        'Commands run with your user permissions. Standard mode asks before detected dangerous commands; Full access skips this check. This is not a sandbox.';
       form.append(note);
       function limit(key: keyof typeof shellLimits) {
         const { title, description, minimum, maximum } = shellLimits[key];
@@ -33,6 +33,7 @@ function registerConfiguration(ctx: Context) {
         return input;
       }
       const timeout = limit('timeoutMs');
+      const approvalTimeout = limit('approvalTimeoutMs');
       const output = limit('maxOutputBytes');
       const save = button('Save configuration', 'primary');
       save.type = 'submit';
@@ -47,6 +48,7 @@ function registerConfiguration(ctx: Context) {
         try {
           await configuration.patch({
             timeoutMs: timeout.valueAsNumber,
+            approvalTimeoutMs: approvalTimeout.valueAsNumber,
             maxOutputBytes: output.valueAsNumber,
           });
           status.textContent = 'Saved.';

@@ -205,6 +205,7 @@ export function createFixturePaths(mockUrl: string) {
   writeJson(join(profile, 'cordis.patch.yml'), { plugins: [] });
   writeJson(join(profile, 'cordis.yml'), {
     plugins: [
+      { id: 'conversation-title', disabled: true },
       {
         id: 'core:models',
         name: '@mini-harness/models',

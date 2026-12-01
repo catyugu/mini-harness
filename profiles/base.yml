@@ -34,7 +34,6 @@ plugins:
     name: '@mini-harness/runs'
   - id: conversation-title
     name: '@mini-harness/conversation-title'
-    disabled: true
   - id: core:models
     name: '@mini-harness/models'
     live: true
@@ -51,7 +50,6 @@ plugins:
     live: true
   - id: shell
     name: '@mini-harness/shell'
-    disabled: true
   - id: session-helper
     name: '@mini-harness/session-helper'
   - id: core:approvals

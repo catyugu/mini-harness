@@ -16,7 +16,7 @@ await ctx.harnessApprovalRequests.request(
 // Perform the operation after the promise resolves.
 ```
 
-Resolution means approval. The boolean is `false` for an explicit Allow and `true` when an explicit Full access selection released a request with `followFullAccess: true`; it is not an allow/deny flag. Denial rejects with `ApprovalDenied`. Cancellation and expiration reject rather than approve.
+Resolution means approval. The boolean is `false` for an explicit Allow and `true` when an explicit Full access selection released a request with `followFullAccess: true`; it is not an allow/deny flag. Denial rejects with `ApprovalDenied`. Cancellation rejects; expiration rejects with `ApprovalDenied`.
 
 The optional prompt `context` and explicit execution ID identify an operation for repeated-denial handling within one Run. `followFullAccess` defaults to false: callers explicitly choose whether a later Full access selection may release their pending request. Calling the API does not itself skip confirmation merely because a conversation already has Full access.
 
@@ -24,7 +24,7 @@ The optional prompt `context` and explicit execution ID identify an operation fo
 
 The service derives plugin identity from the caller's Entry/Fiber and validates the session. A pending request follows the supplied signal and caller Fiber. Session deletion and approvals disposal release outstanding requests. Run settlement clears repeated-denial memory for its explicit execution ID.
 
-Pending requests expire after five minutes. An identical denied operation with the same session, plugin, context and message is rejected within that run without opening another prompt. That denial memory ends with the run.
+Pending requests expire after five minutes by default. A caller can supply `timeoutMs` in its prompt. An identical denied operation with the same session, plugin, context and message is rejected within that run without opening another prompt. That denial memory ends with the run.
 
 `harnessApprovals` is the decision/projection service: it exposes pending records, decides a request by ID and releases opted-in requests for a session's Full access selection. Operation plugins should use `harnessApprovalRequests`; the shared approval UI uses the decision surface.
 

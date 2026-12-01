@@ -4,7 +4,7 @@ import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StreamEvent } from '@mini-harness/runs/stream';
 import { realpath } from 'node:fs/promises';
@@ -155,4 +155,60 @@ test('foreground Shell streams live output and commits one final result', async 
     release();
     await work.catch(() => {});
   }
+});
+
+test('dangerous Shell commands require approval in Standard mode and expire without execution', async (t) => {
+  const { app, paths, request } = await fixture(t);
+  const ctx = app.runtime.plugins.ctx;
+  const session = ctx.harnessSessions.create();
+  const tool = expectPresent(
+    ctx.harnessTools
+      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
+      .find(({ name }) => name === 'shell'),
+    'shell enabled by default',
+  );
+  const target = join(paths.cwd, 'approval-target');
+  mkdirSync(target);
+  const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
+  const pending = () =>
+    waitUntil(
+      async () => (await request('/approvals')).body,
+      (items) => items.length === 1,
+    );
+  const run = () => runTool(tool, 'risk', { command });
+
+  const denied = run();
+  const [first] = await pending();
+  assert.equal(first.message, command);
+  assert.ok(existsSync(target));
+  await request('/approvals', 'POST', { id: first.id, allow: false });
+  assert.equal((await denied).state, 'denied');
+  assert.ok(existsSync(target));
+
+  const allowed = run();
+  const [second] = await pending();
+  await request('/approvals', 'POST', { id: second.id, allow: true });
+  assert.equal((await allowed).state, 'finished');
+  assert.ok(!existsSync(target));
+
+  mkdirSync(target);
+  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'fullAccess' });
+  assert.equal((await run()).state, 'finished');
+  assert.ok(!existsSync(target));
+  assert.deepEqual((await request('/approvals')).body, []);
+
+  mkdirSync(target);
+  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
+  await app.runtime.configuration.update({ entries: { shell: { config: { approvalTimeoutMs: 50 } } } });
+  const configured = expectPresent(
+    ctx.harnessTools
+      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
+      .find(({ name }) => name === 'shell'),
+    'configured shell',
+  );
+  const expired = await runTool(configured, 'expired-risk', { command });
+  assert.equal(expired.state, 'denied');
+  assert.match(JSON.stringify(expired.content), /approval expired/i);
+  assert.ok(existsSync(target));
+  assert.deepEqual((await request('/approvals')).body, []);
 });

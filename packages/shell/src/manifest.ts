@@ -9,6 +9,7 @@ const Config = defineConfig({
   ...Type.Object(
     {
       timeoutMs: Type.Integer(shellLimits.timeoutMs),
+      approvalTimeoutMs: Type.Integer(shellLimits.approvalTimeoutMs),
       maxOutputBytes: Type.Integer(shellLimits.maxOutputBytes),
     },
     { additionalProperties: false },
@@ -25,7 +26,7 @@ export const metadata: PluginInfo = {
 
 const plugin: Plugin.Object = {
   Config,
-  inject: ['harnessSessions', 'harnessProcess', 'harnessTools', 'harnessChanges'],
+  inject: ['harnessSessions', 'harnessProcess', 'harnessTools', 'harnessChanges', 'harnessApprovalRequests'],
   apply: setup,
 };
 

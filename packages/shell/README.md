@@ -4,13 +4,14 @@ Shell contributes the `shell` tool and its command-result renderer. It owns work
 
 ## Activation and configuration
 
-Shell is disabled in the base Profile. Enable the `shell` entry in Settings → Built-in plugins to authorize native command execution with your user permissions. Its configuration view is available in Plugins while enabled. Commands use the host environment, working directory and network. Standard and Full access conversations execute enabled Shell calls without per-command confirmation; read-only conversations and descendants cannot use Shell. See [SECURITY.md](../../SECURITY.md).
+Shell is enabled by default in the base Profile and can be disabled in Settings → Built-in plugins. Commands use the host environment, working directory and network with your user permissions. Standard mode requests approval for detected dangerous commands and denies them if approval expires. Full access skips the detection; read-only conversations and descendants cannot use Shell. Detection is heuristic accident prevention, not a sandbox or protection against arbitrary programs. See [SECURITY.md](../../SECURITY.md).
 
 The [configuration schema](src/manifest.ts) defines:
 
 | Setting          | Behavior                                                                           |
 | ---------------- | ---------------------------------------------------------------------------------- |
 | `timeoutMs`      | Default command timeout in milliseconds (120000).                                  |
+| `approvalTimeoutMs` | Time to wait for dangerous-command approval before denial (300000). |
 | `maxOutputBytes` | Maximum captured bytes per stream (64000). Remaining bytes go to a temporary file. |
 
 The `shell` tool accepts a nonempty `command` and an optional `timeoutMs` override, including when invoked independently through `start_background`. For long builds or tests, an agent can submit:

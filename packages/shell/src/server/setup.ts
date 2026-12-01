@@ -4,12 +4,18 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { ProcessCommand } from '@mini-harness/process-execution/api';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
+import { ApprovalDenied } from '@mini-harness/approvals/api';
+import { dangerousCommand } from './risk.ts';
 
 export function setup(ctx: Context) {
   ctx.effect(() => ctx.harnessChanges.register('files'));
   const workspace = ctx.harnessSessions;
   const windows = process.platform === 'win32';
-  const options = ctx.fiber.effectiveConfig as { timeoutMs: number; maxOutputBytes: number };
+  const options = ctx.fiber.effectiveConfig as {
+    timeoutMs: number;
+    approvalTimeoutMs: number;
+    maxOutputBytes: number;
+  };
   const tool = (sessionId: string, caller = ctx) =>
     defineTool({
       name: 'shell',
@@ -31,12 +37,40 @@ export function setup(ctx: Context) {
         { additionalProperties: false },
       ),
       background: true,
-      execute: async (args, { signal, write }): Promise<ToolResult> => {
+      execute: async (args, { signal, write, update, executionId }): Promise<ToolResult> => {
         const cwd = workspace.workspacePath(sessionId);
         if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
-        if (caller.get('harnessToolPolicy')?.(sessionId, { name: 'shell' }) === false)
-          throw new Error('Tool denied by conversation policy: shell');
-        signal.throwIfAborted();
+        const checkPermission = () => {
+          signal.throwIfAborted();
+          if (caller.get('harnessToolPolicy')?.(sessionId, { name: 'shell' }) === false)
+            throw new Error('Tool denied by conversation policy: shell');
+        };
+        checkPermission();
+        if (workspace.assertAvailable(sessionId).permission === 'standard') {
+          const risk = dangerousCommand(args.command);
+          if (risk) {
+            update({ state: 'approval' });
+            try {
+              await ctx.harnessApprovalRequests.request(
+                sessionId,
+                {
+                  title: 'Dangerous command: ' + risk,
+                  message: args.command,
+                  context: 'shell',
+                  timeoutMs: options.approvalTimeoutMs,
+                  followFullAccess: true,
+                },
+                signal,
+                executionId,
+              );
+            } catch (error) {
+              if (!(error instanceof ApprovalDenied)) throw error;
+              return { state: 'denied', content: [{ type: 'text', text: error.message }] };
+            }
+            checkPermission();
+            update({ state: 'running' });
+          }
+        }
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
         const attachments = ctx.harnessSessions.attachmentDirectory(sessionId);

@@ -500,6 +500,9 @@ importers:
 
   packages/shell:
     dependencies:
+      '@mini-harness/approvals':
+        specifier: workspace:*
+        version: link:../approvals
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation

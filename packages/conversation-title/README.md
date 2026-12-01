@@ -1,6 +1,6 @@
 # AI Conversation Titles
 
-Enable **AI Conversation Titles** in **Settings → Built-in plugins**. The bundled Profile ships with the entry disabled.
+**AI Conversation Titles** is enabled by default in the bundled Profile. Disable it in **Settings → Built-in plugins** to keep deterministic titles.
 
 The plugin observes the first committed user input and sends a short title request to the model selected for that input. It uses up to 2,000 characters of original text or the first attachment name. The request runs in the plugin's Fiber and supplies no tools, attachment content, or conversation history.
 

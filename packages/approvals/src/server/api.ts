@@ -5,6 +5,8 @@ export class ApprovalDenied extends Error {}
 export interface ApprovalPrompt {
   title: string;
   message: string;
+  /** Time to wait for a decision, in milliseconds. Defaults to five minutes. */
+  timeoutMs?: number;
   /** Allow the user to release this request by explicitly selecting Full access. */
   followFullAccess?: boolean;
   /** Scope repeated denials within this run to this operation. */
