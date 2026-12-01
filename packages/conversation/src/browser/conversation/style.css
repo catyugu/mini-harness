@@ -586,20 +586,6 @@ button.file-card:hover {
   color: var(--muted);
   padding: 6px 10px;
 }
-.user-requests {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space);
-  max-height: 30dvh;
-  min-width: 0;
-  overflow: auto;
-}
-.user-requests:not(:has(> :not([hidden]))) {
-  display: none;
-}
-.user-requests:has(> :not([hidden])) {
-  margin-bottom: var(--space);
-}
 #messageMode {
   flex: none;
   margin: 0;

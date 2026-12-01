@@ -177,19 +177,21 @@ test('running messages can queue follow-ups and run shell commands from the GUI'
     await expect(page.locator('#runSummary')).toContainText('Completed');
     await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Dangerous shell task');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
-    const approval = page.locator('#userRequests .approval-card');
+    const approval = page.locator('.shell-approval-list .approval-card');
     await expect(approval.getByRole('button', { name: 'Allow once' })).toBeVisible();
     await approval.getByRole('button', { name: 'Allow for session' }).click();
     await expect(approval).toHaveCount(0);
-    await expect(page.locator('#userRequests')).toBeHidden();
+    await expect(page.locator('.shell-approval-list')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Permissions: Standard' }).click();
     const cleared = page.waitForResponse(
       (response) =>
         response.request().method() === 'DELETE' && response.url().endsWith('/shell/approved-commands'),
     );
-    await page.getByRole('button', { name: 'Clear approved commands' }).click();
+    const clear = page.getByRole('button', { name: 'Clear approved commands' });
+    if (!(await clear.isVisible())) await page.getByRole('button', { name: 'More composer controls' }).click();
+    await clear.click();
     expect((await cleared).ok()).toBe(true);
+    await page.getByRole('button', { name: 'Permissions: Standard' }).click();
     await page.getByRole('option', { name: /Read-only/ }).click();
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Permissions: Standard' })).toBeVisible();

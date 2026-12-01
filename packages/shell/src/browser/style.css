@@ -16,9 +16,11 @@
   margin-block-start: 12px;
 }
 
-.shell-clear-approvals {
-  width: 100%;
-  margin-block-start: 4px;
+.shell-approval-list:not([hidden]) {
+  max-height: 30dvh;
+  min-width: 0;
+  overflow: auto;
+  margin-block-end: var(--space);
 }
 
 .approval-card {

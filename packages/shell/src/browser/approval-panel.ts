@@ -8,7 +8,7 @@ const labels = { deny: 'Deny', once: 'Allow once', session: 'Allow for session' 
 export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApproval[]>, signal: AbortSignal) {
   const { miniConversation: conversation, miniPrimitives: primitives } = ctx;
   const list = document.createElement('div');
-  list.className = 'ui-stack';
+  list.className = 'shell-approval-list ui-stack';
   const cards = new Map<string, HTMLElement>();
   function createCard(approval: ShellApproval) {
     const card = document.createElement('section');

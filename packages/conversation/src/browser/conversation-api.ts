@@ -81,7 +81,6 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.composer-footer': { kind: 'list' };
     'conversation.composer-view': { kind: 'single' };
     'conversation.history': { kind: 'single' };
-    'conversation.user-requests': { kind: 'list' };
-    'conversation.permission-actions': { kind: 'list' };
+    'conversation.composer-header': { kind: 'list' };
   }
 }
