@@ -46,7 +46,7 @@ The shipped `core:sessions` entry requires Profile scopes, Profile configuration
 
 `scope(id)` identifies the resource's standing composition; `runScope(id)` is its child identity used for execution contributions and observations. Callers should obtain these keys from Sessions rather than constructing an independent identity for the same conversation.
 
-The separate `core:tool-policy` entry in [permission-policy.ts](src/permission-policy.ts) provides `harnessToolPolicy`. A `readOnly` conversation or ancestor restricts its descendants to tools tagged `readOnly`. Process lifetime and optional plugin confirmations belong to [Process Execution](../process-execution/README.md) and [Approvals](../approvals/README.md).
+The separate `core:tool-policy` entry in [permission-policy.ts](src/permission-policy.ts) provides `harnessToolPolicy` and contributes the permission selector through `conversation.composer-leading`. Its `tool-policy.actions` list outlet accepts plugin-specific actions. A `readOnly` conversation or ancestor restricts its descendants to tools tagged `readOnly`. Process lifetime and optional plugin confirmations belong to [Process Execution](../process-execution/README.md) and [Approvals](../approvals/README.md).
 
 Providers register `beforeDelete` participants to quiesce their work before removal. Workspace removal uses the same recursive conversation-deletion path.
 

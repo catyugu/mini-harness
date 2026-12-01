@@ -1,6 +1,12 @@
 import type { Plugin } from 'mini-harness/cordis';
 import type { ToolDefinition } from '@mini-harness/tools/api';
 
+declare module '@mini-harness/ui-slots/browser/api' {
+  interface SlotMap {
+    'tool-policy.actions': { kind: 'list' };
+  }
+}
+
 export type ToolPolicy = (sessionId: string, tool: Pick<ToolDefinition, 'name' | 'tags'>) => boolean;
 
 declare module 'mini-harness/cordis' {
@@ -13,6 +19,8 @@ import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 export const metadata: PluginInfo = {
   title: 'Conversation tool policy',
   description: 'Select tools according to the conversation mode',
+  browser: 'packages/sessions/src/browser/permission-policy.js',
+  browserStyles: ['packages/sessions/src/browser/permission-policy.css'],
 };
 
 const plugin: Plugin.Object = {

@@ -125,7 +125,7 @@ function renderDiagnostics({ details }: ToolView) {
 function registerPermissionActions(ctx: Context) {
   const conversation = ctx.miniConversation;
   ctx.effect(() =>
-    ctx.miniSlots.register('conversation.permission-actions', (signal) => {
+    ctx.miniSlots.register('tool-policy.actions', (signal) => {
       const clear = button('Clear approved commands');
       clear.classList.add('shell-clear-approvals');
       const render = () => {
