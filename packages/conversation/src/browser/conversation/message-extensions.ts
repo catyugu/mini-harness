@@ -1,10 +1,6 @@
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { LiveRecord } from '@mini-harness/runs/stream';
-import type {
-  MessageAction,
-  RecordRenderer,
-  TurnFooterRenderer,
-} from '../history-api.ts';
+import type { MessageAction, RecordRenderer, TurnFooterRenderer } from '../history-api.ts';
 
 export class MessageExtensions {
   private readonly actions = new Map<string, MessageAction>();
@@ -115,5 +111,4 @@ export class MessageExtensions {
       this.events.dispatchEvent(new Event('change'));
     };
   }
-
 }

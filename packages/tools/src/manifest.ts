@@ -17,7 +17,8 @@ const plugin: Plugin.Object = {
     ctx.provide('harnessTools', new ToolRegistry().service());
     ctx.on('conversation/record-projection', ({ record, sessionId, scope }) => {
       const tool = readToolRecord(record);
-      if (tool?.content !== undefined) return projectTool(ctx, scope, { sessionId, tool: tool.name, content: tool.content });
+      if (tool?.content !== undefined)
+        return projectTool(ctx, scope, { sessionId, tool: tool.name, content: tool.content });
     });
   },
 };

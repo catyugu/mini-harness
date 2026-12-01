@@ -583,7 +583,13 @@ test(
     assert.equal(calls, 1);
     assert.equal(mock.requests.length, 2);
     const timeline = sessions.log(id).projection().timeline.filter(isViewMessage);
-    assert.equal(sessions.log(id).context().contextMessages.find((entry) => entry.role === 'toolResult')?.state, 'cancelled');
+    assert.equal(
+      sessions
+        .log(id)
+        .context()
+        .contextMessages.find((entry) => entry.role === 'toolResult')?.state,
+      'cancelled',
+    );
     assert.deepEqual(
       timeline.filter((entry) => entry.role === 'user').map(({ content }) => content[0]?.text),
       ['Hold tool', 'Interrupt one', 'Interrupt two'],

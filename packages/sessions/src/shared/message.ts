@@ -1,10 +1,6 @@
 import type { SessionDisplayRecord } from './display-record.ts';
 import type { MessageOrigin } from './queue.ts';
-import type {
-  NativeAssistantMessage,
-  NativeContent,
-  TextPart,
-} from '@mini-harness/llm/api';
+import type { NativeAssistantMessage, NativeContent, TextPart } from '@mini-harness/llm/api';
 import type { InputAttachment } from '@mini-harness/input/message';
 
 export type MessageContent = NativeContent[];

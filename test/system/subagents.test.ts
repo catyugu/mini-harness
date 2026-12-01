@@ -95,7 +95,10 @@ test(
       false,
     );
     assert.ok(
-      toolEvents.flatMap(({ records }) => records).map(readToolRecord).some((tool) => tool?.state === 'finished' && tool.details?.sessionId === childRecord.id),
+      toolEvents
+        .flatMap(({ records }) => records)
+        .map(readToolRecord)
+        .some((tool) => tool?.state === 'finished' && tool.details?.sessionId === childRecord.id),
     );
     const check = app.runtime.plugins.ctx.harnessSessions.create();
     await sendRun(app.runtime.plugins.ctx.harnessRuns, check.id, 'read policy');

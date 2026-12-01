@@ -1,11 +1,6 @@
 import type { TaskHandle } from '@mini-harness/tasks/api';
 import { isRunning, type RunInfo } from './shared/run-state.ts';
-import {
-  updateRecords,
-  type LiveRecord,
-  type RunEvent,
-  type StreamEvent,
-} from './shared/stream.ts';
+import { updateRecords, type LiveRecord, type RunEvent, type StreamEvent } from './shared/stream.ts';
 
 export class RunEvents {
   private events: RunEvent[] = [];

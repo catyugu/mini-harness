@@ -296,8 +296,7 @@ test('tool execution uses the advertised registration and does not execute a hot
     sessions
       .log(record.id)
       .projection()
-      .contextMessages
-      .find((message) => message.role === 'toolResult')?.state,
+      .contextMessages.find((message) => message.role === 'toolResult')?.state,
     'error',
   );
 });
@@ -341,8 +340,7 @@ test('malformed tool arguments become durable error results without invoking the
     sessions
       .log(record.id)
       .projection()
-      .contextMessages
-      .filter((message) => message.role === 'toolResult').length,
+      .contextMessages.filter((message) => message.role === 'toolResult').length,
     1,
   );
 });
@@ -381,20 +379,13 @@ test('cancellation closes the whole tool batch durably and never executes later 
     }),
   );
   await assert.rejects(
-    agent.prompt(
-      ctx,
-      record,
-      'Run tools',
-      () => {},
-      { fallback: model, signal: controller.signal },
-    ),
+    agent.prompt(ctx, record, 'Run tools', () => {}, { fallback: model, signal: controller.signal }),
     /Stopped by test/,
   );
   const results = sessions
     .log(record.id)
     .projection()
-    .contextMessages
-    .filter((message) => message.role === 'toolResult');
+    .contextMessages.filter((message) => message.role === 'toolResult');
   assert.equal(ranFirst, 1);
   assert.equal(ranSecond, 0);
   assert.deepEqual(
@@ -405,7 +396,11 @@ test('cancellation closes the whole tool batch durably and never executes later 
     ],
   );
   assert.deepEqual(
-    sessions.log(record.id).projection().timeline.flatMap((entry) => entry.type === 'record' ? [readToolRecord(entry)?.state] : []).filter(Boolean),
+    sessions
+      .log(record.id)
+      .projection()
+      .timeline.flatMap((entry) => (entry.type === 'record' ? [readToolRecord(entry)?.state] : []))
+      .filter(Boolean),
     ['cancelled', 'skipped'],
   );
 });
@@ -590,14 +585,16 @@ test('steering accepts off, skips deterministic failures and resets incompatible
   assert.deepEqual(levels, ['off', 'off', 'high', undefined]);
   assert.ok(!events.some(({ type }) => type === 'error'));
   assert.deepEqual(
-    log.projection().timeline.flatMap((entry) => entry.type === 'record' ? [readToolRecord(entry)?.state] : []).filter(Boolean),
+    log
+      .projection()
+      .timeline.flatMap((entry) => (entry.type === 'record' ? [readToolRecord(entry)?.state] : []))
+      .filter(Boolean),
     ['skipped'],
   );
   assert.equal(
     log
       .projection()
-      .contextMessages
-      .filter((message) => message.role === 'toolResult')
+      .contextMessages.filter((message) => message.role === 'toolResult')
       .find(({ toolCallId }) => toolCallId === 'steered-call')?.state,
     'skipped',
   );
@@ -676,17 +673,24 @@ test(
     );
     const snapshots: string[][] = [];
     const lifetime = new AbortController();
-    sessions.events.addEventListener('change', (event) => {
-      if (!(event instanceof CustomEvent) || event.detail.id !== record.id) return;
-      for (const entry of event.detail.record?.records ?? []) {
-        const tool = readToolRecord(entry);
-        if (tool?.state !== 'finished') continue;
-        snapshots.push(log().map(({ toolCallId }) => toolCallId));
-        if (tool.callId === 'two') release();
-      }
-    }, { signal: lifetime.signal });
+    sessions.events.addEventListener(
+      'change',
+      (event) => {
+        if (!(event instanceof CustomEvent) || event.detail.id !== record.id) return;
+        for (const entry of event.detail.record?.records ?? []) {
+          const tool = readToolRecord(entry);
+          if (tool?.state !== 'finished') continue;
+          snapshots.push(log().map(({ toolCallId }) => toolCallId));
+          if (tool.callId === 'two') release();
+        }
+      },
+      { signal: lifetime.signal },
+    );
     try {
-      await agent.prompt(ctx, record, 'Run batch', () => {}, { fallback: model, signal: AbortSignal.timeout(3000) });
+      await agent.prompt(ctx, record, 'Run batch', () => {}, {
+        fallback: model,
+        signal: AbortSignal.timeout(3000),
+      });
     } finally {
       lifetime.abort();
     }

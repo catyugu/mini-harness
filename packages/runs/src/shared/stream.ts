@@ -54,7 +54,10 @@ export function updateRecords(records: readonly LiveRecord[], event: RecordUpdat
   if (event.operation === 'remove') return records.filter((record) => record.id !== id);
   const next = [...records];
   if (event.operation === 'set') {
-    next.splice(index < 0 ? next.length : index, index < 0 ? 0 : 1, { ...event.record, ...(next[index]?.streams && { streams: next[index].streams }) });
+    next.splice(index < 0 ? next.length : index, index < 0 ? 0 : 1, {
+      ...event.record,
+      ...(next[index]?.streams && { streams: next[index].streams }),
+    });
   } else {
     if (index < 0) throw new Error('Record has not been opened: ' + id);
     const record = next[index];
@@ -63,7 +66,9 @@ export function updateRecords(records: readonly LiveRecord[], event: RecordUpdat
       ...record,
       streams: {
         ...streams,
-        [event.channel]: ((Object.hasOwn(streams, event.channel) ? streams[event.channel] : '') + event.text).slice(-1048576),
+        [event.channel]: (
+          (Object.hasOwn(streams, event.channel) ? streams[event.channel] : '') + event.text
+        ).slice(-1048576),
       },
     };
   }

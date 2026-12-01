@@ -277,7 +277,8 @@ export const apply = (ctx, config) => {
   assert.equal(
     expectPresent(
       saved.timeline.find(
-        (entry: { type: string; plugin?: string; kind?: string }) => entry.type === 'record' && entry.plugin === 'core:tools' && entry.kind === 'execution',
+        (entry: { type: string; plugin?: string; kind?: string }) =>
+          entry.type === 'record' && entry.plugin === 'core:tools' && entry.kind === 'execution',
       ),
       'persisted tool result',
     ).content[0]?.text,
@@ -603,8 +604,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
       app.runtime.plugins.ctx.harnessSessions
         .log(id)
         .projection()
-        .contextMessages
-        .filter((message) => message.role === 'toolResult')
+        .contextMessages.filter((message) => message.role === 'toolResult')
         .at(-1),
       'tool result',
     );
@@ -742,8 +742,7 @@ export const apply = (ctx) => {
     app.runtime.plugins.ctx.harnessSessions
       .log(parent.id)
       .projection()
-      .contextMessages
-      .filter((message) => message.role === 'toolResult')
+      .contextMessages.filter((message) => message.role === 'toolResult')
       .every(({ state }) => state === 'finished'),
   );
   assert.deepEqual(app.runtime.plugins.ctx.harnessModelPreference.recent(), applicationChoice);

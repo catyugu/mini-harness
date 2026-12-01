@@ -18,7 +18,10 @@ declare module 'mini-harness/cordis' {
 export function projectRecord<T extends LiveRecord>(ctx: Context, sessionId: string, record: T): T {
   const scope = ctx.harnessSessions.runScope(sessionId);
   let current = record;
-  for (const { context, callback } of ctx.events.listeners('conversation/record-projection', scopeTarget(ctx, scope))) {
+  for (const { context, callback } of ctx.events.listeners(
+    'conversation/record-projection',
+    scopeTarget(ctx, scope),
+  )) {
     try {
       const content = callback({ sessionId, scope, record: structuredClone(current) });
       if (content !== undefined) current = { ...current, content: structuredClone(content) };
@@ -29,6 +32,10 @@ export function projectRecord<T extends LiveRecord>(ctx: Context, sessionId: str
   return current;
 }
 
-export function projectHistory(ctx: Context, sessionId: string, timeline: RunHistoryEntry[]): RunHistoryEntry[] {
-  return timeline.map((entry) => entry.type === 'record' ? projectRecord(ctx, sessionId, entry) : entry);
+export function projectHistory(
+  ctx: Context,
+  sessionId: string,
+  timeline: RunHistoryEntry[],
+): RunHistoryEntry[] {
+  return timeline.map((entry) => (entry.type === 'record' ? projectRecord(ctx, sessionId, entry) : entry));
 }

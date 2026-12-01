@@ -25,7 +25,9 @@ export class ToolViewRegistry implements ToolViews {
   }
 
   subscribe(listener: (name: string) => void, signal: AbortSignal) {
-    this.events.addEventListener('change', (event) => listener((event as CustomEvent<string>).detail), { signal });
+    this.events.addEventListener('change', (event) => listener((event as CustomEvent<string>).detail), {
+      signal,
+    });
   }
 
   render(tool: ToolView, signal: AbortSignal, placement: ToolPlacement = 'body') {

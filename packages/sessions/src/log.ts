@@ -86,7 +86,12 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
   }
 
   protected validateRecord(entry: SessionEntry) {
-    validateEvent(entry, entry.type === 'tool-accepted' && entry.displays?.length ? projectMessage(entry, this.execution) : undefined);
+    validateEvent(
+      entry,
+      entry.type === 'tool-accepted' && entry.displays?.length
+        ? projectMessage(entry, this.execution)
+        : undefined,
+    );
     if (entry.type === 'tool-schema' && digest(entry.tools) !== entry.hash)
       throw new Error('Tool schema digest does not match its content');
     if (entry.type === 'model-request') {
@@ -269,7 +274,11 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
     );
   }
 
-  acceptToolResult(executionId: string, content: NativeToolMessage['content'], displays?: SessionEvent['displays']) {
+  acceptToolResult(
+    executionId: string,
+    content: NativeToolMessage['content'],
+    displays?: SessionEvent['displays'],
+  ) {
     const raw = this.byId.get(executionId);
     if (raw?.type !== 'tool-execution') throw new Error('Tool acceptance references a missing execution');
     return this.append({

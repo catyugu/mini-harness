@@ -23,7 +23,10 @@ test('enabled Shell runs consecutive commands without approval and respects read
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   assert.deepEqual((await request('/approvals')).body, []);
   const history = (await request('/sessions/' + session.id)).body.timeline;
-  const results = history.filter((entry: { type: string; plugin?: string; kind?: string }) => entry.type === 'record' && entry.plugin === 'core:tools' && entry.kind === 'execution');
+  const results = history.filter(
+    (entry: { type: string; plugin?: string; kind?: string }) =>
+      entry.type === 'record' && entry.plugin === 'core:tools' && entry.kind === 'execution',
+  );
   assert.equal(results.length, 2);
   assert.ok(
     results.every(
@@ -141,13 +144,24 @@ test('foreground Shell streams live output and commits one final result', async 
       (records) => records.some((record) => record.streams?.stdout?.includes('live-shell-output')),
     );
     const active = (await request('/sessions/' + id)).body;
-    assert.match(active.records.find((record: { kind: string }) => record.kind === 'execution').streams.stdout, /live-shell-output/);
-    assert.ok(events.some((event) => event.type === 'record-update' && event.operation === 'append' && event.channel === 'stdout'));
+    assert.match(
+      active.records.find((record: { kind: string }) => record.kind === 'execution').streams.stdout,
+      /live-shell-output/,
+    );
+    assert.ok(
+      events.some(
+        (event) =>
+          event.type === 'record-update' && event.operation === 'append' && event.channel === 'stdout',
+      ),
+    );
     release();
     assert.equal(await work, 'Done');
     const completed = (await request('/sessions/' + id)).body;
     assert.deepEqual(completed.records, []);
-    const results = completed.timeline.filter((entry: { type: string; plugin?: string; kind?: string }) => entry.type === 'record' && entry.plugin === 'core:tools' && entry.kind === 'execution');
+    const results = completed.timeline.filter(
+      (entry: { type: string; plugin?: string; kind?: string }) =>
+        entry.type === 'record' && entry.plugin === 'core:tools' && entry.kind === 'execution',
+    );
     assert.equal(results.length, 1);
     assert.deepEqual(results[0].metadata.details, { exitCode: 0, timeoutMs: 15000 });
     assert.equal(results[0].metadata.state, 'finished');

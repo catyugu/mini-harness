@@ -66,12 +66,15 @@ export function displayMessage(
             ? (message.errorMessage ?? 'Model request failed')
             : undefined,
       };
-
   }
 }
 
 /** Select content explicitly from the event, without interpreting its business meaning. */
-export function displayContent(event: SessionEvent, display: RecordPresentation, message?: NativeMessage): unknown {
+export function displayContent(
+  event: SessionEvent,
+  display: RecordPresentation,
+  message?: NativeMessage,
+): unknown {
   if (!display.source) return display.content;
   let value: unknown = message && event.type !== 'message' ? { ...event, message } : event;
   for (const key of display.source) {
@@ -87,7 +90,11 @@ export function displayContent(event: SessionEvent, display: RecordPresentation,
   return value;
 }
 
-export function displayRecords(entry: SessionEntry, runId?: string, message?: NativeMessage): SessionDisplayRecord[] {
+export function displayRecords(
+  entry: SessionEntry,
+  runId?: string,
+  message?: NativeMessage,
+): SessionDisplayRecord[] {
   return (entry.displays ?? []).map((display, index, all) => ({
     type: 'record',
     id: display.id ?? (all.length === 1 ? entry.id : entry.id + ':' + index),

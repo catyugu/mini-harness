@@ -111,11 +111,13 @@ export class SessionRun {
     );
     for (const call of pending.values()) {
       const execution = executed.get(call.id);
-      const result = execution?.result ?? toolFailure(
-        call,
-        cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
-        'cancelled',
-      );
+      const result =
+        execution?.result ??
+        toolFailure(
+          call,
+          cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
+          'cancelled',
+        );
       const displays = [toolResultRecord(runId, call, result)];
       if (execution) log.acceptToolResult(execution.id, result.content, displays);
       else log.append({ type: 'message', message: result, displays });
@@ -314,7 +316,12 @@ export class SessionRun {
           update(call, value) {
             const transform = toolTransforms().length > 0;
             if (value.state === undefined && transform) return;
-            publisher.set(toolProgressRecord(submissionId, call, { ...value, content: transform ? undefined : value.content }));
+            publisher.set(
+              toolProgressRecord(submissionId, call, {
+                ...value,
+                content: transform ? undefined : value.content,
+              }),
+            );
           },
           write(call, text, channel) {
             publisher.append(toolRecordId(submissionId, call.id), channel, text);

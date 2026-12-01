@@ -43,7 +43,10 @@ export function toolCard(ctx: Context, data: ToolView, signal: AbortSignal) {
   }
   const custom = views.render(data, signal);
   if (custom) body.append(custom);
-  const output = custom ? '' : (data.content ?? []).flatMap((part) => part.type === 'text' ? [part.text] : []).join('\n') || Object.values(data.streams ?? {}).join('');
+  const output = custom
+    ? ''
+    : (data.content ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n') ||
+      Object.values(data.streams ?? {}).join('');
   if (output) {
     const result = document.createElement('pre');
     result.className = 'code-block';
@@ -51,7 +54,8 @@ export function toolCard(ctx: Context, data: ToolView, signal: AbortSignal) {
     body.append(result);
   }
   for (const block of data.content ?? []) {
-    if (block.type !== 'image' || !/^image\/(?:png|jpeg|gif|webp)$/.test(block.mimeType) || !block.data) continue;
+    if (block.type !== 'image' || !/^image\/(?:png|jpeg|gif|webp)$/.test(block.mimeType) || !block.data)
+      continue;
     const img = document.createElement('img');
     img.alt = 'Tool output';
     img.loading = 'lazy';

@@ -31,9 +31,12 @@ export function toolResultRecord(runId: string, call: ToolCallPart, result: Nati
     arguments: call.arguments,
     state: result.state,
     elapsedMs: result.elapsedMs,
-    details: details && detailKeys
-      ? Object.fromEntries(detailKeys.filter((key) => Object.hasOwn(details, key)).map((key) => [key, details[key]]))
-      : undefined,
+    details:
+      details && detailKeys
+        ? Object.fromEntries(
+            detailKeys.filter((key) => Object.hasOwn(details, key)).map((key) => [key, details[key]]),
+          )
+        : undefined,
   };
   return {
     owner: toolRecordOwner,
