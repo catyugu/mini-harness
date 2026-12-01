@@ -9,7 +9,7 @@ The [web Profile](../../profiles/web.yml) splits this capability into Entries wi
 | Entry                       | Responsibility                                                                   |
 | --------------------------- | -------------------------------------------------------------------------------- |
 | `core:sessions-data`        | Conversation-list projection, shared selection and `harnessBrowser`.             |
-| `core:conversation`         | `miniConversation`, conversation layout and server read routes.   |
+| `core:conversation`         | `miniConversation`, conversation layout and server read routes.                  |
 | `core:composer`             | `miniComposer`, drafts and the native composer renderer.                         |
 | `core:history`              | `miniMessages` and the native history renderer.                                  |
 | `core:navigation`           | Conversation tree, search, rename, bulk selection, export and deletion controls. |

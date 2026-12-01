@@ -129,9 +129,7 @@ const setup = (ctx: Context) => {
       text.className = 'subagent-receipt';
       const update = () => {
         const child = services.session(sessionId);
-        text.textContent = child
-          ? child.title + ' · ' + runStatus(child.run)
-          : 'Accepted';
+        text.textContent = child ? child.title + ' · ' + runStatus(child.run) : 'Accepted';
       };
       services.onConversationChange(update, lifetime);
       update();
