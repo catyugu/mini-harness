@@ -24,6 +24,10 @@ The `shell` tool accepts a nonempty `command` and an optional `timeoutMs` overri
 
 Shell uses `/bin/sh` on POSIX or `cmd.exe` on Windows. On Windows, each command selects code page 65001 and sets `PYTHONIOENCODING=utf-8` in its environment. Programs that ignore these settings must be configured to emit UTF-8 themselves. `MINI_HARNESS_ATTACHMENTS` points to available attachment storage. The selected scoped `harnessProcess` provider determines how a command runs; there is no built-in isolation layer.
 
+## Danger detection
+
+Standard mode recognizes simple literal command names and options for recursive removal, destructive Git operations, disk operations and shutdown. Quoted text, command arguments and common help/dry-run options are distinguished from executable commands. Complex shell syntax (including substitutions, groups, redirections beyond the first simple command and here-documents), expanded variables, aliases and arbitrary script bodies are outside the detector's scope. Only a simple literal PowerShell Remove-Item invocation is recognized. Unrecognized commands run normally; this is not an execution boundary.
+
 ## Output and lifetime
 
 Shell decodes stdout and stderr as UTF-8 streams, retaining up to the configured byte limit independently for each stream without splitting a Unicode character. The remaining text is saved as UTF-8 in separate files under the system temporary directory. Invalid UTF-8 is represented by replacement characters. The result exposes `stdoutOverflow` and `stderrOverflow` paths when applicable. Output limits do not terminate the command. Temporary files remain available for inspection until removed by the user or system temporary-file cleanup.

@@ -4,6 +4,7 @@ import type { ProcessCommand } from '@mini-harness/process-execution/api';
 import { startTestProfile } from '../../../test/support/profile.ts';
 import { createFixturePaths } from '../../../test/support/mock-provider.ts';
 import { runShellCommand } from '../src/server/command.ts';
+import { dangerousCommand } from '../src/server/risk.ts';
 import { readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
@@ -63,4 +64,34 @@ test('each stream preserves Unicode across chunks and spills complete characters
   assert.equal(small.truncated, false);
   assert.equal(small.stdoutOverflow, undefined);
   assert.equal(small.stderrOverflow, undefined);
+});
+
+test('danger detection recognizes literal commands and options rather than text', () => {
+  const cases: [boolean, string, boolean][] = [
+    [false, 'echo reboot', false],
+    [false, 'rg "rm -rf" src', false],
+    [false, 'git log --grep="shutdown"', false],
+    [false, 'git clean -nfd', false],
+    [false, 'git clean --exclude -f', false],
+    [false, 'git reset --help', false],
+    [false, 'rm -- -rf', false],
+    [false, 'echo "hello; rm -rf build"', false],
+    [false, 'echo ok # rm -rf build', false],
+    [false, "cat <<EOF\nrm -rf build\nEOF", false],
+    [false, 'rm -rf build', true],
+    [false, 'cd src && git reset --hard', true],
+    [false, 'git -C repo clean -fd', true],
+    [false, 'git push --force-with-lease', true],
+    [false, 'git push --dry-run --force', false],
+    [false, 'git push origin :refs/heads/old', true],
+    [true, 'echo reboot', false],
+    [true, 'echo "ok & rd /s build"', false],
+    [true, 'echo ok ^& rd /s build', false],
+    [true, 'shutdown /a', false],
+    [true, 'RMDIR /S /Q build', true],
+    [true, 'cd src && git.exe reset --hard', true],
+    [true, 'powershell -NoProfile -Command "Remove-Item -Recurse build"', true],
+  ];
+  for (const [windows, command, risky] of cases)
+    assert.equal(Boolean(dangerousCommand(command, windows)), risky, command);
 });
