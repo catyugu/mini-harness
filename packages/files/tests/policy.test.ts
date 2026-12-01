@@ -37,6 +37,7 @@ test('explicit reads use native paths while searches and writes use the workspac
       'file tool ' + name,
     ).execute(value as Record<string, unknown>, {
       callId: 'test',
+      executionScope: {},
       signal: new AbortController().signal,
       update() {},
       write() {},
