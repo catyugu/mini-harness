@@ -313,14 +313,8 @@ export class SessionRun {
             return undefined;
           },
           update(call, value) {
-            const transform = toolTransforms().length > 0;
-            if (transform) return;
-            publisher.set(
-              toolProgressRecord(submissionId, call, {
-                ...value,
-                content: transform ? undefined : value.content,
-              }),
-            );
+            if (toolTransforms().length) return;
+            publisher.set(toolProgressRecord(submissionId, call, value));
           },
           write(call, text, channel) {
             publisher.append(toolRecordId(submissionId, call.id), channel, text);

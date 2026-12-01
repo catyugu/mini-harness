@@ -28,7 +28,7 @@ function toolView(work: Work): ToolView {
   return {
     name: work.tool,
     arguments: work.arguments,
-    state: work.result?.toolState ?? work.progress?.state ?? 'running',
+    state: work.result?.toolState ?? 'running',
     details: work.result?.details,
   };
 }

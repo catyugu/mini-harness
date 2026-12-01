@@ -10,7 +10,6 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { readServerInfo } from '@mini-harness/host/process';
 import { parseNpmPackResult } from './npm-pack.ts';
-import { waitUntil } from '../test/support/api-fixture.ts';
 import { createFixturePaths, createMockProvider } from '../test/support/mock-provider.ts';
 
 const execFile = promisify(exec);
