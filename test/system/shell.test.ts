@@ -249,6 +249,15 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.equal((await childRun).state, 'denied');
 
   mkdirSync(target);
+  const cancelled = assert.rejects(
+    runTool(childTool, 'deleted-child-risk', { command }, { signal: AbortSignal.timeout(5000) }),
+  );
+  await pending();
+  await ctx.harnessSessions.delete([child.id]);
+  await cancelled;
+  assert.deepEqual((await request('/shell/approvals')).body, []);
+  assert.ok(existsSync(target));
+
   assert.equal((await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status, 200);
   const revoked = run();
   const [fifth] = await pending();

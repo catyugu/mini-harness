@@ -5,36 +5,17 @@ import type { ProcessCommand } from '@mini-harness/process-execution/api';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
 import { ApprovalDenied, setupApprovals } from './approval.ts';
-import { dangerousCommand } from './risk.ts';
 
 export function setup(ctx: Context) {
   ctx.effect(() => ctx.harnessChanges.register('files'));
   const workspace = ctx.harnessSessions;
-  const approvals = setupApprovals(ctx);
-  const approvedCommands = new Map<string, Set<string>>();
-  ctx.effect(() =>
-    workspace.beforeDelete({
-      async quiesce(ids) {
-        for (const id of ids) approvedCommands.delete(id);
-      },
-    }),
-  );
-  ctx.effect(() => () => approvedCommands.clear());
-  ctx.inject(['harnessRoutes'], (web) => {
-    web.effect(() =>
-      web.harnessRoutes.register('DELETE', '/api/sessions/:id/shell/approved-commands', ({ params }) => {
-        workspace.assertAvailable(params.id);
-        approvedCommands.delete(params.id);
-        return { ok: true };
-      }),
-    );
-  });
   const windows = process.platform === 'win32';
   const options = ctx.fiber.effectiveConfig as {
     timeoutMs: number;
     approvalTimeoutMs: number;
     maxOutputBytes: number;
   };
+  const approvals = setupApprovals(ctx, options.approvalTimeoutMs);
   const tool = (sessionId: string, caller = ctx) =>
     defineTool({
       name: 'shell',
@@ -59,37 +40,11 @@ export function setup(ctx: Context) {
       execute: async (args, { signal, write }): Promise<ToolResult> => {
         const cwd = workspace.workspacePath(sessionId);
         if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
-        const checkPermission = () => {
-          signal.throwIfAborted();
-          if (caller.get('harnessToolPolicy')?.(sessionId, { name: 'shell' }) === false)
-            throw new Error('Tool denied by conversation policy: shell');
-        };
-        checkPermission();
-        if (workspace.assertAvailable(sessionId).permission === 'standard') {
-          const risk = dangerousCommand(args.command);
-          const key = JSON.stringify([cwd, args.command]);
-          if (risk && !approvedCommands.get(sessionId)?.has(key)) {
-            try {
-              const grant = await approvals.request(
-                sessionId,
-                cwd,
-                args.command,
-                risk,
-                options.approvalTimeoutMs,
-                signal,
-              );
-              checkPermission();
-              workspace.assertAvailable(sessionId);
-              if (grant === 'session') {
-                const commands = approvedCommands.get(sessionId) ?? new Set<string>();
-                commands.add(key);
-                approvedCommands.set(sessionId, commands);
-              }
-            } catch (error) {
-              if (!(error instanceof ApprovalDenied)) throw error;
-              return { state: 'denied', content: [{ type: 'text', text: error.message }] };
-            }
-          }
+        try {
+          await approvals.authorize(sessionId, cwd, args.command, signal, caller);
+        } catch (error) {
+          if (!(error instanceof ApprovalDenied)) throw error;
+          return { state: 'denied', content: [{ type: 'text', text: error.message }] };
         }
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
