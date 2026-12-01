@@ -21,7 +21,7 @@ export function readToolRecord(record: {
   metadata?: unknown;
   content?: unknown;
   streams?: Readonly<Record<string, string>>;
-}): ToolView | undefined {
+}): (ToolView & { callId: string }) | undefined {
   if (record.plugin !== toolRecordOwner.pluginId || record.kind !== toolRecordKind) return;
   return {
     ...(record.metadata as ToolRecordMetadata),

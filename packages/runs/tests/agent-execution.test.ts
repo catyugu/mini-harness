@@ -12,6 +12,7 @@ import type { InboxItem } from '@mini-harness/sessions/log-api';
 import type { RunStreamEvent } from '../src/shared/stream.ts';
 import { SessionRun } from '../src/session-run.ts';
 import { nativeExecutor } from '@mini-harness/tools/execution';
+import { readToolRecord } from '@mini-harness/tools/record';
 import type { SessionStore } from '@mini-harness/sessions/records';
 import { startTestProfile } from '../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools/api';
@@ -295,8 +296,8 @@ test('tool execution uses the advertised registration and does not execute a hot
     sessions
       .log(record.id)
       .projection()
-      .timeline.filter(isViewMessage)
-      .find((message) => message.role === 'toolResult')?.toolState,
+      .contextMessages
+      .find((message) => message.role === 'toolResult')?.state,
     'error',
   );
 });
@@ -340,7 +341,7 @@ test('malformed tool arguments become durable error results without invoking the
     sessions
       .log(record.id)
       .projection()
-      .timeline.filter(isViewMessage)
+      .contextMessages
       .filter((message) => message.role === 'toolResult').length,
     1,
   );
@@ -379,15 +380,12 @@ test('cancellation closes the whole tool batch durably and never executes later 
       },
     }),
   );
-  const events: RunStreamEvent[] = [];
   await assert.rejects(
     agent.prompt(
       ctx,
       record,
       'Run tools',
-      (event) => {
-        events.push(event);
-      },
+      () => {},
       { fallback: model, signal: controller.signal },
     ),
     /Stopped by test/,
@@ -395,19 +393,19 @@ test('cancellation closes the whole tool batch durably and never executes later 
   const results = sessions
     .log(record.id)
     .projection()
-    .timeline.filter(isViewMessage)
+    .contextMessages
     .filter((message) => message.role === 'toolResult');
   assert.equal(ranFirst, 1);
   assert.equal(ranSecond, 0);
   assert.deepEqual(
-    results.map(({ toolCallId, toolState }) => [toolCallId, toolState]),
+    results.map(({ toolCallId, state }) => [toolCallId, state]),
     [
       ['one', 'cancelled'],
       ['two', 'skipped'],
     ],
   );
   assert.deepEqual(
-    events.flatMap((event) => (event.type === 'tool-end' ? [event.message.toolState] : [])),
+    sessions.log(record.id).projection().timeline.flatMap((entry) => entry.type === 'record' ? [readToolRecord(entry)?.state] : []).filter(Boolean),
     ['cancelled', 'skipped'],
   );
 });
@@ -592,15 +590,15 @@ test('steering accepts off, skips deterministic failures and resets incompatible
   assert.deepEqual(levels, ['off', 'off', 'high', undefined]);
   assert.ok(!events.some(({ type }) => type === 'error'));
   assert.deepEqual(
-    events.flatMap((event) => (event.type === 'tool-end' ? [event.message.toolState] : [])),
+    log.projection().timeline.flatMap((entry) => entry.type === 'record' ? [readToolRecord(entry)?.state] : []).filter(Boolean),
     ['skipped'],
   );
   assert.equal(
     log
       .projection()
-      .timeline.filter(isViewMessage)
+      .contextMessages
       .filter((message) => message.role === 'toolResult')
-      .find(({ toolCallId }) => toolCallId === 'steered-call')?.toolState,
+      .find(({ toolCallId }) => toolCallId === 'steered-call')?.state,
     'skipped',
   );
   assert.deepEqual(log.inbox(), []);
@@ -677,18 +675,21 @@ test(
       }),
     );
     const snapshots: string[][] = [];
-    await agent.prompt(
-      ctx,
-      record,
-      'Run batch',
-      (event) => {
-        if (event.type === 'tool-end' && event.message.toolState === 'finished') {
-          snapshots.push(log().map(({ toolCallId }) => toolCallId));
-          if (event.message.toolCallId === 'two') release();
-        }
-      },
-      { fallback: model, signal: AbortSignal.timeout(3000) },
-    );
+    const lifetime = new AbortController();
+    sessions.events.addEventListener('change', (event) => {
+      if (!(event instanceof CustomEvent) || event.detail.id !== record.id) return;
+      for (const entry of event.detail.record?.records ?? []) {
+        const tool = readToolRecord(entry);
+        if (tool?.state !== 'finished') continue;
+        snapshots.push(log().map(({ toolCallId }) => toolCallId));
+        if (tool.callId === 'two') release();
+      }
+    }, { signal: lifetime.signal });
+    try {
+      await agent.prompt(ctx, record, 'Run batch', () => {}, { fallback: model, signal: AbortSignal.timeout(3000) });
+    } finally {
+      lifetime.abort();
+    }
     assert.deepEqual(started, ['before', 'one', 'two', 'after']);
     assert.deepEqual(snapshots, [
       ['before'],

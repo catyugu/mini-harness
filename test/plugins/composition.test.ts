@@ -1,6 +1,5 @@
 import { sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
-import { isViewMessage } from '@mini-harness/sessions/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -278,7 +277,7 @@ export const apply = (ctx, config) => {
   assert.equal(
     expectPresent(
       saved.timeline.find(
-        (message: { role: string; content: { text?: string }[] }) => message.role === 'toolResult',
+        (entry: { type: string; plugin?: string; kind?: string }) => entry.type === 'record' && entry.plugin === 'core:tools' && entry.kind === 'execution',
       ),
       'persisted tool result',
     ).content[0]?.text,
@@ -604,7 +603,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
       app.runtime.plugins.ctx.harnessSessions
         .log(id)
         .projection()
-        .timeline.filter(isViewMessage)
+        .contextMessages
         .filter((message) => message.role === 'toolResult')
         .at(-1),
       'tool result',
@@ -620,7 +619,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   ]) {
     await sendRun(app.runtime.plugins.ctx.harnessRuns, id, 'shell execution');
     assert.deepEqual((await request('/approvals')).body, []);
-    assert.equal(lastTool(id).toolState, 'finished');
+    assert.equal(lastTool(id).state, 'finished');
     assert.match(JSON.stringify(lastTool(id).content), new RegExp(expected));
   }
 });
@@ -743,9 +742,9 @@ export const apply = (ctx) => {
     app.runtime.plugins.ctx.harnessSessions
       .log(parent.id)
       .projection()
-      .timeline.filter(isViewMessage)
+      .contextMessages
       .filter((message) => message.role === 'toolResult')
-      .every(({ toolState }) => toolState === 'finished'),
+      .every(({ state }) => state === 'finished'),
   );
   assert.deepEqual(app.runtime.plugins.ctx.harnessModelPreference.recent(), applicationChoice);
   assert.equal(
