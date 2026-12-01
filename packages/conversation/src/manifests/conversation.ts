@@ -49,7 +49,6 @@ const plugin: Plugin.Object = {
     'harnessRuns',
     'harnessWorkspaces',
     'harnessRoutes',
-    'harnessApprovals',
   ],
   apply: setup,
 };

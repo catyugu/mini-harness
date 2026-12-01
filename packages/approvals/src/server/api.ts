@@ -1,4 +1,4 @@
-import type { Approval, ApprovalChoice, ApprovalGrant } from '../shared/request.ts';
+import type { ApprovalChoice, ApprovalGrant } from '../shared/request.ts';
 export type { ApprovalChoice, ApprovalGrant } from '../shared/request.ts';
 
 export class ApprovalDenied extends Error {}
@@ -31,16 +31,3 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-export interface ApprovalPort {
-  readonly events: EventTarget;
-  has(id: string): boolean;
-  list(): Approval[];
-  decide(id: string, choice: ApprovalChoice): void;
-  approveSession(id: string): void;
-}
-
-declare module 'mini-harness/cordis' {
-  interface Context {
-    harnessApprovals: ApprovalPort;
-  }
-}

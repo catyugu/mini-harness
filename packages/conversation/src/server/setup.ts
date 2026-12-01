@@ -23,7 +23,6 @@ export function setup(ctx: Context) {
   };
   track(ctx.harnessSessions.events, (event) => (event.detail.queue ? 'queue' : 'sessions'));
   track(ctx.harnessRuns.events, () => 'sessions');
-  track(ctx.harnessApprovals.events, () => 'sessions');
   registerSessionRoutes(ctx, (id): ConversationView => {
     const { harnessSessions: sessions, harnessRuns } = ctx;
     const record = sessions.assertAvailable(id);

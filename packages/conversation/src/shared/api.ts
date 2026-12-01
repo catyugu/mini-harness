@@ -8,7 +8,6 @@ import type { SessionRecord } from '@mini-harness/sessions/identity';
 
 export interface Conversation extends SessionRecord {
   updatedAt: string;
-  waitingApproval?: boolean;
   model?: ModelChoice;
   run?: RunInfo;
   logError?: string;

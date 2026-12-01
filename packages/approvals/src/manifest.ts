@@ -14,7 +14,7 @@ export const metadata: PluginInfo = {
 
 const plugin: Plugin.Object = {
   inject: ['harnessChanges', 'harnessSessions'],
-  provide: ['harnessApprovals', 'harnessApprovalRequests'],
+  provide: ['harnessApprovalRequests'],
   apply(ctx) {
     const approvals = new Approvals();
     const changes = ctx.harnessChanges;
@@ -26,7 +26,15 @@ const plugin: Plugin.Object = {
       approvals.events.addEventListener('change', changed);
       return () => approvals.events.removeEventListener('change', changed);
     });
-    ctx.provide('harnessApprovals', approvals);
+    ctx.effect(() => {
+      const sessions = ctx.harnessSessions;
+      const permission = (event: Event) => {
+        if (event instanceof CustomEvent && event.detail.permission === 'fullAccess')
+          approvals.approveSession(event.detail.id);
+      };
+      sessions.events.addEventListener('permission', permission);
+      return () => sessions.events.removeEventListener('permission', permission);
+    });
     const requests: ApprovalRequests = Service.track({
       request(id, prompt, signal, executionScope) {
         const caller = Service.caller(this);

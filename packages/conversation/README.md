@@ -17,7 +17,7 @@ The [web Profile](../../profiles/web.yml) splits this capability into Entries wi
 
 The [conversation schema](src/manifests/conversation.ts) defines the global `messageMode` default. **Default sending mode** edits this default. The composer exposes the conversation's selected delivery mode only while its Run is active. It keeps submission controls in its own row and groups auxiliary controls from the `conversation.composer` outlet in one overflow menu when space is limited. The single `conversation.composer-primary` outlet reserves inline space for controls that commands can invoke directly. Models contributes its picker there. Idle messages use normal submission without an explicit delivery mode. Internal messages have collapsed, source-labeled display records; their model input remains unchanged. Delivery belongs to [Runs](../runs/README.md).
 
-Server composition requires Sessions, Runs, Workspaces, Approvals, Routes and Changes. Browser dependencies differ by Entry; the declarations in [`manifests/`](src/manifests/) and the corresponding browser setup files are authoritative. Models supplies available model choices, Layout supplies placement, and Slots supplies replaceable outlets.
+Server composition requires Sessions, Runs, Workspaces, Routes and Changes. Browser dependencies differ by Entry; the declarations in [`manifests/`](src/manifests/) and the corresponding browser setup files are authoritative. Models supplies available model choices, Layout supplies placement, and Slots supplies replaceable outlets.
 
 ## Public browser contracts
 

@@ -26,7 +26,7 @@ The service derives plugin identity from the caller's Entry/Fiber and validates 
 
 Pending requests expire after five minutes by default. A caller can supply `timeoutMs` in its prompt. An identical denied or expired operation with the same session, plugin, context and message is rejected within the same execution scope without opening another prompt. Its weakly keyed denial record lives as long as the scope, including independent work that outlives its originating Run.
 
-`harnessApprovals` is the decision/projection service: it exposes pending records, decides a request by ID and releases opted-in requests for a session's Full access selection. Operation plugins should use `harnessApprovalRequests`; the shared approval UI uses the decision surface.
+Approvals owns the decision endpoint and listens for explicit Sessions permission settings to release requests that opt in to Full access. Operation plugins use `harnessApprovalRequests`; Conversation does not depend on the decision service.
 
 ## Composition and UI
 
