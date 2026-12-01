@@ -4,6 +4,7 @@ import { button, field } from '@mini-harness/ui-primitives/primitives';
 import { shellLimits } from '../shared/limits.ts';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { ToolView } from '@mini-harness/tools/browser/api';
+import { registerApprovals } from './approval.ts';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
@@ -154,7 +155,8 @@ function registerPermissionActions(ctx: Context) {
   );
 }
 
-const setup = (ctx: Context) => {
+const setup = async (ctx: Context) => {
+  await registerApprovals(ctx);
   ctx.inject(['miniConversation', 'miniSlots', 'miniPrimitives'], registerPermissionActions);
   ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
   ctx.effect(() => ctx.miniToolViews.register('shell', renderResult));
@@ -162,4 +164,4 @@ const setup = (ctx: Context) => {
   ctx.effect(() => ctx.miniToolViews.register('shell', renderInput, 'input'));
   ctx.effect(() => ctx.miniToolViews.register('shell', renderDiagnostics, 'diagnostics'));
 };
-export default { inject: ['miniToolViews'], provide: [], apply: setup };
+export default { inject: ['miniToolViews', 'miniProjections'], provide: [], apply: setup };

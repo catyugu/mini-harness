@@ -21,7 +21,7 @@ test('enabled Shell runs consecutive commands without approval and respects read
   const { body: session } = await request('/sessions', 'POST', {});
   await request('/sessions/' + session.id + '/runs', 'POST', { message: 'Run twice' });
   assert.equal((await finish(session.id)).body.run.state, 'completed');
-  assert.deepEqual((await request('/approvals')).body, []);
+  assert.deepEqual((await request('/shell/approvals')).body, []);
   const history = (await request('/sessions/' + session.id)).body.timeline;
   const results = history.filter(
     (entry: { type: string; plugin?: string; kind?: string }) =>
@@ -52,6 +52,7 @@ test('enabled Shell runs consecutive commands without approval and respects read
   assert.match(await advertised(sibling.id), /"name":"shell"/);
   await app.runtime.configuration.update({ entries: { shell: { disabled: true } } });
   assert.doesNotMatch(await advertised(sibling.id), /"name":"shell"/);
+  assert.equal((await request('/shell/approvals')).status, 404);
 });
 
 test('Shell preserves native workspace and environment', async (t) => {
@@ -187,20 +188,18 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
   const pending = () =>
     waitUntil(
-      async () => (await request('/approvals')).body,
+      async () => (await request('/shell/approvals')).body,
       (items) => items.length === 1,
     );
   const run = (value = command) =>
     runTool(tool, 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
 
-  const executionScope = {};
-  const denied = runTool(tool, 'risk', { command }, { executionScope, signal: AbortSignal.timeout(5000) });
+  const denied = runTool(tool, 'risk', { command }, { signal: AbortSignal.timeout(5000) });
   const [first] = await pending();
-  assert.equal(first.message, command);
-  assert.deepEqual(first.choices, ['deny', 'session', 'once']);
-  assert.equal((await request('/approvals', 'POST', { id: first.id, choice: 'fullAccess' })).status, 400);
+  assert.equal(first.command, command);
+  assert.equal((await request('/shell/approvals', 'POST', { id: first.id, choice: 'fullAccess' })).status, 400);
   assert.ok(existsSync(target));
-  await request('/approvals', 'POST', { id: first.id, choice: 'deny' });
+  await request('/shell/approvals', 'POST', { id: first.id, choice: 'deny' });
   assert.equal((await denied).state, 'denied');
   assert.ok(existsSync(target));
 
@@ -213,30 +212,33 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   ctx.harnessRuns.stop(session.id);
   const receipt = await runTool(
     background,
-    'retry-in-background',
+    'background-approval',
     { tool: 'shell', arguments: { command } },
-    { executionScope },
   );
   const base = '/sessions/' + session.id + '/background';
   const workId = String(receipt.details?.workId);
+  const [backgroundApproval] = await pending();
+  assert.equal(backgroundApproval.command, command);
+  assert.ok(existsSync(target));
+  await request('/shell/approvals', 'POST', { id: backgroundApproval.id, choice: 'deny' });
   const [retried] = await waitUntil(
     async () => (await request(base)).body,
     (items) => items[0]?.id === workId && items[0]?.state === 'completed',
   );
   assert.equal(retried.result.toolState, 'denied');
-  assert.deepEqual((await request('/approvals')).body, []);
+  assert.deepEqual((await request('/shell/approvals')).body, []);
   assert.ok(existsSync(target));
 
   const allowed = run();
   const [second] = await pending();
-  await request('/approvals', 'POST', { id: second.id, choice: 'once' });
+  await request('/shell/approvals', 'POST', { id: second.id, choice: 'once' });
   assert.equal((await allowed).state, 'finished');
   assert.ok(!existsSync(target));
 
   mkdirSync(target);
   const remembered = run();
   const [third] = await pending();
-  await request('/approvals', 'POST', { id: third.id, choice: 'session' });
+  await request('/shell/approvals', 'POST', { id: third.id, choice: 'session' });
   assert.equal((await remembered).state, 'finished');
   assert.ok(!existsSync(target));
 
@@ -246,7 +248,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
 
   const different = run(command + ' ');
   const [fourth] = await pending();
-  await request('/approvals', 'POST', { id: fourth.id, choice: 'deny' });
+  await request('/shell/approvals', 'POST', { id: fourth.id, choice: 'deny' });
   assert.equal((await different).state, 'denied');
 
   const child = ctx.harnessSessions.create({ parentId: session.id });
@@ -259,21 +261,21 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const childRun = runTool(childTool, 'child-risk', { command }, { signal: AbortSignal.timeout(5000) });
   const [childApproval] = await pending();
   assert.equal(childApproval.sessionId, child.id);
-  await request('/approvals', 'POST', { id: childApproval.id, choice: 'deny' });
+  await request('/shell/approvals', 'POST', { id: childApproval.id, choice: 'deny' });
   assert.equal((await childRun).state, 'denied');
 
   mkdirSync(target);
   assert.equal((await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status, 200);
   const revoked = run();
   const [fifth] = await pending();
-  await request('/approvals', 'POST', { id: fifth.id, choice: 'deny' });
+  await request('/shell/approvals', 'POST', { id: fifth.id, choice: 'deny' });
   assert.equal((await revoked).state, 'denied');
   assert.ok(existsSync(target));
 
   await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'fullAccess' });
   assert.equal((await run()).state, 'finished');
   assert.ok(!existsSync(target));
-  assert.deepEqual((await request('/approvals')).body, []);
+  assert.deepEqual((await request('/shell/approvals')).body, []);
 
   mkdirSync(target);
   await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
@@ -295,5 +297,5 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.equal(expired.state, 'denied');
   assert.match(JSON.stringify(expired.content), /approval expired/i);
   assert.ok(existsSync(target));
-  assert.deepEqual((await request('/approvals')).body, []);
+  assert.deepEqual((await request('/shell/approvals')).body, []);
 });

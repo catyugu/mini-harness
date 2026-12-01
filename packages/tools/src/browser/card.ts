@@ -5,7 +5,6 @@ import type { ToolView } from './api.ts';
 const labels: Record<ToolView['state'], string> = {
   finished: 'Done',
   running: 'Running',
-  'awaiting-user': 'Waiting for user',
   denied: 'Denied',
   skipped: 'Skipped',
   cancelled: 'Cancelled',

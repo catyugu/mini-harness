@@ -19,12 +19,12 @@ export async function executePreparedTool(
   callId: string,
   options: ToolInvocation & { signal: AbortSignal },
 ): Promise<ToolResult> {
-  const { signal, executionScope = {}, report, onUpdate, write, waitFor } = options;
+  const { signal, executionId, report, onUpdate, write, waitFor } = options;
   signal.throwIfAborted();
   if (!toolAvailable(tool)) throw new Error('Tool is no longer available: ' + tool.name);
   const result = await tool.execute(args, {
     callId,
-    executionScope,
+    executionId,
     signal,
     waitFor: waitFor && ((id) => waitFor(id, signal)),
     report,

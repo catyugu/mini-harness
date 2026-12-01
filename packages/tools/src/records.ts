@@ -9,7 +9,7 @@ export function toolProgressRecord(runId: string, call: ToolCallPart, update: To
     callId: call.id,
     name: call.name,
     arguments: call.arguments,
-    state: update.state ?? 'running',
+    state: 'running',
   };
   return {
     type: 'record' as const,

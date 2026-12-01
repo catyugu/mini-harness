@@ -482,25 +482,10 @@ async function checkPackage() {
         })),
       [{ title: 'Progress update', content: 'Installed SDK recorded progress' }],
     );
-    const followUp = write('/api/extensions/task-notes/follow-up', 'POST', {
+    const response = await write('/api/extensions/task-notes/follow-up', 'POST', {
       parentId: item.id,
       message: 'Follow up',
-      requireApproval: true,
     });
-    void followUp.catch(() => {});
-    const approvals = await waitUntil(
-      async () => {
-        const response = await get('/api/approvals');
-        return (await response.json()) as { id: string; sessionId: string; plugin: string }[];
-      },
-      (pending) => pending.length === 1,
-    );
-    const [approval] = approvals;
-    assert.equal(approval.sessionId, item.id);
-    assert.equal(approval.plugin, 'task-notes');
-    assert.equal((await write('/api/approvals', 'POST', { id: approval.id, choice: 'session' })).status, 400);
-    assert.equal((await write('/api/approvals', 'POST', { id: approval.id, choice: 'once' })).status, 200);
-    const response = await followUp;
     assert.equal(response.status, 200);
     const child = await response.json();
     assert.equal(child.state, 'completed');

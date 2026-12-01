@@ -32,9 +32,9 @@ export function setup(ctx: Context) {
             tool: Type.String(),
             arguments: Type.Record(Type.String(), Type.Unknown()),
           }),
-          async execute(args, { callId, signal, executionScope }) {
+          async execute(args, { callId, signal }) {
             signal.throwIfAborted();
-            const receipt = work.start(id, args.tool, args.arguments, callId, executionScope);
+            const receipt = work.start(id, args.tool, args.arguments, callId);
             return { ...json(receipt), details: receipt, detailKeys: ['workId', 'state'] };
           },
         }),

@@ -43,8 +43,8 @@ export function setup(ctx: Context) {
         model: Type.Optional(Type.String({ maxLength: 160 })),
       }),
       isConcurrencySafe: () => true,
-      execute: async (args, { signal, executionScope }) => {
-        const child = delegation.delegate(id, args, signal, executionScope.runId);
+      execute: async (args, { signal, executionId }) => {
+        const child = delegation.delegate(id, args, signal, executionId);
         return {
           ...response(child),
           details: child,
@@ -72,14 +72,14 @@ export function setup(ctx: Context) {
             ),
           }),
           isConcurrencySafe: () => true,
-          async execute({ sessionId, message, mode = 'steer' }, { signal, callId, executionScope }) {
+          async execute({ sessionId, message, mode = 'steer' }, { signal, callId, executionId }) {
             signal.throwIfAborted();
             const sender = ctx.harnessSessions.get(id);
             const target = ctx.harnessSessions.get(sessionId);
             if (!sender || !target || (target.id !== sender.parentId && target.parentId !== sender.id))
               throw new Error('Choose a direct parent or child conversation');
             const deliveryId = createHash('sha256')
-              .update(JSON.stringify([id, executionScope.runId, callId]))
+              .update(JSON.stringify([id, executionId, callId]))
               .digest('hex');
             const { messageId, taskId } = ctx.harnessRuns.send(sessionId, {
               message,
@@ -88,7 +88,7 @@ export function setup(ctx: Context) {
               origin: {
                 source: 'agent',
                 senderSessionId: id,
-                taskId: executionScope.runId,
+                taskId: executionId,
                 label: 'Agent message',
               },
             });

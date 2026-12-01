@@ -18,7 +18,6 @@ export class AgentLoop implements AgentPort {
     if (!llm) throw new Error('Required service is unavailable: harnessLlm');
     const maxTurns = this.limit();
     const knownCalls = new Set<string>();
-    const executionScope = {};
     for (let turn = 1; turn <= maxTurns; turn++) {
       signal.throwIfAborted();
       let step = await input.prepare(turn);
@@ -79,7 +78,6 @@ export class AgentLoop implements AgentPort {
         const pending = new Map(calls.map((call) => [call.id, call]));
         await executor.execute(calls, step.tools, {
           ...execution,
-          executionScope: execution?.executionScope ?? executionScope,
           signal,
           async deliver(result, workSignal) {
             const call = pending.get(result.toolCallId);

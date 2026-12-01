@@ -133,7 +133,6 @@ export class SessionRun {
     const { id } = record;
     const { signal, task, revision, fallback } = options;
     const submissionId = task.id;
-    const executionScope = { runId: submissionId };
     signal.throwIfAborted();
     const log = this.sessions.log(id);
     if (!revision) this.closeUnfinishedTools(log);
@@ -299,7 +298,7 @@ export class SessionRun {
         executor,
         tools: advertisedTools,
         execution: {
-          executionScope,
+          executionId: task.id,
           async waitFor(id, signal) {
             await task.waitFor(id, signal);
           },
@@ -315,7 +314,7 @@ export class SessionRun {
           },
           update(call, value) {
             const transform = toolTransforms().length > 0;
-            if (value.state === undefined && transform) return;
+            if (transform) return;
             publisher.set(
               toolProgressRecord(submissionId, call, {
                 ...value,

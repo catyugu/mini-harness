@@ -5,7 +5,7 @@ export const toolRecordKind = 'execution';
 
 export interface ToolView {
   name: string;
-  state: ToolResultState | 'running' | 'awaiting-user';
+  state: ToolResultState | 'running';
   content?: NativeToolMessage['content'];
   arguments?: unknown;
   details?: Record<string, unknown>;

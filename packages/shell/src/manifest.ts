@@ -26,7 +26,7 @@ export const metadata: PluginInfo = {
 
 const plugin: Plugin.Object = {
   Config,
-  inject: ['harnessSessions', 'harnessProcess', 'harnessTools', 'harnessChanges', 'harnessApprovalRequests'],
+  inject: ['harnessSessions', 'harnessProcess', 'harnessTools', 'harnessChanges'],
   apply: setup,
 };
 

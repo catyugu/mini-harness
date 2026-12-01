@@ -150,7 +150,7 @@ test('Shell delegates to a selected external process provider without approval',
     command: 'Preview command',
   });
   const response = await execution;
-  assert.deepEqual((await request('/approvals')).body, []);
+  assert.deepEqual((await request('/shell/approvals')).body, []);
   assert.match(JSON.stringify(response.content), /Preview command/);
 });
 
@@ -618,7 +618,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
     [sibling.id, 'application process'],
   ]) {
     await sendRun(app.runtime.plugins.ctx.harnessRuns, id, 'shell execution');
-    assert.deepEqual((await request('/approvals')).body, []);
+    assert.deepEqual((await request('/shell/approvals')).body, []);
     assert.equal(lastTool(id).state, 'finished');
     assert.match(JSON.stringify(lastTool(id).content), new RegExp(expected));
   }

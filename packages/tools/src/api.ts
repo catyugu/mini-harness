@@ -8,7 +8,6 @@ import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 export interface ToolUpdate {
   content?: (TextPart | ImagePart)[];
   details?: Record<string, unknown>;
-  state?: 'running' | 'awaiting-user';
 }
 export interface ToolResult {
   content: (TextPart | ImagePart)[];
@@ -52,15 +51,9 @@ export interface ToolSelection {
   resourceId?: string;
 }
 
-/** Shared identity of a logical agent execution, including independently started work. */
-export interface ExecutionScope {
-  /** The originating Run, when the execution is part of one. */
-  readonly runId?: string;
-}
-
 export interface ToolContext {
   callId: string;
-  executionScope: ExecutionScope;
+  executionId?: string;
   signal: AbortSignal;
   update(update: ToolUpdate): void;
   write(text: string, channel?: string): void;
@@ -71,7 +64,7 @@ export interface ToolContext {
 
 export interface ToolInvocation {
   signal?: AbortSignal;
-  executionScope?: ExecutionScope;
+  executionId?: string;
   onUpdate?(update: ToolUpdate): void;
   write?(text: string, channel?: string): void;
   report?(message: string): void;

@@ -104,10 +104,6 @@
       "types": "./dist/types/packages/agent/src/prompt-api.d.ts",
       "default": "./dist/packages/agent/src/prompt-api.js"
     },
-    "./approvals": {
-      "types": "./dist/types/packages/approvals/src/server/api.d.ts",
-      "default": "./dist/packages/approvals/src/server/api.js"
-    },
     "./conversation/display-events": {
       "types": "./dist/types/packages/conversation/src/server/display-events.d.ts",
       "default": "./dist/packages/conversation/src/server/display-events.js"

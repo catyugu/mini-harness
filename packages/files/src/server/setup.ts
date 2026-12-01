@@ -45,9 +45,9 @@ export function setup(ctx: Context) {
               if (typeof path !== 'string') return result;
               changes.invalidate('files', session.workspaceId ?? undefined);
               const changedPath = relative(root, resolve(root, path)).split(sep).join('/');
-              const { runId } = args[1].executionScope;
-              if (runId && result.state === 'finished')
-                caller.get('harnessRuns')?.recordChange(id, runId, changedPath);
+              const { executionId } = args[1];
+              if (executionId && result.state === 'finished')
+                caller.get('harnessRuns')?.recordChange(id, executionId, changedPath);
               return { ...result, details: { ...result.details, changedPath } };
             },
           };

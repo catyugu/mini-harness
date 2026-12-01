@@ -124,18 +124,6 @@ importers:
         specifier: workspace:*
         version: link:../ui-runtime
 
-  packages/approvals:
-    dependencies:
-      '@mini-harness/platform':
-        specifier: workspace:*
-        version: link:../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../plugin-api
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../ui-runtime
-
   packages/background:
     dependencies:
       '@mini-harness/platform':
@@ -500,9 +488,6 @@ importers:
 
   packages/shell:
     dependencies:
-      '@mini-harness/approvals':
-        specifier: workspace:*
-        version: link:../approvals
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform

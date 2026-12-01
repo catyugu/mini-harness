@@ -4,12 +4,13 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { ProcessCommand } from '@mini-harness/process-execution/api';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
-import { ApprovalDenied } from '@mini-harness/approvals/api';
+import { ApprovalDenied, setupApprovals } from './approval.ts';
 import { dangerousCommand } from './risk.ts';
 
 export function setup(ctx: Context) {
   ctx.effect(() => ctx.harnessChanges.register('files'));
   const workspace = ctx.harnessSessions;
+  const approvals = setupApprovals(ctx);
   const approvedCommands = new Map<string, Set<string>>();
   ctx.effect(() =>
     workspace.beforeDelete({
@@ -55,7 +56,7 @@ export function setup(ctx: Context) {
         { additionalProperties: false },
       ),
       background: true,
-      execute: async (args, { signal, write, update, executionScope }): Promise<ToolResult> => {
+      execute: async (args, { signal, write }): Promise<ToolResult> => {
         const cwd = workspace.workspacePath(sessionId);
         if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
         const checkPermission = () => {
@@ -68,20 +69,9 @@ export function setup(ctx: Context) {
           const risk = dangerousCommand(args.command);
           const key = JSON.stringify([cwd, args.command]);
           if (risk && !approvedCommands.get(sessionId)?.has(key)) {
-            update({ state: 'awaiting-user' });
             try {
-              const grant = await ctx.harnessApprovalRequests.request(
-                sessionId,
-                {
-                  title: 'Dangerous command: ' + risk,
-                  message: args.command,
-                  choices: ['deny', 'session', 'once'],
-                  context: cwd,
-                  timeoutMs: options.approvalTimeoutMs,
-                  followFullAccess: true,
-                },
-                signal,
-                executionScope,
+              const grant = await approvals.request(
+                sessionId, cwd, args.command, risk, options.approvalTimeoutMs, signal,
               );
               checkPermission();
               workspace.assertAvailable(sessionId);
@@ -94,7 +84,6 @@ export function setup(ctx: Context) {
               if (!(error instanceof ApprovalDenied)) throw error;
               return { state: 'denied', content: [{ type: 'text', text: error.message }] };
             }
-            update({ state: 'running' });
           }
         }
         const execution = caller.get('harnessProcess');

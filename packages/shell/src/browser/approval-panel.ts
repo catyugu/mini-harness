@@ -1,38 +1,38 @@
 import type { Context } from 'mini-harness/cordis';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import type { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
-import type { Approval } from '../shared/request.ts';
+import { approvalChoices, type ShellApproval } from '../shared/approval.ts';
 
 const labels = { deny: 'Deny', once: 'Allow once', session: 'Allow for session' };
 
-export function mountApprovals(ctx: Context, approvals: RemoteStore<Approval[]>, signal: AbortSignal) {
-  const { miniConversation: conversation, miniWorkspaces: workspaces, miniPrimitives: primitives } = ctx;
+export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApproval[]>, signal: AbortSignal) {
+  const { miniConversation: conversation, miniPrimitives: primitives } = ctx;
   const list = document.createElement('div');
   list.className = 'ui-stack';
   const cards = new Map<string, HTMLElement>();
-  function createCard(approval: Approval, workspace: string) {
+  function createCard(approval: ShellApproval) {
     const card = document.createElement('section');
     card.className = 'approval-card ui-card ui-stack';
     const heading = document.createElement('header');
     heading.className = 'approval-heading';
     const title = document.createElement('strong');
-    title.textContent = approval.title;
+    title.textContent = 'Dangerous command: ' + approval.reason;
     const origin = document.createElement('small');
     origin.className = 'ui-meta';
-    origin.textContent = approval.plugin + ' · ' + workspace;
+    origin.textContent = approval.cwd;
     heading.append(title, origin);
     const message = document.createElement('pre');
     message.className = 'code-block';
-    message.textContent = approval.message;
+    message.textContent = approval.command;
     const actions = document.createElement('div');
     actions.className = 'approval-actions';
-    for (const choice of approval.choices) {
+    for (const choice of approvalChoices) {
       const action = primitives.button(labels[choice], choice === 'once' ? 'primary' : 'secondary');
       action.onclick = async () => {
         if (conversation.get().session?.id !== approval.sessionId) return;
         for (const item of actions.querySelectorAll('button')) item.disabled = true;
         try {
-          await browserRequest(ctx, '/approvals', {
+          await browserRequest(ctx, '/shell/approvals', {
             ...payload('POST', { id: approval.id, choice }),
             signal,
           });
@@ -58,10 +58,9 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<Approval[]>,
       cards.delete(id);
     }
     if (session) {
-      const workspace = workspaces.get().find(({ id }) => id === session.workspaceId)?.path ?? session.title;
       for (const approval of pending) {
         if (cards.has(approval.id)) continue;
-        const card = createCard(approval, workspace);
+        const card = createCard(approval);
         cards.set(approval.id, card);
         list.append(card);
       }
