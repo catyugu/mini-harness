@@ -6,7 +6,9 @@
   "exports": {
     "./api": "./src/api.ts",
     "./execution": "./src/execution.ts",
-    "./invocation": "./src/invocation.ts"
+    "./invocation": "./src/invocation.ts",
+    "./records": "./src/records.ts",
+    "./record": "./src/shared/record.ts"
   },
   "miniHarness": {
     "api": [

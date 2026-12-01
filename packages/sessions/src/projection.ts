@@ -27,17 +27,15 @@ export function projectMessage(
   return { ...result, content };
 }
 
-export function displayMessage<M extends NativeMessage>(
+export function displayMessage<M extends Extract<NativeMessage, { role: 'user' | 'assistant' }>>(
   entry: SessionEntry,
   message: M,
   runId?: string,
-  toolArguments?: unknown,
 ): Extract<ViewMessage, { role: M['role'] }>;
 export function displayMessage(
   entry: SessionEntry,
-  message: NativeMessage,
+  message: Extract<NativeMessage, { role: 'user' | 'assistant' }>,
   runId?: string,
-  toolArguments?: unknown,
 ): ViewMessage {
   const fields = {
     type: 'message' as const,
@@ -68,32 +66,14 @@ export function displayMessage(
             ? (message.errorMessage ?? 'Model request failed')
             : undefined,
       };
-    case 'toolResult': {
-      const { details, detailKeys } = message;
-      return {
-        ...fields,
-        role: 'toolResult',
-        content: message.content,
-        toolName: message.toolName,
-        toolCallId: message.toolCallId,
-        toolState: message.state,
-        arguments: toolArguments,
-        elapsedMs: (entry.type === 'message' ? entry.elapsedMs : undefined) ?? message.elapsedMs,
-        details:
-          details && detailKeys
-            ? Object.fromEntries(
-                detailKeys.filter((key) => Object.hasOwn(details, key)).map((key) => [key, details[key]]),
-              )
-            : undefined,
-      };
-    }
+
   }
 }
 
 /** Select content explicitly from the event, without interpreting its business meaning. */
-export function displayContent(event: SessionEvent, display: RecordPresentation): unknown {
+export function displayContent(event: SessionEvent, display: RecordPresentation, message?: NativeMessage): unknown {
   if (!display.source) return display.content;
-  let value: unknown = event;
+  let value: unknown = message && event.type !== 'message' ? { ...event, message } : event;
   for (const key of display.source) {
     if (
       (typeof key !== 'string' && (typeof key !== 'number' || !Number.isSafeInteger(key) || key < 0)) ||
@@ -107,7 +87,7 @@ export function displayContent(event: SessionEvent, display: RecordPresentation)
   return value;
 }
 
-export function displayRecords(entry: SessionEntry, runId?: string): SessionDisplayRecord[] {
+export function displayRecords(entry: SessionEntry, runId?: string, message?: NativeMessage): SessionDisplayRecord[] {
   return (entry.displays ?? []).map((display, index, all) => ({
     type: 'record',
     id: display.id ?? (all.length === 1 ? entry.id : entry.id + ':' + index),
@@ -116,7 +96,8 @@ export function displayRecords(entry: SessionEntry, runId?: string): SessionDisp
     instanceId: display.owner.instanceId,
     kind: display.kind,
     title: display.title,
-    content: displayContent(entry, display),
+    content: displayContent(entry, display, message),
+    ...(display.metadata !== undefined && { metadata: display.metadata }),
   }));
 }
 
@@ -170,24 +151,11 @@ export function projectLog(
   context: SessionContext,
 ): SessionProjection {
   const state: SessionProjection = { ...context, timeline: [], timelineSequences: [] };
-  const calls = new Map<string, unknown>();
   for (const entry of branch) {
     const start = state.timeline.length;
-    state.timeline.push(...displayRecords(entry));
     const message = projectMessage(entry, execution);
-    if (message) {
-      if (message.role === 'assistant')
-        for (const block of message.content)
-          if (block.type === 'toolCall') calls.set(block.id, block.arguments);
-      state.timeline.push(
-        displayMessage(
-          entry,
-          message,
-          undefined,
-          message.role === 'toolResult' ? calls.get(message.toolCallId) : undefined,
-        ),
-      );
-    }
+    state.timeline.push(...displayRecords(entry, undefined, message));
+    if (message && message.role !== 'toolResult') state.timeline.push(displayMessage(entry, message));
     for (let index = start; index < state.timeline.length; index++) state.timelineSequences.push(entry.seq);
   }
   return state;

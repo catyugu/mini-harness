@@ -146,7 +146,7 @@ export interface SessionLogPort {
   /** Persist the exact model-visible request, sharing schemas and branch context. */
   recordRequest(snapshot: Omit<LlmRequest, 'signal'>, purpose?: 'summary'): SessionEntry;
   /** Commit the model-visible content of a previously recorded raw execution. */
-  acceptToolResult(executionId: string, content: NativeToolMessage['content']): SessionEntry;
+  acceptToolResult(executionId: string, content: NativeToolMessage['content'], displays?: SessionEvent['displays']): SessionEntry;
   /** Read the stable components of a recorded request without materializing its messages. */
   requestDefinition(id: string): ModelRequestMetadata;
   /** Reconstruct exact model-visible inputs for audits, including distinct tool schemas. */
