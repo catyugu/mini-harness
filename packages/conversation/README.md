@@ -25,12 +25,12 @@ Server composition requires Sessions, Runs, Workspaces, Routes and Changes. Brow
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`mini-harness/conversation/controller`](src/browser/conversation-api.ts) | `miniConversation`: inspect and subscribe to state, activate a conversation, submit or queue input, cancel, retry, change permission and compact.       |
 | [`mini-harness/conversation/composer`](src/browser/composer-api.ts)       | `miniComposer`: edit the shared draft, attach files, select a model/thinking level, submit, register commands and completions, and enter revision mode. |
-| [`mini-harness/conversation/history`](src/browser/history-api.ts)         | `miniMessages`: register message actions, tool views and plugin-record renderers.                                                                       |
+| [`mini-harness/conversation/history`](src/browser/history-api.ts)         | `miniMessages`: register message actions and plugin-record renderers.                                                                       |
 | [`mini-harness/conversation/navigation`](src/browser/navigation-api.ts)   | `harnessBrowser`: read the current workspace/conversation, request navigation and observe selection changes.                                            |
 
 The composer dispatches complete registered action commands on submission after trimming surrounding whitespace, whether submitted with Enter or the Send button. Command completion and ordinary message text remain separate. Inject only the services a browser plugin uses. Registration methods returning disposers belong in `ctx.effect`; subscriptions and view callbacks accept signals. The [browser panel example](../../docs/examples/browser-panel/web.ts) contributes a message action that inserts an assistant turn into the existing draft. [Task notes](../../docs/examples/task-notes/web.ts) contributes tool and durable-record renderers.
 
-`miniConversation.get()` exposes the current read-only view, partitioned into session, history, run, partial output, tools, queue and interaction fields. Subscribe to the fields a view actually renders. Treat returned state and composer drafts as read-only, and use the service methods to make changes.
+`miniConversation.get()` exposes the current read-only view, partitioned into session, history, run, partial output, records, queue and interaction fields. Subscribe to the fields a view actually renders. Treat returned state and composer drafts as read-only, and use the service methods to make changes.
 
 The browser `conversation/initialize` event allows plugins to initialize a newly created session from workspace draft state. The controller awaits listeners before admitting the first Run.
 
@@ -54,11 +54,9 @@ Navigation cancels obsolete reads and observation, not the server run. The contr
 
 Message actions target either one original user message or an entire assistant turn. The context supplies the original `rawText`, session ID, current branch leaf and an action lifetime signal. Use the target discriminant instead of reconstructing content from rendered DOM. Action IDs are unique and `order` controls their display.
 
-Tool and record renderers use keyed priority selection. A higher priority wins; equal priorities for the same key conflict. Each mounted renderer receives a view signal. Returning `undefined` or throwing releases the attempted renderer's lifetime and lets the native fallback render. Plugin display records come from the selected SessionLog branch; a missing or failed record renderer falls back to the saved title. Private record changes still advance the projected branch leaf, preventing revision actions from using a stale leaf.
+Record renderers use keyed priority selection. A higher priority wins; equal priorities for the same key conflict. Each mounted renderer receives a view signal. Returning `undefined` or throwing releases the attempted renderer's lifetime and lets the native fallback render. Plugin display records come from the selected SessionLog branch; a missing or failed record renderer falls back to the saved title. Private record changes still advance the projected branch leaf, preventing revision actions from using a stale leaf.
 
-Tool renderers select a placement (`body`, `summary`, `status` or `action`). Tools explicitly select exposed metadata with `detailKeys`; renderers read those values from `ToolView.details`. The generic history renderer does not interpret tool-specific details. Live output is available through `ToolView.streams`.
-
-Server plugins can import [`mini-harness/conversation/display-events`](src/server/display-events.ts) and listen for `conversation/tool-projection`. The synchronous hook transforms a clone of a tool result's text/image content-block array for browser history or replay. Handlers resolve in the conversation's scope; a failed or invalid transformation is logged and preserves the previous projected content. This presentation hook does not modify the durable tool result or the model's context.
+Server plugins can import [`mini-harness/conversation/display-events`](src/server/display-events.ts) and listen for `conversation/record-projection`. The synchronous hook receives a copy of a display record, its conversation ID and scope, and can replace the presentation content. This does not change the durable record or model context. Record owners interpret their own content and metadata.
 
 ## Implementation and verification
 

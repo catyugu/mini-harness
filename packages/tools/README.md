@@ -22,3 +22,11 @@ The default executor runs concurrency-safe calls in bounded groups, with serial 
 Tool results may select presentation metadata using `detailKeys` from their `details`. The execution layer transports `ToolContext.write(text, channel)` for both foreground and background work; consumers own the output buffers. A tool may report an explicit progress state with `update({ state: 'awaiting-user' })` or `update({ state: 'running' })`.
 
 Tool executions return content blocks and an explicit terminal `state`: `finished`, `error`, `skipped`, `denied`, or `cancelled`.
+
+## Presentation
+
+Tools owns execution display records and their renderer. Runs publishes active records and commits source-backed display descriptors alongside native tool results. The tool output content is not stored a second time; metadata contains the tool name, arguments, state, elapsed time and selected details. The generic Record protocol carries live output channels and replaces the active record on settlement.
+
+Browser plugins inject `miniToolViews` and import the contract from [`mini-harness/tools/view`](src/browser/api.ts). Register a view by tool name and placement (`body`, `summary`, `status`, `action`, `input` or `diagnostics`), with optional priority. Views receive a lifetime signal and a `ToolView`, including `streams` and the details selected by `detailKeys`. Background uses the same view registry. Tools contributes the execution record renderer to Conversation's generic record registry.
+
+Server plugins can use [`mini-harness/tools/projection`](src/projection.ts) and `tools/projection` to transform a tool result's displayed content in its conversation scope, without modifying model input or durable output.

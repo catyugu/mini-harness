@@ -79,7 +79,7 @@ conversation deletion removes the entire log, including every branch.
 
 The read projection exposes:
 
-- `timeline`: the selected branch's visible messages and display records, plus applicable run terminations, with stable identities and presentation metadata.
+- `timeline`: the selected branch's visible user and assistant messages and display records, plus applicable run terminations, with stable identities and presentation metadata. Native tool results remain in `contextMessages`; Tools contributes their history records.
 - `contextMessages`: effective model messages after applying the branch's context replacements.
 - `contextEntryIds`: source IDs aligned with model messages. A checkpoint uses its replacement record's ID.
 - `model`, `thinkingLevel` and `leafId`: the selected branch's settings and identity.
@@ -87,7 +87,7 @@ The read projection exposes:
 
 Pending input is read separately through `SessionLogPort.inbox()`; `queue()` also exposes failed deliveries for the UI. See [the source contract](../packages/sessions/src/log-api.ts) for the exact projection fields.
 
-A `context-replace` event applies one or more ordered splices to the parent branch's effective model messages as one durable write. A splice can preserve source identities for one-for-one edits. Full history continues to use the original records. A branch event can carry plugin-owned display descriptors, independently of its domain fields. Each descriptor selects its own content or a source path within the event. Context Management uses this mechanism to display a committed summary without storing it twice. The effective context is updated incrementally as the branch advances and can be read without building the display timeline.
+A `context-replace` event applies one or more ordered splices to the parent branch's effective model messages as one durable write. A splice can preserve source identities for one-for-one edits. Full history continues to use the original records. A branch event can carry plugin-owned display descriptors, independently of its domain fields. Each descriptor selects its own content or a source path within the event, including the reconstructed `message` of a tool acceptance. Context Management uses this mechanism to display a committed summary without storing it twice. The effective context is updated incrementally as the branch advances and can be read without building the display timeline.
 
 Model requests may record their measured input counts and budget. Model attempts record timing and provider-reported usage by request ID, separately from assistant messages. Conversation settings store plugin-owned values without advancing the branch; null removes a setting.
 
@@ -118,7 +118,7 @@ There is no archive state.
 
 ## Extension records
 
-Plugin records use a typed payload (`PluginRecord<Data>` / `SessionRecords<Data>`) in the same record log with an explicit owner (plugin ID and instance ID). A branch event may carry multiple display descriptors in `displays`, each identifying its renderer by plugin ID and kind, with a title and either a presentation payload or an explicit source path. Display metadata does not change the model context; the source is resolved from the committed event. A producer can assign a stable record ID before the durable event is written. Live records use the same renderer and a generic set/append/remove protocol, with independent text channels and a snapshot of active records. The committed display replaces its live counterpart by ID; individual stream chunks are not persisted. Plugin records advance the branch by default. A record with `scope: 'session'` stays outside the branch, carries no display descriptors, and remains queryable by owner. Deleting a conversation removes all of its records.
+Plugin records use a typed payload (`PluginRecord<Data>` / `SessionRecords<Data>`) in the same record log with an explicit owner (plugin ID and instance ID). A branch event may carry multiple display descriptors in `displays`, each identifying its renderer by plugin ID and kind, with a title, optional producer-owned metadata and either a presentation payload or an explicit source path. Display metadata does not change the model context; the source is resolved from the committed event or its reconstructed native message. A producer can assign a stable record ID before the durable event is written. Live records use the same renderer and a generic set/append/remove protocol, with independent bounded text channels and a snapshot of active records. The committed display replaces its live counterpart by ID; individual stream chunks are not persisted. Plugin records advance the branch by default. A record with `scope: 'session'` stays outside the branch, carries no display descriptors, and remains queryable by owner. Deleting a conversation removes all of its records.
 
 ## Retry identity
 
