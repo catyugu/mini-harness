@@ -479,6 +479,12 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../ui-primitives
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../ui-slots
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../workspaces
@@ -545,6 +551,9 @@ importers:
 
   packages/subagents:
     dependencies:
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../conversation
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
