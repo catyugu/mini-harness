@@ -71,7 +71,12 @@ export function setup(ctx: Context) {
           if (risk && !approvedCommands.get(sessionId)?.has(key)) {
             try {
               const grant = await approvals.request(
-                sessionId, cwd, args.command, risk, options.approvalTimeoutMs, signal,
+                sessionId,
+                cwd,
+                args.command,
+                risk,
+                options.approvalTimeoutMs,
+                signal,
               );
               checkPermission();
               workspace.assertAvailable(sessionId);

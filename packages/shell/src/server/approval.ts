@@ -17,7 +17,14 @@ class ShellApprovals {
     return [...this.pending.values()].map(({ info }) => info);
   }
 
-  request(sessionId: string, cwd: string, command: string, reason: string, timeoutMs: number, signal: AbortSignal) {
+  request(
+    sessionId: string,
+    cwd: string,
+    command: string,
+    reason: string,
+    timeoutMs: number,
+    signal: AbortSignal,
+  ) {
     signal.throwIfAborted();
     return new Promise<Grant>((resolve, reject) => {
       const info = { id: randomUUID(), sessionId, cwd, command, reason };
@@ -57,8 +64,7 @@ class ShellApprovals {
   }
 
   settleSession(sessionId: string, decision: 'once' | 'cancelled') {
-    for (const { info, settle } of this.pending.values())
-      if (info.sessionId === sessionId) settle(decision);
+    for (const { info, settle } of this.pending.values()) if (info.sessionId === sessionId) settle(decision);
   }
 
   close() {
@@ -79,11 +85,13 @@ export function setupApprovals(ctx: Context) {
     sessions.events.addEventListener('permission', permission);
     return () => sessions.events.removeEventListener('permission', permission);
   });
-  ctx.effect(() => sessions.beforeDelete({
-    async quiesce(ids) {
-      for (const id of ids) approvals.settleSession(id, 'cancelled');
-    },
-  }));
+  ctx.effect(() =>
+    sessions.beforeDelete({
+      async quiesce(ids) {
+        for (const id of ids) approvals.settleSession(id, 'cancelled');
+      },
+    }),
+  );
   ctx.effect(() => () => approvals.close());
   ctx.inject(['harnessRoutes'], (web) => {
     web.effect(() => web.harnessRoutes.register('GET', '/api/shell/approvals', () => approvals.list()));

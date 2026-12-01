@@ -197,7 +197,10 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const denied = runTool(tool, 'risk', { command }, { signal: AbortSignal.timeout(5000) });
   const [first] = await pending();
   assert.equal(first.command, command);
-  assert.equal((await request('/shell/approvals', 'POST', { id: first.id, choice: 'fullAccess' })).status, 400);
+  assert.equal(
+    (await request('/shell/approvals', 'POST', { id: first.id, choice: 'fullAccess' })).status,
+    400,
+  );
   assert.ok(existsSync(target));
   await request('/shell/approvals', 'POST', { id: first.id, choice: 'deny' });
   assert.equal((await denied).state, 'denied');
@@ -210,11 +213,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
     'background tool',
   );
   ctx.harnessRuns.stop(session.id);
-  const receipt = await runTool(
-    background,
-    'background-approval',
-    { tool: 'shell', arguments: { command } },
-  );
+  const receipt = await runTool(background, 'background-approval', { tool: 'shell', arguments: { command } });
   const base = '/sessions/' + session.id + '/background';
   const workId = String(receipt.details?.workId);
   const [backgroundApproval] = await pending();

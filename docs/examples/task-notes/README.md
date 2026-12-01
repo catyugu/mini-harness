@@ -28,12 +28,12 @@ Keep the Entry ID `task-notes` for this example because its server records use t
 
 These authenticated endpoints are relative to `/api/extensions/task-notes`. [Transport](../../../packages/transport/README.md) documents the request contract.
 
-| Method and path          | Input and effect                                                                                                                                                                               |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUT /credential`        | Accepts a nonempty `token`, stores it with the plugin secrets service and reports credential presence.                                                                                         |
-| `GET /smoke`             | Reports the current label, instance setup state and credential presence.                                                                                                                       |
+| Method and path          | Input and effect                                                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PUT /credential`        | Accepts a nonempty `token`, stores it with the plugin secrets service and reports credential presence.                                                             |
+| `GET /smoke`             | Reports the current label, instance setup state and credential presence.                                                                                           |
 | `POST /follow-up`        | Accepts `parentId` and `message`. Resolves the parent's committed model, creates a child and waits for its result. Returns `childId`, `runId`, Run state and text. |
-| `POST /cancel-follow-up` | Accepts `runId`. Cancels an active follow-up started by this plugin while its request is waiting. Reports whether cancellation was requested.                                                  |
+| `POST /cancel-follow-up` | Accepts `runId`. Cancels an active follow-up started by this plugin while its request is waiting. Reports whether cancellation was requested.                      |
 
 The follow-up route passes its request signal to Runs. Closing that request ends the wait. The child Run continues in its own conversation. The [child-run cookbook](../../cookbook/adding-a-subagent-provider.md) explains how to select the required lifetime.
 
