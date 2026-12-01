@@ -312,7 +312,7 @@ test(
         sessionId: parent.id,
         message: 'Work started',
       },
-      { executionId: childRun.id },
+      { executionScope: { runId: childRun.id } },
     );
     assert.equal(runs.current(childId)?.id, childRun.id);
     assert.equal(childRun.signal.aborted, false);

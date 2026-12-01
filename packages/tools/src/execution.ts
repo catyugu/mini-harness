@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { type ResolvedTool, type ToolInvocation, type ToolResult, type ToolUpdate } from './api.ts';
+import { type ExecutionScope, type ResolvedTool, type ToolInvocation, type ToolResult, type ToolUpdate } from './api.ts';
 import { runBatch } from './batch.ts';
 import { invokeTool, prepareTool } from './invocation.ts';
 export { runTool, toolAvailable } from './invocation.ts';
@@ -20,7 +20,7 @@ export interface ToolTurn {
 
 export interface ToolExecution {
   readonly signal: AbortSignal;
-  readonly executionId?: string;
+  readonly executionScope?: ExecutionScope;
   waitFor?: ToolInvocation['waitFor'];
   /** Decides whether to start the call. A rejection still produces a model-visible result. */
   start?(call: ToolCallPart): { state: 'skipped' | 'denied'; reason: string } | undefined;
@@ -47,7 +47,7 @@ export interface ToolExecutorPort {
 const parallelLimit = 16;
 
 export const executeTools: ToolExecutorPort['execute'] = async (calls, tools, execution) => {
-  const { signal } = execution;
+  const { signal, executionScope = {} } = execution;
   function* jobs() {
     for (const call of calls) {
       const tool = tools.get(call.name);
@@ -62,7 +62,7 @@ export const executeTools: ToolExecutorPort['execute'] = async (calls, tools, ex
         invoke = (signal) =>
           invokeTool(prepared, call.id, {
             signal,
-            executionId: execution.executionId,
+            executionScope,
             waitFor: execution.waitFor,
             onUpdate: (update) => execution.update?.(call, update),
             write: (text, channel = 'output') => execution.write?.(call, text, channel),

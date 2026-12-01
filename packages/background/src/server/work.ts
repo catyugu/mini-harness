@@ -6,7 +6,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { terminal, type TaskHandle } from '@mini-harness/tasks/api';
 import { executePreparedTool, prepareTool } from '@mini-harness/tools/invocation';
-import type { ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools/api';
+import type { ExecutionScope, ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools/api';
 import type { Work, WorkOutput } from '../shared/work.ts';
 import { WorkOutputRing, readWorkOutput } from './output.ts';
 
@@ -62,7 +62,7 @@ export class Background {
     this.notice(id, work.id, work.name, work.state + ' ' + description, 'settled');
   }
 
-  start(sessionId: string, name: string, args: Record<string, unknown>, callId: string) {
+  start(sessionId: string, name: string, args: Record<string, unknown>, callId: string, executionScope: ExecutionScope) {
     const { harnessTasks: tasks, harnessSessions: sessions } = this.ctx;
     sessions.assertAvailable(sessionId);
     const provider = this.ctx.harnessProfileScopes.context(`session:${sessionId}`);
@@ -98,6 +98,7 @@ export class Background {
         if (!policy()) throw new Error('Tool denied by conversation policy: ' + name);
         return executePreparedTool(prepared, callId, {
           signal: task.signal,
+          executionScope,
           onUpdate: (update) => {
             progress = update;
             this.change(sessionId);

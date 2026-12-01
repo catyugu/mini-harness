@@ -52,9 +52,15 @@ export interface ToolSelection {
   resourceId?: string;
 }
 
+/** Shared identity of a logical agent execution, including independently started work. */
+export interface ExecutionScope {
+  /** The originating Run, when the execution is part of one. */
+  readonly runId?: string;
+}
+
 export interface ToolContext {
   callId: string;
-  executionId?: string;
+  executionScope: ExecutionScope;
   signal: AbortSignal;
   update(update: ToolUpdate): void;
   write(text: string, channel?: string): void;
@@ -65,7 +71,7 @@ export interface ToolContext {
 
 export interface ToolInvocation {
   signal?: AbortSignal;
-  executionId?: string;
+  executionScope?: ExecutionScope;
   onUpdate?(update: ToolUpdate): void;
   write?(text: string, channel?: string): void;
   report?(message: string): void;
