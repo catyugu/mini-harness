@@ -1,6 +1,6 @@
 import type { ConversationView } from '../shared/api.ts';
 import type { Context } from 'mini-harness/cordis';
-import { projectHistory, projectToolEvent } from './display-events.ts';
+import { projectHistory, projectRecord } from './display-events.ts';
 import { projectSession } from './navigation.ts';
 import { registerSessionRoutes } from './routes.ts';
 
@@ -27,7 +27,7 @@ export function setup(ctx: Context) {
     const { harnessSessions: sessions, harnessRuns } = ctx;
     const record = sessions.assertAvailable(id);
     const history = harnessRuns.history(id);
-    const { partial, tools, records } = harnessRuns.activity(id);
+    const { partial, records } = harnessRuns.activity(id);
     return {
       ...projectSession(ctx, record),
       timeline: projectHistory(ctx, id, history?.timeline ?? []),
@@ -36,8 +36,7 @@ export function setup(ctx: Context) {
       thinkingLevel: history?.thinkingLevel,
       queue: sessions.inspectLog(id, (log) => log.queue()) ?? [],
       partial,
-      records,
-      tools: tools.map((tool) => projectToolEvent(ctx, id, tool)),
+      records: records.map((record) => projectRecord(ctx, id, record)),
       logError: sessions.logError(id),
     };
   });

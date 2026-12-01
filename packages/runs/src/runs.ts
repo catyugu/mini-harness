@@ -75,7 +75,6 @@ export class Runs implements RunPort {
     const events = this.streams.get(id);
     return {
       partial: events?.partial,
-      tools: events?.activeTools ?? [],
       records: events?.activeRecords ?? [],
     };
   }
@@ -482,7 +481,6 @@ export class Runs implements RunPort {
     emit({
       type: 'snapshot',
       ...history(),
-      tools: [],
       records: [],
       run: info,
       sequence: info.sequence,

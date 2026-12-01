@@ -2,18 +2,15 @@ import type { TaskHandle } from '@mini-harness/tasks/api';
 import { isRunning, type RunInfo } from './shared/run-state.ts';
 import {
   updateRecords,
-  updateTools,
   type LiveRecord,
   type RunEvent,
   type StreamEvent,
-  type ToolProgress,
 } from './shared/stream.ts';
 
 export class RunEvents {
   private events: RunEvent[] = [];
   private bytes = 0;
   private listeners = new Map<(event: RunEvent) => void, () => void>();
-  private tools: ToolProgress[] = [];
   partial = '';
   private records: LiveRecord[] = [];
 
@@ -36,10 +33,6 @@ export class RunEvents {
     };
   }
 
-  get activeTools() {
-    return this.tools;
-  }
-
   publish(event: StreamEvent) {
     if (event.type === 'record-update') {
       if (event.operation === 'set') event = { ...event, record: { ...event.record, runId: this.info.id } };
@@ -54,8 +47,6 @@ export class RunEvents {
     if (event.type === 'assistant-start' || event.type === 'assistant-end') this.partial = '';
     if (event.type === 'assistant-end') this.info.answerEntryId = event.message.id;
     if (event.type === 'delta') this.partial += event.text;
-    if (event.type === 'tool' || event.type === 'tool-output' || event.type === 'tool-end')
-      this.tools = updateTools(this.tools, event);
     const item: RunEvent = {
       ...event,
       runId: this.info.id,
@@ -90,7 +81,6 @@ export class RunEvents {
         type: 'snapshot',
         ...history(),
         partial: this.partial,
-        tools: this.activeTools,
         records: this.activeRecords,
         run: { ...this.info },
         sequence: this.info.sequence,

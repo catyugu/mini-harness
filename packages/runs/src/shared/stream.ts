@@ -1,4 +1,3 @@
-import type { NativeToolMessage } from '@mini-harness/llm/api';
 import type { ViewMessage } from '@mini-harness/sessions/message';
 import type {
   RecordAppend,
@@ -17,28 +16,10 @@ export type StreamEvent =
   | ({
       type: 'snapshot';
       partial?: string;
-      tools?: ToolProgress[];
       records: LiveRecord[];
       run: RunInfo;
       timeline: RunHistoryEntry[];
     } & Pick<SessionProjection, 'model' | 'thinkingLevel' | 'leafId'>);
-
-export interface ToolProgress {
-  type: 'tool';
-  id: string;
-  name: string;
-  state: 'awaiting-user' | 'running';
-  arguments?: unknown;
-  content?: NativeToolMessage['content'];
-  streams?: Readonly<Record<string, string>>;
-}
-
-export interface ToolOutput {
-  type: 'tool-output';
-  id: string;
-  channel: string;
-  text: string;
-}
 
 export type RunEvent = StreamEvent & { runId: string; runSessionId: string; sequence: number };
 
@@ -46,7 +27,6 @@ export type RunStreamEvent =
   | RecordUpdate
   | { type: 'assistant-start' }
   | { type: 'assistant-end'; message: Extract<ViewMessage, { role: 'assistant' }> }
-  | { type: 'tool-end'; message: Extract<ViewMessage, { role: 'toolResult' }> }
   | {
       type: 'user';
       source: InputSource;
@@ -56,8 +36,6 @@ export type RunStreamEvent =
       message: Extract<ViewMessage, { role: 'user' }>;
     }
   | { type: 'delta' | 'complete'; text: string }
-  | ToolProgress
-  | ToolOutput
   | { type: 'error'; error: string };
 
 /** Runtime-only record channels are never part of the durable history projection. */
@@ -76,7 +54,7 @@ export function updateRecords(records: readonly LiveRecord[], event: RecordUpdat
   if (event.operation === 'remove') return records.filter((record) => record.id !== id);
   const next = [...records];
   if (event.operation === 'set') {
-    next.splice(index < 0 ? next.length : index, index < 0 ? 0 : 1, event.record);
+    next.splice(index < 0 ? next.length : index, index < 0 ? 0 : 1, { ...event.record, ...(next[index]?.streams && { streams: next[index].streams }) });
   } else {
     if (index < 0) throw new Error('Record has not been opened: ' + id);
     const record = next[index];
@@ -85,32 +63,8 @@ export function updateRecords(records: readonly LiveRecord[], event: RecordUpdat
       ...record,
       streams: {
         ...streams,
-        [event.channel]: (Object.hasOwn(streams, event.channel) ? streams[event.channel] : '') + event.text,
+        [event.channel]: ((Object.hasOwn(streams, event.channel) ? streams[event.channel] : '') + event.text).slice(-1048576),
       },
-    };
-  }
-  return next;
-}
-
-/** The owner and browser replica reduce the same tool events. Output snapshots retain a bounded tail. */
-export function updateTools(
-  tools: readonly ToolProgress[],
-  event: ToolProgress | ToolOutput | Extract<RunStreamEvent, { type: 'tool-end' }>,
-): ToolProgress[] {
-  if (event.type === 'tool-end') return tools.filter(({ id }) => id !== event.message.toolCallId);
-  const index = tools.findIndex(({ id }) => id === event.id);
-  const next = [...tools];
-  if (event.type === 'tool') {
-    const streams = tools[index]?.streams;
-    next.splice(index < 0 ? next.length : index, index < 0 ? 0 : 1, { ...event, streams });
-  } else {
-    if (index < 0) throw new Error('Tool has not been started: ' + event.id);
-    const tool = tools[index];
-    const streams = tool.streams ?? {};
-    const previous = Object.hasOwn(streams, event.channel) ? streams[event.channel] : '';
-    next[index] = {
-      ...tool,
-      streams: { ...streams, [event.channel]: (previous + event.text).slice(-1048576) },
     };
   }
   return next;

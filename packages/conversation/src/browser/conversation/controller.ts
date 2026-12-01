@@ -8,7 +8,7 @@ import type {
   ConversationSubmission,
   RetryInput,
 } from '../conversation-api.ts';
-import { updateRecords, updateTools, type RunEvent } from '@mini-harness/runs/stream';
+import { updateRecords, type RunEvent } from '@mini-harness/runs/stream';
 import type { SendReceipt } from '@mini-harness/runs/api';
 import { defaultMessageMode, type MessageMode } from '@mini-harness/sessions/queue';
 import type { RunInfo } from '@mini-harness/runs/run-state';
@@ -29,7 +29,6 @@ export function createConversationController(ctx: Context): ConversationControll
   const subscriptions = new Set<{ parts: readonly (keyof ConversationState)[]; listener: () => void }>();
   let state: ConversationState = {
     partial: '',
-    tools: [],
     records: [],
     queue: [],
     mode: modeFor(),
@@ -73,7 +72,6 @@ export function createConversationController(ctx: Context): ConversationControll
       mode: modeFor(item?.id),
       history: undefined,
       partial: '',
-      tools: [],
       records: [],
       queue: [],
     });
@@ -81,9 +79,9 @@ export function createConversationController(ctx: Context): ConversationControll
   }
 
   function display(item: ConversationView, signal: AbortSignal, revealWorkspace: boolean) {
-    const { run, timeline, leafId, partial = '', tools, records, queue, ...session } = item;
+    const { run, timeline, leafId, partial = '', records, queue, ...session } = item;
     queueRevision++;
-    update({ session, run, history: { timeline, leafId }, partial, tools, records, queue });
+    update({ session, run, history: { timeline, leafId }, partial, records, queue });
     selection.selectConversation(item, revealWorkspace);
     status(item.logError ?? '', Boolean(item.logError));
     if (!signal.aborted && isRunning(run)) void observe(item, signal);
@@ -142,19 +140,6 @@ export function createConversationController(ctx: Context): ConversationControll
         case 'assistant-end':
           append(event.message, { partial: '' });
           break;
-        case 'tool-end':
-          append(event.message, { tools: updateTools(state.tools, event) });
-          status('Thinking…');
-          break;
-        case 'tool': {
-          const { runId: _runId, runSessionId: _sessionId, sequence: _sequence, ...tool } = event;
-          update({ tools: updateTools(state.tools, tool) });
-          status(tool.state === 'awaiting-user' ? 'Waiting for user…' : 'Running ' + tool.name + '…');
-          break;
-        }
-        case 'tool-output':
-          update({ tools: updateTools(state.tools, event) });
-          break;
         case 'record-update':
           update({ records: updateRecords(state.records, event) });
           break;
@@ -180,7 +165,6 @@ export function createConversationController(ctx: Context): ConversationControll
             run: terminal ? state.run : event.run,
             history: { timeline: event.timeline, leafId: event.leafId },
             partial: event.partial ?? '',
-            tools: event.tools ?? [],
             records: event.records,
             session: state.session && {
               ...state.session,
@@ -196,7 +180,7 @@ export function createConversationController(ctx: Context): ConversationControll
             // Keep observation active until the final authoritative conversation snapshot arrives.
             terminal = event.run;
             revision = branchRevision;
-            update({ partial: '', tools: [], records: [] });
+            update({ partial: '', records: [] });
             interact({ cancelling: false, status: '' });
           }
           break;
