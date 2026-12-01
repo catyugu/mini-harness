@@ -175,7 +175,8 @@ test('dangerous Shell commands require approval in Standard mode and expire with
       async () => (await request('/approvals')).body,
       (items) => items.length === 1,
     );
-  const run = (value = command) => runTool(tool, 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
+  const run = (value = command) =>
+    runTool(tool, 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
 
   const denied = run();
   const [first] = await pending();

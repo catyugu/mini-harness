@@ -94,7 +94,9 @@ test('running messages can queue follow-ups and run shell commands from the GUI'
       if (messages.at(-1)?.content === 'Dangerous shell task')
         return {
           tool: 'shell',
-          args: { command: process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target' },
+          args: {
+            command: process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target',
+          },
         };
       return 'Finished';
     },
@@ -182,7 +184,8 @@ test('running messages can queue follow-ups and run shell commands from the GUI'
     await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Permissions: Standard' }).click();
     const cleared = page.waitForResponse(
-      (response) => response.request().method() === 'DELETE' && response.url().endsWith('/shell/approved-commands'),
+      (response) =>
+        response.request().method() === 'DELETE' && response.url().endsWith('/shell/approved-commands'),
     );
     await page.getByRole('button', { name: 'Clear approved commands' }).click();
     expect((await cleared).ok()).toBe(true);

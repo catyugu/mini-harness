@@ -17,7 +17,12 @@ export interface ApprovalPrompt {
 }
 
 export interface ApprovalRequests {
-  request(id: string, prompt: ApprovalPrompt, signal?: AbortSignal, executionId?: string): Promise<ApprovalGrant>;
+  request(
+    id: string,
+    prompt: ApprovalPrompt,
+    signal?: AbortSignal,
+    executionId?: string,
+  ): Promise<ApprovalGrant>;
 }
 
 declare module 'mini-harness/cordis' {
