@@ -8,6 +8,8 @@ import { Approvals } from './server/approvals.ts';
 export const metadata: PluginInfo = {
   title: 'Approvals',
   description: 'Pending user decisions',
+  browser: 'packages/approvals/src/browser/setup.js',
+  browserStyles: ['packages/approvals/src/browser/style.css'],
 };
 
 const plugin: Plugin.Object = {

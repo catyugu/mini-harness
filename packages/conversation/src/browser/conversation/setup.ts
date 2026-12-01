@@ -4,7 +4,6 @@ import { messageModes, type MessageMode } from '@mini-harness/sessions/queue';
 import { modeLabel } from './queue-view.ts';
 import { createConversationController } from './controller.ts';
 import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
-import { mountApprovals } from './approval-panel.ts';
 import { mountConversationLayout } from './view.ts';
 
 const setup = (ctx: Context) => {
@@ -47,7 +46,6 @@ const setup = (ctx: Context) => {
   const conversation = createConversationController(ctx);
   ctx.provide('miniConversation', conversation);
   mountConversationLayout(ctx);
-  mountApprovals(ctx);
   function clearDraft() {
     conversation.clear();
     layout.closeDrawer();
@@ -104,7 +102,6 @@ const setup = (ctx: Context) => {
 export default {
   inject: [
     'miniSelection',
-    'miniApprovals',
     'harnessBrowser',
     'miniSessions',
     'miniWorkspaces',

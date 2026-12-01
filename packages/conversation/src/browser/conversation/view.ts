@@ -18,7 +18,7 @@ export function mountConversationLayout(ctx: Context) {
       <div id="conversationHistory" hidden></div>
       <div id="runSummary" class="run-summary ui-content-width" aria-label="Latest run" hidden><span></span><time></time><details id="changedFiles" hidden><summary></summary><ul></ul></details></div>
       <div class="composer-wrap ui-content-width">
-        <div id="approvalRequests" class="approval-requests"></div>
+        <section id="userRequests" class="user-requests" aria-label="User requests"></section>
         <div id="queuedMessages" class="queued-messages" hidden></div>
         <div id="status" class="status" role="status"></div>
         <div id="composerOutlet"></div>
@@ -30,7 +30,7 @@ export function mountConversationLayout(ctx: Context) {
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-view', element('composerOutlet'), 'single'));
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-footer', element('composerFooter')));
   ctx.effect(() => ctx.miniSlots.define('conversation.history', element('conversationHistory'), 'single'));
-  ctx.effect(() => ctx.miniSlots.define('conversation.approvals', element('approvalRequests')));
+  ctx.effect(() => ctx.miniSlots.define('conversation.user-requests', element('userRequests')));
   ctx.effect(() => ctx.miniSlots.define('workspace.welcome', element('workspaceWelcome'), 'single'));
   const showRun = createRunSummary(element('runSummary'), (dispose) => ctx.effect(() => dispose));
   let previous: ReturnType<typeof control.get> | undefined;

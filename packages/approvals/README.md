@@ -30,7 +30,7 @@ Pending requests expire after five minutes by default. A caller can supply `time
 
 ## Composition and UI
 
-The base Profile's `core:approvals` entry requires Sessions and change notifications. HTTP routes are installed when Transport routing is present. The Web Profile's `core:approval-data` entry owns the browser `miniApprovals` projection, and [Conversation](../conversation/README.md) renders the shared approval panel.
+The base Profile's `core:approvals` entry requires Sessions and change notifications. HTTP routes are installed when Transport routing is present. The same entry owns its browser projection and renders panels in [Conversation](../conversation/README.md)'s `conversation.user-requests` list outlet when available.
 
 There is no approval configuration schema or durable request queue. Restart does not recreate pending confirmations. Approval is an optional operation decision; tool policy and process execution remain separate contracts.
 

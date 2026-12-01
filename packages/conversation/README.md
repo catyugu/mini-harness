@@ -9,7 +9,7 @@ The [web Profile](../../profiles/web.yml) splits this capability into Entries wi
 | Entry                       | Responsibility                                                                   |
 | --------------------------- | -------------------------------------------------------------------------------- |
 | `core:sessions-data`        | Conversation-list projection, shared selection and `harnessBrowser`.             |
-| `core:conversation`         | `miniConversation`, conversation layout, approval view and server read routes.   |
+| `core:conversation`         | `miniConversation`, conversation layout, user-request outlet and server read routes.   |
 | `core:composer`             | `miniComposer`, drafts and the native composer renderer.                         |
 | `core:history`              | `miniMessages` and the native history renderer.                                  |
 | `core:navigation`           | Conversation tree, search, rename, bulk selection, export and deletion controls. |
@@ -41,6 +41,8 @@ The native composer occupies key `composer` in `conversation.composer-view`; his
 The [composer replacement example](../../docs/examples/browser-panel/web/composer.ts) uses the public contracts for this pattern. Renderers must use their supplied signal for view-specific subscriptions and work, rather than the longer-lived controller signal.
 
 The composer renderer owns space allocation and wrapping of slot contributions and keeps the Send and Stop actions reachable. Plugins own the internal sizing and content truncation of their controls; contributions must fit the available space and remain operable. Plugin controls must not depend on the host's DOM hierarchy, viewport breakpoints, or the structure of other plugins' controls.
+
+The list outlet `conversation.user-requests` sits above the composer, outside its form. Plugins render their own user interaction panels and manage their request state and decisions. A contribution with no visible requests must set its root's `hidden` attribute. The layout constrains the area's height and permits scrolling; contributing panels own their internal controls and styles.
 
 The latest Run summary, elapsed time and changed files are displayed between the scrollable history and composer. They remain visible when the history scrolls.
 

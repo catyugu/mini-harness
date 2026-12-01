@@ -4,17 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/server/api.ts",
-    "./browser/api": "./src/browser/api.ts"
+    "./api": "./src/server/api.ts"
   },
   "miniHarness": {
     "api": [
-      "./api",
-      "./browser/api"
+      "./api"
     ],
     "profileModules": {
-      "@mini-harness/approvals": "./src/manifest.ts",
-      "@mini-harness/approvals-data": "./src/browser/manifest.ts"
+      "@mini-harness/approvals": "./src/manifest.ts"
     }
   },
   "dependencies": {
