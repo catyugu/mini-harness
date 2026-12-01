@@ -85,7 +85,12 @@ export function setup(ctx: Context) {
               message,
               mode,
               messageId: 'agent:' + deliveryId,
-              origin: { source: 'agent', senderSessionId: id, taskId: executionScope.runId, label: 'Agent message' },
+              origin: {
+                source: 'agent',
+                senderSessionId: id,
+                taskId: executionScope.runId,
+                label: 'Agent message',
+              },
             });
             const receipt = { messageId, taskId };
             return { ...response(receipt), details: receipt };

@@ -6,14 +6,14 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 
 The [web Profile](../../profiles/web.yml) splits this capability into Entries with independent lifetimes:
 
-| Entry                       | Responsibility                                                                   |
-| --------------------------- | -------------------------------------------------------------------------------- |
-| `core:sessions-data`        | Conversation-list projection, shared selection and `harnessBrowser`.             |
-| `core:conversation`         | `miniConversation`, conversation layout, user-request outlet and server read routes.   |
-| `core:composer`             | `miniComposer`, drafts and the native composer renderer.                         |
-| `core:history`              | `miniMessages` and the native history renderer.                                  |
-| `core:navigation`           | Conversation tree, search, rename, bulk selection, export and deletion controls. |
-| `core:workspace-navigation` | Workspace picker and synchronization with workspace panels.                      |
+| Entry                       | Responsibility                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------ |
+| `core:sessions-data`        | Conversation-list projection, shared selection and `harnessBrowser`.                 |
+| `core:conversation`         | `miniConversation`, conversation layout, user-request outlet and server read routes. |
+| `core:composer`             | `miniComposer`, drafts and the native composer renderer.                             |
+| `core:history`              | `miniMessages` and the native history renderer.                                      |
+| `core:navigation`           | Conversation tree, search, rename, bulk selection, export and deletion controls.     |
+| `core:workspace-navigation` | Workspace picker and synchronization with workspace panels.                          |
 
 The [conversation schema](src/manifests/conversation.ts) defines the global `messageMode` default. **Default sending mode** edits this default. The composer exposes the conversation's selected delivery mode only while its Run is active. It keeps submission controls in its own row and groups auxiliary controls from the `conversation.composer` outlet in one overflow menu when space is limited. The single `conversation.composer-primary` outlet reserves inline space for controls that commands can invoke directly. Models contributes its picker there. Idle messages use normal submission without an explicit delivery mode. Internal messages have collapsed, source-labeled display records; their model input remains unchanged. Delivery belongs to [Runs](../runs/README.md).
 

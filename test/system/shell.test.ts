@@ -196,7 +196,12 @@ test('dangerous Shell commands require approval in Standard mode and expire with
     'background tool',
   );
   ctx.harnessRuns.stop(session.id);
-  const receipt = await runTool(background, 'retry-in-background', { tool: 'shell', arguments: { command } }, { executionScope });
+  const receipt = await runTool(
+    background,
+    'retry-in-background',
+    { tool: 'shell', arguments: { command } },
+    { executionScope },
+  );
   const base = '/sessions/' + session.id + '/background';
   const workId = String(receipt.details?.workId);
   const [retried] = await waitUntil(

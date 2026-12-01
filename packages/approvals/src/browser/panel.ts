@@ -32,7 +32,10 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<Approval[]>,
         if (conversation.get().session?.id !== approval.sessionId) return;
         for (const item of actions.querySelectorAll('button')) item.disabled = true;
         try {
-          await browserRequest(ctx, '/approvals', { ...payload('POST', { id: approval.id, choice }), signal });
+          await browserRequest(ctx, '/approvals', {
+            ...payload('POST', { id: approval.id, choice }),
+            signal,
+          });
           await approvals.refresh();
         } catch (error) {
           if (!signal.aborted) conversation.report(error instanceof Error ? error : new Error(String(error)));

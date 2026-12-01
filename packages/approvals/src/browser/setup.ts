@@ -9,7 +9,9 @@ const setup = async (ctx: Context) => {
   await store.refresh();
   ctx.effect(() => ctx.miniProjections.register('approvals', store));
   ctx.inject(['miniConversation', 'miniSlots', 'miniPrimitives', 'miniWorkspaces'], (view) => {
-    view.effect(() => view.miniSlots.register('conversation.user-requests', (signal) => mountApprovals(view, store, signal)));
+    view.effect(() =>
+      view.miniSlots.register('conversation.user-requests', (signal) => mountApprovals(view, store, signal)),
+    );
   });
 };
 

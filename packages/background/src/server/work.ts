@@ -62,7 +62,13 @@ export class Background {
     this.notice(id, work.id, work.name, work.state + ' ' + description, 'settled');
   }
 
-  start(sessionId: string, name: string, args: Record<string, unknown>, callId: string, executionScope: ExecutionScope) {
+  start(
+    sessionId: string,
+    name: string,
+    args: Record<string, unknown>,
+    callId: string,
+    executionScope: ExecutionScope,
+  ) {
     const { harnessTasks: tasks, harnessSessions: sessions } = this.ctx;
     sessions.assertAvailable(sessionId);
     const provider = this.ctx.harnessProfileScopes.context(`session:${sessionId}`);
