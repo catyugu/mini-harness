@@ -193,7 +193,7 @@ export function createMessageView(
     const labels: Record<string, string> = {
       finished: 'Done',
       running: 'Running',
-      approval: 'Waiting for approval',
+      'awaiting-user': 'Waiting for user',
       denied: 'Denied',
       skipped: 'Skipped',
       cancelled: 'Cancelled',

@@ -68,7 +68,7 @@ export function setup(ctx: Context) {
           const risk = dangerousCommand(args.command);
           const key = JSON.stringify([cwd, args.command]);
           if (risk && !approvedCommands.get(sessionId)?.has(key)) {
-            update({ state: 'approval' });
+            update({ state: 'awaiting-user' });
             try {
               const grant = await ctx.harnessApprovalRequests.request(
                 sessionId,

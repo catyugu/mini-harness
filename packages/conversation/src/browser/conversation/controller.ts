@@ -149,7 +149,7 @@ export function createConversationController(ctx: Context): ConversationControll
         case 'tool': {
           const { runId: _runId, runSessionId: _sessionId, sequence: _sequence, ...tool } = event;
           update({ tools: updateTools(state.tools, tool) });
-          status(tool.state === 'approval' ? 'Waiting for approval…' : 'Running ' + tool.name + '…');
+          status(tool.state === 'awaiting-user' ? 'Waiting for user…' : 'Running ' + tool.name + '…');
           break;
         }
         case 'tool-output':
