@@ -1,6 +1,5 @@
 import { sendRun, activeRunCount } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
-import { readToolRecord } from '@mini-harness/tools/record';
 import { isViewMessage } from '@mini-harness/sessions/message';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -56,9 +55,9 @@ test(
       },
     });
     const parent = app.runtime.plugins.ctx.harnessSessions.create();
-    const toolEvents: Extract<import('@mini-harness/runs/stream').StreamEvent, { type: 'branch' }>[] = [];
+    const toolEvents: Extract<import('@mini-harness/runs/stream').StreamEvent, { type: 'tool-end' }>[] = [];
     await sendRun(app.runtime.plugins.ctx.harnessRuns, parent.id, 'root task', (event) => {
-      if (event.type === 'branch') toolEvents.push(event);
+      if (event.type === 'tool-end') toolEvents.push(event);
     });
     await waitUntil(
       () => app.runtime.plugins.ctx.harnessSessions.descendants([parent.id]).length,
@@ -95,19 +94,20 @@ test(
       false,
     );
     assert.ok(
-      toolEvents
-        .flatMap(({ records }) => records)
-        .map(readToolRecord)
-        .some((tool) => tool?.state === 'finished' && tool.details?.sessionId === childRecord.id),
+      toolEvents.some(
+        (event) =>
+          event.message.toolState === 'finished' && event.message.details?.sessionId === childRecord.id,
+      ),
     );
     const check = app.runtime.plugins.ctx.harnessSessions.create();
     await sendRun(app.runtime.plugins.ctx.harnessRuns, check.id, 'read policy');
     const result = app.runtime.plugins.ctx.harnessSessions
       .log(check.id)
       .projection()
-      .contextMessages.find((message) => message.role === 'toolResult');
+      .timeline.filter(isViewMessage)
+      .find((message) => message.role === 'toolResult');
     assert.ok(result);
-    assert.equal(result.state, 'finished');
+    assert.equal(result.toolState, 'finished');
     assert.match(JSON.stringify(result.content), /private fixture/);
     await waitUntil(
       () => activeRunCount(app.runtime.plugins.ctx),

@@ -1,6 +1,6 @@
 import type { ThinkingLevel, ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource } from '@mini-harness/input/message';
-import type { LiveRecord, RunEvent } from './shared/stream.ts';
+import type { LiveRecord, RunEvent, ToolProgress } from './shared/stream.ts';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 export { defaultMessageMode, messageModes } from '@mini-harness/sessions/queue';
 export type { MessageMode, MessageOrigin } from '@mini-harness/sessions/queue';
@@ -38,7 +38,7 @@ export interface RunPort {
   liveRecords(id: string, runId: string): RecordPublisher;
   /** Record a file change if its execution belongs to the active Run. */
   recordChange(id: string, executionId: string, path: string): void;
-  activity(id: string): { partial?: string; records: LiveRecord[] };
+  activity(id: string): { partial?: string; tools: ToolProgress[]; records: LiveRecord[] };
   send(id: string, input: RunSubmission): SendReceipt;
   stop(id: string): boolean;
   reviseAndStart(

@@ -1,5 +1,6 @@
 import { sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
+import { isViewMessage } from '@mini-harness/sessions/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -277,8 +278,7 @@ export const apply = (ctx, config) => {
   assert.equal(
     expectPresent(
       saved.timeline.find(
-        (entry: { type: string; plugin?: string; kind?: string }) =>
-          entry.type === 'record' && entry.plugin === 'core:tools' && entry.kind === 'execution',
+        (message: { role: string; content: { text?: string }[] }) => message.role === 'toolResult',
       ),
       'persisted tool result',
     ).content[0]?.text,
@@ -604,7 +604,8 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
       app.runtime.plugins.ctx.harnessSessions
         .log(id)
         .projection()
-        .contextMessages.filter((message) => message.role === 'toolResult')
+        .timeline.filter(isViewMessage)
+        .filter((message) => message.role === 'toolResult')
         .at(-1),
       'tool result',
     );
@@ -619,7 +620,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   ]) {
     await sendRun(app.runtime.plugins.ctx.harnessRuns, id, 'shell execution');
     assert.deepEqual((await request('/shell/approvals')).body, []);
-    assert.equal(lastTool(id).state, 'finished');
+    assert.equal(lastTool(id).toolState, 'finished');
     assert.match(JSON.stringify(lastTool(id).content), new RegExp(expected));
   }
 });
@@ -742,8 +743,9 @@ export const apply = (ctx) => {
     app.runtime.plugins.ctx.harnessSessions
       .log(parent.id)
       .projection()
-      .contextMessages.filter((message) => message.role === 'toolResult')
-      .every(({ state }) => state === 'finished'),
+      .timeline.filter(isViewMessage)
+      .filter((message) => message.role === 'toolResult')
+      .every(({ toolState }) => toolState === 'finished'),
   );
   assert.deepEqual(app.runtime.plugins.ctx.harnessModelPreference.recent(), applicationChoice);
   assert.equal(

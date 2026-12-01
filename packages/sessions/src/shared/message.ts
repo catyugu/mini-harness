@@ -1,6 +1,12 @@
 import type { SessionDisplayRecord } from './display-record.ts';
 import type { MessageOrigin } from './queue.ts';
-import type { NativeAssistantMessage, NativeContent, TextPart } from '@mini-harness/llm/api';
+import type {
+  NativeAssistantMessage,
+  NativeContent,
+  NativeToolMessage,
+  TextPart,
+  ToolResultState,
+} from '@mini-harness/llm/api';
 import type { InputAttachment } from '@mini-harness/input/message';
 
 export type MessageContent = NativeContent[];
@@ -32,7 +38,18 @@ export interface AssistantViewMessage extends MessageFields {
   error?: string;
 }
 
-export type ViewMessage = UserViewMessage | AssistantViewMessage;
+export interface ToolViewMessage extends MessageFields {
+  role: 'toolResult';
+  content: NativeToolMessage['content'];
+  toolName: string;
+  toolCallId: string;
+  toolState: ToolResultState;
+  arguments?: unknown;
+  details?: Record<string, unknown>;
+  elapsedMs?: number;
+}
+
+export type ViewMessage = UserViewMessage | AssistantViewMessage | ToolViewMessage;
 
 export type HistoryEntry = ViewMessage | SessionDisplayRecord;
 

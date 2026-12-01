@@ -306,19 +306,7 @@ test('tool execution stays auditable while accepted content is stored as a compa
       timestamp: 1,
     },
   });
-  const accepted = log.acceptToolResult(
-    raw.id,
-    [{ type: 'text', text: content + ' redacted' }],
-    [
-      {
-        owner: { pluginId: 'fixture', instanceId: 'fixture' },
-        kind: 'result',
-        title: 'Tool result',
-        source: ['message', 'content'],
-        metadata: { state: 'finished' },
-      },
-    ],
-  );
+  const accepted = log.acceptToolResult(raw.id, [{ type: 'text', text: content + ' redacted' }]);
   assert.ok(readFileSync(file, 'utf8').length < 9000, 'Original content should not be duplicated');
   assert.equal(log.projection().leafId, accepted.id);
   const before = log.projection().contextMessages[0];
@@ -326,12 +314,6 @@ test('tool execution stays auditable while accepted content is stored as a compa
   log.close();
   log = open();
   assert.deepEqual(log.projection().contextMessages[0], before);
-  const display = expectPresent(
-    log.projection().timeline.find((entry) => entry.type === 'record'),
-    'source-backed record',
-  );
-  assert.deepEqual(display.content, before.content);
-  assert.deepEqual(display.metadata, { state: 'finished' });
   assert.equal(log.entries().filter((entry) => entry.type === 'tool-execution').length, 1);
   assert.throws(() => log.acceptToolResult('a'.repeat(32), []), /missing execution/);
 });

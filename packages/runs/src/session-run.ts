@@ -1,6 +1,4 @@
 import { toolAvailable } from '@mini-harness/tools/execution';
-import { randomUUID } from 'node:crypto';
-import { toolRecordId, toolProgressRecord, toolResultRecord } from '@mini-harness/tools/records';
 import { displayMessage } from '@mini-harness/sessions/projection';
 import { conversationTools } from './tool-selection.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -91,7 +89,7 @@ export class SessionRun {
   constructor(private readonly sessions: Pick<SessionStore, 'workspacePath' | 'assertAvailable' | 'log'>) {}
 
   /** Never retry an unknown tool outcome after restart or provider failure. */
-  closeUnfinishedTools(log: SessionLogPort, cancelled = false, runId: string = randomUUID()) {
+  closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
     const pending = new Map<string, ToolCallPart>();
     for (const message of log.context().contextMessages) {
       if (message.role === 'assistant')
@@ -111,16 +109,16 @@ export class SessionRun {
     );
     for (const call of pending.values()) {
       const execution = executed.get(call.id);
-      const result =
-        execution?.result ??
-        toolFailure(
-          call,
-          cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
-          'cancelled',
-        );
-      const displays = [toolResultRecord(runId, call, result)];
-      if (execution) log.acceptToolResult(execution.id, result.content, displays);
-      else log.append({ type: 'message', message: result, displays });
+      if (execution) log.acceptToolResult(execution.id, execution.result.content);
+      else
+        log.append({
+          type: 'message',
+          message: toolFailure(
+            call,
+            cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
+            'cancelled',
+          ),
+        });
     }
   }
 
@@ -309,15 +307,28 @@ export class SessionRun {
             const tool = advertisedTools.get(call.name);
             if (tool && ctx.get('harnessToolPolicy')?.(id, tool) === false)
               return { state: 'denied', reason: 'Tool denied by conversation policy: ' + call.name };
-            publisher.set(toolProgressRecord(submissionId, call));
+            emit({
+              type: 'tool',
+              id: call.id,
+              name: call.name,
+              state: 'running',
+              arguments: call.arguments,
+            });
             return undefined;
           },
           update(call, value) {
             if (toolTransforms().length) return;
-            publisher.set(toolProgressRecord(submissionId, call, value));
+            emit({
+              type: 'tool',
+              id: call.id,
+              name: call.name,
+              state: 'running',
+              arguments: call.arguments,
+              content: value.content,
+            });
           },
           write(call, text, channel) {
-            publisher.append(toolRecordId(submissionId, call.id), channel, text);
+            emit({ type: 'tool-output', id: call.id, channel, text });
           },
         },
         async deliver(output, toolSignal, call) {
@@ -346,9 +357,14 @@ export class SessionRun {
               }
             }
           }
-          const displays = [toolResultRecord(submissionId, call, output)];
-          if (executionId && !transformError) log.acceptToolResult(executionId, output.content, displays);
-          else log.append({ type: 'message', message: output, elapsedMs: output.elapsedMs, displays });
+          const entry =
+            executionId && !transformError
+              ? log.acceptToolResult(executionId, output.content)
+              : log.append({ type: 'message', message: output, elapsedMs: output.elapsedMs });
+          emit({
+            type: 'tool-end',
+            message: displayMessage(entry, output, submissionId, call.arguments),
+          });
           if (transformError) throw transformError;
         },
       };
@@ -408,7 +424,7 @@ export class SessionRun {
         prepare: prepareTurn,
       })
       .catch((error) => {
-        if (signal.aborted) this.closeUnfinishedTools(log, true, submissionId);
+        if (signal.aborted) this.closeUnfinishedTools(log, true);
         throw error;
       });
     const text = textOf(answer);

@@ -1,7 +1,18 @@
 import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
 import type { LiveRecord } from '@mini-harness/runs/stream';
+import type { NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
 import type { ViewMessage } from '@mini-harness/sessions/message';
 
+export type ToolPlacement = 'body' | 'action' | 'summary' | 'status' | 'input' | 'diagnostics';
+export type ToolRenderer = (tool: ToolView, signal: AbortSignal) => HTMLElement | undefined;
+export interface ToolView {
+  name: string;
+  state: ToolResultState | 'running';
+  content?: NativeToolMessage['content'];
+  arguments?: unknown;
+  details?: Record<string, unknown>;
+  streams?: Readonly<Record<string, string>>;
+}
 export type MessageActionTarget =
   | {
       readonly type: 'user-message';
@@ -48,9 +59,17 @@ export type RecordRenderer = (
 declare module 'mini-harness/cordis' {
   interface Context {
     miniMessages: {
+      render(tool: ToolView, signal: AbortSignal, placement?: ToolPlacement): HTMLElement | undefined;
+      subscribeToTools(listener: (name: string) => void, signal: AbortSignal): void;
       registerTurnFooter(id: string, render: TurnFooterRenderer): () => void;
       registerRecord(plugin: string, kind: string, render: RecordRenderer, priority?: number): () => void;
       registerAction(action: MessageAction): () => void;
+      registerTool(
+        name: string,
+        render: ToolRenderer,
+        placement?: ToolPlacement,
+        priority?: number,
+      ): () => void;
     };
   }
 }

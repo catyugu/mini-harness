@@ -243,7 +243,7 @@ export const apply = (ctx) => {
     }));
     ctx.on("agent/tool-result", (content, { tool }) => tool === 'check'
       ? [{ type: 'text', text: content[0].text + ' transformed' }] : undefined);
-    ctx.on("tools/projection", ({ content, tool }) =>
+    ctx.on("conversation/tool-projection", ({ content, tool }) =>
       tool === 'check' && content[0]?.text === 'Value transformed'
         ? [{ type: 'text', text: 'Display value' }] : undefined);
   };
@@ -314,8 +314,7 @@ export const apply = (ctx) => {
   const accepted = sessionLog.entries().find((entry) => entry.type === 'tool-accepted');
   assert.ok(execution && accepted);
   assert.equal(accepted.executionId, execution.id);
-  assert.deepEqual(accepted.displays?.[0].source, ['message', 'content']);
-  assert.equal(accepted.displays?.[0].content, undefined);
+  assert.ok(JSON.stringify(accepted).length < JSON.stringify(execution).length);
   const removed = await request('/settings', 'PATCH', {
     entries: {
       transport: { name: '../../plugins/transport', disabled: true },

@@ -52,7 +52,6 @@ const setup = (ctx: Context) => {
 
 export default {
   inject: [
-    'harnessBrowser',
     'miniSelection',
     'miniSessions',
     'miniWorkspaces',

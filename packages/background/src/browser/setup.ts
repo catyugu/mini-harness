@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ToolView } from '@mini-harness/tools/browser/api';
+import type { ToolView } from '@mini-harness/conversation/browser/history-api';
 import type { Work, WorkOutput } from '../shared/work.ts';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { icon } from '@mini-harness/ui-primitives/icons';
@@ -94,7 +94,7 @@ function setup(ctx: Context) {
   let expanded: ReturnType<typeof createOutput> | undefined;
 
   function input(task: Work) {
-    return ctx.miniToolViews.render(toolView(task), signal, 'input')?.textContent;
+    return ctx.miniMessages.render(toolView(task), signal, 'input')?.textContent;
   }
 
   function label(task: Work) {
@@ -102,7 +102,7 @@ function setup(ctx: Context) {
   }
 
   function statusLabel(task: Work) {
-    return ctx.miniToolViews.render(toolView(task), signal, 'summary')?.textContent || status(task);
+    return ctx.miniMessages.render(toolView(task), signal, 'summary')?.textContent || status(task);
   }
 
   function closeOutput() {
@@ -152,7 +152,7 @@ function setup(ctx: Context) {
         output.textContent = shown;
         if (following) output.scrollTop = output.scrollHeight;
       }
-      const diagnostics = ctx.miniToolViews.render(
+      const diagnostics = ctx.miniMessages.render(
         toolView(next),
         lifetime.signal,
         'diagnostics',
@@ -357,7 +357,7 @@ function setup(ctx: Context) {
     },
     signal,
   );
-  ctx.miniToolViews.subscribe(() => {
+  ctx.miniMessages.subscribeToTools(() => {
     closeOutput();
     render();
     events.dispatchEvent(new Event('change'));
@@ -405,9 +405,9 @@ function setup(ctx: Context) {
     update();
     return node;
   };
-  ctx.effect(() => ctx.miniToolViews.register('start_background', receipt));
+  ctx.effect(() => ctx.miniMessages.registerTool('start_background', receipt));
   ctx.effect(() =>
-    ctx.miniToolViews.register(
+    ctx.miniMessages.registerTool(
       'start_background',
       ({ details }) => {
         if (details?.state !== 'accepted') return;
@@ -422,6 +422,6 @@ function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['miniConversation', 'miniSlots', 'miniProjections', 'miniToolViews'],
+  inject: ['miniConversation', 'miniSlots', 'miniProjections', 'miniMessages'],
   apply: setup,
 };

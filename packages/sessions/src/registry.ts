@@ -213,9 +213,7 @@ export class SessionRegistry implements SessionStore {
   }
 
   setPermission(id: string, permission: ConversationPermission) {
-    const updated = this.replace(this.assertAvailable(id), { permission });
-    this.events.dispatchEvent(new CustomEvent('permission', { detail: updated }));
-    return updated;
+    return this.replace(this.assertAvailable(id), { permission });
   }
 
   rename(id: string, title: string, source: SessionRecord['titleSource'] = 'manual') {
@@ -288,16 +286,7 @@ export class SessionRegistry implements SessionStore {
           false,
           advancesBranch(entry) &&
             (entry.displays?.length || (entry.type !== 'message' && entry.type !== 'tool-accepted'))
-            ? {
-                leafId: entry.id,
-                records: structuredClone(
-                  displayRecords(
-                    entry,
-                    undefined,
-                    entry.type === 'tool-accepted' ? log.originalMessage(entry.id) : undefined,
-                  ),
-                ),
-              }
+            ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
             : undefined,
           entry.type,
         );

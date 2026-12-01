@@ -2,6 +2,7 @@ import type { ThinkingLevel, ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { RunHistoryEntry } from '@mini-harness/runs/run-state';
 import type { LiveRecord } from '@mini-harness/runs/stream';
 import type { QueueEntry } from '@mini-harness/sessions/queue';
+import type { ToolProgress } from '@mini-harness/runs/stream';
 import type { RunInfo } from '@mini-harness/runs/run-state';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 
@@ -24,6 +25,7 @@ export interface ConversationView extends Conversation {
   leafId: string | null;
   thinkingLevel?: ThinkingLevel;
   partial?: string;
+  tools: ToolProgress[];
   records: LiveRecord[];
   queue: QueueEntry[];
 }

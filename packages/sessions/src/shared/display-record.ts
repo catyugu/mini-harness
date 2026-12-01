@@ -7,8 +7,6 @@ export type RecordDisplay = {
   kind: string;
   title: string;
   id?: string;
-  /** Small producer-owned presentation data accompanying the content. */
-  metadata?: unknown;
 } & ({ content?: unknown; source?: never } | { source: (string | number)[]; content?: never });
 
 export type RecordPresentation = RecordDisplay & { owner: RecordOwner };
@@ -21,7 +19,6 @@ export interface SessionDisplayRecord {
   kind: string;
   title: string;
   content?: unknown;
-  metadata?: unknown;
   runId?: string;
 }
 

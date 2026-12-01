@@ -1,4 +1,3 @@
-import type { ConversationStatus } from './navigation-api.ts';
 import type { Conversation, SessionSearchResult } from '../shared/api.ts';
 import { sessionHierarchy } from './navigation-tree.ts';
 import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
@@ -19,7 +18,6 @@ export function sessionTree(
     query: string;
     highlight: string;
     matches: ReadonlyMap<string, SessionSearchResult>;
-    status(id: string): ConversationStatus[];
     render(): void;
     selectionChanged(): void;
     activate(id: string): void;
@@ -96,16 +94,13 @@ export function sessionTree(
         }
         row.append(actions);
       }
-      const statuses = options.status(item.id);
-      const state = item.run?.state;
-      if (!statuses.length && (state === 'running' || state === 'queued' || state === 'waiting'))
-        statuses.push({ label: state, title: state, tone: 'info' });
-      for (const status of statuses) {
+      const status = item.run?.state;
+      if (status === 'running' || status === 'queued') {
         const marker = document.createElement('span');
         marker.className = 'run-state';
-        marker.dataset.tone = status.tone;
-        marker.textContent = status.label;
-        marker.title = status.title;
+        marker.dataset.state = status;
+        marker.textContent = status;
+        marker.title = item.run?.error ?? status;
         row.append(marker);
       }
       entry.append(row);

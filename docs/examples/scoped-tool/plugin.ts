@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ToolPort } from 'mini-harness/tools';
-import type { ToolProjection } from 'mini-harness/tools/projection';
+import type { ToolProjection } from 'mini-harness/conversation/display-events';
 import type { Greeting } from '../greeting-service/plugin.ts';
 
 export const inject = ['exampleGreeting', 'harnessTools', 'harnessSessions'];
@@ -22,7 +22,7 @@ export function apply(ctx: Context) {
       },
     }),
   );
-  ctx.on('tools/projection', ({ tool, content }: ToolProjection) =>
+  ctx.on('conversation/tool-projection', ({ tool, content }: ToolProjection) =>
     tool === 'scoped_greeting' ? [{ type: 'text', text: 'Greeting returned.' }] : content,
   );
 }

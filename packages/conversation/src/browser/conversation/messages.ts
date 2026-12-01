@@ -8,9 +8,11 @@ import type {
   MessageActionContext,
   MessageActionTarget,
   TurnFooterRenderer,
+  ToolView,
 } from '../history-api.ts';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
+import { imageMime } from './attachment-card.ts';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
 import type { MessageExtensions } from './message-extensions.ts';
@@ -26,6 +28,7 @@ export function createMessageView(
   current: () => { workspaceId?: string; sessionId?: string; leafId?: string | null },
   retryLast: () => void,
 ) {
+  const toolItems = new WeakMap<HTMLDetailsElement, Parameters<typeof toolCard>[0]>();
   const resources = new Map<HTMLElement, AbortController>();
   signal.addEventListener(
     'abort',
@@ -172,6 +175,82 @@ export function createMessageView(
       renderMessageActions(wrapper);
   }
 
+  function toolCard(data: ToolView & { id?: string; elapsedMs?: number }, card?: HTMLDetailsElement) {
+    const item = card ?? document.createElement('details');
+    toolItems.set(item, data);
+    item.className = 'tool-card ui-record ui-disclosure';
+    item.dataset.state = data.state;
+    resources.get(item)?.abort();
+    const resource = new AbortController();
+    resources.set(item, resource);
+    const summary = document.createElement('summary');
+    const name = document.createElement('strong');
+    name.className = 'ui-record-label';
+    name.textContent = data.name.replaceAll('_', ' ');
+    name.title = data.name;
+    const status = document.createElement('span');
+    status.className = 'tool-state';
+    const labels: Record<string, string> = {
+      finished: 'Done',
+      running: 'Running',
+      denied: 'Denied',
+      skipped: 'Skipped',
+      cancelled: 'Cancelled',
+      error: 'Failed',
+    };
+    const customStatus = extensions.render(data, resource.signal, 'status');
+    if (customStatus) status.append(customStatus);
+    else status.textContent = labels[data.state] ?? data.state;
+    summary.append(icon('chevron'), name);
+    const elapsed = data.elapsedMs;
+    if (elapsed !== undefined && Number.isFinite(elapsed)) {
+      const duration = document.createElement('span');
+      duration.className = 'tool-duration';
+      duration.textContent =
+        elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s';
+      summary.append(duration);
+    }
+    const annotation = extensions.render(data, resource.signal, 'summary');
+    if (annotation) summary.append(annotation);
+    summary.append(status);
+    const body = document.createElement('div');
+    body.className = 'tool-content';
+    if (data.arguments !== undefined) {
+      const args = document.createElement('pre');
+      args.className = 'tool-arguments code-block';
+      args.textContent = JSON.stringify(data.arguments, null, 2);
+      body.append(args);
+    }
+    const custom = extensions.render(data, resource.signal);
+    if (custom) body.append(custom);
+    const output = custom ? '' : textOf(data.content) || Object.values(data.streams ?? {}).join('');
+    if (output) {
+      const result = document.createElement('pre');
+      result.className = 'code-block';
+      result.textContent = output;
+      body.append(result);
+    }
+    for (const block of data.content ?? []) {
+      if (block.type !== 'image' || !imageMime.test(block.mimeType) || !block.data) continue;
+      const img = document.createElement('img');
+      img.alt = 'Tool output';
+      img.loading = 'lazy';
+      img.src = 'data:' + block.mimeType + ';base64,' + block.data;
+      body.append(img);
+    }
+    const action = extensions.render(data, resource.signal, 'action');
+    if (action) {
+      body.append(action);
+    }
+    const oldSummary = item.firstElementChild;
+    const oldBody = item.lastElementChild;
+    if (oldSummary && oldBody) {
+      oldSummary.replaceChildren(...summary.children);
+      oldBody.replaceWith(body);
+    } else item.append(summary, body);
+    return item;
+  }
+
   function renderUser(message: Extract<ViewMessage, { role: 'user' }>) {
     const origin = message.origin;
     const notification = notificationLabel(origin);
@@ -236,6 +315,13 @@ export function createMessageView(
     return entry;
   }
 
+  function refreshTools(name: string) {
+    for (const card of messages.querySelectorAll<HTMLDetailsElement>('details.tool-card')) {
+      const tool = toolItems.get(card);
+      if (tool?.name === name) toolCard(tool, card);
+    }
+  }
+
   function remove(node: HTMLElement) {
     resources.get(node)?.abort();
     resources.delete(node);
@@ -290,9 +376,12 @@ export function createMessageView(
     entries: readonly RunHistoryEntry[],
     run: RunInfo | undefined,
     partial: string,
+    tools: Parameters<typeof groupHistory>[3],
     records: readonly LiveRecord[],
   ) {
     const pending = new Set(nodes.keys());
+    const progressKey = (runId: string | undefined, callId: string) =>
+      'tool-progress:' + JSON.stringify([runId, callId]);
     function retain<T extends HTMLElement>(key: string, source: unknown, render: (prior?: T) => T) {
       pending.delete(key);
       const prior = nodes.get(key);
@@ -339,6 +428,28 @@ export function createMessageView(
       switch (part.type) {
         case 'record':
           return record(part);
+        case 'message':
+          return retain('tool-result:' + part.id, part, (node?: HTMLDetailsElement) => {
+            const key = progressKey(part.runId, part.toolCallId);
+            const progress = nodes.get(key)?.node as HTMLDetailsElement | undefined;
+            nodes.delete(key);
+            return toolCard(
+              {
+                name: part.toolName,
+                state: part.toolState,
+                id: part.toolCallId,
+                content: part.content,
+                arguments: part.arguments,
+                details: part.details,
+                elapsedMs: part.elapsedMs,
+              },
+              node ?? progress,
+            );
+          });
+        case 'tool':
+          return retain(progressKey(run?.id, part.id), part, (node?: HTMLDetailsElement) =>
+            toolCard(part, node),
+          );
         case 'partial':
           preview.textContent = partial;
           return preview;
@@ -353,7 +464,7 @@ export function createMessageView(
       }
     }
 
-    const desired = groupHistory(entries, run?.id, partial, records).map((row) => {
+    const desired = groupHistory(entries, run?.id, partial, tools, records).map((row) => {
       switch (row.type) {
         case 'record':
           return record(row);
@@ -413,6 +524,7 @@ export function createMessageView(
     history,
     reset,
     follow,
+    refreshTools,
     refreshActions,
     partial(text: string) {
       if (!text || !messages.contains(preview)) return false;

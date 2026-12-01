@@ -75,11 +75,48 @@
 .message.assistant > :last-child {
   margin-bottom: 0;
 }
+.tool-card > summary > .ui-record-label {
+  font-weight: 500;
+}
+.tool-duration {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+.tool-state {
+  padding: 1px 3px;
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.tool-card[data-state='running'] .tool-state {
+  color: var(--focus);
+}
+.tool-card[data-state='error'] .tool-state {
+  color: var(--danger);
+}
+.tool-card:is([data-state='denied'], [data-state='skipped'], [data-state='cancelled']) .tool-state {
+  color: var(--warning);
+}
+.tool-content:not(:empty),
 .async-message-body {
   padding: 5px 0 8px 20px;
+}
+.async-message-body {
   color: var(--muted);
   font-size: var(--font-meta);
   overflow-wrap: anywhere;
+}
+.tool-content > pre.code-block {
+  max-height: 300px;
+}
+.tool-content > pre.code-block + pre.code-block {
+  margin-top: var(--space-1);
+}
+.tool-content img {
+  display: block;
+  max-width: 100%;
+  max-height: 450px;
 }
 
 .composer-wrap {
@@ -272,10 +309,83 @@ button.file-card:hover {
   color: var(--muted);
 }
 
-.composer-leading:empty {
-  display: none;
+.permission-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  border-radius: 8px;
 }
-
+.permission-select:hover,
+.permission-select[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--ink);
+}
+.permission-select svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.permission-select svg:last-child {
+  width: 11px;
+  height: 11px;
+  transform: rotate(90deg);
+}
+.permission-picker {
+  padding: var(--space);
+  min-height: 0;
+  overflow: hidden;
+  font-size: var(--font-ui);
+  max-width: calc(100vw - 16px);
+}
+.permission-picker .permission-option {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font-size: var(--font-ui);
+  cursor: pointer;
+}
+.permission-picker .permission-option strong,
+.permission-picker .permission-option small {
+  display: block;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.45;
+}
+.permission-picker .permission-option strong {
+  font-weight: 600;
+}
+.permission-picker .permission-option small {
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.permission-picker .permission-option:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.permission-picker .permission-option[aria-selected='true'] {
+  background: var(--selected);
+}
+.permission-picker .permission-option[aria-selected='true'] strong::after {
+  content: ' ✓';
+  color: var(--focus);
+}
+@media (max-width: 560px) {
+  .permission-select {
+    min-height: 40px;
+    padding-inline: 4px;
+  }
+}
 .conversation {
   display: flex;
   flex-direction: column;
@@ -537,6 +647,11 @@ button.file-card:hover {
 }
 .run-summary:is([data-state='failed'], [data-state='interrupted']) span {
   color: var(--danger);
+}
+.permission-picker:popover-open {
+  display: flex;
+  flex-direction: column;
+  animation: popup-in var(--motion-popup) ease-out;
 }
 
 #conversationHistory:not([hidden]) {

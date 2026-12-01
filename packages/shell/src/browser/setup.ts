@@ -3,7 +3,7 @@ import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime
 import { button, field } from '@mini-harness/ui-primitives/primitives';
 import { shellLimits } from '../shared/limits.ts';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
-import type { ToolView } from '@mini-harness/tools/browser/api';
+import type { ToolView } from '@mini-harness/conversation/browser/history-api';
 import { registerApprovals } from './approval.ts';
 
 function registerConfiguration(ctx: Context) {
@@ -126,7 +126,7 @@ function renderDiagnostics({ details }: ToolView) {
 function registerPermissionActions(ctx: Context) {
   const conversation = ctx.miniConversation;
   ctx.effect(() =>
-    ctx.miniSlots.register('tool-policy.actions', (signal) => {
+    ctx.miniSlots.register('conversation.permission-actions', (signal) => {
       const clear = button('Clear approved commands');
       clear.classList.add('shell-clear-approvals');
       const render = () => {
@@ -159,9 +159,9 @@ const setup = async (ctx: Context) => {
   await registerApprovals(ctx);
   ctx.inject(['miniConversation', 'miniSlots', 'miniPrimitives'], registerPermissionActions);
   ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
-  ctx.effect(() => ctx.miniToolViews.register('shell', renderResult));
-  ctx.effect(() => ctx.miniToolViews.register('shell', renderExitCode, 'summary'));
-  ctx.effect(() => ctx.miniToolViews.register('shell', renderInput, 'input'));
-  ctx.effect(() => ctx.miniToolViews.register('shell', renderDiagnostics, 'diagnostics'));
+  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderResult));
+  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderExitCode, 'summary'));
+  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderInput, 'input'));
+  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderDiagnostics, 'diagnostics'));
 };
-export default { inject: ['miniToolViews', 'miniProjections'], provide: [], apply: setup };
+export default { inject: ['miniMessages', 'miniProjections'], provide: [], apply: setup };

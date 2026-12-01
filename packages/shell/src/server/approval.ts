@@ -78,12 +78,12 @@ export function setupApprovals(ctx: Context) {
   const approvals = new ShellApprovals((id) => changes.invalidate('shell-approvals', id));
   ctx.effect(() => changes.register('shell-approvals'));
   ctx.effect(() => {
-    const permission = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail.permission === 'fullAccess')
+    const changed = (event: Event) => {
+      if (event instanceof CustomEvent && sessions.get(event.detail.id)?.permission === 'fullAccess')
         approvals.settleSession(event.detail.id, 'once');
     };
-    sessions.events.addEventListener('permission', permission);
-    return () => sessions.events.removeEventListener('permission', permission);
+    sessions.events.addEventListener('change', changed);
+    return () => sessions.events.removeEventListener('change', changed);
   });
   ctx.effect(() =>
     sessions.beforeDelete({

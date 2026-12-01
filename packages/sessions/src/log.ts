@@ -86,12 +86,7 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
   }
 
   protected validateRecord(entry: SessionEntry) {
-    validateEvent(
-      entry,
-      entry.type === 'tool-accepted' && entry.displays?.length
-        ? projectMessage(entry, this.execution)
-        : undefined,
-    );
+    validateEvent(entry);
     if (entry.type === 'tool-schema' && digest(entry.tools) !== entry.hash)
       throw new Error('Tool schema digest does not match its content');
     if (entry.type === 'model-request') {
@@ -274,18 +269,13 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
     );
   }
 
-  acceptToolResult(
-    executionId: string,
-    content: NativeToolMessage['content'],
-    displays?: SessionEvent['displays'],
-  ) {
+  acceptToolResult(executionId: string, content: NativeToolMessage['content']) {
     const raw = this.byId.get(executionId);
     if (raw?.type !== 'tool-execution') throw new Error('Tool acceptance references a missing execution');
     return this.append({
       type: 'tool-accepted',
       executionId,
       contentDelta: contentDelta(JSON.stringify(raw.result.content), JSON.stringify(content)),
-      ...(displays?.length && { displays }),
     });
   }
 
@@ -349,7 +339,7 @@ function queueEntry(item: InboxItem): QueueEntry {
   };
 }
 
-function validateEvent(event: SessionEvent, message?: NativeMessage) {
+function validateEvent(event: SessionEvent) {
   if (event.displays !== undefined && !Array.isArray(event.displays))
     throw new Error('Invalid record presentations');
   for (const display of event.displays ?? []) {
@@ -371,7 +361,7 @@ function validateEvent(event: SessionEvent, message?: NativeMessage) {
         (!Array.isArray(display.source) || !display.source.length || Object.hasOwn(display, 'content')))
     )
       throw new Error('Invalid record presentation');
-    displayContent(event, display, message);
+    displayContent(event, display);
   }
   switch (event.type) {
     case 'message':

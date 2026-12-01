@@ -1,6 +1,7 @@
 import type { Conversation, ConversationView } from '../shared/api.ts';
 import type { ConversationPermission } from '@mini-harness/sessions/identity';
 import type { MessageMode } from '@mini-harness/sessions/queue';
+import type { ToolProgress } from '@mini-harness/runs/stream';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunHistoryEntry } from '@mini-harness/runs/run-state';
@@ -37,6 +38,7 @@ export interface ConversationState {
   };
   run?: RunInfo;
   partial: string;
+  tools: readonly ToolProgress[];
   records: readonly LiveRecord[];
   mode: MessageMode;
   queue: readonly ConversationView['queue'][number][];
@@ -75,11 +77,11 @@ declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
     'workspace.welcome': { kind: 'single' };
     'conversation.composer': { kind: 'list' };
-    'conversation.composer-leading': { kind: 'single' };
     'conversation.composer-primary': { kind: 'single' };
     'conversation.composer-footer': { kind: 'list' };
     'conversation.composer-view': { kind: 'single' };
     'conversation.history': { kind: 'single' };
     'conversation.user-requests': { kind: 'list' };
+    'conversation.permission-actions': { kind: 'list' };
   }
 }

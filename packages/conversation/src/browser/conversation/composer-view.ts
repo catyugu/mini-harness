@@ -1,7 +1,9 @@
 import type { Context } from 'mini-harness/cordis';
-import { fromMarkup, required, scopedElements } from '@mini-harness/ui-primitives/primitives';
+import type { ConversationPermission } from '@mini-harness/sessions/identity';
+import { bindPopover, fromMarkup, required, scopedElements } from '@mini-harness/ui-primitives/primitives';
 import { messageModes, type MessageMode } from '@mini-harness/sessions/queue';
 import { modeLabel } from './queue-view.ts';
+import { icon } from '@mini-harness/ui-primitives/icons';
 import { promptEditor } from './prompt-editor.ts';
 import { createComposer } from './composer.ts';
 import { isRunning } from '@mini-harness/runs/run-state';
@@ -15,7 +17,11 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
           <div id="promptEditor"></div>
           <div class="composer-footer ui-row">
             <div class="ui-row ui-fill">
-              <div id="composerLeading" class="composer-leading ui-row"></div>
+              <button id="permissionSelect" class="permission-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="permissionResults"></button>
+              <div id="permissionPicker" class="ui-popover permission-picker" popover="auto">
+                <div id="permissionResults" role="listbox" aria-label="Conversation permissions"></div>
+                <div id="permissionActions" class="ui-stack"></div>
+              </div>
               <div id="composerTools" class="ui-fill"></div>
             </div>
             <div class="composer-secondary ui-row">
@@ -55,12 +61,83 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     'single',
   );
   signal.addEventListener('abort', removePrimary, { once: true });
-  const removeLeading = ctx.miniSlots.define(
-    'conversation.composer-leading',
-    element('composerLeading'),
-    'single',
+  const permissionButton = element<'button'>('permissionSelect');
+  const permissionPopup = element('permissionPicker');
+  const permissionResults = element('permissionResults');
+  const removePermissionActions = ctx.miniSlots.define(
+    'conversation.permission-actions',
+    element('permissionActions'),
   );
-  signal.addEventListener('abort', removeLeading, { once: true });
+  signal.addEventListener('abort', removePermissionActions, { once: true });
+  const permissionLabels: Record<ConversationPermission, string> = {
+    standard: 'Standard',
+    readOnly: 'Read-only',
+    fullAccess: 'Full access',
+  };
+  let previousPermission: ConversationPermission | undefined;
+  const permissionOptions: Array<{ value: ConversationPermission; description: string }> = [
+    {
+      value: 'fullAccess',
+      description: 'Run enabled tools without optional policy restrictions',
+    },
+    {
+      value: 'standard',
+      description: 'Run enabled tools with their standard policies',
+    },
+    { value: 'readOnly', description: 'Only tools declared read-only' },
+  ];
+  function renderPermission() {
+    const current = model.permission();
+    if (current === previousPermission) return;
+    previousPermission = current;
+    const label = permissionLabels[current];
+    permissionButton.replaceChildren(
+      icon(current === 'readOnly' ? 'lock' : current === 'fullAccess' ? 'unlock' : 'shield'),
+      document.createTextNode(label),
+      icon('chevron'),
+    );
+    permissionButton.setAttribute('aria-label', 'Permissions: ' + label);
+    permissionButton.title = 'Conversation permissions: ' + label;
+    permissionResults.replaceChildren(
+      ...permissionOptions.map(({ value, description }) => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'permission-option';
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(value === current));
+        const name = document.createElement('strong');
+        name.textContent = permissionLabels[value];
+        const details = document.createElement('small');
+        details.textContent = description;
+        option.append(name, details);
+        option.onclick = async () => {
+          permissionPopup.hidePopover();
+          permissionButton.focus();
+          if (value === model.permission()) return;
+          permissionButton.disabled = true;
+          try {
+            await model.setPermission(value);
+          } catch (error) {
+            control.report(error instanceof Error ? error : new Error(String(error)));
+          } finally {
+            permissionButton.disabled = false;
+          }
+        };
+        return option;
+      }),
+    );
+  }
+  const openPermission = bindPopover(permissionButton, permissionPopup, signal, {
+    width: 290,
+    prefer: 'above',
+  });
+  permissionButton.onclick = () => {
+    if (permissionPopup.matches(':popover-open')) permissionPopup.hidePopover();
+    else {
+      openPermission();
+      permissionResults.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+    }
+  };
 
   let previousDraftScope = '';
   function render(focus = false) {
@@ -85,6 +162,7 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     element<'button'>('stop').hidden = !running;
     element<'button'>('stop').disabled = Boolean(state.interaction.cancelling);
     ui.render(Boolean(state.interaction.operation));
+    renderPermission();
     if (focus) {
       editor.focus();
       editor.select(model.cursor());

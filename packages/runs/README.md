@@ -32,6 +32,6 @@ const receipt = ctx.harnessRuns.send(sessionId, {
 
 Runs owns volatile record updates and their ordered replay. Plugins obtain `liveRecords(sessionId, runId)` and use its `set`, channel `append` and `remove` operations with stable record IDs. A committed Session display record with the same ID replaces its live counterpart. The producer defines the record's meaning and renderer; Runs does not interpret its channels. Runs dispatches `agent/records` to active contributors for each native Agent event. `runTask(provider, id, work)` schedules independent work in the conversation lane under the Fiber that implements it.
 
-Foreground tool output uses the generic Record channels and bounded active snapshots. Tools supplies record descriptors, and Runs commits them alongside native results; the committed record references the accepted content rather than duplicating it. File-changing plugins report paths using `recordChange` for the matching execution rather than requiring Runs to interpret tool result metadata.
+Foreground tool output is streamed in named channels. Runs owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. File-changing plugins report paths using `recordChange` for the matching execution rather than requiring Runs to interpret tool result metadata.
 
 See [execution](../../docs/subsystems/execution.md) and [the Session Log format](../../docs/session-log.md).
