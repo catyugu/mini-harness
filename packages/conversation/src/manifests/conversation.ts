@@ -43,13 +43,7 @@ export const metadata: PluginInfo = {
 
 const plugin: Plugin.Object = {
   Config,
-  inject: [
-    'harnessChanges',
-    'harnessSessions',
-    'harnessRuns',
-    'harnessWorkspaces',
-    'harnessRoutes',
-  ],
+  inject: ['harnessChanges', 'harnessSessions', 'harnessRuns', 'harnessWorkspaces', 'harnessRoutes'],
   apply: setup,
 };
 

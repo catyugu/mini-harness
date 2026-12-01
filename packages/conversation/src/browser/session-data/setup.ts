@@ -34,10 +34,11 @@ const setup = async (ctx: Context) => {
   const statusChanges = new EventTarget();
   const statusChanged = () => statusChanges.dispatchEvent(new Event('change'));
   const browser: ConversationBrowserPort = {
-    status: (id) => [...statuses].flatMap((source) => {
-      const status = source.read(id);
-      return status ? [status] : [];
-    }),
+    status: (id) =>
+      [...statuses].flatMap((source) => {
+        const status = source.read(id);
+        return status ? [status] : [];
+      }),
     registerStatus(source) {
       const lifetime = new AbortController();
       statuses.add(source);

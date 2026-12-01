@@ -55,7 +55,11 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     'single',
   );
   signal.addEventListener('abort', removePrimary, { once: true });
-  const removeLeading = ctx.miniSlots.define('conversation.composer-leading', element('composerLeading'), 'single');
+  const removeLeading = ctx.miniSlots.define(
+    'conversation.composer-leading',
+    element('composerLeading'),
+    'single',
+  );
   signal.addEventListener('abort', removeLeading, { once: true });
 
   let previousDraftScope = '';

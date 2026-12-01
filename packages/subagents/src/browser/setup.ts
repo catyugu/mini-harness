@@ -87,7 +87,8 @@ const setup = (ctx: Context) => {
         row.dataset.state = run?.state ?? 'idle';
         const dot = required(row.querySelector<HTMLElement>('.subagent-dot'));
         dot.dataset.tone =
-          statuses[0]?.tone ?? (run?.state === 'running' || run?.state === 'queued'
+          statuses[0]?.tone ??
+          (run?.state === 'running' || run?.state === 'queued'
             ? 'info'
             : run?.state === 'completed'
               ? 'success'

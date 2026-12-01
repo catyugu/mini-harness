@@ -30,4 +30,3 @@ declare module 'mini-harness/cordis' {
     harnessApprovalRequests: ApprovalRequests;
   }
 }
-

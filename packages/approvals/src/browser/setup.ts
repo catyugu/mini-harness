@@ -9,12 +9,15 @@ const setup = async (ctx: Context) => {
   await store.refresh();
   ctx.effect(() => ctx.miniProjections.register('approvals', store));
   ctx.inject(['harnessBrowser'], (view) => {
-    view.effect(() => view.harnessBrowser.registerStatus({
-      read: (id) => store.get().some(({ sessionId }) => sessionId === id)
-        ? { label: 'Approval', title: 'Awaiting approval', tone: 'warning' }
-        : undefined,
-      subscribe: store.subscribe,
-    }));
+    view.effect(() =>
+      view.harnessBrowser.registerStatus({
+        read: (id) =>
+          store.get().some(({ sessionId }) => sessionId === id)
+            ? { label: 'Approval', title: 'Awaiting approval', tone: 'warning' }
+            : undefined,
+        subscribe: store.subscribe,
+      }),
+    );
   });
   ctx.inject(['miniConversation', 'miniSlots', 'miniPrimitives', 'miniWorkspaces'], (view) => {
     view.effect(() =>

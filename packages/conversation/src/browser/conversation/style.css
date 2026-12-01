@@ -576,7 +576,6 @@ button.file-card:hover {
   color: var(--danger);
 }
 
-
 #conversationHistory:not([hidden]) {
   display: flex;
   flex: 1;

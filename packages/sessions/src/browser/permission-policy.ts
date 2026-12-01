@@ -16,10 +16,7 @@ function mountPolicy(ctx: Context, signal: AbortSignal) {
   const permissionButton = element<'button'>('permissionSelect');
   const permissionPopup = element('permissionPicker');
   const permissionResults = element('permissionResults');
-  const removePermissionActions = ctx.miniSlots.define(
-    'tool-policy.actions',
-    element('permissionActions'),
-  );
+  const removePermissionActions = ctx.miniSlots.define('tool-policy.actions', element('permissionActions'));
   signal.addEventListener('abort', removePermissionActions, { once: true });
   const permissionLabels: Record<ConversationPermission, string> = {
     standard: 'Standard',
@@ -91,7 +88,6 @@ function mountPolicy(ctx: Context, signal: AbortSignal) {
     }
   };
 
-
   model.subscribe(renderPermission, signal);
   control.subscribe(['session'], renderPermission, signal);
   renderPermission();
@@ -101,6 +97,8 @@ function mountPolicy(ctx: Context, signal: AbortSignal) {
 export default {
   inject: ['miniConversation', 'miniComposer', 'miniSlots'],
   apply(ctx: Context) {
-    ctx.effect(() => ctx.miniSlots.register('conversation.composer-leading', (signal) => mountPolicy(ctx, signal)));
+    ctx.effect(() =>
+      ctx.miniSlots.register('conversation.composer-leading', (signal) => mountPolicy(ctx, signal)),
+    );
   },
 };
