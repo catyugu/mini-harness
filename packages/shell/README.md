@@ -8,11 +8,11 @@ Shell is enabled by default in the base Profile and can be disabled in Settings 
 
 The [configuration schema](src/manifest.ts) defines:
 
-| Setting          | Behavior                                                                           |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| `timeoutMs`      | Default command timeout in milliseconds (120000).                                  |
-| `approvalTimeoutMs` | Time to wait for dangerous-command approval before denial (300000). |
-| `maxOutputBytes` | Maximum captured bytes per stream (64000). Remaining bytes go to a temporary file. |
+| Setting             | Behavior                                                                           |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| `timeoutMs`         | Default command timeout in milliseconds (120000).                                  |
+| `approvalTimeoutMs` | Time to wait for dangerous-command approval before denial (300000).                |
+| `maxOutputBytes`    | Maximum captured bytes per stream (64000). Remaining bytes go to a temporary file. |
 
 The `shell` tool accepts a nonempty `command` and an optional `timeoutMs` override, including when invoked independently through `start_background`. For long builds or tests, an agent can submit:
 

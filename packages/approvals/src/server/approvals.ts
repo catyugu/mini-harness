@@ -66,7 +66,9 @@ export class Approvals {
             previous.add(key);
             this.denials.set(runId, previous);
           }
-          reject(new ApprovalDenied(decision === 'expired' ? 'User approval expired' : 'Operation denied by user'));
+          reject(
+            new ApprovalDenied(decision === 'expired' ? 'User approval expired' : 'Operation denied by user'),
+          );
         } else reject(new DOMException('Operation cancelled', 'AbortError'));
       };
       const abort = () => finish('cancelled');
