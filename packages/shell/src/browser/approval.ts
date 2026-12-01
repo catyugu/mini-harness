@@ -42,7 +42,9 @@ export const registerApprovals = async (ctx: Context) => {
   ctx.effect(() => ctx.miniProjections.register('shell-approvals', store));
   ctx.inject(['miniConversation', 'miniSlots', 'miniPrimitives'], (view) => {
     view.effect(() =>
-      view.miniSlots.register('conversation.composer-header', (signal) => mountApprovals(view, store, signal)),
+      view.miniSlots.register('conversation.composer-header', (signal) =>
+        mountApprovals(view, store, signal),
+      ),
     );
     registerClearCommands(view);
   });

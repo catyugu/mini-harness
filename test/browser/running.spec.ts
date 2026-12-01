@@ -188,7 +188,8 @@ test('running messages can queue follow-ups and run shell commands from the GUI'
         response.request().method() === 'DELETE' && response.url().endsWith('/shell/approved-commands'),
     );
     const clear = page.getByRole('button', { name: 'Clear approved commands' });
-    if (!(await clear.isVisible())) await page.getByRole('button', { name: 'More composer controls' }).click();
+    if (!(await clear.isVisible()))
+      await page.getByRole('button', { name: 'More composer controls' }).click();
     await clear.click();
     expect((await cleared).ok()).toBe(true);
     await page.getByRole('button', { name: 'Permissions: Standard' }).click();
