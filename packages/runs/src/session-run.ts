@@ -91,7 +91,7 @@ export class SessionRun {
   constructor(private readonly sessions: Pick<SessionStore, 'workspacePath' | 'assertAvailable' | 'log'>) {}
 
   /** Never retry an unknown tool outcome after restart or provider failure. */
-  closeUnfinishedTools(log: SessionLogPort, cancelled = false, runId = randomUUID()) {
+  closeUnfinishedTools(log: SessionLogPort, cancelled = false, runId: string = randomUUID()) {
     const pending = new Map<string, ToolCallPart>();
     for (const message of log.context().contextMessages) {
       if (message.role === 'assistant')

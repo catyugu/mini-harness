@@ -3,47 +3,27 @@ import type { LiveRecord } from '@mini-harness/runs/stream';
 import type {
   MessageAction,
   RecordRenderer,
-  ToolRenderer,
-  ToolPlacement,
-  ToolView,
   TurnFooterRenderer,
 } from '../history-api.ts';
 
 export class MessageExtensions {
   private readonly actions = new Map<string, MessageAction>();
-  private readonly tools = {
-    body: new KeyedRegistry<string, ToolRenderer>(),
-    action: new KeyedRegistry<string, ToolRenderer>(),
-    summary: new KeyedRegistry<string, ToolRenderer>(),
-    status: new KeyedRegistry<string, ToolRenderer>(),
-    input: new KeyedRegistry<string, ToolRenderer>(),
-    diagnostics: new KeyedRegistry<string, ToolRenderer>(),
-  };
   private readonly records = new KeyedRegistry<string, RecordRenderer>();
   private readonly footers = new Map<string, TurnFooterRenderer>();
   private readonly events = new EventTarget();
 
   readonly report = (error: unknown) => console.error('Conversation extension failed', error);
 
-  private replace<T>(
-    registry: KeyedRegistry<string, T>,
-    key: string,
-    value: T,
-    event: string,
-    priority: number,
-  ) {
-    const remove = registry.add(key, value, priority);
-    const change = () => this.events.dispatchEvent(new CustomEvent(event, { detail: key }));
+  registerRecord(plugin: string, kind: string, render: RecordRenderer, priority = 0) {
+    const key = JSON.stringify([plugin, kind]);
+    const remove = this.records.add(key, render, priority);
+    const change = () => this.events.dispatchEvent(new Event('records'));
     change();
     return () => {
-      const selected = registry.get(key);
+      const selected = this.records.get(key);
       remove();
-      if (selected !== registry.get(key)) change();
+      if (selected !== this.records.get(key)) change();
     };
-  }
-
-  registerRecord(plugin: string, kind: string, render: RecordRenderer, priority = 0) {
-    return this.replace(this.records, JSON.stringify([plugin, kind]), render, 'records', priority);
   }
 
   subscribeToRecords(listener: () => void, signal: AbortSignal) {
@@ -136,22 +116,4 @@ export class MessageExtensions {
     };
   }
 
-  registerTool(name: string, render: ToolRenderer, placement: ToolPlacement = 'body', priority = 0) {
-    return this.replace(this.tools[placement], name, render, 'tools', priority);
-  }
-
-  subscribeToTools(listener: (name: string) => void, signal: AbortSignal) {
-    this.events.addEventListener(
-      'tools',
-      (event) => {
-        if (event instanceof CustomEvent && typeof event.detail === 'string') listener(event.detail);
-      },
-      { signal },
-    );
-  }
-
-  render(tool: ToolView, signal: AbortSignal, placement: ToolPlacement = 'body') {
-    const render = this.tools[placement].get(tool.name);
-    if (render) return this.renderWithLifetime(signal, (lifetime) => render(tool, lifetime));
-  }
 }

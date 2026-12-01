@@ -8,12 +8,16 @@
     "./execution": "./src/execution.ts",
     "./invocation": "./src/invocation.ts",
     "./records": "./src/records.ts",
-    "./record": "./src/shared/record.ts"
+    "./record": "./src/shared/record.ts",
+    "./browser/api": "./src/browser/api.ts",
+    "./projection": "./src/projection.ts"
   },
   "miniHarness": {
     "api": [
       "./api",
-      "./execution"
+      "./execution",
+      "./browser/api",
+      "./projection"
     ],
     "profileModules": {
       "@mini-harness/tools": "./src/manifest.ts",
@@ -22,6 +26,8 @@
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*"
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*"
   }
 }

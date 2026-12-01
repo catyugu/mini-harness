@@ -75,48 +75,11 @@
 .message.assistant > :last-child {
   margin-bottom: 0;
 }
-.tool-card > summary > .ui-record-label {
-  font-weight: 500;
-}
-.tool-duration {
-  flex-shrink: 0;
-  color: var(--muted);
-  font-size: var(--font-caption);
-  font-variant-numeric: tabular-nums;
-}
-.tool-state {
-  padding: 1px 3px;
-  color: var(--muted);
-  font-size: var(--font-caption);
-}
-.tool-card[data-state='running'] .tool-state {
-  color: var(--focus);
-}
-.tool-card[data-state='error'] .tool-state {
-  color: var(--danger);
-}
-.tool-card:is([data-state='denied'], [data-state='skipped'], [data-state='cancelled']) .tool-state {
-  color: var(--warning);
-}
-.tool-content:not(:empty),
 .async-message-body {
   padding: 5px 0 8px 20px;
-}
-.async-message-body {
   color: var(--muted);
   font-size: var(--font-meta);
   overflow-wrap: anywhere;
-}
-.tool-content > pre.code-block {
-  max-height: 300px;
-}
-.tool-content > pre.code-block + pre.code-block {
-  margin-top: var(--space-1);
-}
-.tool-content img {
-  display: block;
-  max-width: 100%;
-  max-height: 450px;
 }
 
 .composer-wrap {
