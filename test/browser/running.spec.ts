@@ -185,7 +185,7 @@ test('running messages can queue follow-ups and run shell commands from the GUI'
     await expect(approval).toHaveCount(0);
     await expect(page.locator('.shell-approval-list')).toBeHidden();
     await expect(page.locator('#status')).not.toHaveText('Waiting for user…');
-    await expect(page.locator('.session-row.active .run-state')).not.toHaveText('Waiting for user');
+    await expect(page.locator('.session-row.active .run-state[data-state="waiting-for-user"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
     const cleared = page.waitForResponse(
       (response) =>
