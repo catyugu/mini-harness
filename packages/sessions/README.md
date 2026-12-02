@@ -48,6 +48,8 @@ The shipped `core:sessions` entry requires Profile scopes, Profile configuration
 
 The separate `core:tool-policy` entry in [permission-policy.ts](src/permission-policy.ts) provides `harnessToolPolicy`. A `readOnly` conversation or ancestor restricts its descendants to tools tagged `readOnly`. Process lifetime belongs to [Process Execution](../process-execution/README.md); command approvals belong to [Shell](../shell/README.md).
 
+`waitForUser(id, signal)` marks a conversation as waiting for user interaction and returns an idempotent release function. Release it when the interaction settles (for example, in a `finally` block). Aborting the operation's signal also releases the wait. Concurrent waits are independent; `waitingForUser(id)` remains true until the last wait ends. This is transient conversation state, independent of Runs, and is cleared on conversation deletion or Sessions disposal. Plugins still own their interactions and cancellation. The existing session change notification publishes transitions; the state is not persisted.
+
 Providers register `beforeDelete` participants to quiesce their work before removal. Workspace removal uses the same recursive conversation-deletion path.
 
 Deletion first blocks affected conversations and descendants, then drains participants. It commits catalog removal and a cleanup journal before removing scoped Profile configuration and managed files. Startup completes a committed cleanup journal. Export refuses busy conversations and includes all branches and original uploads. Neither export nor deletion changes project directories.

@@ -94,13 +94,13 @@ export function sessionTree(
         }
         row.append(actions);
       }
-      const status = item.run?.state;
-      if (status === 'running' || status === 'queued') {
+      const status = item.waitingForUser ? 'waiting-for-user' : item.run?.state;
+      if (status === 'waiting-for-user' || status === 'running' || status === 'queued') {
         const marker = document.createElement('span');
         marker.className = 'run-state';
         marker.dataset.state = status;
-        marker.textContent = status;
-        marker.title = item.run?.error ?? status;
+        marker.textContent = status === 'waiting-for-user' ? 'Waiting for user' : status;
+        marker.title = status === 'waiting-for-user' ? marker.textContent : (item.run?.error ?? status);
         row.append(marker);
       }
       entry.append(row);

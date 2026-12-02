@@ -65,6 +65,10 @@
   color: var(--focus);
   font-weight: 600;
 }
+.run-state[data-state='waiting-for-user'] {
+  color: var(--warning);
+  font-weight: 600;
+}
 .run-state[data-state='failed'] {
   color: var(--danger);
 }

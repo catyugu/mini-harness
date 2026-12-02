@@ -47,7 +47,10 @@ export function mountConversationLayout(ctx: Context) {
     const welcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
     element('welcome').hidden = !welcome;
     element('conversationHistory').hidden = welcome;
-    element('status').textContent = state.interaction.status;
+    const waiting = ctx.miniSessions.get().find(({ id }) => id === state.session?.id)?.waitingForUser;
+    const { operation, cancelling, error, status } = state.interaction;
+    element('status').textContent =
+      waiting && !operation && !cancelling && !error ? 'Waiting for user…' : status;
     element('status').classList.toggle('error', Boolean(state.interaction.error));
     previous = state;
   }
@@ -57,7 +60,10 @@ export function mountConversationLayout(ctx: Context) {
     ctx.miniHeader.setTitle(latest?.title ?? session?.title ?? 'New conversation');
   }
   control.subscribe(['session'], renderTitle, signal);
-  ctx.miniSessions.subscribe(renderTitle, signal);
+  ctx.miniSessions.subscribe(() => {
+    renderTitle();
+    render();
+  }, signal);
   control.subscribe(['session', 'history', 'run', 'queue', 'interaction'], render, signal);
   renderTitle();
   render();

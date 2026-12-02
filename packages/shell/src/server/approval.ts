@@ -34,6 +34,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     const key = JSON.stringify([cwd, command]);
     if (approvedCommands.get(sessionId)?.has(key)) return;
 
+    const release = sessions.waitForUser(sessionId, signal);
     const grant = await new Promise<Grant>((resolve, reject) => {
       const info = { id: randomUUID(), sessionId, cwd, command, reason };
       const settle = (decision: Decision) => {
@@ -62,7 +63,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       signal.addEventListener('abort', abort, { once: true });
       pending.set(info.id, { info, settle });
       changes.invalidate('shell-approvals', sessionId);
-    });
+    }).finally(release);
     checkPermission();
     if (grant === 'session') {
       const commands = approvedCommands.get(sessionId) ?? new Set<string>();

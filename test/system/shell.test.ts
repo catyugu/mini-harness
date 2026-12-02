@@ -181,6 +181,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
 
   const denied = runTool(tool, 'risk', { command }, { signal: AbortSignal.timeout(5000) });
   const [first] = await pending();
+  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, true);
   assert.equal(first.command, command);
   assert.equal(
     (await request('/shell/approvals', 'POST', { id: first.id, choice: 'fullAccess' })).status,
@@ -189,6 +190,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.ok(existsSync(target));
   await request('/shell/approvals', 'POST', { id: first.id, choice: 'deny' });
   assert.equal((await denied).state, 'denied');
+  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, false);
   assert.ok(existsSync(target));
 
   const background = expectPresent(
@@ -202,6 +204,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const base = '/sessions/' + session.id + '/background';
   const workId = String(receipt.details?.workId);
   const [backgroundApproval] = await pending();
+  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, true);
   assert.equal(backgroundApproval.command, command);
   assert.ok(existsSync(target));
   await request('/shell/approvals', 'POST', { id: backgroundApproval.id, choice: 'deny' });
@@ -210,6 +213,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
     (items) => items[0]?.id === workId && items[0]?.state === 'completed',
   );
   assert.equal(retried.result.toolState, 'denied');
+  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, false);
   assert.deepEqual((await request('/shell/approvals')).body, []);
   assert.ok(existsSync(target));
 

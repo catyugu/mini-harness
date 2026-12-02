@@ -4,8 +4,8 @@ import { isRunning, type RunInfo } from '@mini-harness/runs/run-state';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { bindPopover, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 
-function runStatus(run?: RunInfo) {
-  return run ? run.state[0].toUpperCase() + run.state.slice(1) : 'Idle';
+function runStatus(run: RunInfo | undefined, waitingForUser: boolean) {
+  return waitingForUser ? 'Waiting for user' : run ? run.state[0].toUpperCase() + run.state.slice(1) : 'Idle';
 }
 
 function duration(run: RunInfo) {
@@ -66,26 +66,29 @@ const setup = (ctx: Context) => {
     );
 
     const children = parentId ? ctx.miniSessions.get().filter((child) => child.parentId === parentId) : [];
-    const running = children.filter(({ run }) => isRunning(run)).length;
+    const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
+    const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
     count.textContent = children.length + (children.length === 1 ? ' subagent' : ' subagents');
-    toggle.dataset.tone = running > 0 ? 'info' : 'neutral';
-    toggle.title = running + ' running · ' + (children.length - running) + ' idle or finished';
+    toggle.dataset.tone = waiting ? 'warning' : running ? 'info' : 'neutral';
+    toggle.title = running + ' running · ' + waiting + ' waiting · ' + (children.length - running - waiting) + ' idle or finished';
     container.hidden = !children.length;
     if (container.hidden && panel.matches(':popover-open')) panel.hidePopover();
     clocks = [];
     const focused = (document.activeElement as HTMLElement | null)?.dataset.childSession;
     panel.replaceChildren(
-      ...children.map(({ id, title, run }) => {
+      ...children.map(({ id, title, run, waitingForUser }) => {
         const row = fromMarkup<HTMLButtonElement>(`<button type="button" class="subagent-row">
           <span class="subagent-dot ui-status-dot" aria-hidden="true"></span><span class="subagent-title ui-truncate"></span>
           <span class="subagent-status ui-meta"></span><time></time>
         </button>`);
         row.dataset.childSession = id;
-        row.dataset.state = run?.state ?? 'idle';
+        row.dataset.state = waitingForUser ? 'waiting-for-user' : (run?.state ?? 'idle');
         const dot = required(row.querySelector<HTMLElement>('.subagent-dot'));
         dot.dataset.tone =
-          run?.state === 'running' || run?.state === 'queued'
-            ? 'info'
+          waitingForUser
+            ? 'warning'
+            : run?.state === 'running' || run?.state === 'queued'
+              ? 'info'
             : run?.state === 'completed'
               ? 'success'
               : run?.state === 'failed' || run?.state === 'interrupted'
@@ -96,7 +99,7 @@ const setup = (ctx: Context) => {
         row.setAttribute('aria-label', 'Open conversation: ' + title);
         row.title = title;
         required(row.querySelector('.subagent-title')).textContent = title;
-        required(row.querySelector('.subagent-status')).textContent = runStatus(run);
+        required(row.querySelector('.subagent-status')).textContent = runStatus(run, waitingForUser);
         if (run) {
           const time = required(row.querySelector('time'));
           time.textContent = duration(run);
@@ -129,7 +132,7 @@ const setup = (ctx: Context) => {
       text.className = 'subagent-receipt';
       const update = () => {
         const child = services.session(sessionId);
-        text.textContent = child ? child.title + ' · ' + runStatus(child.run) : 'Accepted';
+        text.textContent = child ? child.title + ' · ' + runStatus(child.run, child.waitingForUser) : 'Accepted';
       };
       services.onConversationChange(update, lifetime);
       update();

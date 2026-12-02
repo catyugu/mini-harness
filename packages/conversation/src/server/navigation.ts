@@ -9,5 +9,5 @@ export function projectSession(
   const run = ctx.harnessRuns.info(record.id);
   const modified = ctx.harnessSessions.modifiedAt(record);
   const updatedAt = [modified, run?.finishedAt ?? run?.startedAt ?? ''].sort().at(-1) ?? modified;
-  return { ...record, updatedAt, run };
+  return { ...record, updatedAt, run, waitingForUser: ctx.harnessSessions.waitingForUser(record.id) };
 }
