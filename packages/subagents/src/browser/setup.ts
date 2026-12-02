@@ -70,7 +70,13 @@ const setup = (ctx: Context) => {
     const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
     count.textContent = children.length + (children.length === 1 ? ' subagent' : ' subagents');
     toggle.dataset.tone = waiting ? 'warning' : running ? 'info' : 'neutral';
-    toggle.title = running + ' running · ' + waiting + ' waiting · ' + (children.length - running - waiting) + ' idle or finished';
+    toggle.title =
+      running +
+      ' running · ' +
+      waiting +
+      ' waiting · ' +
+      (children.length - running - waiting) +
+      ' idle or finished';
     container.hidden = !children.length;
     if (container.hidden && panel.matches(':popover-open')) panel.hidePopover();
     clocks = [];
@@ -84,11 +90,10 @@ const setup = (ctx: Context) => {
         row.dataset.childSession = id;
         row.dataset.state = waitingForUser ? 'waiting-for-user' : (run?.state ?? 'idle');
         const dot = required(row.querySelector<HTMLElement>('.subagent-dot'));
-        dot.dataset.tone =
-          waitingForUser
-            ? 'warning'
-            : run?.state === 'running' || run?.state === 'queued'
-              ? 'info'
+        dot.dataset.tone = waitingForUser
+          ? 'warning'
+          : run?.state === 'running' || run?.state === 'queued'
+            ? 'info'
             : run?.state === 'completed'
               ? 'success'
               : run?.state === 'failed' || run?.state === 'interrupted'
@@ -132,7 +137,9 @@ const setup = (ctx: Context) => {
       text.className = 'subagent-receipt';
       const update = () => {
         const child = services.session(sessionId);
-        text.textContent = child ? child.title + ' · ' + runStatus(child.run, child.waitingForUser) : 'Accepted';
+        text.textContent = child
+          ? child.title + ' · ' + runStatus(child.run, child.waitingForUser)
+          : 'Accepted';
       };
       services.onConversationChange(update, lifetime);
       update();

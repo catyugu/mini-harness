@@ -65,7 +65,11 @@ export function createConversationController(ctx: Context): ConversationControll
     return visit.signal;
   }
   function select(item?: Conversation, revealWorkspace = true) {
-    const { run, waitingForUser: _waitingForUser, ...session } = item ?? { run: undefined, waitingForUser: false };
+    const {
+      run,
+      waitingForUser: _waitingForUser,
+      ...session
+    } = item ?? { run: undefined, waitingForUser: false };
     queueRevision++;
     update({
       session: 'id' in session ? session : undefined,
@@ -81,7 +85,17 @@ export function createConversationController(ctx: Context): ConversationControll
   }
 
   function display(item: ConversationView, signal: AbortSignal, revealWorkspace: boolean) {
-    const { run, waitingForUser: _waitingForUser, timeline, leafId, partial = '', tools, records, queue, ...session } = item;
+    const {
+      run,
+      waitingForUser: _waitingForUser,
+      timeline,
+      leafId,
+      partial = '',
+      tools,
+      records,
+      queue,
+      ...session
+    } = item;
     queueRevision++;
     update({ session, run, history: { timeline, leafId }, partial, tools, records, queue });
     selection.selectConversation(item, revealWorkspace);
