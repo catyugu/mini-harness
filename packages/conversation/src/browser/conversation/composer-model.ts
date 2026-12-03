@@ -207,7 +207,8 @@ export function createComposerModel(
       }
     } catch (error) {
       delete owner.submission;
-      current.submissionError = error instanceof Error ? error.message : String(error);
+      if (version === current.version)
+        current.submissionError = error instanceof Error ? error.message : String(error);
       if (entry() === owner) change();
     }
   }
@@ -390,6 +391,7 @@ export function createComposerModel(
       if (run.inputEntryId === null && current.failedRun === run.id) return send();
       const visit = selection.signal;
       delete current.submissionError;
+      let version = current.version;
       owner.submission = 'retry';
       change();
       try {
@@ -398,6 +400,7 @@ export function createComposerModel(
         if (!input) throw new Error('This run did not accept a message. Check the draft and send it again.');
         const { missing, ...submission } = input;
         if (missing.length) {
+          if (version !== current.version) return;
           if (current === draft() && !current.text && !current.attachments.length && !current.revision) {
             current.text = submission.message;
             current.attachments = submission.attachments;
@@ -405,8 +408,10 @@ export function createComposerModel(
             if (current.thinkingLevel === undefined) current.thinkingLevel = submission.thinkingLevel;
             edited(current, true);
           }
-          throw new Error('Reattach ' + missing.join(', ') + ' before sending this message again.');
+          current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';
+          return;
         }
+        version = current.version;
         await submit({
           ...submission,
           model: current.model ?? submission.model,
@@ -414,7 +419,7 @@ export function createComposerModel(
             current.thinkingLevel === undefined ? submission.thinkingLevel : current.thinkingLevel,
         });
       } catch (error) {
-        if (!(error instanceof DOMException && error.name === 'AbortError'))
+        if (version === current.version && !(error instanceof DOMException && error.name === 'AbortError'))
           current.submissionError = error instanceof Error ? error.message : String(error);
       } finally {
         delete owner.submission;

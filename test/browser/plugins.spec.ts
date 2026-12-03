@@ -446,8 +446,9 @@ ctx.effect(() => ctx.harnessModels.register({
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await draft.fill('Keep the draft if the selected model disappears');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(modelSearch(page)).toBeFocused();
+  await expect(page.getByText('Choose a configured model before sending.')).toBeVisible();
   await expect(draft).toHaveText('Keep the draft if the selected model disappears');
+  await modelButton(page).click();
   await modelSearch(page).fill('Live plugin model');
   await expect(options).toHaveCount(0);
 });

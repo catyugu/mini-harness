@@ -28,7 +28,8 @@ export function mountConversationLayout(
         <div id="runError" class="status error" role="status"></div>
         <div id="logError" class="status error" role="status"></div>
         <div id="operationFeedback" class="status" role="status"></div>
-        <div id="draftError" class="status error" role="status"></div>
+        <div id="attachmentError" class="status error" role="status"></div>
+        <div id="submissionError" class="status error" role="status"></div>
         <div id="composerOutlet"></div>
         <div id="composerFooter"></div>
       </div>
@@ -45,19 +46,16 @@ export function mountConversationLayout(
   const welcome = element('welcome');
   const history = element('conversationHistory');
   const feedback = element('operationFeedback');
-  let dismiss: ReturnType<typeof setTimeout>;
   ctx.miniSelection.addEventListener(
     'feedback',
     (event) => {
       const message = (event as CustomEvent<string | Error>).detail;
       feedback.classList.toggle('error', message instanceof Error);
       feedback.textContent = message instanceof Error ? message.message : message;
-      clearTimeout(dismiss);
-      dismiss = setTimeout(() => feedback.replaceChildren(), 5000);
     },
     { signal },
   );
-  signal.addEventListener('abort', () => clearTimeout(dismiss), { once: true });
+  ctx.miniSelection.subscribe(() => feedback.replaceChildren(), signal);
 
   function runStatus(state: RunProjectionState) {
     if (state.status === 'loading') return 'Loading conversation…';
@@ -88,8 +86,9 @@ export function mountConversationLayout(
     for (const [id, text] of [
       ['status', runStatus(state)],
       ['runError', state.loadError ?? state.connectionError ?? ''],
-      ['logError', state.logError ?? ''],
-      ['draftError', draft?.submissionError ?? draft?.attachmentError ?? ''],
+      ['logError', browser.session()?.logError ?? ''],
+      ['attachmentError', draft?.attachmentError ?? ''],
+      ['submissionError', draft?.submissionError ?? ''],
     ]) {
       const status = element(id);
       if (status.textContent !== text) status.textContent = text;
@@ -102,7 +101,7 @@ export function mountConversationLayout(
   }
   browser.onConversationChange(renderSelection, signal);
   runs.subscribe(
-    ['history', 'run', 'queue', 'status', 'tools', 'loadError', 'connectionError', 'logError'],
+    ['history', 'run', 'queue', 'status', 'tools', 'loadError', 'connectionError'],
     render,
     signal,
   );

@@ -22,6 +22,7 @@ export function createRunProjection(ctx: Context) {
   }>();
   let state = empty;
   let pending: Promise<boolean> | undefined;
+  let observation: Promise<void> | undefined;
   let branchRevision = 0;
   let queueRevision = 0;
 
@@ -42,11 +43,12 @@ export function createRunProjection(ctx: Context) {
 
   function reset(status: 'idle' | 'loading') {
     pending = undefined;
+    observation = undefined;
     replace({ ...empty, status });
   }
 
   function display(
-    { run, timeline, leafId, model, thinkingLevel, partial, tools, records, logError }: RunSnapshot,
+    { run, timeline, leafId, model, thinkingLevel, partial, tools, records }: RunSnapshot,
     queue: RunProjectionState['queue'],
   ) {
     update({
@@ -59,7 +61,6 @@ export function createRunProjection(ctx: Context) {
       status: 'idle',
       loadError: undefined,
       connectionError: isRunning(run) && run?.id === state.run?.id ? state.connectionError : undefined,
-      logError,
     });
   }
 
@@ -133,33 +134,33 @@ export function createRunProjection(ctx: Context) {
 
   async function follow(id: string, run: RunInfo, signal: AbortSignal) {
     let terminal: RunInfo | undefined;
+    const task = observeRun(
+      id,
+      run,
+      signal,
+      (event) => {
+        if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run))
+          terminal = event.run;
+        accept(event);
+      },
+      (connectionError) =>
+        update({
+          connectionError,
+          status: state.status === 'cancelling' ? state.status : connectionError ? 'reconnecting' : 'idle',
+        }),
+    );
+    observation = task;
     try {
-      await observeRun(
-        id,
-        run,
-        signal,
-        (event) => {
-          if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run))
-            terminal = event.run;
-          accept(event);
-        },
-        (connectionError) =>
-          update({
-            connectionError,
-            status: state.status === 'cancelling' ? state.status : connectionError ? 'reconnecting' : 'idle',
-          }),
-      );
-      if (signal.aborted || (await load())) return;
+      await task.finally(() => {
+        if (observation === task) observation = undefined;
+      });
     } catch (error) {
       if (!signal.aborted)
-        update({ connectionError: error instanceof Error ? error.message : String(error) });
+        update({ status: 'idle', connectionError: error instanceof Error ? error.message : String(error) });
+      return;
     }
-    if (!signal.aborted)
-      update(
-        terminal
-          ? { run: terminal, partial: '', tools: [], records: [], status: 'idle' }
-          : { status: 'idle' },
-      );
+    if (signal.aborted || (await load())) return;
+    if (!signal.aborted && terminal) update({ run: terminal, partial: '', tools: [], records: [] });
   }
 
   function load() {
@@ -203,9 +204,7 @@ export function createRunProjection(ctx: Context) {
 
   const refresh = () => {
     branchRevision++;
-    const observing =
-      isRunning(state.run) && !state.loadError && !(state.status === 'idle' && state.connectionError);
-    return observing ? Promise.resolve(true) : load();
+    return observation ? Promise.resolve(true) : load();
   };
   ctx.miniSessions.subscribe(() => {
     const latest = browser.session()?.run;
@@ -231,6 +230,7 @@ export function createRunProjection(ctx: Context) {
 
   return {
     get: () => state,
+    running: () => isRunning(state.run),
     subscribe(parts: readonly (keyof RunProjectionState)[], listener: () => void, signal: AbortSignal) {
       if (signal.aborted) return;
       const entry = { parts, listener };

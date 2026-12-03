@@ -3,8 +3,6 @@ import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { fromMarkup } from '@mini-harness/ui-primitives/primitives';
 import { createThinkingPicker } from './thinking-picker.ts';
 
-export const modelRequired = 'Choose a configured model before sending.';
-
 export function mountModelControls(ctx: Context, signal: AbortSignal) {
   const { miniComposer: model, miniRunProjection: runs } = ctx;
   const root = fromMarkup(`<div class="model-controls ui-row">
@@ -21,18 +19,13 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
     run: modelPicker.open,
   });
   signal.addEventListener('abort', removeCommand, { once: true });
-  const running = () => {
-    const state = runs.get().run?.state;
-    return state === 'queued' || state === 'running' || state === 'waiting';
-  };
-  let previousError: string | undefined;
   let previousCatalog: ReturnType<typeof ctx.miniModels.get> | undefined;
   let previousModel: ReturnType<typeof ctx.miniModels.get>['recent'] | undefined,
     previousThinking: ThinkingLevel | null | undefined;
   function render() {
     const current = model.draft(),
       { history } = runs.get();
-    const sending = running() || model.sending();
+    const sending = runs.running() || model.sending();
     const catalog = ctx.miniModels.get();
     const choice = current.model ?? (sending ? history?.model : undefined) ?? catalog.recent;
     const same = choice && choice.provider === history?.model?.provider && choice.id === history.model.id;
@@ -58,8 +51,6 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
         : [];
       thinkingPicker.update(levels, thinking);
     }
-    if (current.submissionError === modelRequired && previousError !== modelRequired) modelPicker.open();
-    previousError = current.submissionError;
   }
   model.subscribe(render, signal);
   runs.subscribe(['history', 'run'], render, signal);

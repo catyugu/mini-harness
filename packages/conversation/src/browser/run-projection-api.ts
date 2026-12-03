@@ -12,11 +12,11 @@ export interface RunProjectionState {
   status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
   loadError?: string;
   connectionError?: string;
-  logError?: string;
 }
 
 export interface RunProjection {
   get(): Readonly<RunProjectionState>;
+  running(): boolean;
   subscribe(parts: readonly (keyof RunProjectionState)[], listener: () => void, signal: AbortSignal): void;
   refresh(): Promise<boolean>;
   cancel(): Promise<void>;

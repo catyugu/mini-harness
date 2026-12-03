@@ -162,8 +162,7 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
   required(element('draftMode').querySelector('button')).onclick = model.cancelEdit;
   composer.onsubmit = (event) => {
     event.preventDefault();
-    if (runs.get().status !== 'loading' && !model.draft().awaitingAcceptance && !ui.submitCommand())
-      void model.send();
+    if (!ui.submitCommand()) void model.send();
   };
   prompt.addEventListener(
     'keydown',

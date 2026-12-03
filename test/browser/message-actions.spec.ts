@@ -284,4 +284,28 @@ test('a send rejected after navigation reports the error on its originating draf
   await page.getByRole('button', { name: 'Original conversation', exact: true }).click();
   await expect(prompt).toHaveText('Keep the failed submission');
   await expect(error).toBeVisible();
+
+  let finishEditing = () => {};
+  const edited = new Promise<void>((release) => {
+    finishEditing = release;
+  });
+  await page.route(
+    '**/api/sessions/*/runs',
+    async (route) => {
+      await edited;
+      await route.fulfill({ status: 400, json: { error: 'Submission rejected' } });
+    },
+    { times: 1 },
+  );
+  const retry = page.waitForRequest('**/api/sessions/*/runs');
+  try {
+    await send.click();
+    await retry;
+    await prompt.fill('Revised while sending');
+  } finally {
+    finishEditing();
+  }
+  await expect(send).toBeEnabled();
+  await expect(prompt).toHaveText('Revised while sending');
+  await expect(error).toBeHidden();
 });
