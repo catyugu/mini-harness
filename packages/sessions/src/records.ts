@@ -35,6 +35,8 @@ export interface SessionCatalog {
   depth(id: string): number;
   descendants(ids: string[]): string[];
   modifiedAt(record: SessionRecord): string;
+  /** Whether any live operation is waiting for user interaction. */
+  waitingForUser(id: string): boolean;
 }
 
 export type PluginRecordQuery = { limit?: number; keyPrefix?: string } | { key: string };
@@ -70,6 +72,8 @@ export interface SessionLifecycle {
   setPermission(id: string, permission: ConversationPermission): SessionRecord;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
+  /** Mark a conversation as waiting until the returned release is called or the signal aborts. */
+  waitForUser(id: string, signal: AbortSignal): () => void;
   beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;
   export(ids: string[]): (SessionRecord & { log: string; attachments: Record<string, string> })[];
   delete(ids: string[]): Promise<string[]>;

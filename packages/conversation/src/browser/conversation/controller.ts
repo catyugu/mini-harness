@@ -65,7 +65,11 @@ export function createConversationController(ctx: Context): ConversationControll
     return visit.signal;
   }
   function select(item?: Conversation, revealWorkspace = true) {
-    const { run, ...session } = item ?? { run: undefined };
+    const {
+      run,
+      waitingForUser: _waitingForUser,
+      ...session
+    } = item ?? { run: undefined, waitingForUser: false };
     queueRevision++;
     update({
       session: 'id' in session ? session : undefined,
@@ -81,7 +85,17 @@ export function createConversationController(ctx: Context): ConversationControll
   }
 
   function display(item: ConversationView, signal: AbortSignal, revealWorkspace: boolean) {
-    const { run, timeline, leafId, partial = '', tools, records, queue, ...session } = item;
+    const {
+      run,
+      waitingForUser: _waitingForUser,
+      timeline,
+      leafId,
+      partial = '',
+      tools,
+      records,
+      queue,
+      ...session
+    } = item;
     queueRevision++;
     update({ session, run, history: { timeline, leafId }, partial, tools, records, queue });
     selection.selectConversation(item, revealWorkspace);
@@ -149,7 +163,7 @@ export function createConversationController(ctx: Context): ConversationControll
         case 'tool': {
           const { runId: _runId, runSessionId: _sessionId, sequence: _sequence, ...tool } = event;
           update({ tools: updateTools(state.tools, tool) });
-          status(tool.state === 'approval' ? 'Waiting for approval…' : 'Running ' + tool.name + '…');
+          status('Running ' + tool.name + '…');
           break;
         }
         case 'tool-output':

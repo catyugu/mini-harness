@@ -4,12 +4,18 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { ProcessCommand } from '@mini-harness/process-execution/api';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
+import { ApprovalDenied, setupApprovals } from './approval.ts';
 
 export function setup(ctx: Context) {
   ctx.effect(() => ctx.harnessChanges.register('files'));
   const workspace = ctx.harnessSessions;
   const windows = process.platform === 'win32';
-  const options = ctx.fiber.effectiveConfig as { timeoutMs: number; maxOutputBytes: number };
+  const options = ctx.fiber.effectiveConfig as {
+    timeoutMs: number;
+    approvalTimeoutMs: number;
+    maxOutputBytes: number;
+  };
+  const approvals = setupApprovals(ctx, options.approvalTimeoutMs);
   const tool = (sessionId: string, caller = ctx) =>
     defineTool({
       name: 'shell',
@@ -34,9 +40,12 @@ export function setup(ctx: Context) {
       execute: async (args, { signal, write }): Promise<ToolResult> => {
         const cwd = workspace.workspacePath(sessionId);
         if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
-        if (caller.get('harnessToolPolicy')?.(sessionId, { name: 'shell' }) === false)
-          throw new Error('Tool denied by conversation policy: shell');
-        signal.throwIfAborted();
+        try {
+          await approvals.authorize(sessionId, cwd, args.command, signal, caller);
+        } catch (error) {
+          if (!(error instanceof ApprovalDenied)) throw error;
+          return { state: 'denied', content: [{ type: 'text', text: error.message }] };
+        }
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
         const attachments = ctx.harnessSessions.attachmentDirectory(sessionId);

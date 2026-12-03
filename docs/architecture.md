@@ -76,7 +76,7 @@ A Run is a Task with a conversation-specific lane and durable projection. Agent 
 | Context preparation policy, token meter and derived usage statistics               | Context Management |
 | Tool registrations and invocation contract                                         | Tools              |
 | Provider credentials/catalog, recent application model                             | Models             |
-| Pending confirmations                                                              | Approvals          |
+| Shell command approvals and session grants                                         | Shell              |
 | HTTP registrations and projection revisions                                        | Transport          |
 | Selected conversation and composer drafts                                          | Conversation       |
 | Workspace-owned open tabs and page/dialog contributions                            | UI Layout          |

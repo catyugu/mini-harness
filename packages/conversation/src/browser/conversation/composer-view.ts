@@ -72,13 +72,13 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
   const permissionOptions: Array<{ value: ConversationPermission; description: string }> = [
     {
       value: 'fullAccess',
-      description: 'Run enabled tools; release plugin approvals that support Full access',
+      description: 'Run enabled tools without optional policy restrictions',
     },
     {
       value: 'standard',
-      description: 'Run enabled tools with normal plugin policies; Shell uses your user permissions',
+      description: 'Run enabled tools with their standard policies',
     },
-    { value: 'readOnly', description: 'Only tools declared read-only; no edits or Shell' },
+    { value: 'readOnly', description: 'Only tools declared read-only' },
   ];
   function renderPermission() {
     const current = model.permission();

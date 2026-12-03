@@ -65,6 +65,10 @@
   color: var(--focus);
   font-weight: 600;
 }
+.run-state[data-state='waiting-for-user'] {
+  color: var(--warning);
+  font-weight: 600;
+}
 .run-state[data-state='failed'] {
   color: var(--danger);
 }
@@ -288,10 +292,6 @@
 }
 .workspace-empty {
   padding-inline: 6px;
-}
-.run-state[data-state='approval'] {
-  color: var(--focus);
-  font-weight: 600;
 }
 :where(.session-row, .workspace-row) {
   transition:

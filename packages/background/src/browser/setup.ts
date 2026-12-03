@@ -20,7 +20,6 @@ const failedTool = ({ result }: Work) =>
 
 function status(task: Work) {
   if (task.cancellationRequested && live(task)) return 'Cancelling';
-  if (live(task) && task.progress?.state === 'approval') return 'Awaiting approval';
   if (task.state === 'completed' && failedTool(task)) return 'Failed';
   return task.state[0].toUpperCase() + task.state.slice(1);
 }
@@ -29,7 +28,7 @@ function toolView(work: Work): ToolView {
   return {
     name: work.tool,
     arguments: work.arguments,
-    state: work.result?.toolState ?? work.progress?.state ?? 'running',
+    state: work.result?.toolState ?? 'running',
     details: work.result?.details,
   };
 }

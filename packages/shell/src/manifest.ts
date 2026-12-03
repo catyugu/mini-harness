@@ -9,6 +9,7 @@ const Config = defineConfig({
   ...Type.Object(
     {
       timeoutMs: Type.Integer(shellLimits.timeoutMs),
+      approvalTimeoutMs: Type.Integer(shellLimits.approvalTimeoutMs),
       maxOutputBytes: Type.Integer(shellLimits.maxOutputBytes),
     },
     { additionalProperties: false },

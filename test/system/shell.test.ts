@@ -4,7 +4,7 @@ import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StreamEvent } from '@mini-harness/runs/stream';
 import { realpath } from 'node:fs/promises';
@@ -21,7 +21,7 @@ test('enabled Shell runs consecutive commands without approval and respects read
   const { body: session } = await request('/sessions', 'POST', {});
   await request('/sessions/' + session.id + '/runs', 'POST', { message: 'Run twice' });
   assert.equal((await finish(session.id)).body.run.state, 'completed');
-  assert.deepEqual((await request('/approvals')).body, []);
+  assert.deepEqual((await request('/shell/approvals')).body, []);
   const history = (await request('/sessions/' + session.id)).body.timeline;
   const results = history.filter((message: { role: string }) => message.role === 'toolResult');
   assert.equal(results.length, 2);
@@ -49,6 +49,7 @@ test('enabled Shell runs consecutive commands without approval and respects read
   assert.match(await advertised(sibling.id), /"name":"shell"/);
   await app.runtime.configuration.update({ entries: { shell: { disabled: true } } });
   assert.doesNotMatch(await advertised(sibling.id), /"name":"shell"/);
+  assert.equal((await request('/shell/approvals')).status, 404);
 });
 
 test('Shell preserves native workspace and environment', async (t) => {
@@ -155,4 +156,143 @@ test('foreground Shell streams live output and commits one final result', async 
     release();
     await work.catch(() => {});
   }
+});
+
+test('dangerous Shell commands require approval in Standard mode and expire without execution', async (t) => {
+  const { app, paths, request } = await fixture(t);
+  const ctx = app.runtime.plugins.ctx;
+  const session = ctx.harnessSessions.create();
+  const tool = expectPresent(
+    ctx.harnessTools
+      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
+      .find(({ name }) => name === 'shell'),
+    'shell enabled by default',
+  );
+  const target = join(paths.cwd, 'approval-target');
+  mkdirSync(target);
+  const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
+  const pending = () =>
+    waitUntil(
+      async () => (await request('/shell/approvals')).body,
+      (items) => items.length === 1,
+    );
+  const run = (value = command) =>
+    runTool(tool, 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
+
+  const denied = runTool(tool, 'risk', { command }, { signal: AbortSignal.timeout(5000) });
+  const [first] = await pending();
+  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, true);
+  assert.equal(first.command, command);
+  assert.equal(
+    (await request('/shell/approvals', 'POST', { id: first.id, choice: 'fullAccess' })).status,
+    400,
+  );
+  assert.ok(existsSync(target));
+  await request('/shell/approvals', 'POST', { id: first.id, choice: 'deny' });
+  assert.equal((await denied).state, 'denied');
+  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, false);
+  assert.ok(existsSync(target));
+
+  const background = expectPresent(
+    ctx.harnessTools
+      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
+      .find(({ name }) => name === 'start_background'),
+    'background tool',
+  );
+  ctx.harnessRuns.stop(session.id);
+  const receipt = await runTool(background, 'background-approval', { tool: 'shell', arguments: { command } });
+  const base = '/sessions/' + session.id + '/background';
+  const workId = String(receipt.details?.workId);
+  const [backgroundApproval] = await pending();
+  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, true);
+  assert.equal(backgroundApproval.command, command);
+  assert.ok(existsSync(target));
+  await request('/shell/approvals', 'POST', { id: backgroundApproval.id, choice: 'deny' });
+  const [retried] = await waitUntil(
+    async () => (await request(base)).body,
+    (items) => items[0]?.id === workId && items[0]?.state === 'completed',
+  );
+  assert.equal(retried.result.toolState, 'denied');
+  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, false);
+  assert.deepEqual((await request('/shell/approvals')).body, []);
+  assert.ok(existsSync(target));
+
+  const allowed = run();
+  const [second] = await pending();
+  await request('/shell/approvals', 'POST', { id: second.id, choice: 'once' });
+  assert.equal((await allowed).state, 'finished');
+  assert.ok(!existsSync(target));
+
+  mkdirSync(target);
+  const remembered = run();
+  const [third] = await pending();
+  await request('/shell/approvals', 'POST', { id: third.id, choice: 'session' });
+  assert.equal((await remembered).state, 'finished');
+  assert.ok(!existsSync(target));
+
+  mkdirSync(target);
+  assert.equal((await run()).state, 'finished');
+  assert.ok(!existsSync(target));
+
+  const different = run(command + ' ');
+  const [fourth] = await pending();
+  await request('/shell/approvals', 'POST', { id: fourth.id, choice: 'deny' });
+  assert.equal((await different).state, 'denied');
+
+  const child = ctx.harnessSessions.create({ parentId: session.id });
+  const childTool = expectPresent(
+    ctx.harnessTools
+      .list({ resourceId: child.id, scope: ctx.harnessSessions.runScope(child.id) })
+      .find(({ name }) => name === 'shell'),
+    'child shell',
+  );
+  const childRun = runTool(childTool, 'child-risk', { command }, { signal: AbortSignal.timeout(5000) });
+  const [childApproval] = await pending();
+  assert.equal(childApproval.sessionId, child.id);
+  await request('/shell/approvals', 'POST', { id: childApproval.id, choice: 'deny' });
+  assert.equal((await childRun).state, 'denied');
+
+  mkdirSync(target);
+  const cancelled = assert.rejects(
+    runTool(childTool, 'deleted-child-risk', { command }, { signal: AbortSignal.timeout(5000) }),
+  );
+  await pending();
+  await ctx.harnessSessions.delete([child.id]);
+  await cancelled;
+  assert.deepEqual((await request('/shell/approvals')).body, []);
+  assert.ok(existsSync(target));
+
+  assert.equal((await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status, 200);
+  const revoked = run();
+  const [fifth] = await pending();
+  await request('/shell/approvals', 'POST', { id: fifth.id, choice: 'deny' });
+  assert.equal((await revoked).state, 'denied');
+  assert.ok(existsSync(target));
+
+  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'fullAccess' });
+  assert.equal((await run()).state, 'finished');
+  assert.ok(!existsSync(target));
+  assert.deepEqual((await request('/shell/approvals')).body, []);
+
+  mkdirSync(target);
+  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
+  const automatic = run();
+  await pending();
+  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'fullAccess' });
+  assert.equal((await automatic).state, 'finished');
+  assert.ok(!existsSync(target));
+  mkdirSync(target);
+  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
+  await app.runtime.configuration.update({ entries: { shell: { config: { approvalTimeoutMs: 50 } } } });
+  const configured = expectPresent(
+    ctx.harnessTools
+      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
+      .find(({ name }) => name === 'shell'),
+    'configured shell',
+  );
+  const expired = await runTool(configured, 'expired-risk', { command });
+  assert.equal(expired.state, 'denied');
+  assert.match(JSON.stringify(expired.content), /approval expired/i);
+  assert.ok(existsSync(target));
+  assert.deepEqual((await request('/shell/approvals')).body, []);
 });

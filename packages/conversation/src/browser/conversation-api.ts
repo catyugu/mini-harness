@@ -31,7 +31,7 @@ export interface ConversationSubmission {
 }
 
 export interface ConversationState {
-  session?: Omit<Conversation, 'run'> & { thinkingLevel?: ThinkingLevel };
+  session?: Omit<Conversation, 'run' | 'waitingForUser'> & { thinkingLevel?: ThinkingLevel };
   history?: {
     readonly timeline: readonly RunHistoryEntry[];
     leafId: string | null;
@@ -81,6 +81,6 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.composer-footer': { kind: 'list' };
     'conversation.composer-view': { kind: 'single' };
     'conversation.history': { kind: 'single' };
-    'conversation.approvals': { kind: 'list' };
+    'conversation.composer-header': { kind: 'list' };
   }
 }

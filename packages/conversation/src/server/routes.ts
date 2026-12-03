@@ -204,7 +204,6 @@ export function registerSessionRoutes(ctx: Context, read: (id: string) => Conver
     const id = session(params.id),
       input = await body();
     const updated = ctx.harnessSessions.setPermission(id, permission(input?.permission));
-    if (updated.permission === 'fullAccess') ctx.harnessApprovals.approveSession(id);
     return projectSession(ctx, updated);
   });
   add('POST', '/api/sessions/delete', async ({ body, signal }) => {

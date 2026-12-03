@@ -56,6 +56,28 @@ test('nested sessions cascade permanent deletion through native logs', async (t)
   await assert.rejects(registry.delete(['does-not-exist']), /Unknown conversation/);
 });
 
+test('user interaction waits are independent, follow their lifetime and end on deletion', async (t) => {
+  const { registry } = fixture(t);
+  const { id } = registry.create();
+  const other = registry.create();
+  const lifetime = new AbortController();
+  const first = registry.waitForUser(id, lifetime.signal);
+  const second = registry.waitForUser(id, lifetime.signal);
+  assert.equal(registry.waitingForUser(id), true);
+  assert.equal(registry.waitingForUser(other.id), false);
+  first();
+  first();
+  assert.equal(registry.waitingForUser(id), true);
+  lifetime.abort();
+  assert.equal(registry.waitingForUser(id), false);
+  second();
+
+  const release = registry.waitForUser(id, new AbortController().signal);
+  await registry.delete([id]);
+  assert.equal(registry.waitingForUser(id), false);
+  release();
+});
+
 test('refuses export and deletion through a symlink outside managed storage', async (t) => {
   const { temp, paths, registry } = fixture(t);
   const item = registry.create();

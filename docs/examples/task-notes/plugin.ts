@@ -4,7 +4,6 @@ export const provide = ['taskNotes'];
 export const inject = [
   'harnessSessions',
   'harnessRuns',
-  'harnessApprovalRequests',
   'harnessPluginSettings',
   'harnessPluginData',
   'harnessPluginSecrets',
@@ -17,7 +16,6 @@ export const inject = [
 import { HttpError } from 'mini-harness/transport';
 import type { SessionStore, SessionRecords } from 'mini-harness/sessions';
 import type { RunPort } from 'mini-harness/runs';
-import type { ApprovalRequests } from 'mini-harness/approvals';
 import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
 import type { PromptPort } from 'mini-harness/agent/prompt';
 import type { ToolDefinition } from 'mini-harness/tools';
@@ -50,8 +48,6 @@ export function apply(ctx: Context) {
   const secrets: PluginSecrets = ctx.harnessPluginSecrets;
   const prompt: PromptPort = ctx.harnessPrompt;
   const routes: RoutePort = ctx.harnessRoutes;
-  const approvals: ApprovalRequests = ctx.harnessApprovalRequests;
-  const confirm = approvals.request.bind(approvals);
   const label = () => ctx.harnessPluginSettings.get<string>('label');
   ctx.provide('taskNotes', { label });
   data.write('seen', true);
@@ -108,7 +104,7 @@ export function apply(ctx: Context) {
   );
   ctx.effect(() =>
     routes.register('POST', '/api/extensions/task-notes/follow-up', async ({ body, signal }) => {
-      const { parentId, message, requireApproval } = (await body()) ?? {};
+      const { parentId, message } = (await body()) ?? {};
       if (
         typeof parentId !== 'string' ||
         typeof message !== 'string' ||
@@ -122,7 +118,6 @@ export function apply(ctx: Context) {
       const model = sessions.history(parentId).model;
       if (!model || !models.resolve(model))
         throw new HttpError('invalid_input', 'Send a message to the parent conversation first');
-      if (requireApproval === true) await confirm(parentId, { title: 'Start a follow-up', message }, signal);
       const child = sessions.create({ parentId, title: 'Task follow-up' });
       const { taskId } = runs.send(child.id, {
         message,
