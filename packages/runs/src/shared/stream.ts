@@ -8,6 +8,10 @@ import type {
 import type { InputSource } from '@mini-harness/input/message';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { SessionProjection } from '@mini-harness/sessions/log-api';
+
+export interface RunHistory extends Pick<SessionProjection, 'model' | 'thinkingLevel' | 'leafId'> {
+  timeline: RunHistoryEntry[];
+}
 import type { RunHistoryEntry, RunInfo } from './run-state.ts';
 
 export type StreamEvent =
@@ -16,12 +20,11 @@ export type StreamEvent =
   | ({ type: 'branch' } & RecordAppend)
   | ({
       type: 'snapshot';
-      partial?: string;
-      tools?: ToolProgress[];
+      partial: string;
+      tools: ToolProgress[];
       records: LiveRecord[];
       run: RunInfo;
-      timeline: RunHistoryEntry[];
-    } & Pick<SessionProjection, 'model' | 'thinkingLevel' | 'leafId'>);
+    } & RunHistory);
 
 export interface ToolProgress {
   type: 'tool';

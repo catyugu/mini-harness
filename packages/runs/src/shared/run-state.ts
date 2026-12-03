@@ -29,7 +29,9 @@ export interface RunTermination {
   error?: string;
 }
 
-export const isRunning = (run?: RunInfo) =>
+export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'startedAt' | 'finishedAt' | 'error'>;
+
+export const isRunning = (run?: Pick<RunInfo, 'state'>) =>
   run?.state === 'queued' || run?.state === 'running' || run?.state === 'waiting';
 
 export type RunHistoryEntry = HistoryEntry | RunTermination;

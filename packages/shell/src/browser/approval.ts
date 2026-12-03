@@ -6,17 +6,17 @@ import { mountApprovals } from './approval-panel.ts';
 import { iconButton } from '@mini-harness/ui-primitives/primitives';
 
 function registerClearCommands(ctx: Context) {
-  const conversation = ctx.miniConversation;
+  const browser = ctx.harnessBrowser;
   ctx.effect(() =>
     ctx.miniSlots.register('conversation.composer', (signal) => {
       const clear = iconButton('Clear approved commands', 'shield');
       const render = () => {
-        clear.hidden = !conversation.get().session;
+        clear.hidden = !browser.session();
       };
-      conversation.subscribe(['session'], render, signal);
+      browser.onConversationChange(render, signal);
       render();
       clear.onclick = async () => {
-        const session = conversation.get().session;
+        const session = browser.session();
         if (!session) return;
         clear.disabled = true;
         try {
@@ -24,9 +24,9 @@ function registerClearCommands(ctx: Context) {
             method: 'DELETE',
             signal,
           });
-          conversation.report('Approved Shell commands cleared.');
+          browser.report('Approved Shell commands cleared.');
         } catch (error) {
-          if (!signal.aborted) conversation.report(error instanceof Error ? error : new Error(String(error)));
+          if (!signal.aborted) browser.report(error instanceof Error ? error : new Error(String(error)));
         } finally {
           clear.disabled = false;
         }
@@ -40,7 +40,7 @@ export const registerApprovals = async (ctx: Context) => {
   const store = new RemoteStore(() => browserRequest<ShellApproval[]>(ctx, '/shell/approvals'));
   await store.refresh();
   ctx.effect(() => ctx.miniProjections.register('shell-approvals', store));
-  ctx.inject(['miniConversation', 'miniSlots', 'miniPrimitives'], (view) => {
+  ctx.inject(['harnessBrowser', 'miniSlots', 'miniPrimitives'], (view) => {
     view.effect(() =>
       view.miniSlots.register('conversation.composer-header', (signal) =>
         mountApprovals(view, store, signal),

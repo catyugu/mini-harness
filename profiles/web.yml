@@ -43,6 +43,7 @@ plugins:
     live: true
   - id: core:composer
     name: '@mini-harness/conversation-composer'
+    live: true
   - id: attachments
     name: '@mini-harness/attachment-input'
   - id: core:history

@@ -3,7 +3,7 @@ import { userContent } from '@mini-harness/sessions/user-content';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
-import type { ThinkingLevel, ModelChoice } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { ProfileScopes } from '@mini-harness/plugin-api/configuration';
 import { DomainError } from '@mini-harness/platform/errors';
 import { terminal, type TaskEvent, type TaskPort, type TaskSnapshot } from '@mini-harness/tasks/api';
@@ -348,18 +348,7 @@ export class Runs implements RunPort {
   }
 
   /** Revision preparation and task admission happen in one synchronous turn. */
-  async reviseAndStart(
-    id: string,
-    input: {
-      sourceEntryId: string;
-      expectedLeafId: string | null;
-      message: string;
-      removedImages?: number[];
-      attachments?: Attachment[];
-      model?: ModelChoice;
-      thinkingLevel?: ThinkingLevel | null;
-    },
-  ) {
+  async reviseAndStart(id: string, input: Parameters<RunPort['reviseAndStart']>[1]) {
     this.assertIdle(id);
     const target = this.registry.revisionTarget(id, input.sourceEntryId, input.expectedLeafId);
     const removed = input.removedImages ?? [];
@@ -469,19 +458,12 @@ export class Runs implements RunPort {
     // A restarted run has no volatile delta cursor; its durable interrupted snapshot is authoritative.
     if (!Number.isSafeInteger(after) || after < 0 || (after > info.sequence && info.state !== 'interrupted'))
       throw new DomainError('invalid_input', 'Invalid event cursor');
-    const history = () => {
-      const projection = this.history(id);
-      return {
-        timeline: projection?.timeline ?? [],
-        leafId: projection?.leafId ?? null,
-        model: projection?.model,
-        thinkingLevel: projection?.thinkingLevel,
-      };
-    };
+    const history = () => this.history(id) ?? { timeline: [], leafId: null };
     if (events) return events.watch(after, emit, history, end);
     emit({
       type: 'snapshot',
       ...history(),
+      partial: '',
       tools: [],
       records: [],
       run: info,
@@ -490,6 +472,11 @@ export class Runs implements RunPort {
       runSessionId: id,
     });
     return () => {};
+  }
+
+  queue(id: string, strict = true) {
+    this.registry.assertAvailable(id);
+    return this.registry.inspectLog(id, (log) => log.queue(), strict) ?? [];
   }
 
   async cancelQueue(id: string, itemId?: string, signal?: AbortSignal) {

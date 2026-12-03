@@ -6,7 +6,7 @@ import { approvalChoices, type ShellApproval } from '../shared/approval.ts';
 const labels = { deny: 'Deny', once: 'Allow once', session: 'Allow for session' };
 
 export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApproval[]>, signal: AbortSignal) {
-  const { miniConversation: conversation, miniPrimitives: primitives } = ctx;
+  const { harnessBrowser: browser, miniPrimitives: primitives } = ctx;
   const list = document.createElement('div');
   list.className = 'shell-approval-list ui-stack';
   const cards = new Map<string, HTMLElement>();
@@ -29,7 +29,7 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApprova
     for (const choice of approvalChoices) {
       const action = primitives.button(labels[choice], choice === 'once' ? 'primary' : 'secondary');
       action.onclick = async () => {
-        if (conversation.get().session?.id !== approval.sessionId) return;
+        if (browser.session()?.id !== approval.sessionId) return;
         for (const item of actions.querySelectorAll('button')) item.disabled = true;
         try {
           await browserRequest(ctx, '/shell/approvals', {
@@ -38,7 +38,7 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApprova
           });
           await approvals.refresh();
         } catch (error) {
-          if (!signal.aborted) conversation.report(error instanceof Error ? error : new Error(String(error)));
+          if (!signal.aborted) browser.report(error instanceof Error ? error : new Error(String(error)));
         } finally {
           for (const item of actions.querySelectorAll('button')) item.disabled = false;
         }
@@ -49,7 +49,7 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApprova
     return card;
   }
   function render() {
-    const session = conversation.get().session;
+    const session = browser.session();
     const pending = approvals.get().filter(({ sessionId }) => sessionId === session?.id);
     const ids = new Set(pending.map(({ id }) => id));
     for (const [id, card] of cards) {
@@ -57,18 +57,16 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApprova
       card.remove();
       cards.delete(id);
     }
-    if (session) {
-      for (const approval of pending) {
-        if (cards.has(approval.id)) continue;
-        const card = createCard(approval);
-        cards.set(approval.id, card);
-        list.append(card);
-      }
+    for (const approval of pending) {
+      if (cards.has(approval.id)) continue;
+      const card = createCard(approval);
+      cards.set(approval.id, card);
+      list.append(card);
     }
     list.hidden = cards.size === 0;
   }
   approvals.subscribe(render, signal);
-  conversation.subscribe(['session'], render, signal);
+  browser.onConversationChange(render, signal);
   render();
   return list;
 }

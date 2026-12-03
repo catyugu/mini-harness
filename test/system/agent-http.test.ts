@@ -91,8 +91,9 @@ test(
     );
     assert.ok(mock.requests.length > 0);
 
-    const stored = await (await get('/api/sessions/' + session.id)).json();
-    assert.equal(stored.title, 'Test native integration');
+    const sessionPath = '/api/sessions/' + session.id;
+    const stored = await (await get(sessionPath + '/history')).json();
+    assert.equal((await (await get(sessionPath)).json()).title, 'Test native integration');
     assert.ok(stored.timeline.some((m: { role: string }) => m.role === 'assistant'));
 
     // Native skill command is resolved by the skills plugin, using the configured .mini-harness skill directory.
@@ -147,10 +148,9 @@ test(
     const newPort = await app.listen(0);
     const newBase = 'http://127.0.0.1:' + newPort;
     const nextHeaders = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
-    const restored = await (
-      await fetch(newBase + '/api/sessions/' + session.id, { headers: nextHeaders })
-    ).json();
-    assert.equal(restored.title, 'Test native integration');
+    const restored = await (await fetch(newBase + sessionPath + '/history', { headers: nextHeaders })).json();
+    const metadata = await (await fetch(newBase + sessionPath, { headers: nextHeaders })).json();
+    assert.equal(metadata.title, 'Test native integration');
     assert.ok(restored.timeline.some((message: { role: string }) => message.role === 'assistant'));
     const exported = await fetch(newBase + '/api/sessions/export', {
       method: 'POST',

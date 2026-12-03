@@ -1,26 +1,25 @@
-import type { Conversation } from '../../shared/api.ts';
-import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
+import type { SessionSummary } from '../../shared/api.ts';
+import type {
+  ConversationPermission,
+  SessionRecord,
+  SessionSearchResult,
+} from '@mini-harness/sessions/identity';
+import type { Selection } from '../selection.ts';
 
-export interface ConversationSessions {
-  get(): Conversation[];
-  refresh(): Promise<void>;
+export interface SessionsData {
+  get(): readonly SessionSummary[];
   subscribe(listener: () => void, signal: AbortSignal): void;
-}
-
-export interface ConversationSelection extends EventTarget {
-  readonly selectedWorkspace: string | undefined;
-  readonly activeConversation: string | undefined;
-  selectWorkspace(id?: string): void;
-  selectConversation(item?: Conversation, revealWorkspace?: boolean): void;
-  initialConversation(sessions: Conversation[], workspaces: WorkspaceRecord[]): Conversation | undefined;
-  scope(): { workspaceId: string; sessionId?: string } | undefined;
-  changed(): void;
-  subscribe(listener: () => void, signal: AbortSignal): void;
+  create(workspaceId: string, permission: ConversationPermission): Promise<SessionRecord>;
+  rename(id: string, title: string): Promise<void>;
+  setPermission(id: string, permission: ConversationPermission): Promise<void>;
+  remove(ids: string[]): Promise<void>;
+  search(query: string, signal: AbortSignal): Promise<SessionSearchResult[]>;
+  export(ids: string[], signal: AbortSignal): Promise<Blob>;
 }
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    miniSessions: ConversationSessions;
-    miniSelection: ConversationSelection;
+    miniSessions: SessionsData;
+    miniSelection: Selection;
   }
 }

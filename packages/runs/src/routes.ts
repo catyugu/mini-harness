@@ -8,6 +8,21 @@ export function registerRoutes(ctx: Context) {
     if (!ctx.harnessSessions.get(id)) throw new HttpError('not_found', 'Conversation not found');
     return id;
   };
+  add('GET', '/api/sessions/:id/queue', ({ params }) => {
+    return ctx.harnessRuns.queue(session(params.id));
+  });
+  add('POST', '/api/sessions/:id/revise', async ({ params, body }) => {
+    const id = session(params.id);
+    const input = await body(20 * 1024 * 1024);
+    if (
+      !input ||
+      typeof input.sourceEntryId !== 'string' ||
+      !Object.hasOwn(input, 'expectedLeafId') ||
+      typeof input.message !== 'string'
+    )
+      throw new HttpError('invalid_input', 'Invalid revision request');
+    return ctx.harnessRuns.reviseAndStart(id, input);
+  });
   add('DELETE', '/api/sessions/:id/queue', async ({ params, signal }) => {
     return ctx.harnessRuns.cancelQueue(session(params.id), undefined, signal);
   });

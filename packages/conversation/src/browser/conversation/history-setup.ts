@@ -11,7 +11,7 @@ const setup = (ctx: Context) => {
   );
 };
 export default {
-  inject: ['miniConversation', 'miniComposer', 'miniSlots'],
+  inject: ['harnessBrowser', 'miniRunProjection', 'miniComposer', 'miniSlots'],
   provide: ['miniMessages'],
   apply: setup,
 };

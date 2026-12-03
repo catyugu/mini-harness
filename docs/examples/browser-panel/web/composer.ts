@@ -1,11 +1,12 @@
 import type { Context } from 'mini-harness/cordis';
+import type {} from 'mini-harness/conversation/navigation';
+import type {} from 'mini-harness/conversation/run-projection';
 import type { ComposerModel } from 'mini-harness/conversation/composer';
-import type { ConversationController } from 'mini-harness/conversation/controller';
 import type { SlotRenderer } from 'mini-harness/ui-slots';
 
 export function replaceComposer(ctx: Context) {
   const model: ComposerModel = ctx.miniComposer;
-  const conversation: ConversationController = ctx.miniConversation;
+  const { harnessBrowser: browser, miniRunProjection: runs } = ctx;
   const renderComposer: SlotRenderer = (signal) => {
     const form = document.createElement('form');
     const prompt = document.createElement('textarea');
@@ -23,7 +24,7 @@ export function replaceComposer(ctx: Context) {
     files.addEventListener(
       'change',
       () => {
-        void model.addFiles([...(files.files ?? [])]).catch(conversation.report);
+        void model.addFiles([...(files.files ?? [])]).catch(browser.report);
         files.value = '';
       },
       { signal },
@@ -35,7 +36,7 @@ export function replaceComposer(ctx: Context) {
       'submit',
       (event) => {
         event.preventDefault();
-        void model.send().catch(conversation.report);
+        void model.send().catch(browser.report);
       },
       { signal },
     );
@@ -53,10 +54,10 @@ export function replaceComposer(ctx: Context) {
           return remove;
         }),
       );
-      send.disabled = loading || awaitingAcceptance || Boolean(conversation.get().interaction.operation);
+      send.disabled = loading || awaitingAcceptance || runs.get().status === 'loading';
     }
     model.subscribe(render, signal);
-    conversation.subscribe(['interaction'], render, signal);
+    runs.subscribe(['status'], render, signal);
     render();
     return form;
   };

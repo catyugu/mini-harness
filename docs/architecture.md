@@ -78,7 +78,10 @@ A Run is a Task with a conversation-specific lane and durable projection. Agent 
 | Provider credentials/catalog, recent application model                             | Models             |
 | Shell command approvals and session grants                                         | Shell              |
 | HTTP registrations and projection revisions                                        | Transport          |
-| Selected conversation and composer drafts                                          | Conversation       |
+| Selected workspace and conversation IDs                                            | Selection          |
+| Browser Session metadata and list summaries                                        | Sessions Data      |
+| Current Run history, live replay and queue projection                              | Run Projection     |
+| Drafts, sending mode and input submission                                          | Composer           |
 | Workspace-owned open tabs and page/dialog contributions                            | UI Layout          |
 | Slot registry, contributions and renderer lifetime                                 | UI Slots           |
 | Theme configuration and visual tokens                                              | UI Theme           |

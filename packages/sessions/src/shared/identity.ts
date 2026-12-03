@@ -10,6 +10,13 @@ export interface SessionRecord {
   permission?: ConversationPermission;
 }
 
+export interface SessionSearchResult {
+  id: string;
+  field: 'title' | 'message';
+  snippet: string;
+  match: [start: number, end: number];
+}
+
 declare module '@mini-harness/plugin-api/observations' {
   interface CapabilityObservations {
     'session-created': { type: 'session-created'; sessionId: string };

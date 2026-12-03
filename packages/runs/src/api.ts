@@ -1,13 +1,13 @@
 import type { ThinkingLevel, ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource } from '@mini-harness/input/message';
-import type { LiveRecord, RunEvent, ToolProgress } from './shared/stream.ts';
+import type { LiveRecord, RunEvent, RunHistory, ToolProgress } from './shared/stream.ts';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 export { defaultMessageMode, messageModes } from '@mini-harness/sessions/queue';
 export type { MessageMode, MessageOrigin } from '@mini-harness/sessions/queue';
 import type { MessageMode, MessageOrigin, QueueEntry } from '@mini-harness/sessions/queue';
 import type { Context } from 'mini-harness/cordis';
 import type { TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
-import type { RunHistoryEntry, RunInfo } from './shared/run-state.ts';
+import type { RunInfo } from './shared/run-state.ts';
 
 export interface RunInput {
   message: string;
@@ -20,6 +20,17 @@ export interface RunSubmission extends RunInput {
   mode?: MessageMode;
   origin?: MessageOrigin;
   messageId?: string;
+}
+
+export interface RunRevision {
+  sourceEntryId: string;
+  expectedLeafId: string | null;
+}
+
+export interface RetryInput extends RunInput {
+  model?: ModelChoice;
+  attachments: Attachment[];
+  missing: string[];
 }
 
 export interface SendReceipt {
@@ -41,42 +52,10 @@ export interface RunPort {
   activity(id: string): { partial?: string; tools: ToolProgress[]; records: LiveRecord[] };
   send(id: string, input: RunSubmission): SendReceipt;
   stop(id: string): boolean;
-  reviseAndStart(
-    id: string,
-    input: {
-      sourceEntryId: string;
-      expectedLeafId: string | null;
-      message: string;
-      removedImages?: number[];
-      attachments?: Attachment[];
-      model?: ModelChoice;
-      thinkingLevel?: ThinkingLevel | null;
-    },
-  ): Promise<RunInfo>;
-  retryInput(
-    id: string,
-    runId: string,
-  ):
-    | {
-        message: string;
-        attachments: Attachment[];
-        missing: string[];
-        model?: ModelChoice;
-        thinkingLevel?: ThinkingLevel;
-      }
-    | undefined;
+  reviseAndStart(id: string, input: RunInput & RunRevision & { removedImages?: number[] }): Promise<RunInfo>;
+  retryInput(id: string, runId: string): RetryInput | undefined;
   info(id: string): RunInfo | undefined;
-  history(
-    id: string,
-    leafId?: string | null,
-  ):
-    | {
-        timeline: RunHistoryEntry[];
-        leafId: string | null;
-        model?: ModelChoice;
-        thinkingLevel?: ThinkingLevel;
-      }
-    | undefined;
+  history(id: string, leafId?: string | null): RunHistory | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
   /** Read one settled run and its answer from the original Assistant message. */
@@ -93,6 +72,7 @@ export interface RunPort {
     emit: (event: RunEvent) => void,
     end?: () => void,
   ): () => void;
+  queue(id: string, strict?: boolean): QueueEntry[];
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal): Promise<QueueEntry[]>;
   /** Execute provider-owned work in the conversation's exclusive lane and agent scope. */
   runTask<T>(

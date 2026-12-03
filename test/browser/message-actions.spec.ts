@@ -35,18 +35,19 @@ export const apply = (ctx) => {
       writeFileSync(
         join(records, 'web.js'),
         `
-export const inject = ["miniConversation","miniMessages"];
+export const inject = ["harnessBrowser","miniRunProjection","miniMessages"];
 import { browserPluginId } from "mini-harness/ui-runtime/plugin-settings";
 
 export const apply = (ctx) => {
-    const { miniConversation } = ctx;
+    const { harnessBrowser, miniRunProjection } = ctx;
     const signal = ctx.fiber.signal;
           const update = () => {
-            const { session, history } = miniConversation.get();
-            document.body.dataset.recordSession = session?.id ?? '';
+            const { history } = miniRunProjection.get();
+            document.body.dataset.recordSession = harnessBrowser.session()?.id ?? '';
             document.body.dataset.recordLeaf = history?.leafId ?? '';
           };
-          miniConversation.subscribe(['session', 'history'], update, signal);
+          miniRunProjection.subscribe(['history'], update, signal);
+          harnessBrowser.onConversationChange(update, signal);
           update();
           ctx.effect(() => ctx.miniMessages.registerRecord(browserPluginId(ctx), 'fixture', (_record, { signal }) => {
             document.body.dataset.recordReleased = 'no';

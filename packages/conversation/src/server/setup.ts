@@ -1,44 +1,106 @@
-import type { ConversationView } from '../shared/api.ts';
 import type { Context } from 'mini-harness/cordis';
-import { projectHistory, projectToolEvent } from './display-events.ts';
-import { projectSession } from './navigation.ts';
-import { registerSessionRoutes } from './routes.ts';
+import type { RunSnapshot, SessionSummary } from '../shared/api.ts';
+import { eventStream } from '@mini-harness/transport/http';
+import { HttpError } from '@mini-harness/transport/routes';
+import { isRunning } from '@mini-harness/runs/run-state';
+import { projectHistory, projectToolEvent, projectToolResult } from './display-events.ts';
+
+export function setupSessionData(ctx: Context) {
+  const { harnessSessions: sessions, harnessRuns: runs, harnessChanges: changes } = ctx;
+  ctx.effect(() => changes.register('sessions'));
+  ctx.effect(() => {
+    const invalidate = (event: Event) => {
+      if (event instanceof CustomEvent && !event.detail.queue)
+        changes.invalidate('sessions', event.detail.id);
+    };
+    const sources = [sessions.events, runs.events];
+    for (const source of sources) source.addEventListener('change', invalidate);
+    return () => sources.forEach((source) => source.removeEventListener('change', invalidate));
+  });
+  ctx.effect(() =>
+    ctx.harnessRoutes.register('GET', '/api/session-summaries', ({ url }): SessionSummary[] => {
+      const ids = url.searchParams.getAll('id');
+      if (ids.length > 100) throw new HttpError('invalid_input', 'Invalid conversation selection');
+      const records = ids.length
+        ? [...new Set(ids)].flatMap((id) => sessions.get(id) ?? [])
+        : sessions.list();
+      return records.map((record) => {
+        const info = runs.info(record.id);
+        const modified = sessions.modifiedAt(record);
+        const run = info && {
+          id: info.id,
+          state: info.state,
+          startedAt: info.startedAt,
+          finishedAt: info.finishedAt,
+          error: info.error,
+        };
+        const lastRun = run?.finishedAt ?? run?.startedAt;
+        return {
+          ...record,
+          updatedAt: lastRun && lastRun > modified ? lastRun : modified,
+          waitingForUser: sessions.waitingForUser(record.id),
+          run,
+        };
+      });
+    }),
+  );
+}
 
 export function setup(ctx: Context) {
-  const changes = ctx.harnessChanges;
-  ctx.effect(() => changes.register('sessions'));
-  ctx.effect(() => changes.register('queue'));
+  const { harnessSessions: sessions, harnessRuns: runs, harnessChanges: changes } = ctx;
+  const add = (path: string, handler: Parameters<typeof ctx.harnessRoutes.register>[2]) =>
+    ctx.effect(() => ctx.harnessRoutes.register('GET', path, handler));
   ctx.effect(() => changes.register('conversation-records'));
-  const track = (source: EventTarget, domain: (event: CustomEvent) => string) => {
-    const listener = (event: Event) => {
-      if (!(event instanceof CustomEvent)) return;
-      const resourceId = event.detail.id;
-      changes.invalidate(domain(event), resourceId);
-      if (event.detail.record) changes.invalidate('conversation-records', resourceId);
+  ctx.effect(() => {
+    const invalidate = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail.record)
+        changes.invalidate('conversation-records', event.detail.id);
     };
-    ctx.effect(() => {
-      source.addEventListener('change', listener);
-      return () => source.removeEventListener('change', listener);
-    });
-  };
-  track(ctx.harnessSessions.events, (event) => (event.detail.queue ? 'queue' : 'sessions'));
-  track(ctx.harnessRuns.events, () => 'sessions');
-  registerSessionRoutes(ctx, (id): ConversationView => {
-    const { harnessSessions: sessions, harnessRuns } = ctx;
-    const record = sessions.assertAvailable(id);
-    const history = harnessRuns.history(id);
-    const { partial, tools, records } = harnessRuns.activity(id);
+    sessions.events.addEventListener('change', invalidate);
+    return () => sessions.events.removeEventListener('change', invalidate);
+  });
+
+  add('/api/sessions/:id/history', ({ params: { id } }): RunSnapshot => {
+    sessions.assertAvailable(id);
+    const history = runs.history(id);
+    const { partial, tools, records } = runs.activity(id);
     return {
-      ...projectSession(ctx, record),
-      timeline: projectHistory(ctx, id, history?.timeline ?? []),
+      ...history,
       leafId: history?.leafId ?? null,
-      model: history?.model,
-      thinkingLevel: history?.thinkingLevel,
-      queue: sessions.inspectLog(id, (log) => log.queue()) ?? [],
-      partial,
+      timeline: projectHistory(ctx, id, history?.timeline ?? []),
+      run: runs.info(id),
+      queue: runs.queue(id, false),
+      partial: partial ?? '',
       records,
       tools: tools.map((tool) => projectToolEvent(ctx, id, tool)),
       logError: sessions.logError(id),
     };
+  });
+
+  add('/api/sessions/:id/events', ({ params: { id }, url, response }) => {
+    sessions.assertAvailable(id);
+    const runId = url.searchParams.get('run');
+    if (!runId) throw new HttpError('invalid_input', 'Run ID is required');
+    const stream = eventStream(response);
+    const detach = runs.watch(
+      id,
+      runId,
+      Number(url.searchParams.get('after') ?? 0),
+      (event) => {
+        if (event.type === 'snapshot')
+          stream.send({
+            ...event,
+            timeline: projectHistory(ctx, id, event.timeline),
+            tools: event.tools.map((tool) => projectToolEvent(ctx, id, tool)),
+          });
+        else if (event.type === 'tool-end')
+          stream.send({ ...event, message: projectToolResult(ctx, id, event.message) });
+        else stream.send(event.type === 'tool' ? projectToolEvent(ctx, id, event) : event);
+        if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run)) response.end();
+      },
+      () => response.end(),
+    );
+    response.once('close', detach);
+    stream.start();
   });
 }

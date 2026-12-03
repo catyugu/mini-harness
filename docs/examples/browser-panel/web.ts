@@ -16,7 +16,8 @@ export const inject = [
   'miniMessages',
   'miniComposer',
   'miniSlots',
-  'miniConversation',
+  'harnessBrowser',
+  'miniRunProjection',
 ];
 
 export function apply(ctx: Context, config: { replaceComposer: boolean }) {

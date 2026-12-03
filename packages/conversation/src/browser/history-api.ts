@@ -73,3 +73,9 @@ declare module 'mini-harness/cordis' {
     };
   }
 }
+
+declare module '@mini-harness/ui-slots/browser/api' {
+  interface SlotMap {
+    'conversation.history': { kind: 'single' };
+  }
+}

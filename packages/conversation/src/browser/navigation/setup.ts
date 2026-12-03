@@ -1,58 +1,29 @@
 import type { Context } from 'mini-harness/cordis';
-import { sessionNavigation } from '../navigation.ts';
-import { exportSessions } from '../session-client.ts';
+import { exportSessions, sessionNavigation } from '../navigation.ts';
 
 const setup = (ctx: Context) => {
-  const {
-    miniLayout: layout,
-    miniPages: pages,
-    miniSelection: state,
-    miniSessions: sessions,
-    miniWorkspaces: workspaces,
-    miniWorkspace: workspace,
-  } = ctx;
-  ctx.inject(['miniComposer', 'miniConversation'], (composer) => {
+  const { miniSelection: state, miniSessions: sessions } = ctx;
+  ctx.inject(['miniComposer'], (composer) => {
     composer.effect(() =>
       composer.miniComposer.command({
         name: 'export',
         group: 'Conversation',
         description: 'Export the current conversation',
         run() {
-          const id = composer.miniConversation.get().session?.id;
+          const id = state.activeConversation;
           if (!id) throw new Error('Open a conversation to export it.');
-          return exportSessions([id], composer.fiber.signal);
+          return exportSessions(sessions, [id], composer.fiber.signal);
         },
       }),
     );
   });
-  sessionNavigation(ctx, {
-    state,
-    sessions,
-    workspaces,
-    select(id, draft) {
-      const changed = state.selectedWorkspace !== id;
-      state.selectWorkspace(id);
-      pages.open();
-      if (draft || changed) state.dispatchEvent(new Event(draft ? 'draft' : 'clear'));
-      else state.changed();
-      if (!draft) layout.closeDrawer();
-    },
-    chooseWorkspace: (onAdd) =>
-      workspace.open(
-        workspaces.get().find(({ id }) => state.selectedWorkspace === id),
-        onAdd,
-      ),
-    renameWorkspace: workspace.rename,
-    removeWorkspace: workspace.remove,
-    activate: (id) => state.dispatchEvent(new CustomEvent('open', { detail: id })),
-    clearConversation: () => state.dispatchEvent(new Event('clear')),
-    report: (error) => state.dispatchEvent(new CustomEvent('error', { detail: error })),
-  });
+  sessionNavigation(ctx);
 };
 
 export default {
   inject: [
     'miniSelection',
+    'harnessBrowser',
     'miniSessions',
     'miniWorkspaces',
     'miniLayout',
@@ -60,6 +31,5 @@ export default {
     'miniWorkspace',
     'miniSlots',
   ],
-  provide: [],
   apply: setup,
 };

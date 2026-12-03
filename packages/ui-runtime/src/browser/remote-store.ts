@@ -40,6 +40,12 @@ export class RemoteStore<T> extends EventTarget {
     return this.schedule();
   };
 
+  refreshIds(ids: readonly string[]) {
+    if (!this.scoped || this.snapshot === undefined) return this.refresh();
+    for (const id of ids) this.dirty.add(id);
+    return this.schedule();
+  }
+
   private schedule() {
     this.pending ??= this.load().finally(() => {
       this.pending = undefined;

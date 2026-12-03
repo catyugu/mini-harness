@@ -5,20 +5,18 @@
   "type": "module",
   "exports": {
     "./browser/composer-api": "./src/browser/composer-api.ts",
-    "./browser/conversation-api": "./src/browser/conversation-api.ts",
+    "./browser/run-projection-api": "./src/browser/run-projection-api.ts",
     "./browser/history-api": "./src/browser/history-api.ts",
     "./browser/navigation-api": "./src/browser/navigation-api.ts",
-    "./display-events": "./src/server/display-events.ts",
-    "./view": "./src/shared/api.ts"
+    "./display-events": "./src/server/display-events.ts"
   },
   "miniHarness": {
     "api": [
       "./browser/composer-api",
-      "./browser/conversation-api",
+      "./browser/run-projection-api",
       "./browser/history-api",
       "./browser/navigation-api",
-      "./display-events",
-      "./view"
+      "./display-events"
     ],
     "profileModules": {
       "@mini-harness/conversation": "./src/manifests/conversation.ts",
@@ -33,7 +31,6 @@
     "@mini-harness/file-preview": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/runs": "workspace:*",
     "@mini-harness/sessions": "workspace:*",

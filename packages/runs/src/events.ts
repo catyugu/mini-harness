@@ -5,6 +5,7 @@ import {
   updateTools,
   type LiveRecord,
   type RunEvent,
+  type RunHistory,
   type StreamEvent,
   type ToolProgress,
 } from './shared/stream.ts';
@@ -76,16 +77,8 @@ export class RunEvents {
     return item;
   }
 
-  watch(
-    after: number,
-    emit: (event: RunEvent) => void,
-    history: () => Pick<
-      Extract<StreamEvent, { type: 'snapshot' }>,
-      'timeline' | 'model' | 'thinkingLevel' | 'leafId'
-    >,
-    end = () => {},
-  ) {
-    if (after < (this.events[0]?.sequence ?? 1) - 1) {
+  watch(after: number, emit: (event: RunEvent) => void, history: () => RunHistory, end = () => {}) {
+    const snapshot = () =>
       emit({
         type: 'snapshot',
         ...history(),
@@ -97,13 +90,14 @@ export class RunEvents {
         runId: this.info.id,
         runSessionId: this.info.sessionId,
       });
-    } else {
-      for (const event of this.events) if (event.sequence > after) emit(structuredClone(event));
-    }
-    if (isRunning(this.info)) this.listeners.set(emit, end);
-    return () => {
-      this.listeners.delete(emit);
-    };
+    const revisesBranch = (event: RunEvent) => event.type === 'user' && event.revised;
+    const pending = this.events.filter((event) => event.sequence > after);
+    if (after < (this.events[0]?.sequence ?? 1) - 1 || pending.some(revisesBranch)) snapshot();
+    else for (const event of pending) emit(structuredClone(event));
+
+    const listener = (event: RunEvent) => (revisesBranch(event) ? snapshot() : emit(event));
+    if (isRunning(this.info)) this.listeners.set(listener, end);
+    return () => this.listeners.delete(listener);
   }
 
   close() {

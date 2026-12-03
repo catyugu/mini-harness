@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/conversation/browser/composer-api';
-import type {} from '@mini-harness/conversation/browser/conversation-api';
+import type {} from '@mini-harness/conversation/browser/run-projection-api';
 import type {} from '@mini-harness/conversation/browser/history-api';
 import type {} from '@mini-harness/conversation/browser/navigation-api';
 import type {} from '@mini-harness/settings/browser/api';
@@ -125,12 +125,12 @@ function profileSettings(ctx: Context) {
 }
 
 function mountStats(ctx: Context) {
-  const { miniConversation: conversation } = ctx;
+  const { harnessBrowser: browser, miniRunProjection: runs } = ctx;
   const signal = ctx.fiber.signal;
   const updates = new EventTarget();
   const drafts = new Map<string, ContextSettings>();
   const { read: defaults } = profileSettings(ctx);
-  const workspace = () => ctx.harnessBrowser.workspace()?.workspaceId;
+  const workspace = () => browser.workspace()?.workspaceId;
   let draftWorkspace = workspace();
   let state: ContextState | undefined;
   let id: string | undefined;
@@ -164,7 +164,7 @@ function mountStats(ctx: Context) {
   }
 
   function select() {
-    const next = conversation.get().session?.id;
+    const next = browser.session()?.id;
     if (id === next) return;
     controller.abort();
     controller = new AbortController();
@@ -173,9 +173,9 @@ function mountStats(ctx: Context) {
     publish();
     void refresh();
   }
-  conversation.subscribe(['session'], select, signal);
-  conversation.subscribe(['interaction'], publish, signal);
-  ctx.harnessBrowser.onConversationChange(() => {
+  runs.subscribe(['status'], publish, signal);
+  browser.onConversationChange(() => {
+    select();
     const next = workspace();
     if (next !== draftWorkspace) {
       draftWorkspace = next;
@@ -287,9 +287,9 @@ function mountStats(ctx: Context) {
       '/sessions/' + encodeURIComponent(sessionId) + '/compact',
       payload('POST', {}),
     );
-    if (id === sessionId && (await conversation.activate(sessionId, false))) {
-      if (result.cancelled) conversation.report('Compaction cancelled.');
-      else if (!result.compacted) conversation.report('Nothing to compact.');
+    if (id === sessionId && (await runs.refresh())) {
+      if (result.cancelled) browser.report('Compaction cancelled.');
+      else if (!result.compacted) browser.report('Nothing to compact.');
     }
   };
 
@@ -327,7 +327,10 @@ function mountStats(ctx: Context) {
         let shownWorkspace = workspace();
         const render = () => {
           const key = workspace();
-          trigger.disabled = Boolean(id && !state) || Boolean(conversation.get().interaction.operation);
+          trigger.disabled =
+            Boolean(id && !state) ||
+            runs.get().status === 'loading' ||
+            Boolean(ctx.get('miniComposer')?.sending());
           if (shownId !== id || shownWorkspace !== key) {
             shownId = id;
             shownWorkspace = key;
@@ -364,6 +367,7 @@ function mountStats(ctx: Context) {
     );
   });
   ctx.inject(['miniComposer'], (composer) => {
+    composer.miniComposer.subscribe(publish, composer.fiber.signal);
     composer.effect(() =>
       composer.miniComposer.command({
         name: 'compact',
@@ -387,7 +391,7 @@ function setup(ctx: Context) {
     );
   });
   ctx.inject(
-    ['miniConversation', 'miniModels', 'miniSlots', 'miniProjections', 'harnessBrowser'],
+    ['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'harnessBrowser'],
     mountStats,
   );
   ctx.inject(['miniSettingsRegistry', 'miniModels'], (settings) => {

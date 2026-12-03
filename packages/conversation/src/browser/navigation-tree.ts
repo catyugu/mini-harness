@@ -1,4 +1,4 @@
-import type { Conversation } from '../shared/api.ts';
+import type { SessionSummary } from '../shared/api.ts';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 
 function workspacePath(path: string) {
@@ -25,7 +25,7 @@ function hierarchy(workspaces: WorkspaceRecord[]) {
   }
   return parents;
 }
-export function workspaceTree(workspaces: WorkspaceRecord[], sessions: Conversation[] = []) {
+export function workspaceTree(workspaces: WorkspaceRecord[], sessions: readonly SessionSummary[] = []) {
   const parents = hierarchy(workspaces);
   const children = new Map<string | undefined, WorkspaceRecord[]>();
   for (const record of workspaces) {
@@ -34,7 +34,7 @@ export function workspaceTree(workspaces: WorkspaceRecord[], sessions: Conversat
     group.push(record);
     children.set(parent, group);
   }
-  const grouped = new Map<string | null, Conversation[]>();
+  const grouped = new Map<string | null, SessionSummary[]>();
   for (const session of sessions) {
     const group = grouped.get(session.workspaceId) ?? [];
     group.push(session);
@@ -46,7 +46,7 @@ export function workspaceTree(workspaces: WorkspaceRecord[], sessions: Conversat
 }
 
 export function sessionHierarchy(
-  sessions: Conversation[],
+  sessions: readonly SessionSummary[],
   query: string,
   matches?: { has(id: string): boolean },
 ) {
@@ -58,7 +58,7 @@ export function sessionHierarchy(
         included.add(id);
     }
   const visible = sessions.filter((item) => included.has(item.id));
-  const children = new Map<string | null, Conversation[]>();
+  const children = new Map<string | null, SessionSummary[]>();
   for (const item of visible) {
     const parent = item.parentId && byId.has(item.parentId) ? item.parentId : null;
     const group = children.get(parent) ?? [];

@@ -259,14 +259,14 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
       writeFileSync(
         join(folder, 'web.js'),
         `
-  export const inject = ["miniPrimitives","miniConversation","miniSlots"];
+  export const inject = ["miniPrimitives","miniRunProjection","miniSlots"];
 
   export const apply = (ctx) => {
-      const { miniPrimitives, miniConversation } = ctx;
+      const { miniPrimitives, miniRunProjection } = ctx;
         ctx.effect(() => ctx.miniSlots.register('conversation.history', signal => {
           const node = miniPrimitives.status('Replacement history');
-          const render = () => { node.textContent = 'Replacement history: ' + (miniConversation.get().run?.state ?? 'idle'); };
-          miniConversation.subscribe(['run'], render, signal); render();
+          const render = () => { node.textContent = 'Replacement history: ' + (miniRunProjection.get().run?.state ?? 'idle'); };
+          miniRunProjection.subscribe(['run'], render, signal); render();
           return node;
         }, { key: 'history', priority: 1 }));
         ctx.effect(() => ctx.miniSlots.register('sidebar.primary', signal => {

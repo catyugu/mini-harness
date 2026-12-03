@@ -1,3 +1,4 @@
+import type { RunProjectionState } from '../run-projection-api.ts';
 import { hasContent } from './timeline.ts';
 import type { Context } from 'mini-harness/cordis';
 import { scopedElements, fromMarkup } from '@mini-harness/ui-primitives/primitives';
@@ -5,9 +6,13 @@ import { createRunSummary } from './run-summary.ts';
 import { renderQueue } from './queue-view.ts';
 import { isRunning } from '@mini-harness/runs/run-state';
 
-export function mountConversationLayout(ctx: Context) {
+export function mountConversationLayout(
+  ctx: Context,
+  runs: ReturnType<typeof import('./run-projection.ts').createRunProjection>,
+  feedback: { get(): string | Error; subscribe(listener: () => void, signal: AbortSignal): void },
+) {
   const signal = ctx.fiber.signal;
-  const control = ctx.miniConversation;
+  const browser = ctx.harnessBrowser;
   const view = fromMarkup(`
     <div class="conversation">
       <section id="welcome" class="welcome">
@@ -33,38 +38,57 @@ export function mountConversationLayout(ctx: Context) {
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-header', element('composerHeader')));
   ctx.effect(() => ctx.miniSlots.define('workspace.welcome', element('workspaceWelcome'), 'single'));
   const showRun = createRunSummary(element('runSummary'), (dispose) => ctx.effect(() => dispose));
-  let previous: ReturnType<typeof control.get> | undefined;
+  let previous: ReturnType<typeof runs.get> | undefined;
+  const welcome = element('welcome');
+  const history = element('conversationHistory');
+  const status = element('status');
+
+  function statusText(state: RunProjectionState, busy: boolean, message: string | Error) {
+    if (message instanceof Error) return message.message;
+    if (state.status === 'loading') return 'Loading conversation…';
+    if (state.status === 'cancelling') return 'Cancelling…';
+    if (busy) return message;
+    if (browser.session()?.waitingForUser) return 'Waiting for user…';
+    if (message) return message;
+    if (state.status === 'reconnecting') return 'Reconnecting…';
+    if (state.run?.state === 'queued') return 'Queued…';
+    const tool = state.tools.at(-1);
+    if (tool) return 'Running ' + tool.name + '…';
+    return isRunning(state.run) ? 'Thinking…' : '';
+  }
+
   function render() {
-    const state = control.get();
+    const state = runs.get();
     if (previous?.run !== state.run || !previous) showRun(state.run);
     if (previous?.queue !== state.queue)
       renderQueue(
         element('queuedMessages'),
         state.queue,
-        (id) => void control.cancelQueue(id).catch(control.report),
+        (id) => void runs.cancelQueue(id)?.catch(browser.report),
       );
-    const busy = state.interaction.operation === 'open' || state.interaction.operation === 'submit';
-    const welcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
-    element('welcome').hidden = !welcome;
-    element('conversationHistory').hidden = welcome;
-    const waiting = ctx.miniSessions.get().find(({ id }) => id === state.session?.id)?.waitingForUser;
-    const { operation, cancelling, error, status } = state.interaction;
-    element('status').textContent =
-      waiting && !operation && !cancelling && !error ? 'Waiting for user…' : status;
-    element('status').classList.toggle('error', Boolean(state.interaction.error));
+    const busy = state.status === 'loading' || Boolean(ctx.get('miniComposer')?.sending());
+    const showWelcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
+    welcome.hidden = !showWelcome;
+    history.hidden = showWelcome;
+    const message = feedback.get();
+    const text = statusText(state, busy, message);
+    if (status.textContent !== text) status.textContent = text;
+    status.classList.toggle('error', message instanceof Error);
     previous = state;
   }
   function renderTitle() {
-    const session = control.get().session;
-    const latest = ctx.miniSessions.get().find(({ id }) => id === session?.id);
-    ctx.miniHeader.setTitle(latest?.title ?? session?.title ?? 'New conversation');
+    ctx.miniHeader.setTitle(browser.session()?.title ?? 'New conversation');
   }
-  control.subscribe(['session'], renderTitle, signal);
-  ctx.miniSessions.subscribe(() => {
+  browser.onConversationChange(() => {
     renderTitle();
     render();
   }, signal);
-  control.subscribe(['session', 'history', 'run', 'queue', 'interaction'], render, signal);
+  runs.subscribe(['history', 'run', 'queue', 'status', 'tools'], render, signal);
+  feedback.subscribe(render, signal);
+  ctx.inject(['miniComposer'], (composer) => {
+    composer.miniComposer.subscribe(render, composer.fiber.signal);
+    composer.effect(() => render);
+  });
   renderTitle();
   render();
 }

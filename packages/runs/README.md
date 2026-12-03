@@ -28,6 +28,8 @@ const receipt = ctx.harnessRuns.send(sessionId, {
 
 `input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message and its `model` identifies the selection made for that input.
 
+Runs registers submission, status, revision, cancellation, failed-input and queue HTTP routes through Transport. A revision changes the selected branch, so replay emits a current branch snapshot when a cursor crosses a committed revision.
+
 ## Record publication
 
 Runs owns volatile record updates and their ordered replay. Plugins obtain `liveRecords(sessionId, runId)` and use its `set`, channel `append` and `remove` operations with stable record IDs. A committed Session display record with the same ID replaces its live counterpart. The producer defines the record's meaning and renderer; Runs does not interpret its channels. Runs dispatches `agent/records` to active contributors for each native Agent event. `runTask(provider, id, work)` schedules independent work in the conversation lane under the Fiber that implements it.

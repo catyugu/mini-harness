@@ -1,14 +1,14 @@
 import { registerConfiguration } from './configuration.ts';
 import type { Context } from 'mini-harness/cordis';
-import { isRunning, type RunInfo } from '@mini-harness/runs/run-state';
+import { isRunning, type RunSummary } from '@mini-harness/runs/run-state';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { bindPopover, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 
-function runStatus(run: RunInfo | undefined, waitingForUser: boolean) {
+function runStatus(run: RunSummary | undefined, waitingForUser: boolean) {
   return waitingForUser ? 'Waiting for user' : run ? run.state[0].toUpperCase() + run.state.slice(1) : 'Idle';
 }
 
-function duration(run: RunInfo) {
+function duration(run: RunSummary) {
   const seconds = Math.max(
     0,
     Math.floor((Date.parse(run.finishedAt ?? new Date().toISOString()) - Date.parse(run.startedAt)) / 1000),
@@ -33,7 +33,7 @@ const setup = (ctx: Context) => {
   const panel = required(container.querySelector<HTMLElement>('#subagentTasks'));
   bindPopover(toggle, panel, signal);
   let active: string | undefined;
-  let clocks: { time: HTMLTimeElement; run: RunInfo }[] = [];
+  let clocks: { time: HTMLTimeElement; run: RunSummary }[] = [];
 
   const tick = () => {
     for (const { time, run } of clocks) time.textContent = duration(run);
