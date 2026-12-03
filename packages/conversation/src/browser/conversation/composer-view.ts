@@ -11,9 +11,9 @@ import { isRunning } from '@mini-harness/runs/run-state';
 export function mountComposer(ctx: Context, signal: AbortSignal) {
   const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: model } = ctx;
   const composer = fromMarkup(`<form id="composer" class="composer">
+          <div id="draftMode" class="draft-mode" hidden><span></span><button type="button" aria-label="Cancel editing">Cancel</button></div>
           <div id="attachments" class="attachments" hidden></div>
           <div id="suggestions" class="suggestions" role="listbox" aria-label="Input suggestions" hidden></div>
-          <div id="draftMode" class="draft-mode" hidden><span></span><button type="button" aria-label="Cancel editing">Cancel</button></div>
           <div id="promptEditor"></div>
           <div class="composer-footer ui-row">
             <div class="ui-row ui-fill">

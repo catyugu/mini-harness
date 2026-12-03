@@ -9,11 +9,15 @@
 }
 
 .shell-config {
-  margin-block-start: 24px;
+  --gap: var(--space-4);
+  margin-block-start: var(--space-6);
+}
+.shell-config input[type='number'] {
+  max-inline-size: 16rem;
 }
 .shell-config > .ui-button {
   align-self: start;
-  margin-block-start: 12px;
+  margin-block-start: var(--space);
 }
 
 .shell-approval-list:not([hidden]) {

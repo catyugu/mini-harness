@@ -152,6 +152,7 @@ export const apply = (ctx) => {
   await expect(editMode).toBeVisible();
   const remove = page.getByRole('button', { name: 'Remove reference.png' });
   await expect(remove).toBeVisible();
+  expect((await editMode.boundingBox())!.y).toBeLessThan((await remove.boundingBox())!.y);
   await prompt.fill('Revised prompt');
   await send.click();
   await expect(assistant.locator('.message')).toHaveText('Response: Revised prompt');

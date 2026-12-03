@@ -148,7 +148,10 @@ export const nativeExecutor: ToolExecutorPort = {
   execute: executeTools,
 };
 
-export const executorMetadata = { title: 'Tool Executor' };
+export const executorMetadata = {
+  title: 'Tool Executor',
+  description: 'Run tools requested by the model and return their results.',
+};
 
 export const executor = {
   provide: ['harnessToolExecutor'],

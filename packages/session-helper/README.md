@@ -7,7 +7,7 @@ Session Helper contributes copy and edit/resend actions to conversation messages
 The Web Profile enables the `session-helper` entry. Toggle it in Plugins to add or remove its actions. It has no Config schema, server service or standalone SDK export.
 
 - **Copy message** copies the action target's raw text through the browser clipboard API. The target is an original user message or a complete assistant turn, as defined by Conversation.
-- **Edit message** is available for a persisted user message with a known current leaf. It opens a composer draft containing the original text and attachments and records `sourceEntryId` and `expectedLeafId`.
+- **Edit message** is available for a persisted user message with a known current leaf. It opens a composer draft with the branch notice above the original attachments and text, and records `sourceEntryId` and `expectedLeafId`.
 
 Editing submits a new branch through the normal conversation workflow. It does not overwrite the original message or delete other branches. The expected leaf prevents a stale editor from silently revising a branch that has moved.
 
