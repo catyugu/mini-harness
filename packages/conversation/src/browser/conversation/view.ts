@@ -46,16 +46,18 @@ export function mountConversationLayout(
   const welcome = element('welcome');
   const history = element('conversationHistory');
   const feedback = element('operationFeedback');
-  ctx.miniSelection.addEventListener(
+  const selection = ctx.miniSelection;
+  const clearFeedback = () => feedback.replaceChildren();
+  selection.addEventListener(
     'feedback',
     (event) => {
       const message = (event as CustomEvent<string | Error>).detail;
       feedback.classList.toggle('error', message instanceof Error);
       feedback.textContent = message instanceof Error ? message.message : message;
+      selection.signal.addEventListener('abort', clearFeedback, { once: true, signal });
     },
     { signal },
   );
-  ctx.miniSelection.subscribe(() => feedback.replaceChildren(), signal);
 
   function runStatus(state: RunProjectionState) {
     if (state.status === 'loading') return 'Loading conversation…';

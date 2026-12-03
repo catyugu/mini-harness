@@ -250,33 +250,38 @@ test('a send rejected after navigation reports the error on its originating draf
   await send.click();
   await expect(page.locator('.message.assistant')).toHaveText('Mock response');
 
-  let rejectSend = () => {};
-  const held = new Promise<void>((release) => {
-    rejectSend = release;
-  });
-  await page.route(
-    '**/api/sessions/*/runs',
-    async (route) => {
-      await held;
-      await route.fulfill({ status: 400, json: { error: 'Submission rejected' } });
-    },
-    { times: 1 },
-  );
+  async function rejectDuring(action: () => Promise<void>) {
+    let release = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    await page.route(
+      '**/api/sessions/*/runs',
+      async (route) => {
+        await held;
+        await route.fulfill({ status: 400, json: { error: 'Submission rejected' } });
+      },
+      { times: 1 },
+    );
+    const request = page.waitForRequest('**/api/sessions/*/runs');
+    const rejected = page.waitForResponse(
+      (response) => response.url().endsWith('/runs') && response.status() === 400,
+    );
+    try {
+      await send.click();
+      await request;
+      await action();
+    } finally {
+      release();
+    }
+    await (await rejected).finished();
+  }
 
-  const request = page.waitForRequest('**/api/sessions/*/runs');
-  const rejected = page.waitForResponse(
-    (response) => response.url().endsWith('/runs') && response.status() === 400,
-  );
   await prompt.fill('Keep the failed submission');
-  try {
-    await send.click();
-    await request;
+  await rejectDuring(async () => {
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await prompt.fill('Independent draft');
-  } finally {
-    rejectSend();
-  }
-  await (await rejected).finished();
+  });
   await send.click();
   await expect(page.locator('.message.user')).toHaveText('Independent draft');
   const error = page.getByRole('status').filter({ hasText: 'Submission rejected' });
@@ -285,26 +290,7 @@ test('a send rejected after navigation reports the error on its originating draf
   await expect(prompt).toHaveText('Keep the failed submission');
   await expect(error).toBeVisible();
 
-  let finishEditing = () => {};
-  const edited = new Promise<void>((release) => {
-    finishEditing = release;
-  });
-  await page.route(
-    '**/api/sessions/*/runs',
-    async (route) => {
-      await edited;
-      await route.fulfill({ status: 400, json: { error: 'Submission rejected' } });
-    },
-    { times: 1 },
-  );
-  const retry = page.waitForRequest('**/api/sessions/*/runs');
-  try {
-    await send.click();
-    await retry;
-    await prompt.fill('Revised while sending');
-  } finally {
-    finishEditing();
-  }
+  await rejectDuring(() => prompt.fill('Revised while sending'));
   await expect(send).toBeEnabled();
   await expect(prompt).toHaveText('Revised while sending');
   await expect(error).toBeHidden();
