@@ -236,7 +236,7 @@ async function checkPackage() {
       import { browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
       import type { SlotRenderer } from 'mini-harness/ui-slots';
       import type { ComposerModel } from 'mini-harness/conversation/composer';
-      import type { ConversationController } from 'mini-harness/conversation/controller';
+      import type { RunProjection } from 'mini-harness/conversation/run-projection';
       import type { MessageAction } from 'mini-harness/conversation/history';
       import type { SettingsContribution } from 'mini-harness/ui-settings';
       import type { BrowserPrimitives } from 'mini-harness/ui-primitives';
@@ -253,7 +253,7 @@ async function checkPackage() {
         // @ts-expect-error The contribution must be an element or a renderer.
         ctx.effect(() => ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' }));
         const model: ComposerModel = ctx.miniComposer;
-        const conversation: ConversationController = ctx.miniConversation;
+        const projection: RunProjection = ctx.miniRunProjection;
         const primitives: BrowserPrimitives = ctx.miniPrimitives;
         const tabs: RightTabsPort = ctx.miniTabs;
         tabs.onWorkspaceChange(() => {}, signal);
@@ -272,7 +272,7 @@ async function checkPackage() {
         void model.send();
         // @ts-expect-error The draft snapshot cannot be edited directly.
         model.draft().text = 'Replace this';
-        conversation.subscribe(['partial'], () => conversation.get().partial, signal);
+        projection.subscribe(['partial'], () => projection.get().partial, signal);
         ctx.effect(() => ctx.miniSettingsRegistry.register('example', { id: 'example', sectionId: 'general', render: ({ configuration }) =>
           primitives.status(String(configuration.get<boolean>('showDetails')))
         } satisfies SettingsContribution, browserPluginSettings(ctx)));
@@ -472,7 +472,7 @@ async function checkPackage() {
     assert.match(JSON.stringify(mock.requests[0]?.messages), /Task notes are available/);
     const status = await (await fetch(url + '/runs', { headers })).json();
     assert.equal(status.run.state, 'completed');
-    const conversation = await (await fetch(url, { headers })).json();
+    const conversation = await (await fetch(url + '/history', { headers })).json();
     assert.deepEqual(
       conversation.timeline
         .filter(({ type }: { type: string }) => type === 'record')
@@ -529,7 +529,7 @@ async function checkPackage() {
     };
     await runIn(child.childId, 'Pack scoped test');
     assert.match(JSON.stringify(mock.requests.at(-1)), /scoped_greeting/);
-    const scopedHistory = await (await get('/api/sessions/' + child.childId)).json();
+    const scopedHistory = await (await get('/api/sessions/' + child.childId + '/history')).json();
     assert.ok(
       scopedHistory.timeline.some(
         (message: { role: string; content: unknown }) =>
@@ -584,7 +584,7 @@ async function checkPackage() {
     const withoutPlugin = (await (await get('/api/bootstrap')).json()) as typeof bootstrap;
     assert.ok(!withoutPlugin.ui.some(({ id }) => id === 'task-notes'));
     assert.deepEqual(
-      (await (await get('/api/sessions/' + item.id)).json()).timeline.filter(
+      (await (await get('/api/sessions/' + item.id + '/history')).json()).timeline.filter(
         ({ type }: { type: string }) => type === 'record',
       ),
       conversation.timeline.filter(({ type }: { type: string }) => type === 'record'),

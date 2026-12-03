@@ -274,7 +274,7 @@ export const apply = (ctx, config) => {
     await sendRun(app.runtime.plugins.ctx.harnessRuns, parent.id, 'Run scoped greeting'),
     'Finished greeting',
   );
-  const saved = (await request('/sessions/' + parent.id)).body;
+  const saved = (await request('/sessions/' + parent.id + '/history')).body;
   assert.equal(
     expectPresent(
       saved.timeline.find(

@@ -1,6 +1,7 @@
 import { observe } from '@mini-harness/plugin-api/observations';
 import type { Context } from 'mini-harness/cordis';
 import { applicationResources } from '@mini-harness/plugin-api/scopes';
+import { registerRoutes } from './routes.ts';
 import { SessionRegistry } from './registry.ts';
 
 export function setup(ctx: Context) {
@@ -49,7 +50,8 @@ export function setup(ctx: Context) {
     });
     ctx.on('harness/ready', () => registry.recoverDeletion());
     ctx.on('harness/quiesce', () => registry.close());
-    ctx.inject(['harnessRoutes'], (web) => {
+    ctx.inject(['harnessRoutes', 'harnessSessions'], (web) => {
+      registerRoutes(web);
       web.effect(() =>
         web.harnessRoutes.register('GET', '/api/status', () => ({
           pid: process.pid,

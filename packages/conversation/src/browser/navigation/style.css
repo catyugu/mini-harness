@@ -289,7 +289,7 @@
 .workspace-empty {
   padding-inline: 6px;
 }
-.run-state[data-state='approval'] {
+.run-state[data-state='waiting'] {
   color: var(--focus);
   font-weight: 600;
 }

@@ -5,9 +5,13 @@ import { createRunSummary } from './run-summary.ts';
 import { renderQueue } from './queue-view.ts';
 import { isRunning } from '@mini-harness/runs/run-state';
 
-export function mountConversationLayout(ctx: Context) {
+export function mountConversationLayout(
+  ctx: Context,
+  runs: ReturnType<typeof import('./run-projection.ts').createRunProjection>,
+  feedback: { get(): string | Error; subscribe(listener: () => void, signal: AbortSignal): void },
+) {
   const signal = ctx.fiber.signal;
-  const control = ctx.miniConversation;
+  const browser = ctx.harnessBrowser;
   const view = fromMarkup(`
     <div class="conversation">
       <section id="welcome" class="welcome">
@@ -33,32 +37,40 @@ export function mountConversationLayout(ctx: Context) {
   ctx.effect(() => ctx.miniSlots.define('conversation.approvals', element('approvalRequests')));
   ctx.effect(() => ctx.miniSlots.define('workspace.welcome', element('workspaceWelcome'), 'single'));
   const showRun = createRunSummary(element('runSummary'), (dispose) => ctx.effect(() => dispose));
-  let previous: ReturnType<typeof control.get> | undefined;
+  let previous: ReturnType<typeof runs.get> | undefined;
+  const welcome = element('welcome');
+  const history = element('conversationHistory');
   function render() {
-    const state = control.get();
+    const state = runs.get();
     if (previous?.run !== state.run || !previous) showRun(state.run);
     if (previous?.queue !== state.queue)
       renderQueue(
         element('queuedMessages'),
         state.queue,
-        (id) => void control.cancelQueue(id).catch(control.report),
+        (id) => void runs.cancelQueue(id)?.catch(browser.report),
       );
-    const busy = state.interaction.operation === 'open' || state.interaction.operation === 'submit';
-    const welcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
-    element('welcome').hidden = !welcome;
-    element('conversationHistory').hidden = welcome;
-    element('status').textContent = state.interaction.status;
-    element('status').classList.toggle('error', Boolean(state.interaction.error));
+    const busy = state.status === 'loading' || ctx.get('miniComposer')?.sending();
+    const showWelcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
+    welcome.hidden = !showWelcome;
+    history.hidden = showWelcome;
     previous = state;
   }
   function renderTitle() {
-    const session = control.get().session;
-    const latest = ctx.miniSessions.get().find(({ id }) => id === session?.id);
-    ctx.miniHeader.setTitle(latest?.title ?? session?.title ?? 'New conversation');
+    ctx.miniHeader.setTitle(browser.session()?.title ?? 'New conversation');
   }
-  control.subscribe(['session'], renderTitle, signal);
-  ctx.miniSessions.subscribe(renderTitle, signal);
-  control.subscribe(['session', 'history', 'run', 'queue', 'interaction'], render, signal);
+  function renderStatus() {
+    const message = feedback.get();
+    element('status').textContent = message instanceof Error ? message.message : message;
+    element('status').classList.toggle('error', message instanceof Error);
+  }
+  browser.onConversationChange(renderTitle, signal);
+  runs.subscribe(['history', 'run', 'queue', 'status'], render, signal);
+  feedback.subscribe(renderStatus, signal);
+  ctx.inject(['miniComposer'], (composer) => {
+    composer.miniComposer.subscribe(render, composer.fiber.signal);
+    composer.effect(() => render);
+  });
   renderTitle();
+  renderStatus();
   render();
 }

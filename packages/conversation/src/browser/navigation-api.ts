@@ -1,17 +1,23 @@
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
-import type { Conversation } from '../shared/api.ts';
+import type { SessionSummary } from '../shared/api.ts';
 
 export interface ConversationBrowserPort {
   workspaceRecord(id: string): WorkspaceRecord | undefined;
   openConversation(id: string): void;
   workspace(): { workspaceId: string; sessionId?: string } | undefined;
-  session(id?: string): Conversation | undefined;
+  session(id?: string): SessionSummary | undefined;
   onConversationChange(listener: () => void, signal: AbortSignal): void;
-  report(error: Error): void;
+  report(error: string | Error): void;
 }
 
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessBrowser: ConversationBrowserPort;
+  }
+}
+
+declare module '@mini-harness/ui-slots/browser/api' {
+  interface SlotMap {
+    'workspace.welcome': { kind: 'single' };
   }
 }

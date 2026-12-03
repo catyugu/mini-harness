@@ -3,7 +3,7 @@ import type { MessageExtensions } from './message-extensions.ts';
 import { createMessageView } from './messages.ts';
 
 export function mountHistory(ctx: Context, extensions: MessageExtensions, signal: AbortSignal) {
-  const control = ctx.miniConversation;
+  const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: composer } = ctx;
   const viewport = document.createElement('section');
   viewport.id = 'messages';
   viewport.className = 'messages';
@@ -18,46 +18,41 @@ export function mountHistory(ctx: Context, extensions: MessageExtensions, signal
     messages,
     extensions,
     () => {
-      const { session, history } = control.get();
+      const session = browser.session();
+      const { history } = runs.get();
       return {
         workspaceId: session?.workspaceId ?? undefined,
         sessionId: session?.id,
         leafId: history?.leafId,
       };
     },
-    () => void ctx.miniComposer.retry().catch(control.report),
+    () => void composer.retry().catch(browser.report),
   );
 
-  let selected: string | undefined;
   function render() {
-    const { session, history, run, partial, tools, records } = control.get();
-    if (!history || selected !== session?.id) view.reset();
-    selected = session?.id;
+    const { history, run, partial, tools, records } = runs.get();
     if (history) view.history(history.timeline, run, partial, tools, records);
+    else view.reset();
   }
   extensions.subscribe(view.refreshActions, signal);
   extensions.subscribeToTools(view.refreshTools, signal);
   extensions.subscribeToFooters(render, signal);
   extensions.subscribeToRecords(render, signal);
-  control.subscribe(['session', 'history', 'run', 'tools', 'records'], render, signal);
-  control.subscribe(
+  runs.subscribe(['history', 'run', 'tools', 'records'], render, signal);
+  runs.subscribe(
     ['partial'],
     () => {
-      const { partial } = control.get();
+      const { partial } = runs.get();
       if (!view.partial(partial)) render();
     },
     signal,
   );
-  let operation = control.get().interaction.operation;
-  control.subscribe(
-    ['interaction'],
-    () => {
-      const next = control.get().interaction.operation;
-      if (operation !== next && next === 'submit') view.follow();
-      operation = next;
-    },
-    signal,
-  );
+  let sending = composer.sending();
+  composer.subscribe(() => {
+    const next = composer.sending();
+    if (!sending && next) view.follow();
+    sending = next;
+  }, signal);
   render();
   return viewport;
 }

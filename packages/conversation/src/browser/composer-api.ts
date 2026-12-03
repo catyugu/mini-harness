@@ -1,7 +1,8 @@
 import type { ConversationPermission } from '@mini-harness/sessions/identity';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
-import type { ConversationRevision } from './conversation-api.ts';
+import type { RunRevision } from '@mini-harness/runs/api';
+import type { MessageMode } from '@mini-harness/sessions/queue';
 
 export interface ComposerCommand {
   name: string;
@@ -35,7 +36,7 @@ export interface DraftMode {
   text: string;
   images?: Attachment[];
   attachments?: Attachment[];
-  revision: ConversationRevision;
+  revision: RunRevision;
 }
 
 export interface ComposerDraft {
@@ -50,6 +51,9 @@ export interface ComposerDraft {
 
 export interface ComposerModel {
   draft(): ComposerDraft;
+  sending(): boolean;
+  mode(): MessageMode;
+  chooseMode(mode: MessageMode): void;
   subscribe(listener: (focus: boolean) => void, signal: AbortSignal): void;
   insert(text: string): void;
   setText(text: string, start?: number, end?: number): void;
@@ -75,7 +79,18 @@ declare module 'mini-harness/cordis' {
     miniComposer: ComposerModel;
   }
   interface Events {
+    'conversation/initialize'(workspaceId: string, sessionId: string): void | Promise<void>;
     /** Return true to prevent submission. */
     'composer/before-send'(): true | undefined;
+  }
+}
+
+declare module '@mini-harness/ui-slots/browser/api' {
+  interface SlotMap {
+    'conversation.composer': { kind: 'list' };
+    'conversation.composer-primary': { kind: 'single' };
+    'conversation.approvals': { kind: 'list' };
+    'conversation.composer-footer': { kind: 'list' };
+    'conversation.composer-view': { kind: 'single' };
   }
 }

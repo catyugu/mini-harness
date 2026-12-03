@@ -139,18 +139,18 @@ test('an active streamed response is restored when History remounts', async ({ p
       writeFileSync(
         join(folder, 'web.js'),
         `
-    export const inject = ["miniConversation","miniSlots"];
+    export const inject = ["miniRunProjection","miniSlots"];
 
     export const apply = (ctx) => {
-        const { miniConversation } = ctx;
+        const { miniRunProjection } = ctx;
           const remove = ctx.effect(() => ctx.miniSlots.register('conversation.history', (signal) => {
             const node = document.createElement('div');
             node.id = 'replacement-stream';
             const update = () => {
-              const state = miniConversation.get();
+              const state = miniRunProjection.get();
               node.textContent = state.partial;
             };
-            miniConversation.subscribe(['partial', 'history'], update, signal);
+            miniRunProjection.subscribe(['partial', 'history'], update, signal);
             update();
             return node;
           }, { key: 'history', priority: 1 }));

@@ -6,7 +6,7 @@ const png =
   'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPUCIhigAEmBiSAmwMAKdYA2gR3lpgAAAAASUVORK5CYII=';
 
 test('conversation edits branch the native session instead of appending and enforces the active leaf', async (t) => {
-  const { request, finish, app } = await fixture(
+  const { request, finish, app, base, headers } = await fixture(
     t,
     ({ messages }) => 'Reply to ' + messages.filter((item) => item.role === 'user').at(-1)?.content,
   );
@@ -19,7 +19,7 @@ test('conversation edits branch the native session instead of appending and enfo
   };
   await send('Original first');
   await send('Original second');
-  const before = (await request('/sessions/' + session.id)).body;
+  const before = (await request('/sessions/' + session.id + '/history')).body;
   const textOf = (message: any) =>
     message.content
       .filter((block: any) => block.type === 'text')
@@ -79,9 +79,17 @@ test('conversation edits branch the native session instead of appending and enfo
     message: 'Revised first',
   });
   assert.equal(revision.status, 200, JSON.stringify(revision.body));
+  const replay = await fetch(base + '/api/sessions/' + session.id + '/events?run=' + revision.body.id, {
+    headers,
+  });
+  assert.equal(replay.status, 200);
+  const snapshot = JSON.parse((await replay.text()).trim().split('\n')[0]);
+  assert.equal(snapshot.type, 'snapshot');
+  assert.match(JSON.stringify(snapshot.timeline), /Revised first/);
+  assert.doesNotMatch(JSON.stringify(snapshot.timeline), /Original (first|second)/);
   const finished = await finish(session.id);
   assert.equal(finished.body.run.state, 'completed');
-  const after = (await request('/sessions/' + session.id)).body;
+  const after = (await request('/sessions/' + session.id + '/history')).body;
   assert.ok(
     after.timeline.some(
       (message: { role: string; content: unknown }) =>

@@ -33,5 +33,16 @@ export function setup(ctx: Context) {
     catalog.events.addEventListener('change', changed);
     return () => catalog.events.removeEventListener('change', changed);
   });
+  ctx.inject(['harnessChanges'], (transport) => {
+    const changes = transport.harnessChanges;
+    transport.effect(() => changes.register('queue'));
+    transport.effect(() => {
+      const changed = (event: Event) => {
+        if (event instanceof CustomEvent && event.detail.queue) changes.invalidate('queue', event.detail.id);
+      };
+      catalog.events.addEventListener('change', changed);
+      return () => catalog.events.removeEventListener('change', changed);
+    });
+  });
   ctx.inject(['harnessRoutes'], registerRoutes);
 }

@@ -267,7 +267,7 @@ export const apply = (ctx) => {
   const log = app.runtime.plugins.ctx.harnessSessions.log(session.id).projection();
   assert.equal(log.contextMessages.filter(({ role }) => role === 'user').length, 1);
   const sessionLog = app.runtime.plugins.ctx.harnessSessions.log(session.id);
-  const visible = await request('/sessions/' + session.id);
+  const visible = await request('/sessions/' + session.id + '/history');
   assert.match(JSON.stringify(visible.body.timeline), /Display value/);
   assert.doesNotMatch(JSON.stringify(log), /Display value/);
   const run = expectPresent(app.runtime.plugins.ctx.harnessRuns.info(session.id), 'completed run');

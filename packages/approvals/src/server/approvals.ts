@@ -14,9 +14,6 @@ export class Approvals {
   private changed(id: string) {
     this.events.dispatchEvent(new CustomEvent('change', { detail: { id } }));
   }
-  has(sessionId: string) {
-    return [...this.pending.values()].some(({ info }) => info.sessionId === sessionId);
-  }
   list() {
     return [...this.pending.values()].map(({ info }) => ({ ...info }));
   }

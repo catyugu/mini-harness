@@ -26,11 +26,9 @@ The service derives plugin identity from the caller's Entry/Fiber and validates 
 
 Pending requests expire after five minutes. An identical denied operation with the same session, plugin, context and message is rejected within that run without opening another prompt. That denial memory ends with the run.
 
-`harnessApprovals` is the decision/projection service: it exposes pending records, decides a request by ID and releases opted-in requests for a session's Full access selection. Operation plugins should use `harnessApprovalRequests`; the shared approval UI uses the decision surface.
-
 ## Composition and UI
 
-The base Profile's `core:approvals` entry requires Sessions, Runs and change notifications. HTTP routes are installed when Transport routing is present. The Web Profile's `core:approval-data` entry owns the browser `miniApprovals` projection, and [Conversation](../conversation/README.md) renders the shared approval panel.
+The base Profile's `core:approvals` entry requires Sessions, Runs and change notifications. HTTP routes are installed when Transport routing is present. The Web Profile's `core:approval-data` entry owns the approval panel and its data. Each request holds its own [Sessions](../sessions/README.md) user wait until it settles.
 
 There is no approval configuration schema or durable request queue. Restart does not recreate pending confirmations. Approval is an optional operation decision; tool policy and process execution remain separate contracts.
 

@@ -27,7 +27,7 @@ const setup = async (ctx: Context) => {
     subscribe: state.subscribe,
     createPicker: (onSelect, signal, options) => createModelPicker(state, onSelect, signal, options),
   });
-  ctx.inject(['miniComposer', 'miniConversation', 'miniSlots'], (composer) => {
+  ctx.inject(['miniComposer', 'miniRunProjection', 'harnessBrowser', 'miniSlots'], (composer) => {
     composer.effect(() =>
       composer.miniSlots.register(
         'conversation.composer-primary',

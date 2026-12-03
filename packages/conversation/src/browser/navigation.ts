@@ -1,10 +1,9 @@
+import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
-import type { SessionSearchResult, Conversation } from '../shared/api.ts';
+import type { SessionSummary } from '../shared/api.ts';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
-import { exportSessions } from './session-client.ts';
-import type { ConversationSelection, ConversationSessions } from './session-data/api.ts';
-import type { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
+import type { SessionsData } from './session-data/api.ts';
 import {
   scopedElements,
   button,
@@ -20,22 +19,23 @@ import { workspaceTree } from './navigation-tree.ts';
 import { sessionTree } from './sessions.ts';
 import { fileLabel, icon } from '@mini-harness/ui-primitives/icons';
 
-interface NavigationServices {
-  state: ConversationSelection;
-  sessions: ConversationSessions;
-  workspaces: RemoteStore<WorkspaceRecord[]>;
-  activate(id: string): void;
-  select(id: string, draft?: boolean): void;
-  chooseWorkspace(onAdd: (record: WorkspaceRecord) => void): void;
-  renameWorkspace(record: WorkspaceRecord): void;
-  removeWorkspace(record: WorkspaceRecord): Promise<void>;
-  clearConversation(): void;
-  report(error: Error): void;
-}
-
-export function sessionNavigation(ctx: Context, options: NavigationServices) {
+export function sessionNavigation(ctx: Context) {
   const signal = ctx.fiber.signal;
-  const { state, sessions: sessionStore, workspaces: workspaceStore } = options;
+  const {
+    miniSelection: state,
+    miniSessions: sessionStore,
+    miniWorkspaces: workspaceStore,
+    miniWorkspace: workspace,
+    harnessBrowser: browser,
+  } = ctx;
+  function selectWorkspace(id: string, draft = false) {
+    const changed = state.selectedWorkspace !== id;
+    state.selectWorkspace(id);
+    ctx.miniPages.open();
+    if (draft || changed) state.dispatchEvent(new Event(draft ? 'draft' : 'clear'));
+    else state.changed();
+    if (!draft) ctx.miniLayout.closeDrawer();
+  }
   const panel = fromMarkup(`<div class="session-navigation">
     <div class="sidebar-caption">
       <span>Workspaces</span>
@@ -95,11 +95,11 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
     activeMenu = { trigger, lifetime };
     renameAction.onclick = () => {
       closeMenu();
-      options.renameWorkspace(record);
+      workspace.rename(record);
     };
     removeAction.onclick = () => {
       closeMenu();
-      void options.removeWorkspace(record).catch(options.report);
+      void workspace.remove(record).catch(browser.report);
     };
     const show = bindPopover(trigger, menu, lifetime.signal);
     show();
@@ -124,7 +124,7 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
   }
 
   let selecting = false;
-  let visible: Conversation[] = [];
+  let visible: SessionSummary[] = [];
   let contentMatches = new Map<string, SessionSearchResult>();
   let searchRequest: AbortController | undefined;
   let searchRevision = 0;
@@ -145,22 +145,20 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
   const addWorkspace = iconButton('Add workspace', 'plus');
   element('workspaceActions').append(searchToggle, selectMode, addWorkspace);
   addWorkspace.onclick = () =>
-    options.chooseWorkspace((record) => {
-      void workspaceStore
-        .refresh()
-        .then(() => {
-          revealWorkspace(record.id);
-          options.select(record.id);
-        })
-        .catch(options.report);
-    });
+    workspace.open(
+      workspaceStore.get().find(({ id }) => id === state.selectedWorkspace),
+      (record) => {
+        void workspaceStore
+          .refresh()
+          .then(() => {
+            revealWorkspace(record.id);
+            selectWorkspace(record.id);
+          })
+          .catch(browser.report);
+      },
+    );
 
-  async function remove(ids: string[]) {
-    await browserRequest(ctx, '/sessions/delete', payload('POST', { ids }));
-    await sessionStore.refresh();
-  }
-
-  function rename(item: Conversation) {
+  function rename(item: SessionSummary) {
     renaming = item.id;
     title.value = item.title;
     status.textContent = '';
@@ -172,7 +170,7 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
     if (save.disabled) return;
     save.disabled = true;
     try {
-      await browserRequest(ctx, '/sessions/' + renaming, payload('PATCH', { title: title.value }));
+      await sessionStore.rename(renaming, title.value);
       renameDialog.close();
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : String(error);
@@ -229,10 +227,10 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
         await browserRequest(ctx, '/workspaces', payload('PUT', { ids }));
         await workspaceStore.refresh();
       } catch (error) {
-        options.report(error instanceof Error ? error : new Error(String(error)));
+        browser.report(error instanceof Error ? error : new Error(String(error)));
       }
     }
-    function sessionBranch(items: Conversation[], matches: boolean) {
+    function sessionBranch(items: SessionSummary[], matches: boolean) {
       return sessionTree(items, {
         active: state.activeConversation,
         expanded,
@@ -243,15 +241,15 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
         matches: contentMatches,
         render,
         selectionChanged,
-        activate: options.activate,
+        activate: browser.openConversation,
         rename,
         remove(item) {
           void confirmAction('Permanently delete "' + item.title + '" and all child conversations?', {
             title: 'Delete conversation',
             signal,
           })
-            .then((confirmed) => (confirmed ? remove([item.id]) : undefined))
-            .catch(options.report);
+            .then((confirmed) => (confirmed ? sessionStore.remove([item.id]) : undefined))
+            .catch(browser.report);
         },
       });
     }
@@ -340,7 +338,7 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
         }
         chooser.onclick = () => {
           revealWorkspace(id);
-          options.select(id);
+          selectWorkspace(id);
         };
         const actions = document.createElement('div');
         actions.className = 'workspace-actions';
@@ -358,7 +356,7 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
         create.onclick = () => {
           closeMenu();
           revealWorkspace(id);
-          options.select(id, true);
+          selectWorkspace(id, true);
         };
         actions.append(more, create);
         row.append(toggle, chooser, actions);
@@ -402,7 +400,8 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
         .map(({ id }) => id),
     );
     for (const id of selection) if (!available.has(id)) selection.delete(id);
-    if (state.activeConversation && !available.has(state.activeConversation)) options.clearConversation();
+    if (state.activeConversation && !available.has(state.activeConversation))
+      state.dispatchEvent(new Event('clear'));
     else render();
   }
   state.subscribe(update, signal);
@@ -411,12 +410,9 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
     'selection',
     (event: Event) => {
       if (!(event instanceof CustomEvent)) return;
-      const { item, revealWorkspace: workspace } = event.detail as {
-        item?: Conversation;
-        revealWorkspace: boolean;
-      };
+      const item = sessionStore.get().find(({ id }) => id === state.activeConversation);
       if (!item) return;
-      if (workspace && item.workspaceId) revealWorkspace(item.workspaceId);
+      if (event.detail && item.workspaceId) revealWorkspace(item.workspaceId);
       for (
         let parent = item.parentId;
         parent && !expanded.has(parent);
@@ -438,16 +434,15 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
     if (query.length < 2) return;
     searchTimer = setTimeout(() => {
       const request = (searchRequest = new AbortController());
-      void browserRequest<SessionSearchResult[]>(ctx, '/sessions/search?q=' + encodeURIComponent(query), {
-        signal: request.signal,
-      })
+      void sessionStore
+        .search(query, request.signal)
         .then((hits) => {
           if (request.signal.aborted || revision !== searchRevision) return;
           contentMatches = new Map(hits.map((hit) => [hit.id, hit]));
           render();
         })
         .catch((error) => {
-          if (!request.signal.aborted && revision === searchRevision) options.report(error);
+          if (!request.signal.aborted && revision === searchRevision) browser.report(error);
         });
     }, 250);
   }
@@ -479,7 +474,8 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
     for (const item of visible) selection.add(item.id);
     render();
   };
-  exportButton.onclick = () => void exportSessions([...selection], signal).catch(options.report);
+  exportButton.onclick = () =>
+    void exportSessions(sessionStore, [...selection], signal).catch(browser.report);
   deleteButton.onclick = () => {
     const ids = [...selection];
     void confirmAction(
@@ -488,11 +484,20 @@ export function sessionNavigation(ctx: Context, options: NavigationServices) {
     )
       .then(async (confirmed) => {
         if (!confirmed) return;
-        await remove(ids);
+        await sessionStore.remove(ids);
         toggleSelection(false);
       })
-      .catch(options.report);
+      .catch(browser.report);
   };
 
   render();
+}
+
+export async function exportSessions(sessions: SessionsData, ids: string[], signal: AbortSignal) {
+  const url = URL.createObjectURL(await sessions.export(ids, signal));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = 'mini-harness-sessions.json';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

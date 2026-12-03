@@ -130,7 +130,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   assert.match(JSON.stringify(mock.requests.at(-1)), /ATTACHED CONTENT/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /image_url/);
-  const history = (await request('/sessions/' + session.id)).body;
+  const history = (await request('/sessions/' + session.id + '/history')).body;
   const user = history.timeline.find(
     (message: { role: string; content: unknown }) => message.role === 'user',
   );
@@ -157,7 +157,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   );
   assert.deepEqual(user.content, [{ type: 'text', text: 'Read the image and text' }]);
   assert.doesNotMatch(JSON.stringify(user), /ATTACHED CONTENT/);
-  assert.equal(history.title, 'Read the image and text');
+  assert.equal((await request('/sessions/' + session.id)).body.title, 'Read the image and text');
   assert.equal(
     (await request('/sessions/' + session.id, 'PATCH', { title: 'Renamed task' })).body.title,
     'Renamed task',
@@ -191,7 +191,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     false,
   );
   assert.equal(readFileSync(join(paths.home, 'auth.json'), 'utf8').includes('gui-private-key'), false);
-  const afterHistory = await request('/sessions/' + session.id);
+  const afterHistory = await request('/sessions/' + session.id + '/history');
   assert.equal(afterHistory.status, 200);
   assert.deepEqual(afterHistory.body.timeline, history.timeline);
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id] })).status, 200);
@@ -255,7 +255,7 @@ test('unbound conversations can run, persist attachments and be deleted without 
   });
   assert.equal(started.status, 202, JSON.stringify(started.body));
   assert.equal((await finish(session.id)).body.run.state, 'completed');
-  const { body: history } = await request('/sessions/' + session.id);
+  const { body: history } = await request('/sessions/' + session.id + '/history');
   const id = history.timeline.find((message: { role: string }) => message.role === 'user').attachments[0].id;
   assert.deepEqual((await request('/sessions/' + session.id + '/attachments/' + id)).body, { data });
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id] })).status, 200);

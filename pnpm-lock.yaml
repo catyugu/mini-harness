@@ -225,9 +225,6 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
-      '@mini-harness/platform':
-        specifier: workspace:*
-        version: link:../platform
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
@@ -455,6 +452,9 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
 
   packages/session-helper:
     dependencies:
@@ -482,6 +482,9 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../transport
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../workspaces

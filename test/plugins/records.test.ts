@@ -42,7 +42,7 @@ export const apply = (ctx) => {
   assert.equal((await toggle(false)).status, 200);
   assert.equal((await request(route + '?id=' + session.id)).status, 404);
   assert.deepEqual(
-    (await request('/sessions/' + session.id)).body.timeline.filter(
+    (await request('/sessions/' + session.id + '/history')).body.timeline.filter(
       ({ type }: { type: string }) => type === 'record',
     ),
     [
@@ -78,7 +78,7 @@ export const apply = (ctx) => {
           entry.data.note === value.note,
       ),
   );
-  const fetched = (await request('/sessions/' + session.id)).body;
+  const fetched = (await request('/sessions/' + session.id + '/history')).body;
   assert.equal(
     fetched.timeline.some((message: { content: unknown }) => JSON.stringify(message).includes(value.note)),
     false,
@@ -94,7 +94,7 @@ export const apply = (ctx) => {
   );
   assert.deepEqual((await request(notes)).body, []);
   assert.deepEqual(
-    (await request('/sessions/' + session.id)).body.timeline.filter(
+    (await request('/sessions/' + session.id + '/history')).body.timeline.filter(
       ({ type }: { type: string }) => type === 'record',
     ),
     [],

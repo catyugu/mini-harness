@@ -9,7 +9,7 @@ import { createComposer } from './composer.ts';
 import { isRunning } from '@mini-harness/runs/run-state';
 
 export function mountComposer(ctx: Context, signal: AbortSignal) {
-  const { miniConversation: control, miniComposer: model } = ctx;
+  const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: model } = ctx;
   const composer = fromMarkup(`<form id="composer" class="composer">
           <div id="attachments" class="attachments" hidden></div>
           <div id="suggestions" class="suggestions" role="listbox" aria-label="Input suggestions" hidden></div>
@@ -36,7 +36,7 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
   const { element } = scopedElements(composer);
   const modeSelect = element<'select'>('messageMode');
   for (const mode of messageModes) modeSelect.add(new Option(modeLabel[mode], mode));
-  modeSelect.onchange = () => control.chooseMode(modeSelect.value as MessageMode);
+  modeSelect.onchange = () => model.chooseMode(modeSelect.value as MessageMode);
   const editor = promptEditor(
     element('promptEditor'),
     (path) => {
@@ -46,7 +46,7 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     signal,
   );
   const prompt = editor.element;
-  const ui = createComposer(ctx, composer, editor, model, control.report, signal);
+  const ui = createComposer(ctx, composer, editor, model, browser.report, signal);
   const tools = ctx.miniPrimitives.overflowActions(
     element('composerTools'),
     'More composer controls',
@@ -112,7 +112,7 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
           try {
             await model.setPermission(value);
           } catch (error) {
-            control.report(error instanceof Error ? error : new Error(String(error)));
+            browser.report(error instanceof Error ? error : new Error(String(error)));
           } finally {
             permissionButton.disabled = false;
           }
@@ -136,9 +136,10 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
   let previousDraftScope = '';
   function render(focus = false) {
     const current = model.draft(),
-      state = control.get();
+      state = runs.get();
     const running = isRunning(state.run);
-    const draftScope = state.session?.id ?? 'workspace:' + ctx.miniSelection.selectedWorkspace;
+    const draftScope =
+      ctx.miniSelection.activeConversation ?? 'workspace:' + ctx.miniSelection.selectedWorkspace;
     if (previousDraftScope !== draftScope || editor.value !== current.text) {
       previousDraftScope = draftScope;
       editor.sync(current.text, model.cursor());
@@ -148,14 +149,14 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     banner.hidden = !current.editTitle;
     required(banner.querySelector('span')).textContent = current.editTitle ?? '';
     const sendButton = element<'button'>('send');
-    const sendLabel = running ? 'Send with ' + modeLabel[state.mode] : 'Send';
+    const sendLabel = running ? 'Send with ' + modeLabel[model.mode()] : 'Send';
     sendButton.setAttribute('aria-label', sendLabel);
     sendButton.title = sendLabel;
     modeSelect.hidden = !running;
-    modeSelect.value = state.mode;
+    modeSelect.value = model.mode();
     element<'button'>('stop').hidden = !running;
-    element<'button'>('stop').disabled = Boolean(state.interaction.cancelling);
-    ui.render(Boolean(state.interaction.operation));
+    element<'button'>('stop').disabled = state.status === 'cancelling';
+    ui.render(state.status === 'loading' || model.sending());
     renderPermission();
     if (focus) {
       editor.focus();
@@ -164,14 +165,14 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     }
   }
   async function send() {
-    if (control.get().interaction.operation || model.draft().awaitingAcceptance) return;
+    if (runs.get().status === 'loading' || model.draft().awaitingAcceptance) return;
     if (!model.draft().text.trim() && !model.draft().attachments.length) return;
     if (ui.submitCommand()) return;
     if (ctx.bail('composer/before-send')) return;
     try {
       await model.send();
     } catch (error) {
-      control.report(error instanceof Error ? error : new Error(String(error)));
+      browser.report(error instanceof Error ? error : new Error(String(error)));
     }
   }
   required(element('draftMode').querySelector('button')).onclick = model.cancelEdit;
@@ -199,12 +200,13 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
   prompt.addEventListener('draft-change', () => model.setText(editor.value, editor.start, editor.end), {
     signal,
   });
-  element('stop').onclick = () => void control.cancel().catch(control.report);
+  element('stop').onclick = () => void runs.cancel().catch(browser.report);
   model.subscribe((focus) => {
     render(focus);
     ui.refresh(true);
   }, signal);
-  control.subscribe(['session', 'run', 'interaction', 'mode'], () => render(), signal);
+  runs.subscribe(['run', 'status'], () => render(), signal);
+  browser.onConversationChange(renderPermission, signal);
   ctx.miniSelection.addEventListener('focus-composer', () => editor.focus(), { signal });
   render();
   return composer;

@@ -1,5 +1,3 @@
-import type { Approval } from '../shared/request.ts';
-
 export class ApprovalDenied extends Error {}
 
 export interface ApprovalPrompt {
@@ -18,19 +16,5 @@ export interface ApprovalRequests {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessApprovalRequests: ApprovalRequests;
-  }
-}
-
-export interface ApprovalPort {
-  readonly events: EventTarget;
-  has(id: string): boolean;
-  list(): Approval[];
-  decide(id: string, allowed: boolean): void;
-  approveSession(id: string): void;
-}
-
-declare module 'mini-harness/cordis' {
-  interface Context {
-    harnessApprovals: ApprovalPort;
   }
 }

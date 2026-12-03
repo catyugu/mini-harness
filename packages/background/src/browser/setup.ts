@@ -57,7 +57,7 @@ function reconcile(parent: HTMLElement, children: HTMLElement[]) {
 }
 
 function setup(ctx: Context) {
-  const control = ctx.miniConversation;
+  const browser = ctx.harnessBrowser;
   const signal = ctx.fiber.signal;
   const events = new EventTarget();
   const container = fromMarkup(`<div class="background-tasks" hidden>
@@ -128,7 +128,7 @@ function setup(ctx: Context) {
       const action = button('Copy', 'quiet');
       action.setAttribute('aria-label', title);
       action.title = title;
-      action.onclick = () => void navigator.clipboard.writeText(text()).catch(control.report);
+      action.onclick = () => void navigator.clipboard.writeText(text()).catch(browser.report);
       return action;
     };
     command.append(copy(() => commandText, 'Copy input'));
@@ -233,7 +233,7 @@ function setup(ctx: Context) {
       try {
         await browserRequest(ctx, path(active) + '/' + encodeURIComponent(task.id), { method: 'DELETE' });
       } catch (error) {
-        control.report(error instanceof Error ? error : new Error(String(error)));
+        browser.report(error instanceof Error ? error : new Error(String(error)));
       } finally {
         cancel.disabled = current.cancellationRequested || !live(current);
       }
@@ -316,7 +316,7 @@ function setup(ctx: Context) {
   };
 
   async function refresh() {
-    const id = control.get().session?.id;
+    const id = browser.session()?.id;
     const request = ++revision;
     if (id !== active) {
       if (open()) panel.hidePopover();
@@ -351,13 +351,9 @@ function setup(ctx: Context) {
       },
     }),
   );
-  control.subscribe(
-    ['session'],
-    () => {
-      if (control.get().session?.id !== active) void refresh();
-    },
-    signal,
-  );
+  browser.onConversationChange(() => {
+    if (browser.session()?.id !== active) void refresh();
+  }, signal);
   ctx.miniMessages.subscribeToTools(() => {
     closeOutput();
     render();
@@ -423,6 +419,6 @@ function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['miniConversation', 'miniSlots', 'miniProjections', 'miniMessages'],
+  inject: ['harnessBrowser', 'miniSlots', 'miniProjections', 'miniMessages'],
   apply: setup,
 };

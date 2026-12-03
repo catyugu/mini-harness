@@ -4,7 +4,7 @@ import { fromMarkup } from '@mini-harness/ui-primitives/primitives';
 import { createThinkingPicker } from './thinking-picker.ts';
 
 export function mountModelControls(ctx: Context, signal: AbortSignal) {
-  const { miniComposer: model, miniConversation: control } = ctx;
+  const { miniComposer: model, miniRunProjection: runs, harnessBrowser: browser } = ctx;
   const root = fromMarkup(`<div class="model-controls ui-row">
             <button id="thinkingLevel" class="ui-button ui-fixed model-select" data-variant="quiet" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="thinkingResults" hidden>Default</button>
             <div id="thinkingPicker" class="ui-popover model-picker thinking-picker" popover="auto"><div id="thinkingResults" role="listbox" aria-label="Thinking levels"></div></div>
@@ -20,12 +20,12 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
   });
   signal.addEventListener('abort', removeCommand, { once: true });
   const running = () => {
-    const state = control.get().run?.state;
+    const state = runs.get().run?.state;
     return state === 'queued' || state === 'running' || state === 'waiting';
   };
   const removeValidation = ctx.on('composer/before-send', () => {
     if (!running() && !modelPicker.selected()) {
-      control.report(new Error('Choose a configured model before sending.'));
+      browser.report(new Error('Choose a configured model before sending.'));
       modelPicker.open();
       return true;
     }
@@ -36,16 +36,15 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
     previousThinking: ThinkingLevel | null | undefined;
   function render() {
     const current = model.draft(),
-      state = control.get();
-    const sending = running() || state.interaction.operation === 'submit';
+      { history } = runs.get();
+    const sending = running() || model.sending();
     const catalog = ctx.miniModels.get();
-    const choice = current.model ?? (sending ? state.session?.model : undefined) ?? catalog.recent;
-    const same =
-      choice && choice.provider === state.session?.model?.provider && choice.id === state.session.model.id;
+    const choice = current.model ?? (sending ? history?.model : undefined) ?? catalog.recent;
+    const same = choice && choice.provider === history?.model?.provider && choice.id === history.model.id;
     const thinking =
       current.thinkingLevel === undefined
         ? same
-          ? state.session?.thinkingLevel
+          ? history?.thinkingLevel
           : undefined
         : current.thinkingLevel;
     if (
@@ -66,7 +65,7 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
     }
   }
   model.subscribe(render, signal);
-  control.subscribe(['session', 'run', 'interaction'], render, signal);
+  runs.subscribe(['history', 'run'], render, signal);
   ctx.miniModels.subscribe(render, signal);
   render();
   return root;

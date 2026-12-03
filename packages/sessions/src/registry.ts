@@ -42,6 +42,7 @@ export class SessionRegistry implements SessionStore {
   private readonly deleting = new Set<string>();
   private readonly deletions = new Set<Promise<string[]>>();
   private readonly participants = new Set<Participant>();
+  private readonly userWaits = new Map<string, Set<() => void>>();
   private readonly logs = new Map<string, SessionLog>();
   private readonly runtimeScopes: Map<string, ScopeKey>;
   private readonly indexes = new Map<string, { projection: LogIndex; record: SessionRecord }>();
@@ -143,6 +144,34 @@ export class SessionRegistry implements SessionStore {
     return record;
   }
 
+  waitingForUser(id: string) {
+    return this.userWaits.has(id);
+  }
+
+  waitForUser(id: string, signal: AbortSignal) {
+    signal.throwIfAborted();
+    this.assertAvailable(id);
+    const waits = this.userWaits.get(id) ?? new Set<() => void>();
+    const first = waits.size === 0;
+    const release = () => {
+      if (!waits.delete(release)) return;
+      signal.removeEventListener('abort', release);
+      if (!waits.size && this.userWaits.delete(id)) this.notify(id);
+    };
+    waits.add(release);
+    this.userWaits.set(id, waits);
+    signal.addEventListener('abort', release, { once: true });
+    if (first) this.notify(id);
+    return release;
+  }
+
+  private clearUserWaits(id: string) {
+    const waits = this.userWaits.get(id);
+    if (!waits) return;
+    this.userWaits.delete(id);
+    for (const release of waits) release();
+  }
+
   beforeDelete(handler: Participant) {
     this.participants.add(handler);
     return () => {
@@ -159,6 +188,7 @@ export class SessionRegistry implements SessionStore {
   dispose() {
     this.bindWorkspaces();
     this.closing = true;
+    for (const id of this.userWaits.keys()) this.clearUserWaits(id);
     for (const log of this.logs.values()) log.close();
     this.logs.clear();
   }
@@ -213,7 +243,9 @@ export class SessionRegistry implements SessionStore {
   }
 
   setPermission(id: string, permission: ConversationPermission) {
-    return this.replace(this.assertAvailable(id), { permission });
+    const record = this.replace(this.assertAvailable(id), { permission });
+    this.events.dispatchEvent(new CustomEvent('permission', { detail: record }));
+    return record;
   }
 
   rename(id: string, title: string, source: SessionRecord['titleSource'] = 'manual') {
@@ -614,6 +646,7 @@ export class SessionRegistry implements SessionStore {
       });
       await this.recoverDeletion();
       for (const { id, key } of locations) {
+        this.clearUserWaits(id);
         this.events.dispatchEvent(new CustomEvent('membership', { detail: id }));
         this.notify(id, true);
         this.observe?.({ type: 'session-deleted', sessionId: id }, key);

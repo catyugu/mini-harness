@@ -1,5 +1,5 @@
 import type { MessageMode } from '@mini-harness/sessions/queue';
-import type { ConversationView } from '../../shared/api.ts';
+import type { QueueEntry } from '@mini-harness/sessions/queue';
 import { notificationLabel } from './notification.ts';
 
 export const modeLabel: Record<MessageMode, string> = {
@@ -10,7 +10,7 @@ export const modeLabel: Record<MessageMode, string> = {
 
 export function renderQueue(
   panel: HTMLElement,
-  queue: readonly ConversationView['queue'][number][] = [],
+  queue: readonly QueueEntry[] = [],
   cancel: (id?: string) => void | Promise<void>,
 ) {
   panel.replaceChildren();

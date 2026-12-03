@@ -5,7 +5,7 @@ import { defaultMessageMode, messageModes } from '@mini-harness/sessions/queue';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { setup } from '../server/setup.ts';
 
-const schema = defineConfig(
+export const composerConfig = defineConfig(
   Type.Object(
     {
       messageMode: Type.Union(
@@ -17,22 +17,6 @@ const schema = defineConfig(
   ),
 );
 
-const Config: typeof schema = {
-  ...schema,
-  '~standard': {
-    ...schema['~standard'],
-    validate(value) {
-      if (value && typeof value === 'object' && Object.hasOwn(value, 'queueMode')) {
-        const { queueMode, ...current } = value as Record<string, unknown>;
-        const previous = queueMode === 'followUp' ? 'queue' : queueMode === 'steer' ? 'steer' : undefined;
-        if (previous && current.messageMode === undefined) current.messageMode = previous;
-        return schema['~standard'].validate(current);
-      }
-      return schema['~standard'].validate(value);
-    },
-  },
-};
-
 export const metadata: PluginInfo = {
   title: 'Conversation',
   description: 'Conversation interface',
@@ -42,15 +26,7 @@ export const metadata: PluginInfo = {
 };
 
 const plugin: Plugin.Object = {
-  Config,
-  inject: [
-    'harnessChanges',
-    'harnessSessions',
-    'harnessRuns',
-    'harnessWorkspaces',
-    'harnessRoutes',
-    'harnessApprovals',
-  ],
+  inject: ['harnessChanges', 'harnessSessions', 'harnessRuns', 'harnessRoutes'],
   apply: setup,
 };
 

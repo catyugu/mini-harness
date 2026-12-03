@@ -22,7 +22,7 @@ test('enabled Shell runs consecutive commands without approval and respects read
   await request('/sessions/' + session.id + '/runs', 'POST', { message: 'Run twice' });
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   assert.deepEqual((await request('/approvals')).body, []);
-  const history = (await request('/sessions/' + session.id)).body.timeline;
+  const history = (await request('/sessions/' + session.id + '/history')).body.timeline;
   const results = history.filter((message: { role: string }) => message.role === 'toolResult');
   assert.equal(results.length, 2);
   assert.ok(
@@ -140,12 +140,12 @@ test('foreground Shell streams live output and commits one final result', async 
       () => runs.activity(id).tools,
       (tools) => tools.some((tool) => tool.streams?.stdout?.includes('live-shell-output')),
     );
-    const active = (await request('/sessions/' + id)).body;
+    const active = (await request('/sessions/' + id + '/history')).body;
     assert.match(active.tools[0].streams.stdout, /live-shell-output/);
     assert.ok(events.some((event) => event.type === 'tool-output' && event.channel === 'stdout'));
     release();
     assert.equal(await work, 'Done');
-    const completed = (await request('/sessions/' + id)).body;
+    const completed = (await request('/sessions/' + id + '/history')).body;
     assert.deepEqual(completed.tools, []);
     const results = completed.timeline.filter((entry: { role?: string }) => entry.role === 'toolResult');
     assert.equal(results.length, 1);

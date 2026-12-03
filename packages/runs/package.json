@@ -6,7 +6,8 @@
   "exports": {
     "./api": "./src/api.ts",
     "./stream": "./src/shared/stream.ts",
-    "./run-state": "./src/shared/run-state.ts"
+    "./run-state": "./src/shared/run-state.ts",
+    "./browser/client": "./src/browser/client.ts"
   },
   "miniHarness": {
     "api": [
@@ -28,6 +29,7 @@
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*",
-    "@mini-harness/transport": "workspace:*"
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*"
   }
 }

@@ -384,7 +384,9 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
       assert.notEqual(damaged.at(-1), 10);
     }
     if (fault === 'sync') assert.equal(damaged.at(-1), 10);
-    const details = await (await fetch(base + '/api/sessions/' + session.id, { headers })).json();
+    const details = await (
+      await fetch(base + '/api/sessions/' + session.id + '/history', { headers })
+    ).json();
     const status = await (await fetch(base + '/api/status', { headers })).json();
     assert.equal(details.run, undefined);
     assert.match(details.logError, /Injected/);

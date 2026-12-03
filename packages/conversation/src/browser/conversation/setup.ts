@@ -1,10 +1,5 @@
-import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { Context } from 'mini-harness/cordis';
-import { messageModes, type MessageMode } from '@mini-harness/sessions/queue';
-import { modeLabel } from './queue-view.ts';
 import { createConversationController } from './controller.ts';
-import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
-import { mountApprovals } from './approval-panel.ts';
 import { mountConversationLayout } from './view.ts';
 
 const setup = (ctx: Context) => {
@@ -16,38 +11,10 @@ const setup = (ctx: Context) => {
     miniLayout: layout,
     miniPages: pages,
   } = ctx;
-  ctx.effect(() =>
-    ctx.miniSettingsRegistry.register(
-      browserPluginId(ctx),
-      {
-        id: 'message-mode',
-        sectionId: 'general',
-        render({ bind }) {
-          const content = fromMarkup(
-            '<div><label class="ui-field ui-field-wide"><span><strong>Default sending mode</strong><small>Default handling of new messages while the agent is running.</small></span></label></div>',
-          );
-          const control = document.createElement('select');
-          control.setAttribute('aria-label', 'Default sending mode');
-          for (const mode of messageModes) control.add(new Option(modeLabel[mode], mode));
-          required(content.querySelector('label')).append(control);
-          content.append(
-            bind<MessageMode>(control, 'messageMode', {
-              read: (value) => {
-                control.value = value;
-              },
-              write: () => control.value as MessageMode,
-            }),
-          );
-          return content;
-        },
-      },
-      browserPluginSettings(ctx),
-    ),
-  );
-  const conversation = createConversationController(ctx);
+  const { controller: conversation, projection, feedback, report } = createConversationController(ctx);
   ctx.provide('miniConversation', conversation);
-  mountConversationLayout(ctx);
-  mountApprovals(ctx);
+  ctx.provide('miniRunProjection', projection);
+  mountConversationLayout(ctx, projection, feedback);
   function clearDraft() {
     conversation.clear();
     layout.closeDrawer();
@@ -92,7 +59,8 @@ const setup = (ctx: Context) => {
   state.addEventListener(
     'error',
     (event: Event) => {
-      if (event instanceof CustomEvent && event.detail instanceof Error) conversation.report(event.detail);
+      if (event instanceof CustomEvent && (typeof event.detail === 'string' || event.detail instanceof Error))
+        report(event.detail);
     },
     { signal },
   );
@@ -104,7 +72,6 @@ const setup = (ctx: Context) => {
 export default {
   inject: [
     'miniSelection',
-    'miniApprovals',
     'harnessBrowser',
     'miniSessions',
     'miniWorkspaces',
@@ -113,8 +80,7 @@ export default {
     'miniHeader',
     'miniProjections',
     'miniSlots',
-    'miniSettingsRegistry',
   ],
-  provide: ['miniConversation'],
+  provide: ['miniConversation', 'miniRunProjection'],
   apply: setup,
 };

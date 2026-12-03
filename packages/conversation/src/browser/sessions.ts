@@ -1,4 +1,5 @@
-import type { Conversation, SessionSearchResult } from '../shared/api.ts';
+import type { SessionSearchResult } from '@mini-harness/sessions/identity';
+import type { SessionSummary } from '../shared/api.ts';
 import { sessionHierarchy } from './navigation-tree.ts';
 import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
 
@@ -9,7 +10,7 @@ function highlight(node: HTMLElement, text: string, start: number, end: number) 
 }
 
 export function sessionTree(
-  sessions: Conversation[],
+  sessions: SessionSummary[],
   options: {
     active?: string;
     expanded: Set<string>;
@@ -21,8 +22,8 @@ export function sessionTree(
     render(): void;
     selectionChanged(): void;
     activate(id: string): void;
-    rename(item: Conversation): void;
-    remove(item: Conversation): void;
+    rename(item: SessionSummary): void;
+    remove(item: SessionSummary): void;
   },
 ) {
   const { active, expanded, selection, selecting, query } = options;
@@ -94,13 +95,13 @@ export function sessionTree(
         }
         row.append(actions);
       }
-      const status = item.waitingApproval ? 'approval' : item.run?.state;
-      if (status === 'approval' || status === 'running' || status === 'queued') {
+      const status = item.waitingForUser ? 'waiting' : item.run?.state;
+      if (status && (item.waitingForUser || status === 'running' || status === 'queued')) {
         const marker = document.createElement('span');
         marker.className = 'run-state';
         marker.dataset.state = status;
-        marker.textContent = item.waitingApproval ? 'Approval' : status;
-        marker.title = item.waitingApproval ? 'Waiting for approval' : (item.run?.error ?? status);
+        marker.textContent = item.waitingForUser ? 'Waiting' : status;
+        marker.title = item.waitingForUser ? 'Waiting for user' : (item.run?.error ?? status);
         row.append(marker);
       }
       entry.append(row);

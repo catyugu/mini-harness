@@ -17,10 +17,18 @@ test('search, rename, switch conversations and enter bulk selection', async ({ p
   const nameBeforeHover = await list.boundingBox();
   await page.locator('.session-row').hover();
   expect(await list.boundingBox()).toEqual(nameBeforeHover);
+  const peer = await page.context().newPage();
+  await peer.goto(host.url + '/#token=' + host.token);
+  await expect(peer.locator('.message.assistant')).toHaveText('Mock response');
+  await peer.getByRole('button', { name: 'Permissions: Standard' }).click();
+  await peer.getByRole('option', { name: /Read-only/ }).click();
+  await expect(page.getByRole('button', { name: 'Permissions: Read-only' })).toBeVisible();
   await page.getByRole('button', { name: 'Rename Find the violet-sparrow detail' }).click();
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Renamed chat');
   await page.getByRole('button', { name: 'Rename', exact: true }).click();
   await expect(list).toHaveText('Renamed chat');
+  await expect(peer.locator('.session-name')).toHaveText('Renamed chat');
+  await peer.close();
   await page.getByRole('button', { name: 'New conversation', exact: true }).click();
   await prompt.fill('Another conversation');
   await send.click();
