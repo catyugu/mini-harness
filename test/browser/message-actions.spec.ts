@@ -189,20 +189,44 @@ test('image validation keeps the draft available for an image-capable model', as
       writeJson(file, config);
     },
   });
+  let releaseHistory = () => {};
+  const historyHeld = new Promise<void>((release) => {
+    releaseHistory = release;
+  });
+  await page.route(
+    '**/api/sessions/*/history',
+    async (route) => {
+      await historyHeld;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await page.goto(host.url + '/#token=' + host.token);
   await page
     .locator('#composer input[type=file]')
     .setInputFiles(resolve('packages/ui-runtime/src/assets/icon-192.png'));
   const attachment = page.getByRole('button', { name: 'Remove icon-192.png' });
   await expect(attachment).toBeVisible();
-  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Read the picture');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'does not support image input' })).toBeVisible();
+  const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  const error = page.getByRole('status').filter({ hasText: 'does not support image input' });
+  await prompt.fill('Read the picture');
+  try {
+    await send.click();
+    await expect(page.getByText('Loading conversation…')).toBeVisible();
+    await expect(error).toBeVisible();
+  } finally {
+    releaseHistory();
+  }
+  await expect(send).toBeEnabled();
+  await expect(error).toBeVisible();
+  await expect(prompt).toHaveText('Read the picture');
   await expect(page.locator('.run-termination')).toHaveCount(0);
   await expect(attachment).toBeVisible();
   expect(mock.requests).toHaveLength(0);
   await chooseModel(page, 'vision-model');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(error).toBeHidden();
+  await send.click();
   await expect(page.locator('.message.assistant')).toHaveText('Mock response');
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
   await expect(
@@ -212,4 +236,51 @@ test('image validation keeps the draft available for an image-capable model', as
   await page.reload();
   await expect(page.locator('.message.assistant')).toHaveText('Mock response');
   await expect(page.locator('.run-termination')).toHaveCount(0);
+});
+
+test('a send rejected after navigation reports the error on its originating draft', async ({
+  page,
+  launch,
+}) => {
+  const { host } = await launch();
+  await page.goto(host.url + '/#token=' + host.token);
+  const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  await prompt.fill('Original conversation');
+  await send.click();
+  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+
+  let rejectSend = () => {};
+  const held = new Promise<void>((release) => {
+    rejectSend = release;
+  });
+  await page.route(
+    '**/api/sessions/*/runs',
+    async (route) => {
+      await held;
+      await route.fulfill({ status: 400, json: { error: 'Submission rejected' } });
+    },
+    { times: 1 },
+  );
+
+  const request = page.waitForRequest('**/api/sessions/*/runs');
+  const rejected = page.waitForResponse(
+    (response) => response.url().endsWith('/runs') && response.status() === 400,
+  );
+  await prompt.fill('Keep the failed submission');
+  try {
+    await send.click();
+    await request;
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await prompt.fill('Independent draft');
+  } finally {
+    rejectSend();
+  }
+  await rejected;
+  const error = page.getByRole('status').filter({ hasText: 'Submission rejected' });
+  await expect(prompt).toHaveText('Independent draft');
+  await expect(error).toBeHidden();
+  await page.getByRole('button', { name: 'Original conversation', exact: true }).click();
+  await expect(prompt).toHaveText('Keep the failed submission');
+  await expect(error).toBeVisible();
 });

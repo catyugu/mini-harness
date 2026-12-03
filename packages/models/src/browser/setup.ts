@@ -7,7 +7,7 @@ import type { ModelSummary } from '../shared/catalog.ts';
 import type { ProviderInfo, ProtocolInfo } from '../shared/pi-provider.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { createModelPicker } from './model-picker.ts';
-import { mountModelControls } from './composer.ts';
+import { modelRequired, mountModelControls } from './composer.ts';
 
 const setup = async (ctx: Context) => {
   const { miniSettings: settings } = ctx;
@@ -27,7 +27,19 @@ const setup = async (ctx: Context) => {
     subscribe: state.subscribe,
     createPicker: (onSelect, signal, options) => createModelPicker(state, onSelect, signal, options),
   });
-  ctx.inject(['miniComposer', 'miniRunProjection', 'harnessBrowser', 'miniSlots'], (composer) => {
+  ctx.inject(['miniComposer', 'miniRunProjection', 'miniSlots'], (composer) => {
+    composer.on('composer/before-send', ({ model }) => {
+      const state = composer.miniRunProjection.get().run?.state;
+      if (state === 'queued' || state === 'running' || state === 'waiting') return;
+      const { models, recent } = composer.miniModels.get();
+      const choice = model ?? recent;
+      if (
+        !models.some(
+          ({ configured, provider, id }) => configured && choice?.provider === provider && choice.id === id,
+        )
+      )
+        return modelRequired;
+    });
     composer.effect(() =>
       composer.miniSlots.register(
         'conversation.composer-primary',

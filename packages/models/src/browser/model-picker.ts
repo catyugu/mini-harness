@@ -213,7 +213,6 @@ export function createModelPicker(
   return {
     node,
     open,
-    selected: () => selected,
     update(next) {
       if (next?.provider !== current?.provider || next?.id !== current?.id) {
         current = next;

@@ -13,9 +13,9 @@ export function createComposer(
   root: HTMLElement,
   editor: PromptEditor,
   model: ComposerModel,
-  report: (error: Error) => void,
   signal: AbortSignal,
 ) {
+  const { report } = ctx.harnessBrowser;
   const { element } = scopedElements(root);
   const prompt = editor.element,
     form = element<'form'>('composer');
@@ -88,10 +88,6 @@ export function createComposer(
     );
     attachmentList.hidden = !files.length;
   };
-  const addFiles = (files: File[]) =>
-    model.addFiles(files).catch((error) => {
-      if (!signal.aborted) report(error instanceof Error ? error : new Error(String(error)));
-    });
   form.addEventListener('dragover', (event) => {
     event.preventDefault();
     form.classList.add('dragging');
@@ -100,7 +96,7 @@ export function createComposer(
   form.addEventListener('drop', (event) => {
     event.preventDefault();
     form.classList.remove('dragging');
-    void addFiles([...(event.dataTransfer?.files ?? [])]);
+    void model.addFiles([...(event.dataTransfer?.files ?? [])]);
   });
   prompt.addEventListener(
     'paste',
@@ -109,7 +105,7 @@ export function createComposer(
       if (images.length) {
         event.preventDefault();
         event.stopPropagation();
-        void addFiles(images);
+        void model.addFiles(images);
       }
     },
     { capture: true, signal },

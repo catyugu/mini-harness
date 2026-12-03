@@ -13,9 +13,9 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 | `core:navigation`           | Conversation tree, search, rename, bulk selection, export and deletion controls.                                                                     |
 | `core:workspace-navigation` | Workspace picker and synchronization with workspace panels.                                                                                          |
 
-[Sessions](../sessions/README.md) provides the Session operations. [Runs](../runs/README.md) provides execution commands and replay. List summaries hint when a new Run needs to be observed. The current Run projection reads a history snapshot, follows its ordered replay, and reconciles history at settlement. Selection changes abort the browser's obsolete requests and observation. Active server Runs continue independently. The composer status and navigation markers derive user waits from the current Session metadata.
+[Sessions](../sessions/README.md) provides the Session operations. [Runs](../runs/README.md) provides execution commands and replay. List summaries hint when a new Run needs to be observed. The current Run projection reads a history snapshot, follows its ordered replay, and reconciles history at settlement. Selection changes abort the browser's obsolete requests and observation. Active server Runs continue independently. Run Projection owns history request and stream connection failures. It clears each on recovery or selection reset and exposes the Session Log diagnostic separately. Run status and navigation markers derive user waits from the current Session metadata.
 
-**Default sending mode** edits `core:composer.config.messageMode` in the [web Profile](../../profiles/web.yml). A conversation can override the default while a Run is active. The browser `conversation/initialize` event lets plugins copy workspace draft settings to a newly created Session. Composer awaits those listeners before sending the first input.
+**Default sending mode** edits `core:composer.config.messageMode` in the [web Profile](../../profiles/web.yml). A conversation can override the default while a Run is active. The browser `conversation/initialize` event lets plugins copy workspace draft settings to a newly created Session. Composer awaits those listeners before sending the first input. The `composer/before-send` hook receives the proposed input and can return a rejection reason. Composer publishes attachment and submission failures on the originating draft through its existing subscription.
 
 ## Public browser contracts
 
@@ -24,7 +24,7 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 | [`mini-harness/conversation/run-projection`](src/browser/run-projection-api.ts) | `miniRunProjection` provides the current Run, history, streamed text and records, active tools and queue. Subscribe to the fields a renderer uses. |
 | [`mini-harness/conversation/composer`](src/browser/composer-api.ts)             | `miniComposer` edits drafts, prepares attachments, submits input and registers commands, completions and revision modes.                           |
 | [`mini-harness/conversation/history`](src/browser/history-api.ts)               | `miniMessages` registers message actions, tool views and plugin-record renderers.                                                                  |
-| [`mini-harness/conversation/navigation`](src/browser/navigation-api.ts)         | `harnessBrowser` reads current Session and workspace metadata, requests navigation, observes changes and reports interaction feedback.             |
+| [`mini-harness/conversation/navigation`](src/browser/navigation-api.ts)         | `harnessBrowser` reads current Session and workspace metadata, requests navigation, observes changes and reports one-time operation feedback.      |
 
 ## Renderer replacement
 

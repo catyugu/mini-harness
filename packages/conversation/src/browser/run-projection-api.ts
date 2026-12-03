@@ -10,6 +10,9 @@ export interface RunProjectionState {
   records: readonly LiveRecord[];
   queue: readonly QueueEntry[];
   status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
+  loadError?: string;
+  connectionError?: string;
+  logError?: string;
 }
 
 export interface RunProjection {

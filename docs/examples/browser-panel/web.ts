@@ -16,7 +16,6 @@ export const inject = [
   'miniMessages',
   'miniComposer',
   'miniSlots',
-  'harnessBrowser',
   'miniRunProjection',
 ];
 

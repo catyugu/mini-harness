@@ -264,10 +264,13 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
       writeFileSync(
         join(folder, 'web.js'),
         `
-  export const inject = ["miniPrimitives","miniRunProjection","miniSlots"];
+  export const inject = ["miniComposer","miniPrimitives","miniRunProjection","miniSlots"];
 
   export const apply = (ctx) => {
       const { miniPrimitives, miniRunProjection } = ctx;
+      ctx.on('composer/before-send', ({ message }) => {
+        if (message === 'Reject this draft') return 'The plugin rejected the draft';
+      });
         ctx.effect(() => ctx.miniSlots.register('conversation.history', signal => {
           const node = miniPrimitives.status('Replacement history');
           const render = () => { node.textContent = 'Replacement history: ' + (miniRunProjection.get().run?.state ?? 'idle'); };
@@ -303,7 +306,15 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
   await page.goto(host.url + '/#token=' + host.token);
   await expect(page.getByRole('button', { name: 'Replacement conversation' })).toBeVisible();
   const replacement = page.getByRole('textbox', { name: 'Replacement message' });
+  const send = page.getByRole('button', { name: 'Send replacement message' });
+  await replacement.fill('Reject this draft');
+  await send.click();
+  const error = page.getByRole('status').filter({ hasText: 'The plugin rejected the draft' });
+  await expect(error).toBeVisible();
+  await expect(replacement).toHaveValue('Reject this draft');
+  expect(mock.requests).toHaveLength(0);
   await replacement.fill('Hello from replacement');
+  await expect(error).toBeHidden();
   const attachments = page.getByLabel('Replacement attachments');
   await attachments.setInputFiles([
     { name: 'keep.txt', mimeType: 'text/plain', buffer: Buffer.from('kept attachment') },
@@ -331,7 +342,7 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
     { times: 1 },
   );
   try {
-    await page.getByRole('button', { name: 'Send replacement message' }).click();
+    await send.click();
     await accepted;
     await replacement.fill('New draft after submission');
   } finally {

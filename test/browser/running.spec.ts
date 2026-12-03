@@ -44,17 +44,24 @@ test('refresh and navigation preserve a run while another conversation completes
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.locator('.message.assistant')).toHaveText('Independent reply');
     const first = page.getByRole('button', { name: 'Keep working', exact: true });
-    let disconnected = false;
     await page.route(
-      /\/events\?run=/,
-      (route) => {
-        disconnected = true;
-        return route.abort();
-      },
+      '**/api/sessions/*/history',
+      (route) => route.fulfill({ status: 503, json: { error: 'History is unavailable' } }),
       { times: 1 },
     );
     await first.click();
-    await expect.poll(() => disconnected).toBe(true);
+    const loadError = page.getByRole('status').filter({ hasText: 'History is unavailable' });
+    await expect(loadError).toBeVisible();
+    await page.route(
+      /\/events\?run=/,
+      (route) => route.fulfill({ status: 503, json: { error: 'Run stream is unavailable' } }),
+      { times: 1 },
+    );
+    await first.click();
+    await expect(loadError).toBeHidden();
+    const streamError = page.getByRole('status').filter({ hasText: 'Run stream is unavailable' });
+    await expect(streamError).toBeVisible();
+    await expect(streamError).toBeHidden();
     await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
     release();
     await expect(page.locator('.message.assistant')).toHaveText('Continued after refresh');

@@ -26,7 +26,7 @@ export function mountHistory(ctx: Context, extensions: MessageExtensions, signal
         leafId: history?.leafId,
       };
     },
-    () => void composer.retry().catch(browser.report),
+    () => void composer.retry(),
   );
 
   function render() {

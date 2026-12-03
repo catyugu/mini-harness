@@ -9,7 +9,6 @@ import { isRunning } from '@mini-harness/runs/run-state';
 export function mountConversationLayout(
   ctx: Context,
   runs: ReturnType<typeof import('./run-projection.ts').createRunProjection>,
-  feedback: { get(): string | Error; subscribe(listener: () => void, signal: AbortSignal): void },
 ) {
   const signal = ctx.fiber.signal;
   const browser = ctx.harnessBrowser;
@@ -26,6 +25,10 @@ export function mountConversationLayout(
         <div id="composerHeader"></div>
         <div id="queuedMessages" class="queued-messages" hidden></div>
         <div id="status" class="status" role="status"></div>
+        <div id="runError" class="status error" role="status"></div>
+        <div id="logError" class="status error" role="status"></div>
+        <div id="operationFeedback" class="status" role="status"></div>
+        <div id="draftError" class="status error" role="status"></div>
         <div id="composerOutlet"></div>
         <div id="composerFooter"></div>
       </div>
@@ -41,15 +44,27 @@ export function mountConversationLayout(
   let previous: ReturnType<typeof runs.get> | undefined;
   const welcome = element('welcome');
   const history = element('conversationHistory');
-  const status = element('status');
+  const feedback = element('operationFeedback');
+  let dismiss: ReturnType<typeof setTimeout>;
+  ctx.miniSelection.addEventListener(
+    'feedback',
+    (event) => {
+      const message = (event as CustomEvent<string | Error>).detail;
+      feedback.classList.toggle('error', message instanceof Error);
+      feedback.textContent = message instanceof Error ? message.message : message;
+      clearTimeout(dismiss);
+      dismiss = setTimeout(() => {
+        feedback.textContent = '';
+      }, 5000);
+    },
+    { signal },
+  );
+  signal.addEventListener('abort', () => clearTimeout(dismiss), { once: true });
 
-  function statusText(state: RunProjectionState, busy: boolean, message: string | Error) {
-    if (message instanceof Error) return message.message;
+  function runStatus(state: RunProjectionState) {
     if (state.status === 'loading') return 'Loading conversation…';
     if (state.status === 'cancelling') return 'Cancelling…';
-    if (busy) return message;
     if (browser.session()?.waitingForUser) return 'Waiting for user…';
-    if (message) return message;
     if (state.status === 'reconnecting') return 'Reconnecting…';
     if (state.run?.state === 'queued') return 'Queued…';
     const tool = state.tools.at(-1);
@@ -66,14 +81,21 @@ export function mountConversationLayout(
         state.queue,
         (id) => void runs.cancelQueue(id)?.catch(browser.report),
       );
-    const busy = state.status === 'loading' || Boolean(ctx.get('miniComposer')?.sending());
+    const composer = ctx.get('miniComposer');
+    const draft = composer?.draft();
+    const busy = state.status === 'loading' || composer?.sending();
     const showWelcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
     welcome.hidden = !showWelcome;
     history.hidden = showWelcome;
-    const message = feedback.get();
-    const text = statusText(state, busy, message);
-    if (status.textContent !== text) status.textContent = text;
-    status.classList.toggle('error', message instanceof Error);
+    for (const [id, text] of [
+      ['status', runStatus(state)],
+      ['runError', state.loadError ?? state.connectionError ?? ''],
+      ['logError', state.logError ?? ''],
+      ['draftError', draft?.submissionError ?? draft?.attachmentError ?? ''],
+    ]) {
+      const status = element(id);
+      if (status.textContent !== text) status.textContent = text;
+    }
     previous = state;
   }
   function renderTitle() {
@@ -83,8 +105,11 @@ export function mountConversationLayout(
     renderTitle();
     render();
   }, signal);
-  runs.subscribe(['history', 'run', 'queue', 'status', 'tools'], render, signal);
-  feedback.subscribe(render, signal);
+  runs.subscribe(
+    ['history', 'run', 'queue', 'status', 'tools', 'loadError', 'connectionError', 'logError'],
+    render,
+    signal,
+  );
   ctx.inject(['miniComposer'], (composer) => {
     composer.miniComposer.subscribe(render, composer.fiber.signal);
     composer.effect(() => render);

@@ -3,8 +3,10 @@ import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { fromMarkup } from '@mini-harness/ui-primitives/primitives';
 import { createThinkingPicker } from './thinking-picker.ts';
 
+export const modelRequired = 'Choose a configured model before sending.';
+
 export function mountModelControls(ctx: Context, signal: AbortSignal) {
-  const { miniComposer: model, miniRunProjection: runs, harnessBrowser: browser } = ctx;
+  const { miniComposer: model, miniRunProjection: runs } = ctx;
   const root = fromMarkup(`<div class="model-controls ui-row">
             <button id="thinkingLevel" class="ui-button ui-fixed model-select" data-variant="quiet" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="thinkingResults" hidden>Default</button>
             <div id="thinkingPicker" class="ui-popover model-picker thinking-picker" popover="auto"><div id="thinkingResults" role="listbox" aria-label="Thinking levels"></div></div>
@@ -23,14 +25,7 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
     const state = runs.get().run?.state;
     return state === 'queued' || state === 'running' || state === 'waiting';
   };
-  const removeValidation = ctx.on('composer/before-send', () => {
-    if (!running() && !modelPicker.selected()) {
-      browser.report(new Error('Choose a configured model before sending.'));
-      modelPicker.open();
-      return true;
-    }
-  });
-  signal.addEventListener('abort', removeValidation, { once: true });
+  let previousError: string | undefined;
   let previousCatalog: ReturnType<typeof ctx.miniModels.get> | undefined;
   let previousModel: ReturnType<typeof ctx.miniModels.get>['recent'] | undefined,
     previousThinking: ThinkingLevel | null | undefined;
@@ -63,6 +58,8 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
         : [];
       thinkingPicker.update(levels, thinking);
     }
+    if (current.submissionError === modelRequired && previousError !== modelRequired) modelPicker.open();
+    previousError = current.submissionError;
   }
   model.subscribe(render, signal);
   runs.subscribe(['history', 'run'], render, signal);

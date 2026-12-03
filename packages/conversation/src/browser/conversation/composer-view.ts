@@ -46,7 +46,7 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     signal,
   );
   const prompt = editor.element;
-  const ui = createComposer(ctx, composer, editor, model, browser.report, signal);
+  const ui = createComposer(ctx, composer, editor, model, signal);
   const tools = ctx.miniPrimitives.overflowActions(
     element('composerTools'),
     'More composer controls',
@@ -164,21 +164,10 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
       ui.refresh(true);
     }
   }
-  async function send() {
-    if (runs.get().status === 'loading' || model.draft().awaitingAcceptance) return;
-    if (!model.draft().text.trim() && !model.draft().attachments.length) return;
-    if (ui.submitCommand()) return;
-    if (ctx.bail('composer/before-send')) return;
-    try {
-      await model.send();
-    } catch (error) {
-      browser.report(error instanceof Error ? error : new Error(String(error)));
-    }
-  }
   required(element('draftMode').querySelector('button')).onclick = model.cancelEdit;
   composer.onsubmit = (event) => {
     event.preventDefault();
-    void send();
+    if (!model.draft().awaitingAcceptance && !ui.submitCommand()) void model.send();
   };
   prompt.addEventListener(
     'keydown',

@@ -1,12 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
-import type {} from 'mini-harness/conversation/navigation';
 import type {} from 'mini-harness/conversation/run-projection';
 import type { ComposerModel } from 'mini-harness/conversation/composer';
 import type { SlotRenderer } from 'mini-harness/ui-slots';
 
 export function replaceComposer(ctx: Context) {
   const model: ComposerModel = ctx.miniComposer;
-  const { harnessBrowser: browser, miniRunProjection: runs } = ctx;
+  const runs = ctx.miniRunProjection;
   const renderComposer: SlotRenderer = (signal) => {
     const form = document.createElement('form');
     const prompt = document.createElement('textarea');
@@ -24,7 +23,7 @@ export function replaceComposer(ctx: Context) {
     files.addEventListener(
       'change',
       () => {
-        void model.addFiles([...(files.files ?? [])]).catch(browser.report);
+        void model.addFiles([...(files.files ?? [])]);
         files.value = '';
       },
       { signal },
@@ -36,7 +35,7 @@ export function replaceComposer(ctx: Context) {
       'submit',
       (event) => {
         event.preventDefault();
-        void model.send().catch(browser.report);
+        void model.send();
       },
       { signal },
     );
