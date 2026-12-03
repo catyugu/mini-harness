@@ -23,6 +23,32 @@ test('refresh and navigation preserve a run while another conversation completes
     release = done;
   });
   const { host, mock } = await launch({
+    prepare(paths) {
+      const plugin = join(paths.plugins, 'refresh-fixture');
+      mkdirSync(plugin);
+      writeJson(join(plugin, 'plugin.json'), {});
+      writeFileSync(
+        join(plugin, 'web.js'),
+        `
+        export const inject = ["harnessBrowser", "miniWorkspaces", "miniRunProjection", "miniSlots"];
+        export function apply(ctx) {
+          const button = document.createElement('button');
+          button.textContent = 'Refresh projection';
+          button.onclick = async () => {
+            button.disabled = true;
+            ctx.harnessBrowser.report('Refreshing projection');
+            await ctx.miniWorkspaces.refresh();
+            await ctx.miniRunProjection.refresh();
+            button.disabled = false;
+          };
+          ctx.effect(() => ctx.miniSlots.register('conversation.composer-header', button));
+        }
+      `,
+      );
+      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
+        plugins: [{ id: 'refresh-fixture', name: '../../plugins/refresh-fixture', client: true }],
+      });
+    },
     reply: async ({ messages }) => {
       if (messages.at(-1)?.content === 'Keep working') {
         entered();
@@ -31,6 +57,10 @@ test('refresh and navigation preserve a run while another conversation completes
       }
       return 'Independent reply';
     },
+  });
+  let resumeStream = () => {};
+  const streamHeld = new Promise<void>((resume) => {
+    resumeStream = resume;
   });
   try {
     await page.goto(host.url + '/#token=' + host.token);
@@ -44,24 +74,51 @@ test('refresh and navigation preserve a run while another conversation completes
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.locator('.message.assistant')).toHaveText('Independent reply');
     const first = page.getByRole('button', { name: 'Keep working', exact: true });
-    let disconnected = false;
     await page.route(
-      /\/events\?run=/,
-      (route) => {
-        disconnected = true;
-        return route.abort();
-      },
+      '**/api/sessions/*/history',
+      (route) => route.fulfill({ status: 503, json: { error: 'History is unavailable' } }),
       { times: 1 },
     );
     await first.click();
-    await expect.poll(() => disconnected).toBe(true);
+    const loadError = page.getByRole('status').filter({ hasText: 'History is unavailable' });
+    await expect(loadError).toBeVisible();
+    let streamRequests = 0;
+    await page.route(/\/events\?run=/, async (route) => {
+      if (++streamRequests === 1)
+        return route.fulfill({ status: 503, json: { error: 'Run stream is unavailable' } });
+      if (streamRequests === 2) return route.fulfill({ status: 401 });
+      await streamHeld;
+      await route.continue();
+    });
+    await first.click();
+    await expect(loadError).toBeHidden();
+    await expect(page.getByText('Run stream is unavailable', { exact: true })).toBeVisible();
+    const connectionError = page.getByText('Session authorization expired.', { exact: false });
+    await expect(connectionError).toBeVisible();
+    let historyRequests = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/history')) historyRequests++;
+    });
+    const refresh = page.getByRole('button', { name: 'Refresh projection' });
+    await refresh.click();
+    await expect.poll(() => streamRequests).toBe(3);
+    await refresh.click();
+    await expect(refresh).toBeEnabled();
+    expect(historyRequests).toBe(1);
+    const feedback = page.getByText('Refreshing projection', { exact: true });
+    await expect(feedback).toBeVisible();
+    resumeStream();
+    await expect(connectionError).toBeHidden();
     await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
     release();
     await expect(page.locator('.message.assistant')).toHaveText('Continued after refresh');
     await expect(page.locator('.message.user')).toHaveCount(1);
     expect(mock.requests).toHaveLength(2);
     await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await expect(feedback).toBeHidden();
   } finally {
+    resumeStream();
     release();
   }
 });

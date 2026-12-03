@@ -10,10 +10,13 @@ export interface RunProjectionState {
   records: readonly LiveRecord[];
   queue: readonly QueueEntry[];
   status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
+  loadError?: string;
+  connectionError?: string;
 }
 
 export interface RunProjection {
   get(): Readonly<RunProjectionState>;
+  running(): boolean;
   subscribe(parts: readonly (keyof RunProjectionState)[], listener: () => void, signal: AbortSignal): void;
   refresh(): Promise<boolean>;
   cancel(): Promise<void>;

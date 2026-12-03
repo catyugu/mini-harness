@@ -1,7 +1,7 @@
 import type { ConversationPermission } from '@mini-harness/sessions/identity';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
-import type { RunRevision } from '@mini-harness/runs/api';
+import type { RunInput, RunRevision } from '@mini-harness/runs/api';
 import type { MessageMode } from '@mini-harness/sessions/queue';
 
 export interface ComposerCommand {
@@ -47,6 +47,8 @@ export interface ComposerDraft {
   readonly editTitle?: string;
   readonly loading: boolean;
   readonly awaitingAcceptance: boolean;
+  readonly attachmentError?: string;
+  readonly submissionError?: string;
 }
 
 export interface ComposerModel {
@@ -66,6 +68,7 @@ export interface ComposerModel {
   setPermission(permission: ConversationPermission): Promise<void>;
   beginDraftMode(mode: DraftMode): () => void;
   cancelEdit(): void;
+  /** Submission and attachment failures are published on the originating draft. */
   send(): Promise<void>;
   retry(): Promise<void>;
   matchCommands(query: string): ComposerCommand[];
@@ -80,8 +83,8 @@ declare module 'mini-harness/cordis' {
   }
   interface Events {
     'conversation/initialize'(workspaceId: string, sessionId: string): void | Promise<void>;
-    /** Return true to prevent submission. */
-    'composer/before-send'(): true | undefined;
+    /** Return a reason to reject input before it is submitted. */
+    'composer/before-send'(input: Readonly<RunInput>): string | undefined;
   }
 }
 

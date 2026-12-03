@@ -39,6 +39,7 @@ export function setupSessionData(ctx: Context) {
           ...record,
           updatedAt: lastRun && lastRun > modified ? lastRun : modified,
           waitingForUser: sessions.waitingForUser(record.id),
+          logError: sessions.logError(record.id),
           run,
         };
       });
@@ -73,7 +74,6 @@ export function setup(ctx: Context) {
       partial: partial ?? '',
       records,
       tools: tools.map((tool) => projectToolEvent(ctx, id, tool)),
-      logError: sessions.logError(id),
     };
   });
 

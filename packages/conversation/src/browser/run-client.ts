@@ -11,7 +11,7 @@ export async function observeRun(
   run: RunInfo,
   signal: AbortSignal,
   accept: (event: RunEvent) => void,
-  connection: (reconnecting: boolean) => void,
+  connection: (error?: string) => void,
 ) {
   const url = '/sessions/' + id + '/events?run=' + run.id + '&after=';
   let cursor = run.sequence;
@@ -20,7 +20,7 @@ export async function observeRun(
     try {
       const response = await api(url + cursor, { signal });
       if (signal.aborted) return;
-      connection(false);
+      connection();
       let ended = false;
       await readEvents<RunEvent>(response, (event) => {
         if (signal.aborted || (event.sequence <= cursor && event.type !== 'snapshot')) return;
@@ -29,11 +29,12 @@ export async function observeRun(
         if (event.type === 'run' || event.type === 'snapshot') ended = !isRunning(event.run);
       });
       if (ended) return;
+      throw new Error('Run event stream closed before completion.');
     } catch (error) {
+      if (signal.aborted) return;
       if (error instanceof AuthenticationError) throw error;
+      connection(error instanceof Error ? error.message : String(error));
     }
-    if (signal.aborted) return;
-    connection(true);
     await wait(Math.min(5000, 500 * ++retries), signal);
     if (signal.aborted) return;
     try {

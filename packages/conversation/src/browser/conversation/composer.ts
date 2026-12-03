@@ -6,16 +6,13 @@ import type { PreviewResource } from '@mini-harness/file-preview/browser/api';
 import { decodedSize } from './attachment-card.ts';
 import { attachmentView } from './attachment-view.ts';
 import type { PromptEditor } from './prompt-editor.ts';
-import type { ComposerCommand, ComposerModel, Suggestion } from '../composer-api.ts';
+import type { ComposerCommand, Suggestion } from '../composer-api.ts';
 
-export function createComposer(
-  ctx: Context,
-  root: HTMLElement,
-  editor: PromptEditor,
-  model: ComposerModel,
-  report: (error: Error) => void,
-  signal: AbortSignal,
-) {
+export function createComposer(ctx: Context, root: HTMLElement, editor: PromptEditor, signal: AbortSignal) {
+  const {
+    miniComposer: model,
+    harnessBrowser: { report },
+  } = ctx;
   const { element } = scopedElements(root);
   const prompt = editor.element,
     form = element<'form'>('composer');
@@ -88,10 +85,6 @@ export function createComposer(
     );
     attachmentList.hidden = !files.length;
   };
-  const addFiles = (files: File[]) =>
-    model.addFiles(files).catch((error) => {
-      if (!signal.aborted) report(error instanceof Error ? error : new Error(String(error)));
-    });
   form.addEventListener('dragover', (event) => {
     event.preventDefault();
     form.classList.add('dragging');
@@ -100,7 +93,7 @@ export function createComposer(
   form.addEventListener('drop', (event) => {
     event.preventDefault();
     form.classList.remove('dragging');
-    void addFiles([...(event.dataTransfer?.files ?? [])]);
+    void model.addFiles([...(event.dataTransfer?.files ?? [])]);
   });
   prompt.addEventListener(
     'paste',
@@ -109,7 +102,7 @@ export function createComposer(
       if (images.length) {
         event.preventDefault();
         event.stopPropagation();
-        void addFiles(images);
+        void model.addFiles(images);
       }
     },
     { capture: true, signal },
@@ -155,11 +148,11 @@ export function createComposer(
     editor.replace(match.start, match.end, text);
   }
 
-  function useCommand(command: ComposerCommand, match: Pick<Token, 'start' | 'end'>, complete = false) {
+  async function useCommand(command: ComposerCommand, match: Pick<Token, 'start' | 'end'>, complete = false) {
     if (command.run && !complete) {
       replace('', match);
       try {
-        void Promise.resolve(command.run()).catch(report);
+        await command.run();
       } catch (error) {
         report(error instanceof Error ? error : new Error(String(error)));
       }
@@ -186,7 +179,7 @@ export function createComposer(
   function submitCommand() {
     const command = submittedCommand();
     if (!command?.run) return false;
-    useCommand(command, { start: 0, end: editor.value.length });
+    void useCommand(command, { start: 0, end: editor.value.length });
     return true;
   }
 
@@ -295,7 +288,7 @@ export function createComposer(
           label: '/' + command.name,
           group: command.group ?? 'Plugin',
           description: command.description,
-          run: (complete) => useCommand(command, match, complete),
+          run: (complete) => void useCommand(command, match, complete),
         })),
       );
     } else {

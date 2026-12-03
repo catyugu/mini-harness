@@ -6,6 +6,7 @@ import type { SessionRecord } from '@mini-harness/sessions/identity';
 export interface SessionSummary extends SessionRecord {
   updatedAt: string;
   waitingForUser: boolean;
+  logError?: string;
   run?: RunSummary;
 }
 
@@ -15,5 +16,4 @@ export interface RunSnapshot extends RunHistory {
   tools: ToolProgress[];
   records: LiveRecord[];
   queue: QueueEntry[];
-  logError?: string;
 }

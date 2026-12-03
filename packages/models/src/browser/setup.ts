@@ -27,7 +27,18 @@ const setup = async (ctx: Context) => {
     subscribe: state.subscribe,
     createPicker: (onSelect, signal, options) => createModelPicker(state, onSelect, signal, options),
   });
-  ctx.inject(['miniComposer', 'miniRunProjection', 'harnessBrowser', 'miniSlots'], (composer) => {
+  ctx.inject(['miniComposer', 'miniRunProjection', 'miniSlots'], (composer) => {
+    composer.on('composer/before-send', ({ model }) => {
+      if (composer.miniRunProjection.running()) return;
+      const { models, recent } = composer.miniModels.get();
+      const choice = model ?? recent;
+      if (
+        !models.some(
+          ({ configured, provider, id }) => configured && choice?.provider === provider && choice.id === id,
+        )
+      )
+        return 'Choose a configured model before sending.';
+    });
     composer.effect(() =>
       composer.miniSlots.register(
         'conversation.composer-primary',

@@ -11,7 +11,6 @@ export interface ModelPickerOptions {
 export interface ModelPicker {
   node: HTMLElement;
   open(): void;
-  selected(): ModelSummary | undefined;
   update(choice: ModelChoice | null): ModelSummary | undefined;
 }
 

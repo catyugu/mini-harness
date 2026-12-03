@@ -29,8 +29,8 @@ const setup = async (ctx: Context) => {
   const workspaces = ctx.miniWorkspaces;
   selection.reconcileWorkspace(workspaces.get());
   workspaces.subscribe(() => selection.reconcileWorkspace(workspaces.get()), signal);
-  const report = (error: string | Error) =>
-    selection.dispatchEvent(new CustomEvent('error', { detail: error }));
+  const report = (message: string | Error) =>
+    selection.dispatchEvent(new CustomEvent('feedback', { detail: message }));
   window.addEventListener(
     'mini-harness:error',
     (event: Event) => {

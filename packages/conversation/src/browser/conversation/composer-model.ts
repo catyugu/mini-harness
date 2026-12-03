@@ -20,6 +20,8 @@ interface Draft {
   version: number;
   loading: number;
   failedRun?: string;
+  attachmentError?: string;
+  submissionError?: string;
 }
 
 interface DraftOwner {
@@ -70,14 +72,18 @@ export function createComposerModel(
     const submission = entry().submission;
     return submission === 'retry' || Boolean(submission && !submission.runId);
   };
-  let snapshot: { owner: Draft; version: number; value: ComposerDraft } | undefined;
-  const change = (focus = false) => changes.dispatchEvent(new CustomEvent('change', { detail: focus }));
+  let snapshot: { owner: Draft; value: ComposerDraft } | undefined;
+  function change(focus = false) {
+    snapshot = undefined;
+    changes.dispatchEvent(new CustomEvent('change', { detail: focus }));
+  }
   function changed(current: Draft, focus = false) {
     current.version++;
     if (current === draft()) change(focus);
   }
   function edited(current: Draft, focus = false) {
     delete current.failedRun;
+    delete current.submissionError;
     changed(current, focus);
   }
   let selected = key();
@@ -140,10 +146,11 @@ export function createComposerModel(
     const running = isRunning(runs.get().run);
     if (revision && running) throw new Error('Wait for the current operation to finish.');
     const delivery = running ? mode() : undefined;
-    ctx.harnessBrowser.report('');
+    const reason = ctx.bail('composer/before-send', input);
+    if (reason !== undefined) throw new Error(reason);
     if (!id) {
       if (!workspace) throw new Error('Add a workspace before starting a conversation.');
-      const origin = key();
+      const origin = 'workspace:' + workspace;
       const owner = entryFor(origin);
       id = (await sessions.create(workspace, owner.permission ?? 'standard')).id;
       drafts.set(id, owner);
@@ -166,8 +173,7 @@ export function createComposerModel(
   async function send() {
     const owner = entry();
     const current = owner.edit ?? owner.input;
-    if (busy()) throw new Error('Wait for the current operation to finish.');
-    if (current.loading) throw new Error('Files are still loading');
+    if (busy() || current.loading) return;
     const { revision, version, text } = current;
     const attachments = current.attachments
       .filter(({ originalIndex }) => originalIndex === undefined)
@@ -186,10 +192,12 @@ export function createComposerModel(
       input: { text, attachments: current.attachments },
       runId: undefined as string | undefined,
     };
+    delete current.submissionError;
     owner.submission = submission;
-    change();
     try {
-      const run = await submit(input, revision && { ...revision.revision, removedImages });
+      const receipt = submit(input, revision && { ...revision.revision, removedImages });
+      change();
+      const run = await receipt;
       if (run) {
         submission.runId = run.id;
         reconcileSubmission();
@@ -199,8 +207,9 @@ export function createComposerModel(
       }
     } catch (error) {
       delete owner.submission;
+      if (version === current.version)
+        current.submissionError = error instanceof Error ? error.message : String(error);
       if (entry() === owner) change();
-      throw error;
     }
   }
 
@@ -208,24 +217,21 @@ export function createComposerModel(
     draft(): ComposerDraft {
       const current = draft(),
         awaitingAcceptance = Boolean(entry().submission);
-      if (
-        snapshot?.owner === current &&
-        snapshot.version === current.version &&
-        snapshot.value.awaitingAcceptance === awaitingAcceptance
-      )
-        return snapshot.value;
+      if (snapshot?.owner === current) return snapshot.value;
       const value = Object.freeze({
         text: current.text,
         editTitle: current.revision?.title,
         loading: current.loading > 0,
         awaitingAcceptance,
+        attachmentError: current.attachmentError,
+        submissionError: current.submissionError,
         model: current.model && Object.freeze({ ...current.model }),
         thinkingLevel: current.thinkingLevel,
         attachments: Object.freeze(
           current.attachments.map(({ name, mimeType, data }) => Object.freeze({ name, mimeType, data })),
         ),
       });
-      snapshot = { owner: current, version: current.version, value };
+      snapshot = { owner: current, value };
       return value;
     },
     subscribe(listener, signal) {
@@ -257,12 +263,14 @@ export function createComposerModel(
       if (current.model?.provider === model?.provider && current.model?.id === model?.id) return;
       current.model = model && { ...model };
       current.thinkingLevel = undefined;
+      delete current.submissionError;
       changed(current);
     },
     chooseThinking(level) {
       const current = draft();
       if (current.thinkingLevel !== level) {
         current.thinkingLevel = level;
+        delete current.submissionError;
         changed(current);
       }
     },
@@ -290,10 +298,13 @@ export function createComposerModel(
     },
     async addFiles(incoming) {
       if (!incoming.length) return;
-      const owner = entry(),
-        current = owner.edit ?? owner.input;
-      if (current.attachments.length + current.loading + incoming.length > 8)
-        throw new Error('Attach at most eight files');
+      const current = draft();
+      if (current.attachments.length + current.loading + incoming.length > 8) {
+        current.attachmentError = 'Attach at most eight files';
+        change();
+        return;
+      }
+      delete current.attachmentError;
       current.loading += incoming.length;
       edited(current);
       try {
@@ -316,15 +327,20 @@ export function createComposerModel(
         )
           throw new Error('Attachments exceed 12 MiB per message');
         current.attachments = [...current.attachments, ...added];
+        delete current.submissionError;
+        current.version++;
+      } catch (error) {
+        current.attachmentError = error instanceof Error ? error.message : String(error);
       } finally {
         current.loading -= incoming.length;
-        if (!signal.aborted) edited(current);
+        if (!signal.aborted && current === draft()) change();
       }
     },
     removeAttachment(index) {
       const current = draft();
       if (Number.isInteger(index) && index >= 0 && index < current.attachments.length) {
         current.attachments = current.attachments.filter((_, i) => i !== index);
+        delete current.attachmentError;
         edited(current);
       }
     },
@@ -374,6 +390,8 @@ export function createComposerModel(
       const current = draft();
       if (run.inputEntryId === null && current.failedRun === run.id) return send();
       const visit = selection.signal;
+      delete current.submissionError;
+      let version = current.version;
       owner.submission = 'retry';
       change();
       try {
@@ -382,6 +400,7 @@ export function createComposerModel(
         if (!input) throw new Error('This run did not accept a message. Check the draft and send it again.');
         const { missing, ...submission } = input;
         if (missing.length) {
+          if (version !== current.version) return;
           if (current === draft() && !current.text && !current.attachments.length && !current.revision) {
             current.text = submission.message;
             current.attachments = submission.attachments;
@@ -389,8 +408,10 @@ export function createComposerModel(
             if (current.thinkingLevel === undefined) current.thinkingLevel = submission.thinkingLevel;
             edited(current, true);
           }
-          throw new Error('Reattach ' + missing.join(', ') + ' before sending this message again.');
+          current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';
+          return;
         }
+        version = current.version;
         await submit({
           ...submission,
           model: current.model ?? submission.model,
@@ -398,7 +419,8 @@ export function createComposerModel(
             current.thinkingLevel === undefined ? submission.thinkingLevel : current.thinkingLevel,
         });
       } catch (error) {
-        if (!visit.aborted) throw error;
+        if (version === current.version && !(error instanceof DOMException && error.name === 'AbortError'))
+          current.submissionError = error instanceof Error ? error.message : String(error);
       } finally {
         delete owner.submission;
         if (entry() === owner) change();

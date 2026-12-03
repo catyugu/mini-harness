@@ -7,7 +7,8 @@ export interface ConversationBrowserPort {
   workspace(): { workspaceId: string; sessionId?: string } | undefined;
   session(id?: string): SessionSummary | undefined;
   onConversationChange(listener: () => void, signal: AbortSignal): void;
-  report(error: string | Error): void;
+  /** Show a one-time operation message in the conversation. */
+  report(message: string | Error): void;
 }
 
 declare module 'mini-harness/cordis' {

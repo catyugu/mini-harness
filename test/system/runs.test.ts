@@ -338,6 +338,11 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
   const healthy = app.runtime.plugins.ctx.harnessSessions.create();
   for (const fault of ['append', 'torn', 'sync']) {
     const session = app.runtime.plugins.ctx.harnessSessions.create();
+    const readSummary = async () => {
+      const response = await fetch(base + '/api/session-summaries?id=' + session.id, { headers });
+      const [summary] = await response.json();
+      return summary;
+    };
     const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
     const file = sessionLogFile(paths.home, session.id);
     const original = readFileSync(file);
@@ -389,7 +394,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     ).json();
     const status = await (await fetch(base + '/api/status', { headers })).json();
     assert.equal(details.run, undefined);
-    assert.match(details.logError, /Injected/);
+    assert.match((await readSummary()).logError, /Injected/);
     assert.ok(status.sessionDiagnostics.some(({ id }: { id: string }) => id === session.id));
     assert.deepEqual(readFileSync(file), damaged, 'GET must leave even a torn tail intact');
     assert.equal(
@@ -415,7 +420,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
         .map(({ content }) => content[0]?.text),
       ['Accepted retry'],
     );
-    assert.equal(app.runtime.plugins.ctx.harnessSessions.logError(session.id), undefined);
+    assert.equal((await readSummary()).logError, undefined);
   }
 });
 

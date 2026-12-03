@@ -14,7 +14,7 @@ const empty: RunProjectionState = {
   status: 'idle',
 };
 
-export function createRunProjection(ctx: Context, report: (message: string | Error) => void) {
+export function createRunProjection(ctx: Context) {
   const { miniSelection: selection, harnessBrowser: browser } = ctx;
   const subscriptions = new Set<{
     parts: readonly (keyof RunProjectionState)[];
@@ -22,9 +22,9 @@ export function createRunProjection(ctx: Context, report: (message: string | Err
   }>();
   let state = empty;
   let pending: Promise<boolean> | undefined;
+  let observation: Promise<void> | undefined;
   let branchRevision = 0;
   let queueRevision = 0;
-  const reportError = (error: unknown) => report(error instanceof Error ? error : new Error(String(error)));
 
   function replace(next: RunProjectionState) {
     const previous = state;
@@ -43,11 +43,12 @@ export function createRunProjection(ctx: Context, report: (message: string | Err
 
   function reset(status: 'idle' | 'loading') {
     pending = undefined;
+    observation = undefined;
     replace({ ...empty, status });
   }
 
   function display(
-    { run, timeline, leafId, model, thinkingLevel, partial, tools, records, logError }: RunSnapshot,
+    { run, timeline, leafId, model, thinkingLevel, partial, tools, records }: RunSnapshot,
     queue: RunProjectionState['queue'],
   ) {
     update({
@@ -58,8 +59,9 @@ export function createRunProjection(ctx: Context, report: (message: string | Err
       records,
       queue,
       status: 'idle',
+      loadError: undefined,
+      connectionError: isRunning(run) && run?.id === state.run?.id ? state.connectionError : undefined,
     });
-    report(logError ? new Error(logError) : '');
   }
 
   function append(entry: RunHistoryEntry) {
@@ -132,31 +134,33 @@ export function createRunProjection(ctx: Context, report: (message: string | Err
 
   async function follow(id: string, run: RunInfo, signal: AbortSignal) {
     let terminal: RunInfo | undefined;
+    const task = observeRun(
+      id,
+      run,
+      signal,
+      (event) => {
+        if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run))
+          terminal = event.run;
+        accept(event);
+      },
+      (connectionError) =>
+        update({
+          connectionError,
+          status: state.status === 'cancelling' ? state.status : connectionError ? 'reconnecting' : 'idle',
+        }),
+    );
+    observation = task;
     try {
-      await observeRun(
-        id,
-        run,
-        signal,
-        (event) => {
-          if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run))
-            terminal = event.run;
-          accept(event);
-        },
-        (reconnecting) => {
-          if (state.status === (reconnecting ? 'idle' : 'reconnecting'))
-            update({ status: reconnecting ? 'reconnecting' : 'idle' });
-        },
-      );
-      if (signal.aborted || (await load())) return;
+      await task.finally(() => {
+        if (observation === task) observation = undefined;
+      });
     } catch (error) {
-      if (!signal.aborted) reportError(error);
+      if (!signal.aborted)
+        update({ status: 'idle', connectionError: error instanceof Error ? error.message : String(error) });
+      return;
     }
-    if (!signal.aborted)
-      update(
-        terminal
-          ? { run: terminal, partial: '', tools: [], records: [], status: 'idle' }
-          : { status: 'idle' },
-      );
+    if (signal.aborted || (await load())) return;
+    if (!signal.aborted && terminal) update({ run: terminal, partial: '', tools: [], records: [] });
   }
 
   function load() {
@@ -177,10 +181,8 @@ export function createRunProjection(ctx: Context, report: (message: string | Err
           return true;
         }
       } catch (error) {
-        if (!signal.aborted) {
-          update({ status: 'idle' });
-          reportError(error);
-        }
+        if (!signal.aborted)
+          update({ status: 'idle', loadError: error instanceof Error ? error.message : String(error) });
         return false;
       }
     })().finally(() => {
@@ -202,7 +204,7 @@ export function createRunProjection(ctx: Context, report: (message: string | Err
 
   const refresh = () => {
     branchRevision++;
-    return isRunning(state.run) ? Promise.resolve(true) : load();
+    return observation ? Promise.resolve(true) : load();
   };
   ctx.miniSessions.subscribe(() => {
     const latest = browser.session()?.run;
@@ -228,6 +230,7 @@ export function createRunProjection(ctx: Context, report: (message: string | Err
 
   return {
     get: () => state,
+    running: () => isRunning(state.run),
     subscribe(parts: readonly (keyof RunProjectionState)[], listener: () => void, signal: AbortSignal) {
       if (signal.aborted) return;
       const entry = { parts, listener };
@@ -245,7 +248,8 @@ export function createRunProjection(ctx: Context, report: (message: string | Err
         await stopRun(ctx, id);
       } catch (error) {
         if (!signal.aborted) {
-          update({ status: 'idle' });
+          if (state.status === 'cancelling')
+            update({ status: state.connectionError ? 'reconnecting' : 'idle' });
           throw error;
         }
       }
