@@ -70,7 +70,7 @@ const setup = (ctx: Context) => {
     { signal },
   );
   state.addEventListener('clear', clear, { signal });
-  state.addEventListener('draft', () => clearDraft(), { signal });
+  state.addEventListener('draft', clearDraft, { signal });
   const initial = state.initialConversation(sessions.get(), workspaces.get());
   if (initial) void activate(initial.id, false);
   else clear();

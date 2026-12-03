@@ -53,9 +53,7 @@ export function mountConversationLayout(
       feedback.classList.toggle('error', message instanceof Error);
       feedback.textContent = message instanceof Error ? message.message : message;
       clearTimeout(dismiss);
-      dismiss = setTimeout(() => {
-        feedback.textContent = '';
-      }, 5000);
+      dismiss = setTimeout(() => feedback.replaceChildren(), 5000);
     },
     { signal },
   );
@@ -74,7 +72,7 @@ export function mountConversationLayout(
 
   function render() {
     const state = runs.get();
-    if (previous?.run !== state.run || !previous) showRun(state.run);
+    if (previous?.run !== state.run) showRun(state.run);
     if (previous?.queue !== state.queue)
       renderQueue(
         element('queuedMessages'),
@@ -98,13 +96,11 @@ export function mountConversationLayout(
     }
     previous = state;
   }
-  function renderTitle() {
+  function renderSelection() {
     ctx.miniHeader.setTitle(browser.session()?.title ?? 'New conversation');
-  }
-  browser.onConversationChange(() => {
-    renderTitle();
     render();
-  }, signal);
+  }
+  browser.onConversationChange(renderSelection, signal);
   runs.subscribe(
     ['history', 'run', 'queue', 'status', 'tools', 'loadError', 'connectionError', 'logError'],
     render,
@@ -114,6 +110,5 @@ export function mountConversationLayout(
     composer.miniComposer.subscribe(render, composer.fiber.signal);
     composer.effect(() => render);
   });
-  renderTitle();
-  render();
+  renderSelection();
 }

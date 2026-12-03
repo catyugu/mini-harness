@@ -150,7 +150,7 @@ export function createComposerModel(
     if (reason !== undefined) throw new Error(reason);
     if (!id) {
       if (!workspace) throw new Error('Add a workspace before starting a conversation.');
-      const origin = key();
+      const origin = 'workspace:' + workspace;
       const owner = entryFor(origin);
       id = (await sessions.create(workspace, owner.permission ?? 'standard')).id;
       drafts.set(id, owner);
@@ -194,9 +194,10 @@ export function createComposerModel(
     };
     delete current.submissionError;
     owner.submission = submission;
-    change();
     try {
-      const run = await submit(input, revision && { ...revision.revision, removedImages });
+      const receipt = submit(input, revision && { ...revision.revision, removedImages });
+      change();
+      const run = await receipt;
       if (run) {
         submission.runId = run.id;
         reconcileSubmission();
@@ -325,6 +326,7 @@ export function createComposerModel(
         )
           throw new Error('Attachments exceed 12 MiB per message');
         current.attachments = [...current.attachments, ...added];
+        delete current.submissionError;
         current.version++;
       } catch (error) {
         current.attachmentError = error instanceof Error ? error.message : String(error);

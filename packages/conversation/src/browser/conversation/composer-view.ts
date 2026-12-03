@@ -46,7 +46,7 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     signal,
   );
   const prompt = editor.element;
-  const ui = createComposer(ctx, composer, editor, model, signal);
+  const ui = createComposer(ctx, composer, editor, signal);
   const tools = ctx.miniPrimitives.overflowActions(
     element('composerTools'),
     'More composer controls',
@@ -109,13 +109,8 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
           permissionButton.focus();
           if (value === model.permission()) return;
           permissionButton.disabled = true;
-          try {
-            await model.setPermission(value);
-          } catch (error) {
-            browser.report(error instanceof Error ? error : new Error(String(error)));
-          } finally {
-            permissionButton.disabled = false;
-          }
+          await model.setPermission(value).catch(browser.report);
+          permissionButton.disabled = false;
         };
         return option;
       }),
@@ -167,7 +162,8 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
   required(element('draftMode').querySelector('button')).onclick = model.cancelEdit;
   composer.onsubmit = (event) => {
     event.preventDefault();
-    if (!model.draft().awaitingAcceptance && !ui.submitCommand()) void model.send();
+    if (runs.get().status !== 'loading' && !model.draft().awaitingAcceptance && !ui.submitCommand())
+      void model.send();
   };
   prompt.addEventListener(
     'keydown',

@@ -276,9 +276,10 @@ test('a send rejected after navigation reports the error on its originating draf
   } finally {
     rejectSend();
   }
-  await rejected;
+  await (await rejected).finished();
+  await send.click();
+  await expect(page.locator('.message.user')).toHaveText('Independent draft');
   const error = page.getByRole('status').filter({ hasText: 'Submission rejected' });
-  await expect(prompt).toHaveText('Independent draft');
   await expect(error).toBeHidden();
   await page.getByRole('button', { name: 'Original conversation', exact: true }).click();
   await expect(prompt).toHaveText('Keep the failed submission');
