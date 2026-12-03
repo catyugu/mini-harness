@@ -34,8 +34,6 @@ plugins:
     name: '@mini-harness/file-preview'
   - id: git-diff
     name: '@mini-harness/git-diff'
-  - id: core:approval-data
-    name: '@mini-harness/approvals-data'
   - id: core:navigation
     name: '@mini-harness/conversation-navigation'
   - id: core:workspace-navigation

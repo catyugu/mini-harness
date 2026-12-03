@@ -13,7 +13,7 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 | `core:navigation`           | Conversation tree, search, rename, bulk selection, export and deletion controls.                                                                     |
 | `core:workspace-navigation` | Workspace picker and synchronization with workspace panels.                                                                                          |
 
-[Sessions](../sessions/README.md) provides the Session operations. [Runs](../runs/README.md) provides execution commands and replay. List summaries hint when a new Run needs to be observed. The current Run projection reads a history snapshot, follows its ordered replay, and reconciles history at settlement. Selection changes abort the browser's obsolete requests and observation. Active server Runs continue independently.
+[Sessions](../sessions/README.md) provides the Session operations. [Runs](../runs/README.md) provides execution commands and replay. List summaries hint when a new Run needs to be observed. The current Run projection reads a history snapshot, follows its ordered replay, and reconciles history at settlement. Selection changes abort the browser's obsolete requests and observation. Active server Runs continue independently. The composer status and navigation markers derive user waits from the current Session metadata.
 
 **Default sending mode** edits `core:composer.config.messageMode` in the [web Profile](../../profiles/web.yml). A conversation can override the default while a Run is active. The browser `conversation/initialize` event lets plugins copy workspace draft settings to a newly created Session. Composer awaits those listeners before sending the first input.
 
@@ -30,7 +30,7 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 
 The native composer occupies key `composer` in `conversation.composer-view`. History occupies key `history` in `conversation.history`. A higher-priority contribution with the same key replaces that renderer through [UI Slots](../ui-slots/README.md). The owning Entries preserve the draft and Run projection through a renderer remount. Use the renderer's signal for view-specific subscriptions and requests.
 
-The composer groups auxiliary controls from `conversation.composer` in an overflow menu when space is limited. `conversation.composer-primary` reserves an inline space for a primary control. Plugins own their controls and size them to fit the space provided. See the [composer replacement example](../../docs/examples/browser-panel/web/composer.ts).
+Plugins contribute above the composer through `conversation.composer-header`. The composer groups auxiliary controls from `conversation.composer` in an overflow menu when space is limited. `conversation.composer-primary` reserves an inline space for a primary control. Plugins own their controls and size them to fit the space provided. See the [composer replacement example](../../docs/examples/browser-panel/web/composer.ts).
 
 ## Message and record extensions
 

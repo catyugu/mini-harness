@@ -317,15 +317,14 @@ export class SessionRun {
             return undefined;
           },
           update(call, value) {
-            const transform = toolTransforms().length > 0;
-            if (value.state === undefined && transform) return;
+            if (toolTransforms().length) return;
             emit({
               type: 'tool',
               id: call.id,
               name: call.name,
-              state: value.state ?? 'running',
+              state: 'running',
               arguments: call.arguments,
-              content: transform ? undefined : value.content,
+              content: value.content,
             });
           },
           write(call, text, channel) {

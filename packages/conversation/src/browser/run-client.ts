@@ -11,34 +11,36 @@ export async function observeRun(
   run: RunInfo,
   signal: AbortSignal,
   accept: (event: RunEvent) => void,
-  reconnect: () => void,
+  connection: (reconnecting: boolean) => void,
 ) {
   const url = '/sessions/' + id + '/events?run=' + run.id + '&after=';
-  let cursor = run.sequence,
-    retries = 0,
-    ended = false;
-  while (!signal.aborted && !ended) {
+  let cursor = run.sequence;
+  let retries = 0;
+  while (!signal.aborted) {
     try {
       const response = await api(url + cursor, { signal });
+      if (signal.aborted) return;
+      connection(false);
+      let ended = false;
       await readEvents<RunEvent>(response, (event) => {
         if (signal.aborted || (event.sequence <= cursor && event.type !== 'snapshot')) return;
         cursor = event.sequence;
         accept(event);
         if (event.type === 'run' || event.type === 'snapshot') ended = !isRunning(event.run);
       });
-      if (!ended) throw new Error('Connection closed');
+      if (ended) return;
     } catch (error) {
-      if (signal.aborted) return;
       if (error instanceof AuthenticationError) throw error;
-      reconnect();
-      await wait(Math.min(5000, 500 * ++retries), signal);
-      if (signal.aborted) return;
-      try {
-        const latest = await data<{ run: RunInfo | null }>('/sessions/' + id + '/runs', { signal });
-        if (latest.run?.id !== run.id || !isRunning(latest.run)) return;
-      } catch (error) {
-        if (error instanceof AuthenticationError) throw error;
-      }
+    }
+    if (signal.aborted) return;
+    connection(true);
+    await wait(Math.min(5000, 500 * ++retries), signal);
+    if (signal.aborted) return;
+    try {
+      const latest = await data<{ run: RunInfo | null }>('/sessions/' + id + '/runs', { signal });
+      if (latest.run?.id !== run.id || !isRunning(latest.run)) return;
+    } catch (error) {
+      if (error instanceof AuthenticationError) throw error;
     }
   }
 }

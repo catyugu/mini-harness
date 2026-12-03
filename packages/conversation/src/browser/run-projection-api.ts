@@ -9,7 +9,7 @@ export interface RunProjectionState {
   tools: readonly ToolProgress[];
   records: readonly LiveRecord[];
   queue: readonly QueueEntry[];
-  status: 'idle' | 'loading' | 'cancelling';
+  status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
 }
 
 export interface RunProjection {

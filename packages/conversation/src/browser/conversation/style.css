@@ -586,10 +586,6 @@ button.file-card:hover {
   color: var(--muted);
   padding: 6px 10px;
 }
-.approval-requests {
-  max-height: 30vh;
-  overflow: auto;
-}
 #messageMode {
   flex: none;
   margin: 0;

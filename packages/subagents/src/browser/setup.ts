@@ -66,10 +66,17 @@ const setup = (ctx: Context) => {
     );
 
     const children = parentId ? ctx.miniSessions.get().filter((child) => child.parentId === parentId) : [];
-    const running = children.filter(({ run }) => isRunning(run)).length;
+    const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
+    const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
     count.textContent = children.length + (children.length === 1 ? ' subagent' : ' subagents');
-    toggle.dataset.tone = running > 0 ? 'info' : 'neutral';
-    toggle.title = running + ' running · ' + (children.length - running) + ' idle or finished';
+    toggle.dataset.tone = waiting ? 'warning' : running ? 'info' : 'neutral';
+    toggle.title =
+      running +
+      ' running · ' +
+      waiting +
+      ' waiting · ' +
+      (children.length - running - waiting) +
+      ' idle or finished';
     container.hidden = !children.length;
     if (container.hidden && panel.matches(':popover-open')) panel.hidePopover();
     clocks = [];
@@ -81,16 +88,17 @@ const setup = (ctx: Context) => {
           <span class="subagent-status ui-meta"></span><time></time>
         </button>`);
         row.dataset.childSession = id;
-        row.dataset.state = run?.state ?? 'idle';
+        row.dataset.state = waitingForUser ? 'waiting-for-user' : (run?.state ?? 'idle');
         const dot = required(row.querySelector<HTMLElement>('.subagent-dot'));
-        dot.dataset.tone =
-          run?.state === 'running' || run?.state === 'queued'
+        dot.dataset.tone = waitingForUser
+          ? 'warning'
+          : run?.state === 'running' || run?.state === 'queued'
             ? 'info'
             : run?.state === 'completed'
               ? 'success'
               : run?.state === 'failed' || run?.state === 'interrupted'
                 ? 'danger'
-                : waitingForUser || run?.state === 'cancelled'
+                : run?.state === 'cancelled'
                   ? 'warning'
                   : 'neutral';
         row.setAttribute('aria-label', 'Open conversation: ' + title);

@@ -7,7 +7,7 @@ export type ToolPlacement = 'body' | 'action' | 'summary' | 'status' | 'input' |
 export type ToolRenderer = (tool: ToolView, signal: AbortSignal) => HTMLElement | undefined;
 export interface ToolView {
   name: string;
-  state: ToolResultState | 'running' | 'approval';
+  state: ToolResultState | 'running';
   content?: NativeToolMessage['content'];
   arguments?: unknown;
   details?: Record<string, unknown>;

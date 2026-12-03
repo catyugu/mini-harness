@@ -10,7 +10,6 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { readServerInfo } from '@mini-harness/host/process';
 import { parseNpmPackResult } from './npm-pack.ts';
-import { waitUntil } from '../test/support/api-fixture.ts';
 import { createFixturePaths, createMockProvider } from '../test/support/mock-provider.ts';
 
 const execFile = promisify(exec);
@@ -437,7 +436,7 @@ async function checkPackage() {
       }
     }
     assert.ok(bootstrap.ui.some(({ id }: { id: string }) => id === 'core:conversation'));
-    assert.ok(!bootstrap.ui.some(({ id }: { id: string }) => id === 'shell'));
+    assert.ok(bootstrap.ui.some(({ id }: { id: string }) => id === 'shell'));
     assert.deepEqual(await (await get('/api/greeting/hello/SDK')).json(), {
       greeting: 'Hello, SDK',
     });
@@ -482,24 +481,10 @@ async function checkPackage() {
         })),
       [{ title: 'Progress update', content: 'Installed SDK recorded progress' }],
     );
-    const followUp = write('/api/extensions/task-notes/follow-up', 'POST', {
+    const response = await write('/api/extensions/task-notes/follow-up', 'POST', {
       parentId: item.id,
       message: 'Follow up',
-      requireApproval: true,
     });
-    void followUp.catch(() => {});
-    const approvals = await waitUntil(
-      async () => {
-        const response = await get('/api/approvals');
-        return (await response.json()) as { id: string; sessionId: string; plugin: string }[];
-      },
-      (pending) => pending.length === 1,
-    );
-    const [approval] = approvals;
-    assert.equal(approval.sessionId, item.id);
-    assert.equal(approval.plugin, 'task-notes');
-    assert.equal((await write('/api/approvals', 'POST', { id: approval.id, allow: true })).status, 200);
-    const response = await followUp;
     assert.equal(response.status, 200);
     const child = await response.json();
     assert.equal(child.state, 'completed');

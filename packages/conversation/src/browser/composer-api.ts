@@ -89,7 +89,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
     'conversation.composer': { kind: 'list' };
     'conversation.composer-primary': { kind: 'single' };
-    'conversation.approvals': { kind: 'list' };
+    'conversation.composer-header': { kind: 'list' };
     'conversation.composer-footer': { kind: 'list' };
     'conversation.composer-view': { kind: 'single' };
   }

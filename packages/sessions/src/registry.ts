@@ -243,9 +243,7 @@ export class SessionRegistry implements SessionStore {
   }
 
   setPermission(id: string, permission: ConversationPermission) {
-    const record = this.replace(this.assertAvailable(id), { permission });
-    this.events.dispatchEvent(new CustomEvent('permission', { detail: record }));
-    return record;
+    return this.replace(this.assertAvailable(id), { permission });
   }
 
   rename(id: string, title: string, source: SessionRecord['titleSource'] = 'manual') {

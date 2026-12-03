@@ -30,7 +30,7 @@ export interface ToolProgress {
   type: 'tool';
   id: string;
   name: string;
-  state: 'approval' | 'running';
+  state: 'running';
   arguments?: unknown;
   content?: NativeToolMessage['content'];
   streams?: Readonly<Record<string, string>>;

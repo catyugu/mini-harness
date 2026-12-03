@@ -15,9 +15,8 @@ The complete [Task notes follow-up endpoint](../examples/task-notes/plugin.ts) d
 1. Inject Sessions, Runs, Models and Profile Scopes through Cordis.
 2. Validate the parent and message; prepare `session:<parentId>` before resolving scoped model services.
 3. Read the parent's committed model and verify it resolves in that composition.
-4. If requested, await `harnessApprovalRequests.request`; denial rejects.
-5. Create the child with `harnessSessions.create({ parentId, title })` and send `harnessRuns.send(child.id, { message, model, origin })`.
-6. Observe the returned Task Handle and report the child ID, run ID and result.
+4. Create the child with `harnessSessions.create({ parentId, title })` and send `harnessRuns.send(child.id, { message, model, origin })`.
+5. Observe the returned Task Handle and report the child ID, run ID and result.
 
 After enabling Task notes and sending a parent message with a configured model, call its authenticated `POST /api/extensions/task-notes/follow-up` endpoint with `parentId` and `message`. The response waits for the result. Its request signal is passed to the child submission, so disconnecting this particular request cancels that work. This is a deliberate request-bound example, distinct from the independently owned built-in delegation path.
 

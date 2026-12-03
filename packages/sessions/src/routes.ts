@@ -33,7 +33,10 @@ export function registerRoutes(ctx: Context) {
     );
   }
   add('GET', '/api/sessions', () => sessions.list());
-  add('GET', '/api/sessions/:id', ({ params }) => sessions.assertAvailable(params.id));
+  add('GET', '/api/sessions/:id', ({ params: { id } }) => ({
+    ...sessions.assertAvailable(id),
+    waitingForUser: sessions.waitingForUser(id),
+  }));
   add('GET', '/api/sessions/diagnostics', () => sessions.diagnostics());
   add('GET', '/api/sessions/search', ({ url, signal }) => {
     const query = (url.searchParams.get('q') ?? '').trim();

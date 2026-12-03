@@ -86,7 +86,6 @@ export function createComposerModel(
     if (next !== selected) {
       selected = next;
       change();
-      reconcileSubmission();
     }
   }, signal);
   settings.subscribe('messageMode', () => change());
@@ -98,9 +97,9 @@ export function createComposerModel(
     if (entry() === owner) change();
   }
   function reconcileSubmission() {
-    const { history, run, status } = runs.get();
+    const { history, run } = runs.get();
     const id = selection.activeConversation;
-    if (!id || !history || status === 'loading') return;
+    if (!id || !history) return;
     const owner = drafts.get(id);
     const submission = owner?.submission;
     if (!owner || !submission || submission === 'retry' || !submission.runId) return;
@@ -125,7 +124,7 @@ export function createComposerModel(
       change();
     }
   }
-  runs.subscribe(['history', 'run', 'status'], reconcileSubmission, signal);
+  runs.subscribe(['history', 'run'], reconcileSubmission, signal);
   const register: ComposerModel['command'] = (command) => {
     const dispose = commands.register(command);
     change();
@@ -134,11 +133,7 @@ export function createComposerModel(
       change();
     };
   };
-  async function submit(
-    input: RunInput,
-    revision?: RunRevision & { removedImages: number[] },
-    created?: (id: string) => void,
-  ) {
+  async function submit(input: RunInput, revision?: RunRevision & { removedImages: number[] }) {
     let id = selection.activeConversation;
     let visit = selection.signal;
     const workspace = selection.selectedWorkspace;
@@ -148,26 +143,29 @@ export function createComposerModel(
     ctx.harnessBrowser.report('');
     if (!id) {
       if (!workspace) throw new Error('Add a workspace before starting a conversation.');
-      const item = await sessions.create(workspace, entry().permission ?? 'standard');
-      id = item.id;
-      created?.(id);
+      const origin = key();
+      const owner = entryFor(origin);
+      id = (await sessions.create(workspace, owner.permission ?? 'standard')).id;
+      drafts.set(id, owner);
+      drafts.delete(origin);
       if (!visit.aborted) {
         void control.activate(id);
         visit = selection.signal;
       }
       await ctx.parallel('conversation/initialize', workspace, id);
     }
-    let run;
-    if (revision) run = await reviseInput(ctx, id, { ...input, ...revision });
-    else await sendInput(ctx, id, { ...input, mode: delivery });
-    if (!visit.aborted && selection.activeConversation === id) await runs.refresh();
-    return run;
+    if (revision) {
+      const run = await reviseInput(ctx, id, { ...input, ...revision });
+      if (!visit.aborted) await runs.refresh();
+      return run;
+    }
+    await sendInput(ctx, id, { ...input, mode: delivery });
+    if (!visit.aborted) void runs.refresh();
   }
 
   async function send() {
-    const origin = key(),
-      owner = entry(),
-      current = draft();
+    const owner = entry();
+    const current = owner.edit ?? owner.input;
     if (busy()) throw new Error('Wait for the current operation to finish.');
     if (current.loading) throw new Error('Files are still loading');
     const { revision, version, text } = current;
@@ -191,10 +189,7 @@ export function createComposerModel(
     owner.submission = submission;
     change();
     try {
-      const run = await submit(input, revision && { ...revision.revision, removedImages }, (id) => {
-        drafts.set(id, owner);
-        drafts.delete(origin);
-      });
+      const run = await submit(input, revision && { ...revision.revision, removedImages });
       if (run) {
         submission.runId = run.id;
         reconcileSubmission();

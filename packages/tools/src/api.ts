@@ -8,7 +8,6 @@ import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 export interface ToolUpdate {
   content?: (TextPart | ImagePart)[];
   details?: Record<string, unknown>;
-  state?: 'running' | 'approval';
 }
 export interface ToolResult {
   content: (TextPart | ImagePart)[];

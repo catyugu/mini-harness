@@ -18,9 +18,9 @@ export function createConversationController(ctx: Context) {
         report(new Error('Conversation not found'));
         return false;
       }
+      report('');
       projection.reset('loading');
       selection.selectConversation(id, item.workspaceId, revealWorkspace);
-      report('Loading conversation…');
       return projection.refresh();
     },
     clear() {

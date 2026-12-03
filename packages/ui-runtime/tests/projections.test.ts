@@ -39,7 +39,6 @@ test('browser invalidations reach only registered feature owners and dispose ind
       plugins: 0,
       models: 0,
       workspaces: 0,
-      approvals: 0,
       files: 0,
       queue: 0,
     },

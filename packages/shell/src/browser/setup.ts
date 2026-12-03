@@ -3,6 +3,7 @@ import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime
 import { button, field } from '@mini-harness/ui-primitives/primitives';
 import { shellLimits } from '../shared/limits.ts';
 import type { ToolView } from '@mini-harness/conversation/browser/history-api';
+import { registerApprovals } from './approval.ts';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
@@ -13,7 +14,7 @@ function registerConfiguration(ctx: Context) {
       const note = document.createElement('p');
       note.className = 'hint';
       note.textContent =
-        'Enabling Shell authorizes commands to run with your user permissions without per-command confirmation. Use only trusted workspaces.';
+        'Commands run with your user permissions. Standard mode asks before detected dangerous commands; Full access skips this check. This is not a sandbox.';
       form.append(note);
       function limit(key: keyof typeof shellLimits) {
         const { title, description, minimum, maximum } = shellLimits[key];
@@ -33,6 +34,7 @@ function registerConfiguration(ctx: Context) {
         return input;
       }
       const timeout = limit('timeoutMs');
+      const approvalTimeout = limit('approvalTimeoutMs');
       const output = limit('maxOutputBytes');
       const save = button('Save configuration', 'primary');
       save.type = 'submit';
@@ -47,6 +49,7 @@ function registerConfiguration(ctx: Context) {
         try {
           await configuration.patch({
             timeoutMs: timeout.valueAsNumber,
+            approvalTimeoutMs: approvalTimeout.valueAsNumber,
             maxOutputBytes: output.valueAsNumber,
           });
           status.textContent = 'Saved.';
@@ -119,11 +122,12 @@ function renderDiagnostics({ details }: ToolView) {
   return node;
 }
 
-const setup = (ctx: Context) => {
+const setup = async (ctx: Context) => {
+  await registerApprovals(ctx);
   ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
   ctx.effect(() => ctx.miniMessages.registerTool('shell', renderResult));
   ctx.effect(() => ctx.miniMessages.registerTool('shell', renderExitCode, 'summary'));
   ctx.effect(() => ctx.miniMessages.registerTool('shell', renderInput, 'input'));
   ctx.effect(() => ctx.miniMessages.registerTool('shell', renderDiagnostics, 'diagnostics'));
 };
-export default { inject: ['miniMessages'], provide: [], apply: setup };
+export default { inject: ['miniMessages', 'miniProjections'], provide: [], apply: setup };
