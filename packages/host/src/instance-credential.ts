@@ -67,7 +67,10 @@ export function instanceCredential(home: string, reset = false) {
   return token;
 }
 
-export const authenticationMetadata = { title: 'Web Authentication' };
+export const authenticationMetadata = {
+  title: 'Web Authentication',
+  description: 'Provide the access token for the local web app.',
+};
 
 export const authentication = {
   inject: ['harnessState', 'harnessLaunch'],

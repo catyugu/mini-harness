@@ -42,4 +42,7 @@ export default {
   },
 };
 
-export const metadata = { title: 'Plugin Runtime' };
+export const metadata = {
+  title: 'Plugin Runtime',
+  description: 'Load plugins and apply changes to their configuration.',
+};

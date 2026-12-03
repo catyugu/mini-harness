@@ -197,9 +197,14 @@ test('plugin catalog applies configuration and removes disabled browser capabili
   };
   const closeSettings = () => page.getByRole('button', { name: 'Close settings' }).click();
   await openBuiltins();
-  const files = page
-    .getByRole('dialog', { name: 'Settings' })
-    .getByRole('switch', { name: 'Workspace files', exact: true });
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  const core = settings.locator('.builtin-group').filter({
+    has: page.getByRole('heading', { name: 'Core plugins', exact: true }),
+  });
+  const descriptions = core.locator('small');
+  await expect(descriptions).not.toHaveCount(0);
+  await expect(descriptions.filter({ hasText: /^\s*$/ })).toHaveCount(0);
+  const files = settings.getByRole('switch', { name: 'Workspace files', exact: true });
   await expect(files).toBeChecked();
   await files.uncheck();
   await expect(files).not.toBeChecked();

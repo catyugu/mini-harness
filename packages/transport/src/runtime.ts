@@ -25,5 +25,11 @@ export const http = {
   },
 };
 
-export const metadata = { title: 'Transport' };
-export const httpMetadata = { title: 'HTTP Routing' };
+export const metadata = {
+  title: 'Transport',
+  description: 'Notify the browser when server data changes.',
+};
+export const httpMetadata = {
+  title: 'HTTP Routing',
+  description: 'Route HTTP requests and connection upgrades to plugin handlers.',
+};
