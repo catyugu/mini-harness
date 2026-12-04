@@ -27,13 +27,19 @@ export const metadata: PluginInfo = {
 
 export const stateMetadata: PluginInfo = {
   title: 'Conversation state',
-  description: 'Selection, run projection and message contributions',
+  description: 'Selection and run projection',
   browser: 'packages/conversation/src/browser/conversation/state-setup.js',
 };
 
 export const state: Plugin.Object = {
   inject: ['harnessChanges', 'harnessSessions', 'harnessRuns', 'harnessRoutes'],
   apply: setup,
+};
+
+export const renderersMetadata: PluginInfo = {
+  title: 'Message renderers',
+  description: 'Conversation message and record contributions',
+  browser: 'packages/conversation/src/browser/conversation/message-extensions.js',
 };
 
 export const composerMetadata: PluginInfo = {

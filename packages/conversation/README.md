@@ -7,11 +7,12 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 | Entry                  | Responsibility                                                          |
 | ---------------------- | ----------------------------------------------------------------------- |
 | `sessions-data`        | Session metadata, navigation selection and remote updates.              |
-| `conversation-state`   | Run projection, navigation activation and message contributions.        |
+| `conversation-state`   | Run projection and navigation activation.        |
 | `conversation`         | Default conversation frame and feedback.                                |
 | `composer`             | Drafts, editing and submission.                                         |
 | `composer-view`        | Default prompt editor and composer outlets.                             |
 | `sending-mode`         | Default and per-conversation input delivery strategy.                   |
+| `message-renderers`    | Message actions, tool views and record contributions.                    |
 | `history`              | Default messages and record display.                                    |
 | `navigation`           | Conversation tree, search, rename, bulk selection, export and deletion. |
 | `workspace-navigation` | Workspace picker and synchronization with workspace panels.             |
@@ -51,4 +52,4 @@ Server plugins can import [`mini-harness/conversation/display-events`](src/serve
 
 See [frontend composition](../../docs/subsystems/frontend.md), [session coordination](../../docs/subsystems/sessions.md), and the [UI component cookbook](../../docs/cookbook/adding-a-ui-component.md).
 
-Conversation State owns selection activation, run projection and message contributions. The default Conversation, Composer View and History entries mount views against those services. Disabling a view keeps the service and its draft or projection available to a replacement. Models owns the selection controls and writes typed options into the current draft, the permissions plugin owns its selector and draft mode, and Sending Mode contributes the delivery policy and its submit button through the slot registry. Revision receipts report committed input identity directly, without a history scan.
+Conversation State owns selection activation and run projection. Message Renderers owns contribution registration independently of the state and view entries. The default Conversation, Composer View and History entries mount views against those services. Disabling a view keeps the service and its draft or projection available to a replacement. Models owns the selection controls and writes typed options into the current draft, the permissions plugin owns its selector and draft mode, and Sending Mode contributes the delivery policy and its submit button through the slot registry. Revision receipts report committed input identity directly, without a history scan.

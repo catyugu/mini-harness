@@ -38,6 +38,8 @@ plugins:
     name: '@mini-harness/conversation-navigation'
   - id: workspace-navigation
     name: '@mini-harness/workspace-navigation'
+  - id: message-renderers
+    name: '@mini-harness/message-renderers'
   - id: conversation-state
     name: '@mini-harness/conversation-state'
   - id: conversation

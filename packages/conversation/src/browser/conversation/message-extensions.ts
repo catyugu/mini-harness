@@ -1,3 +1,4 @@
+import type { Context } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { LiveRecord } from '@mini-harness/runs/stream';
 import type {
@@ -155,3 +156,10 @@ export class MessageExtensions {
     if (render) return this.renderWithLifetime(signal, (lifetime) => render(tool, lifetime));
   }
 }
+
+export default {
+  provide: ['miniMessages'],
+  apply(ctx: Context) {
+    ctx.provide('miniMessages', new MessageExtensions());
+  },
+};
