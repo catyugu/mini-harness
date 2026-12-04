@@ -18,6 +18,7 @@ import { projectTimeline, recordRun, runRecords, settledPrefix } from './history
 import { RunEvents } from './events.ts';
 import type { RunInput, RunPolicy, RunPort, RunSubmission } from './api.ts';
 import type {} from './execution-api.ts';
+import { executionInput } from './execution-input.ts';
 import type { SessionStore } from '@mini-harness/sessions/records';
 
 interface Revision extends RunInput {
@@ -167,12 +168,11 @@ export class Runs implements RunPort {
           const strategy = ctx.get('harnessRunExecution');
           if (!strategy)
             throw new DomainError('unavailable', 'No conversation execution strategy is available');
-          return strategy.execute(ctx, record, {
-            inbox,
+          const answer = await strategy.execute(ctx, record, executionInput(
+            this.registry.log(id),
             task,
             signal,
-            revision: prepared,
-            emit: (event) => {
+            (event) => {
               if (event.type !== 'user') {
                 events.publish(event);
                 return;
@@ -194,7 +194,10 @@ export class Runs implements RunPort {
                 model: event.model,
               });
             },
-          });
+            prepared,
+          ));
+          events.publish({ type: 'complete', text: answer });
+          return answer;
         });
       },
     );
@@ -214,7 +217,7 @@ export class Runs implements RunPort {
     void events.handle.result.then(
       (answer) => {
         settled(answer);
-        this.wake(id);
+        this.wake(id, pending);
       },
       () => {
         settled(info.error);
@@ -232,7 +235,7 @@ export class Runs implements RunPort {
 
   send(id: string, input: RunSubmission) {
     this.assertOpen();
-    const record = this.registry.assertAvailable(id);
+    this.registry.assertAvailable(id);
     const origin = input.origin ?? { source: 'plugin' };
     const mode = input.mode ?? (origin.source === 'user' ? defaultMessageMode : 'queue');
     if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
@@ -247,21 +250,6 @@ export class Runs implements RunPort {
       throw new DomainError('conflict', 'Queue is full');
     validateModelOptions(input.model, input.thinkingLevel);
     const selection = { mode, origin, model: input.model, thinkingLevel: input.thinkingLevel };
-    const imageCount = Array.isArray(input.attachments)
-      ? input.attachments.filter(
-          (file) => typeof file?.mimeType === 'string' && imageMimeType.test(file.mimeType),
-        ).length
-      : 0;
-    if (imageCount) {
-      let context: Context | undefined;
-      try {
-        context = this.scopes.context(`session:${id}`);
-      } catch (error) {
-        // Lazy scopes resolve their model during delivery.
-        if (!(error instanceof DomainError) || error.code !== 'unavailable') throw error;
-      }
-      if (context) context.get('harnessRunExecution')?.checkImages?.(context, record, selection, imageCount);
-    }
     inbox.enqueue({
       id: messageId,
       ...selection,
@@ -517,10 +505,7 @@ export class Runs implements RunPort {
     const task = this.tasks.start(
       { owner: this.lane(id), lane: this.lane(id), provider, signal: this.ctx.fiber.signal },
       ({ id: taskId, signal }) =>
-        this.withRunContext(id, signal, async (ctx, signal) => {
-          ctx.get('harnessRunExecution')?.beforeTask?.(id);
-          return work(ctx, signal, taskId);
-        }),
+        this.withRunContext(id, signal, (ctx, signal) => work(ctx, signal, taskId)),
     );
     this.changed(id);
     try {

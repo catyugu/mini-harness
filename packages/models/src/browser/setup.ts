@@ -29,16 +29,16 @@ const setup = async (ctx: Context) => {
   });
   ctx.inject(['miniComposer', 'miniRunProjection', 'miniSlots'], (composer) => {
     const selections = modelSelections(composer);
-    composer.on('composer/before-send', ({ model }) => {
+    composer.on('composer/before-send', ({ model, attachments }) => {
       if (composer.miniRunProjection.running()) return;
       const { models, recent } = composer.miniModels.get();
       const choice = model ?? recent;
-      if (
-        !models.some(
-          ({ configured, provider, id }) => configured && choice?.provider === provider && choice.id === id,
-        )
-      )
-        return 'Choose a configured model before sending.';
+      const selected = models.find(
+        ({ configured, provider, id }) => configured && choice?.provider === provider && choice.id === id,
+      );
+      if (!selected) return 'Choose a configured model before sending.';
+      if (!selected.input.includes('image') && attachments?.some(({ mimeType }) => mimeType.startsWith('image/')))
+        return 'The selected model does not support image input. Choose an image-capable model and retry.';
     });
     composer.effect(() =>
       composer.miniSlots.register(

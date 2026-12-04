@@ -32,7 +32,7 @@ Runs owns visible transcript projection, history search and revision preparation
 
 ## Execution strategy
 
-The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Runs supplies the task context, durable inbox, revision input and replay publisher to the strategy. Its signal owns cancellation.
+The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Runs supplies task cancellation, durable inbox delivery, revision input and message submission. The strategy prepares inputs and submits assistant or tool messages; Runs writes the records and publishes the matching replay events. Completion is derived from the strategy's return value.
 
 ## Conversation hooks
 

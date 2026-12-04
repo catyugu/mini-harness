@@ -1,4 +1,4 @@
-import { modelContext } from '@mini-harness/runs/model-context';
+import { closeUnfinishedTools, modelContext } from '@mini-harness/runs/model-context';
 import { originalMessage } from '@mini-harness/runs/tool-journal';
 import { modelAuditEntries, requestDefinition } from '@mini-harness/runs/model-audit';
 import type { Context, Plugin } from 'mini-harness/cordis';
@@ -79,7 +79,8 @@ function setup(ctx: Context) {
               compacting.add(id);
               notify(id);
               try {
-                const log = sessions.log(params.id);
+                const log = sessions.log(id);
+                closeUnfinishedTools(log);
                 const projection = modelContext(log);
                 if (!projection.contextMessages.length)
                   throw new HttpError('invalid_input', 'Nothing to compact in this conversation');

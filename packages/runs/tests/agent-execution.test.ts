@@ -10,6 +10,7 @@ import { rmSync } from 'node:fs';
 import { Type } from 'typebox';
 import { randomUUID } from 'node:crypto';
 import { Inbox } from '../src/inbox.ts';
+import { executionInput } from '../src/execution-input.ts';
 import type { InboxItem } from '../src/execution-api.ts';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunStreamEvent } from '../src/shared/stream.ts';
@@ -105,7 +106,7 @@ async function fixture(
       ctx: Run[0],
       record: Run[1],
       text: string,
-      emit: Run[2]['emit'],
+      emit: (event: RunStreamEvent) => void,
       options: Pick<Run[2], 'signal'> & {
         choice?: InboxItem['model'];
         images?: InboxItem['images'];
@@ -124,7 +125,7 @@ async function fixture(
       let answer = '';
       while (new Inbox(log).pending().length)
         answer = await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-          sessionRun.execute(ctx, record, { emit, inbox: new Inbox(log), signal: task.signal, task }),
+          sessionRun.execute(ctx, record, executionInput(log, task, task.signal, emit)),
         ).result;
       return answer;
     },

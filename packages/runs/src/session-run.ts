@@ -1,5 +1,5 @@
-import { modelContext, type SessionContext } from './model-context.ts';
-import { acceptToolResult, recordToolExecution, toolRecord } from './tool-journal.ts';
+import { closeUnfinishedTools, modelContext, type SessionContext } from './model-context.ts';
+import { recordToolExecution } from './tool-journal.ts';
 import { toolAvailable } from '@mini-harness/tools/execution';
 import { conversationTools } from './tool-selection.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -23,18 +23,15 @@ import {
   type NativeMessage,
   type NativeAssistantMessage,
   type NativeUserMessage,
-  type ToolCallPart,
 } from '@mini-harness/llm/api';
 import { recordPublisher } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type { MessageMode } from './shared/queue.ts';
 import type { MessageOrigin } from '@mini-harness/input/message';
-import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { recordModelRequest, recordModelAttempt, recordModelDiagnostic } from './model-audit.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
 import {
-  displayMessage,
   type InboxItem,
   type RunExecution,
   type RunExecutionInput,
@@ -80,61 +77,6 @@ function selectInputModel(
 export class SessionRun implements RunExecution {
   constructor(private readonly sessions: Pick<SessionStore, 'workspacePath' | 'assertAvailable' | 'log'>) {}
 
-  /** Never retry an unknown tool outcome after restart or provider failure. */
-  closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
-    const pending = new Map<string, ToolCallPart>();
-    for (const message of modelContext(log).contextMessages) {
-      if (message.role === 'assistant')
-        for (const part of message.content) if (part.type === 'toolCall') pending.set(part.id, part);
-      if (message.role === 'toolResult') pending.delete(message.toolCallId);
-    }
-    if (!pending.size) return;
-    const branch = new Set(log.branch().map(({ id }) => id));
-    const executed = new Map(
-      log.entries().flatMap((entry) => {
-        const record = toolRecord(entry);
-        return record?.type === 'execution' && record.parentId !== null && branch.has(record.parentId)
-          ? [[record.result.toolCallId, record] as const]
-          : [];
-      }),
-    );
-    for (const call of pending.values()) {
-      const execution = executed.get(call.id);
-      if (execution) acceptToolResult(log, execution.id, execution.result.content);
-      else
-        log.append({
-          type: 'message',
-          message: toolFailure(
-            call,
-            cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
-            'cancelled',
-          ),
-        });
-    }
-  }
-
-  checkImages(
-    ctx: Context,
-    record: SessionRecord,
-    input: Pick<InboxItem, 'model' | 'thinkingLevel' | 'mode' | 'origin'>,
-    count: number,
-  ) {
-    const models = ctx.get('harnessModels');
-    if (!models) return;
-    const { capabilities } = selectInputModel(
-      models,
-      input,
-      modelContext(this.sessions.log(record.id)),
-      ctx.get('harnessModelPreference')?.recent() ?? undefined,
-      record.parentId,
-    );
-    assertImageInput(capabilities, count);
-  }
-
-  beforeTask(sessionId: string) {
-    this.closeUnfinishedTools(this.sessions.log(sessionId));
-  }
-
   async execute(ctx: Context, record: SessionRecord, options: RunExecutionInput): Promise<string> {
     const { id } = record;
     const { signal, task, revision, inbox, emit } = options;
@@ -150,7 +92,7 @@ export class SessionRun implements RunExecution {
     const submissionId = task.id;
     signal.throwIfAborted();
     const log = this.sessions.log(id);
-    if (!revision) this.closeUnfinishedTools(log);
+    if (!revision) closeUnfinishedTools(log);
     type Input = Pick<InboxItem, 'text' | 'images' | 'input' | 'model' | 'thinkingLevel'> &
       Partial<Pick<InboxItem, 'mode' | 'origin'>>;
 
@@ -199,48 +141,20 @@ export class SessionRun implements RunExecution {
       };
     };
 
-    const commit = async (
-      prepared: Awaited<ReturnType<typeof prepare>>,
-      origin: MessageOrigin,
-      inboxId?: string,
-    ) => {
-      signal.throwIfAborted();
-      this.sessions.assertAvailable(id);
-      const edit = inboxId ? undefined : revision;
-      const event = {
-        type: 'message',
-        message: { role: 'user', content: prepared.content, timestamp: Date.now() },
-        presentation: prepared.presentation,
-        selection: prepared.selection,
-        submissionId,
-        inboxId,
-        origin,
-      } as const;
-      const entry = edit ? log.revise(event, edit.parentId, edit.expectedLeafId) : log.append(event);
-      await emit({
-        type: 'user',
-        source: origin.source,
-        ...prepared.selection,
-        revised: Boolean(edit),
-        message: displayMessage(entry, event.message, submissionId),
-      });
-    };
     const originOf = (item: InboxItem): MessageOrigin => item.origin ?? { source: 'user' };
     const deliver = (modes: MessageMode[], requireInput = false) =>
       inbox.deliver(
         modes,
         signal,
         (item) => prepare(item, selection(item), originOf(item)),
-        (item, prepared) => commit(prepared, originOf(item), item.id),
         requireInput,
       );
     if (revision) {
       const origin = { source: 'user' } as const;
-      await commit(
+      revision.commit(
         await prepare(revision, selection(revision, modelContext(log, revision.parentId)), origin),
-        origin,
       );
-      this.closeUnfinishedTools(log);
+      closeUnfinishedTools(log);
     } else {
       if (!(await deliver(['interrupt', 'steer', 'queue'], true))) return '';
       while (await deliver(['interrupt'])) {
@@ -277,7 +191,7 @@ export class SessionRun implements RunExecution {
       }));
       const systemPrompt =
         (await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
-      const messages = await projectMessages(modelContext(log).contextMessages, signal);
+      const messages = await projectMessages(current.contextMessages, signal);
       const advertisedTools = new Map(tools.filter(toolAvailable).map((tool) => [tool.name, tool]));
       const schemas = metadata
         .filter(({ name }) => advertisedTools.has(name))
@@ -371,14 +285,7 @@ export class SessionRun implements RunExecution {
               }
             }
           }
-          const entry =
-            executionId && !transformError
-              ? acceptToolResult(log, executionId, output.content)
-              : log.append({ type: 'message', message: output, elapsedMs: output.elapsedMs });
-          emit({
-            type: 'tool-end',
-            message: displayMessage(entry, output, submissionId, call.arguments),
-          });
+          options.toolResult(output, call.arguments, transformError ? undefined : executionId);
           if (transformError) throw transformError;
         },
       };
@@ -421,15 +328,7 @@ export class SessionRun implements RunExecution {
           }
           const { diagnostic, message: result } = event;
           if (diagnostic) recordModelDiagnostic(log, diagnostic);
-          const assistant = log.append({
-            type: 'message',
-            message: result,
-            ...(displays.length && { displays }),
-          });
-          emit({
-            type: 'assistant-end',
-            message: displayMessage(assistant, result, submissionId),
-          });
+          options.assistant(result, displays.length ? displays : undefined);
         },
         afterTurn: async () => {
           if (await deliver(['steer'])) return 'continue';
@@ -437,11 +336,9 @@ export class SessionRun implements RunExecution {
         prepare: prepareTurn,
       })
       .catch((error) => {
-        if (signal.aborted) this.closeUnfinishedTools(log, true);
+        if (signal.aborted) closeUnfinishedTools(log, true);
         throw error;
       });
-    const text = textOf(answer);
-    emit({ type: 'complete', text });
-    return text;
+    return textOf(answer);
   }
 }

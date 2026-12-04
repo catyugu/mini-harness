@@ -2,7 +2,9 @@ import { RequestMessages, type InputMeasurement, type NativeMessage } from '@min
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { SessionLogPort, SessionLogReader, SessionEntry } from '@mini-harness/sessions/log-api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
-import { originalMessage } from './tool-journal.ts';
+import { acceptToolResult, originalMessage, toolRecord } from './tool-journal.ts';
+import { toolFailure } from '@mini-harness/tools/execution';
+import type { ToolCallPart } from '@mini-harness/llm/api';
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
 export interface MessagePatch {
@@ -126,3 +128,37 @@ export function replaceContext(
     leafId,
   );
 }
+
+/** Never retry an unknown tool outcome after restart or provider failure. */
+export function closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
+  const pending = new Map<string, ToolCallPart>();
+  for (const message of modelContext(log).contextMessages) {
+    if (message.role === 'assistant')
+      for (const part of message.content) if (part.type === 'toolCall') pending.set(part.id, part);
+    if (message.role === 'toolResult') pending.delete(message.toolCallId);
+  }
+  if (!pending.size) return;
+  const branch = new Set(log.branch().map(({ id }) => id));
+  const executed = new Map(
+    log.entries().flatMap((entry) => {
+      const record = toolRecord(entry);
+      return record?.type === 'execution' && record.parentId !== null && branch.has(record.parentId)
+        ? [[record.result.toolCallId, record] as const]
+        : [];
+    }),
+  );
+  for (const call of pending.values()) {
+    const execution = executed.get(call.id);
+    if (execution) acceptToolResult(log, execution.id, execution.result.content);
+    else
+      log.append({
+        type: 'message',
+        message: toolFailure(
+          call,
+          cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
+          'cancelled',
+        ),
+      });
+  }
+}
+

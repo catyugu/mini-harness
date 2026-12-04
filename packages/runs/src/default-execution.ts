@@ -15,12 +15,6 @@ const plugin: Plugin.Object = {
       execute(scope, record, options) {
         return ctx.fiber.run((signal) => run.execute(scope, record, { ...options, signal }), options.signal);
       },
-      checkImages(scope, record, input, count) {
-        run.checkImages(scope, record, input, count);
-      },
-      beforeTask(id) {
-        run.beforeTask(id);
-      },
     });
   },
 };

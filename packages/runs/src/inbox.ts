@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { SessionEntry, SessionLogPort, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { messageModes, type MessageMode, type QueueEntry } from './shared/queue.ts';
 
-import type { InboxItem, RunInbox } from './execution-api.ts';
+import type { InboxItem } from './execution-api.ts';
 
 type InboxEvent =
   | { type: 'enqueue'; item: InboxItem }
@@ -102,7 +102,7 @@ export function inboxProjection(log: SessionLogReader) {
 }
 
 /** Acceptance and delivery acknowledgements live in the session log. */
-export class Inbox implements RunInbox {
+export class Inbox {
   constructor(private readonly log: SessionLogPort) {}
 
   private get state() {
@@ -179,7 +179,7 @@ export class Inbox implements RunInbox {
     modes: readonly InboxItem['mode'][],
     signal: AbortSignal,
     prepare: (item: InboxItem) => Promise<P>,
-    commit: (item: InboxItem, prepared: P) => Promise<void>,
+    commit: (item: InboxItem, prepared: P) => void,
     requireInput = false,
   ) {
     signal.throwIfAborted();
@@ -196,11 +196,10 @@ export class Inbox implements RunInbox {
       }
       signal.throwIfAborted();
       if (this.next(modes)?.id !== item.id) continue;
-      await commit(item, prepared);
-      return true;
+      commit(item, prepared);
+      return item;
     }
     if (requireInput && failure) throw failure.error;
-    return false;
   }
 
   cancel(id?: string) {

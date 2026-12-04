@@ -1,9 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ImageInput, MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
-import type { ModelSelection, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelSelection, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { TaskContext } from '@mini-harness/tasks/api';
 import type { MessageMode } from './shared/queue.ts';
+import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm/api';
+import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type { RunStreamEvent } from './shared/stream.ts';
 export { displayMessage } from '@mini-harness/sessions/projection';
 export { projectTranscript } from './transcript.ts';
@@ -20,38 +22,40 @@ export interface InboxItem {
   thinkingLevel?: ThinkingLevel | null;
 }
 
+export interface PreparedRunInput {
+  content: NativeUserMessage['content'];
+  presentation: PreparedMessage;
+  selection: { model: ModelChoice; thinkingLevel?: ThinkingLevel };
+}
+
 export interface RunInbox {
   hasValid(mode: MessageMode, validate: (item: InboxItem) => unknown): boolean;
-  /** The callback commits the message and its delivery ID in one durable record. */
-  deliver<T>(
+  /** Prepare and durably acknowledge the next input. No acknowledgement is needed from the strategy. */
+  deliver(
     modes: readonly MessageMode[],
     signal: AbortSignal,
-    prepare: (item: InboxItem) => Promise<T>,
-    commit: (item: InboxItem, prepared: T) => Promise<void>,
+    prepare: (item: InboxItem) => Promise<PreparedRunInput>,
     requireInput?: boolean,
-  ): Promise<boolean>;
+  ): Promise<InboxItem | undefined>;
 }
+
+export type RevisionInput = Pick<InboxItem, 'text' | 'images' | 'input' | 'model' | 'thinkingLevel'> & {
+  parentId: string | null;
+  expectedLeafId: string | null;
+};
 
 export interface RunExecutionInput {
   signal: AbortSignal;
   task: TaskContext;
   inbox: RunInbox;
-  emit(event: RunStreamEvent): void | Promise<void>;
-  revision?: Pick<InboxItem, 'text' | 'images' | 'input' | 'model' | 'thinkingLevel'> & {
-    parentId: string | null;
-    expectedLeafId: string | null;
-  };
+  revision?: RevisionInput & { commit(prepared: PreparedRunInput): void };
+  assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
+  toolResult(message: NativeToolMessage, args: unknown, executionId?: string): void;
+  emit(event: Exclude<RunStreamEvent, { type: 'user' | 'assistant-end' | 'tool-end' | 'complete' }>): void;
 }
 
 export interface RunExecution {
   execute(ctx: Context, session: SessionRecord, input: RunExecutionInput): Promise<string>;
-  checkImages?(
-    ctx: Context,
-    session: SessionRecord,
-    input: Pick<InboxItem, 'mode' | 'origin' | 'model' | 'thinkingLevel'>,
-    count: number,
-  ): void;
-  beforeTask?(sessionId: string): void;
 }
 
 declare module 'mini-harness/cordis' {

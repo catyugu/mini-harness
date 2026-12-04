@@ -58,7 +58,8 @@ export type RunStreamEvent =
       revised: boolean;
       message: Extract<ViewMessage, { role: 'user' }>;
     }
-  | { type: 'delta' | 'complete'; text: string }
+  | { type: 'delta'; text: string }
+  | { type: 'complete'; text: string }
   | ToolProgress
   | ToolOutput
   | { type: 'error'; error: string };

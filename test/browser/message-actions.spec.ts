@@ -189,18 +189,6 @@ test('image validation keeps the draft available for an image-capable model', as
       writeJson(file, config);
     },
   });
-  let releaseHistory = () => {};
-  const historyHeld = new Promise<void>((release) => {
-    releaseHistory = release;
-  });
-  await page.route(
-    '**/api/sessions/*/history',
-    async (route) => {
-      await historyHeld;
-      await route.continue();
-    },
-    { times: 1 },
-  );
   await page.goto(host.url + '/#token=' + host.token);
   await page
     .locator('#composer input[type=file]')
@@ -211,13 +199,7 @@ test('image validation keeps the draft available for an image-capable model', as
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const error = page.getByRole('status').filter({ hasText: 'does not support image input' });
   await prompt.fill('Read the picture');
-  try {
-    await send.click();
-    await expect(page.getByText('Loading conversation…')).toBeVisible();
-    await expect(error).toBeVisible();
-  } finally {
-    releaseHistory();
-  }
+  await send.click();
   await expect(send).toBeEnabled();
   await expect(error).toBeVisible();
   await expect(prompt).toHaveText('Read the picture');
