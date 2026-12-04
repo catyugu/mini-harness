@@ -26,8 +26,10 @@ export function projectTimeline(
   records: ReturnType<typeof runRecords>,
   leafId?: string | null,
 ) {
-  const { timeline, timelineSequences, model, thinkingLevel, leafId: leaf } = projectTranscript(log, leafId);
-  const branch = new Set(log.branch(leafId).map(({ id }) => id));
+  const { timeline, timelineSequences, model, thinkingLevel, leafId: leaf, branchIds } = projectTranscript(
+    log,
+    leafId,
+  );
   const entries: RunHistoryEntry[] = [];
   let index = 0;
   let runId: string | undefined;
@@ -37,7 +39,7 @@ export function projectTimeline(
       runId = isRunning(run) ? run.id : undefined;
       const { id, state, error, startedAt, finishedAt } = run;
       if (
-        (parentId === null || branch.has(parentId)) &&
+        (parentId === null || branchIds.has(parentId)) &&
         (state === 'failed' || state === 'cancelled' || state === 'interrupted')
       )
         entries.push({ type: 'termination', id, state, error, startedAt, finishedAt });

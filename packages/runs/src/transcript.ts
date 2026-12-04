@@ -1,10 +1,11 @@
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
-import { modelContext, type SessionContext } from './model-context.ts';
+import type { SessionContext } from './model-context.ts';
 import { originalMessage } from './tool-journal.ts';
 import type { HistoryEntry } from '@mini-harness/sessions/message';
 import { displayMessage, displayRecords } from '@mini-harness/sessions/projection';
 
-export interface Transcript extends SessionContext {
+export interface Transcript extends Pick<SessionContext, 'leafId' | 'model' | 'thinkingLevel'> {
+  branchIds: Set<string>;
   timeline: HistoryEntry[];
   timelineSequences: number[];
 }
@@ -23,9 +24,19 @@ export function projectTranscript(log: SessionLogReader, leafId?: string | null)
 
 /** Read projections are pure and never write synthetic history back into the transcript. */
 function project(log: SessionLogReader, leafId?: string | null): Transcript {
-  const state: Transcript = { ...modelContext(log, leafId), timeline: [], timelineSequences: [] };
+  const state: Transcript = {
+    leafId: leafId === undefined ? log.leafId : leafId,
+    branchIds: new Set(),
+    timeline: [],
+    timelineSequences: [],
+  };
   const calls = new Map<string, unknown>();
   for (const entry of log.branch(leafId)) {
+    state.branchIds.add(entry.id);
+    if (entry.type === 'message' && entry.selection) {
+      state.model = entry.selection.model;
+      state.thinkingLevel = entry.selection.thinkingLevel;
+    }
     const start = state.timeline.length;
     state.timeline.push(...displayRecords(entry));
     const message = originalMessage(log, entry);

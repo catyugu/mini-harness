@@ -1,4 +1,5 @@
 import { projectTranscript } from '../src/transcript.ts';
+import { modelContext } from '../src/model-context.ts';
 import { modelAuditEntries, requestSnapshot } from '../src/model-audit.ts';
 import { isViewMessage } from '@mini-harness/sessions/message';
 import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
@@ -208,7 +209,7 @@ test('an alternative executor owns the model protocol and executes without the r
   assert.equal(executions, 0);
   assert.equal(requests, 2);
   assert.ok(
-    projectTranscript(sessions.log(record.id)).contextMessages.some(
+    modelContext(sessions.log(record.id)).contextMessages.some(
       (message) => message.role === 'toolResult' && message.toolCallId === 'custom-call',
     ),
   );
@@ -612,7 +613,7 @@ test(
       },
     });
     const log = () =>
-      projectTranscript(sessions.log(record.id)).contextMessages.filter(
+      modelContext(sessions.log(record.id)).contextMessages.filter(
         (message) => message.role === 'toolResult',
       );
     const started: string[] = [];
