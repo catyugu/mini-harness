@@ -31,32 +31,36 @@ function setup(ctx: Context) {
   ctx.effect(() => fileCompletion(ctx));
   ctx.inject(['miniSlots', 'miniRunProjection'], (scope) => {
     const runs = scope.miniRunProjection;
-    scope.effect(() => scope.miniSlots.register('conversation.run-summary', (signal) => {
-      const node = document.createElement('details');
-      node.id = 'changedFiles';
-      const summary = node.appendChild(document.createElement('summary'));
-      const list = node.appendChild(document.createElement('ul'));
-      function render() {
-        const { run, history } = runs.get();
-        const paths = new Set<string>();
-        for (const entry of history?.timeline ?? []) {
-          if (entry.type !== 'message' || entry.role !== 'toolResult' || entry.runId !== run?.id) continue;
-          const path = entry.details?.changedPath;
-          if (typeof path === 'string') paths.add(path);
+    scope.effect(() =>
+      scope.miniSlots.register('conversation.run-summary', (signal) => {
+        const node = document.createElement('details');
+        node.id = 'changedFiles';
+        const summary = node.appendChild(document.createElement('summary'));
+        const list = node.appendChild(document.createElement('ul'));
+        function render() {
+          const { run, history } = runs.get();
+          const paths = new Set<string>();
+          for (const entry of history?.timeline ?? []) {
+            if (entry.type !== 'message' || entry.role !== 'toolResult' || entry.runId !== run?.id) continue;
+            const path = entry.details?.changedPath;
+            if (typeof path === 'string') paths.add(path);
+          }
+          node.hidden = !paths.size;
+          if (!paths.size) node.open = false;
+          summary.textContent = paths.size + (paths.size === 1 ? ' file changed' : ' files changed');
+          list.replaceChildren(
+            ...Array.from(paths, (path) => {
+              const item = document.createElement('li');
+              item.textContent = path;
+              return item;
+            }),
+          );
         }
-        node.hidden = !paths.size;
-        if (!paths.size) node.open = false;
-        summary.textContent = paths.size + (paths.size === 1 ? ' file changed' : ' files changed');
-        list.replaceChildren(...Array.from(paths, (path) => {
-          const item = document.createElement('li');
-          item.textContent = path;
-          return item;
-        }));
-      }
-      render();
-      runs.subscribe(['run', 'history'], render, signal);
-      return node;
-    }));
+        render();
+        runs.subscribe(['run', 'history'], render, signal);
+        return node;
+      }),
+    );
   });
 }
 

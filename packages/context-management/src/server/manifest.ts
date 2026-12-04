@@ -100,7 +100,8 @@ function setup(ctx: Context) {
                   maxTokens,
                 } = requestDefinition(log, latest.id);
                 const models = scoped.get('harnessModels');
-                if (!models) throw new HttpError('unavailable', 'Context management requires the model runtime');
+                if (!models)
+                  throw new HttpError('unavailable', 'Context management requires the model runtime');
                 const binding = selectModel(models, [choice]);
                 const { model, capabilities } = binding;
                 const manager = new ContextManagement(models, binding, modelRetry(scoped, id));

@@ -46,7 +46,11 @@ export function setup(ctx: Context) {
               changes.invalidate('files', session.workspaceId ?? undefined);
               const changedPath = relative(root, resolve(root, path)).split(sep).join('/');
               return result.state === 'finished'
-                ? { ...result, details: { ...result.details, changedPath }, detailKeys: [...(result.detailKeys ?? []), 'changedPath'] }
+                ? {
+                    ...result,
+                    details: { ...result.details, changedPath },
+                    detailKeys: [...(result.detailKeys ?? []), 'changedPath'],
+                  }
                 : result;
             },
           };
