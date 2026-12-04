@@ -66,10 +66,7 @@ function parseRecord(line: string) {
   return entry;
 }
 
-export function readRecordAt(
-  file: string,
-  address: RecordAddress,
-): SessionEntry {
+export function readRecordAt(file: string, address: RecordAddress): SessionEntry {
   const handle = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
     checkFile(handle, file);
@@ -261,7 +258,11 @@ export class SessionLog implements SessionLogPort {
     return this.persist(event, this.leafId, expectedLeafId);
   }
 
-  revise(event: Extract<SessionEvent, { type: 'message' }>, parentId: string | null, expectedLeafId: string | null) {
+  revise(
+    event: Extract<SessionEvent, { type: 'message' }>,
+    parentId: string | null,
+    expectedLeafId: string | null,
+  ) {
     return this.persist(event, parentId, expectedLeafId);
   }
 
@@ -277,7 +278,12 @@ export class SessionLog implements SessionLogPort {
   serialize() {
     if (this.closed) throw new Error('Session log is closed');
     checkFile(this.handle, this.file, this.length);
-    return [JSON.stringify(this.header), ...this.records.map((entry) => JSON.stringify({ ...entry, checksum: digest(entry) }))].join('\n') + '\n';
+    return (
+      [
+        JSON.stringify(this.header),
+        ...this.records.map((entry) => JSON.stringify({ ...entry, checksum: digest(entry) })),
+      ].join('\n') + '\n'
+    );
   }
 
   close() {

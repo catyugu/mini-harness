@@ -23,7 +23,14 @@ import {
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
 import type { CapabilityObservation } from '@mini-harness/plugin-api/observations';
 import type { SessionRecord } from './shared/identity.ts';
-import { advancesBranch, SessionLog, readRecordAt, syncDirectory, type RecordAddress, type LogIndex } from './log.ts';
+import {
+  advancesBranch,
+  SessionLog,
+  readRecordAt,
+  syncDirectory,
+  type RecordAddress,
+  type LogIndex,
+} from './log.ts';
 import { loadCatalog, type CatalogState } from './catalog.ts';
 import {
   attachmentDirectory,
