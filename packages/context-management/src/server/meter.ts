@@ -2,13 +2,12 @@ import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-aud
 import type {
   InputMeasurement,
   InputTokenCounts,
-  LlmPort,
+  ModelBinding,
   LlmRequest,
   NativeContent,
   NativeMessage,
 } from '@mini-harness/llm/api';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
-import type { ProviderModel } from '@mini-harness/models/catalog';
 import { DomainError } from '@mini-harness/platform/errors';
 
 function units(character: string) {
@@ -94,10 +93,10 @@ export type MeasuredRequest = LlmRequest & { maxTokens: number; inputMeasurement
 
 export async function measure(
   request: LlmRequest,
-  capability: ProviderModel,
-  llm: Pick<LlmPort, 'countInputTokens'>,
+  binding: Pick<ModelBinding, 'capabilities' | 'countInputTokens'>,
   calibrate: () => number,
 ): Promise<MeasuredRequest> {
+  const capability = binding.capabilities;
   const window = capability.contextWindow;
   const maxTokens = request.maxTokens ?? capability.maxTokens;
   if (
@@ -112,7 +111,7 @@ export async function measure(
       'Configure a valid context window and output limit for ' + request.model.id,
     );
   const prepared = { ...request, maxTokens };
-  const exact = await llm.countInputTokens(prepared);
+  const exact = await binding.countInputTokens(prepared);
   if (
     exact &&
     ![exact.system, exact.tools, exact.messages].every((count) => Number.isSafeInteger(count) && count >= 0)

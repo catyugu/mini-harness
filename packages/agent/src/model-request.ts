@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ModelStreamError, validateNativeMessage } from '@mini-harness/llm/api';
 import type {
-  LlmPort,
+  ModelBinding,
   LlmRequest,
   ModelAttemptMetrics,
   ModelErrorKind,
@@ -28,7 +28,7 @@ function failedMessage(
 }
 
 export async function requestModel(
-  llm: Pick<LlmPort, 'stream'>,
+  llm: Pick<ModelBinding, 'stream'>,
   request: LlmRequest,
   options: {
     request?(request: LlmRequest): void;

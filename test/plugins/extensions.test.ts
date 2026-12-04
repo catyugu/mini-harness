@@ -193,11 +193,11 @@ test('an application plugin registers an LLM adapter and composes execution hook
     'transport',
     {},
     `
-export const inject = ["harnessLlm", "harnessModels"];
+export const inject = ["harnessModels"];
 export const apply = (ctx) => {
     let attempts = 0;
     const modelCatalog = ctx.harnessModels;
-    ctx.effect(() => ctx.harnessLlm.registerOverride({
+    ctx.effect(() => ctx.harnessModels.registerOverride({
     accepts: (choice) => choice.provider === 'local-mock',
     async *stream(request) {
       if (!modelCatalog.resolve(request.model)) throw new Error('missing catalog');
@@ -503,7 +503,7 @@ test('Web runs with an independent model contribution and no Pi model store', as
     'independent-model',
     {},
     `
-export const inject = ['harnessModels', 'harnessLlm'];
+export const inject = ['harnessModels'];
 export function apply(ctx) {
   const resolve = (choice) => choice.provider === 'local-fixture'
     ? { provider: 'local-fixture', id: choice.id }
@@ -612,18 +612,7 @@ export function apply(ctx) {
   await toggle('model-tie', false);
   assert.deepEqual(list(), []);
   assert.equal(ctx.harnessModels.resolve(model), undefined);
-  await assert.rejects(
-    ctx.harnessLlm.stream(
-      {
-        model,
-        messages: [],
-        systemPrompt: '',
-        signal: new AbortController().signal,
-      },
-      () => assert.fail('An ambiguous model must not stream'),
-    ),
-    /Multiple model adapters/,
-  );
+  await assert.rejects(sendRun(ctx.harnessRuns, session.id, 'Ambiguous model', undefined, { model }), /Unknown model|Configure a model/);
   await toggle('model-tie', true);
   assert.equal(list()[0]?.name, 'model-high');
   await toggle('model-high', true);
@@ -639,8 +628,8 @@ export function apply(ctx) {
       assert.fail('Ambiguous adapter must not stream');
     },
   };
-  const first = ctx.harnessLlm.registerOverride(adapter);
-  const second = ctx.harnessLlm.registerOverride(adapter);
+  const first = ctx.harnessModels.registerOverride(adapter);
+  const second = ctx.harnessModels.registerOverride(adapter);
   try {
     assert.equal(ctx.harnessModels.resolve(model), undefined);
     assert.deepEqual(ctx.harnessModelPreference.recent(), null);
@@ -709,13 +698,17 @@ test(
     });
     let released = false;
     const model = { provider: 'stream-lifetime', id: 'test' };
-    const fiber = ctx.inject(['harnessLlm'], (plugin) => {
+    const fiber = ctx.inject(['harnessModels'], (plugin) => {
       plugin.effect(() => () => {
         released = true;
       });
       plugin.effect(() =>
-        plugin.harnessLlm.registerOverride({
-          accepts: (choice) => choice.provider === model.provider,
+        plugin.harnessModels.register({
+          list: () => [{ ...model, name: model.id, configured: true, thinkingLevels: [], input: ['text'] }],
+          resolve: (choice) => choice.provider === model.provider && choice.id === model.id
+            ? { model, capabilities: { id: model.id, name: model.id, input: ['text'], contextWindow: 8192, maxTokens: 1024, reasoning: false } }
+            : undefined,
+        }, {
           async *stream({ signal }) {
             try {
               yield { type: 'text-delta', text: 'partial' };
@@ -736,8 +729,10 @@ test(
     const firstEvent = new Promise<unknown>((resolve) => {
       received = resolve;
     });
+    const binding = ctx.harnessModels.resolve(model);
+    assert.ok(binding);
     const settled = assert.rejects(
-      ctx.harnessLlm.stream(
+      binding.stream(
         { model, messages: [], systemPrompt: '', signal: new AbortController().signal },
         received,
       ),

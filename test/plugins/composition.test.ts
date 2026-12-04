@@ -471,8 +471,8 @@ test('native runs use the nearest scoped LLM provider while siblings retain the 
     'scoped-llm',
     {},
     `
-export const inject = ["harnessLlm"];
-export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessLlm.registerOverride({
+export const inject = ["harnessModels"];
+export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessModels.registerOverride({
       accepts: ({ provider }) => provider === 'local-mock',
       async *stream(request) {
         request.signal.throwIfAborted();
@@ -683,7 +683,7 @@ export const apply = (ctx) => {
   const configured = await request('/settings', 'PATCH', {
     scopes: {
       ['session:' + parent.id]: {
-        isolate: ['harnessModels', 'harnessLlm'],
+        isolate: ['harnessModels'],
         entries: {
           'scoped-model-runtime': { name: '@mini-harness/llm', disabled: false },
           'scoped-models': { name: '../../plugins/scoped-models', disabled: false },

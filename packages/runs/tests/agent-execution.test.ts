@@ -66,11 +66,12 @@ async function fixture(
     await app.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const ctx = app.ctx.isolate('harnessLlm').isolate('harnessModels');
+  const ctx = app.ctx.isolate('harnessModels');
   const { harnessSessions: sessions, harnessTools: tools, harnessTasks: runtime } = ctx;
   ctx.provide('harnessModels', {
     list: () => [],
     register: () => () => {},
+    registerOverride: () => () => {},
     available: async () => [],
     resolve: (choice) => ({
       model: { provider: choice.provider, id: choice.id ?? model.id },
@@ -83,16 +84,11 @@ async function fixture(
         reasoning: true,
         thinkingLevels: thinkingLevels(choice.id ?? model.id),
       },
+      async stream(request, emit) {
+        for await (const event of llm.stream(request)) emit(event);
+      },
+      async countInputTokens() { return undefined; },
     }),
-  });
-  ctx.provide('harnessLlm', {
-    async stream(
-      request: Parameters<LlmAdapter['stream']>[0],
-      emit: (event: import('@mini-harness/llm/api').LlmEvent) => void,
-    ) {
-      for await (const event of llm.stream(request)) emit(event);
-    },
-    registerOverride: () => () => {},
   });
   ctx.provide('harnessModelPreference', { recent: () => model, remember: () => {} });
   ctx.provide('harnessToolExecutor', executor);

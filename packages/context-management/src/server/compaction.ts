@@ -1,11 +1,10 @@
 import type {
-  LlmPort,
+  ModelBinding,
   LlmRequest,
   NativeAssistantMessage,
   NativeMessage,
   NativeUserMessage,
 } from '@mini-harness/llm/api';
-import type { ProviderModel } from '@mini-harness/models/catalog';
 import { prepareModelMessages } from '@mini-harness/models/selection';
 import { DomainError } from '@mini-harness/platform/errors';
 import { measure, messageTokens, tokenPrefix, totalTokens } from './meter.ts';
@@ -59,8 +58,7 @@ function transcript(messages: NativeMessage[]) {
 
 export async function checkpoint(
   request: LlmRequest,
-  capability: ProviderModel,
-  llm: Pick<LlmPort, 'countInputTokens'>,
+  binding: ModelBinding,
   messages: NativeMessage[],
   execute: (request: LlmRequest) => Promise<NativeAssistantMessage>,
   calibrate: () => number,
@@ -69,10 +67,9 @@ export async function checkpoint(
     measure(
       {
         ...request,
-        messages: prepareModelMessages(capability, [...segment, user(instruction)]),
+        messages: prepareModelMessages(binding.capabilities, [...segment, user(instruction)]),
       },
-      capability,
-      llm,
+      binding,
       calibrate,
     );
   async function summarize(outgoing: Awaited<ReturnType<typeof assemble>>) {

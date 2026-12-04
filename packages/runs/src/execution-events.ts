@@ -4,7 +4,7 @@ import type { AgentEvent, ModelFailure, ModelRetry } from '@mini-harness/agent/a
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { InputSource, PreparedMessage } from '@mini-harness/input/message';
-import type { NativeUserMessage, NativeMessage, LlmRequest } from '@mini-harness/llm/api';
+import type { NativeUserMessage, NativeMessage, LlmRequest, ModelBinding } from '@mini-harness/llm/api';
 
 import type { ToolTurn } from '@mini-harness/tools/execution';
 import type { ToolResult } from '@mini-harness/tools/api';
@@ -23,6 +23,7 @@ export type MessageProjection = Transform<NativeMessage[], StepContext>;
 export interface RequestPreparation extends StepContext {
   readonly runId: string;
   readonly context: Context;
+  readonly binding: ModelBinding;
   /** Project conversation messages for this turn's selected model. */
   projectMessages(messages: NativeMessage[], signal: AbortSignal): Promise<NativeMessage[]>;
 }

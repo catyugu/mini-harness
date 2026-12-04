@@ -238,7 +238,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     import { defineTool } from 'mini-harness/tools';
     import { executeTools } from 'mini-harness/tools/execution';
     export const provide = ['harnessToolExecutor'];
-    export const inject = ['harnessTools', 'harnessLlm', 'harnessModels', 'harnessProcess', 'harnessState'];
+    export const inject = ['harnessTools', 'harnessModels', 'harnessProcess', 'harnessState'];
     export function apply(ctx) {
       ctx.provide('harnessToolExecutor', {
         present: (systemPrompt, tools) => ({ systemPrompt, tools: [...tools] }),
@@ -326,7 +326,10 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
       const result = await app.ctx.harnessAgent.run(app.ctx, {
         signal,
         prepare(turn) {
+          const binding = app.ctx.harnessModels.resolve(model);
+          assert.ok(binding);
           return {
+            binding,
             request: {
               model,
               messages,

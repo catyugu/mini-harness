@@ -32,19 +32,13 @@ function setup(ctx: Context) {
   const settings = (id: string) => sessions.pluginRecords(id, namespace, { key })[0]?.data;
   const compacting = new Set<string>();
   const statistics = new WeakMap<Pick<SessionLogPort, 'entries'>, Statistics>();
-  const createManager = (scoped: Context, id: string) => {
-    const models = scoped.get('harnessModels');
-    const llm = scoped.get('harnessLlm');
-    if (!models || !llm) throw new HttpError('unavailable', 'Context management requires the model runtime');
-    return { models, manager: new ContextManagement(models, llm, modelRetry(scoped, id)) };
-  };
   const prepare = (
     request: LlmRequest,
     step: RequestPreparation,
     reason: 'normal' | 'context-overflow' | 'image-limit',
   ) => {
     const log = sessions.log(step.sessionId);
-    return createManager(step.context, step.sessionId).manager.prepare(
+    return new ContextManagement(step.context.harnessModels, step.binding, modelRetry(step.context, step.sessionId)).prepare(
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
@@ -84,7 +78,6 @@ function setup(ctx: Context) {
                 const projection = modelContext(log);
                 if (!projection.contextMessages.length)
                   throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
-                const { models, manager } = createManager(scoped, id);
                 const ancestors = new Set(log.branch().map(({ id }) => id));
                 const latest = modelAuditEntries(log)
                   .reverse()
@@ -104,7 +97,10 @@ function setup(ctx: Context) {
                   thinkingLevel,
                   maxTokens,
                 } = requestDefinition(log, latest.id);
-                const { model, capabilities } = selectModel(models, [choice]);
+                const models = scoped.harnessModels;
+                const binding = selectModel(models, [choice]);
+                const { model, capabilities } = binding;
+                const manager = new ContextManagement(models, binding, modelRetry(scoped, id));
                 const projectMessages = async (messages: LlmRequest['messages']) =>
                   prepareModelMessages(capabilities, messages);
                 const request = await manager.prune(
@@ -248,7 +244,6 @@ const plugin: Plugin.Object = {
   inject: [
     'harnessSessions',
     'harnessModels',
-    'harnessLlm',
     'harnessTools',
     'harnessChanges',
     'harnessProfileConfig',

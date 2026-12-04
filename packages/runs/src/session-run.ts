@@ -163,7 +163,8 @@ export class SessionRun implements RunExecution {
       if (!model) throw new Error('Configure a model before sending a message');
       const cwd = this.sessions.workspacePath(id);
       const step: StepContext = { sessionId: id, turn, cwd, model, signal };
-      const capabilities = selectModel(models, [model]).capabilities;
+      const binding = selectModel(models, [model]);
+      const { capabilities } = binding;
       const projectMessages = async (messages: NativeMessage[], requestSignal: AbortSignal) => {
         const hooks = ctx.events.listeners('runs/project-messages', target);
         const projected = await applyTransforms(hooks, hooks.length ? structuredClone(messages) : messages, {
@@ -191,6 +192,7 @@ export class SessionRun implements RunExecution {
         ...step,
         context: ctx,
         runId: submissionId,
+        binding,
         projectMessages,
       };
       const request = await applyTransforms(
@@ -206,6 +208,7 @@ export class SessionRun implements RunExecution {
       );
       resolveThinking(capabilities, request.thinkingLevel);
       return {
+        binding,
         request,
         recover: (request, failure) =>
           recoverRequest(ctx.events.listeners('runs/recover-request', target), request, {

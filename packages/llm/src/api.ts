@@ -242,21 +242,22 @@ export interface ModelSource {
   resolve(choice: ModelChoice): ResolvedModel | undefined;
 }
 
+/** One request's selected model definition and transport. Never persist or cache bindings across turns. */
+export interface ModelBinding extends ResolvedModel {
+  countInputTokens(request: LlmRequest): Promise<InputTokenCounts | undefined>;
+  stream(request: LlmRequest, emit: (event: LlmEvent) => void): Promise<void>;
+}
+
 export interface ModelCatalogPort extends ModelSource {
-  resolve(choice: ModelSelection): ResolvedModel | undefined;
+  resolve(choice: ModelSelection): ModelBinding | undefined;
   available(): Promise<ModelSummary[]>;
   /** Register model metadata and its adapter together, with one scope, priority and lifetime. */
   register(source: ModelSource, adapter: LlmAdapter, priority?: number): () => void;
-}
-
-export interface LlmPort {
   /** Override transport at the nearest scope and highest priority, retaining the model definition. */
   registerOverride(
     adapter: LlmAdapter & { accepts(model: Readonly<ModelChoice>): boolean },
     priority?: number,
   ): () => void;
-  countInputTokens(request: LlmRequest): Promise<InputTokenCounts | undefined>;
-  stream(request: LlmRequest, emit: (event: LlmEvent) => void): Promise<void>;
 }
 
 export function validateNativeMessage(message: NativeMessage) {
@@ -316,7 +317,6 @@ export function validateNativeMessage(message: NativeMessage) {
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    harnessLlm: LlmPort;
     harnessModels: ModelCatalogPort;
   }
   interface Events {

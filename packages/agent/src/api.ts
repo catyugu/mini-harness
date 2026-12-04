@@ -1,6 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import type {
   LlmRequest,
+  ModelBinding,
   ModelAttemptMetrics,
   ModelErrorKind,
   ToolCallPart,
@@ -22,6 +23,7 @@ export interface ModelFailure {
 export type ModelRetry = { delayMs?: number };
 
 export interface AgentTurn {
+  binding: ModelBinding;
   request: Request;
   executor: ToolExecutorPort;
   tools: ReadonlyMap<string, ResolvedTool>;

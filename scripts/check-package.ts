@@ -142,7 +142,7 @@ async function checkPackage() {
       join(installed, 'plugin-types.mts'),
       `
       import { Context, type Plugin } from 'mini-harness/cordis';
-      import type { LlmPort } from 'mini-harness/llm';
+      import type { ModelCatalogPort } from 'mini-harness/llm';
       import type { ModelSource } from 'mini-harness/models';
       import { createScopeKey, type ScopeKey } from 'mini-harness/scopes';
       import type { ProfileConfiguration, ScopeSettings } from 'mini-harness/configuration';
@@ -167,7 +167,7 @@ async function checkPackage() {
       const scope: ScopeSettings = { isolate: ['example'] };
       const scopedSettings: ProfileConfiguration['scopes'] = { 'session:example': scope };
       void scopedSettings;
-      const llm: LlmPort | undefined = ctx.harnessLlm;
+      const models: ModelCatalogPort = ctx.harnessModels;
       const source: ModelSource = { list: () => [], resolve: () => undefined };
       ctx.effect(() => ctx.harnessModels.register(source, { async *stream() {} }));
       const scopeContext: Context = ctx.harnessProfileScopes.context('session:example');

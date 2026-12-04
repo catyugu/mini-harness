@@ -23,11 +23,12 @@ const plugin: Plugin.Object = {
       if (!text) return;
 
       const scope = scopes.context(`session:${sessionId}`);
-      const { capabilities } = selectModel(scope.harnessModels, [model]);
+      const binding = selectModel(scope.harnessModels, [model]);
+      const { capabilities } = binding;
       const thinkingLevel =
         thinkingLevels.find((level) => capabilities.thinkingLevels?.includes(level)) ?? 'off';
       let answer: NativeAssistantMessage | undefined;
-      await scope.harnessLlm.stream(
+      await binding.stream(
         {
           model,
           systemPrompt: 'Write a short title in the language of the input. Return only the title.',

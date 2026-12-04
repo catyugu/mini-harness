@@ -21,8 +21,10 @@ const plugin: Plugin.Object = {
         ctx.logger.warn('Could not name conversation: %s', String(error));
       }
     };
-    sessions.events.addEventListener('change', listener);
-    ctx.on('dispose', () => sessions.events.removeEventListener('change', listener));
+    ctx.effect(() => {
+      sessions.events.addEventListener('change', listener);
+      return () => sessions.events.removeEventListener('change', listener);
+    });
   },
 };
 

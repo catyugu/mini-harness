@@ -4,16 +4,16 @@ LLM owns the harness message protocol and scoped adapter selection. It translate
 
 ## Public API and usage
 
-[`mini-harness/llm`](src/api.ts) exports requests, native user/assistant/tool messages, stream events, validation helpers and the `LlmAdapter`/`LlmPort` contracts. Shared model choices, thinking levels and tool schemas are exported by [`mini-harness/llm/vocabulary`](src/vocabulary.ts).
+[`mini-harness/llm`](src/api.ts) exports requests, native user/assistant/tool messages, stream events, validation helpers and the `LlmAdapter`, `ModelCatalogPort` and request-scoped `ModelBinding` contracts. Shared model choices, thinking levels and tool schemas are exported by [`mini-harness/llm/vocabulary`](src/vocabulary.ts).
 
-An adapter implements a synchronous `accepts(model)` predicate and `stream(request)`. It can supply `countInputTokens(request)` for exact system, tool and message totals, and classify failures as transient, permanent, context overflow or image limit. Report known usage with uncached input, cached reads, cached writes and output as disjoint counts. For a transport-only replacement, inject `harnessLlm` and bind its registration to the plugin's activation:
+An adapter implements `stream(request)`; a transport-only override also supplies a synchronous `accepts(model)` predicate. It can supply `countInputTokens(request)` for exact system, tool and message totals, and classify failures as transient, permanent, context overflow or image limit. Report known usage with uncached input, cached reads, cached writes and output as disjoint counts. For a transport-only replacement, inject `harnessModels` and bind its registration to the plugin's activation:
 
 ```ts
 import type { Context } from 'mini-harness/cordis';
 import type { LlmAdapter } from 'mini-harness/llm';
 
-export function registerTransport(ctx: Context, adapter: LlmAdapter) {
-  ctx.effect(() => ctx.harnessLlm.registerOverride(adapter));
+export function registerTransport(ctx: Context, adapter: LlmAdapter & { accepts(model: import('mini-harness/llm/vocabulary').ModelChoice): boolean }) {
+  ctx.effect(() => ctx.harnessModels.registerOverride(adapter));
 }
 ```
 
@@ -21,11 +21,11 @@ When adding both a model and its transport, use [Models' paired registration](..
 
 ## Selection and lifetime
 
-The LLM service publishes `models/catalog-changed` when model or adapter contributions change. Selection searches the caller's scope ancestry. The nearest matching scope wins, followed by the highest priority in that scope. `stream` rejects absent and ambiguous selections.
+The LLM service publishes `models/catalog-changed` when model or adapter contributions change. Selection searches the caller's scope ancestry. The nearest matching scope wins, followed by the highest priority in that scope. `resolve` returns a binding only when both the model definition and transport are unambiguous.
 
 `accepts` must be a pure predicate on the model choice. It must not re-enter aggregate model or adapter selection, which would recurse. Use provider/model identifiers or the adapter's own source.
 
-Removing a registration prevents future selection. `harnessLlm.stream(request, emit)` consumes the adapter iterator and emits events under the registering Fiber. Provider unload aborts the request and waits for iteration and cleanup. Adapters must cooperate with the request signal.
+Removing a registration prevents future selection. `harnessModels.resolve(choice)` binds capabilities and transport for a logical request. Its `countInputTokens` and `stream(request, emit)` use the same selection. Streaming consumes the adapter iterator and emits events under the registering Fiber. Provider unload aborts the request and waits for iteration and cleanup. Adapters must cooperate with the request signal.
 
 ## Native protocol
 

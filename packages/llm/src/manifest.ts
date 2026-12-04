@@ -3,7 +3,7 @@ import { rankScoped, sameRank, scopeOf, type ScopeKey } from '@mini-harness/plug
 import {
   ModelStreamError,
   type LlmAdapter,
-  type LlmPort,
+  type ModelBinding,
   type LlmRequest,
   type ModelCatalogPort,
   type ModelSource,
@@ -34,7 +34,7 @@ async function* streamAdapter(adapter: LlmAdapter, request: LlmRequest) {
 }
 
 const plugin: Plugin.Object = {
-  provide: ['harnessLlm', 'harnessModels'],
+  provide: ['harnessModels'],
   apply(ctx) {
     const contributions = new Set<Contribution>();
     if (!scopeOf(ctx))
@@ -68,13 +68,43 @@ const plugin: Plugin.Object = {
         if ('source' in entry) {
           const resolved = entry.source.resolve(model);
           if (!resolved) continue;
-          if (definition && sameRank(definition.entry, entry)) return null;
+          if (definition && sameRank(definition.entry, entry)) return;
           definition ??= { entry, model: resolved };
         } else if (!entry.accepts(model)) continue;
-        if (selected && sameRank(selected, entry)) return null;
+        if (selected && sameRank(selected, entry)) return;
         selected ??= entry;
       }
-      return selected && { transport: selected, definition };
+      if (selected && definition) return { transport: selected, definition };
+    }
+    function bind({ transport, definition }: NonNullable<ReturnType<typeof match>>): ModelBinding {
+      const { adapter, owner } = transport;
+      const { model, capabilities } = definition.model;
+      const signals = [owner.fiber.signal, definition.entry.owner.fiber.signal];
+      function requestSignal(request: LlmRequest) {
+        if (request.model.provider !== model.provider || request.model.id !== model.id)
+          throw new Error('Request does not match its selected model');
+        const signal = AbortSignal.any([request.signal, ...signals]);
+        signal.throwIfAborted();
+        if (!contributions.has(transport) || !contributions.has(definition.entry))
+          throw new Error('Selected model contribution was removed');
+        return signal;
+      }
+      return {
+        model, capabilities,
+        async countInputTokens(request) {
+          const signal = requestSignal(request);
+          const count = adapter.countInputTokens;
+          if (count) return owner.fiber.run((signal) => count.call(adapter, { ...request, signal }), signal);
+        },
+        async stream(request, emit) {
+          await owner.fiber.run(async (signal) => {
+            for await (const event of streamAdapter(adapter, { ...request, signal })) {
+              signal.throwIfAborted();
+              emit(event);
+            }
+          }, requestSignal(request));
+        },
+      };
     }
     function models(ordered: Contribution[], lists = new Map<Contribution, ModelSummary[]>()) {
       const summaries: ModelSummary[] = [];
@@ -126,22 +156,19 @@ const plugin: Plugin.Object = {
         },
         resolve(choice) {
           const ordered = visible(Service.caller(this));
-          if (choice.id !== undefined)
-            return match(ordered, { provider: choice.provider, id: choice.id })?.definition?.model;
+          if (choice.id !== undefined) {
+            const selected = match(ordered, { provider: choice.provider, id: choice.id });
+            return selected && bind(selected);
+          }
           for (const entry of ordered) {
             if (!('source' in entry)) continue;
             for (const candidate of entry.source.list()) {
               if (candidate.provider !== choice.provider) continue;
-              const winner = match(ordered, candidate)?.definition;
-              if (winner?.entry === entry) return winner.model;
+              const winner = match(ordered, candidate);
+              if (winner?.definition.entry === entry) return bind(winner);
             }
           }
         },
-      }),
-    );
-    ctx.provide(
-      'harnessLlm',
-      Service.track<LlmPort>({
         registerOverride(adapter, priority = 0) {
           const owner = Service.caller(this);
           return add({
@@ -151,28 +178,6 @@ const plugin: Plugin.Object = {
             owner,
             scope: scopeOf(owner),
           });
-        },
-        async countInputTokens(request) {
-          const transport = match(visible(Service.caller(this)), request.model)?.transport;
-          if (!transport) return;
-          const { adapter, owner } = transport;
-          const count = adapter.countInputTokens;
-          if (count)
-            return owner.fiber.run((signal) => count.call(adapter, { ...request, signal }), request.signal);
-        },
-        async stream(request, emit) {
-          request.signal.throwIfAborted();
-          const resolved = match(visible(Service.caller(this)), request.model);
-          const model = request.model.provider + '/' + request.model.id;
-          if (resolved === null) throw new Error('Multiple model adapters accept ' + model);
-          if (!resolved) throw new Error('No model adapter accepts ' + model);
-          const { adapter, owner } = resolved.transport;
-          await owner.fiber.run(async (signal) => {
-            for await (const event of streamAdapter(adapter, { ...request, signal })) {
-              signal.throwIfAborted();
-              emit(event);
-            }
-          }, request.signal);
         },
       }),
     );

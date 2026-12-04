@@ -1,5 +1,5 @@
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-export type { ModelSource, ModelCatalogPort, ResolvedModel } from '@mini-harness/llm/api';
+export type { ModelSource, ModelCatalogPort, ResolvedModel, ModelBinding } from '@mini-harness/llm/api';
 
 export interface ModelPreference {
   recent(): ModelChoice | null;

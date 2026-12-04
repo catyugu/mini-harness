@@ -12,10 +12,8 @@ import { requestModel } from './model-request.ts';
 export class AgentLoop implements AgentPort {
   constructor(private readonly limit: () => number) {}
 
-  async run(ctx: Context, input: AgentRun) {
+  async run(_ctx: Context, input: AgentRun) {
     const { signal } = input;
-    const llm = ctx.get('harnessLlm');
-    if (!llm) throw new Error('Required service is unavailable: harnessLlm');
     const maxTurns = this.limit();
     const knownCalls = new Set<string>();
     for (let turn = 1; turn <= maxTurns; turn++) {
@@ -24,7 +22,7 @@ export class AgentLoop implements AgentPort {
       input.onEvent?.({ type: 'phase', phase: 'model', turn });
       input.onEvent?.({ type: 'assistant-start' });
       const original = await requestModel(
-        llm,
+        step.binding,
         { ...step.request, signal },
         {
           request(request) {

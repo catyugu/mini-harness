@@ -2,7 +2,7 @@ import { recordModelRequest, recordModelAttempt } from '@mini-harness/runs/model
 import {
   assistantFailed,
   validateRequestSnapshot,
-  type LlmPort,
+  type ModelBinding,
   type LlmRequest,
   type NativeMessage,
 } from '@mini-harness/llm/api';
@@ -48,19 +48,12 @@ function pendingInputStart(log: SessionLogPort, projection: SessionContext) {
 export class ContextManagement {
   constructor(
     private readonly models: ModelCatalogPort,
-    private readonly llm: LlmPort,
+    private readonly binding: ModelBinding,
     private readonly retry: (failure: ModelFailure) => Promise<ModelRetry | undefined>,
   ) {}
 
-  private model(choice: LlmRequest['model']) {
-    const capability = this.models.resolve(choice)?.capabilities;
-    if (!capability)
-      throw new DomainError('invalid_input', 'Model capability or adapter unavailable: ' + choice.id);
-    return capability;
-  }
-
   private measure(log: SessionLogPort, request: LlmRequest) {
-    return measure(request, this.model(request.model), this.llm, () => calibration(log, request.model));
+    return measure(request, this.binding, () => calibration(log, request.model));
   }
 
   private async measureContext(
@@ -121,9 +114,8 @@ export class ContextManagement {
     if (available <= 0) return;
     const desired = target - fixed - retained;
     const checkpointTarget = desired > 0 ? Math.min(desired, available) : available;
-    const { model, capabilities: capability } = selectModel(this.models, [
-      settings.summaryModel ?? request.model,
-    ]);
+    const binding = settings.summaryModel ? selectModel(this.models, [settings.summaryModel]) : this.binding;
+    const { model, capabilities } = binding;
     let scale: number | undefined;
     const summaryRequest: LlmRequest = {
       model,
@@ -133,18 +125,17 @@ export class ContextManagement {
         ' tokens of checkpoint text.',
       messages: [],
       thinkingLevel: 'off',
-      maxTokens: capability.maxTokens,
+      maxTokens: capabilities.maxTokens,
       signal: request.signal,
     };
     const summary = await checkpoint(
       summaryRequest,
-      capability,
-      this.llm,
+      binding,
       messages.slice(0, cut).map((message, index) => offloadMessage(message, contextEntryIds[index])),
       async (outgoing) => {
         validateRequestSnapshot(outgoing);
         const { id: requestId } = recordModelRequest(log, outgoing, 'summary');
-        return requestModel(this.llm, outgoing, {
+        return requestModel(binding, outgoing, {
           retry: this.retry,
           attempt(metrics) {
             recordModelAttempt(log, { requestId, runId: taskId, summary: true, ...metrics });
