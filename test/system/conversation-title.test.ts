@@ -59,7 +59,6 @@ test(
             : undefined,
       },
       {
-        accepts: (choice) => choice.provider === model.provider,
         async *stream(request) {
           const part = request.messages.at(-1)?.content[0];
           const input = part?.type === 'text' ? part.text : '';

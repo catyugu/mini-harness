@@ -13,7 +13,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { LlmAdapter } from 'mini-harness/llm';
 
 export function registerTransport(ctx: Context, adapter: LlmAdapter) {
-  ctx.effect(() => ctx.harnessLlm.register(adapter));
+  ctx.effect(() => ctx.harnessLlm.registerOverride(adapter));
 }
 ```
 
@@ -21,7 +21,7 @@ When adding both a model and its transport, use [Models' paired registration](..
 
 ## Selection and lifetime
 
-The LLM service publishes `llm/adapters-changed` after changing registrations; the model catalog owns the resulting availability notification. Selection searches the caller's scope ancestry. The nearest matching scope wins, followed by the highest priority in that scope. `select` returns the adapter, `undefined` when absent, or `null` for an equal-ranked ambiguity. `stream` rejects absent and ambiguous selections.
+The LLM service publishes `models/catalog-changed` when model or adapter contributions change. Selection searches the caller's scope ancestry. The nearest matching scope wins, followed by the highest priority in that scope. `stream` rejects absent and ambiguous selections.
 
 `accepts` must be a pure predicate on the model choice. It must not re-enter aggregate model or adapter selection, which would recurse. Use provider/model identifiers or the adapter's own source.
 

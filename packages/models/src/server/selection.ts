@@ -38,12 +38,7 @@ export function selectModel(
 ) {
   for (const choice of choices) {
     if (!choice) continue;
-    const model =
-      choice.id === undefined
-        ? catalog.list().find(({ provider }) => provider === choice.provider)
-        : { provider: choice.provider, id: choice.id };
-    if (!model) continue;
-    const resolved = catalog.resolve(model);
+    const resolved = catalog.resolve(choice);
     if (resolved) return resolved;
   }
   throw new DomainError('invalid_input', unavailable);

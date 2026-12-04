@@ -10,7 +10,6 @@ import {
   type Model,
 } from '@earendil-works/pi-ai';
 import { builtinModels } from '@earendil-works/pi-ai/providers/all';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type {
   LlmEvent,
   LlmAdapter,
@@ -68,14 +67,6 @@ export class PiLlm implements LlmAdapter {
           },
         };
       }),
-    );
-  }
-
-  accepts(choice: ModelChoice) {
-    const selected = this.store.requestModel(choice);
-    return Boolean(
-      selected &&
-        (this.builtin.getProvider(choice.provider) ? selected.model.api : protocols.has(selected.model.api)),
     );
   }
 

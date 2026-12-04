@@ -26,7 +26,6 @@ const source: ModelSource = {
 
 // A deterministic local adapter makes the complete registration example runnable without credentials.
 const adapter: LlmAdapter = {
-  accepts,
   async *stream(request) {
     request.signal.throwIfAborted();
     const input = [...request.messages].reverse().find((message) => message.role === 'user')?.content;

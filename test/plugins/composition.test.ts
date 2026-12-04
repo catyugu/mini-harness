@@ -471,7 +471,7 @@ test('native runs use the nearest scoped LLM provider while siblings retain the 
     {},
     `
 export const inject = ["harnessLlm"];
-export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessLlm.register({
+export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessLlm.registerOverride({
       accepts: ({ provider }) => provider === 'local-mock',
       async *stream(request) {
         request.signal.throwIfAborted();
@@ -634,7 +634,7 @@ test('scoped model catalogs govern explicit runs and inherited or model-selected
     'scoped-models',
     {},
     `
-export const provide = ["harnessModels","harnessLlm"];
+export const inject = ["harnessModels"];
 export const apply = (ctx) => {
       const provider = 'scoped-only';
       const ids = ['child-model', 'parent-model'];
@@ -643,16 +643,15 @@ export const apply = (ctx) => {
         if (choice?.provider !== provider || !ids.includes(id)) return undefined;
         return { provider, id };
       };
-      const list = () => ids.map(id => ({ provider, id, name: id, configured: true, thinkingLevels: ['off'] }));
-      ctx.provide('harnessModels', {
+      const list = () => ids.map(id => ({ provider, id, name: id, configured: true, thinkingLevels: ['off'], input: ['text'] }));
+      const source = {
         list, available: async () => list(),
         resolve(choice) {
           const model = resolve(choice);
           return model && { model, capabilities: { id: model.id, name: model.id, input: ['text'], contextWindow: 32000, maxTokens: 1024, reasoning: false } };
         }
-      });
+      };
       const adapter = {
-        accepts: (choice) => Boolean(resolve(choice)),
         async *stream(request) {
           request.signal.throwIfAborted();
           const model = resolve(request.model);
@@ -673,7 +672,7 @@ export const apply = (ctx) => {
           }
         }
       };
-      ctx.provide('harnessLlm', { select: () => adapter, async countInputTokens() {}, async stream(request, emit) { for await (const event of adapter.stream(request)) emit(event); } });
+      ctx.effect(() => ctx.harnessModels.register(source, adapter));
     };
 `,
   );
@@ -685,7 +684,6 @@ export const apply = (ctx) => {
   const configured = await request('/settings', 'PATCH', {
     scopes: {
       ['session:' + parent.id]: {
-        isolate: ['harnessModels', 'harnessLlm'],
         entries: { 'scoped-models': { name: '../../plugins/scoped-models', disabled: false } },
       },
     },

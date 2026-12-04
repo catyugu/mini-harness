@@ -18,7 +18,6 @@
     ],
     "profileModules": {
       "@mini-harness/pi-adapter": "./src/manifests/pi-adapter.ts",
-      "@mini-harness/model-catalog": "./src/manifests/catalog.ts",
       "@mini-harness/model-store": "./src/manifests/store.ts",
       "@mini-harness/models": "./src/manifests/models.ts",
       "@mini-harness/ui-models": "./src/manifests/models.ts#administration"

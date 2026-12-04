@@ -414,7 +414,6 @@ ctx.effect(() => ctx.harnessModels.register({
   list: () => [{ ...model, name: 'Live plugin model', configured: true, input: ['text'], thinkingLevels: [] }],
   resolve: (choice) => resolve(choice) && { model, capabilities: { id: model.id, name: 'Live plugin model', input: ['text'], contextWindow: 32000, maxTokens: 1024, reasoning: false } },
 }, {
-  accepts: (choice) => Boolean(resolve(choice)),
   async *stream() {
     yield { type: 'done', message: { role: 'assistant', content: [{ type: 'text', text: 'Live model answer' }], timestamp: Date.now(), stopReason: 'stop' } };
   },

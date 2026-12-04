@@ -8,7 +8,7 @@ export const metadata: PluginInfo = {
 };
 
 const plugin: Plugin.Object = {
-  inject: ['harnessModels', 'harnessLlm', 'harnessModelStore'],
+  inject: ['harnessModels', 'harnessModelStore'],
   provide: ['harnessProviderAdministration'],
   async apply(ctx) {
     const store = ctx.harnessModelStore;

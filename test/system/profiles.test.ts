@@ -225,7 +225,6 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     `plugins:
   - name: '@mini-harness/tasks'
   - name: '@mini-harness/tools'
-  - name: '@mini-harness/model-catalog'
   - name: '@mini-harness/llm'
   - name: '@mini-harness/process-execution'
   - name: '@mini-harness/agent'
@@ -261,7 +260,6 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
             return model && { model, capabilities: capabilities(model) };
           },
         }, {
-          accepts: (model) => model.provider === id,
           async *stream(request) {
             const last = request.messages.at(-1);
             const content = last?.role === 'toolResult'

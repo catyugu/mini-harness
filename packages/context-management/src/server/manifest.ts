@@ -29,15 +29,19 @@ function setup(ctx: Context) {
   const settings = (id: string) => sessions.pluginRecords(id, settingsOwner, { key })[0]?.data;
   const compacting = new Set<string>();
   const statistics = new WeakMap<Pick<SessionLogPort, 'entries'>, Statistics>();
-  const createManager = (scoped: Context, id: string) =>
-    new ContextManagement(scoped.harnessModels, scoped.harnessLlm, modelRetry(scoped, id));
+  const createManager = (scoped: Context, id: string) => {
+    const models = scoped.get('harnessModels');
+    const llm = scoped.get('harnessLlm');
+    if (!models || !llm) throw new HttpError('unavailable', 'Context management requires the model runtime');
+    return { models, manager: new ContextManagement(models, llm, modelRetry(scoped, id)) };
+  };
   const prepare = (
     request: LlmRequest,
     step: RequestPreparation,
     reason: 'normal' | 'context-overflow' | 'image-limit',
   ) => {
     const log = sessions.log(step.sessionId);
-    return createManager(step.context, step.sessionId).prepare(
+    return createManager(step.context, step.sessionId).manager.prepare(
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
@@ -76,7 +80,7 @@ function setup(ctx: Context) {
                 const projection = log.context();
                 if (!projection.contextMessages.length)
                   throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
-                const { harnessModels: models } = scoped;
+                const { models, manager } = createManager(scoped, id);
                 const ancestors = new Set(log.branch().map(({ id }) => id));
                 const latest = log
                   .entries()
@@ -100,7 +104,6 @@ function setup(ctx: Context) {
                 const { model, capabilities } = selectModel(models, [choice]);
                 const projectMessages = async (messages: LlmRequest['messages']) =>
                   prepareModelMessages(capabilities, messages);
-                const manager = createManager(scoped, params.id);
                 const request = await manager.prune(
                   log,
                   {

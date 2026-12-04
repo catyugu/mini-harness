@@ -18,7 +18,7 @@ export function registerProvider(ctx: Context, source: ModelSource, adapter: Llm
 }
 ```
 
-The catalog registers both parts with the same scope, priority and activation lifetime. The nearest scope wins, then higher priority; equal-ranked contributions are ambiguous and omitted from discovery. Catalog metadata and a paired adapter must agree. A transport-only override through `harnessLlm.register` deliberately reuses the selected source's capabilities. The LLM service publishes `llm/adapters-changed` after registration changes. A mutable source publishes `models/source-changed` with `catalog` for structural changes or `auth` for authentication changes. Paired registrations and changes during graph reconciliation publish once at the settled boundary. Auth changes invalidate the browser projection without revalidating the recent choice.
+The model runtime registers each source with its adapter in a single contribution. The nearest scope wins, then higher priority. Equal-ranked matches are unavailable. `harnessLlm.registerOverride` supplies transport for matching choices while retaining the winning model definition. A mutable source publishes `models/source-changed` with `catalog` for structural changes or `auth` for authentication changes. The runtime coalesces structural changes during Profile reconciliation and publishes `models/catalog-changed` once the graph settles. Auth changes invalidate the browser projection without revalidating the recent choice.
 
 A source may resolve a dynamic model ID that it does not enumerate. Its adapter's `accepts` predicate must not call the aggregate catalog. See [adding a model provider](../../docs/cookbook/adding-a-model-provider.md) for a complete extension workflow.
 

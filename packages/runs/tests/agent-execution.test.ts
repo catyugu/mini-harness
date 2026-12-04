@@ -62,14 +62,14 @@ async function fixture(
     await app.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const ctx = app.ctx.isolate('harnessLlm');
+  const ctx = app.ctx.isolate('harnessLlm').isolate('harnessModels');
   const { harnessSessions: sessions, harnessTools: tools, harnessTasks: runtime } = ctx;
   ctx.provide('harnessModels', {
     list: () => [],
     register: () => () => {},
     available: async () => [],
     resolve: (choice) => ({
-      model: choice,
+      model: { provider: choice.provider, id: choice.id ?? model.id },
       capabilities: {
         id: model.id,
         name: 'Fixture',
@@ -77,7 +77,7 @@ async function fixture(
         contextWindow: 32000,
         maxTokens: 1024,
         reasoning: true,
-        thinkingLevels: thinkingLevels(choice.id),
+        thinkingLevels: thinkingLevels(choice.id ?? model.id),
       },
     }),
   });
@@ -88,8 +88,7 @@ async function fixture(
     ) {
       for await (const event of llm.stream(request)) emit(event);
     },
-    register: () => () => {},
-    select: () => undefined,
+    registerOverride: () => () => {},
   });
   ctx.provide('harnessModelPreference', { recent: () => model, remember: () => {} });
   ctx.provide('harnessToolExecutor', executor);

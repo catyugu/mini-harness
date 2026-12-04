@@ -221,19 +221,40 @@ export type LlmEvent =
   | { type: 'tool-call'; call: ToolCallPart }
   | { type: 'done'; message: NativeAssistantMessage };
 export interface LlmAdapter {
-  /** Pure predicate on the model choice; do not re-enter aggregate catalog or adapter selection. */
-  accepts(model: Readonly<ModelChoice>): boolean;
   stream(request: LlmRequest): AsyncIterable<LlmEvent>;
   /** Optional counters for the provider's actual request representation. */
   countInputTokens?(request: LlmRequest): InputTokenCounts | Promise<InputTokenCounts>;
   classifyError?(error: unknown): ModelErrorKind | undefined;
 }
 
+import type { ModelSelection, ModelSummary, ProviderModel } from './vocabulary.ts';
+
+export interface ResolvedModel {
+  model: ModelChoice;
+  capabilities: ProviderModel;
+}
+
+/** A provider or adapter contributes its models without exposing connection or credential details. */
+export interface ModelSource {
+  list(): ModelSummary[];
+  available?(): Promise<ModelSummary[]>;
+  /** Returns undefined when the choice is absent from this catalog. */
+  resolve(choice: ModelChoice): ResolvedModel | undefined;
+}
+
+export interface ModelCatalogPort extends ModelSource {
+  resolve(choice: ModelSelection): ResolvedModel | undefined;
+  available(): Promise<ModelSummary[]>;
+  /** Register model metadata and its adapter together, with one scope, priority and lifetime. */
+  register(source: ModelSource, adapter: LlmAdapter, priority?: number): () => void;
+}
+
 export interface LlmPort {
-  /** Select the nearest matching scope, then highest priority. A tie is ambiguous. */
-  register(adapter: LlmAdapter, priority?: number): () => void;
-  /** Returns the selected adapter, null for an ambiguous match, or undefined for no match. */
-  select(model: ModelChoice): Omit<LlmAdapter, 'stream' | 'countInputTokens'> | null | undefined;
+  /** Override transport at the nearest scope and highest priority, retaining the model definition. */
+  registerOverride(
+    adapter: LlmAdapter & { accepts(model: Readonly<ModelChoice>): boolean },
+    priority?: number,
+  ): () => void;
   countInputTokens(request: LlmRequest): Promise<InputTokenCounts | undefined>;
   stream(request: LlmRequest, emit: (event: LlmEvent) => void): Promise<void>;
 }
@@ -296,8 +317,10 @@ export function validateNativeMessage(message: NativeMessage) {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessLlm: LlmPort;
+    harnessModels: ModelCatalogPort;
   }
   interface Events {
-    'llm/adapters-changed'(): void | Promise<void>;
+    'models/source-changed'(kind: 'catalog' | 'auth'): void | Promise<void>;
+    'models/catalog-changed'(): void | Promise<void>;
   }
 }
