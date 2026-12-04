@@ -38,11 +38,9 @@ function setup(ctx: Context) {
     reason: 'normal' | 'context-overflow' | 'image-limit',
   ) => {
     const log = sessions.log(step.sessionId);
-    return new ContextManagement(
-      step.context.harnessModels,
-      step.binding,
-      modelRetry(step.context, step.sessionId),
-    ).prepare(
+    const models = step.context.get('harnessModels');
+    if (!models) throw new HttpError('unavailable', 'Context management requires the model runtime');
+    return new ContextManagement(models, step.binding, modelRetry(step.context, step.sessionId)).prepare(
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
@@ -101,7 +99,8 @@ function setup(ctx: Context) {
                   thinkingLevel,
                   maxTokens,
                 } = requestDefinition(log, latest.id);
-                const models = scoped.harnessModels;
+                const models = scoped.get('harnessModels');
+                if (!models) throw new HttpError('unavailable', 'Context management requires the model runtime');
                 const binding = selectModel(models, [choice]);
                 const { model, capabilities } = binding;
                 const manager = new ContextManagement(models, binding, modelRetry(scoped, id));

@@ -23,7 +23,9 @@ const plugin: Plugin.Object = {
       if (!text) return;
 
       const scope = scopes.context(`session:${sessionId}`);
-      const binding = selectModel(scope.harnessModels, [model]);
+      const models = scope.get('harnessModels');
+      if (!models) throw new Error('AI titles require the model runtime');
+      const binding = selectModel(models, [model]);
       const { capabilities } = binding;
       const thinkingLevel =
         thinkingLevels.find((level) => capabilities.thinkingLevels?.includes(level)) ?? 'off';
