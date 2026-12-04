@@ -12,7 +12,10 @@ An adapter implements `stream(request)`; a transport-only override also supplies
 import type { Context } from 'mini-harness/cordis';
 import type { LlmAdapter } from 'mini-harness/llm';
 
-export function registerTransport(ctx: Context, adapter: LlmAdapter & { accepts(model: import('mini-harness/llm/vocabulary').ModelChoice): boolean }) {
+export function registerTransport(
+  ctx: Context,
+  adapter: LlmAdapter & { accepts(model: import('mini-harness/llm/vocabulary').ModelChoice): boolean },
+) {
   ctx.effect(() => ctx.harnessModels.registerOverride(adapter));
 }
 ```

@@ -90,7 +90,8 @@ const plugin: Plugin.Object = {
         return signal;
       }
       return {
-        model, capabilities,
+        model,
+        capabilities,
         async countInputTokens(request) {
           const signal = requestSignal(request);
           const count = adapter.countInputTokens;

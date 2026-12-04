@@ -87,7 +87,9 @@ async function fixture(
       async stream(request, emit) {
         for await (const event of llm.stream(request)) emit(event);
       },
-      async countInputTokens() { return undefined; },
+      async countInputTokens() {
+        return undefined;
+      },
     }),
   });
   ctx.provide('harnessModelPreference', { recent: () => model, remember: () => {} });

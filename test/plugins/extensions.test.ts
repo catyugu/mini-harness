@@ -612,7 +612,10 @@ export function apply(ctx) {
   await toggle('model-tie', false);
   assert.deepEqual(list(), []);
   assert.equal(ctx.harnessModels.resolve(model), undefined);
-  await assert.rejects(sendRun(ctx.harnessRuns, session.id, 'Ambiguous model', undefined, { model }), /Unknown model|Configure a model/);
+  await assert.rejects(
+    sendRun(ctx.harnessRuns, session.id, 'Ambiguous model', undefined, { model }),
+    /Unknown model|Configure a model/,
+  );
   await toggle('model-tie', true);
   assert.equal(list()[0]?.name, 'model-high');
   await toggle('model-high', true);
@@ -703,25 +706,39 @@ test(
         released = true;
       });
       plugin.effect(() =>
-        plugin.harnessModels.register({
-          list: () => [{ ...model, name: model.id, configured: true, thinkingLevels: [], input: ['text'] }],
-          resolve: (choice) => choice.provider === model.provider && choice.id === model.id
-            ? { model, capabilities: { id: model.id, name: model.id, input: ['text'], contextWindow: 8192, maxTokens: 1024, reasoning: false } }
-            : undefined,
-        }, {
-          async *stream({ signal }) {
-            try {
-              yield { type: 'text-delta', text: 'partial' };
-              signal.throwIfAborted();
-              await new Promise<void>((_, reject) => {
-                signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-              });
-            } finally {
-              enterCleanup();
-              await hold;
-            }
+        plugin.harnessModels.register(
+          {
+            list: () => [{ ...model, name: model.id, configured: true, thinkingLevels: [], input: ['text'] }],
+            resolve: (choice) =>
+              choice.provider === model.provider && choice.id === model.id
+                ? {
+                    model,
+                    capabilities: {
+                      id: model.id,
+                      name: model.id,
+                      input: ['text'],
+                      contextWindow: 8192,
+                      maxTokens: 1024,
+                      reasoning: false,
+                    },
+                  }
+                : undefined,
           },
-        }),
+          {
+            async *stream({ signal }) {
+              try {
+                yield { type: 'text-delta', text: 'partial' };
+                signal.throwIfAborted();
+                await new Promise<void>((_, reject) => {
+                  signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+                });
+              } finally {
+                enterCleanup();
+                await hold;
+              }
+            },
+          },
+        ),
       );
     });
     await fiber;

@@ -38,7 +38,11 @@ function setup(ctx: Context) {
     reason: 'normal' | 'context-overflow' | 'image-limit',
   ) => {
     const log = sessions.log(step.sessionId);
-    return new ContextManagement(step.context.harnessModels, step.binding, modelRetry(step.context, step.sessionId)).prepare(
+    return new ContextManagement(
+      step.context.harnessModels,
+      step.binding,
+      modelRetry(step.context, step.sessionId),
+    ).prepare(
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
@@ -241,13 +245,7 @@ function setup(ctx: Context) {
 
 const plugin: Plugin.Object = {
   Config,
-  inject: [
-    'harnessSessions',
-    'harnessModels',
-    'harnessTools',
-    'harnessChanges',
-    'harnessProfileConfig',
-  ],
+  inject: ['harnessSessions', 'harnessModels', 'harnessTools', 'harnessChanges', 'harnessProfileConfig'],
   apply: setup,
 };
 
