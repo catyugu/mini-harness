@@ -505,8 +505,8 @@ export function apply(ctx) {
   );
   const configured = await request('/settings', 'PATCH', {
     entries: {
-      'core:pi-adapter': { disabled: true },
-      'core:models': { disabled: true },
+      'pi-adapter': { disabled: true },
+      'recent-model': { disabled: true },
       'core:fixture-model': { name: '../../plugins/independent-model', disabled: false },
     },
   });
@@ -519,7 +519,7 @@ export function apply(ctx) {
   assert.deepEqual((await request('/providers')).body, []);
   assert.equal((await request('/providers', 'PUT', {})).status, 503);
   assert.equal(
-    (await request('/settings', 'PATCH', { entries: { 'core:model-store': { disabled: true } } })).status,
+    (await request('/settings', 'PATCH', { entries: { 'model-store': { disabled: true } } })).status,
     200,
   );
   assert.equal(app.runtime.plugins.ctx.get('harnessModelStore'), undefined);

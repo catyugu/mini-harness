@@ -569,7 +569,7 @@ test('disabled optional builtins cannot block boot or reload because their confi
     restored.configuration.update({ entries: { subagents: { disabled: false } } }),
     /Unknown child model/,
   );
-  await restored.configuration.update({ entries: { 'core:theme': { config: { appearance: 'dark' } } } });
+  await restored.configuration.update({ entries: { theme: { config: { appearance: 'dark' } } } });
   const conversation = restored.plugins.ctx.harnessSessions.create();
   assert.equal(
     await sendRun(restored.plugins.ctx.harnessRuns, conversation.id, 'Main agent still works'),
@@ -613,8 +613,8 @@ test('an optional plugin that fails at startup reports its state without blockin
   assert.equal(status.state, 'failed');
   assert.match(expectPresent(status.error, 'startup error'), /Startup failed/);
   assert.ok(!restarted.plugins.browser().some(({ id }) => id === status.id));
-  await restarted.configuration.update({ entries: { 'core:theme': { config: { appearance: 'dark' } } } });
-  assert.equal(restarted.settings.entries['core:theme']?.config?.appearance, 'dark');
+  await restarted.configuration.update({ entries: { theme: { config: { appearance: 'dark' } } } });
+  assert.equal(restarted.settings.entries['theme']?.config?.appearance, 'dark');
   await restarted.configuration.update({ entries: { 'fails-to-start': { disabled: true } } });
   assert.equal(
     expectPresent(

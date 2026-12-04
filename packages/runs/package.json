@@ -14,14 +14,6 @@
     "./execution-events": "./src/execution-events.ts"
   },
   "miniHarness": {
-    "api": [
-      "./api",
-      "./stream",
-      "./run-state",
-      "./permissions",
-      "./execution-api",
-      "./execution-events"
-    ],
     "profileModules": {
       "@mini-harness/runs": "./src/manifest.ts",
       "@mini-harness/tool-policy": "./src/permission-policy.ts",

@@ -34,13 +34,13 @@ test('YAML Profile composes through Cordis and persists Web entry changes', asyn
     assert.ok(web.ctx.get('harnessWeb'));
     assert.ok(web.ctx.get('harnessGateway'));
     assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'files'));
-    assert.equal(web.ctx.harnessProfile.entries.get('core:layout'), undefined);
-    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'core:layout'));
+    assert.equal(web.ctx.harnessProfile.entries.get('layout'), undefined);
+    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'layout'));
     assert.ok(!web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'git-diff'));
-    await web.ctx.harnessProfileConfig.update({ entries: { 'core:layout': { disabled: true } } });
-    assert.ok(!web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'core:layout'));
-    await web.ctx.harnessProfileConfig.update({ entries: { 'core:layout': { disabled: false } } });
-    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'core:layout'));
+    await web.ctx.harnessProfileConfig.update({ entries: { layout: { disabled: true } } });
+    assert.ok(!web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'layout'));
+    await web.ctx.harnessProfileConfig.update({ entries: { layout: { disabled: false } } });
+    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'layout'));
     await web.ctx.harnessProfileConfig.update({ entries: { 'file-preview': { disabled: true } } });
     assert.match(readFileSync(configure('web'), 'utf8'), /id: file-preview\s+disabled: true/);
   } finally {

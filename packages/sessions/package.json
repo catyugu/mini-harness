@@ -14,14 +14,6 @@
     "./display-record": "./src/shared/display-record.ts"
   },
   "miniHarness": {
-    "api": [
-      "./content-delta",
-      "./identity",
-      "./log-api",
-      "./message",
-      "./records",
-      "./display-record"
-    ],
     "profileModules": {
       "@mini-harness/sessions": "./src/manifest.ts"
     }

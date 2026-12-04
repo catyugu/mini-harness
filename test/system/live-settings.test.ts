@@ -38,9 +38,9 @@ test('appearance, parallelism and child defaults update without interrupting a r
   await waiting;
   const original = runtime.plugins.ctx.harnessSessions.log(item.id);
   await runtime.configuration.update({
-    entries: { 'core:theme': { config: { appearance: 'dark' } }, subagents: { config: { maxParallel: 2 } } },
+    entries: { theme: { config: { appearance: 'dark' } }, subagents: { config: { maxParallel: 2 } } },
   });
-  assert.equal(runtime.settings.entries['core:theme']?.config?.appearance, 'dark');
+  assert.equal(runtime.settings.entries['theme']?.config?.appearance, 'dark');
   assert.strictEqual(runtime.plugins.ctx.harnessSessions.log(item.id), original);
   assert.equal(runtime.settings.entries.subagents?.config?.maxParallel, 2);
   assert.equal(Boolean(runtime.plugins.ctx.harnessRuns.current(item.id)), true);

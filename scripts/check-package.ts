@@ -432,7 +432,7 @@ async function checkPackage() {
         await css.arrayBuffer();
       }
     }
-    assert.ok(bootstrap.ui.some(({ id }: { id: string }) => id === 'core:conversation'));
+    assert.ok(bootstrap.ui.some(({ id }: { id: string }) => id === 'conversation'));
     assert.ok(bootstrap.ui.some(({ id }: { id: string }) => id === 'shell'));
     assert.deepEqual(await (await get('/api/greeting/hello/SDK')).json(), {
       greeting: 'Hello, SDK',

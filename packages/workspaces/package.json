@@ -13,15 +13,6 @@
     "./browser/file-views": "./src/browser/file-views.ts"
   },
   "miniHarness": {
-    "api": [
-      "./api",
-      "./browser/api",
-      "./browser/route",
-      "./record",
-      "./path",
-      "./file-request",
-      "./browser/file-views"
-    ],
     "profileModules": {
       "@mini-harness/workspaces": "./src/manifests/workspaces.ts",
       "@mini-harness/workspaces-data": "./src/manifests/data.ts"

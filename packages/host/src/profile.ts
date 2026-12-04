@@ -313,15 +313,6 @@ function changedValues(base: unknown, before: unknown, after: unknown): unknown 
   return result;
 }
 
-export function readProfile(name: string, paths?: Paths) {
-  if (!paths) {
-    if (name !== 'web') throw new Error('Unknown shipped Profile template: ' + name);
-    return rows(WEB_BUNDLES.flatMap((bundle) => bundleLayers(bundle, '')));
-  }
-  const { shipped, userLayers } = profileLayers(name, paths);
-  return rows([...shipped, ...userLayers]);
-}
-
 function locate(name: string): PluginLocation | undefined {
   const clientOnly = name.endsWith('/client');
   const target = packagedModules.get(clientOnly ? name.slice(0, -7) : name);
@@ -406,9 +397,8 @@ export async function loadProfile(
                 : './' + local
               : entry.name;
       }
-      const disabled = settings.entries[id]?.disabled;
+      const { disabled, live } = entry;
       if (disabled !== undefined && (!base || disabled !== Boolean(base.disabled))) row.disabled = disabled;
-      const live = settings.entries[id]?.live;
       if (live !== undefined && live !== base?.live) row.live = live;
       const changed = Object.fromEntries(
         Object.entries(config ?? {}).filter(([key, value]) => !isDeepStrictEqual(value, base?.config?.[key])),

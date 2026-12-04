@@ -42,7 +42,7 @@ Session HTTP routes are available when Transport routing is present. Sessions ow
 
 ## Lifecycle and dependencies
 
-The shipped `core:sessions` entry requires Profile scopes, Profile configuration and application paths. Workspaces is optional: bound conversations derive their root from that provider, while unbound conversations remain valid. Session scope ancestry follows parent sessions, then the workspace where present. The persistent storage path is derived from conversation identity, not whichever directory a caller currently selects.
+The shipped `sessions` entry requires Profile scopes, Profile configuration and application paths. Workspaces is optional: bound conversations derive their root from that provider, while unbound conversations remain valid. Session scope ancestry follows parent sessions, then the workspace where present. The persistent storage path is derived from conversation identity, not whichever directory a caller currently selects.
 
 `scope(id)` identifies the resource's standing composition; `runScope(id)` is its child identity used for execution contributions and observations. Callers should obtain these keys from Sessions rather than constructing an independent identity for the same conversation.
 

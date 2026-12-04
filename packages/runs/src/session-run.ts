@@ -1,5 +1,4 @@
 import { toolAvailable } from '@mini-harness/tools/execution';
-import { displayMessage } from '@mini-harness/sessions/projection';
 import { conversationTools } from './tool-selection.ts';
 import type { Context } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
@@ -31,7 +30,12 @@ import type { MessageOrigin } from '@mini-harness/input/message';
 import type { SessionLogPort, SessionProjection } from '@mini-harness/sessions/log-api';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
-import type { InboxItem, RunExecution, RunExecutionInput } from './execution-api.ts';
+import {
+  displayMessage,
+  type InboxItem,
+  type RunExecution,
+  type RunExecutionInput,
+} from './execution-api.ts';
 import {
   prepareModelMessages,
   resolveThinking,

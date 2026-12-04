@@ -30,7 +30,7 @@ test('recent main model survives child overrides and a restart through the nativ
   await sendRun(runtime.plugins.ctx.harnessRuns, old.id, 'First');
   const original = runtime.plugins.ctx.harnessSessions.log(old.id).projection();
   await runtime.configuration.update({
-    entries: { 'core:models': { config: { model: { provider: 'local-mock', id: 'second-model' } } } },
+    entries: { 'recent-model': { config: { model: { provider: 'local-mock', id: 'second-model' } } } },
   });
   assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
   assert.deepEqual(runtime.plugins.ctx.harnessSessions.log(old.id).projection().timeline, original.timeline);
@@ -69,7 +69,7 @@ test('recent main model survives child overrides and a restart through the nativ
   assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
   await sendRun(runtime.plugins.ctx.harnessRuns, old.id, 'After restart');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
-  await runtime.configuration.update({ entries: { 'core:pi-adapter': { disabled: true } } });
+  await runtime.configuration.update({ entries: { 'pi-adapter': { disabled: true } } });
   assert.deepEqual(runtime.plugins.ctx.harnessModelPreference.recent(), null);
 });
 
@@ -139,7 +139,7 @@ test('explicit and stored models work without the recent-model plugin', async (t
     rmSync(root, { recursive: true, force: true });
   });
   await runtime.start();
-  await runtime.configuration.update({ entries: { 'core:models': { disabled: true } } });
+  await runtime.configuration.update({ entries: { 'recent-model': { disabled: true } } });
   const ctx = runtime.plugins.ctx;
   const session = ctx.harnessSessions.create();
   const model = { provider: 'local-mock', id: 'mock-model' };

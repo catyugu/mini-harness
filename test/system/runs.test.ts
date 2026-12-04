@@ -153,7 +153,7 @@ test(
       .split('\n')
       .map((line) => JSON.parse(line));
     const persistedRun = durable
-      .filter((entry) => entry.type === 'plugin-record' && entry.owner.pluginId === 'core:runs')
+      .filter((entry) => entry.type === 'plugin-record' && entry.owner.pluginId === 'runs')
       .at(-1);
     assert.ok(persistedRun);
     assert.equal(persistedRun.data.state, 'completed');
@@ -223,7 +223,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     child = registry.create({ parentId: parent.id });
   registry.log(child.id).append({
     type: 'plugin-record',
-    owner: { pluginId: 'core:runs', instanceId: 'core:runs' },
+    owner: { pluginId: 'runs', instanceId: 'runs' },
     scope: 'session',
     key: 'run:active:fixture-run',
     data: {

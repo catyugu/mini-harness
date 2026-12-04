@@ -10,15 +10,5 @@
     "./paths": "./src/paths.ts",
     "./runtime-paths": "./src/runtime-paths.ts",
     "./wait": "./src/wait.ts"
-  },
-  "miniHarness": {
-    "api": [
-      "./errors",
-      "./json",
-      "./local-secret",
-      "./paths",
-      "./runtime-paths",
-      "./wait"
-    ]
   }
 }

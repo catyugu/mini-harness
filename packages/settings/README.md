@@ -4,7 +4,7 @@ Provides the Settings dialog, contribution registry and HTTP view of the active 
 
 ## Activation and public API
 
-The [web Profile](../../profiles/web.yml) enables `@mini-harness/ui-settings` as `core:settings`. Its server half injects `harnessProfileConfig`, `harnessRoutes` and `harnessChanges`. Its browser half injects `miniLayout`, `miniSlots` and `miniProjections`.
+The [web Profile](../../profiles/web.yml) enables `@mini-harness/ui-settings` as `settings`. Its server half injects `harnessProfileConfig`, `harnessRoutes` and `harnessChanges`. Its browser half injects `miniLayout`, `miniSlots` and `miniProjections`.
 
 Browser plugins import [`mini-harness/ui-settings`](src/browser/api.ts):
 

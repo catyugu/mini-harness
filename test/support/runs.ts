@@ -42,7 +42,7 @@ export function seedInbox(
   log.append({
     type: 'plugin-record',
     scope: 'session',
-    owner: { pluginId: 'core:runs', instanceId: 'core:runs' },
+    owner: { pluginId: 'runs', instanceId: 'runs' },
     key: 'inbox:' + randomUUID(),
     data: { type: 'enqueue', item },
   });

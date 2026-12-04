@@ -10,12 +10,6 @@
     "./selection": "./src/server/selection.ts"
   },
   "miniHarness": {
-    "api": [
-      "./api",
-      "./browser/api",
-      "./catalog",
-      "./selection"
-    ],
     "profileModules": {
       "@mini-harness/pi-adapter": "./src/manifests/pi-adapter.ts",
       "@mini-harness/model-store": "./src/manifests/store.ts",

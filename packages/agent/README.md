@@ -31,7 +31,7 @@ The executor presents tool schemas, interprets the assistant response and delive
 
 ## Configuration, lifetime and failures
 
-The base Profile mounts separate `core:agent`, `core:prompt` and `core:prompt-defaults` entries. [Agent configuration](src/manifests/agent.ts) bounds a run's model steps. [Context Management](../context-management/README.md) prepares and repairs persistent conversation requests.
+The base Profile mounts separate `agent`, `prompt` and `prompt-defaults` entries. [Agent configuration](src/manifests/agent.ts) bounds a run's model steps. [Context Management](../context-management/README.md) prepares and repairs persistent conversation requests.
 
 The caller's signal owns cancellation. Agent reports phase, request, attempt metrics, assistant-start, text and thinking deltas, and assistant events through `onEvent`. The loop does not construct session or display records. The optional Agent Reasoning plugin publishes reasoning for conversation-bound runs. Model errors, invalid tool protocol and exhausting the turn limit reject the run. Transient retry applies before streamed output. A normalized context-limit error can invoke the caller’s recovery callback to replace the request for the same step.
 

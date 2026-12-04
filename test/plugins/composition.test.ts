@@ -135,7 +135,7 @@ test('Shell delegates to a selected external process provider without approval',
   const result = await request('/settings', 'PATCH', {
     entries: {
       shell: { disabled: false },
-      'core:process': { disabled: true },
+      process: { disabled: true },
       'process-preview': { name: '../../plugins/process-preview', disabled: false },
     },
   });
@@ -396,7 +396,7 @@ export function apply(ctx) {
   assert.notEqual(duplicate.status, 200);
   const replacement = await request('/settings', 'PATCH', {
     entries: {
-      'core:tool-policy': { disabled: true },
+      'tool-policy': { disabled: true },
       'deny-tools': { name: '../../plugins/deny-tools', disabled: false },
     },
   });
@@ -418,7 +418,7 @@ export function apply(ctx) {
   assert.match(await advertised(), /"name":"read"/);
   const restored = await request('/settings', 'PATCH', {
     entries: {
-      'core:tool-policy': { disabled: false },
+      'tool-policy': { disabled: false },
       'deny-tools': { name: '../../plugins/deny-tools', disabled: true },
     },
   });
@@ -443,7 +443,7 @@ export function apply(ctx) {
   writeFileSync(join(paths.home, 'provided.txt'), 'Provided file content');
   const selection = {
     entries: {
-      'core:file-access': { disabled: true },
+      'file-access': { disabled: true },
       'virtual-files': { name: '../../plugins/virtual-files', disabled: false },
     },
   };
@@ -577,7 +577,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   const configured = await request('/settings', 'PATCH', {
     entries: {
       shell: { disabled: false },
-      'core:process': { disabled: true },
+      process: { disabled: true },
       'application-process': { name: '../../plugins/application-process', disabled: false },
     },
 
@@ -895,7 +895,7 @@ export function apply(ctx) {
     ctx.harnessTools.list({ resourceId: child.id, scope: ctx.harnessSessions.runScope(child.id) });
   assert.ok(tools().some(({ name }) => name === 'workspace_contribution'));
   const toggle = (disabled: boolean) =>
-    request('/settings', 'PATCH', { entries: { 'core:workspace': { disabled } } });
+    request('/settings', 'PATCH', { entries: { workspace: { disabled } } });
   const disabled = await toggle(true);
   assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
   assert.equal(ctx.get('harnessWorkspaces'), undefined);

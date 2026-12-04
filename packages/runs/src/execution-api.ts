@@ -3,9 +3,9 @@ import type { ImageInput, MessageOrigin, PreparedMessage } from '@mini-harness/i
 import type { ModelSelection, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { TaskContext } from '@mini-harness/tasks/api';
-import type { Inbox } from './inbox.ts';
 import type { MessageMode } from './shared/queue.ts';
 import type { RunStreamEvent } from './shared/stream.ts';
+export { displayMessage } from '@mini-harness/sessions/projection';
 
 export interface InboxItem {
   id: string;
@@ -19,10 +19,22 @@ export interface InboxItem {
   thinkingLevel?: ThinkingLevel | null;
 }
 
+export interface RunInbox {
+  hasValid(mode: MessageMode, validate: (item: InboxItem) => unknown): boolean;
+  /** The callback commits the message and its delivery ID in one durable record. */
+  deliver<T>(
+    modes: readonly MessageMode[],
+    signal: AbortSignal,
+    prepare: (item: InboxItem) => Promise<T>,
+    commit: (item: InboxItem, prepared: T) => Promise<void>,
+    requireInput?: boolean,
+  ): Promise<boolean>;
+}
+
 export interface RunExecutionInput {
   signal: AbortSignal;
   task: TaskContext;
-  inbox: Pick<Inbox, 'deliver' | 'hasValid'>;
+  inbox: RunInbox;
   emit(event: RunStreamEvent): void | Promise<void>;
   revision?: Pick<InboxItem, 'text' | 'images' | 'input' | 'model' | 'thinkingLevel'> & {
     parentId: string | null;

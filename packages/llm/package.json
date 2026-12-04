@@ -11,12 +11,7 @@
   "miniHarness": {
     "profileModules": {
       "@mini-harness/llm": "./src/manifest.ts"
-    },
-    "api": [
-      "./api",
-      "./options",
-      "./vocabulary"
-    ]
+    }
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

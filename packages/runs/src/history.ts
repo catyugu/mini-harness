@@ -4,7 +4,7 @@ import { isRunning, type RunHistoryEntry, type RunInfo } from './shared/run-stat
 
 const runPrefix = 'run:';
 export const settledPrefix = runPrefix + 'settled:';
-const owner = { pluginId: 'core:runs', instanceId: 'core:runs' };
+const owner = { pluginId: 'runs', instanceId: 'runs' };
 
 export function runRecords(sessions: SessionStore, id: string, query?: PluginRecordQuery) {
   return sessions.pluginRecords<RunInfo>(id, owner, { keyPrefix: runPrefix, ...query });

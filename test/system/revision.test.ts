@@ -68,7 +68,7 @@ test('conversation edits branch the native session instead of appending and enfo
   const priorRun = before.run;
   log.append({
     type: 'plugin-record',
-    owner: { pluginId: 'core:runs', instanceId: 'core:runs' },
+    owner: { pluginId: 'runs', instanceId: 'runs' },
     scope: 'session',
     key: 'run:settled:discarded-run',
     data: { ...priorRun, id: 'discarded-run', state: 'cancelled' },

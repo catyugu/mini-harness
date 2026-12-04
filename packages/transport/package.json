@@ -11,13 +11,6 @@
     "./runtime": "./src/runtime.ts"
   },
   "miniHarness": {
-    "api": [
-      "./http",
-      "./projection-api",
-      "./projection-notice",
-      "./routes",
-      "./runtime"
-    ],
     "profileModules": {
       "@mini-harness/http-routing": "./src/runtime.ts#http",
       "@mini-harness/transport-runtime": "./src/runtime.ts"

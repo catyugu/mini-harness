@@ -207,7 +207,7 @@ export function createFixturePaths(mockUrl: string) {
     plugins: [
       { id: 'conversation-title', disabled: true },
       {
-        id: 'core:models',
+        id: 'recent-model',
         name: '@mini-harness/models',
         config: { model: { provider: 'local-mock', id: 'mock-model' } },
       },

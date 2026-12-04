@@ -4,14 +4,17 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 
 ## State and composition
 
-| Entry                       | Responsibility                                                                                                                                       |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core:sessions-data`        | Session metadata and list summaries in `miniSessions`. The server joins list summaries. Selection owns the selected workspace and Session IDs.       |
-| `core:conversation`         | Page composition, navigation requests, interaction feedback, and the current Run projection. Server routes transform history and replay for display. |
-| `core:composer`             | Drafts, editing, sending modes, message submission and the native composer renderer.                                                                 |
-| `core:history`              | Message and record display, rendering extensions and the native history renderer.                                                                    |
-| `core:navigation`           | Conversation tree, search, rename, bulk selection, export and deletion controls.                                                                     |
-| `core:workspace-navigation` | Workspace picker and synchronization with workspace panels.                                                                                          |
+| Entry                  | Responsibility                                                          |
+| ---------------------- | ----------------------------------------------------------------------- |
+| `sessions-data`        | Session metadata, navigation selection and remote updates.              |
+| `conversation-state`   | Run projection, navigation activation and message contributions.        |
+| `conversation`         | Default conversation frame and feedback.                                |
+| `composer`             | Drafts, editing and submission.                                         |
+| `composer-view`        | Default prompt editor and composer outlets.                             |
+| `sending-mode`         | Default and per-conversation input delivery strategy.                   |
+| `history`              | Default messages and record display.                                    |
+| `navigation`           | Conversation tree, search, rename, bulk selection, export and deletion. |
+| `workspace-navigation` | Workspace picker and synchronization with workspace panels.             |
 
 [Sessions](../sessions/README.md) provides the Session operations. [Runs](../runs/README.md) provides execution commands and replay. List summaries hint when a new Run needs to be observed. The current Run projection reads a history snapshot, follows its ordered replay, and reconciles history at settlement. Selection changes abort the browser's obsolete requests and observation. Active server Runs continue independently. Run Projection owns history request and stream connection failures. It clears each on recovery or selection reset. Session summaries carry Session Log diagnostics and user waits.
 

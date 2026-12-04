@@ -9,10 +9,6 @@
     "./model-request": "./src/model-request.ts"
   },
   "miniHarness": {
-    "api": [
-      "./api",
-      "./prompt-api"
-    ],
     "profileModules": {
       "@mini-harness/agent": "./src/manifests/agent.ts",
       "@mini-harness/agent-prompt": "./src/manifests/prompt.ts",

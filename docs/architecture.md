@@ -10,8 +10,9 @@ flowchart TD
   Plugins --> Cordis
   Agent --> LLM
   Agent --> Tools
-  Runs --> Agent
   Runs --> Sessions
+  DefaultExecution --> Runs
+  DefaultExecution --> Agent
   Runs --> Tasks
   Subagents --> Runs
   Background --> Tasks
@@ -28,6 +29,8 @@ flowchart TD
 This is a selected capability dependency map, not a complete import graph. Arrows point from consumer to provider. The [package index](packages.md) covers every source package. The framework and platform libraries provide generic mechanisms; the domain layers compose them into execution and persistent conversations; presentation and optional feature plugins consume those contracts.
 
 ## Application composition
+
+Runtime capabilities supply Cordis composition, task scheduling, transports and the browser host. Domain services own sessions, runs, tools, models and workspace state. The default application selects execution, policy and views in its Profile. The `core:` identifier prefix groups runtime entries in Settings. Profile entries use the same service, configuration and replacement rules regardless of their identifiers.
 
 ```mermaid
 flowchart TD
@@ -48,7 +51,8 @@ The launcher supplies paths, process controls and the Profile. Native declaratio
 flowchart TD
   UI[Client input] --> Runs[Runs commits Inbox input]
   Runs --> Tasks[Task Runtime]
-  Tasks --> Agent[Agent turn loop]
+  Tasks --> Strategy[Scoped run strategy]
+  Strategy --> Agent[Agent turn loop]
   Agent --> LLM[Selected LLM adapter]
   LLM --> Agent
   Agent --> Tools[Tool Executor]
@@ -58,7 +62,7 @@ flowchart TD
   Replay --> UI
 ```
 
-A Run is a Task with a conversation-specific lane and durable projection. Agent executes native model turns; the LLM adapter translates the protocol and Tools invokes the selected tool provider through its Cordis Fiber. Subagents submit independent child conversation runs through the same contracts. The client reads durable history and transient replay without owning execution. See [execution](subsystems/execution.md) and [sessions](subsystems/sessions.md).
+A Run is a Task with a conversation-specific lane and durable projection. Runs resolves the scoped execution strategy from Cordis. The default strategy prepares inputs and orchestrates Agent turns. Agent executes native model turns; the LLM adapter translates the protocol and Tools invokes the selected tool provider through its Cordis Fiber. Subagents submit independent child conversation runs through the same contracts. The client reads durable history and transient replay without owning execution. See [execution](subsystems/execution.md) and [sessions](subsystems/sessions.md).
 
 ## State ownership
 

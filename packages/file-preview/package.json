@@ -15,9 +15,6 @@
     "@mini-harness/workspaces": "workspace:*"
   },
   "miniHarness": {
-    "api": [
-      "./browser/api"
-    ],
     "profileModules": {
       "@mini-harness/file-preview": "./src/manifest.ts"
     }
