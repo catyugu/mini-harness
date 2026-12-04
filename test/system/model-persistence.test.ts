@@ -1,4 +1,4 @@
-import { projectTimeline } from '../../packages/runs/src/history.ts';
+import { projectTimeline } from '@mini-harness/runs/history';
 import { sendRun, seedInbox } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';

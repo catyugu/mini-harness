@@ -1,6 +1,6 @@
 import { contextSplice, modelContext } from '@mini-harness/runs/model-context';
 import { originalMessage } from '@mini-harness/runs/tool-journal';
-import { projectTimeline } from '../../packages/runs/src/history.ts';
+import { projectTimeline } from '@mini-harness/runs/history';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
 import assert from 'node:assert/strict';
 import test from 'node:test';

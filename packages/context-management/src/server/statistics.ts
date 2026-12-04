@@ -72,7 +72,7 @@ function observe(entry: SessionEntry): Observation | undefined {
         type: 'assistant',
       };
     case 'toolResult': {
-      const elapsedMs = message.elapsedMs ?? entry.elapsedMs;
+      const elapsedMs = message.elapsedMs;
       if (elapsedMs !== undefined) return { id, parentId, type: 'tool', elapsedMs };
     }
   }

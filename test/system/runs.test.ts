@@ -1,4 +1,4 @@
-import { projectTimeline } from '../../packages/runs/src/history.ts';
+import { projectTimeline } from '@mini-harness/runs/history';
 import { sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/sessions/message';
 import { expectPresent } from '../support/required.ts';

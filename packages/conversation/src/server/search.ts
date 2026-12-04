@@ -1,6 +1,5 @@
 import { scheduler } from 'node:timers/promises';
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import { userContent } from '@mini-harness/sessions/user-content';
 import type { SessionStore } from '@mini-harness/sessions/records';
 
 export async function searchSessions(sessions: SessionStore, query: string, signal: AbortSignal) {
@@ -44,11 +43,7 @@ export async function searchSessions(sessions: SessionStore, query: string, sign
       for (const entry of messages.reverse()) {
         if (entry.type !== 'message') continue;
         const message = entry.message;
-        const parts =
-          message.role === 'user'
-            ? userContent(message.content, entry.presentation).content
-            : message.content;
-        const content = parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ');
+        const content = entry.presentation?.userText ?? message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ');
         hit = find(id, 'message', content.slice(0, 32768));
         if (hit) break;
       }

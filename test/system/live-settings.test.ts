@@ -1,4 +1,4 @@
-import { projectTimeline } from '../../packages/runs/src/history.ts';
+import { projectTimeline } from '@mini-harness/runs/history';
 import { sendRun } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/sessions/message';
 import test from 'node:test';

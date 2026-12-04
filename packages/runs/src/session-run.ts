@@ -95,11 +95,6 @@ export class SessionRun implements RunExecution {
     const selection = (item: Input, previous = modelContext(log)) => {
       const selected = selectInputModel(models, item, previous, fallback, record.parentId);
       assertImageInput(selected.capabilities, item.images.length);
-      validateNativeMessage({
-        role: 'user',
-        content: [{ type: 'text', text: item.text }, ...item.images],
-        timestamp: 0,
-      });
       return selected;
     };
 

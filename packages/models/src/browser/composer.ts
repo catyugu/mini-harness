@@ -1,37 +1,24 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { fromMarkup } from '@mini-harness/ui-primitives/primitives';
 import { createThinkingPicker } from './thinking-picker.ts';
 
-export function modelSelections(ctx: Context) {
-  const composer = ctx.miniComposer;
-  const current = () => composer.draft().options;
-  return {
-    current,
-    choose(model?: ModelChoice) {
-      const old = current().model;
-      if (old?.provider === model?.provider && old?.id === model?.id) return;
-      composer.setOptions(model ? { model } : {});
-    },
-    think(thinkingLevel: ThinkingLevel | null) {
-      if (current().thinkingLevel !== thinkingLevel) composer.setOptions({ ...current(), thinkingLevel });
-    },
-  };
-}
-
-export function mountModelControls(
-  ctx: Context,
-  signal: AbortSignal,
-  selections: ReturnType<typeof modelSelections>,
-) {
+export function mountModelControls(ctx: Context, signal: AbortSignal) {
   const { miniComposer: model, miniRunProjection: runs } = ctx;
   const root = fromMarkup(`<div class="model-controls ui-row">
             <button id="thinkingLevel" class="ui-button ui-fixed model-select" data-variant="quiet" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="thinkingResults" hidden>Default</button>
             <div id="thinkingPicker" class="ui-popover model-picker thinking-picker" popover="auto"><div id="thinkingResults" role="listbox" aria-label="Thinking levels"></div></div>
   </div>`);
-  const modelPicker = ctx.miniModels.createPicker(selections.choose, signal, { variant: 'quiet' });
+  const modelPicker = ctx.miniModels.createPicker((choice) => {
+    const old = model.draft().options.model;
+    if (old?.provider !== choice?.provider || old?.id !== choice?.id)
+      model.setOptions(choice ? { model: choice } : {});
+  }, signal, { variant: 'quiet' });
   root.prepend(modelPicker.node);
-  const thinkingPicker = createThinkingPicker(root, selections.think, signal);
+  const thinkingPicker = createThinkingPicker(root, (thinkingLevel) => {
+    const options = model.draft().options;
+    if (options.thinkingLevel !== thinkingLevel) model.setOptions({ ...options, thinkingLevel });
+  }, signal);
   const removeCommand = model.command({
     name: 'model',
     group: 'Conversation',
@@ -43,7 +30,7 @@ export function mountModelControls(
   let previousModel: ReturnType<typeof ctx.miniModels.get>['recent'] | undefined,
     previousThinking: ThinkingLevel | null | undefined;
   function render() {
-    const current = selections.current(),
+    const current = model.draft().options,
       { history } = runs.get();
     const sending = runs.running() || model.sending();
     const catalog = ctx.miniModels.get();

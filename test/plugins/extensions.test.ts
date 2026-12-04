@@ -1,5 +1,5 @@
 import { toolRecord } from '@mini-harness/runs/tool-journal';
-import { projectTimeline } from '../../packages/runs/src/history.ts';
+import { projectTimeline } from '@mini-harness/runs/history';
 import { modelContext } from '@mini-harness/runs/model-context';
 import { modelAuditEntries, requestSnapshot, recordModelRequest } from '@mini-harness/runs/model-audit';
 import { sendRun, seedInbox } from '../support/runs.ts';

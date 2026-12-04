@@ -7,7 +7,7 @@ import type { ModelSummary } from '../shared/catalog.ts';
 import type { ProviderInfo, ProtocolInfo } from '../shared/pi-provider.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { createModelPicker } from './model-picker.ts';
-import { mountModelControls, modelSelections } from './composer.ts';
+import { mountModelControls } from './composer.ts';
 
 const setup = async (ctx: Context) => {
   const { miniSettings: settings } = ctx;
@@ -28,7 +28,6 @@ const setup = async (ctx: Context) => {
     createPicker: (onSelect, signal, options) => createModelPicker(state, onSelect, signal, options),
   });
   ctx.inject(['miniComposer', 'miniRunProjection', 'miniSlots'], (composer) => {
-    const selections = modelSelections(composer);
     composer.on('composer/before-send', ({ model, attachments }) => {
       if (composer.miniRunProjection.running()) return;
       const { models, recent } = composer.miniModels.get();
@@ -46,7 +45,7 @@ const setup = async (ctx: Context) => {
     composer.effect(() =>
       composer.miniSlots.register(
         'conversation.composer-primary',
-        (signal) => mountModelControls(composer, signal, selections),
+        (signal) => mountModelControls(composer, signal),
         { key: 'primary' },
       ),
     );

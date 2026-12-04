@@ -12,6 +12,7 @@
     "./queue": "./src/shared/queue.ts",
     "./execution-api": "./src/execution-api.ts",
     "./execution-events": "./src/execution-events.ts",
+    "./history": "./src/history.ts",
     "./model-audit": "./src/model-audit.ts",
     "./model-context": "./src/model-context.ts",
     "./tool-journal": "./src/tool-journal.ts"
