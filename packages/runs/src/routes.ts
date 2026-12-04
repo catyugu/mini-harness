@@ -1,4 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
+import { searchSessions } from './search.ts';
 import { HttpError, HttpReply } from '@mini-harness/transport/routes';
 
 export function registerRoutes(ctx: Context) {
@@ -8,6 +9,11 @@ export function registerRoutes(ctx: Context) {
     if (!ctx.harnessSessions.get(id)) throw new HttpError('not_found', 'Conversation not found');
     return id;
   };
+  add('GET', '/api/sessions/search', ({ url, signal }) => {
+    const query = (url.searchParams.get('q') ?? '').trim();
+    if (query.length > 120) throw new HttpError('invalid_input', 'Search query is too long');
+    return searchSessions(ctx.harnessSessions, query, signal);
+  });
   add('GET', '/api/sessions/:id/queue', ({ params }) => {
     return ctx.harnessRuns.queue(session(params.id));
   });

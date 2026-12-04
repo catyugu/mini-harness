@@ -91,12 +91,9 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     200,
   );
   assert.deepEqual((await request('/models')).body.recent, model);
+  assert.equal((await request('/settings/plugins/theme', 'PATCH', { appearance: 'lavender' })).status, 400);
   assert.equal(
-    (await request('/settings/plugins/core%3Atheme', 'PATCH', { appearance: 'lavender' })).status,
-    400,
-  );
-  assert.equal(
-    (await request('/settings/plugins/core%3Atheme', 'PATCH', { model: { provider: '', id: '' } })).status,
+    (await request('/settings/plugins/theme', 'PATCH', { model: { provider: '', id: '' } })).status,
     400,
   );
   assert.equal((await request('/settings/plugins/files', 'PATCH', {})).status, 404);

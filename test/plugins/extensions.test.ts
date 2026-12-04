@@ -1,3 +1,5 @@
+import { projectTranscript } from '@mini-harness/runs/execution-api';
+import { modelAuditEntries, requestSnapshot, recordModelRequest } from '@mini-harness/runs/model-audit';
 import { sendRun, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/sessions/message';
 import { expectPresent } from '../support/required.ts';
@@ -158,8 +160,7 @@ export const apply = (ctx) => {
     ).reason ?? '',
     /fixture input denied/,
   );
-  const messages = log
-    .projection()
+  const messages = projectTranscript(log)
     .timeline.filter(isViewMessage)
     .filter(({ role }) => role === 'user');
   assert.deepEqual(
@@ -169,7 +170,7 @@ export const apply = (ctx) => {
 
   const edit = await plugins.ctx.harnessRuns.reviseAndStart(session.id, {
     sourceEntryId: expectPresent(messages.at(-1)?.id, 'edited message'),
-    expectedLeafId: log.projection().leafId,
+    expectedLeafId: projectTranscript(log).leafId,
     message: 'Edited',
   });
   await plugins.ctx.harnessRuns.current(edit.sessionId)?.result;
@@ -177,7 +178,10 @@ export const apply = (ctx) => {
   const before = mock.requests.length;
   await assert.rejects(sendRun(plugins.ctx.harnessRuns, session.id, 'Blocked'), /fixture input denied/);
   assert.equal(mock.requests.length, before);
-  assert.doesNotMatch(JSON.stringify(log.projection().timeline.filter(isViewMessage)), /Blocked|lost|Manual/);
+  assert.doesNotMatch(
+    JSON.stringify(projectTranscript(log).timeline.filter(isViewMessage)),
+    /Blocked|lost|Manual/,
+  );
 });
 
 test('an application plugin registers an LLM adapter and composes execution hooks without rewriting history', async (t) => {
@@ -258,7 +262,7 @@ export const apply = (ctx) => {
     await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Use the alternate LLM'),
     'Alternate response',
   );
-  const log = app.runtime.plugins.ctx.harnessSessions.log(session.id).projection();
+  const log = projectTranscript(app.runtime.plugins.ctx.harnessSessions.log(session.id));
   assert.equal(log.contextMessages.filter(({ role }) => role === 'user').length, 1);
   const sessionLog = app.runtime.plugins.ctx.harnessSessions.log(session.id);
   const visible = await request('/sessions/' + session.id + '/history');
@@ -267,7 +271,7 @@ export const apply = (ctx) => {
   const run = expectPresent(app.runtime.plugins.ctx.harnessRuns.info(session.id), 'completed run');
   const replay = await fetch(base + '/api/sessions/' + session.id + '/events?run=' + run.id, { headers });
   assert.match(await replay.text(), /Display value/);
-  const requests = sessionLog.entries().filter((entry) => entry.type === 'model-request');
+  const requests = modelAuditEntries(sessionLog).filter((entry) => entry.type === 'model-request');
   assert.equal(requests.length, 2);
   assert.match(requests[0].request.systemPrompt, /\[first\]\[second\]$/);
   assert.deepEqual(
@@ -279,17 +283,17 @@ export const apply = (ctx) => {
   );
   assert.equal(requests[1].request.messagesPatch, undefined);
   assert.deepEqual(
-    expectPresent(sessionLog.requestSnapshot(requests[0].id).messages.at(-1), 'model input message').content,
+    expectPresent(requestSnapshot(sessionLog, requests[0].id).messages.at(-1), 'model input message').content,
     [{ type: 'text', text: 'Temporary context' }],
   );
   assert.equal(
-    expectPresent(sessionLog.requestSnapshot(requests[1].id).messages.at(-1), 'model tool result').role,
+    expectPresent(requestSnapshot(sessionLog, requests[1].id).messages.at(-1), 'model tool result').role,
     'toolResult',
   );
-  assert.equal(sessionLog.entries().filter((entry) => entry.type === 'tool-schema').length, 1);
+  assert.equal(modelAuditEntries(sessionLog).filter((entry) => entry.type === 'tool-schema').length, 1);
   assert.equal(
     expectPresent(
-      sessionLog.projection(requests[1].parentId).contextMessages.at(-1),
+      projectTranscript(sessionLog, requests[1].parentId).contextMessages.at(-1),
       'projection tool result',
     ).role,
     'toolResult',
@@ -365,8 +369,11 @@ export const apply = (ctx) => {
     JSON.stringify(log.entries().find((entry) => entry.type === 'tool-execution')),
     /private value/,
   );
-  assert.doesNotMatch(JSON.stringify({ events, projection: log.projection() }), /private (value|progress)/);
-  assert.match(JSON.stringify(log.projection().contextMessages.at(-1)), /transformation failed/);
+  assert.doesNotMatch(
+    JSON.stringify({ events, projection: projectTranscript(log) }),
+    /private (value|progress)/,
+  );
+  assert.match(JSON.stringify(projectTranscript(log).contextMessages.at(-1)), /transformation failed/);
 });
 
 test('an invalid transformed request fails before the provider is invoked', async (t) => {
@@ -397,10 +404,9 @@ export const apply = (ctx) => {
   );
   assert.equal(mock.requests.length, 0);
   assert.equal(
-    app.runtime.plugins.ctx.harnessSessions
-      .log(session.id)
-      .entries()
-      .some((entry) => entry.type === 'model-request'),
+    modelAuditEntries(app.runtime.plugins.ctx.harnessSessions.log(session.id)).some(
+      (entry) => entry.type === 'model-request',
+    ),
     false,
   );
 });
@@ -737,3 +743,28 @@ test(
     await settled;
   },
 );
+
+test('recorded requests reuse their tool schema and restore transformed input', async (t) => {
+  const { app } = await fixture(t);
+  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const { id } = sessions.create();
+  const log = sessions.log(id);
+  const user = (text: string) => ({
+    role: 'user' as const,
+    content: [{ type: 'text' as const, text }],
+    timestamp: 1,
+  });
+  log.append({ type: 'message', message: user('original') });
+  const request = {
+    model: { provider: 'test', id: 'model' },
+    systemPrompt: 'system',
+    messages: [user('transformed')],
+    tools: [{ name: 'read', description: 'Read a file', parameters: { type: 'object', properties: {} } }],
+  };
+  const first = recordModelRequest(log, request);
+  const second = recordModelRequest(log, request);
+
+  assert.equal(modelAuditEntries(log).filter(({ type }) => type === 'tool-schema').length, 1);
+  for (const { id } of [first, second]) assert.deepEqual(requestSnapshot(log, id), request);
+  assert.deepEqual(projectTranscript(log).contextMessages[0].content, [{ type: 'text', text: 'original' }]);
+});

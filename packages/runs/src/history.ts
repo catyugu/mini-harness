@@ -1,3 +1,4 @@
+import { projectTranscript } from './transcript.ts';
 import type { PluginRecordQuery, SessionStore } from '@mini-harness/sessions/records';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isRunning, type RunHistoryEntry, type RunInfo } from './shared/run-state.ts';
@@ -25,7 +26,7 @@ export function projectTimeline(
   records: ReturnType<typeof runRecords>,
   leafId?: string | null,
 ) {
-  const { timeline, timelineSequences, model, thinkingLevel, leafId: leaf } = log.projection(leafId);
+  const { timeline, timelineSequences, model, thinkingLevel, leafId: leaf } = projectTranscript(log, leafId);
   const branch = new Set(log.branch(leafId).map(({ id }) => id));
   const entries: RunHistoryEntry[] = [];
   let index = 0;

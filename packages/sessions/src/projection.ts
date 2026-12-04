@@ -2,13 +2,7 @@ import { userContent } from './user-content.ts';
 import type { RecordPresentation, SessionDisplayRecord } from './shared/display-record.ts';
 import type { NativeMessage, NativeToolMessage } from '@mini-harness/llm/api';
 import type { ViewMessage } from './shared/message.ts';
-import type {
-  ContextReplacement,
-  SessionContext,
-  SessionEntry,
-  SessionEvent,
-  SessionProjection,
-} from './log-api.ts';
+import type { ContextReplacement, SessionContext, SessionEntry, SessionEvent } from './log-api.ts';
 import { applyContentDelta } from './content-delta.ts';
 
 export function projectMessage(
@@ -149,8 +143,6 @@ export function applyReplacements(
 
 export function projectContextEntry(state: SessionContext, entry: SessionEntry, message?: NativeMessage) {
   state.leafId = entry.id;
-  if (entry.type === 'model') state.model = entry.model;
-  if (entry.type === 'thinking') state.thinkingLevel = entry.level ?? undefined;
   if (entry.type === 'message' && entry.selection) {
     state.model = entry.selection.model;
     state.thinkingLevel = entry.selection.thinkingLevel;
@@ -161,34 +153,4 @@ export function projectContextEntry(state: SessionContext, entry: SessionEntry, 
     return;
   }
   if (entry.type === 'context-replace') applyReplacements(state, entry.replacements, entry.id);
-}
-
-/** Read projections are pure and never write synthetic history back into the transcript. */
-export function projectLog(
-  branch: SessionEntry[],
-  execution: (id: string) => NativeToolMessage | undefined,
-  context: SessionContext,
-): SessionProjection {
-  const state: SessionProjection = { ...context, timeline: [], timelineSequences: [] };
-  const calls = new Map<string, unknown>();
-  for (const entry of branch) {
-    const start = state.timeline.length;
-    state.timeline.push(...displayRecords(entry));
-    const message = projectMessage(entry, execution);
-    if (message) {
-      if (message.role === 'assistant')
-        for (const block of message.content)
-          if (block.type === 'toolCall') calls.set(block.id, block.arguments);
-      state.timeline.push(
-        displayMessage(
-          entry,
-          message,
-          undefined,
-          message.role === 'toolResult' ? calls.get(message.toolCallId) : undefined,
-        ),
-      );
-    }
-    for (let index = start; index < state.timeline.length; index++) state.timelineSequences.push(entry.seq);
-  }
-  return state;
 }

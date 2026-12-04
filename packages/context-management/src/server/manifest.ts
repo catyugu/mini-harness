@@ -1,3 +1,4 @@
+import { modelAuditEntries, requestDefinition } from '@mini-harness/runs/model-audit';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { modelRetry, type RequestPreparation } from '@mini-harness/runs/execution-events';
@@ -82,8 +83,7 @@ function setup(ctx: Context) {
                   throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
                 const { models, manager } = createManager(scoped, id);
                 const ancestors = new Set(log.branch().map(({ id }) => id));
-                const latest = log
-                  .entries()
+                const latest = modelAuditEntries(log)
                   .reverse()
                   .find(
                     (entry) =>
@@ -100,7 +100,7 @@ function setup(ctx: Context) {
                   tools,
                   thinkingLevel,
                   maxTokens,
-                } = log.requestDefinition(latest.id);
+                } = requestDefinition(log, latest.id);
                 const { model, capabilities } = selectModel(models, [choice]);
                 const projectMessages = async (messages: LlmRequest['messages']) =>
                   prepareModelMessages(capabilities, messages);

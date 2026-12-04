@@ -1,6 +1,5 @@
 import { displayRecords } from './projection.ts';
 import type { RecordAppend } from './shared/display-record.ts';
-import { userContent } from './user-content.ts';
 import type { PluginEntry, SessionEntry, SessionEvent, SessionLogPort, SessionLogReader } from './log-api.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import { randomUUID } from 'node:crypto';
@@ -30,7 +29,7 @@ import {
   readAttachmentFile,
   storeAttachments,
 } from './storage.ts';
-import { imageMimeType, prepareInput } from '@mini-harness/input/prepare';
+import { prepareInput } from '@mini-harness/input/prepare';
 import type { Attachment } from '@mini-harness/input/message';
 
 type Participant = Parameters<SessionStore['beforeDelete']>[0];
@@ -294,7 +293,6 @@ export class SessionRegistry implements SessionStore {
     const { id } = record;
     const writable = mode !== 'read';
     const onChange = (entry: SessionEntry) => {
-      if (entry.type === 'model-request' || entry.type === 'tool-schema') return;
       this.notify(
         id,
         false,
@@ -343,7 +341,7 @@ export class SessionRegistry implements SessionStore {
 
   private readIndexed(record: SessionRecord, address: RecordAddress) {
     return (
-      this.logs.get(record.id)?.indexedEntry(address.id) ??
+      this.logs.get(record.id)?.entry(address.id) ??
       readRecordAt<SessionEvent>(nativeFile(this.paths, record, false), address)
     );
   }
@@ -403,37 +401,6 @@ export class SessionRegistry implements SessionStore {
     return log;
   }
 
-  revisionTarget(id: string, sourceEntryId: string, expectedLeafId: string | null) {
-    this.assertAvailable(id);
-    if (
-      typeof sourceEntryId !== 'string' ||
-      !/^[a-f0-9]{8,64}$/i.test(sourceEntryId) ||
-      (expectedLeafId !== null &&
-        (typeof expectedLeafId !== 'string' || !/^[a-f0-9]{8,64}$/i.test(expectedLeafId)))
-    )
-      throw new DomainError('invalid_input', 'Invalid revision target');
-    const target = this.inspectLog(
-      id,
-      (log) => {
-        if (log.projection().leafId !== expectedLeafId)
-          throw new DomainError('conflict', 'Conversation changed; refresh before editing');
-        const source = log.branch().find((entry) => entry.id === sourceEntryId);
-        if (source?.type !== 'message' || source.message.role !== 'user') return;
-        const { attachments } = userContent(source.message.content, source.presentation);
-        return {
-          parentId: source.parentId,
-          images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
-          textFiles: attachments
-            .filter((file) => !file.id && !imageMimeType.test(file.mimeType))
-            .map(({ name }) => name),
-        };
-      },
-      true,
-    );
-    if (!target) throw new DomainError('invalid_input', 'User message not found on active branch');
-    return target;
-  }
-
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T, strict = false): T | undefined {
     const existing = this.logs.get(id);
     if (existing) return read(existing);
@@ -451,20 +418,6 @@ export class SessionRegistry implements SessionStore {
       if (!strict && error instanceof DomainError && error.code === 'unavailable') return;
       throw error;
     }
-  }
-
-  history(id: string): ReturnType<SessionStore['history']> {
-    this.assertAvailable(id);
-    return (
-      this.inspectLog(
-        id,
-        (log) => {
-          const { timeline, leafId, model } = log.projection();
-          return { timeline, leafId, model };
-        },
-        true,
-      ) ?? { timeline: [], leafId: null }
-    );
   }
 
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data> {

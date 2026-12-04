@@ -1,3 +1,4 @@
+import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
 import type {
   InputMeasurement,
   InputTokenCounts,
@@ -6,7 +7,7 @@ import type {
   NativeContent,
   NativeMessage,
 } from '@mini-harness/llm/api';
-import type { SessionLogPort } from '@mini-harness/sessions/log-api';
+import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { ProviderModel } from '@mini-harness/models/catalog';
 import { DomainError } from '@mini-harness/platform/errors';
 
@@ -66,12 +67,9 @@ export function estimate(request: Pick<LlmRequest, 'systemPrompt' | 'tools' | 'm
 
 /** Use the newest usable same-model input observation. The raw estimate is reconstructed
  * once from its exact snapshot so calibration never compounds a previous correction. */
-export function calibration(
-  log: Pick<SessionLogPort, 'entries' | 'requestSnapshot'>,
-  model: LlmRequest['model'],
-) {
+export function calibration(log: SessionLogReader, model: LlmRequest['model']) {
   const inputs = new Map<string, number>();
-  for (const entry of log.entries().reverse()) {
+  for (const entry of modelAuditEntries(log).reverse()) {
     if (entry.type === 'model-attempt' && entry.usage && !inputs.has(entry.requestId)) {
       const { input, cacheRead, cacheWrite } = entry.usage;
       const actual = input + cacheRead + cacheWrite;
@@ -86,7 +84,7 @@ export function calibration(
       continue;
     const actual = inputs.get(entry.id);
     if (actual === undefined) continue;
-    const raw = totalTokens(estimate(log.requestSnapshot(entry.id)));
+    const raw = totalTokens(estimate(requestSnapshot(log, entry.id)));
     if (raw > 0) return actual / raw;
   }
   return 1;

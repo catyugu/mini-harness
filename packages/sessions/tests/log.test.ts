@@ -1,4 +1,4 @@
-import { isViewMessage } from '../src/shared/message.ts';
+import { displayMessage, displayRecords } from '../src/projection.ts';
 import { expectPresent } from '../../../test/support/required.ts';
 import assert from 'node:assert/strict';
 import {
@@ -64,13 +64,13 @@ test('native log retains model semantics and gives defensive read projections', 
   log.append(user('question'));
   log.append({ type: 'message', message });
   assert.ok(readFileSync(file, 'utf8').endsWith('\n'));
-  const snapshot = log.projection();
+  const snapshot = log.context();
   snapshot.contextMessages.length = 0;
   const entries = log.entries();
   entries.length = 0;
   assert.equal(log.entries().length, 2);
   log.close();
-  assert.deepEqual(open().projection().contextMessages.at(-1), message);
+  assert.deepEqual(open().context().contextMessages.at(-1), message);
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
 });
 
@@ -84,28 +84,22 @@ test('operational entries keep the transcript leaf stable and revision uses comp
     scope: 'session',
     data: { value: 'operational record' },
   });
-  assert.equal(log.projection().leafId, first.id);
+  assert.equal(log.context().leafId, first.id);
   assert.equal(log.entries().length, 2);
   const second = log.revise(user('revised'), null, first.id);
   assert.deepEqual(
-    log
-      .projection()
-      .timeline.filter(isViewMessage)
-      .map(({ content }) => content),
+    log.context().contextMessages.map(({ content }) => content),
     ['revised'].map((text) => [{ type: 'text', text }]),
   );
   assert.throws(() => log.revise(user('stale revision'), null, first.id), /Conversation changed/);
-  assert.equal(log.projection().leafId, second.id);
+  assert.equal(log.context().leafId, second.id);
   assert.equal(log.branch(first.id)[0].id, first.id);
   assert.deepEqual(
-    log
-      .projection(first.id)
-      .timeline.filter(isViewMessage)
-      .map(({ content }) => content),
+    log.context(first.id).contextMessages.map(({ content }) => content),
     ['original'].map((text) => [{ type: 'text', text }]),
   );
-  assert.deepEqual(log.projection(null).timeline.filter(isViewMessage), []);
-  assert.equal(log.projection().leafId, second.id);
+  assert.deepEqual(log.context(null).contextMessages, []);
+  assert.equal(log.context().leafId, second.id);
 });
 
 test('recovery discards only a torn final record and preserves every acknowledged record', (t) => {
@@ -121,9 +115,8 @@ test('recovery discards only a torn final record and preserves every acknowledge
   log.close();
   assert.deepEqual(
     open()
-      .projection()
-      .timeline.filter(isViewMessage)
-      .map(({ content }) => content),
+      .context()
+      .contextMessages.map(({ content }) => content),
     ['durable', 'after recovery'].map((text) => [{ type: 'text', text }]),
   );
 });
@@ -191,20 +184,17 @@ test('compaction and context edits change model context without deleting convers
   assert.deepEqual(log.originalMessage(keep.id)?.content, [{ type: 'text', text: 'recent context' }]);
   log.append(user('new question'));
   assert.deepEqual(
-    log
-      .projection()
-      .timeline.filter(isViewMessage)
-      .map(({ content }) => content),
+    log.branch().flatMap((entry) => (entry.type === 'message' ? [entry.message.content] : [])),
     ['old context', 'recent context', 'new question'].map((text) => [{ type: 'text', text }]),
   );
   assert.deepEqual(
-    log.projection().contextMessages.map(({ content }) => content),
+    log.context().contextMessages.map(({ content }) => content),
     ['Summary of earlier conversation:\nSummary', 'redacted recent context', 'new question'].map((text) => [
       { type: 'text', text },
     ]),
   );
-  assert.equal(log.projection().contextEntryIds[1], keep.id);
-  assert.equal(log.projection().contextEntryIds.length, log.projection().contextMessages.length);
+  assert.equal(log.context().contextEntryIds[1], keep.id);
+  assert.equal(log.context().contextEntryIds.length, log.context().contextMessages.length);
   const compacted = log.context();
   log.revise(user('new branch'), keep.id, compacted.leafId);
   assert.deepEqual(
@@ -233,15 +223,8 @@ test('context replacement resets request validation to the effective messages', 
     state: 'finished' as const,
     timestamp: 3,
   };
-  const recordRequest = () =>
-    log.recordRequest({
-      model: { provider: 'test', id: 'model' },
-      systemPrompt: '',
-      messages: log.context().contextMessages,
-    });
   log.append({ type: 'message', message: call });
   log.append({ type: 'message', message: result });
-  recordRequest();
   const summary = user('summary').message;
   log.append({
     type: 'context-replace',
@@ -249,9 +232,8 @@ test('context replacement resets request validation to the effective messages', 
   });
   log.append({ type: 'message', message: call });
   log.append({ type: 'message', message: result });
-  const request = recordRequest();
   log.close();
-  assert.deepEqual(open().requestSnapshot(request.id).messages, [summary, call, result]);
+  assert.deepEqual(open().context().contextMessages, [summary, call, result]);
 });
 
 test('attachments retain full model input while display keeps the submitted text and labels', (t) => {
@@ -261,15 +243,12 @@ test('attachments retain full model input while display keeps the submitted text
     ...user('read this\n\nAttached file: "secret.txt"\ncontents'),
     presentation: { userText: 'read this', attachments: [{ name: 'secret.txt', mimeType: 'text/plain' }] },
   });
-  const state = log.projection();
-  assert.deepEqual(state.timeline.filter(isViewMessage)[0].content, [{ type: 'text', text: 'read this' }]);
-  assert.equal(
-    expectPresent(
-      state.timeline.filter(isViewMessage).find((entry) => entry.role === 'user')?.attachments[0],
-      'session attachment',
-    ).name,
-    'secret.txt',
-  );
+  const state = log.context();
+  const entry = log.branch()[0];
+  assert.ok(entry.type === 'message' && entry.message.role === 'user');
+  const displayed = displayMessage(entry, entry.message);
+  assert.deepEqual(displayed.content, [{ type: 'text', text: 'read this' }]);
+  assert.equal(expectPresent(displayed.attachments[0], 'session attachment').name, 'secret.txt');
   assert.match(JSON.stringify(state.contextMessages[0].content), /contents/);
 });
 
@@ -290,12 +269,12 @@ test('tool execution stays auditable while accepted content is stored as a compa
   });
   const accepted = log.acceptToolResult(raw.id, [{ type: 'text', text: content + ' redacted' }]);
   assert.ok(readFileSync(file, 'utf8').length < 9000, 'Original content should not be duplicated');
-  assert.equal(log.projection().leafId, accepted.id);
-  const before = log.projection().contextMessages[0];
+  assert.equal(log.context().leafId, accepted.id);
+  const before = log.context().contextMessages[0];
   assert.equal(before.role, 'toolResult');
   log.close();
   log = open();
-  assert.deepEqual(log.projection().contextMessages[0], before);
+  assert.deepEqual(log.context().contextMessages[0], before);
   assert.equal(log.entries().filter((entry) => entry.type === 'tool-execution').length, 1);
   assert.throws(() => log.acceptToolResult('a'.repeat(32), []), /missing execution/);
 });
@@ -314,7 +293,7 @@ test('display records resolve explicitly selected content on the committed branc
   log.close();
   log = open();
   assert.deepEqual(
-    log.projection().timeline.filter((entry) => entry.type === 'record'),
+    log.branch().flatMap((entry) => displayRecords(entry)),
     [
       {
         type: 'record',
@@ -327,29 +306,9 @@ test('display records resolve explicitly selected content on the committed branc
       },
     ],
   );
-  assert.equal(log.projection(first.id).timeline.filter((entry) => entry.type === 'record').length, 0);
+  assert.equal(log.branch(first.id).flatMap((entry) => displayRecords(entry)).length, 0);
   assert.deepEqual(
     log.context().contextMessages.map(({ content }) => content),
     ['before'].map((text) => [{ type: 'text', text }]),
   );
-});
-
-test('recorded requests reuse their tool schema and restore transformed input after reopening', (t) => {
-  const { open } = fixture(t);
-  let log = open();
-  log.append(user('original'));
-  const request = {
-    model: { provider: 'test', id: 'model' },
-    systemPrompt: 'system',
-    messages: [user('transformed').message],
-    tools: [{ name: 'read', description: 'Read a file', parameters: { type: 'object', properties: {} } }],
-  };
-  const first = log.recordRequest(request);
-  const second = log.recordRequest(request);
-  log.close();
-  log = open();
-  const third = log.recordRequest(request);
-  assert.equal(log.entries().filter(({ type }) => type === 'tool-schema').length, 1);
-  for (const { id } of [first, second, third]) assert.deepEqual(log.requestSnapshot(id), request);
-  assert.deepEqual(log.projection().contextMessages[0].content, [{ type: 'text', text: 'original' }]);
 });

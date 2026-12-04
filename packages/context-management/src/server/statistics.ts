@@ -1,5 +1,6 @@
+import { modelAudit, type ModelAttempt } from '@mini-harness/runs/model-audit';
 import type { NativeUsage } from '@mini-harness/llm/api';
-import type { ModelAttempt, SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
+import type { SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { ContextOccupancy, ContextState, TokenTotals } from '../shared/state.ts';
 
 type Observation = { id: string; parentId: string | null } & (
@@ -39,14 +40,15 @@ function occupancy(
 
 function observe(entry: SessionEntry): Observation | undefined {
   const { id, parentId } = entry;
-  if (entry.type === 'model-attempt') return entry;
-  if (entry.type === 'model-request' && !entry.request.purpose)
+  const audit = modelAudit(entry);
+  if (audit?.type === 'model-attempt') return audit;
+  if (audit?.type === 'model-request' && !audit.request.purpose)
     return {
       id,
       parentId,
-      type: entry.type,
+      type: audit.type,
       occupancy:
-        entry.request.inputMeasurement && occupancy(entry.request.inputMeasurement, entry.request.model),
+        audit.request.inputMeasurement && occupancy(audit.request.inputMeasurement, audit.request.model),
     };
   if (entry.type === 'context-replace' && entry.measurement)
     return {

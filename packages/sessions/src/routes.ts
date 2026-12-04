@@ -1,7 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { HttpError, HttpReply, type RouteRequest } from '@mini-harness/transport/routes';
 import { waitFor } from '@mini-harness/platform/wait';
-import { searchSessions } from './search.ts';
 
 const validWorkspace = /^[a-f0-9]{32}$/;
 
@@ -26,11 +25,6 @@ export function registerRoutes(ctx: Context) {
     waitingForUser: sessions.waitingForUser(id),
   }));
   add('GET', '/api/sessions/diagnostics', () => sessions.diagnostics());
-  add('GET', '/api/sessions/search', ({ url, signal }) => {
-    const query = (url.searchParams.get('q') ?? '').trim();
-    if (query.length > 120) throw new HttpError('invalid_input', 'Search query is too long');
-    return searchSessions(sessions, query, signal);
-  });
   add('POST', '/api/sessions', ({ body }) => create(body));
   add('GET', '/api/sessions/:id/attachments/:attachment', ({ params }) => {
     const bytes = sessions.readAttachment(params.id, params.attachment);

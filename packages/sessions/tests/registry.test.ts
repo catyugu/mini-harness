@@ -1,4 +1,3 @@
-import { isViewMessage } from '../src/shared/message.ts';
 import { nativeFile } from '../src/storage.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -188,7 +187,7 @@ test('a corrupt log is isolated, remains deletable and never creates a log for a
     undefined,
   );
   assert.equal(existsSync(nativeFile(paths, unopened, false)), false);
-  assert.deepEqual(restored.log(healthy.id).projection().timeline.filter(isViewMessage)[0].content, [
+  assert.deepEqual(restored.log(healthy.id).context().contextMessages[0].content, [
     { type: 'text', text: 'intact' },
   ]);
   assert.throws(() => restored.log(damaged.id), /session diagnostics/);

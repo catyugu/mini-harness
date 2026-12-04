@@ -37,9 +37,10 @@ const plugin: Plugin.Object = {
   provide: ['harnessLlm', 'harnessModels'],
   apply(ctx) {
     const contributions = new Set<Contribution>();
-    ctx.inject(['harnessChanges'], (scope) => {
-      scope.effect(() => scope.harnessChanges.register('models'));
-    });
+    if (!scopeOf(ctx))
+      ctx.inject(['harnessChanges'], (scope) => {
+        scope.effect(() => scope.harnessChanges.register('models'));
+      });
     const invalidate = () => ctx.get('harnessChanges')?.invalidate('models');
     let dirty: 'catalog' | 'auth' | undefined;
     const flush = () => {

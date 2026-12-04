@@ -115,7 +115,7 @@ export function apply(ctx: Context) {
       const scope = `session:${parentId}` as const;
       await ctx.harnessProfileScopes.prepare(scope, signal);
       const models: ModelCatalogPort = ctx.harnessProfileScopes.context(scope).harnessModels;
-      const model = sessions.history(parentId).model;
+      const model = runs.history(parentId)?.model;
       if (!model || !models.resolve(model))
         throw new HttpError('invalid_input', 'Send a message to the parent conversation first');
       const child = sessions.create({ parentId, title: 'Task follow-up' });

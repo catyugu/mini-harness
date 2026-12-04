@@ -1,53 +1,17 @@
-import { isThinkingLevel, type ToolSchema } from '@mini-harness/llm/vocabulary';
+import { isThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/plugin-api/selection';
-import { isDeepStrictEqual } from 'node:util';
-import {
-  RequestMessages,
-  validateNativeMessage,
-  validateRequestSnapshot,
-  validateRequestMetadata,
-  validateToolSchemas,
-  type LlmRequest,
-  type NativeMessage,
-  type NativeToolMessage,
-} from '@mini-harness/llm/api';
-import type {
-  MessagePatch,
-  SessionContext,
-  SessionEntry,
-  SessionEvent,
-  SessionLogPort,
-  SessionProjection,
-} from './log-api.ts';
+import { RequestMessages, validateNativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
+import type { SessionContext, SessionEntry, SessionEvent, SessionLogPort } from './log-api.ts';
 import {
   applyReplacements,
   displayContent,
   newContext,
   projectContextEntry,
-  projectLog,
   projectMessage,
 } from './projection.ts';
+import type { RecordOwner } from './shared/display-record.ts';
 import { applyContentDelta, contentDelta } from './content-delta.ts';
-import { RecordLog, digest, entryId, type RecordAddress } from './record-log.ts';
-
-/** Store only the divergent interval of a transformed model context. */
-function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePatch | undefined {
-  let start = 0;
-  while (start < base.length && start < actual.length && isDeepStrictEqual(base[start], actual[start]))
-    start++;
-  if (start === base.length && start === actual.length) return;
-  let endBase = base.length,
-    endActual = actual.length;
-  while (
-    endBase > start &&
-    endActual > start &&
-    isDeepStrictEqual(base[endBase - 1], actual[endActual - 1])
-  ) {
-    endBase--;
-    endActual--;
-  }
-  return { start, deleteCount: endBase - start, insert: actual.slice(start, endActual) };
-}
+import { RecordLog, entryId, type RecordAddress } from './record-log.ts';
 
 export interface LogIndex {
   records: Map<string, Map<string, RecordAddress>>;
@@ -57,9 +21,7 @@ export interface LogIndex {
 /** Session semantics layered over the generic durable record log. */
 export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPort {
   readonly index: LogIndex = { records: new Map(), messages: new Map() };
-  private readonly schemas = new Map<string, ToolSchema[]>();
-  private cachedContext?: { state: SessionContext; checker: RequestMessages; checked: number };
-  private cachedProjection?: SessionProjection;
+  private cachedContext?: SessionContext;
 
   constructor(
     file: string,
@@ -79,23 +41,6 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
 
   protected validateRecord(entry: SessionEntry) {
     validateEvent(entry);
-    if (entry.type === 'tool-schema' && digest(entry.tools) !== entry.hash)
-      throw new Error('Tool schema digest does not match its content');
-    if (entry.type === 'model-request') {
-      if (entry.request.messagesPatch !== undefined) validateRequestSnapshot(this.materializeRequest(entry));
-      else {
-        validateRequestMetadata(this.requestMetadata(entry));
-        const view = this.contextAt(entry.parentId);
-        try {
-          view.checker.append(view.state.contextMessages.slice(view.checked));
-        } catch (error) {
-          this.cachedContext = undefined;
-          throw error;
-        }
-        view.checked = view.state.contextMessages.length;
-        view.checker.complete();
-      }
-    }
     if (entry.type === 'tool-accepted') {
       const raw = this.byId.get(entry.executionId);
       if (raw?.type !== 'tool-execution') throw new Error('Tool acceptance references a missing execution');
@@ -114,8 +59,6 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
       checker.append(state.contextMessages);
       checker.complete();
     }
-    if (entry.type === 'model-attempt' && this.byId.get(entry.requestId)?.type !== 'model-request')
-      throw new Error('Model attempt references a missing request');
   }
 
   protected recordAdded(entry: SessionEntry, address: RecordAddress) {
@@ -127,17 +70,10 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
       this.index.records.set(key, addresses);
     }
     if (advancesBranch(entry)) {
-      const view = this.cachedContext;
-      if (view?.state.leafId === entry.parentId) {
-        projectContextEntry(view.state, entry, projectMessage(entry, this.execution));
-        if (entry.type === 'context-replace') {
-          view.checker = new RequestMessages();
-          view.checked = 0;
-        }
-      } else this.cachedContext = undefined;
+      if (this.cachedContext?.leafId === entry.parentId)
+        projectContextEntry(this.cachedContext, entry, projectMessage(entry, this.execution));
+      else this.cachedContext = undefined;
     }
-    if (advancesBranch(entry)) this.cachedProjection = undefined;
-    if (entry.type === 'tool-schema') this.schemas.set(entry.hash, entry.tools);
   }
 
   private execution = (id: string) => {
@@ -156,51 +92,16 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
   }
 
   private contextAt(leafId = this.leafId) {
-    if (this.cachedContext?.state.leafId === leafId) return this.cachedContext;
+    if (this.cachedContext?.leafId === leafId) return this.cachedContext;
     const state = newContext();
     for (const entry of this.branchEntries(leafId))
       projectContextEntry(state, entry, projectMessage(entry, this.execution));
-    const view = { state, checker: new RequestMessages(), checked: 0 };
-    if (leafId === this.leafId) this.cachedContext = view;
-    return view;
+    if (leafId === this.leafId) this.cachedContext = state;
+    return state;
   }
 
   context(leafId?: string | null) {
-    return structuredClone(this.contextAt(leafId).state);
-  }
-
-  projection(leafId?: string | null) {
-    // A display projection owns its timeline. Effective context is maintained on demand.
-    const project = () =>
-      projectLog(this.branchEntries(leafId), this.execution, this.contextAt(leafId).state);
-    if (leafId !== undefined) return structuredClone(project());
-    this.cachedProjection ??= project();
-    return structuredClone(this.cachedProjection);
-  }
-
-  recordRequest(snapshot: Omit<LlmRequest, 'signal'>, purpose?: 'summary') {
-    const projected = this.contextAt().state;
-    const { messages, tools, model, systemPrompt, thinkingLevel, maxTokens, inputMeasurement } = snapshot;
-    const patch = messagePatch(projected.contextMessages, messages);
-    const toolSchema = tools === undefined ? undefined : digest(tools);
-    if (toolSchema && tools && !this.schemas.has(toolSchema))
-      this.append({ type: 'tool-schema', hash: toolSchema, tools });
-    return this.append(
-      {
-        type: 'model-request',
-        request: {
-          model,
-          systemPrompt,
-          thinkingLevel,
-          maxTokens,
-          inputMeasurement,
-          toolSchema,
-          purpose,
-          ...(patch && { messagesPatch: patch }),
-        },
-      },
-      projected.leafId,
-    );
+    return structuredClone(this.contextAt(leafId));
   }
 
   acceptToolResult(executionId: string, content: NativeToolMessage['content']) {
@@ -213,53 +114,15 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
     });
   }
 
-  private requestMetadata(entry: Extract<SessionEntry, { type: 'model-request' }>) {
-    const { toolSchema, messagesPatch: _, purpose: _purpose, ...request } = entry.request;
-    const tools = toolSchema ? this.schemas.get(toolSchema) : undefined;
-    if (toolSchema && !tools) throw new Error('Missing recorded tool schema');
-    return tools ? { ...request, tools } : request;
+  entry(id: string) {
+    return structuredClone(this.byId.get(id));
   }
 
-  private materializeRequest(entry: Extract<SessionEntry, { type: 'model-request' }>) {
-    const { messagesPatch } = entry.request;
-    const context = this.contextAt(entry.parentId).state.contextMessages;
-    let messages = context;
-    if (messagesPatch) {
-      const { start, deleteCount, insert } = messagesPatch;
-      if (
-        !Number.isSafeInteger(start) ||
-        start < 0 ||
-        start > context.length ||
-        !Number.isSafeInteger(deleteCount) ||
-        deleteCount < 0 ||
-        start + deleteCount > context.length ||
-        !Array.isArray(insert)
-      )
-        throw new Error('Invalid model request message splice');
-      messages = [...context.slice(0, start), ...insert, ...context.slice(start + deleteCount)];
-    }
-    const metadata = this.requestMetadata(entry);
-    return { ...metadata, messages };
-  }
-
-  private recordedRequest(id: string) {
-    const entry = this.byId.get(id);
-    if (entry?.type !== 'model-request') throw new Error('Model request not found');
-    return entry;
-  }
-
-  requestDefinition(id: string) {
-    return structuredClone(this.requestMetadata(this.recordedRequest(id)));
-  }
-
-  requestSnapshot(id: string) {
-    return structuredClone(this.materializeRequest(this.recordedRequest(id)));
-  }
-
-  indexedEntry(id: string) {
-    const entry = this.byId.get(id);
-    if (!entry) throw new Error('Missing indexed session record');
-    return structuredClone(entry);
+  latest(owner: RecordOwner, key: string) {
+    const address = this.index.records.get(owner.instanceId)?.get(key);
+    if (!address) return;
+    const entry = this.entry(address.id);
+    if (entry?.type === 'plugin-record' && entry.owner.pluginId === owner.pluginId) return entry;
   }
 }
 
@@ -291,22 +154,15 @@ function validateEvent(event: SessionEvent) {
     case 'message':
       validateNativeMessage(event.message);
       if (event.selection) {
-        if (event.message.role !== 'user') throw new Error('Invalid user model selection');
-        validateEvent({ type: 'model', model: event.selection.model });
-        if (event.selection.thinkingLevel !== undefined)
-          validateEvent({ type: 'thinking', level: event.selection.thinkingLevel });
+        const { model, thinkingLevel } = event.selection;
+        if (
+          event.message.role !== 'user' ||
+          typeof model?.provider !== 'string' ||
+          typeof model.id !== 'string' ||
+          (thinkingLevel !== undefined && !isThinkingLevel(thinkingLevel))
+        )
+          throw new Error('Invalid user model selection');
       }
-      return;
-    case 'model-request':
-      if (
-        !event.request ||
-        (event.request.toolSchema !== undefined && !/^[a-f0-9]{64}$/.test(event.request.toolSchema))
-      )
-        throw new Error('Invalid recorded model request');
-      return;
-    case 'tool-schema':
-      validateToolSchemas(event.tools);
-      if (!/^[a-f0-9]{64}$/.test(event.hash)) throw new Error('Invalid tool schema hash');
       return;
     case 'tool-execution':
       validateNativeMessage(event.result);
@@ -315,13 +171,6 @@ function validateEvent(event: SessionEvent) {
       return;
     case 'tool-accepted':
       if (!entryId.test(event.executionId)) throw new Error('Invalid tool execution reference');
-      return;
-    case 'model':
-      if (typeof event.model?.provider !== 'string' || typeof event.model.id !== 'string')
-        throw new Error('Invalid session model');
-      return;
-    case 'thinking':
-      if (event.level !== null && !isThinkingLevel(event.level)) throw new Error('Invalid thinking level');
       return;
     case 'plugin-record': {
       const { owner } = event;
@@ -345,17 +194,9 @@ function validateEvent(event: SessionEvent) {
         throw new Error('Invalid plugin record key');
       return;
     }
-    case 'diagnostic':
-      if (event.code !== 'invalid-tool-calls' && event.code !== 'executor-response')
-        throw new Error('Invalid session diagnostic');
-      return;
     case 'context-replace':
       if (!Array.isArray(event.replacements) || !event.replacements.length)
         throw new Error('Invalid context replacement');
-      return;
-    case 'model-attempt':
-      if (!entryId.test(event.requestId) || !Number.isFinite(event.elapsedMs) || event.elapsedMs < 0)
-        throw new Error('Invalid model attempt');
       return;
     case 'branch':
       return;
@@ -371,11 +212,5 @@ function ownsRecord(pluginId: string, instanceId: string) {
 }
 
 export function advancesBranch(entry: SessionEvent) {
-  return !(
-    (entry.type === 'plugin-record' && entry.scope === 'session') ||
-    entry.type === 'model-request' ||
-    entry.type === 'model-attempt' ||
-    entry.type === 'tool-schema' ||
-    entry.type === 'tool-execution'
-  );
+  return !((entry.type === 'plugin-record' && entry.scope === 'session') || entry.type === 'tool-execution');
 }

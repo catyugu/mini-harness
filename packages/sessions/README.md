@@ -28,17 +28,17 @@ The display-record contract describes committed records and their projection. Mu
 The [public contract](src/records.ts) groups four kinds of operation:
 
 - Catalog and identity: create, list, rename, ancestry, workspace association and stable runtime scope keys. A conversation can exist without a workspace.
-- History: projected timeline and selected leaf, read-only inspection, revision validation and diagnostics.
+- History storage: selected leaf, read-only inspection and diagnostics.
 - Persistence: append through the log port, prepare and retain original input attachments, read stored attachments, and create owner-specific record access.
 - Lifetime: availability checks, deletion participants, export and recursive deletion.
 
-`log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` provides the read-only type of the same record interface. History returns defensive projections rather than mutable backing records.
+`log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` provides the read-only type of the same record interface.
 
 `pluginRecords(id, owner, query?)` reads an owner's committed records across all branches. A plugin can query a single key or filter by key prefix before applying a limit. `messageEntry(id, entryId)` reads a stored message by its record address. For a key reused across records, queries return the latest value at its original position. Plugins can append session-scoped records using `scope: 'session'` to keep the branch leaf unchanged. The owning plugin interprets the payload and handles recovery.
 
 `rename` defaults to a manual title. An automatic rename can replace an automatic title and applies the same length limit. Sessions preserves manual titles and rejects renames for conversations being deleted or already removed.
 
-Session HTTP routes are available when Transport routing is present. Sessions owns metadata queries, creation, search, rename, diagnostics, attachments, export and deletion. Workspace routes bind while the Workspaces service is available.
+Session HTTP routes are available when Transport routing is present. Sessions owns metadata queries, creation, rename, diagnostics, attachments, export and deletion. Workspace routes bind while the Workspaces service is available.
 
 ## Lifecycle and dependencies
 
@@ -56,6 +56,6 @@ Malformed logs are reported through diagnostics and isolated to their conversati
 
 ## Implementation and testing
 
-[registry.ts](src/registry.ts) owns access, writer caching and deletion. [record-log.ts](src/record-log.ts) owns durable framing; [log.ts](src/log.ts) and [projection.ts](src/projection.ts) interpret conversation records; [storage.ts](src/storage.ts) owns managed log and attachment paths.
+[registry.ts](src/registry.ts) owns access, writer caching and deletion. [record-log.ts](src/record-log.ts) owns durable framing; [log.ts](src/log.ts) and [projection.ts](src/projection.ts) validate transcript operations and apply context splices; [storage.ts](src/storage.ts) owns managed log and attachment paths.
 
 [Log tests](tests/log.test.ts) cover branches, durable input, corruption and projections. [Registry tests](tests/registry.test.ts) cover deletion recovery, catalog validation and exports. See [session coordination](../../docs/subsystems/sessions.md) for how Runs and the browser consume this owner.

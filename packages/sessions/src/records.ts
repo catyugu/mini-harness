@@ -1,9 +1,7 @@
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { HistoryEntry } from './shared/message.ts';
 import type { SessionRecord } from './shared/identity.ts';
 import type { PluginEntry, SessionEntry, SessionLogPort, SessionLogReader } from './log-api.ts';
-export type { SessionLogPort, SessionEntry, SessionEvent, SessionProjection } from './log-api.ts';
+export type { SessionLogPort, SessionEntry, SessionEvent } from './log-api.ts';
 import type { Attachment, ImageInput, PreparedMessage } from '@mini-harness/input/message';
 
 import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
@@ -44,15 +42,6 @@ export interface SessionCatalog {
 export type PluginRecordQuery = { limit?: number; keyPrefix?: string } | { key: string };
 
 export interface SessionHistory {
-  revisionTarget(
-    id: string,
-    sourceEntryId: string,
-    expectedLeafId: string | null,
-  ): {
-    parentId: string | null;
-    images: { data: string; mimeType: string; name: string }[];
-    textFiles: string[];
-  };
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T, strict?: boolean): T | undefined;
   /** Read one stored message by entry ID, without opening a history projection. */
   messageEntry(id: string, entryId: string): Extract<SessionEntry, { type: 'message' }> | undefined;
@@ -75,7 +64,6 @@ export interface SessionLifecycle {
 
 /** The native persistence provider owns writers and their deletion transaction. */
 export interface SessionStore extends SessionCatalog, SessionHistory, SessionLifecycle {
-  history(id: string): { timeline: HistoryEntry[]; leafId: string | null; model?: ModelChoice };
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
   log(id: string): SessionLogPort;
   prepareInput(

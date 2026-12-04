@@ -331,10 +331,40 @@ export class Runs implements RunPort {
     }
   }
 
+  private revisionTarget(id: string, sourceEntryId: string, expectedLeafId: string | null) {
+    if (
+      typeof sourceEntryId !== 'string' ||
+      !/^[a-f0-9]{8,64}$/i.test(sourceEntryId) ||
+      (expectedLeafId !== null &&
+        (typeof expectedLeafId !== 'string' || !/^[a-f0-9]{8,64}$/i.test(expectedLeafId)))
+    )
+      throw new DomainError('invalid_input', 'Invalid revision target');
+    const target = this.registry.inspectLog(
+      id,
+      (log) => {
+        if (log.leafId !== expectedLeafId)
+          throw new DomainError('conflict', 'Conversation changed; refresh before editing');
+        const source = log.branch().find((entry) => entry.id === sourceEntryId);
+        if (source?.type !== 'message' || source.message.role !== 'user') return;
+        const { attachments } = userContent(source.message.content, source.presentation);
+        return {
+          parentId: source.parentId,
+          images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
+          textFiles: attachments
+            .filter((file) => !file.id && !imageMimeType.test(file.mimeType))
+            .map(({ name }) => name),
+        };
+      },
+      true,
+    );
+    if (!target) throw new DomainError('invalid_input', 'User message not found on active branch');
+    return target;
+  }
+
   /** Revision preparation and task admission happen in one synchronous turn. */
   async reviseAndStart(id: string, input: Parameters<RunPort['reviseAndStart']>[1]) {
     this.assertIdle(id);
-    const target = this.registry.revisionTarget(id, input.sourceEntryId, input.expectedLeafId);
+    const target = this.revisionTarget(id, input.sourceEntryId, input.expectedLeafId);
     const removed = input.removedImages ?? [];
     if (
       !Array.isArray(removed) ||

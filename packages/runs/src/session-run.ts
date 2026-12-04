@@ -27,7 +27,8 @@ import { recordPublisher } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type { MessageMode } from './shared/queue.ts';
 import type { MessageOrigin } from '@mini-harness/input/message';
-import type { SessionLogPort, SessionProjection } from '@mini-harness/sessions/log-api';
+import type { SessionLogPort, SessionContext } from '@mini-harness/sessions/log-api';
+import { recordModelRequest, recordModelAttempt, recordModelDiagnostic } from './model-audit.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
 import {
@@ -52,7 +53,7 @@ const textOf = (message: NativeAssistantMessage) =>
 function selectInputModel(
   models: ModelCatalogPort,
   item: Pick<InboxItem, 'model' | 'thinkingLevel'> & Partial<Pick<InboxItem, 'mode' | 'origin'>>,
-  previous: Pick<SessionProjection, 'model' | 'thinkingLevel'>,
+  previous: Pick<SessionContext, 'model' | 'thinkingLevel'>,
   fallback: ModelChoice | undefined,
   parentId: string | null,
 ) {
@@ -400,13 +401,12 @@ export class SessionRun implements RunExecution {
             return;
           }
           if (event.type === 'request') {
-            requestId = log.recordRequest(event.request).id;
+            requestId = recordModelRequest(log, event.request).id;
             return;
           }
           if (event.type === 'model-attempt') {
             if (!requestId) throw new Error('Missing model request for attempt');
-            log.append({
-              type: 'model-attempt',
+            recordModelAttempt(log, {
               requestId,
               runId: submissionId,
               step: modelStep,
@@ -419,7 +419,7 @@ export class SessionRun implements RunExecution {
             return;
           }
           const { diagnostic, message: result } = event;
-          if (diagnostic) log.append({ type: 'diagnostic', code: diagnostic.code, data: diagnostic.message });
+          if (diagnostic) recordModelDiagnostic(log, diagnostic);
           const assistant = log.append({
             type: 'message',
             message: result,

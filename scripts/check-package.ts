@@ -181,7 +181,6 @@ async function checkPackage() {
       ctx.example.greet('world');
       const runs: RunPort = ctx.harnessRuns;
       void runs;
-      ctx.harnessSessions.history('session');
       const pluginData: PluginData = ctx.harnessPluginData;
       const pluginSecrets: PluginSecrets = ctx.harnessPluginSecrets;
       const tasks: TaskPort = ctx.harnessTasks;
@@ -297,7 +296,16 @@ async function checkPackage() {
     });
     const examples = join(installed, 'sdk-examples');
     await mkdir(examples);
-    const examplesNames = ['greeting-service', 'greeting-route', 'scoped-tool', 'browser-panel'];
+    const examplesNames = [
+      'greeting-service',
+      'greeting-route',
+      'scoped-tool',
+      'browser-panel',
+      'run-strategy',
+      'model-provider',
+      'workbench',
+      'conversation-policy',
+    ];
     for (const example of examplesNames)
       await cp(resolve('docs/examples', example), join(examples, example), { recursive: true });
     await writeFile(
@@ -325,7 +333,8 @@ async function checkPackage() {
           name: 'mini-harness-sdk-' + id,
           version: '1.0.0',
           type: 'module',
-          exports: './plugin.js',
+          exports:
+            id === 'model-provider' ? { '.': './plugin.js', './transport': './transport.js' } : './plugin.js',
           peerDependencies: { 'mini-harness': '^0.4.0' },
         }),
       );
@@ -361,7 +370,15 @@ async function checkPackage() {
           ...additional.map(({ id, name }) => ({
             id,
             name,
-            ...(id === 'scoped-tool' ? { disabled: true } : {}),
+            ...([
+              'scoped-tool',
+              'run-strategy',
+              'model-provider',
+              'workbench',
+              'conversation-policy',
+            ].includes(id)
+              ? { disabled: true }
+              : {}),
             ...(id === 'browser-panel' ? { client: true } : {}),
           })),
         ],
@@ -524,6 +541,106 @@ async function checkPackage() {
     assert.equal((await write('/api/settings', 'PATCH', { scopes: {} })).status, 200);
     await runIn(child.childId, 'Pack after scope removal');
     assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)?.tools), /scoped_greeting/);
+    const strategyScope = 'session:' + sibling.id;
+    const entry = (id: string) => ({ name: 'mini-harness-sdk-' + id, disabled: false });
+    assert.equal(
+      (
+        await write('/api/settings', 'PATCH', {
+          scopes: {
+            [strategyScope]: {
+              isolate: ['harnessRunExecution'],
+              entries: { 'run-strategy': entry('run-strategy') },
+            },
+          },
+        })
+      ).status,
+      200,
+    );
+    const switched = await write('/api/sessions/' + sibling.id + '/runs', 'POST', {
+      message: 'Installed run strategy',
+    });
+    assert.equal(switched.status, 202);
+    const switchedRun = await switched.json();
+    assert.match(
+      await (await get('/api/sessions/' + sibling.id + '/events?run=' + switchedRun.taskId)).text(),
+      /Scoped echo: Installed run strategy/,
+    );
+    assert.equal(
+      (
+        await write('/api/settings', 'PATCH', {
+          scopes: {},
+          entries: { 'model-provider': { disabled: false } },
+        })
+      ).status,
+      200,
+    );
+    const exampleModel = { provider: 'example', id: 'echo' };
+    assert.ok(
+      (await (await get('/api/models')).json()).models.some(
+        ({ provider, id }: typeof exampleModel) =>
+          provider === exampleModel.provider && id === exampleModel.id,
+      ),
+    );
+    const echo = await write('/api/sessions/' + sibling.id + '/runs', 'POST', {
+      message: 'Installed model',
+      model: exampleModel,
+    });
+    assert.equal(echo.status, 202);
+    const echoRun = await echo.json();
+    assert.match(
+      await (await get('/api/sessions/' + sibling.id + '/events?run=' + echoRun.taskId)).text(),
+      /Echo: Installed model/,
+    );
+    assert.equal(
+      (
+        await write('/api/settings', 'PATCH', {
+          scopes: {
+            [strategyScope]: {
+              entries: {
+                'model-transport': { name: 'mini-harness-sdk-model-provider/transport', disabled: false },
+              },
+            },
+          },
+        })
+      ).status,
+      200,
+    );
+    const transport = await write('/api/sessions/' + sibling.id + '/runs', 'POST', {
+      message: 'Override adapter',
+      model: exampleModel,
+    });
+    assert.equal(transport.status, 202);
+    const transportRun = await transport.json();
+    assert.match(
+      await (await get('/api/sessions/' + sibling.id + '/events?run=' + transportRun.taskId)).text(),
+      /Scoped model transport/,
+    );
+    assert.equal((await write('/api/settings', 'PATCH', { scopes: {} })).status, 200);
+    assert.equal(
+      (await write('/api/settings', 'PATCH', { entries: { 'model-provider': { disabled: true } } })).status,
+      200,
+    );
+    assert.equal(
+      (
+        await write('/api/settings', 'PATCH', {
+          entries: { 'recent-model': { config: { model: { provider: 'local-mock', id: 'mock-model' } } } },
+        })
+      ).status,
+      200,
+    );
+    await runIn(sibling.id, 'Restored default execution');
+    const policyEntries = (enabled: boolean) => ({
+      'conversation-policy': { disabled: !enabled, live: true },
+      'tool-policy': { disabled: enabled },
+      'context-management': { disabled: enabled },
+    });
+    const switchPolicy = async (enabled: boolean) => {
+      assert.equal((await write('/api/settings', 'PATCH', { entries: policyEntries(enabled) })).status, 200);
+    };
+    await switchPolicy(true);
+    await runIn(sibling.id, 'Installed context and tool policy');
+    assert.match(JSON.stringify(mock.requests.at(-1)?.messages), /Installed context policy/);
+    assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)?.tools), /"name":"shell"/);
     const disablePanel = async () => {
       assert.equal(
         (await write('/api/settings', 'PATCH', { entries: { 'browser-panel': { disabled: true } } })).status,
@@ -545,11 +662,49 @@ async function checkPackage() {
         await disablePanel();
         await expect(dialog).toHaveCount(0);
         await expect(entry).toHaveCount(0);
+        const list = page.getByRole('combobox', { name: 'Example tool policy' });
+        await page.getByRole('button', { name: 'New conversation' }).click();
+        await expect(list).toHaveValue('read-only');
+        await switchPolicy(false);
+        await expect(list).toHaveCount(0);
+        assert.equal(
+          (
+            await write('/api/settings', 'PATCH', {
+              entries: {
+                'browser-panel': { disabled: false, config: { replaceComposer: true } },
+                'composer-view': { disabled: true },
+              },
+            })
+          ).status,
+          200,
+        );
+        const replacement = page.getByRole('textbox', { name: 'Replacement message' });
+        await expect(replacement).toBeVisible();
+        await replacement.fill('Preserve this draft');
+        assert.equal(
+          (
+            await write('/api/settings', 'PATCH', {
+              entries: {
+                'browser-panel': { disabled: true },
+                conversation: { disabled: true },
+                layout: { disabled: true },
+                workbench: { disabled: false },
+              },
+            })
+          ).status,
+          200,
+        );
+        await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
+        const workbench = page.getByRole('textbox', { name: 'Workbench input' });
+        await expect(workbench).toHaveValue('Preserve this draft');
+        await page.getByRole('button', { name: 'Send', exact: true }).click();
+        await expect(page.getByText('Preserve this draft', { exact: true })).toBeVisible();
       } finally {
         await browser.close();
       }
     } else {
       await disablePanel();
+      await switchPolicy(false);
     }
     assert.ok(
       !(await (await get('/api/bootstrap')).json()).ui.some(

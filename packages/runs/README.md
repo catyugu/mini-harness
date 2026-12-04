@@ -28,7 +28,7 @@ const receipt = ctx.harnessRuns.send(sessionId, {
 
 `input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message and its `model` identifies the selection made for that input.
 
-Runs registers submission, status, revision, cancellation, failed-input and queue HTTP routes through Transport. A revision changes the selected branch, so replay emits a current branch snapshot when a cursor crosses a committed revision.
+Runs owns visible transcript projection, history search and revision preparation. Its HTTP routes expose those capabilities alongside submission, status, cancellation and the queue. A revision changes the selected branch, so replay emits a current branch snapshot when a cursor crosses a committed revision.
 
 ## Execution strategy
 
@@ -66,3 +66,5 @@ See [execution](../../docs/subsystems/execution.md) and [the Session Log format]
 The default policy plugin provides `harnessToolPolicy` for tool admission and `harnessConversationPermissions` for the conversation's persisted mode. Read-only mode restricts descendants to tools tagged `readOnly`. The policy stores the mode in a keyed, session-scoped record and owns its HTTP routes.
 
 Runs stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. Runs derives the first delivered user input in log order and sets the automatic title before publishing the accepted-input observation.
+
+[Model audit records](src/model-audit.ts) store requests, shared tool schemas and attempt measurements as session-scoped plugin records. The audit reader reconstructs the exact request from its branch, the recorded schema and its optional message splice.

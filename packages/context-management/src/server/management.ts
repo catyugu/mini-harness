@@ -1,3 +1,4 @@
+import { recordModelRequest, recordModelAttempt } from '@mini-harness/runs/model-audit';
 import {
   assistantFailed,
   validateRequestSnapshot,
@@ -136,11 +137,11 @@ export class ContextManagement {
       messages.slice(0, cut).map((message, index) => offloadMessage(message, contextEntryIds[index])),
       async (outgoing) => {
         validateRequestSnapshot(outgoing);
-        const { id: requestId } = log.recordRequest(outgoing, 'summary');
+        const { id: requestId } = recordModelRequest(log, outgoing, 'summary');
         return requestModel(this.llm, outgoing, {
           retry: this.retry,
           attempt(metrics) {
-            log.append({ type: 'model-attempt', requestId, runId: taskId, summary: true, ...metrics });
+            recordModelAttempt(log, { requestId, runId: taskId, summary: true, ...metrics });
           },
         });
       },

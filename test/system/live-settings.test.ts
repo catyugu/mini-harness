@@ -1,3 +1,4 @@
+import { projectTranscript } from '@mini-harness/runs/execution-api';
 import { sendRun } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/sessions/message';
 import test from 'node:test';
@@ -63,16 +64,15 @@ test('appearance, parallelism and child defaults update without interrupting a r
   assert.equal(Boolean(runtime.plugins.ctx.harnessRuns.current(item.id)), true);
   release();
   assert.equal(await pending, 'Done');
-  const firstMessage = runtime.plugins.ctx.harnessSessions
-    .log(item.id)
-    .projection()
-    .timeline.filter(isViewMessage)[0].id;
+  const firstMessage = projectTranscript(runtime.plugins.ctx.harnessSessions.log(item.id)).timeline.filter(
+    isViewMessage,
+  )[0].id;
   await runtime.configuration.update({
     entries: { files: { disabled: true }, 'session-helper': { disabled: true } },
   });
   await sendRun(runtime.plugins.ctx.harnessRuns, item.id, 'After the policy changes');
   assert.equal(
-    runtime.plugins.ctx.harnessSessions.log(item.id).projection().timeline.filter(isViewMessage)[0].id,
+    projectTranscript(runtime.plugins.ctx.harnessSessions.log(item.id)).timeline.filter(isViewMessage)[0].id,
     firstMessage,
   );
   assert.strictEqual(runtime.plugins.ctx.harnessSessions.log(item.id), original);

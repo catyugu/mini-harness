@@ -1,3 +1,5 @@
+import { projectTranscript } from '@mini-harness/runs/execution-api';
+import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -36,10 +38,10 @@ const withUsage = (text: string, input: number) => ({
 });
 
 function assertPaired(log: SessionLogPort, mock: MockProvider) {
-  const requests = log.entries().filter(({ type }) => type === 'model-request');
+  const requests = modelAuditEntries(log).filter(({ type }) => type === 'model-request');
   assert.ok(requests.length > 2);
   assert.equal(requests.length, mock.requests.length);
-  for (const request of requests) validateRequestSnapshot(log.requestSnapshot(request.id));
+  for (const request of requests) validateRequestSnapshot(requestSnapshot(log, request.id));
 }
 
 test('provider input usage calibrates the next request without compounding previous estimates', async (t) => {
@@ -48,10 +50,10 @@ test('provider input usage calibrates the next request without compounding previ
   const { body: session } = await request('/sessions', 'POST', {});
   for (const text of ['First', 'Second', 'Third']) await sendRun(ctx.harnessRuns, session.id, text);
   const log = ctx.harnessSessions.log(session.id);
-  const recorded = log.entries().filter((entry) => entry.type === 'model-request');
+  const recorded = modelAuditEntries(log).filter((entry) => entry.type === 'model-request');
   assert.equal(recorded.length, 3);
   for (const entry of recorded.slice(1)) {
-    const measurement = log.requestSnapshot(entry.id).inputMeasurement;
+    const measurement = requestSnapshot(log, entry.id).inputMeasurement;
     assert.ok(measurement?.estimated);
     // Only a short exchange was added to the previous request.
     assert.ok(Math.abs(totalTokens(measurement) - 1600) < 200);
@@ -116,13 +118,14 @@ test('a single user turn supports repeated token-budget compaction while tools e
   assert.ok(checkpoints >= 2);
   const log = ctx.harnessSessions.log(session.id);
   assert.equal(
-    log.projection().timeline.filter((entry) => entry.type === 'message' && entry.role === 'user').length,
+    projectTranscript(log).timeline.filter((entry) => entry.type === 'message' && entry.role === 'user')
+      .length,
     1,
   );
   assert.ok(log.entries().filter(({ type }) => type === 'context-replace').length >= 2);
-  const submitted = log
-    .projection()
-    .timeline.find((entry) => entry.type === 'message' && entry.role === 'user');
+  const submitted = projectTranscript(log).timeline.find(
+    (entry) => entry.type === 'message' && entry.role === 'user',
+  );
   assert.ok(
     submitted &&
       JSON.stringify(log.context().contextMessages).includes(
@@ -190,9 +193,11 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
     .filter((entry) => entry.type === 'message' && entry.message.role === 'user')
     .at(-1);
   assert.ok(submitted?.type === 'message');
-  const normal = log.entries().filter((entry) => entry.type === 'model-request' && !entry.request.purpose);
+  const normal = modelAuditEntries(log).filter(
+    (entry) => entry.type === 'model-request' && !entry.request.purpose,
+  );
   assert.equal(normal.length, 2);
-  const prepared = log.requestSnapshot(normal[1].id);
+  const prepared = requestSnapshot(log, normal[1].id);
   assert.deepEqual(prepared.messages.at(-1), submitted.message);
   assert.ok(submitted.message.content.some((part) => part.type === 'image'));
   const counts = prepared.inputMeasurement;
@@ -244,17 +249,14 @@ test('context overflow repairs the current request and leaves raw tool results r
   assert.equal(calls, 2);
   assert.equal(overflowed, true);
   const log = ctx.harnessSessions.log(session.id);
-  const latest = log
-    .projection()
-    .timeline.find(
-      (entry) =>
-        entry.type === 'message' && entry.role === 'toolResult' && entry.toolCallId === 'second-probe',
-    );
+  const latest = projectTranscript(log).timeline.find(
+    (entry) => entry.type === 'message' && entry.role === 'toolResult' && entry.toolCallId === 'second-probe',
+  );
   assert.ok(latest);
   entryId = latest.id;
   assert.deepEqual(log.originalMessage(entryId)?.content, [{ type: 'text', text: payload }]);
-  for (const entry of log.entries().filter(({ type }) => type === 'model-request'))
-    validateRequestSnapshot(log.requestSnapshot(entry.id));
+  for (const entry of modelAuditEntries(log).filter(({ type }) => type === 'model-request'))
+    validateRequestSnapshot(requestSnapshot(log, entry.id));
   await sendRun(ctx.harnessRuns, session.id, 'Read back the full diagnostic');
   assert.equal(restored, true);
 });
@@ -278,17 +280,17 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   await sendRun(ctx.harnessRuns, session.id, 'First request. '.repeat(60));
   await sendRun(ctx.harnessRuns, session.id, 'Second request. '.repeat(60));
   const sessionLog = ctx.harnessSessions.log(session.id);
-  const before = sessionLog.projection();
+  const before = projectTranscript(sessionLog);
   const compacted = await request(path + '/compact', 'POST');
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
   assert.ok(sessionLog.context().contextMessages.length < before.contextMessages.length);
-  const checkpoint = sessionLog
-    .entries()
-    .find((entry) => entry.type === 'model-request' && entry.request.purpose === 'summary');
+  const checkpoint = modelAuditEntries(sessionLog).find(
+    (entry) => entry.type === 'model-request' && entry.request.purpose === 'summary',
+  );
   assert.ok(checkpoint);
-  assert.equal(sessionLog.requestSnapshot(checkpoint.id).maxTokens, 1024);
+  assert.equal(requestSnapshot(sessionLog, checkpoint.id).maxTokens, 1024);
   const compactedContext = sessionLog.context();
-  assert.ok(sessionLog.entries().some(({ type }) => type === 'model-attempt'));
+  assert.ok(modelAuditEntries(sessionLog).some(({ type }) => type === 'model-attempt'));
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {
@@ -367,9 +369,9 @@ test('image rejection offloads all historical images and an irreducible overflow
   const images = (content: ReturnType<typeof log.context>['contextMessages']) =>
     content.flatMap((message) => message.content.filter((part) => part.type === 'image'));
   assert.equal(images(log.context().contextMessages).length, 1);
-  const requests = log.entries().filter(({ type }) => type === 'model-request');
-  const rejected = log.requestSnapshot(requests.at(-2)!.id);
-  const repaired = log.requestSnapshot(requests.at(-1)!.id);
+  const requests = modelAuditEntries(log).filter(({ type }) => type === 'model-request');
+  const rejected = requestSnapshot(log, requests.at(-2)!.id);
+  const repaired = requestSnapshot(log, requests.at(-1)!.id);
   assert.equal(images(rejected.messages).length, 5);
   assert.deepEqual(repaired.messages.at(-1), rejected.messages.at(-1));
   const { body: plain } = await request('/sessions', 'POST', {});
@@ -380,7 +382,7 @@ test('image rejection offloads all historical images and an irreducible overflow
   await assert.rejects(sendRun(ctx.harnessRuns, plain.id, 'Always overflow'), /Automatic compaction is off/);
   const failed = ctx.harnessSessions.log(plain.id);
   assert.equal(failed.context().contextMessages.filter(({ role }) => role === 'user').length, 1);
-  assert.equal(failed.entries().filter(({ type }) => type === 'model-attempt').length, 1);
+  assert.equal(modelAuditEntries(failed).filter(({ type }) => type === 'model-attempt').length, 1);
 });
 
 test('context overflow offloads images without dropping another plugin’s prepared parameters', async (t) => {
@@ -417,11 +419,11 @@ test('context overflow offloads images without dropping another plugin’s prepa
   await sendRun(ctx.harnessRuns, session.id, 'Latest input', undefined, { attachments: [attachment] });
   assert.equal(attempts, 2);
   const log = ctx.harnessSessions.log(session.id);
-  const records = log.entries().filter((entry) => entry.type === 'model-request');
+  const records = modelAuditEntries(log).filter((entry) => entry.type === 'model-request');
   assert.equal(records.length, 3);
   assert.equal(preparations, 2);
-  const rejected = log.requestSnapshot(records[1].id);
-  const repaired = log.requestSnapshot(records[2].id);
+  const rejected = requestSnapshot(log, records[1].id);
+  const repaired = requestSnapshot(log, records[2].id);
   assert.equal(rejected.maxTokens, 512);
   assert.equal(repaired.maxTokens, rejected.maxTokens);
   assert.match(rejected.systemPrompt, /\[prepared\]$/);
@@ -513,10 +515,9 @@ test('native compaction reduces context and preserves message identities and his
       session.id,
       'Turn ' + turn + ' ' + 'more context '.repeat(100),
     );
-  const before = app.runtime.plugins.ctx.harnessSessions
-    .log(session.id)
-    .projection()
-    .timeline.filter(isViewMessage);
+  const before = projectTranscript(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(
+    isViewMessage,
+  );
   const compacted = await compact();
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
   assert.equal(mock.requests.length, 7);
@@ -524,11 +525,11 @@ test('native compaction reduces context and preserves message identities and his
   assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /iVBORw0KGgo=/);
   assert.ok(log.entries().some((entry) => entry.type === 'context-replace'));
   assert.deepEqual(
-    app.runtime.plugins.ctx.harnessSessions.log(session.id).projection().timeline.filter(isViewMessage),
+    projectTranscript(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(isViewMessage),
     before,
   );
   assert.ok(log.context().contextMessages.length < before.length);
-  const projection = log.projection();
+  const projection = projectTranscript(log);
   assert.match(JSON.stringify(projection.contextMessages[0]), /Summary of earlier conversation/);
   const checkpoints = projection.timeline.filter(
     (entry) =>

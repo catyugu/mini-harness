@@ -30,7 +30,7 @@ Its parent identifies the active branch snapshot. The optional `messagesPatch` s
 only changed messages into that snapshot, including transforms and compaction inputs.
 A content-addressed `tool-schema` record stores each distinct advertised tool list once
 per conversation. Model requests refer to its SHA-256 hash via `toolSchema`.
-`SessionLog.requestSnapshot(id)` reconstructs the validated exact model-visible
+`requestSnapshot(log, id)` from `mini-harness/runs/model-audit` reconstructs the validated exact model-visible
 input for audit and retry. The session ID comes from the log header.
 
 An `executor-response` diagnostic preserves the original model response when an executor translates it into the native protocol.
@@ -67,7 +67,7 @@ it never retries an unknown tool outcome automatically.
 User, assistant and tool messages carry typed content-block arrays. Tool results carry a single terminal state. Assistant messages carry a required stop reason; optional error diagnostics never determine that reason.
 
 The event stream has one append sequence and a selected conversation branch.
-Messages, model choices, thinking settings, plugin records, context replacements and branch selections advance the conversation leaf. Session-scoped plugin records and model-attempt records
+Messages, branch-scoped plugin records, context replacements and branch selections advance the conversation leaf. Session-scoped plugin records
 advance only the sequence. Operational changes therefore cannot invalidate a
 user's edit merely because a run was reserved or another input was queued.
 

@@ -255,6 +255,10 @@
     "./runs/execution": {
       "types": "./dist/types/packages/runs/src/execution-api.d.ts",
       "default": "./dist/packages/runs/src/execution-api.js"
+    },
+    "./runs/model-audit": {
+      "types": "./dist/types/packages/runs/src/model-audit.d.ts",
+      "default": "./dist/packages/runs/src/model-audit.js"
     }
   },
   "packageManager": "pnpm@10.34.9"

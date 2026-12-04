@@ -1,19 +1,10 @@
 import type { PluginRecord } from './records.ts';
-import type { RecordPresentation } from './shared/display-record.ts';
+import type { RecordOwner, RecordPresentation } from './shared/display-record.ts';
 import type { LogEntry } from './record-log.ts';
 import type { ContentDelta } from './content-delta.ts';
-import type { ThinkingLevel, ModelChoice, ToolSchema } from '@mini-harness/llm/vocabulary';
+import type { ThinkingLevel, ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
-import type {
-  LlmRequest,
-  InputMeasurement,
-  ModelRequestSnapshot,
-  ModelRequestMetadata,
-  NativeMessage,
-  NativeToolMessage,
-  NativeUsage,
-} from '@mini-harness/llm/api';
-import type { HistoryEntry } from './shared/message.ts';
+import type { InputMeasurement, NativeMessage, NativeToolMessage } from '@mini-harness/llm/api';
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
 export interface MessagePatch {
@@ -22,26 +13,10 @@ export interface MessagePatch {
   insert: NativeMessage[];
 }
 
-export type RecordedModelRequest = Omit<ModelRequestMetadata, 'tools'> & {
-  toolSchema?: string;
-  purpose?: 'summary';
-  messagesPatch?: MessagePatch;
-};
-
 /** Replace intervals of the parent branch's effective context atomically. */
 export interface ContextReplacement extends MessagePatch {
   /** Keep the original content reference for one-for-one edits. */
   preserveSource?: true;
-}
-
-export interface ModelAttempt {
-  requestId: string;
-  runId?: string;
-  summary?: true;
-  step?: number;
-  elapsedMs: number;
-  firstTokenMs?: number;
-  usage?: NativeUsage;
 }
 
 /** The durable session protocol is independent of any model SDK. */
@@ -56,27 +31,15 @@ type SessionOperation<Data = unknown> =
       origin?: MessageOrigin;
       selection?: { model: ModelChoice; thinkingLevel?: ThinkingLevel };
     }
-  /** Tool definitions are written once per distinct content and referenced by model requests. */
-  | { type: 'tool-schema'; hash: string; tools: ToolSchema[] }
-  /** The request references its parent branch's context and an optional minimal splice. */
-  | { type: 'model-request'; request: RecordedModelRequest }
   | { type: 'tool-execution'; result: NativeToolMessage }
   /** A committed model-visible projection of the recorded raw execution. */
   | { type: 'tool-accepted'; executionId: string; contentDelta?: ContentDelta }
-  | { type: 'model'; model: ModelChoice }
-  | { type: 'thinking'; level: ThinkingLevel | null }
-  | {
-      type: 'diagnostic';
-      code: 'invalid-tool-calls' | 'executor-response';
-      data: unknown;
-    }
   | PluginRecord<Data>
   | {
       type: 'context-replace';
       replacements: ContextReplacement[];
       measurement?: InputMeasurement & { model: ModelChoice };
     }
-  | ({ type: 'model-attempt' } & ModelAttempt)
   | { type: 'branch' };
 
 export type SessionEvent<Data = unknown> = SessionOperation<Data> & {
@@ -97,13 +60,9 @@ export interface SessionContext {
   thinkingLevel?: ThinkingLevel;
 }
 
-export interface SessionProjection extends SessionContext {
-  timeline: HistoryEntry[];
-  timelineSequences: number[];
-}
-
 export interface SessionLogPort {
   readonly sessionId: string;
+  readonly leafId: string | null;
   entries(after?: number): SessionEntry[];
   /** Fetch the pre-pruning message or, for tool results, the raw execution before transforms. */
   originalMessage(id: string, raw?: boolean): NativeMessage | undefined;
@@ -117,19 +76,14 @@ export interface SessionLogPort {
     expectedLeafId: string | null,
   ): SessionEntry;
   context(leafId?: string | null): SessionContext;
-  projection(leafId?: string | null): SessionProjection;
-  /** Persist the exact model-visible request, sharing schemas and branch context. */
-  recordRequest(snapshot: Omit<LlmRequest, 'signal'>, purpose?: 'summary'): SessionEntry;
+  entry(id: string): SessionEntry | undefined;
+  latest(owner: RecordOwner, key: string): PluginEntry<unknown> | undefined;
   /** Commit the model-visible content of a previously recorded raw execution. */
   acceptToolResult(executionId: string, content: NativeToolMessage['content']): SessionEntry;
-  /** Read the stable components of a recorded request without materializing its messages. */
-  requestDefinition(id: string): ModelRequestMetadata;
-  /** Reconstruct exact model-visible inputs for audits, including distinct tool schemas. */
-  requestSnapshot(id: string): ModelRequestSnapshot;
 }
 
 /** Non-mutating operations available while inspecting a closed conversation log. */
 export type SessionLogReader = Pick<
   SessionLogPort,
-  'entries' | 'context' | 'requestDefinition' | 'requestSnapshot' | 'branch' | 'projection'
+  'entries' | 'entry' | 'latest' | 'context' | 'branch' | 'leafId' | 'originalMessage'
 >;

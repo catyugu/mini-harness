@@ -1,3 +1,4 @@
+import { projectTranscript } from '@mini-harness/runs/execution-api';
 import { sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/sessions/message';
 import { expectPresent } from '../support/required.ts';
@@ -404,9 +405,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
       'Mock response',
     );
     assert.deepEqual(
-      app.runtime.plugins.ctx.harnessSessions
-        .log(session.id)
-        .projection()
+      projectTranscript(app.runtime.plugins.ctx.harnessSessions.log(session.id))
         .timeline.filter(isViewMessage)
         .filter((message) => message.role === 'user')
         .map(({ content }) => content[0]?.text),
@@ -481,8 +480,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   await assert.rejects(expectPresent(runs.current(session.id)?.result, 'active run'));
   assert.equal(runs.info(session.id)?.state, 'failed');
   assert.ok(runs.info(session.id)?.inputEntryId);
-  const delivered = log
-    .projection()
+  const delivered = projectTranscript(log)
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user')
     .find(({ submissionId }) => submissionId === failedId);
@@ -508,8 +506,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   const acceptedId = expectPresent(accepted.taskId, 'accepted task');
   await assert.rejects(expectPresent(runs.current(session.id)?.result, 'active run'));
   assert.equal(
-    log
-      .projection()
+    projectTranscript(log)
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user')
       .find(({ submissionId }) => submissionId === acceptedId)?.inboxId,
@@ -578,7 +575,7 @@ test(
     assert.equal(await replacement.result, 'Resumed');
     assert.equal(calls, 1);
     assert.equal(mock.requests.length, 2);
-    const timeline = sessions.log(id).projection().timeline.filter(isViewMessage);
+    const timeline = projectTranscript(sessions.log(id)).timeline.filter(isViewMessage);
     assert.equal(timeline.find((entry) => entry.role === 'toolResult')?.toolState, 'cancelled');
     assert.deepEqual(
       timeline.filter((entry) => entry.role === 'user').map(({ content }) => content[0]?.text),
@@ -614,9 +611,7 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
   await runs.current(id)?.result;
   assert.equal(runs.send(id, message).queue.length, 0);
   assert.deepEqual(
-    sessions
-      .log(id)
-      .projection()
+    projectTranscript(sessions.log(id))
       .timeline.filter(isViewMessage)
       .flatMap((entry) => (entry.role === 'user' && entry.origin?.taskId ? [entry.origin.taskId] : [])),
     ['task-123'],

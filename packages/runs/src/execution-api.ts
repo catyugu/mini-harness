@@ -6,6 +6,7 @@ import type { TaskContext } from '@mini-harness/tasks/api';
 import type { MessageMode } from './shared/queue.ts';
 import type { RunStreamEvent } from './shared/stream.ts';
 export { displayMessage } from '@mini-harness/sessions/projection';
+export { projectTranscript } from './transcript.ts';
 
 export interface InboxItem {
   id: string;

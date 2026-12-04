@@ -193,7 +193,7 @@ export abstract class RecordLog<Event extends { type: string }> {
     return bytes.length - 1;
   }
 
-  protected get leafId() {
+  get leafId() {
     return this.currentLeafId;
   }
 

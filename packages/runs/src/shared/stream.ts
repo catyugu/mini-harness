@@ -7,9 +7,9 @@ import type {
 } from '@mini-harness/sessions/display-record';
 import type { InputSource } from '@mini-harness/input/message';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { SessionProjection } from '@mini-harness/sessions/log-api';
+import type { SessionContext } from '@mini-harness/sessions/log-api';
 
-export interface RunHistory extends Pick<SessionProjection, 'model' | 'thinkingLevel' | 'leafId'> {
+export interface RunHistory extends Pick<SessionContext, 'model' | 'thinkingLevel' | 'leafId'> {
   timeline: RunHistoryEntry[];
 }
 import type { RunHistoryEntry, RunInfo } from './run-state.ts';

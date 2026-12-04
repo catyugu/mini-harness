@@ -1,7 +1,9 @@
 import { scheduler } from 'node:timers/promises';
-import type { SessionSearchResult } from './shared/identity.ts';
-import { isViewMessage } from './shared/message.ts';
-import type { SessionStore } from './records.ts';
+import type { SessionSearchResult } from '@mini-harness/sessions/identity';
+import { isViewMessage } from '@mini-harness/sessions/message';
+import type { SessionStore } from '@mini-harness/sessions/records';
+
+import { projectTranscript } from './transcript.ts';
 
 export async function searchSessions(sessions: SessionStore, query: string, signal: AbortSignal) {
   if (query.length < 2) return [];
@@ -35,7 +37,8 @@ export async function searchSessions(sessions: SessionStore, query: string, sign
     let hit = find(id, 'title', title);
     if (!hit) {
       const messages =
-        sessions.inspectLog(id, (log) => log.projection().timeline.filter(isViewMessage).slice(-500)) ?? [];
+        sessions.inspectLog(id, (log) => projectTranscript(log).timeline.filter(isViewMessage).slice(-500)) ??
+        [];
       for (const message of messages.reverse()) {
         if (message.role === 'toolResult') continue;
         const content = message.content

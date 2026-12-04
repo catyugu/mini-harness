@@ -1,3 +1,4 @@
+import { projectTranscript } from '@mini-harness/runs/execution-api';
 import { sendRun, activeRunCount } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +35,9 @@ export const apply = (ctx) => {
   await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Persist this conversation');
   const route = '/extensions/records/entries';
   const value = { note: 'stored by the plugin' };
-  const beforePluginRecords = app.runtime.plugins.ctx.harnessSessions.log(session.id).projection().leafId;
+  const beforePluginRecords = projectTranscript(
+    app.runtime.plugins.ctx.harnessSessions.log(session.id),
+  ).leafId;
   const notes = '/extensions/records/notes?id=' + session.id;
   const added = await request(route, 'POST', { id: session.id, value });
   assert.equal(added.status, 200);
@@ -90,7 +93,7 @@ export const apply = (ctx) => {
       message: { role: 'user', content: [{ type: 'text', text: 'New branch' }], timestamp: Date.now() },
     },
     beforePluginRecords,
-    log.projection().leafId,
+    projectTranscript(log).leafId,
   );
   assert.deepEqual((await request(notes)).body, []);
   assert.deepEqual(
