@@ -1,5 +1,5 @@
 import type { NativeMessage } from '@mini-harness/llm/api';
-import type { ContextReplacement, SessionContext } from '@mini-harness/sessions/log-api';
+import type { ContextReplacement, SessionContext } from '@mini-harness/runs/model-context';
 
 const toolLimit = 8000;
 

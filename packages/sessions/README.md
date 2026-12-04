@@ -56,6 +56,6 @@ Malformed logs are reported through diagnostics and isolated to their conversati
 
 ## Implementation and testing
 
-[registry.ts](src/registry.ts) owns access, writer caching and deletion. [record-log.ts](src/record-log.ts) owns durable framing; [log.ts](src/log.ts) and [projection.ts](src/projection.ts) validate transcript operations and apply context splices; [storage.ts](src/storage.ts) owns managed log and attachment paths.
+[registry.ts](src/registry.ts) owns access, writer caching and deletion. [record-log.ts](src/record-log.ts) owns durable framing; [log.ts](src/log.ts) and [projection.ts](src/projection.ts) validate native messages and generic plugin records; [storage.ts](src/storage.ts) owns managed log and attachment paths.
 
-[Log tests](tests/log.test.ts) cover branches, durable input, corruption and projections. [Registry tests](tests/registry.test.ts) cover deletion recovery, catalog validation and exports. See [session coordination](../../docs/subsystems/sessions.md) for how Runs and the browser consume this owner.
+[Log tests](tests/log.test.ts) cover branches, durable input and corruption. [Registry tests](tests/registry.test.ts) cover deletion recovery, catalog validation and exports. See [session coordination](../../docs/subsystems/sessions.md) for how Runs and the browser consume this owner.

@@ -12,7 +12,13 @@ import type { RequestPreparation } from '@mini-harness/runs/execution-events';
 import { requestModel } from '@mini-harness/agent/model-request';
 import { selectModel } from '@mini-harness/models/selection';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { ContextReplacement, SessionContext, SessionLogPort } from '@mini-harness/sessions/log-api';
+import {
+  modelContext,
+  replaceContext,
+  type ContextReplacement,
+  type SessionContext,
+} from '@mini-harness/runs/model-context';
+import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { ContextSettings } from '../shared/state.ts';
 import { checkpoint, splitPoint } from './compaction.ts';
 import { validateSettings } from './config.ts';
@@ -77,12 +83,12 @@ export class ContextManagement {
     replacements: ContextReplacement[],
   ) {
     if (!replacements.length) return this.measure(log, request);
-    log.append({ type: 'context-replace', replacements }, log.context().leafId);
-    return this.measureContext(log, request, log.context().contextMessages, projectMessages);
+    replaceContext(log, { replacements }, log.leafId);
+    return this.measureContext(log, request, modelContext(log).contextMessages, projectMessages);
   }
 
   prune(log: SessionLogPort, request: LlmRequest, projectMessages: ProjectMessages) {
-    return this.replace(log, request, projectMessages, prune(log.context()));
+    return this.replace(log, request, projectMessages, prune(modelContext(log)));
   }
 
   async compact(
@@ -93,7 +99,7 @@ export class ContextManagement {
     taskId: string,
   ) {
     const counts = request.inputMeasurement;
-    const projection = log.context();
+    const projection = modelContext(log);
     const { contextMessages: messages, contextEntryIds } = projection;
     const fixed = counts.system + counts.tools;
     const target = Math.min(
@@ -156,21 +162,21 @@ export class ContextManagement {
         'unavailable',
         'Checkpoint must reduce the request and fit the model input budget',
       );
-    log.append(
+    replaceContext(
+      log,
       {
-        type: 'context-replace',
         replacements: [{ start: 0, deleteCount: cut, insert: [summary] }],
         measurement: { ...next.inputMeasurement, model: next.model },
-        displays: [
-          {
-            owner: { pluginId: owner, instanceId: owner },
-            kind: 'checkpoint',
-            title: 'Context compacted',
-            source: ['replacements', 0, 'insert', 0, 'content', 0, 'text'],
-          },
-        ],
       },
       projection.leafId,
+      [
+        {
+          owner: { pluginId: owner, instanceId: owner },
+          kind: 'checkpoint',
+          title: 'Context compacted',
+          source: ['data', 'replacements', 0, 'insert', 0, 'content', 0, 'text'],
+        },
+      ],
     );
     return next;
   }
@@ -183,13 +189,13 @@ export class ContextManagement {
     taskId: string,
     reason: 'normal' | 'context-overflow' | 'image-limit',
   ) {
-    const replacements = prune(log.context());
+    const replacements = prune(modelContext(log));
     let changed = replacements.length > 0;
     let current = await this.replace(log, request, projectMessages, replacements);
     const pressure = () =>
       totalTokens(current.inputMeasurement) >= current.inputMeasurement.budget * settings.triggerRatio;
     if (pressure() || reason !== 'normal') {
-      const projection = log.context();
+      const projection = modelContext(log);
       const images = offloadImages(projection, pendingInputStart(log, projection));
       if (images.length) {
         changed = true;

@@ -296,8 +296,7 @@ export class SessionRegistry implements SessionStore {
       this.notify(
         id,
         false,
-        advancesBranch(entry) &&
-          (entry.displays?.length || (entry.type !== 'message' && entry.type !== 'tool-accepted'))
+        advancesBranch(entry) && (entry.displays?.length || entry.type !== 'message')
           ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
           : undefined,
         entry.type,

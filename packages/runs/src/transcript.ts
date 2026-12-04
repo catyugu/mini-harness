@@ -1,4 +1,6 @@
-import type { SessionContext, SessionLogReader } from '@mini-harness/sessions/log-api';
+import type { SessionLogReader } from '@mini-harness/sessions/log-api';
+import { modelContext, type SessionContext } from './model-context.ts';
+import { originalMessage } from './tool-journal.ts';
 import type { HistoryEntry } from '@mini-harness/sessions/message';
 import { displayMessage, displayRecords } from '@mini-harness/sessions/projection';
 
@@ -21,17 +23,12 @@ export function projectTranscript(log: SessionLogReader, leafId?: string | null)
 
 /** Read projections are pure and never write synthetic history back into the transcript. */
 function project(log: SessionLogReader, leafId?: string | null): Transcript {
-  const state: Transcript = { ...log.context(leafId), timeline: [], timelineSequences: [] };
+  const state: Transcript = { ...modelContext(log, leafId), timeline: [], timelineSequences: [] };
   const calls = new Map<string, unknown>();
   for (const entry of log.branch(leafId)) {
     const start = state.timeline.length;
     state.timeline.push(...displayRecords(entry));
-    const message =
-      entry.type === 'message'
-        ? entry.message
-        : entry.type === 'tool-accepted'
-          ? log.originalMessage(entry.id)
-          : undefined;
+    const message = originalMessage(log, entry);
     if (message) {
       if (message.role === 'assistant')
         for (const block of message.content)

@@ -35,8 +35,8 @@ input for audit and retry. The session ID comes from the log header.
 
 An `executor-response` diagnostic preserves the original model response when an executor translates it into the native protocol.
 
-A `tool-execution` entry records a completed side effect before a model-visible result transform.
-A successful transform commits a `tool-accepted` branch entry referencing the raw execution.
+The tool journal records a completed side effect as a session-scoped plugin record before transforming the result.
+A successful transform commits a branch record referencing the raw execution.
 It saves only a reversible JSON splice when the content differs; an unchanged result stores no
 second copy of the tool output. Projections and the model reconstruct the accepted content,
 never the raw content. Tool executions, tool schemas and model requests are operational entries:
@@ -87,7 +87,7 @@ The read projection exposes:
 
 Runs exposes pending and failed deliveries through `RunPort.queue()`.
 
-A `context-replace` event applies one or more ordered splices to the parent branch's effective model messages as one durable write. A splice can preserve source identities for one-for-one edits. Full history continues to use the original records. A branch event can carry plugin-owned display descriptors, independently of its domain fields. Each descriptor selects its own content or a source path within the event. Context Management uses this mechanism to display a committed summary without storing it twice. The effective context is updated incrementally as the branch advances and can be read without building the display timeline.
+A context splice record applies one or more ordered replacements to the parent branch's effective model messages as one durable write. A splice can preserve source identities for one-for-one edits. Full history continues to use the original records. A branch event can carry plugin-owned display descriptors, independently of its domain fields. Each descriptor selects its own content or a source path within the event. Context Management uses this mechanism to display a committed summary without storing it twice. The effective context is updated incrementally as the branch advances and can be read without building the display timeline.
 
 Model requests may record their measured input counts and budget. Model attempts record timing and provider-reported usage by request ID, separately from assistant messages. Conversation settings store plugin-owned values without advancing the branch; null removes a setting.
 

@@ -1,3 +1,5 @@
+import { modelContext } from '@mini-harness/runs/model-context';
+import { originalMessage } from '@mini-harness/runs/tool-journal';
 import { modelAuditEntries, requestDefinition } from '@mini-harness/runs/model-audit';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
@@ -78,7 +80,7 @@ function setup(ctx: Context) {
               notify(id);
               try {
                 const log = sessions.log(params.id);
-                const projection = log.context();
+                const projection = modelContext(log);
                 if (!projection.contextMessages.length)
                   throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
                 const { models, manager } = createManager(scoped, id);
@@ -145,7 +147,7 @@ function setup(ctx: Context) {
         const result = sessions.inspectLog(
           id,
           (log) => {
-            const projection = log.context();
+            const projection = modelContext(log);
             let entry = statistics.get(log);
             if (!entry) {
               entry = new Statistics(log);
@@ -202,7 +204,8 @@ function setup(ctx: Context) {
             { additionalProperties: false },
           ),
           async execute({ entry, offset = 0, limit = 2400, image, raw }) {
-            const message = sessions.log(id).originalMessage(entry, raw);
+            const log = sessions.log(id);
+            const message = originalMessage(log, log.entry(entry), raw);
             if (!message)
               return { state: 'error', content: [{ type: 'text', text: 'Original message not found' }] };
             const parts = message.content;

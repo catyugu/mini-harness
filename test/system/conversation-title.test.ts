@@ -137,7 +137,7 @@ test(
     const sourceEntryId = expectPresent(runs.firstUserInputId(session.id), 'first input');
     await runs.reviseAndStart(session.id, {
       sourceEntryId,
-      expectedLeafId: log.context().leafId,
+      expectedLeafId: log.leafId,
       message: 'Revised',
       model,
     });

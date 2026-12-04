@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./content-delta": "./src/content-delta.ts",
     "./identity": "./src/shared/identity.ts",
     "./log-api": "./src/log-api.ts",
     "./projection": "./src/projection.ts",

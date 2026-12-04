@@ -1,25 +1,8 @@
 import { userContent } from './user-content.ts';
 import type { RecordPresentation, SessionDisplayRecord } from './shared/display-record.ts';
-import type { NativeMessage, NativeToolMessage } from '@mini-harness/llm/api';
+import type { NativeMessage } from '@mini-harness/llm/api';
 import type { ViewMessage } from './shared/message.ts';
-import type { ContextReplacement, SessionContext, SessionEntry, SessionEvent } from './log-api.ts';
-import { applyContentDelta } from './content-delta.ts';
-
-export function projectMessage(
-  entry: SessionEntry,
-  execution: (id: string) => NativeToolMessage | undefined,
-): NativeMessage | undefined {
-  if (entry.type === 'message') return entry.message;
-  if (entry.type !== 'tool-accepted') return;
-  const result = execution(entry.executionId);
-  if (!result) throw new Error('Missing completed tool execution');
-  const content = entry.contentDelta
-    ? (JSON.parse(
-        applyContentDelta(JSON.stringify(result.content), entry.contentDelta),
-      ) as typeof result.content)
-    : result.content;
-  return { ...result, content };
-}
+import type { SessionEntry, SessionEvent } from './log-api.ts';
 
 export function displayMessage<M extends NativeMessage>(
   entry: SessionEntry,
@@ -112,45 +95,4 @@ export function displayRecords(entry: SessionEntry, runId?: string): SessionDisp
     title: display.title,
     content: displayContent(entry, display),
   }));
-}
-
-export function newContext(): SessionContext {
-  return { leafId: null, contextMessages: [], contextEntryIds: [] };
-}
-
-export function applyReplacements(
-  { contextMessages, contextEntryIds }: SessionContext,
-  replacements: ContextReplacement[],
-  id: string,
-) {
-  let end = contextMessages.length;
-  for (const { start, deleteCount, insert, preserveSource } of replacements) {
-    if (
-      !Number.isSafeInteger(start) ||
-      !Number.isSafeInteger(deleteCount) ||
-      start < 0 ||
-      deleteCount < 1 ||
-      start + deleteCount > end ||
-      !Array.isArray(insert) ||
-      (preserveSource && insert.length !== deleteCount)
-    )
-      throw new Error('Invalid context replacement interval');
-    end = start;
-    contextMessages.splice(start, deleteCount, ...insert);
-    if (!preserveSource) contextEntryIds.splice(start, deleteCount, ...insert.map(() => id));
-  }
-}
-
-export function projectContextEntry(state: SessionContext, entry: SessionEntry, message?: NativeMessage) {
-  state.leafId = entry.id;
-  if (entry.type === 'message' && entry.selection) {
-    state.model = entry.selection.model;
-    state.thinkingLevel = entry.selection.thinkingLevel;
-  }
-  if (message) {
-    state.contextMessages.push(message);
-    state.contextEntryIds.push(entry.id);
-    return;
-  }
-  if (entry.type === 'context-replace') applyReplacements(state, entry.replacements, entry.id);
 }

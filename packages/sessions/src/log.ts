@@ -1,16 +1,9 @@
 import { isThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/plugin-api/selection';
-import { RequestMessages, validateNativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
-import type { SessionContext, SessionEntry, SessionEvent, SessionLogPort } from './log-api.ts';
-import {
-  applyReplacements,
-  displayContent,
-  newContext,
-  projectContextEntry,
-  projectMessage,
-} from './projection.ts';
+import { validateNativeMessage } from '@mini-harness/llm/api';
+import type { SessionEntry, SessionEvent, SessionLogPort } from './log-api.ts';
+import { displayContent } from './projection.ts';
 import type { RecordOwner } from './shared/display-record.ts';
-import { applyContentDelta, contentDelta } from './content-delta.ts';
 import { RecordLog, entryId, type RecordAddress } from './record-log.ts';
 
 export interface LogIndex {
@@ -21,17 +14,16 @@ export interface LogIndex {
 /** Session semantics layered over the generic durable record log. */
 export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPort {
   readonly index: LogIndex = { records: new Map(), messages: new Map() };
-  private cachedContext?: SessionContext;
 
   constructor(
     file: string,
     sessionId: string,
     createdAt = new Date().toISOString(),
-    changed?: (entry: SessionEntry, log: SessionLog) => void,
+    changed?: (entry: SessionEntry) => void,
     readOnly = false,
     writeFailed?: (error: unknown) => void,
   ) {
-    super(file, sessionId, (entry) => changed?.(entry, this), readOnly, writeFailed);
+    super(file, sessionId, changed, readOnly, writeFailed);
     this.open(createdAt);
   }
 
@@ -41,24 +33,6 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
 
   protected validateRecord(entry: SessionEntry) {
     validateEvent(entry);
-    if (entry.type === 'tool-accepted') {
-      const raw = this.byId.get(entry.executionId);
-      if (raw?.type !== 'tool-execution') throw new Error('Tool acceptance references a missing execution');
-      const content = JSON.parse(applyContentDelta(JSON.stringify(raw.result.content), entry.contentDelta));
-      validateNativeMessage({ ...raw.result, content });
-      if (
-        entry.parentId !== raw.parentId &&
-        !this.branchEntries(entry.parentId).some((item) => item.id === raw.parentId)
-      )
-        throw new Error('Tool acceptance does not belong to the execution branch');
-    }
-    if (entry.type === 'context-replace') {
-      const state = this.context(entry.parentId);
-      applyReplacements(state, entry.replacements, entry.id);
-      const checker = new RequestMessages();
-      checker.append(state.contextMessages);
-      checker.complete();
-    }
   }
 
   protected recordAdded(entry: SessionEntry, address: RecordAddress) {
@@ -69,49 +43,6 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
       addresses.set(entry.key ?? entry.id, address);
       this.index.records.set(key, addresses);
     }
-    if (advancesBranch(entry)) {
-      if (this.cachedContext?.leafId === entry.parentId)
-        projectContextEntry(this.cachedContext, entry, projectMessage(entry, this.execution));
-      else this.cachedContext = undefined;
-    }
-  }
-
-  private execution = (id: string) => {
-    const raw = this.byId.get(id);
-    return raw?.type === 'tool-execution' ? raw.result : undefined;
-  };
-
-  originalMessage(id: string, raw = false) {
-    const entry = this.byId.get(id);
-    if (!entry) return;
-    return structuredClone(
-      raw && entry.type === 'tool-accepted'
-        ? this.execution(entry.executionId)
-        : projectMessage(entry, this.execution),
-    );
-  }
-
-  private contextAt(leafId = this.leafId) {
-    if (this.cachedContext?.leafId === leafId) return this.cachedContext;
-    const state = newContext();
-    for (const entry of this.branchEntries(leafId))
-      projectContextEntry(state, entry, projectMessage(entry, this.execution));
-    if (leafId === this.leafId) this.cachedContext = state;
-    return state;
-  }
-
-  context(leafId?: string | null) {
-    return structuredClone(this.contextAt(leafId));
-  }
-
-  acceptToolResult(executionId: string, content: NativeToolMessage['content']) {
-    const raw = this.byId.get(executionId);
-    if (raw?.type !== 'tool-execution') throw new Error('Tool acceptance references a missing execution');
-    return this.append({
-      type: 'tool-accepted',
-      executionId,
-      contentDelta: contentDelta(JSON.stringify(raw.result.content), JSON.stringify(content)),
-    });
   }
 
   entry(id: string) {
@@ -164,14 +95,6 @@ function validateEvent(event: SessionEvent) {
           throw new Error('Invalid user model selection');
       }
       return;
-    case 'tool-execution':
-      validateNativeMessage(event.result);
-      if (event.result.role !== 'toolResult' || event.result.state !== 'finished')
-        throw new Error('Invalid completed tool execution');
-      return;
-    case 'tool-accepted':
-      if (!entryId.test(event.executionId)) throw new Error('Invalid tool execution reference');
-      return;
     case 'plugin-record': {
       const { owner } = event;
       if (
@@ -194,10 +117,6 @@ function validateEvent(event: SessionEvent) {
         throw new Error('Invalid plugin record key');
       return;
     }
-    case 'context-replace':
-      if (!Array.isArray(event.replacements) || !event.replacements.length)
-        throw new Error('Invalid context replacement');
-      return;
     case 'branch':
       return;
     default:
@@ -212,5 +131,5 @@ function ownsRecord(pluginId: string, instanceId: string) {
 }
 
 export function advancesBranch(entry: SessionEvent) {
-  return !((entry.type === 'plugin-record' && entry.scope === 'session') || entry.type === 'tool-execution');
+  return entry.type !== 'plugin-record' || entry.scope !== 'session';
 }

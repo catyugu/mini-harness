@@ -187,9 +187,9 @@ test('a corrupt log is isolated, remains deletable and never creates a log for a
     undefined,
   );
   assert.equal(existsSync(nativeFile(paths, unopened, false)), false);
-  assert.deepEqual(restored.log(healthy.id).context().contextMessages[0].content, [
-    { type: 'text', text: 'intact' },
-  ]);
+  const entry = restored.log(healthy.id).branch()[0];
+  assert.ok(entry.type === 'message');
+  assert.deepEqual(entry.message.content, [{ type: 'text', text: 'intact' }]);
   assert.throws(() => restored.log(damaged.id), /session diagnostics/);
   assert.deepEqual(restored.diagnostics(), [{ id: damaged.id, message: 'Corrupt session log checksum' }]);
   assert.deepEqual(await restored.delete([damaged.id]), [damaged.id]);

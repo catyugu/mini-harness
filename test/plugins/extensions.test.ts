@@ -1,3 +1,4 @@
+import { toolRecord } from '@mini-harness/runs/tool-journal';
 import { projectTranscript } from '@mini-harness/runs/execution-api';
 import { modelAuditEntries, requestSnapshot, recordModelRequest } from '@mini-harness/runs/model-audit';
 import { sendRun, seedInbox } from '../support/runs.ts';
@@ -308,8 +309,14 @@ export const apply = (ctx) => {
     ],
   );
   assert.equal(mock.requests.length, 0);
-  const execution = sessionLog.entries().find((entry) => entry.type === 'tool-execution');
-  const accepted = sessionLog.entries().find((entry) => entry.type === 'tool-accepted');
+  const execution = sessionLog
+    .entries()
+    .map(toolRecord)
+    .find((entry) => entry?.type === 'execution');
+  const accepted = sessionLog
+    .entries()
+    .map(toolRecord)
+    .find((entry) => entry?.type === 'accepted');
   assert.ok(execution && accepted);
   assert.equal(accepted.executionId, execution.id);
   assert.ok(JSON.stringify(accepted).length < JSON.stringify(execution).length);
@@ -364,9 +371,14 @@ export const apply = (ctx) => {
   );
   const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
   assert.equal(mock.requests.length, 1);
-  assert.equal(log.entries().filter((entry) => entry.type === 'tool-execution').length, 1);
+  assert.equal(log.entries().filter((entry) => toolRecord(entry)?.type === 'execution').length, 1);
   assert.match(
-    JSON.stringify(log.entries().find((entry) => entry.type === 'tool-execution')),
+    JSON.stringify(
+      log
+        .entries()
+        .map(toolRecord)
+        .find((entry) => entry?.type === 'execution'),
+    ),
     /private value/,
   );
   assert.doesNotMatch(

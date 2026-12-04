@@ -1,3 +1,5 @@
+import { modelContext, type SessionContext } from './model-context.ts';
+import { acceptToolResult, recordToolExecution, toolRecord } from './tool-journal.ts';
 import { toolAvailable } from '@mini-harness/tools/execution';
 import { conversationTools } from './tool-selection.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -27,7 +29,7 @@ import { recordPublisher } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type { MessageMode } from './shared/queue.ts';
 import type { MessageOrigin } from '@mini-harness/input/message';
-import type { SessionLogPort, SessionContext } from '@mini-harness/sessions/log-api';
+import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { recordModelRequest, recordModelAttempt, recordModelDiagnostic } from './model-audit.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
@@ -81,7 +83,7 @@ export class SessionRun implements RunExecution {
   /** Never retry an unknown tool outcome after restart or provider failure. */
   closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
     const pending = new Map<string, ToolCallPart>();
-    for (const message of log.context().contextMessages) {
+    for (const message of modelContext(log).contextMessages) {
       if (message.role === 'assistant')
         for (const part of message.content) if (part.type === 'toolCall') pending.set(part.id, part);
       if (message.role === 'toolResult') pending.delete(message.toolCallId);
@@ -89,17 +91,16 @@ export class SessionRun implements RunExecution {
     if (!pending.size) return;
     const branch = new Set(log.branch().map(({ id }) => id));
     const executed = new Map(
-      log
-        .entries()
-        .flatMap((entry) =>
-          entry.type === 'tool-execution' && entry.parentId !== null && branch.has(entry.parentId)
-            ? [[entry.result.toolCallId, entry] as const]
-            : [],
-        ),
+      log.entries().flatMap((entry) => {
+        const record = toolRecord(entry);
+        return record?.type === 'execution' && record.parentId !== null && branch.has(record.parentId)
+          ? [[record.result.toolCallId, record] as const]
+          : [];
+      }),
     );
     for (const call of pending.values()) {
       const execution = executed.get(call.id);
-      if (execution) log.acceptToolResult(execution.id, execution.result.content);
+      if (execution) acceptToolResult(log, execution.id, execution.result.content);
       else
         log.append({
           type: 'message',
@@ -123,7 +124,7 @@ export class SessionRun implements RunExecution {
     const { capabilities } = selectInputModel(
       models,
       input,
-      this.sessions.log(record.id).context(),
+      modelContext(this.sessions.log(record.id)),
       ctx.get('harnessModelPreference')?.recent() ?? undefined,
       record.parentId,
     );
@@ -153,7 +154,7 @@ export class SessionRun implements RunExecution {
     type Input = Pick<InboxItem, 'text' | 'images' | 'input' | 'model' | 'thinkingLevel'> &
       Partial<Pick<InboxItem, 'mode' | 'origin'>>;
 
-    const selection = (item: Input, previous = log.context()) => {
+    const selection = (item: Input, previous = modelContext(log)) => {
       const selected = selectInputModel(models, item, previous, fallback, record.parentId);
       assertImageInput(selected.capabilities, item.images.length);
       validateNativeMessage({
@@ -236,7 +237,7 @@ export class SessionRun implements RunExecution {
     if (revision) {
       const origin = { source: 'user' } as const;
       await commit(
-        await prepare(revision, selection(revision, log.context(revision.parentId)), origin),
+        await prepare(revision, selection(revision, modelContext(log, revision.parentId)), origin),
         origin,
       );
       this.closeUnfinishedTools(log);
@@ -252,7 +253,7 @@ export class SessionRun implements RunExecution {
     const target = scopeTarget(ctx);
     const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
     const prepareTurn = async (turn: number): Promise<AgentTurn> => {
-      const current = log.context();
+      const current = modelContext(log);
       const model = current.model;
       if (!model) throw new Error('Configure a model before sending a message');
       const cwd = this.sessions.workspacePath(id);
@@ -276,7 +277,7 @@ export class SessionRun implements RunExecution {
       }));
       const systemPrompt =
         (await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
-      const messages = await projectMessages(log.context().contextMessages, signal);
+      const messages = await projectMessages(modelContext(log).contextMessages, signal);
       const advertisedTools = new Map(tools.filter(toolAvailable).map((tool) => [tool.name, tool]));
       const schemas = metadata
         .filter(({ name }) => advertisedTools.has(name))
@@ -349,7 +350,7 @@ export class SessionRun implements RunExecution {
           let executionId: string | undefined;
           let transformError: Error | undefined;
           if (output.state === 'finished' && hooks.length) {
-            executionId = log.append({ type: 'tool-execution', result: output }).id;
+            executionId = recordToolExecution(log, output).id;
             try {
               const resultContext = { ...step, signal: toolSignal, tool: call.name, callId: call.id };
               const content = await applyTransforms(hooks, output.content, resultContext);
@@ -372,7 +373,7 @@ export class SessionRun implements RunExecution {
           }
           const entry =
             executionId && !transformError
-              ? log.acceptToolResult(executionId, output.content)
+              ? acceptToolResult(log, executionId, output.content)
               : log.append({ type: 'message', message: output, elapsedMs: output.elapsedMs });
           emit({
             type: 'tool-end',

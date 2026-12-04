@@ -1,3 +1,4 @@
+import { modelContext } from './model-context.ts';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -85,7 +86,7 @@ export function recordModelRequest(
 ) {
   const { messages, tools, model, systemPrompt, thinkingLevel, maxTokens, inputMeasurement } = snapshot;
   validateRequestSnapshot(snapshot);
-  const { leafId, contextMessages } = log.context();
+  const { leafId, contextMessages } = modelContext(log);
   const messagesPatch = messagePatch(contextMessages, messages);
   const toolSchema = tools && createHash('sha256').update(JSON.stringify(tools)).digest('hex');
   if (toolSchema && tools && !log.latest(owner, toolSchema))
@@ -146,7 +147,7 @@ export function requestDefinition(log: SessionLogReader, id: string): ModelReque
 
 export function requestSnapshot(log: SessionLogReader, id: string) {
   const { request, parentId } = requestRecord(log, id);
-  const { contextMessages: messages } = log.context(parentId);
+  const { contextMessages: messages } = modelContext(log, parentId);
   if (request.messagesPatch) {
     const { start, deleteCount, insert } = request.messagesPatch;
     if (

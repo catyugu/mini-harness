@@ -259,6 +259,10 @@
     "./runs/model-audit": {
       "types": "./dist/types/packages/runs/src/model-audit.d.ts",
       "default": "./dist/packages/runs/src/model-audit.js"
+    },
+    "./runs/model-context": {
+      "types": "./dist/types/packages/runs/src/model-context.d.ts",
+      "default": "./dist/packages/runs/src/model-context.js"
     }
   },
   "packageManager": "pnpm@10.34.9"

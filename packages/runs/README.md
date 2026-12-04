@@ -68,3 +68,5 @@ The default policy plugin provides `harnessToolPolicy` for tool admission and `h
 Runs stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. Runs derives the first delivered user input in log order and sets the automatic title before publishing the accepted-input observation.
 
 [Model audit records](src/model-audit.ts) store requests, shared tool schemas and attempt measurements as session-scoped plugin records. The audit reader reconstructs the exact request from its branch, the recorded schema and its optional message splice.
+
+The model context projects transcript messages, context splices and accepted tool results from the active branch. The tool journal retains completed executions separately and stores only the acceptance reference and a reversible content delta. These records use the same storage interface as other plugin records.

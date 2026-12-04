@@ -1,3 +1,5 @@
+import { contextSplice } from '@mini-harness/runs/model-context';
+import { toolRecord } from '@mini-harness/runs/tool-journal';
 import { modelAudit, type ModelAttempt } from '@mini-harness/runs/model-audit';
 import type { NativeUsage } from '@mini-harness/llm/api';
 import type { SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
@@ -50,12 +52,13 @@ function observe(entry: SessionEntry): Observation | undefined {
       occupancy:
         audit.request.inputMeasurement && occupancy(audit.request.inputMeasurement, audit.request.model),
     };
-  if (entry.type === 'context-replace' && entry.measurement)
+  const splice = contextSplice(entry);
+  if (splice?.measurement)
     return {
       id,
       parentId,
-      type: entry.type,
-      occupancy: occupancy(entry.measurement, entry.measurement.model),
+      type: 'context-replace',
+      occupancy: occupancy(splice.measurement, splice.measurement.model),
     };
   if (entry.type !== 'message') return;
   const { message } = entry;
@@ -187,10 +190,11 @@ export class Statistics {
       this.cursor = seq;
       const observation = observe(entry);
       if (observation) this.observations.push(observation);
-      if (entry.type === 'tool-execution' && entry.result.elapsedMs !== undefined)
-        this.toolDurations.set(id, entry.result.elapsedMs);
-      if (entry.type === 'tool-accepted') {
-        const elapsedMs = this.toolDurations.get(entry.executionId);
+      const tool = toolRecord(entry);
+      if (tool?.type === 'execution' && tool.result.elapsedMs !== undefined)
+        this.toolDurations.set(id, tool.result.elapsedMs);
+      if (tool?.type === 'accepted') {
+        const elapsedMs = this.toolDurations.get(tool.executionId);
         if (elapsedMs !== undefined) this.observations.push({ id, parentId, type: 'tool', elapsedMs });
       }
     }
