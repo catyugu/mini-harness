@@ -1,5 +1,10 @@
 import { validateNativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
-import { recordIn, type SessionLogPort, type SessionLogReader, type SessionEntry } from '@mini-harness/sessions/log-api';
+import {
+  recordIn,
+  type SessionLogPort,
+  type SessionLogReader,
+  type SessionEntry,
+} from '@mini-harness/sessions/log-api';
 import { applyContentDelta, contentDelta, type ContentDelta } from './content-delta.ts';
 
 type ToolRecord =

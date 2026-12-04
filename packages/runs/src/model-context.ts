@@ -1,6 +1,11 @@
 import { RequestMessages, type InputMeasurement, type NativeMessage } from '@mini-harness/llm/api';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
-import { recordIn, type SessionLogPort, type SessionLogReader, type SessionEntry } from '@mini-harness/sessions/log-api';
+import {
+  recordIn,
+  type SessionLogPort,
+  type SessionLogReader,
+  type SessionEntry,
+} from '@mini-harness/sessions/log-api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { acceptToolResult, originalMessage, toolRecord } from './tool-journal.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
@@ -116,10 +121,7 @@ export function replaceContext(
   const checker = new RequestMessages();
   checker.append(context.contextMessages);
   checker.complete();
-  return log.append(
-    { type: 'plugin-record', namespace, data, displays },
-    leafId,
-  );
+  return log.append({ type: 'plugin-record', namespace, data, displays }, leafId);
 }
 
 /** Never retry an unknown tool outcome after restart or provider failure. */

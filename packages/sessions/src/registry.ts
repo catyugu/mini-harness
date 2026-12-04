@@ -1,5 +1,12 @@
 import { displayRecords } from './projection.ts';
-import { recordIn, type PluginEntry, type SessionEntry, type SessionEvent, type SessionLogPort, type SessionLogReader } from './log-api.ts';
+import {
+  recordIn,
+  type PluginEntry,
+  type SessionEntry,
+  type SessionEvent,
+  type SessionLogPort,
+  type SessionLogReader,
+} from './log-api.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, unlinkSync } from 'node:fs';
@@ -75,16 +82,22 @@ export class SessionRegistry implements SessionStore {
   }
 
   private notify(id: string, deleted = false, entry?: SessionEntry) {
-    const record = entry && advancesBranch(entry) && (entry.displays?.length || entry.type !== 'message')
-      ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
-      : undefined;
-    this.events.dispatchEvent(new CustomEvent('change', {
-      detail: {
-        id, deleted, record, entryType: entry?.type,
-        namespace: entry?.type === 'plugin-record' ? entry.namespace : undefined,
-        acknowledges: entry?.type === 'message' ? entry.inboxId : undefined,
-      },
-    }));
+    const record =
+      entry && advancesBranch(entry) && (entry.displays?.length || entry.type !== 'message')
+        ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
+        : undefined;
+    this.events.dispatchEvent(
+      new CustomEvent('change', {
+        detail: {
+          id,
+          deleted,
+          record,
+          entryType: entry?.type,
+          namespace: entry?.type === 'plugin-record' ? entry.namespace : undefined,
+          acknowledges: entry?.type === 'message' ? entry.inboxId : undefined,
+        },
+      }),
+    );
   }
 
   list(workspaceId?: string | null) {

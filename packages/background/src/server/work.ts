@@ -152,9 +152,7 @@ export class Background {
       .map((entry) => entry.snapshot())
       .filter(({ state }) => !terminal(state));
     const active = new Set(live.map(({ id }) => id));
-    const history = this.history(sessionId, { limit: 50 + live.length }).filter(
-      ({ id }) => !active.has(id),
-    );
+    const history = this.history(sessionId, { limit: 50 + live.length }).filter(({ id }) => !active.has(id));
     return [...live.reverse(), ...history.slice(-50).reverse()];
   }
 

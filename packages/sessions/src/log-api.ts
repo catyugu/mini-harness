@@ -28,7 +28,10 @@ export type SessionEntry<Data = unknown> = LogEntry<SessionEvent<Data>>;
 
 export type PluginEntry<Data> = Extract<SessionEntry<Data>, { type: 'plugin-record' }>;
 
-export function recordIn<Data>(entry: SessionEntry | undefined, namespace: string): PluginEntry<Data> | undefined {
+export function recordIn<Data>(
+  entry: SessionEntry | undefined,
+  namespace: string,
+): PluginEntry<Data> | undefined {
   if (entry?.type === 'plugin-record' && entry.namespace === namespace) return entry as PluginEntry<Data>;
 }
 

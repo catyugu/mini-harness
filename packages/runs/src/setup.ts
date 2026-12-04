@@ -34,8 +34,7 @@ export function setup(ctx: Context) {
       const changed = (event: Event) => {
         if (!(event instanceof CustomEvent)) return;
         const { id, namespace, acknowledges } = event.detail;
-        if (acknowledges || namespace === inboxNamespace)
-          changes.invalidate('queue', id);
+        if (acknowledges || namespace === inboxNamespace) changes.invalidate('queue', id);
       };
       catalog.events.addEventListener('change', changed);
       return () => catalog.events.removeEventListener('change', changed);

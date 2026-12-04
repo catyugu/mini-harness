@@ -9,7 +9,12 @@ import {
   type NativeUsage,
 } from '@mini-harness/llm/api';
 import type { ToolSchema } from '@mini-harness/llm/vocabulary';
-import { recordIn, type SessionEntry, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
+import {
+  recordIn,
+  type SessionEntry,
+  type SessionLogPort,
+  type SessionLogReader,
+} from '@mini-harness/sessions/log-api';
 
 interface MessagePatch {
   start: number;
