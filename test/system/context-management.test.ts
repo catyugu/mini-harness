@@ -282,7 +282,7 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   await sendRun(ctx.harnessRuns, session.id, 'First request. '.repeat(60));
   await sendRun(ctx.harnessRuns, session.id, 'Second request. '.repeat(60));
   const sessionLog = ctx.harnessSessions.log(session.id);
-  const before = projectTranscript(sessionLog);
+  const before = modelContext(sessionLog);
   const compacted = await request(path + '/compact', 'POST');
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
   assert.ok(modelContext(sessionLog).contextMessages.length < before.contextMessages.length);
@@ -532,7 +532,7 @@ test('native compaction reduces context and preserves message identities and his
   );
   assert.ok(modelContext(log).contextMessages.length < before.length);
   const projection = projectTranscript(log);
-  assert.match(JSON.stringify(projection.contextMessages[0]), /Summary of earlier conversation/);
+  assert.match(JSON.stringify(modelContext(log).contextMessages[0]), /Summary of earlier conversation/);
   const checkpoints = projection.timeline.filter(
     (entry) =>
       entry.type === 'record' && entry.plugin === 'context-management' && entry.kind === 'checkpoint',

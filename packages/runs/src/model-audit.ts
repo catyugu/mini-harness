@@ -1,4 +1,4 @@
-import { modelContext } from './model-context.ts';
+import { applyMessagePatch, modelContext, type MessagePatch } from './model-context.ts';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -15,12 +15,6 @@ import {
   type SessionLogPort,
   type SessionLogReader,
 } from '@mini-harness/sessions/log-api';
-
-interface MessagePatch {
-  start: number;
-  deleteCount: number;
-  insert: NativeMessage[];
-}
 
 interface RecordedModelRequest extends Omit<ModelRequestMetadata, 'tools'> {
   toolSchema?: string;
@@ -150,19 +144,7 @@ export function requestDefinition(log: SessionLogReader, id: string): ModelReque
 export function requestSnapshot(log: SessionLogReader, id: string) {
   const { request, parentId } = requestRecord(log, id);
   const { contextMessages: messages } = modelContext(log, parentId);
-  if (request.messagesPatch) {
-    const { start, deleteCount, insert } = request.messagesPatch;
-    if (
-      !Number.isSafeInteger(start) ||
-      start < 0 ||
-      !Number.isSafeInteger(deleteCount) ||
-      deleteCount < 0 ||
-      start + deleteCount > messages.length ||
-      !Array.isArray(insert)
-    )
-      throw new Error('Invalid model request message splice');
-    messages.splice(start, deleteCount, ...insert);
-  }
+  if (request.messagesPatch) applyMessagePatch(messages, request.messagesPatch);
   const snapshot = { ...definition(log, request), messages };
   validateRequestSnapshot(snapshot);
   return snapshot;

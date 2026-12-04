@@ -1,5 +1,6 @@
 import { toolRecord } from '@mini-harness/runs/tool-journal';
 import { projectTranscript } from '@mini-harness/runs/execution-api';
+import { modelContext } from '@mini-harness/runs/model-context';
 import { modelAuditEntries, requestSnapshot, recordModelRequest } from '@mini-harness/runs/model-audit';
 import { sendRun, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/sessions/message';
@@ -263,7 +264,7 @@ export const apply = (ctx) => {
     await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Use the alternate LLM'),
     'Alternate response',
   );
-  const log = projectTranscript(app.runtime.plugins.ctx.harnessSessions.log(session.id));
+  const log = modelContext(app.runtime.plugins.ctx.harnessSessions.log(session.id));
   assert.equal(log.contextMessages.filter(({ role }) => role === 'user').length, 1);
   const sessionLog = app.runtime.plugins.ctx.harnessSessions.log(session.id);
   const visible = await request('/sessions/' + session.id + '/history');
@@ -294,7 +295,7 @@ export const apply = (ctx) => {
   assert.equal(modelAuditEntries(sessionLog).filter((entry) => entry.type === 'tool-schema').length, 1);
   assert.equal(
     expectPresent(
-      projectTranscript(sessionLog, requests[1].parentId).contextMessages.at(-1),
+      modelContext(sessionLog, requests[1].parentId).contextMessages.at(-1),
       'projection tool result',
     ).role,
     'toolResult',
@@ -385,7 +386,7 @@ export const apply = (ctx) => {
     JSON.stringify({ events, projection: projectTranscript(log) }),
     /private (value|progress)/,
   );
-  assert.match(JSON.stringify(projectTranscript(log).contextMessages.at(-1)), /transformation failed/);
+  assert.match(JSON.stringify(modelContext(log).contextMessages.at(-1)), /transformation failed/);
 });
 
 test('an invalid transformed request fails before the provider is invoked', async (t) => {
@@ -778,5 +779,5 @@ test('recorded requests reuse their tool schema and restore transformed input', 
 
   assert.equal(modelAuditEntries(log).filter(({ type }) => type === 'tool-schema').length, 1);
   for (const { id } of [first, second]) assert.deepEqual(requestSnapshot(log, id), request);
-  assert.deepEqual(projectTranscript(log).contextMessages[0].content, [{ type: 'text', text: 'original' }]);
+  assert.deepEqual(modelContext(log).contextMessages[0].content, [{ type: 'text', text: 'original' }]);
 });

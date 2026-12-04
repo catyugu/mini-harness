@@ -18,6 +18,16 @@ export interface MessagePatch {
   insert: NativeMessage[];
 }
 
+export function applyMessagePatch(messages: NativeMessage[], patch: MessagePatch, end = messages.length) {
+  const { start, deleteCount, insert } = patch;
+  if (
+    !Number.isSafeInteger(start) || start < 0 ||
+    !Number.isSafeInteger(deleteCount) || deleteCount < 0 ||
+    start + deleteCount > end || !Array.isArray(insert)
+  ) throw new Error('Invalid message splice');
+  messages.splice(start, deleteCount, ...insert);
+}
+
 /** Replace intervals of the parent branch's effective context atomically. */
 export interface ContextReplacement extends MessagePatch {
   /** Keep the original content reference for one-for-one edits. */
@@ -51,19 +61,12 @@ export function applyReplacements(
   id: string,
 ) {
   let end = contextMessages.length;
-  for (const { start, deleteCount, insert, preserveSource } of replacements) {
-    if (
-      !Number.isSafeInteger(start) ||
-      !Number.isSafeInteger(deleteCount) ||
-      start < 0 ||
-      deleteCount < 1 ||
-      start + deleteCount > end ||
-      !Array.isArray(insert) ||
-      (preserveSource && insert.length !== deleteCount)
-    )
+  for (const patch of replacements) {
+    const { start, deleteCount, insert, preserveSource } = patch;
+    if (deleteCount === 0 || (preserveSource && insert.length !== deleteCount))
       throw new Error('Invalid context replacement interval');
+    applyMessagePatch(contextMessages, patch, end);
     end = start;
-    contextMessages.splice(start, deleteCount, ...insert);
     if (!preserveSource) contextEntryIds.splice(start, deleteCount, ...insert.map(() => id));
   }
 }
