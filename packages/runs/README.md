@@ -57,7 +57,7 @@ Request recovery uses the last attempted request and the same turn's executor an
 
 Runs owns volatile record updates and their ordered replay. Plugins obtain `liveRecords(sessionId, runId)` and use its `set`, channel `append` and `remove` operations with stable record IDs. A committed Session display record with the same ID replaces its live counterpart. The producer defines the record's meaning and renderer; Runs does not interpret its channels. Runs dispatches `runs/records` to active contributors for each native Agent event. `runTask(provider, id, work)` schedules independent work in the conversation lane under the Fiber that implements it.
 
-Foreground tool output is streamed in named channels. Runs owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. File-changing plugins report paths using `recordChange` for the matching execution rather than requiring Runs to interpret tool result metadata.
+Foreground tool output is streamed in named channels. Runs owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. The Files plugin exposes its successful writes in tool result details and derives its run summary from the conversation history.
 
 See [execution](../../docs/subsystems/execution.md) and [the Session Log format](../../docs/session-log.md).
 
@@ -65,7 +65,7 @@ See [execution](../../docs/subsystems/execution.md) and [the Session Log format]
 
 The default policy plugin provides `harnessToolPolicy` for tool admission and `harnessConversationPermissions` for the conversation's persisted mode. Read-only mode restricts descendants to tools tagged `readOnly`. The policy stores the mode in a keyed, session-scoped record and owns its HTTP routes.
 
-Runs stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. Runs derives the first delivered user input in log order and sets the automatic title before publishing the accepted-input observation.
+Runs stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs independently of Runs.
 
 [Model audit records](src/model-audit.ts) store requests, shared tool schemas and attempt measurements as session-scoped plugin records. The audit reader reconstructs the exact request from its branch, the recorded schema and its optional message splice.
 

@@ -48,8 +48,6 @@ export interface RunPort {
   current(id: string): TaskHandle | undefined;
   /** Publish live records to this exact run, never a newer run of the same session. */
   liveRecords(id: string, runId: string): RecordPublisher;
-  /** Record a file change if its execution belongs to the active Run. */
-  recordChange(id: string, executionId: string, path: string): void;
   activity(id: string): { partial?: string; tools: ToolProgress[]; records: LiveRecord[] };
   send(id: string, input: RunSubmission): SendReceipt;
   stop(id: string): boolean;

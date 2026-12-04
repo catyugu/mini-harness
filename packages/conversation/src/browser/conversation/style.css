@@ -134,26 +134,6 @@
 .status.error {
   color: var(--danger);
 }
-#changedFiles {
-  position: relative;
-  font-size: var(--font-meta);
-  min-width: 0;
-}
-#changedFiles summary {
-  cursor: pointer;
-  color: var(--muted);
-}
-#changedFiles ul {
-  margin: 4px 0;
-  padding: 6px 8px 6px 24px;
-  max-height: 150px;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  font: var(--font-meta) / 1.5 var(--font-mono);
-}
-#changedFiles[hidden] {
-  display: none;
-}
 .composer {
   container-type: inline-size;
   padding: 8px 10px 6px;

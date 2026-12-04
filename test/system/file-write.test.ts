@@ -14,10 +14,9 @@ test('successful file writes retain arguments and this-turn paths after reopenin
   await request('/sessions/' + session.id + '/runs', 'POST', { message: 'Write a result' });
   const terminal = await finish(session.id);
   assert.equal(terminal.body.run.state, 'completed');
-  assert.deepEqual(terminal.body.run.changedFiles, ['result.txt']);
   assert.equal(readFileSync(join(paths.cwd, 'result.txt'), 'utf8'), 'Result for inspection\n');
   const history = (await request('/sessions/' + session.id + '/history')).body;
-  assert.deepEqual(history.run.changedFiles, ['result.txt']);
+  assert.equal(history.timeline.find((m: { toolName?: string }) => m.toolName === 'write')?.details.changedPath, 'result.txt');
   assert.deepEqual(history.timeline.find((m: { toolName?: string }) => m.toolName === 'write')?.arguments, {
     path: 'result.txt',
     content: 'Result for inspection\n',

@@ -6,7 +6,6 @@ export interface RunDetails {
   inputEntryId: string | null;
   answerEntryId?: string;
   sequence: number;
-  changedFiles?: string[];
 }
 
 export interface RunInfo extends RunDetails {

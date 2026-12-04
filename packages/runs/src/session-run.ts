@@ -272,6 +272,8 @@ export class SessionRun implements RunExecution {
                     'Tool execution completed, but the model-visible result transformation failed.',
                   ),
                   elapsedMs: output.elapsedMs,
+                  details: output.details,
+                  detailKeys: output.detailKeys,
                 };
                 transformError = new Error('Could not transform the result of ' + call.name, {
                   cause: error,

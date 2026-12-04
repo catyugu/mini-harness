@@ -86,12 +86,6 @@ export class Runs implements RunPort {
     });
   }
 
-  recordChange(id: string, executionId: string, path: string) {
-    const info = this.streams.get(id)?.info;
-    if (info?.id === executionId && isRunning(info))
-      info.changedFiles = [...new Set([...(info.changedFiles ?? []), path])];
-  }
-
   branchChanged(id: string, record: RecordAppend) {
     const events = this.streams.get(id);
     if (!events || !isRunning(events.info)) return;
@@ -116,7 +110,6 @@ export class Runs implements RunPort {
       const next = projectRun(id, task, {
         inputEntryId: info.inputEntryId,
         answerEntryId: info.answerEntryId,
-        changedFiles: info.changedFiles,
         sequence: info.sequence + 1 + Number(task.state === 'failed' && Boolean(task.error)),
       });
       if (ended) recordRun(this.registry, next);

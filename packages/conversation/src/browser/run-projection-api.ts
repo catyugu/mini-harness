@@ -28,3 +28,9 @@ declare module 'mini-harness/cordis' {
     miniRunProjection: RunProjection;
   }
 }
+
+declare module '@mini-harness/ui-slots/browser/api' {
+  interface SlotMap {
+    'conversation.run-summary': {};
+  }
+}
