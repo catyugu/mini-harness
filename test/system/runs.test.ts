@@ -480,7 +480,8 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   await assert.rejects(expectPresent(runs.current(session.id)?.result, 'active run'));
   assert.equal(runs.info(session.id)?.state, 'failed');
   assert.ok(runs.info(session.id)?.inputEntryId);
-  const delivered = runs.history(session.id)!
+  const delivered = runs
+    .history(session.id)!
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user')
     .find(({ runId }) => runId === failedId);
@@ -506,7 +507,8 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   const acceptedId = expectPresent(accepted.taskId, 'accepted task');
   await assert.rejects(expectPresent(runs.current(session.id)?.result, 'active run'));
   assert.equal(
-    runs.history(session.id)!
+    runs
+      .history(session.id)!
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user')
       .find(({ runId }) => runId === acceptedId)?.inboxId,

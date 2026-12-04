@@ -7,12 +7,12 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 | Entry                  | Responsibility                                                          |
 | ---------------------- | ----------------------------------------------------------------------- |
 | `sessions-data`        | Session metadata, navigation selection and remote updates.              |
-| `conversation-state`   | Run projection and navigation activation.        |
+| `conversation-state`   | Run projection and navigation activation.                               |
 | `conversation`         | Default conversation frame and feedback.                                |
 | `composer`             | Drafts, editing and submission.                                         |
 | `composer-view`        | Default prompt editor and composer outlets.                             |
 | `sending-mode`         | Default and per-conversation input delivery strategy.                   |
-| `message-renderers`    | Message actions, tool views and record contributions.                    |
+| `message-renderers`    | Message actions, tool views and record contributions.                   |
 | `history`              | Default messages and record display.                                    |
 | `navigation`           | Conversation tree, search, rename, bulk selection, export and deletion. |
 | `workspace-navigation` | Workspace picker and synchronization with workspace panels.             |
