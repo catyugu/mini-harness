@@ -46,14 +46,20 @@ const setup = (ctx: Context) => {
       (id ? choices.get(id) : undefined) ?? settings.get<MessageMode>('messageMode') ?? defaultMessageMode
     );
   };
-  ctx.on('composer/delivery', () => runs.running() ? getMode() : undefined);
+  ctx.on('composer/delivery', () => (runs.running() ? getMode() : undefined));
   ctx.effect(() =>
-    ctx.miniSlots.register('conversation.composer-submit', (signal) => {
-      const button = createSendButton(ctx, signal, () => runs.running() ? 'Send with ' + modeLabel[getMode()] : 'Send');
-      changes.addEventListener('change', button.render, { signal });
-      selection.subscribe(button.render, signal);
-      return button.node;
-    }, { key: 'send', priority: 1 }),
+    ctx.miniSlots.register(
+      'conversation.composer-submit',
+      (signal) => {
+        const button = createSendButton(ctx, signal, () =>
+          runs.running() ? 'Send with ' + modeLabel[getMode()] : 'Send',
+        );
+        changes.addEventListener('change', button.render, { signal });
+        selection.subscribe(button.render, signal);
+        return button.node;
+      },
+      { key: 'send', priority: 1 },
+    ),
   );
   ctx.effect(() =>
     ctx.miniSlots.register(
@@ -87,4 +93,3 @@ export default {
   inject: ['miniRunProjection', 'miniSelection', 'miniSlots', 'miniSettingsRegistry', 'miniComposer'],
   apply: setup,
 };
-

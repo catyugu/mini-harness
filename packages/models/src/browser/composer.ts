@@ -14,8 +14,7 @@ export function modelSelections(ctx: Context) {
       composer.setOptions(model ? { model } : {});
     },
     think(thinkingLevel: ThinkingLevel | null) {
-      if (current().thinkingLevel !== thinkingLevel)
-        composer.setOptions({ ...current(), thinkingLevel });
+      if (current().thinkingLevel !== thinkingLevel) composer.setOptions({ ...current(), thinkingLevel });
     },
   };
 }

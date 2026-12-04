@@ -373,17 +373,24 @@ export class Runs implements RunPort {
       throw new DomainError('invalid_input', 'Reattach the original text files: ' + missing.join(', '));
     const attachments = [...target.images.filter((_, index) => !removed.includes(index)), ...attached];
     return new Promise<RunInfo>((resolve, reject) => {
-      const { info, task } = this.launch(id, {
-        message: input.message,
-        attachments,
-        model: input.model,
-        thinkingLevel: input.thinkingLevel,
-        parentId: target.parentId,
-        expectedLeafId: input.expectedLeafId,
-      }, resolve);
+      const { info, task } = this.launch(
+        id,
+        {
+          message: input.message,
+          attachments,
+          model: input.model,
+          thinkingLevel: input.thinkingLevel,
+          parentId: target.parentId,
+          expectedLeafId: input.expectedLeafId,
+        },
+        resolve,
+      );
       void task.result.then(
         () => resolve(structuredClone(info)),
-        () => isRunning(info) ? reject(new Error('Revision settlement could not be saved')) : resolve(structuredClone(info)),
+        () =>
+          isRunning(info)
+            ? reject(new Error('Revision settlement could not be saved'))
+            : resolve(structuredClone(info)),
       );
     });
   }

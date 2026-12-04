@@ -62,10 +62,17 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
     'single',
   );
   signal.addEventListener('abort', removePrimary, { once: true });
-  const removeSubmit = ctx.miniSlots.define('conversation.composer-submit', element('composerSubmit'), 'single');
+  const removeSubmit = ctx.miniSlots.define(
+    'conversation.composer-submit',
+    element('composerSubmit'),
+    'single',
+  );
   signal.addEventListener('abort', removeSubmit, { once: true });
-  const removeDefaultSubmit = ctx.miniSlots.register('conversation.composer-submit', (signal) =>
-    createSendButton(ctx, signal).node, { key: 'send' });
+  const removeDefaultSubmit = ctx.miniSlots.register(
+    'conversation.composer-submit',
+    (signal) => createSendButton(ctx, signal).node,
+    { key: 'send' },
+  );
   signal.addEventListener('abort', removeDefaultSubmit, { once: true });
   let previousDraftScope = '';
   function render(focus = false) {
