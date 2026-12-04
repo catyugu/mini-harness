@@ -14,7 +14,7 @@ import { executionInput } from '../src/execution-input.ts';
 import type { InboxItem } from '../src/execution-api.ts';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunStreamEvent } from '../src/shared/stream.ts';
-import { SessionRun } from '../src/session-run.ts';
+import { executeSession } from '../src/session-run.ts';
 import { nativeExecutor } from '@mini-harness/tools/execution';
 import type { SessionStore } from '@mini-harness/sessions/records';
 import { startTestProfile } from '../../../test/support/profile.ts';
@@ -96,16 +96,15 @@ async function fixture(
   ctx.provide('harnessToolExecutor', executor);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
   if (retryModel) ctx.on('runs/model-retry', retryModel);
-  const sessionRun = new SessionRun(sessions);
   const record = sessions.create();
-  type Run = Parameters<SessionRun['execute']>;
+  type Run = Parameters<typeof executeSession>;
   const agent = {
     async prompt(
-      ctx: Run[0],
-      record: Run[1],
+      ctx: Run[1],
+      record: Run[2],
       text: string,
       emit: (event: RunStreamEvent) => void,
-      options: Pick<Run[2], 'signal'> & {
+      options: Pick<Run[3], 'signal'> & {
         choice?: InboxItem['model'];
         images?: InboxItem['images'];
         thinkingLevel?: InboxItem['thinkingLevel'];
@@ -123,7 +122,7 @@ async function fixture(
       let answer = '';
       while (new Inbox(log).pending().length)
         answer = await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-          sessionRun.execute(ctx, record, executionInput(log, task, task.signal, emit)),
+          executeSession(sessions, ctx, record, executionInput(log, task, task.signal, emit)),
         ).result;
       return answer;
     },

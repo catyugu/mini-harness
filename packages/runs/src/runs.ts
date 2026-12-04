@@ -13,9 +13,9 @@ import type { Attachment, InputSource } from '@mini-harness/input/message';
 import type { CapabilityObservation } from '@mini-harness/plugin-api/observations';
 import { Inbox, inboxProjection } from './inbox.ts';
 import { recordPublisher, type RunEvent } from './shared/stream.ts';
-import { isRunning, type RunDetails, type RunInfo } from './shared/run-state.ts';
+import { isRunning, type RunInfo } from './shared/run-state.ts';
 import { projectTimeline, recordRun, runRecords, settledPrefix } from './history.ts';
-import { RunEvents } from './events.ts';
+import { RunEvents, runSnapshot } from './events.ts';
 import type { RunInput, RunPolicy, RunPort, RunSubmission } from './api.ts';
 import type {} from './execution-api.ts';
 import { executionInput } from './execution-input.ts';
@@ -26,7 +26,7 @@ interface Revision extends RunInput {
   expectedLeafId: string | null;
 }
 
-function projectRun(sessionId: string, task: TaskSnapshot, details: RunDetails): RunInfo {
+function projectRun(sessionId: string, task: TaskSnapshot, details: Pick<RunInfo, 'inputEntryId' | 'answerEntryId' | 'sequence'>): RunInfo {
   return {
     ...details,
     id: task.id,
@@ -462,17 +462,7 @@ export class Runs implements RunPort {
       throw new DomainError('invalid_input', 'Invalid event cursor');
     const history = () => this.history(id) ?? { timeline: [], leafId: null };
     if (events) return events.watch(after, emit, history, end);
-    emit({
-      type: 'snapshot',
-      ...history(),
-      partial: '',
-      tools: [],
-      records: [],
-      run: info,
-      sequence: info.sequence,
-      runId: info.id,
-      runSessionId: id,
-    });
+    emit(runSnapshot(info, history()));
     return () => {};
   }
 

@@ -1,5 +1,5 @@
 import type { Plugin } from 'mini-harness/cordis';
-import { SessionRun } from './session-run.ts';
+import { executeSession } from './session-run.ts';
 
 export const metadata = {
   title: 'Conversation execution',
@@ -10,10 +10,9 @@ const plugin: Plugin.Object = {
   inject: ['harnessSessions'],
   provide: ['harnessRunExecution'],
   apply(ctx) {
-    const run = new SessionRun(ctx.harnessSessions);
     ctx.provide('harnessRunExecution', {
       execute(scope, record, options) {
-        return ctx.fiber.run((signal) => run.execute(scope, record, { ...options, signal }), options.signal);
+        return ctx.fiber.run((signal) => executeSession(ctx.harnessSessions, scope, record, { ...options, signal }), options.signal);
       },
     });
   },

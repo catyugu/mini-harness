@@ -3,7 +3,6 @@ import {
   recordIn,
   type PluginEntry,
   type SessionEntry,
-  type SessionLogPort,
   type SessionLogReader,
 } from './log-api.ts';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -378,11 +377,7 @@ export class SessionRegistry implements SessionStore {
     });
   }
 
-  log(id: string): SessionLogPort {
-    return this.writer(id);
-  }
-
-  private writer(id: string) {
+  log(id: string) {
     const existing = this.logs.get(id);
     if (existing) {
       this.logs.delete(id);
@@ -500,7 +495,7 @@ export class SessionRegistry implements SessionStore {
       if ([...this.participants].some(({ busy }) => busy?.(id)))
         throw new DomainError('invalid_input', 'Stop active conversations before exporting them');
       this.nativeFile(record);
-      const log = this.writer(id);
+      const log = this.log(id);
       const attachments: Record<string, string> = {};
       for (const entry of log.entries()) {
         const ids =

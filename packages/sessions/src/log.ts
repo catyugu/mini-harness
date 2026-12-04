@@ -202,7 +202,7 @@ export class SessionLog implements SessionLogPort {
     return structuredClone(this.records.slice(after));
   }
 
-  private branchEntries(leafId: string | null = this.leafId) {
+  branch(leafId: string | null = this.leafId) {
     if (leafId !== null && !this.byId.has(leafId)) throw new Error('Unknown session branch');
     const entries: SessionEntry[] = [];
     for (
@@ -211,11 +211,7 @@ export class SessionLog implements SessionLogPort {
       entry = entry.parentId && this.byId.get(entry.parentId)
     )
       entries.push(entry);
-    return entries.reverse();
-  }
-
-  branch(leafId: string | null = this.leafId) {
-    return structuredClone(this.branchEntries(leafId));
+    return structuredClone(entries.reverse());
   }
 
   private persist(event: SessionEvent, parentId: string | null, expectedLeafId?: string | null) {

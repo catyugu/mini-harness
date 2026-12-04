@@ -80,7 +80,7 @@ export function recordModelRequest(
   snapshot: Omit<LlmRequest, 'signal'>,
   purpose?: 'summary',
 ) {
-  const { messages, tools, model, systemPrompt, thinkingLevel, maxTokens, inputMeasurement } = snapshot;
+  const { messages, tools, ...metadata } = snapshot;
   validateRequestSnapshot(snapshot);
   const { leafId, contextMessages } = modelContext(log);
   const messagesPatch = messagePatch(contextMessages, messages);
@@ -91,16 +91,7 @@ export function recordModelRequest(
     log,
     {
       type: 'model-request',
-      request: {
-        model,
-        systemPrompt,
-        thinkingLevel,
-        maxTokens,
-        inputMeasurement,
-        toolSchema,
-        purpose,
-        messagesPatch,
-      },
+      request: { ...metadata, toolSchema, purpose, messagesPatch },
     },
     leafId,
   );

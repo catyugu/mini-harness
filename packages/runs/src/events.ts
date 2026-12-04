@@ -10,6 +10,10 @@ import {
   type ToolProgress,
 } from './shared/stream.ts';
 
+export function runSnapshot(run: RunInfo, history: RunHistory, activity = { partial: '', tools: [] as ToolProgress[], records: [] as LiveRecord[] }): RunEvent {
+  return { type: 'snapshot', ...history, ...activity, run: { ...run }, sequence: run.sequence, runId: run.id, runSessionId: run.sessionId };
+}
+
 export class RunEvents {
   private events: RunEvent[] = [];
   private bytes = 0;
@@ -74,16 +78,7 @@ export class RunEvents {
   }
 
   watch(after: number, emit: (event: RunEvent) => void, history: () => RunHistory, end = () => {}) {
-    const snapshot = () =>
-      emit({
-        type: 'snapshot',
-        ...history(),
-        ...this.activity(),
-        run: { ...this.info },
-        sequence: this.info.sequence,
-        runId: this.info.id,
-        runSessionId: this.info.sessionId,
-      });
+    const snapshot = () => emit(runSnapshot(this.info, history(), this.activity()));
     const revisesBranch = (event: RunEvent) => event.type === 'user' && event.revised;
     const pending = this.events.filter((event) => event.sequence > after);
     if (after < (this.events[0]?.sequence ?? 1) - 1 || pending.some(revisesBranch)) snapshot();

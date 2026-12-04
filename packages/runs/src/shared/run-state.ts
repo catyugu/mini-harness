@@ -1,14 +1,10 @@
 import type { TaskState } from '@mini-harness/tasks/api';
 import type { HistoryEntry } from '@mini-harness/sessions/message';
 
-/** Only conversation-specific facts; lifecycle state belongs to the task. */
-export interface RunDetails {
+export interface RunInfo {
   inputEntryId: string | null;
   answerEntryId?: string;
   sequence: number;
-}
-
-export interface RunInfo extends RunDetails {
   id: string;
   sessionId: string;
   state: TaskState;
