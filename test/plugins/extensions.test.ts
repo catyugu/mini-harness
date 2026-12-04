@@ -1,5 +1,5 @@
 import { toolRecord } from '@mini-harness/runs/tool-journal';
-import { projectTranscript } from '@mini-harness/runs/execution-api';
+import { projectTimeline } from '../../packages/runs/src/history.ts';
 import { modelContext } from '@mini-harness/runs/model-context';
 import { modelAuditEntries, requestSnapshot, recordModelRequest } from '@mini-harness/runs/model-audit';
 import { sendRun, seedInbox } from '../support/runs.ts';
@@ -162,7 +162,7 @@ export const apply = (ctx) => {
     ).reason ?? '',
     /fixture input denied/,
   );
-  const messages = projectTranscript(log)
+  const messages = projectTimeline(log)
     .timeline.filter(isViewMessage)
     .filter(({ role }) => role === 'user');
   assert.deepEqual(
@@ -172,7 +172,7 @@ export const apply = (ctx) => {
 
   const edit = await plugins.ctx.harnessRuns.reviseAndStart(session.id, {
     sourceEntryId: expectPresent(messages.at(-1)?.id, 'edited message'),
-    expectedLeafId: projectTranscript(log).leafId,
+    expectedLeafId: projectTimeline(log).leafId,
     message: 'Edited',
   });
   await plugins.ctx.harnessRuns.current(edit.sessionId)?.result;
@@ -181,7 +181,7 @@ export const apply = (ctx) => {
   await assert.rejects(sendRun(plugins.ctx.harnessRuns, session.id, 'Blocked'), /fixture input denied/);
   assert.equal(mock.requests.length, before);
   assert.doesNotMatch(
-    JSON.stringify(projectTranscript(log).timeline.filter(isViewMessage)),
+    JSON.stringify(projectTimeline(log).timeline.filter(isViewMessage)),
     /Blocked|lost|Manual/,
   );
 });
@@ -383,7 +383,7 @@ export const apply = (ctx) => {
     /private value/,
   );
   assert.doesNotMatch(
-    JSON.stringify({ events, projection: projectTranscript(log) }),
+    JSON.stringify({ events, projection: projectTimeline(log) }),
     /private (value|progress)/,
   );
   assert.match(JSON.stringify(modelContext(log).contextMessages.at(-1)), /transformation failed/);

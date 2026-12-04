@@ -1,9 +1,7 @@
 import { scheduler } from 'node:timers/promises';
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import { isViewMessage } from '@mini-harness/sessions/message';
+import { userContent } from '@mini-harness/sessions/user-content';
 import type { SessionStore } from '@mini-harness/sessions/records';
-
-import { projectTranscript } from './transcript.ts';
 
 export async function searchSessions(sessions: SessionStore, query: string, signal: AbortSignal) {
   if (query.length < 2) return [];
@@ -36,14 +34,14 @@ export async function searchSessions(sessions: SessionStore, query: string, sign
     }
     let hit = find(id, 'title', title);
     if (!hit) {
-      const messages =
-        sessions.inspectLog(id, (log) => projectTranscript(log).timeline.filter(isViewMessage).slice(-500)) ??
-        [];
-      for (const message of messages.reverse()) {
-        if (message.role === 'toolResult') continue;
-        const content = message.content
-          .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-          .join(' ');
+      const messages = sessions.inspectLog(id, (log) =>
+        log.branch().filter((entry) => entry.type === 'message' && entry.message.role !== 'toolResult').slice(-500)
+      ) ?? [];
+      for (const entry of messages.reverse()) {
+        if (entry.type !== 'message') continue;
+        const message = entry.message;
+        const parts = message.role === 'user' ? userContent(message.content, entry.presentation).content : message.content;
+        const content = parts.flatMap((part) => part.type === 'text' ? [part.text] : []).join(' ');
         hit = find(id, 'message', content.slice(0, 32768));
         if (hit) break;
       }

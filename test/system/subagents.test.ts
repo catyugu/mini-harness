@@ -1,4 +1,4 @@
-import { projectTranscript } from '@mini-harness/runs/execution-api';
+import { projectTimeline } from '../../packages/runs/src/history.ts';
 import { sendRun, activeRunCount } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { isViewMessage } from '@mini-harness/sessions/message';
@@ -80,7 +80,7 @@ test(
     await app.runtime.plugins.ctx.harnessRuns.current(childRecord.id)?.result;
     await app.runtime.plugins.ctx.harnessRuns.current(leafRecord.id)?.result;
     const leafRun = expectPresent(app.runtime.plugins.ctx.harnessRuns.info(leafRecord.id), 'leaf run');
-    assert.deepEqual(projectTranscript(app.runtime.plugins.ctx.harnessSessions.log(leafRecord.id)).model, {
+    assert.deepEqual(projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(leafRecord.id)).model, {
       provider: 'local-mock',
       id: 'mock-model',
     });
@@ -102,7 +102,7 @@ test(
     );
     const check = app.runtime.plugins.ctx.harnessSessions.create();
     await sendRun(app.runtime.plugins.ctx.harnessRuns, check.id, 'read policy');
-    const result = projectTranscript(app.runtime.plugins.ctx.harnessSessions.log(check.id))
+    const result = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(check.id))
       .timeline.filter(isViewMessage)
       .find((message) => message.role === 'toolResult');
     assert.ok(result);
@@ -144,7 +144,7 @@ test(
     );
     assert.ok(exported.every(({ log }) => log?.includes('"type":"session"')));
     assert.equal(
-      projectTranscript(app.runtime.plugins.ctx.harnessSessions.log(leafRecord.id)).model?.id,
+      projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(leafRecord.id)).model?.id,
       'mock-model',
     );
   },
@@ -331,7 +331,7 @@ test(
         ({ runId, origin }) => runId === childRun.id && origin?.senderSessionId === parent.id,
       ),
     );
-    const parentInputs = projectTranscript(sessions.log(parent.id))
+    const parentInputs = projectTimeline(sessions.log(parent.id))
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user');
     assert.equal(parentInputs.length, 2);

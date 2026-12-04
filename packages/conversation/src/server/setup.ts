@@ -1,4 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
+import { searchSessions } from './search.ts';
 import type { RunSnapshot, SessionSummary } from '../shared/api.ts';
 import { eventStream } from '@mini-harness/transport/http';
 import { HttpError } from '@mini-harness/transport/routes';
@@ -8,6 +9,11 @@ import { projectHistory, projectToolEvent, projectToolResult } from './display-e
 export function setupSessionData(ctx: Context) {
   const { harnessSessions: sessions, harnessRuns: runs, harnessChanges: changes } = ctx;
   ctx.effect(() => changes.register('sessions'));
+  ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/sessions/search', ({ url, signal }) => {
+    const query = (url.searchParams.get('q') ?? '').trim();
+    if (query.length > 120) throw new HttpError('invalid_input', 'Search query is too long');
+    return searchSessions(sessions, query, signal);
+  }));
   ctx.effect(() => {
     const invalidate = (event: Event) => {
       if (event instanceof CustomEvent) changes.invalidate('sessions', event.detail.id);

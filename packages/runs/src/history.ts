@@ -1,4 +1,6 @@
-import { projectTranscript } from './transcript.ts';
+import { originalMessage } from './tool-journal.ts';
+import { displayMessage, displayRecords } from '@mini-harness/sessions/projection';
+import type { SessionContext } from './model-context.ts';
 import type { PluginRecordQuery, SessionStore } from '@mini-harness/sessions/records';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isRunning, type RunHistoryEntry, type RunInfo } from './shared/run-state.ts';
@@ -20,20 +22,13 @@ export function recordRun(sessions: SessionStore, run: RunInfo) {
   });
 }
 
-export function projectTimeline(
-  log: SessionLogReader,
-  records: ReturnType<typeof runRecords>,
-  leafId?: string | null,
-) {
-  const {
-    timeline,
-    timelineSequences,
-    model,
-    thinkingLevel,
-    leafId: leaf,
-    branchIds,
-  } = projectTranscript(log, leafId);
-  const entries: RunHistoryEntry[] = [];
+/** Project visible messages and run attribution without constructing model context. */
+export function projectTimeline(log: SessionLogReader, records: ReturnType<typeof runRecords> = [], leafId = log.leafId) {
+  const branch = log.branch(leafId);
+  const branchIds = new Set(branch.map(({ id }) => id));
+  const timeline: RunHistoryEntry[] = [];
+  const calls = new Map<string, unknown>();
+  let model: SessionContext['model'], thinkingLevel: SessionContext['thinkingLevel'];
   let index = 0;
   let runId: string | undefined;
   function advance(before: number) {
@@ -41,21 +36,24 @@ export function projectTimeline(
       const { parentId, data: run } = records[index];
       runId = isRunning(run) ? run.id : undefined;
       const { id, state, error, startedAt, finishedAt } = run;
-      if (
-        (parentId === null || branchIds.has(parentId)) &&
-        (state === 'failed' || state === 'cancelled' || state === 'interrupted')
-      )
-        entries.push({ type: 'termination', id, state, error, startedAt, finishedAt });
+      if ((parentId === null || branchIds.has(parentId)) &&
+        (state === 'failed' || state === 'cancelled' || state === 'interrupted'))
+        timeline.push({ type: 'termination', id, state, error, startedAt, finishedAt });
     }
   }
-  for (const [position, entry] of timeline.entries()) {
-    advance(timelineSequences[position]);
-    if (runId) {
-      entry.runId = runId;
-      if (entry.type === 'message' && entry.role === 'assistant') delete entry.error;
+  for (const entry of branch) {
+    advance(entry.seq);
+    if (entry.type === 'message' && entry.selection) {
+      ({ model, thinkingLevel } = entry.selection);
     }
-    entries.push(entry);
+    timeline.push(...displayRecords(entry, runId));
+    const message = originalMessage(log, entry);
+    if (!message) continue;
+    if (message.role === 'assistant')
+      for (const block of message.content)
+        if (block.type === 'toolCall') calls.set(block.id, block.arguments);
+    timeline.push(displayMessage(entry, message, runId, message.role === 'toolResult' ? calls.get(message.toolCallId) : undefined));
   }
   advance(Infinity);
-  return { timeline: entries, leafId: leaf, model, thinkingLevel };
+  return { timeline, leafId, model, thinkingLevel };
 }

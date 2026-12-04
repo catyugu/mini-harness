@@ -7,8 +7,6 @@ import type { MessageMode } from './shared/queue.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm/api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type { RunStreamEvent } from './shared/stream.ts';
-export { displayMessage } from '@mini-harness/sessions/projection';
-export { projectTranscript } from './transcript.ts';
 
 export interface InboxItem {
   id: string;

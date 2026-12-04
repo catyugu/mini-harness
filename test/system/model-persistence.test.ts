@@ -1,4 +1,4 @@
-import { projectTranscript } from '@mini-harness/runs/execution-api';
+import { projectTimeline } from '../../packages/runs/src/history.ts';
 import { sendRun, seedInbox } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
@@ -29,16 +29,16 @@ test('recent main model survives child overrides and a restart through the nativ
   const old = runtime.plugins.ctx.harnessSessions.create();
   const other = runtime.plugins.ctx.harnessSessions.create();
   await sendRun(runtime.plugins.ctx.harnessRuns, old.id, 'First');
-  const original = projectTranscript(runtime.plugins.ctx.harnessSessions.log(old.id));
+  const original = projectTimeline(runtime.plugins.ctx.harnessSessions.log(old.id));
   await runtime.configuration.update({
     entries: { 'recent-model': { config: { model: { provider: 'local-mock', id: 'second-model' } } } },
   });
   assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
   assert.deepEqual(
-    projectTranscript(runtime.plugins.ctx.harnessSessions.log(old.id)).timeline,
+    projectTimeline(runtime.plugins.ctx.harnessSessions.log(old.id)).timeline,
     original.timeline,
   );
-  assert.deepEqual(projectTranscript(runtime.plugins.ctx.harnessSessions.log(old.id)).model, original.model);
+  assert.deepEqual(projectTimeline(runtime.plugins.ctx.harnessSessions.log(old.id)).model, original.model);
   await sendRun(runtime.plugins.ctx.harnessRuns, old.id, 'Switch the recent model');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
   const delegate = expectPresent(

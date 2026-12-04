@@ -1,4 +1,4 @@
-import { projectTranscript } from '../src/transcript.ts';
+import { projectTimeline } from '../src/history.ts';
 import { modelContext } from '../src/model-context.ts';
 import { modelAuditEntries, requestSnapshot } from '../src/model-audit.ts';
 import { isViewMessage } from '@mini-harness/sessions/message';
@@ -140,7 +140,7 @@ function queueInput(
   options?: Pick<InboxItem, 'model' | 'thinkingLevel'>,
 ) {
   const log = sessions.log(id);
-  const model = options?.model ?? projectTranscript(log).model;
+  const model = options?.model ?? projectTimeline(log).model;
   new Inbox(log).enqueue({
     id: randomUUID(),
     mode,
@@ -288,7 +288,7 @@ test('tool execution uses the advertised registration and does not execute a hot
   });
   assert.equal(executions, 0);
   assert.equal(
-    projectTranscript(sessions.log(record.id))
+    projectTimeline(sessions.log(record.id))
       .timeline.filter(isViewMessage)
       .find((message) => message.role === 'toolResult')?.toolState,
     'error',
@@ -330,7 +330,7 @@ test('malformed tool arguments become durable error results without invoking the
   );
   assert.equal(executions, 0);
   assert.equal(
-    projectTranscript(sessions.log(record.id))
+    projectTimeline(sessions.log(record.id))
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'toolResult').length,
     1,
@@ -383,7 +383,7 @@ test('cancellation closes the whole tool batch durably and never executes later 
     ),
     /Stopped by test/,
   );
-  const results = projectTranscript(sessions.log(record.id))
+  const results = projectTimeline(sessions.log(record.id))
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'toolResult');
   assert.equal(ranFirst, 1);
@@ -466,7 +466,7 @@ test('identical queued text preserves each attachment identity and is delivered 
   ]);
   release();
   await run;
-  const users = projectTranscript(sessions.log(record.id))
+  const users = projectTimeline(sessions.log(record.id))
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user');
   assert.equal(requests, 3);
@@ -576,7 +576,7 @@ test('steering accepts off, skips deterministic failures and resets incompatible
     ['skipped'],
   );
   assert.equal(
-    projectTranscript(log)
+    projectTimeline(log)
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'toolResult')
       .find(({ toolCallId }) => toolCallId === 'steered-call')?.toolState,
@@ -832,7 +832,7 @@ test('a queued follow-up can preselect the next model and thinking level', async
     { model: 'native', thinking: 'off' },
     { model: 'next-model', thinking: 'medium' },
   ]);
-  assert.deepEqual(projectTranscript(sessions.log(record.id)).model, {
+  assert.deepEqual(projectTimeline(sessions.log(record.id)).model, {
     provider: 'fixture',
     id: 'next-model',
   });
@@ -859,11 +859,11 @@ test('text models see historical placeholders in the request and audit snapshot,
   );
   assert.doesNotMatch(JSON.stringify(requestSnapshot(log, request.id)), /iVBORw0KGgo=/);
   assert.match(JSON.stringify(requestSnapshot(log, request.id)), /Image unavailable/);
-  assert.match(JSON.stringify(projectTranscript(log).timeline.filter(isViewMessage)), /iVBORw0KGgo=/);
-  const previous = projectTranscript(log);
+  assert.match(JSON.stringify(projectTimeline(log).timeline.filter(isViewMessage)), /iVBORw0KGgo=/);
+  const previous = projectTimeline(log);
   await assert.rejects(
     agent.prompt(ctx, record, 'New image', () => {}, { signal, choice, images: [image] }),
     /does not support image/,
   );
-  assert.deepEqual(projectTranscript(log), previous);
+  assert.deepEqual(projectTimeline(log), previous);
 });

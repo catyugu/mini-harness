@@ -1,6 +1,6 @@
 import { contextSplice, modelContext } from '@mini-harness/runs/model-context';
 import { originalMessage } from '@mini-harness/runs/tool-journal';
-import { projectTranscript } from '@mini-harness/runs/execution-api';
+import { projectTimeline } from '../../packages/runs/src/history.ts';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -120,12 +120,12 @@ test('a single user turn supports repeated token-budget compaction while tools e
   assert.ok(checkpoints >= 2);
   const log = ctx.harnessSessions.log(session.id);
   assert.equal(
-    projectTranscript(log).timeline.filter((entry) => entry.type === 'message' && entry.role === 'user')
+    projectTimeline(log).timeline.filter((entry) => entry.type === 'message' && entry.role === 'user')
       .length,
     1,
   );
   assert.ok(log.entries().filter(contextSplice).length >= 2);
-  const submitted = projectTranscript(log).timeline.find(
+  const submitted = projectTimeline(log).timeline.find(
     (entry) => entry.type === 'message' && entry.role === 'user',
   );
   assert.ok(
@@ -251,7 +251,7 @@ test('context overflow repairs the current request and leaves raw tool results r
   assert.equal(calls, 2);
   assert.equal(overflowed, true);
   const log = ctx.harnessSessions.log(session.id);
-  const latest = projectTranscript(log).timeline.find(
+  const latest = projectTimeline(log).timeline.find(
     (entry) => entry.type === 'message' && entry.role === 'toolResult' && entry.toolCallId === 'second-probe',
   );
   assert.ok(latest);
@@ -517,7 +517,7 @@ test('native compaction reduces context and preserves message identities and his
       session.id,
       'Turn ' + turn + ' ' + 'more context '.repeat(100),
     );
-  const before = projectTranscript(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(
+  const before = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(
     isViewMessage,
   );
   const compacted = await compact();
@@ -527,11 +527,11 @@ test('native compaction reduces context and preserves message identities and his
   assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /iVBORw0KGgo=/);
   assert.ok(log.entries().some((entry) => contextSplice(entry) !== undefined));
   assert.deepEqual(
-    projectTranscript(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(isViewMessage),
+    projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(isViewMessage),
     before,
   );
   assert.ok(modelContext(log).contextMessages.length < before.length);
-  const projection = projectTranscript(log);
+  const projection = projectTimeline(log);
   assert.match(JSON.stringify(modelContext(log).contextMessages[0]), /Summary of earlier conversation/);
   const checkpoints = projection.timeline.filter(
     (entry) =>
