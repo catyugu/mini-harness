@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { fromMarkup, required, scopedElements } from '@mini-harness/ui-primitives/primitives';
 import { promptEditor } from './prompt-editor.ts';
-import { createComposer } from './composer.ts';
+import { createComposer, createSendButton } from './composer.ts';
 import { isRunning } from '@mini-harness/runs/run-state';
 
 function mountComposer(ctx: Context, signal: AbortSignal) {
@@ -21,7 +21,7 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
               <div id="composerDelivery"></div>
               <div class="ui-row ui-fixed">
                 <button id="stop" type="button" aria-label="Stop response" hidden data-icon="stop"></button>
-                <button id="send" type="submit" aria-label="Send" data-icon="send"></button>
+                <div id="composerSubmit"></div>
               </div>
             </div>
           </div>
@@ -62,6 +62,11 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
     'single',
   );
   signal.addEventListener('abort', removePrimary, { once: true });
+  const removeSubmit = ctx.miniSlots.define('conversation.composer-submit', element('composerSubmit'), 'single');
+  signal.addEventListener('abort', removeSubmit, { once: true });
+  const removeDefaultSubmit = ctx.miniSlots.register('conversation.composer-submit', (signal) =>
+    createSendButton(ctx, signal).node, { key: 'send' });
+  signal.addEventListener('abort', removeDefaultSubmit, { once: true });
   let previousDraftScope = '';
   function render(focus = false) {
     const current = model.draft(),
@@ -77,13 +82,9 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
     const banner = element('draftMode');
     banner.hidden = !current.editTitle;
     required(banner.querySelector('span')).textContent = current.editTitle ?? '';
-    const sendButton = element<'button'>('send');
-    const label = ctx.get('miniSendingMode')?.label() ?? 'Send';
-    sendButton.setAttribute('aria-label', label);
-    sendButton.title = label;
     element<'button'>('stop').hidden = !running;
     element<'button'>('stop').disabled = state.status === 'cancelling';
-    ui.render(state.status === 'loading' || model.sending());
+    ui.render();
     if (focus) {
       editor.focus();
       editor.select(model.cursor());
@@ -121,15 +122,6 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
     ui.refresh(true);
   }, signal);
   runs.subscribe(['run', 'status'], () => render(), signal);
-  const delivery = ctx.inject(['miniSendingMode'], (mode) => {
-    if (signal.aborted) return;
-    mode.miniSendingMode.subscribe(() => render(), AbortSignal.any([signal, mode.fiber.signal]));
-    render();
-    mode.effect(() => () => {
-      if (!signal.aborted) render();
-    });
-  });
-  signal.addEventListener('abort', () => void delivery.dispose(), { once: true });
   ctx.miniSelection.addEventListener('focus-composer', () => editor.focus(), { signal });
   render();
   return composer;

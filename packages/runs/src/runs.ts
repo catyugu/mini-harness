@@ -138,7 +138,7 @@ export class Runs implements RunPort {
     }
   }
 
-  private launch(id: string, revision?: Revision) {
+  private launch(id: string, revision?: Revision, accepted?: (info: RunInfo) => void) {
     const record = this.assertIdle(id);
     const prepared = revision && {
       ...this.registry.prepareInput(id, revision.message, revision.attachments),
@@ -183,6 +183,7 @@ export class Runs implements RunPort {
                 events.info.inputEntryId = event.message.id;
                 runSource ??= event.source;
                 events.publish(event);
+                accepted?.(structuredClone(events.info));
                 this.observe({
                   type: 'input-accepted',
                   sessionId: id,
@@ -371,16 +372,20 @@ export class Runs implements RunPort {
     if (missing.length)
       throw new DomainError('invalid_input', 'Reattach the original text files: ' + missing.join(', '));
     const attachments = [...target.images.filter((_, index) => !removed.includes(index)), ...attached];
-    return {
-      ...this.launch(id, {
+    return new Promise<RunInfo>((resolve, reject) => {
+      const { info, task } = this.launch(id, {
         message: input.message,
         attachments,
         model: input.model,
         thinkingLevel: input.thinkingLevel,
         parentId: target.parentId,
         expectedLeafId: input.expectedLeafId,
-      }).info,
-    };
+      }, resolve);
+      void task.result.then(
+        () => resolve(structuredClone(info)),
+        () => isRunning(info) ? reject(new Error('Revision settlement could not be saved')) : resolve(structuredClone(info)),
+      );
+    });
   }
 
   retryInput(id: string, runId: string) {

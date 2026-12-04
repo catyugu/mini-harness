@@ -3,39 +3,19 @@ import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { fromMarkup } from '@mini-harness/ui-primitives/primitives';
 import { createThinkingPicker } from './thinking-picker.ts';
 
-type Choices = { model?: ModelChoice; thinkingLevel?: ThinkingLevel | null };
-
 export function modelSelections(ctx: Context) {
   const composer = ctx.miniComposer;
-  const choices = new WeakMap<object, Choices>();
-  ctx.on('composer/prepare-input', (input, id) => {
-    const choice = choices.get(id);
-    if (choice?.model) input.model = choice.model;
-    if (choice?.thinkingLevel !== undefined) input.thinkingLevel = choice.thinkingLevel;
-  });
-  ctx.on('composer/restore-input', (input, id) => {
-    const old = choices.get(id);
-    choices.set(id, {
-      model:
-        old?.model ??
-        (input.model?.id === undefined ? undefined : { provider: input.model.provider, id: input.model.id }),
-      thinkingLevel: old?.thinkingLevel !== undefined ? old.thinkingLevel : input.thinkingLevel,
-    });
-  });
-  const id = () => composer.draft().id;
+  const current = () => composer.draft().options;
   return {
-    current: () => choices.get(id()),
+    current,
     choose(model?: ModelChoice) {
-      const old = choices.get(id())?.model;
+      const old = current().model;
       if (old?.provider === model?.provider && old?.id === model?.id) return;
-      choices.set(id(), { model });
-      composer.draftOptionsChanged();
+      composer.setOptions(model ? { model } : {});
     },
     think(thinkingLevel: ThinkingLevel | null) {
-      const old = choices.get(id());
-      if (old?.thinkingLevel === thinkingLevel) return;
-      choices.set(id(), { ...old, thinkingLevel });
-      composer.draftOptionsChanged();
+      if (current().thinkingLevel !== thinkingLevel)
+        composer.setOptions({ ...current(), thinkingLevel });
     },
   };
 }

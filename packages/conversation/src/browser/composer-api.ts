@@ -1,5 +1,5 @@
 import type { Attachment } from '@mini-harness/input/message';
-import type { RunInput, RunRevision, RunSubmission } from '@mini-harness/runs/api';
+import type { MessageMode, RetryInput, RunInput, RunRevision } from '@mini-harness/runs/api';
 
 export interface ComposerCommand {
   name: string;
@@ -36,10 +36,12 @@ export interface DraftMode {
   revision: RunRevision;
 }
 
+export type DraftOptions = Pick<RetryInput, 'model' | 'thinkingLevel'>;
+
 export interface ComposerDraft {
   readonly text: string;
   readonly attachments: readonly Readonly<Attachment>[];
-  readonly id: object;
+  readonly options: Readonly<DraftOptions>;
   readonly editTitle?: string;
   readonly loading: boolean;
   readonly awaitingAcceptance: boolean;
@@ -56,7 +58,7 @@ export interface ComposerModel {
   cursor(): number;
   addFiles(files: readonly File[]): Promise<void>;
   removeAttachment(index: number): void;
-  draftOptionsChanged(): void;
+  setOptions(options: DraftOptions): void;
   beginDraftMode(mode: DraftMode): () => void;
   cancelEdit(): void;
   /** Submission and attachment failures are published on the originating draft. */
@@ -74,9 +76,9 @@ declare module 'mini-harness/cordis' {
   }
   interface Events {
     'conversation/initialize'(workspaceId: string, sessionId: string): void | Promise<void>;
+    /** Select a delivery policy without modifying the input. */
+    'composer/delivery'(): MessageMode | undefined;
     /** Return a reason to reject input before it is submitted. */
-    'composer/prepare-input'(input: RunSubmission, draft: object): void;
-    'composer/restore-input'(input: Readonly<RunInput>, draft: object): void;
     'composer/before-send'(input: Readonly<RunInput>): string | undefined;
   }
 }
@@ -86,6 +88,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.composer': { kind: 'list' };
     'conversation.composer-policy': { kind: 'single' };
     'conversation.composer-delivery': { kind: 'single' };
+    'conversation.composer-submit': { kind: 'single' };
     'conversation.composer-primary': { kind: 'single' };
     'conversation.composer-header': { kind: 'list' };
     'conversation.composer-footer': { kind: 'list' };

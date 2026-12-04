@@ -80,6 +80,7 @@ test('conversation edits branch the native session instead of appending and enfo
     message: 'Revised first',
   });
   assert.equal(revision.status, 200, JSON.stringify(revision.body));
+  assert.ok(revision.body.inputEntryId, 'Revision receipt must acknowledge the committed input');
   const replay = await fetch(base + '/api/sessions/' + session.id + '/events?run=' + revision.body.id, {
     headers,
   });

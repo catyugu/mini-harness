@@ -3,6 +3,7 @@ import { defaultMessageMode, messageModes, type MessageMode } from '@mini-harnes
 import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 import type { Context } from 'mini-harness/cordis';
 import { modeLabel } from './queue-view.ts';
+import { createSendButton } from './composer.ts';
 
 const setup = (ctx: Context) => {
   const settings = browserPluginSettings(ctx);
@@ -45,13 +46,15 @@ const setup = (ctx: Context) => {
       (id ? choices.get(id) : undefined) ?? settings.get<MessageMode>('messageMode') ?? defaultMessageMode
     );
   };
-  ctx.provide('miniSendingMode', {
-    label: () => (runs.running() ? 'Send with ' + modeLabel[getMode()] : 'Send'),
-    subscribe: (listener, signal) => changes.addEventListener('change', listener, { signal }),
-  });
-  ctx.on('composer/prepare-input', (input) => {
-    if (runs.running()) input.mode = getMode();
-  });
+  ctx.on('composer/delivery', () => runs.running() ? getMode() : undefined);
+  ctx.effect(() =>
+    ctx.miniSlots.register('conversation.composer-submit', (signal) => {
+      const button = createSendButton(ctx, signal, () => runs.running() ? 'Send with ' + modeLabel[getMode()] : 'Send');
+      changes.addEventListener('change', button.render, { signal });
+      selection.subscribe(button.render, signal);
+      return button.node;
+    }, { key: 'send', priority: 1 }),
+  );
   ctx.effect(() =>
     ctx.miniSlots.register(
       'conversation.composer-delivery',
@@ -81,16 +84,7 @@ const setup = (ctx: Context) => {
 };
 
 export default {
-  inject: ['miniRunProjection', 'miniSelection', 'miniSlots', 'miniSettingsRegistry'],
-  provide: ['miniSendingMode'],
+  inject: ['miniRunProjection', 'miniSelection', 'miniSlots', 'miniSettingsRegistry', 'miniComposer'],
   apply: setup,
 };
 
-declare module 'mini-harness/cordis' {
-  interface Context {
-    miniSendingMode: {
-      label(): string;
-      subscribe(listener: () => void, signal: AbortSignal): void;
-    };
-  }
-}
