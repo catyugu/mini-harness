@@ -83,10 +83,7 @@ export async function executeSession(
   const agent = ctx.get('harnessAgent');
   const executor = ctx.get('harnessToolExecutor');
   if (!models || !agent || !executor)
-    throw new DomainError(
-      'unavailable',
-      'Conversation execution requires Models, Agent and a Tool Executor',
-    );
+    throw new DomainError('unavailable', 'Conversation execution requires Models, Agent and a Tool Executor');
   const runId = task.id;
   signal.throwIfAborted();
   const log = sessions.log(id);

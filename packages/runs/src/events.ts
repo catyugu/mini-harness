@@ -10,8 +10,20 @@ import {
   type ToolProgress,
 } from './shared/stream.ts';
 
-export function runSnapshot(run: RunInfo, history: RunHistory, activity = { partial: '', tools: [] as ToolProgress[], records: [] as LiveRecord[] }): RunEvent {
-  return { type: 'snapshot', ...history, ...activity, run: { ...run }, sequence: run.sequence, runId: run.id, runSessionId: run.sessionId };
+export function runSnapshot(
+  run: RunInfo,
+  history: RunHistory,
+  activity = { partial: '', tools: [] as ToolProgress[], records: [] as LiveRecord[] },
+): RunEvent {
+  return {
+    type: 'snapshot',
+    ...history,
+    ...activity,
+    run: { ...run },
+    sequence: run.sequence,
+    runId: run.id,
+    runSessionId: run.sessionId,
+  };
 }
 
 export class RunEvents {

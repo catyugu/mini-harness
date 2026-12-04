@@ -12,7 +12,10 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     ctx.provide('harnessRunExecution', {
       execute(scope, record, options) {
-        return ctx.fiber.run((signal) => executeSession(ctx.harnessSessions, scope, record, { ...options, signal }), options.signal);
+        return ctx.fiber.run(
+          (signal) => executeSession(ctx.harnessSessions, scope, record, { ...options, signal }),
+          options.signal,
+        );
       },
     });
   },

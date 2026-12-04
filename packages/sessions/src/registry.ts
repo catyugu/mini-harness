@@ -1,10 +1,5 @@
 import { displayRecords } from './projection.ts';
-import {
-  recordIn,
-  type PluginEntry,
-  type SessionEntry,
-  type SessionLogReader,
-} from './log-api.ts';
+import { recordIn, type PluginEntry, type SessionEntry, type SessionLogReader } from './log-api.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, unlinkSync } from 'node:fs';

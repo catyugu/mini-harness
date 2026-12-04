@@ -26,7 +26,11 @@ interface Revision extends RunInput {
   expectedLeafId: string | null;
 }
 
-function projectRun(sessionId: string, task: TaskSnapshot, details: Pick<RunInfo, 'inputEntryId' | 'answerEntryId' | 'sequence'>): RunInfo {
+function projectRun(
+  sessionId: string,
+  task: TaskSnapshot,
+  details: Pick<RunInfo, 'inputEntryId' | 'answerEntryId' | 'sequence'>,
+): RunInfo {
   return {
     ...details,
     id: task.id,
