@@ -77,7 +77,7 @@ export const apply = (ctx) => {
       .some(
         (entry) =>
           entry.type === 'plugin-record' &&
-          entry.owner.instanceId === 'records' &&
+          entry.namespace === 'plugin:records' &&
           entry.data.note === value.note,
       ),
   );

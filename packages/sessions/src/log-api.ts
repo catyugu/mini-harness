@@ -1,5 +1,5 @@
 import type { PluginRecord } from './records.ts';
-import type { RecordOwner, RecordPresentation } from './shared/display-record.ts';
+import type { RecordPresentation } from './shared/display-record.ts';
 import type { LogEntry } from './record-log.ts';
 import type { ThinkingLevel, ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
@@ -28,6 +28,10 @@ export type SessionEntry<Data = unknown> = LogEntry<SessionEvent<Data>>;
 
 export type PluginEntry<Data> = Extract<SessionEntry<Data>, { type: 'plugin-record' }>;
 
+export function recordIn<Data>(entry: SessionEntry | undefined, namespace: string): PluginEntry<Data> | undefined {
+  if (entry?.type === 'plugin-record' && entry.namespace === namespace) return entry as PluginEntry<Data>;
+}
+
 export interface SessionLogPort {
   readonly sessionId: string;
   readonly leafId: string | null;
@@ -42,7 +46,7 @@ export interface SessionLogPort {
     expectedLeafId: string | null,
   ): SessionEntry;
   entry(id: string): SessionEntry | undefined;
-  latest(owner: RecordOwner, key: string): PluginEntry<unknown> | undefined;
+  latest(namespace: string, key: string): PluginEntry<unknown> | undefined;
 }
 
 /** Non-mutating operations available while inspecting a closed conversation log. */

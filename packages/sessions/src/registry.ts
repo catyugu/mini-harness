@@ -1,6 +1,5 @@
 import { displayRecords } from './projection.ts';
-import type { RecordAppend } from './shared/display-record.ts';
-import type { PluginEntry, SessionEntry, SessionEvent, SessionLogPort, SessionLogReader } from './log-api.ts';
+import { recordIn, type PluginEntry, type SessionEntry, type SessionEvent, type SessionLogPort, type SessionLogReader } from './log-api.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, unlinkSync } from 'node:fs';
@@ -75,18 +74,17 @@ export class SessionRegistry implements SessionStore {
     this.state = state;
   }
 
-  private notify(
-    id: string,
-    deleted = false,
-    record?: RecordAppend,
-    entryType?: SessionEntry['type'],
-    owner?: RecordOwner,
-    key?: string,
-    acknowledges?: string,
-  ) {
-    this.events.dispatchEvent(
-      new CustomEvent('change', { detail: { id, deleted, record, entryType, owner, key, acknowledges } }),
-    );
+  private notify(id: string, deleted = false, entry?: SessionEntry) {
+    const record = entry && advancesBranch(entry) && (entry.displays?.length || entry.type !== 'message')
+      ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
+      : undefined;
+    this.events.dispatchEvent(new CustomEvent('change', {
+      detail: {
+        id, deleted, record, entryType: entry?.type,
+        namespace: entry?.type === 'plugin-record' ? entry.namespace : undefined,
+        acknowledges: entry?.type === 'message' ? entry.inboxId : undefined,
+      },
+    }));
   }
 
   list(workspaceId?: string | null) {
@@ -292,19 +290,7 @@ export class SessionRegistry implements SessionStore {
   private openLog(record: SessionRecord, mode: 'read' | 'write' | 'recover') {
     const { id } = record;
     const writable = mode !== 'read';
-    const onChange = (entry: SessionEntry) => {
-      this.notify(
-        id,
-        false,
-        advancesBranch(entry) && (entry.displays?.length || entry.type !== 'message')
-          ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
-          : undefined,
-        entry.type,
-        entry.type === 'plugin-record' ? entry.owner : undefined,
-        entry.type === 'plugin-record' ? entry.key : undefined,
-        entry.type === 'message' ? entry.inboxId : undefined,
-      );
-    };
+    const onChange = (entry: SessionEntry) => this.notify(id, false, entry);
     let log: SessionLog | undefined;
     try {
       const file = nativeFile(this.paths, record, mode === 'write');
@@ -354,9 +340,9 @@ export class SessionRegistry implements SessionStore {
     return entry;
   }
 
-  pluginRecords<Data>(id: string, owner: RecordOwner, query?: PluginRecordQuery): PluginEntry<Data>[] {
+  pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[] {
     const index = this.indexes.get(id);
-    const addresses = index?.projection.records.get(owner.instanceId);
+    const addresses = index?.projection.records.get(namespace);
     if (!index || !addresses) return [];
     const candidates =
       query && 'key' in query
@@ -367,10 +353,9 @@ export class SessionRegistry implements SessionStore {
     const limit = query && 'limit' in query ? query.limit : undefined;
     const selected = candidates.slice(limit === undefined ? 0 : Math.max(0, candidates.length - limit));
     return selected.map((address) => {
-      const entry = this.readIndexed(index.record, address);
-      if (entry.type !== 'plugin-record' || entry.owner.pluginId !== owner.pluginId)
-        throw new Error('Invalid indexed plugin record');
-      return entry as PluginEntry<Data>;
+      const entry = recordIn<Data>(this.readIndexed(index.record, address), namespace);
+      if (!entry) throw new Error('Invalid indexed plugin record');
+      return entry;
     });
   }
 
@@ -421,17 +406,15 @@ export class SessionRegistry implements SessionStore {
 
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data> {
     this.assertAvailable(id);
+    const namespace = 'plugin:' + owner.instanceId;
     return {
       list: () =>
         this.inspectLog(
           id,
           (log) =>
             log.branch().flatMap((entry) => {
-              return entry.type === 'plugin-record' &&
-                entry.owner.instanceId === owner.instanceId &&
-                entry.owner.pluginId === owner.pluginId
-                ? [{ id: entry.id, timestamp: entry.timestamp, data: structuredClone(entry.data) as Data }]
-                : [];
+              const record = recordIn<Data>(entry, namespace);
+              return record ? [{ id: record.id, timestamp: record.timestamp, data: record.data }] : [];
             }),
           true,
         ) ?? [],
@@ -439,7 +422,7 @@ export class SessionRegistry implements SessionStore {
         this.assertAvailable(id);
         return this.log(id).append({
           type: 'plugin-record',
-          owner,
+          namespace,
           data,
           displays: display && [{ ...display, owner }],
         }).id;

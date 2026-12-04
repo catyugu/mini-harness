@@ -86,7 +86,7 @@ test('operational entries keep the transcript leaf stable and revision uses comp
   const first = log.append(user('original'));
   log.append({
     type: 'plugin-record',
-    owner: { pluginId: 'fixture', instanceId: 'fixture' },
+    namespace: 'plugin:fixture',
     scope: 'session',
     data: { value: 'operational record' },
   });
@@ -207,7 +207,7 @@ test('display records resolve explicitly selected content on the committed branc
   const owner = { pluginId: 'notes', instanceId: 'notes' };
   const record = log.append({
     type: 'plugin-record',
-    owner,
+    namespace: 'plugin:notes',
     data: { note: 'Done' },
     displays: [{ owner, kind: 'progress', title: 'Progress', source: ['data', 'note'] }],
   });

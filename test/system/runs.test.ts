@@ -87,7 +87,7 @@ test(
     const detach = runs.watch(item.id, runId, status.run.sequence, (event) => observed.push(event));
     const record = app.runtime.plugins.ctx.harnessSessions.log(item.id).append({
       type: 'plugin-record',
-      owner: { pluginId: 'fixture', instanceId: 'fixture' },
+      namespace: 'plugin:fixture',
       data: 'private record',
     });
     const branch = observed.find((event) => event.type === 'branch');
@@ -113,7 +113,7 @@ test(
     );
     const committed = app.runtime.plugins.ctx.harnessSessions.log(item.id).append({
       type: 'plugin-record',
-      owner,
+      namespace: 'plugin:fixture',
       data: { text: 'Committed' },
       displays: ['live-a', 'live-b'].map((id) => ({
         owner,
@@ -154,7 +154,7 @@ test(
       .split('\n')
       .map((line) => JSON.parse(line));
     const persistedRun = durable
-      .filter((entry) => entry.type === 'plugin-record' && entry.owner.pluginId === 'runs')
+      .filter((entry) => entry.type === 'plugin-record' && entry.namespace === 'runs/history')
       .at(-1);
     assert.ok(persistedRun);
     assert.equal(persistedRun.data.state, 'completed');
@@ -224,9 +224,9 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     child = registry.create({ parentId: parent.id });
   registry.log(child.id).append({
     type: 'plugin-record',
-    owner: { pluginId: 'runs', instanceId: 'runs' },
+    namespace: 'runs/history',
     scope: 'session',
-    key: 'run:active:fixture-run',
+    key: 'active:fixture-run',
     data: {
       id: 'fixture-run',
       sessionId: child.id,

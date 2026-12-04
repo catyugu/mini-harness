@@ -1,6 +1,6 @@
 import { RequestMessages, type InputMeasurement, type NativeMessage } from '@mini-harness/llm/api';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
-import type { SessionLogPort, SessionLogReader, SessionEntry } from '@mini-harness/sessions/log-api';
+import { recordIn, type SessionLogPort, type SessionLogReader, type SessionEntry } from '@mini-harness/sessions/log-api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { acceptToolResult, originalMessage, toolRecord } from './tool-journal.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
@@ -34,17 +34,10 @@ interface ContextSplice {
   measurement?: InputMeasurement & { model: ModelChoice };
 }
 
-const owner = { pluginId: 'context-management', instanceId: 'context-management' };
-const key = 'context:splice';
+const namespace = 'context-management/splice';
 
 export function contextSplice(entry: SessionEntry): ContextSplice | undefined {
-  if (
-    entry.type === 'plugin-record' &&
-    entry.owner.instanceId === owner.instanceId &&
-    entry.owner.pluginId === owner.pluginId &&
-    entry.key?.startsWith(key + ':')
-  )
-    return entry.data as ContextSplice;
+  return recordIn<ContextSplice>(entry, namespace)?.data;
 }
 
 export function applyReplacements(
@@ -124,7 +117,7 @@ export function replaceContext(
   checker.append(context.contextMessages);
   checker.complete();
   return log.append(
-    { type: 'plugin-record', owner, key: key + ':' + crypto.randomUUID(), data, displays },
+    { type: 'plugin-record', namespace, data, displays },
     leafId,
   );
 }

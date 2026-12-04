@@ -3,20 +3,19 @@ import type { PluginRecordQuery, SessionStore } from '@mini-harness/sessions/rec
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isRunning, type RunHistoryEntry, type RunInfo } from './shared/run-state.ts';
 
-const runPrefix = 'run:';
-export const settledPrefix = runPrefix + 'settled:';
-const owner = { pluginId: 'runs', instanceId: 'runs' };
+export const settledPrefix = 'settled:';
+const namespace = 'runs/history';
 
 export function runRecords(sessions: SessionStore, id: string, query?: PluginRecordQuery) {
-  return sessions.pluginRecords<RunInfo>(id, owner, { keyPrefix: runPrefix, ...query });
+  return sessions.pluginRecords<RunInfo>(id, namespace, query);
 }
 
 export function recordRun(sessions: SessionStore, run: RunInfo) {
   sessions.log(run.sessionId).append({
     type: 'plugin-record',
-    owner,
+    namespace,
     scope: 'session',
-    key: (isRunning(run) ? runPrefix + 'active:' : settledPrefix) + run.id,
+    key: (isRunning(run) ? 'active:' : settledPrefix) + run.id,
     data: run,
   });
 }

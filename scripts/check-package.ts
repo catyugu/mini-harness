@@ -187,7 +187,7 @@ async function checkPackage() {
       void tasks.start({ owner: 'session:example' }, async () => 'done').result;
       const records: SessionRecords<{ note: string }> = ctx.harnessSessions.records('session', { pluginId: 'fixture', instanceId: 'fixture' });
       const log: SessionLogPort = ctx.harnessSessions.log('session');
-      const event: SessionEvent<{ note: string }> = { type: 'plugin-record', owner: { pluginId: 'fixture', instanceId: 'fixture' }, data: { note: 'hello' } };
+      const event: SessionEvent<{ note: string }> = { type: 'plugin-record', namespace: 'plugin:fixture', data: { note: 'hello' } };
       void log.append(event);
       // @ts-expect-error The registry owns the writer lifecycle.
       log.close();

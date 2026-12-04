@@ -1,9 +1,8 @@
 import { isThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/plugin-api/selection';
 import { validateNativeMessage } from '@mini-harness/llm/api';
-import type { SessionEntry, SessionEvent, SessionLogPort } from './log-api.ts';
+import { recordIn, type SessionEntry, type SessionEvent, type SessionLogPort } from './log-api.ts';
 import { displayContent } from './projection.ts';
-import type { RecordOwner } from './shared/display-record.ts';
 import { RecordLog, entryId, type RecordAddress } from './record-log.ts';
 
 export interface LogIndex {
@@ -38,7 +37,7 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
   protected recordAdded(entry: SessionEntry, address: RecordAddress) {
     if (entry.type === 'message') this.index.messages.set(entry.id, address);
     if (entry.type === 'plugin-record') {
-      const key = entry.owner.instanceId;
+      const key = entry.namespace;
       const addresses = this.index.records.get(key) ?? new Map();
       addresses.set(entry.key ?? entry.id, address);
       this.index.records.set(key, addresses);
@@ -49,11 +48,9 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
     return structuredClone(this.byId.get(id));
   }
 
-  latest(owner: RecordOwner, key: string) {
-    const address = this.index.records.get(owner.instanceId)?.get(key);
-    if (!address) return;
-    const entry = this.entry(address.id);
-    if (entry?.type === 'plugin-record' && entry.owner.pluginId === owner.pluginId) return entry;
+  latest(namespace: string, key: string) {
+    const address = this.index.records.get(namespace)?.get(key);
+    if (address) return recordIn(this.entry(address.id), namespace);
   }
 }
 
@@ -96,15 +93,8 @@ function validateEvent(event: SessionEvent) {
       }
       return;
     case 'plugin-record': {
-      const { owner } = event;
-      if (
-        !owner ||
-        typeof owner.pluginId !== 'string' ||
-        typeof owner.instanceId !== 'string' ||
-        !pluginIdPattern.test(owner.pluginId) ||
-        !ownsRecord(owner.pluginId, owner.instanceId)
-      )
-        throw new Error('Invalid plugin record');
+      if (typeof event.namespace !== 'string' || !event.namespace.trim())
+        throw new Error('Invalid record namespace');
       if (event.scope !== undefined && (event.scope !== 'session' || event.displays?.length))
         throw new Error('Invalid plugin record scope');
       if (

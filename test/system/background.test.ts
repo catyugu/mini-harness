@@ -21,13 +21,12 @@ test('Background recovers unfinished work and delivers only missed durable repor
   const { harnessSessions: sessions, harnessRuns: runs } = app.runtime.plugins.ctx;
   const { id } = sessions.create();
   runs.stop(id);
-  const owner = { pluginId: 'background', instanceId: 'background' };
   const text = 'x'.repeat(1024 * 1024);
   sessions.log(id).append({
     type: 'plugin-record',
-    owner,
+    namespace: 'background/output',
     scope: 'session',
-    key: 'output:already-delivered',
+    key: 'already-delivered',
     data: {
       cursor: text.length,
       truncated: false,
@@ -40,9 +39,9 @@ test('Background recovers unfinished work and delivers only missed durable repor
   ]) {
     sessions.log(id).append({
       type: 'plugin-record',
-      owner,
+      namespace: 'background/work',
       scope: 'session',
-      key: 'work:' + workId,
+      key: workId,
       data: {
         id: workId,
         tool: 'fixture',
@@ -98,9 +97,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
       harnessRuns.queue(id).map(({ id }) => id),
       ['already-delivered:settled', 'lost:settled'],
     );
-    const records = harnessSessions.pluginRecords<{ id: string; state: string }>(id, owner, {
-      keyPrefix: 'work:',
-    });
+    const records = harnessSessions.pluginRecords<{ id: string; state: string }>(id, 'background/work');
     assert.deepEqual(
       records.map(({ data }) => [data.id, data.state]),
       [

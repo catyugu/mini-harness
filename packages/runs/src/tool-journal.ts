@@ -1,20 +1,16 @@
 import { validateNativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
-import type { SessionLogPort, SessionLogReader, SessionEntry } from '@mini-harness/sessions/log-api';
+import { recordIn, type SessionLogPort, type SessionLogReader, type SessionEntry } from '@mini-harness/sessions/log-api';
 import { applyContentDelta, contentDelta, type ContentDelta } from './content-delta.ts';
 
 type ToolRecord =
   | { type: 'execution'; result: NativeToolMessage }
   | { type: 'accepted'; executionId: string; delta?: ContentDelta };
 
-const owner = { pluginId: 'tools', instanceId: 'tools' };
+const namespace = 'tools/journal';
 
 export function toolRecord(entry: SessionEntry | undefined) {
-  if (
-    entry?.type === 'plugin-record' &&
-    entry.owner.instanceId === owner.instanceId &&
-    entry.owner.pluginId === owner.pluginId
-  )
-    return { ...(entry.data as ToolRecord), id: entry.id, parentId: entry.parentId };
+  const record = recordIn<ToolRecord>(entry, namespace);
+  if (record) return { ...record.data, id: record.id, parentId: record.parentId };
 }
 
 export function recordToolExecution(log: SessionLogPort, result: NativeToolMessage) {
@@ -22,7 +18,7 @@ export function recordToolExecution(log: SessionLogPort, result: NativeToolMessa
   if (result.role !== 'toolResult' || result.state !== 'finished')
     throw new Error('Invalid completed tool execution');
   const data: ToolRecord = { type: 'execution', result };
-  return log.append({ type: 'plugin-record', owner, scope: 'session', data });
+  return log.append({ type: 'plugin-record', namespace, scope: 'session', data });
 }
 
 function execution(log: SessionLogReader, id: string) {
@@ -45,7 +41,7 @@ export function acceptToolResult(
     executionId,
     delta: contentDelta(JSON.stringify(result.content), JSON.stringify(content)),
   };
-  return log.append({ type: 'plugin-record', owner, data });
+  return log.append({ type: 'plugin-record', namespace, data });
 }
 
 export function originalMessage(log: SessionLogReader, entry: SessionEntry | undefined, raw = false) {

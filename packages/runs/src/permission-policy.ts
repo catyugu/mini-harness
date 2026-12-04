@@ -10,7 +10,7 @@ export const metadata: PluginInfo = {
   browserStyles: ['packages/conversation/src/browser/permissions.css'],
 };
 
-const owner = { pluginId: 'tool-policy', instanceId: 'tool-policy' };
+const namespace = 'tool-policy/permission';
 const key = 'permission';
 
 const plugin: Plugin.Object = {
@@ -22,12 +22,12 @@ const plugin: Plugin.Object = {
       web.effect(() => web.harnessChanges.register('conversation-permissions'));
     });
     function get(id: string) {
-      return sessions.pluginRecords<ConversationPermission>(id, owner, { key })[0]?.data ?? 'standard';
+      return sessions.pluginRecords<ConversationPermission>(id, namespace, { key })[0]?.data ?? 'standard';
     }
     function set(id: string, permission: ConversationPermission) {
       sessions.assertAvailable(id);
       if (get(id) === permission) return;
-      sessions.log(id).append({ type: 'plugin-record', owner, scope: 'session', key, data: permission });
+      sessions.log(id).append({ type: 'plugin-record', namespace, scope: 'session', key, data: permission });
       ctx.get('harnessChanges')?.invalidate('conversation-permissions', id);
     }
     ctx.provide('harnessConversationPermissions', { get, set });

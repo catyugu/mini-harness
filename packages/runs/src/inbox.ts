@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import type { SessionEntry, SessionLogPort, SessionLogReader } from '@mini-harness/sessions/log-api';
+import { recordIn, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import { messageModes, type MessageMode, type QueueEntry } from './shared/queue.ts';
 
 import type { InboxItem } from './execution-api.ts';
@@ -10,8 +9,7 @@ type InboxEvent =
   | { type: 'cancel'; ids: string[] }
   | { type: 'fail'; id: string; reason: string };
 
-export const inboxOwner = { pluginId: 'runs', instanceId: 'runs' };
-const inboxKey = 'inbox:';
+export const inboxNamespace = 'runs/inbox';
 
 function queueEntry(item: InboxItem): QueueEntry {
   return {
@@ -21,16 +19,6 @@ function queueEntry(item: InboxItem): QueueEntry {
     state: 'pending',
     summary: (item.input?.userText || item.input?.attachments[0]?.name || item.text).slice(0, 180),
   };
-}
-
-function inboxEvent(entry: SessionEntry): InboxEvent | undefined {
-  if (
-    entry.type === 'plugin-record' &&
-    entry.owner.instanceId === inboxOwner.instanceId &&
-    entry.owner.pluginId === inboxOwner.pluginId &&
-    entry.key?.startsWith(inboxKey)
-  )
-    return entry.data as InboxEvent;
 }
 
 class InboxProjection {
@@ -43,7 +31,7 @@ class InboxProjection {
 
   sync(log: SessionLogReader) {
     for (const entry of log.entries(this.seq)) {
-      const event = inboxEvent(entry);
+      const event = recordIn<InboxEvent>(entry, inboxNamespace)?.data;
       switch (event?.type) {
         case 'enqueue': {
           const { item } = event;
@@ -112,9 +100,8 @@ export class Inbox {
   private append(event: InboxEvent) {
     this.log.append({
       type: 'plugin-record',
-      owner: inboxOwner,
+      namespace: inboxNamespace,
       scope: 'session',
-      key: inboxKey + randomUUID(),
       data: event,
       attachments:
         event.type === 'enqueue' ? event.item.input?.attachments.flatMap(({ id }) => id ?? []) : undefined,

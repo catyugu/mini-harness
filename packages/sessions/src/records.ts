@@ -10,7 +10,8 @@ export type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 /** Plugin-contributed payloads use the same durable branch record contract as native events. */
 export interface PluginRecord<Data = unknown> {
   type: 'plugin-record';
-  owner: RecordOwner;
+  /** Stable record namespace; private plugin records use their instance address. */
+  namespace: string;
   data: Data;
   /** Session-scoped records do not advance the selected branch. */
   scope?: 'session';
@@ -46,7 +47,7 @@ export interface SessionHistory {
   /** Read one stored message by entry ID, without opening a history projection. */
   messageEntry(id: string, entryId: string): Extract<SessionEntry, { type: 'message' }> | undefined;
   /** Select records by key or prefix before reading their payloads. */
-  pluginRecords<Data>(id: string, owner: RecordOwner, query?: PluginRecordQuery): PluginEntry<Data>[];
+  pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
 }

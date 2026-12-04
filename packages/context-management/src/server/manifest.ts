@@ -13,7 +13,7 @@ import { HttpError } from '@mini-harness/transport/routes';
 import { Type } from 'typebox';
 import type { ContextState } from '../shared/state.ts';
 import { Config, validateSettings } from './config.ts';
-import { configuration, ContextManagement, owner } from './management.ts';
+import { configuration, ContextManagement } from './management.ts';
 import { Statistics } from './statistics.ts';
 
 export const metadata: PluginInfo = {
@@ -27,9 +27,9 @@ function setup(ctx: Context) {
   const { harnessSessions: sessions, harnessChanges: changes } = ctx;
   const notify = (id?: string) => changes.invalidate('context-management', id);
   const defaults = () => validateSettings(ctx.fiber.effectiveConfig);
-  const settingsOwner = { pluginId: owner, instanceId: owner };
+  const namespace = 'context-management/settings';
   const key = 'settings';
-  const settings = (id: string) => sessions.pluginRecords(id, settingsOwner, { key })[0]?.data;
+  const settings = (id: string) => sessions.pluginRecords(id, namespace, { key })[0]?.data;
   const compacting = new Set<string>();
   const statistics = new WeakMap<Pick<SessionLogPort, 'entries'>, Statistics>();
   const createManager = (scoped: Context, id: string) => {
@@ -175,7 +175,7 @@ function setup(ctx: Context) {
           throw new HttpError('invalid_input', 'Unknown summary model');
         const log = sessions.log(params.id);
         if (custom || settings(params.id) != null)
-          log.append({ type: 'plugin-record', scope: 'session', owner: settingsOwner, key, data: custom });
+          log.append({ type: 'plugin-record', scope: 'session', namespace, key, data: custom });
         return { ok: true };
       }),
     );

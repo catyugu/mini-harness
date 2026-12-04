@@ -21,7 +21,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 }
 ```
 
-The display-record contract describes committed records and their projection. Multiple producers may attach independent presentations to the same durable event. The shared RecordPublisher port allows live updates without a dependency on the Runs implementation. Volatile channels and record updates are owned by Runs and never persisted as a second copy of a transcript. The owner pair identifies the contributor. `records().list()` returns that owner's records on the selected branch; it does not scan unrelated branches or owners. The [Task notes example](../../docs/examples/task-notes/README.md) shows a complete tool, saved record and browser renderer.
+The display-record contract describes committed records and their projection. Multiple producers may attach independent presentations to the same durable event. The shared RecordPublisher port allows live updates without a dependency on the Runs implementation. Volatile channels and record updates are owned by Runs and never persisted as a second copy of a transcript. The owner pair identifies the display contributor. `records().list()` uses the plugin instance's private namespace on the selected branch. The [Task notes example](../../docs/examples/task-notes/README.md) shows a complete tool, saved record and browser renderer.
 
 ## Responsibilities and contracts
 
@@ -34,7 +34,7 @@ The [public contract](src/records.ts) groups four kinds of operation:
 
 `log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` provides the read-only type of the same record interface.
 
-`pluginRecords(id, owner, query?)` reads an owner's committed records across all branches. A plugin can query a single key or filter by key prefix before applying a limit. `messageEntry(id, entryId)` reads a stored message by its record address. For a key reused across records, queries return the latest value at its original position. Plugins can append session-scoped records using `scope: 'session'` to keep the branch leaf unchanged. The owning plugin interprets the payload and handles recovery.
+`pluginRecords(id, namespace, query?)` reads committed records in a stable domain or private plugin namespace across all branches. A plugin can query a single key or filter by key prefix before applying a limit. `messageEntry(id, entryId)` reads a stored message by its record address. For a key reused across records, queries return the latest value at its original position. Plugins can append session-scoped records using `scope: 'session'` to keep the branch leaf unchanged. The owning plugin interprets the payload and handles recovery.
 
 `rename` defaults to a manual title. An automatic rename can replace an automatic title and applies the same length limit. Sessions preserves manual titles and rejects renames for conversations being deleted or already removed.
 

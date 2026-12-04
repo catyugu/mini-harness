@@ -25,7 +25,7 @@ import { validateSettings } from './config.ts';
 import { calibration, estimate, measure, messageTokens, totalTokens, type MeasuredRequest } from './meter.ts';
 import { offloadImages, offloadMessage, prune } from './prune.ts';
 
-export const owner = 'context-management';
+const owner = 'context-management';
 
 export function configuration(stored: unknown, defaults: ContextSettings) {
   return { settings: stored == null ? defaults : validateSettings(stored), customized: stored != null };

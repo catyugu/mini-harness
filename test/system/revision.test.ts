@@ -68,9 +68,9 @@ test('conversation edits branch the native session instead of appending and enfo
   const priorRun = before.run;
   log.append({
     type: 'plugin-record',
-    owner: { pluginId: 'runs', instanceId: 'runs' },
+    namespace: 'runs/history',
     scope: 'session',
-    key: 'run:settled:discarded-run',
+    key: 'settled:discarded-run',
     data: { ...priorRun, id: 'discarded-run', state: 'cancelled' },
   });
   assert.equal(runs.history(session.id, before.leafId)?.timeline.at(-1)?.id, 'discarded-run');

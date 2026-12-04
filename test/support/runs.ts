@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
 import type { RunPort, RunSubmission } from '@mini-harness/runs/api';
 import type { StreamEvent } from '@mini-harness/runs/stream';
@@ -42,8 +41,7 @@ export function seedInbox(
   log.append({
     type: 'plugin-record',
     scope: 'session',
-    owner: { pluginId: 'runs', instanceId: 'runs' },
-    key: 'inbox:' + randomUUID(),
+    namespace: 'runs/inbox',
     data: { type: 'enqueue', item },
   });
 }

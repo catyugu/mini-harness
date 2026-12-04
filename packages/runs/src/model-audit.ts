@@ -9,7 +9,7 @@ import {
   type NativeUsage,
 } from '@mini-harness/llm/api';
 import type { ToolSchema } from '@mini-harness/llm/vocabulary';
-import type { SessionEntry, SessionLogPort, SessionLogReader } from '@mini-harness/sessions/log-api';
+import { recordIn, type SessionEntry, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
 
 interface MessagePatch {
   start: number;
@@ -39,7 +39,7 @@ type ModelAudit =
   | { type: 'tool-schema'; tools: ToolSchema[] }
   | { type: 'diagnostic'; code: 'invalid-tool-calls' | 'executor-response'; message: NativeMessage };
 
-const owner = { pluginId: 'run-execution', instanceId: 'run-execution' };
+const namespace = 'runs/model-audit';
 
 /** Store only the divergent interval of a transformed model context. */
 function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePatch | undefined {
@@ -61,14 +61,11 @@ function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePa
 }
 
 export function modelAudit(entry: SessionEntry | undefined) {
-  if (
-    entry?.type !== 'plugin-record' ||
-    entry.owner.instanceId !== owner.instanceId ||
-    entry.owner.pluginId !== owner.pluginId
-  )
-    return;
-  const { id, seq, parentId } = entry;
-  return { ...(entry.data as ModelAudit), id, seq, parentId };
+  const record = recordIn<ModelAudit>(entry, namespace);
+  if (record) {
+    const { id, seq, parentId, data } = record;
+    return { ...data, id, seq, parentId };
+  }
 }
 
 export function modelAuditEntries(log: Pick<SessionLogReader, 'entries'>) {
@@ -76,7 +73,7 @@ export function modelAuditEntries(log: Pick<SessionLogReader, 'entries'>) {
 }
 
 function append(log: SessionLogPort, data: ModelAudit, expectedLeaf?: string | null, key?: string) {
-  return log.append({ type: 'plugin-record', owner, scope: 'session', key, data }, expectedLeaf);
+  return log.append({ type: 'plugin-record', namespace, scope: 'session', key, data }, expectedLeaf);
 }
 
 export function recordModelRequest(
@@ -89,7 +86,7 @@ export function recordModelRequest(
   const { leafId, contextMessages } = modelContext(log);
   const messagesPatch = messagePatch(contextMessages, messages);
   const toolSchema = tools && createHash('sha256').update(JSON.stringify(tools)).digest('hex');
-  if (toolSchema && tools && !log.latest(owner, toolSchema))
+  if (toolSchema && tools && !log.latest(namespace, toolSchema))
     append(log, { type: 'tool-schema', tools }, leafId, toolSchema);
   return append(
     log,
@@ -136,7 +133,7 @@ function requestRecord(log: SessionLogReader, id: string) {
 function definition(log: SessionLogReader, request: RecordedModelRequest) {
   const { toolSchema, messagesPatch: _, purpose: _purpose, ...metadata } = request;
   if (!toolSchema) return metadata;
-  const schema = modelAudit(log.latest(owner, toolSchema));
+  const schema = modelAudit(log.latest(namespace, toolSchema));
   if (schema?.type !== 'tool-schema') throw new Error('Missing recorded tool schema');
   return { ...metadata, tools: schema.tools };
 }
