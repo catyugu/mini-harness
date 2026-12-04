@@ -20,7 +20,7 @@ new log files use `0600` where supported.
 
 Original uploads are stored under `<conversation-id>/attachments/<sha256>` beside the JSONL file. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
 
-`RecordLog` owns the common durable envelope, sequence, ancestry, indexing, checksums and flush operations. `SessionLog` interprets native domain events, performs semantic validation and provides conversation projections. The log starts with a version 1 `session` header. Every later line contains a
+`SessionLog` owns the durable envelope, sequence, ancestry, record indexes, validation, checksums and flush operations. The log starts with a version 1 `session` header. Every later line contains a
 native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 `parentId`, an ISO timestamp and a SHA-256 checksum. Native IDs contain 32
 hexadecimal characters.

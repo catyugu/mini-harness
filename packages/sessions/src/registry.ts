@@ -3,7 +3,6 @@ import {
   recordIn,
   type PluginEntry,
   type SessionEntry,
-  type SessionEvent,
   type SessionLogPort,
   type SessionLogReader,
 } from './log-api.ts';
@@ -24,8 +23,7 @@ import {
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
 import type { CapabilityObservation } from '@mini-harness/plugin-api/observations';
 import type { SessionRecord } from './shared/identity.ts';
-import { advancesBranch, SessionLog, type LogIndex } from './log.ts';
-import { readRecordAt, syncDirectory, type RecordAddress } from './record-log.ts';
+import { advancesBranch, SessionLog, readRecordAt, syncDirectory, type RecordAddress, type LogIndex } from './log.ts';
 import { loadCatalog, type CatalogState } from './catalog.ts';
 import {
   attachmentDirectory,
@@ -341,7 +339,7 @@ export class SessionRegistry implements SessionStore {
   private readIndexed(record: SessionRecord, address: RecordAddress) {
     return (
       this.logs.get(record.id)?.entry(address.id) ??
-      readRecordAt<SessionEvent>(nativeFile(this.paths, record, false), address)
+      readRecordAt(nativeFile(this.paths, record, false), address)
     );
   }
 

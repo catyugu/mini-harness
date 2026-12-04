@@ -1,6 +1,5 @@
 import type { PluginRecord } from './records.ts';
 import type { RecordPresentation } from './shared/display-record.ts';
-import type { LogEntry } from './record-log.ts';
 import type { ThinkingLevel, ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import type { NativeMessage } from '@mini-harness/llm/api';
@@ -11,7 +10,6 @@ type SessionOperation<Data = unknown> =
       type: 'message';
       message: NativeMessage;
       presentation?: PreparedMessage;
-      elapsedMs?: number;
       submissionId?: string;
       inboxId?: string;
       origin?: MessageOrigin;
@@ -24,7 +22,13 @@ export type SessionEvent<Data = unknown> = SessionOperation<Data> & {
   displays?: readonly RecordPresentation[];
 };
 
-export type SessionEntry<Data = unknown> = LogEntry<SessionEvent<Data>>;
+export type SessionEntry<Data = unknown> = SessionEvent<Data> & {
+  version: 1;
+  seq: number;
+  id: string;
+  parentId: string | null;
+  timestamp: string;
+};
 
 export type PluginEntry<Data> = Extract<SessionEntry<Data>, { type: 'plugin-record' }>;
 

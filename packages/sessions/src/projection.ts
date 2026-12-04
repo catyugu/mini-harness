@@ -55,7 +55,7 @@ export function displayMessage(
         toolCallId: message.toolCallId,
         toolState: message.state,
         arguments: toolArguments,
-        elapsedMs: (entry.type === 'message' ? entry.elapsedMs : undefined) ?? message.elapsedMs,
+        elapsedMs: message.elapsedMs,
         details:
           details && detailKeys
             ? Object.fromEntries(
