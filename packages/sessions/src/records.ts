@@ -1,7 +1,7 @@
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { HistoryEntry } from './shared/message.ts';
-import type { ConversationPermission, SessionRecord } from './shared/identity.ts';
+import type { SessionRecord } from './shared/identity.ts';
 import type { PluginEntry, SessionEntry, SessionLogPort, SessionLogReader } from './log-api.ts';
 export type { SessionLogPort, SessionEntry, SessionEvent, SessionProjection } from './log-api.ts';
 import type { Attachment, ImageInput, PreparedMessage } from '@mini-harness/input/message';
@@ -18,6 +18,8 @@ export interface PluginRecord<Data = unknown> {
   scope?: 'session';
   /** Records with the same key share a latest-record index entry. */
   key?: string;
+  /** Attachments referenced by this record and included in a session export. */
+  attachments?: string[];
 }
 
 export interface SessionRecords<Data = unknown> {
@@ -56,20 +58,12 @@ export interface SessionHistory {
   messageEntry(id: string, entryId: string): Extract<SessionEntry, { type: 'message' }> | undefined;
   /** Select records by key or prefix before reading their payloads. */
   pluginRecords<Data>(id: string, owner: RecordOwner, query?: PluginRecordQuery): PluginEntry<Data>[];
-  readyInboxSessions(): string[];
-  hasInbox(sessionId: string, messageId: string): boolean;
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
 }
 
 export interface SessionLifecycle {
-  create(input?: {
-    parentId?: string | null;
-    title?: string;
-    workspaceId?: string | null;
-    permission?: ConversationPermission;
-  }): SessionRecord;
-  setPermission(id: string, permission: ConversationPermission): SessionRecord;
+  create(input?: { parentId?: string | null; title?: string; workspaceId?: string | null }): SessionRecord;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
   /** Mark a conversation as waiting until the returned release is called or the signal aborts. */

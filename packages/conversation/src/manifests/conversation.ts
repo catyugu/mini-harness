@@ -1,7 +1,7 @@
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
 import { Type } from 'typebox';
-import { defaultMessageMode, messageModes } from '@mini-harness/sessions/queue';
+import { defaultMessageMode, messageModes } from '@mini-harness/runs/queue';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { setup } from '../server/setup.ts';
 

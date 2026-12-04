@@ -320,7 +320,7 @@ test(
     assert.equal(runs.current(childId)?.id, childRun.id);
     held.release();
     await childRun.result;
-    await waitUntil(() => sessions.hasInbox(parent.id, childRun.id + ':settled'), Boolean);
+    await waitUntil(() => runs.hasInbox(parent.id, childRun.id + ':settled'), Boolean);
     await runs.current(parent.id)?.result;
     const childInputs = runs
       .history(childId)!

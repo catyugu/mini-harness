@@ -12,7 +12,6 @@ import {
   type NativeToolMessage,
 } from '@mini-harness/llm/api';
 import type {
-  InboxItem,
   MessagePatch,
   SessionContext,
   SessionEntry,
@@ -20,7 +19,6 @@ import type {
   SessionLogPort,
   SessionProjection,
 } from './log-api.ts';
-import { messageModes, type QueueEntry } from './shared/queue.ts';
 import {
   applyReplacements,
   displayContent,
@@ -54,18 +52,12 @@ function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePa
 export interface LogIndex {
   records: Map<string, Map<string, RecordAddress>>;
   messages: Map<string, RecordAddress>;
-  inboxIds: Set<string>;
-  wake: boolean;
 }
 
 /** Session semantics layered over the generic durable record log. */
 export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPort {
-  readonly index: LogIndex = { records: new Map(), messages: new Map(), inboxIds: new Set(), wake: false };
+  readonly index: LogIndex = { records: new Map(), messages: new Map() };
   private readonly schemas = new Map<string, ToolSchema[]>();
-  private readonly settings = new Map<string, unknown>();
-  private paused = false;
-  private readonly pendingInbox = new Map<string, InboxItem>();
-  private readonly inboxFailures: QueueEntry[] = [];
   private cachedContext?: { state: SessionContext; checker: RequestMessages; checked: number };
   private cachedProjection?: SessionProjection;
 
@@ -115,16 +107,6 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
       )
         throw new Error('Tool acceptance does not belong to the execution branch');
     }
-    if (entry.type === 'inbox-enqueued' && this.index.inboxIds.has(entry.item.id))
-      throw new Error('Inbox delivery ID already exists');
-    if (entry.type === 'inbox-failed' && !this.pendingInbox.has(entry.inboxId))
-      throw new Error('Inbox input is not pending');
-    if (
-      entry.type === 'message' &&
-      entry.inboxId &&
-      (entry.message.role !== 'user' || !this.pendingInbox.has(entry.inboxId))
-    )
-      throw new Error('Inbox input is not pending');
     if (entry.type === 'context-replace') {
       const state = this.context(entry.parentId);
       applyReplacements(state, entry.replacements, entry.id);
@@ -155,55 +137,7 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
       } else this.cachedContext = undefined;
     }
     if (advancesBranch(entry)) this.cachedProjection = undefined;
-    if (entry.type === 'session-setting') {
-      if (entry.value == null) this.settings.delete(entry.owner);
-      else this.settings.set(entry.owner, entry.value);
-    }
     if (entry.type === 'tool-schema') this.schemas.set(entry.hash, entry.tools);
-    if (entry.type === 'inbox-paused') this.paused = true;
-    if (entry.type === 'inbox-enqueued') {
-      if (entry.item.resume) this.paused = false;
-      this.index.inboxIds.add(entry.item.id);
-      this.pendingInbox.set(entry.item.id, entry.item);
-    }
-    if (entry.type === 'inbox-consumed' || entry.type === 'inbox-cancelled')
-      for (const id of entry.ids) this.pendingInbox.delete(id);
-    if (entry.type === 'inbox-failed') {
-      const item = this.pendingInbox.get(entry.inboxId);
-      if (item) {
-        if (this.inboxFailures.length === 5) this.inboxFailures.shift();
-        this.inboxFailures.push({ ...queueEntry(item), state: 'failed', reason: entry.reason });
-        this.pendingInbox.delete(entry.inboxId);
-      }
-    }
-    if (entry.type === 'message' && entry.inboxId) this.pendingInbox.delete(entry.inboxId);
-    this.index.wake = !this.paused && this.pendingInbox.size > 0;
-  }
-
-  setting(owner: string) {
-    return structuredClone(this.settings.get(owner));
-  }
-
-  firstUserInputId() {
-    return this.records.find(
-      (entry) => entry.type === 'message' && entry.inboxId && (entry.origin?.source ?? 'user') === 'user',
-    )?.id;
-  }
-
-  hasInbox(id: string) {
-    return this.index.inboxIds.has(id);
-  }
-
-  inboxPaused() {
-    return this.paused;
-  }
-
-  inbox() {
-    return structuredClone([...this.pendingInbox.values()]);
-  }
-
-  queue() {
-    return [...Array.from(this.pendingInbox.values(), queueEntry), ...structuredClone(this.inboxFailures)];
   }
 
   private execution = (id: string) => {
@@ -329,16 +263,6 @@ export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPor
   }
 }
 
-function queueEntry(item: InboxItem): QueueEntry {
-  return {
-    id: item.id,
-    mode: item.mode,
-    origin: item.origin,
-    state: 'pending',
-    summary: (item.input?.userText || item.input?.attachments[0]?.name || item.text).slice(0, 180),
-  };
-}
-
 function validateEvent(event: SessionEvent) {
   if (event.displays !== undefined && !Array.isArray(event.displays))
     throw new Error('Invalid record presentations');
@@ -411,6 +335,12 @@ function validateEvent(event: SessionEvent) {
         throw new Error('Invalid plugin record');
       if (event.scope !== undefined && (event.scope !== 'session' || event.displays?.length))
         throw new Error('Invalid plugin record scope');
+      if (
+        event.attachments !== undefined &&
+        (!Array.isArray(event.attachments) ||
+          event.attachments.some((id) => typeof id !== 'string' || !entryId.test(id)))
+      )
+        throw new Error('Invalid record attachment references');
       if (event.key !== undefined && (typeof event.key !== 'string' || !event.key))
         throw new Error('Invalid plugin record key');
       return;
@@ -426,35 +356,6 @@ function validateEvent(event: SessionEvent) {
     case 'model-attempt':
       if (!entryId.test(event.requestId) || !Number.isFinite(event.elapsedMs) || event.elapsedMs < 0)
         throw new Error('Invalid model attempt');
-      return;
-    case 'session-setting':
-      if (!pluginIdPattern.test(event.owner)) throw new Error('Invalid session setting owner');
-      return;
-    case 'inbox-enqueued':
-      if (
-        typeof event.item?.id !== 'string' ||
-        !event.item.id ||
-        !messageModes.includes(event.item.mode) ||
-        typeof event.item.text !== 'string' ||
-        !Array.isArray(event.item.images)
-      )
-        throw new Error('Invalid session inbox item');
-      return;
-    case 'inbox-paused':
-      return;
-    case 'inbox-consumed':
-    case 'inbox-cancelled':
-      if (!Array.isArray(event.ids) || event.ids.some((id) => typeof id !== 'string'))
-        throw new Error('Invalid session inbox acknowledgement');
-      return;
-    case 'inbox-failed':
-      if (
-        typeof event.inboxId !== 'string' ||
-        !event.inboxId ||
-        typeof event.reason !== 'string' ||
-        !event.reason
-      )
-        throw new Error('Invalid inbox failure');
       return;
     case 'branch':
       return;
@@ -474,9 +375,7 @@ export function advancesBranch(entry: SessionEvent) {
     (entry.type === 'plugin-record' && entry.scope === 'session') ||
     entry.type === 'model-request' ||
     entry.type === 'model-attempt' ||
-    entry.type === 'session-setting' ||
     entry.type === 'tool-schema' ||
-    entry.type === 'tool-execution' ||
-    entry.type.startsWith('inbox-')
+    entry.type === 'tool-execution'
   );
 }

@@ -1,6 +1,6 @@
 # Sessions
 
-Sessions owns durable conversation identity, titles, ancestry, permissions, branch history, original uploads and deletion. It provides the persistence contract used by [Runs](../runs/README.md), [Tools](../tools/README.md) and external plugins.
+Sessions owns durable conversation identity, titles, ancestry, branch history, original uploads and deletion. It provides the persistence contract used by [Runs](../runs/README.md), [Tools](../tools/README.md) and external plugins.
 
 ## Public API and usage
 
@@ -27,28 +27,24 @@ The display-record contract describes committed records and their projection. Mu
 
 The [public contract](src/records.ts) groups four kinds of operation:
 
-- Catalog and identity: create, list, rename, ancestry, workspace association, permissions and stable runtime scope keys. A conversation can exist without a workspace.
+- Catalog and identity: create, list, rename, ancestry, workspace association and stable runtime scope keys. A conversation can exist without a workspace.
 - History: projected timeline and selected leaf, read-only inspection, revision validation and diagnostics.
 - Persistence: append through the log port, prepare and retain original input attachments, read stored attachments, and create owner-specific record access.
 - Lifetime: availability checks, deletion participants, export and recursive deletion.
 
-`log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` provides the read-only type of the same record interface. History returns defensive projections rather than mutable backing records. The same log holds Inbox delivery IDs, message origins and the automatic wake pause.
+`log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` provides the read-only type of the same record interface. History returns defensive projections rather than mutable backing records.
 
 `pluginRecords(id, owner, query?)` reads an owner's committed records across all branches. A plugin can query a single key or filter by key prefix before applying a limit. `messageEntry(id, entryId)` reads a stored message by its record address. For a key reused across records, queries return the latest value at its original position. Plugins can append session-scoped records using `scope: 'session'` to keep the branch leaf unchanged. The owning plugin interprets the payload and handles recovery.
 
-The first committed user Inbox delivery assigns an automatic title from the original text or first attachment name, up to 72 characters. `firstUserInputId()` reads that delivery's message ID in durable log order across branches. Revisions and programmatic notifications do not qualify. Sessions commits the title before Runs publishes the accepted input observation.
-
 `rename` defaults to a manual title. An automatic rename can replace an automatic title and applies the same length limit. Sessions preserves manual titles and rejects renames for conversations being deleted or already removed.
 
-Session HTTP routes are available when Transport routing is present. Sessions owns metadata queries, creation, search, permissions, rename, diagnostics, attachments, export and deletion. Workspace routes bind while the Workspaces service is available.
+Session HTTP routes are available when Transport routing is present. Sessions owns metadata queries, creation, search, rename, diagnostics, attachments, export and deletion. Workspace routes bind while the Workspaces service is available.
 
 ## Lifecycle and dependencies
 
 The shipped `core:sessions` entry requires Profile scopes, Profile configuration and application paths. Workspaces is optional: bound conversations derive their root from that provider, while unbound conversations remain valid. Session scope ancestry follows parent sessions, then the workspace where present. The persistent storage path is derived from conversation identity, not whichever directory a caller currently selects.
 
 `scope(id)` identifies the resource's standing composition; `runScope(id)` is its child identity used for execution contributions and observations. Callers should obtain these keys from Sessions rather than constructing an independent identity for the same conversation.
-
-The separate `core:tool-policy` entry in [permission-policy.ts](src/permission-policy.ts) provides `harnessToolPolicy`. A `readOnly` conversation or ancestor restricts its descendants to tools tagged `readOnly`. Process lifetime belongs to [Process Execution](../process-execution/README.md); command approvals belong to [Shell](../shell/README.md).
 
 `waitForUser(id, signal)` marks a conversation as waiting for user interaction and returns an idempotent release function. Release it when the interaction settles (for example, in a `finally` block). Aborting the operation's signal also releases the wait. Concurrent waits are independent; `waitingForUser(id)` remains true until the last wait ends. This is transient conversation state, independent of Runs, and is cleared on conversation deletion or Sessions disposal. Plugins still own their interactions and cancellation. The existing session change notification publishes transitions; the state is not persisted.
 

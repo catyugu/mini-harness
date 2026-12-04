@@ -1,10 +1,11 @@
 import type { ThinkingLevel, ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
-import type { Attachment, InputSource } from '@mini-harness/input/message';
+import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
 import type { LiveRecord, RunEvent, RunHistory, ToolProgress } from './shared/stream.ts';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
-export { defaultMessageMode, messageModes } from '@mini-harness/sessions/queue';
-export type { MessageMode, MessageOrigin } from '@mini-harness/sessions/queue';
-import type { MessageMode, MessageOrigin, QueueEntry } from '@mini-harness/sessions/queue';
+export { defaultMessageMode, messageModes } from './shared/queue.ts';
+export type { MessageMode } from './shared/queue.ts';
+export type { MessageOrigin } from '@mini-harness/input/message';
+import type { MessageMode, QueueEntry } from './shared/queue.ts';
 import type { Context } from 'mini-harness/cordis';
 import type { TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
 import type { RunInfo } from './shared/run-state.ts';
@@ -72,6 +73,8 @@ export interface RunPort {
     emit: (event: RunEvent) => void,
     end?: () => void,
   ): () => void;
+  hasInbox(id: string, messageId: string): boolean;
+  firstUserInputId(id: string): string | undefined;
   queue(id: string, strict?: boolean): QueueEntry[];
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal): Promise<QueueEntry[]>;
   /** Execute provider-owned work in the conversation's exclusive lane and agent scope. */

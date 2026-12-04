@@ -10,8 +10,7 @@ export function setupSessionData(ctx: Context) {
   ctx.effect(() => changes.register('sessions'));
   ctx.effect(() => {
     const invalidate = (event: Event) => {
-      if (event instanceof CustomEvent && !event.detail.queue)
-        changes.invalidate('sessions', event.detail.id);
+      if (event instanceof CustomEvent) changes.invalidate('sessions', event.detail.id);
     };
     const sources = [sessions.events, runs.events];
     for (const source of sources) source.addEventListener('change', invalidate);

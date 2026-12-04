@@ -1,3 +1,4 @@
+import type {} from '@mini-harness/runs/api';
 import type { Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm/api';
@@ -11,7 +12,7 @@ export const metadata: PluginInfo = {
 };
 
 const plugin: Plugin.Object = {
-  inject: ['harnessSessions', 'harnessProfileScopes'],
+  inject: ['harnessSessions', 'harnessProfileScopes', 'harnessRuns'],
   apply(ctx) {
     const sessions: SessionStore = ctx.harnessSessions;
     const scopes = ctx.harnessProfileScopes;
@@ -19,7 +20,7 @@ const plugin: Plugin.Object = {
       if (event.type !== 'input-accepted' || event.source !== 'user') return;
       const { sessionId, inputEntryId, model } = event;
       if (sessions.get(sessionId)?.titleSource === 'manual') return;
-      if (sessions.inspectLog(sessionId, (log) => log.firstUserInputId()) !== inputEntryId) return;
+      if (ctx.harnessRuns.firstUserInputId(sessionId) !== inputEntryId) return;
       const input = sessions.messageEntry(sessionId, inputEntryId)?.presentation;
       const text = input?.userText || input?.attachments[0]?.name;
       if (!text) return;

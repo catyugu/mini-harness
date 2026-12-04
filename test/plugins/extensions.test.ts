@@ -1,4 +1,4 @@
-import { sendRun } from '../support/runs.ts';
+import { sendRun, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/sessions/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
@@ -139,14 +139,8 @@ export const apply = (ctx) => {
   const registry = plugins.ctx.harnessSessions;
   const session = registry.create();
   const log = registry.log(session.id);
-  log.append({
-    type: 'inbox-enqueued',
-    item: { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] },
-  });
-  log.append({
-    type: 'inbox-enqueued',
-    item: { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] },
-  });
+  seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] });
+  seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] });
   await sendRun(plugins.ctx.harnessRuns, session.id, 'Manual', undefined, { mode: 'queue' });
   await plugins.ctx.harnessRuns.current(session.id)?.result;
   assert.deepEqual(readFileSync(trace, 'utf8').trimEnd().split('\n'), [
@@ -156,10 +150,10 @@ export const apply = (ctx) => {
     'prepare Manual',
     'model Manual[z][a]',
   ]);
-  assert.equal(log.inbox().length, 0);
+  assert.ok(plugins.ctx.harnessRuns.queue(session.id).every(({ state }) => state === 'failed'));
   assert.match(
     expectPresent(
-      log.queue().find(({ id }) => id === 'blocked'),
+      plugins.ctx.harnessRuns.queue(session.id).find(({ id }) => id === 'blocked'),
       'rejected queue item',
     ).reason ?? '',
     /fixture input denied/,

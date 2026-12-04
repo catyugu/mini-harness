@@ -1,10 +1,9 @@
 import type { PluginRecord } from './records.ts';
 import type { RecordPresentation } from './shared/display-record.ts';
 import type { LogEntry } from './record-log.ts';
-import type { MessageMode, MessageOrigin, QueueEntry } from './shared/queue.ts';
 import type { ContentDelta } from './content-delta.ts';
-import type { ThinkingLevel, ModelChoice, ModelSelection, ToolSchema } from '@mini-harness/llm/vocabulary';
-import type { ImageInput, PreparedMessage } from '@mini-harness/input/message';
+import type { ThinkingLevel, ModelChoice, ToolSchema } from '@mini-harness/llm/vocabulary';
+import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import type {
   LlmRequest,
   InputMeasurement,
@@ -15,18 +14,6 @@ import type {
   NativeUsage,
 } from '@mini-harness/llm/api';
 import type { HistoryEntry } from './shared/message.ts';
-
-export interface InboxItem {
-  id: string;
-  mode: MessageMode;
-  origin?: MessageOrigin;
-  resume?: true;
-  text: string;
-  images: ImageInput[];
-  input?: PreparedMessage;
-  model?: ModelSelection;
-  thinkingLevel?: ThinkingLevel | null;
-}
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
 export interface MessagePatch {
@@ -90,11 +77,6 @@ type SessionOperation<Data = unknown> =
       measurement?: InputMeasurement & { model: ModelChoice };
     }
   | ({ type: 'model-attempt' } & ModelAttempt)
-  | { type: 'session-setting'; owner: string; value: unknown }
-  | { type: 'inbox-enqueued'; item: InboxItem }
-  | { type: 'inbox-paused' }
-  | { type: 'inbox-consumed' | 'inbox-cancelled'; ids: string[]; reason?: string }
-  | { type: 'inbox-failed'; inboxId: string; reason: string }
   | { type: 'branch' };
 
 export type SessionEvent<Data = unknown> = SessionOperation<Data> & {
@@ -125,13 +107,6 @@ export interface SessionLogPort {
   entries(after?: number): SessionEntry[];
   /** Fetch the pre-pruning message or, for tool results, the raw execution before transforms. */
   originalMessage(id: string, raw?: boolean): NativeMessage | undefined;
-  setting(owner: string): unknown;
-  inbox(): InboxItem[];
-  hasInbox(id: string): boolean;
-  /** First delivered user input in log order, independent of the selected branch. */
-  firstUserInputId(): string | undefined;
-  inboxPaused(): boolean;
-  queue(): QueueEntry[];
   branch(leafId?: string | null): SessionEntry[];
   /** Returns only after the complete record has been flushed to durable storage. */
   append(event: SessionEvent, expectedLeafId?: string | null): SessionEntry;
@@ -156,15 +131,5 @@ export interface SessionLogPort {
 /** Non-mutating operations available while inspecting a closed conversation log. */
 export type SessionLogReader = Pick<
   SessionLogPort,
-  | 'entries'
-  | 'firstUserInputId'
-  | 'setting'
-  | 'context'
-  | 'requestDefinition'
-  | 'requestSnapshot'
-  | 'branch'
-  | 'projection'
-  | 'queue'
-  | 'inbox'
-  | 'inboxPaused'
+  'entries' | 'context' | 'requestDefinition' | 'requestSnapshot' | 'branch' | 'projection'
 >;

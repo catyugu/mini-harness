@@ -35,7 +35,8 @@ test('enabled Shell runs consecutive commands without approval and respects read
     (await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'readOnly' })).status,
     200,
   );
-  const child = ctx.harnessSessions.create({ parentId: session.id, permission: 'fullAccess' });
+  const child = ctx.harnessSessions.create({ parentId: session.id });
+  ctx.harnessConversationPermissions.set(child.id, 'fullAccess');
   const advertised = async (id: string) => {
     await sendRun(ctx.harnessRuns, id, 'Inspect available tools');
     return JSON.stringify(mock.requests.at(-1)?.tools ?? []);
@@ -92,7 +93,8 @@ test('independent shell calls use one task, retain output channels and do not du
   await app.runtime.configuration.update({
     entries: { shell: { disabled: false, config: { timeoutMs: 1000 } } },
   });
-  const session = ctx.harnessSessions.create({ permission: 'fullAccess' });
+  const session = ctx.harnessSessions.create();
+  ctx.harnessConversationPermissions.set(session.id, 'fullAccess');
   ctx.harnessRuns.stop(session.id);
   const tool = ctx.harnessTools
     .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })

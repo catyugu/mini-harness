@@ -1,11 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
 import type { Attachment } from '@mini-harness/input/message';
-import type { ConversationPermission } from '@mini-harness/sessions/identity';
+import type { ConversationPermission } from '@mini-harness/runs/permissions';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { RunInput, RunRevision } from '@mini-harness/runs/api';
 import { readFailedInput, reviseInput, sendInput } from '@mini-harness/runs/browser/client';
 import type { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { defaultMessageMode, type MessageMode } from '@mini-harness/sessions/queue';
+import { defaultMessageMode, type MessageMode } from '@mini-harness/runs/queue';
 import { isRunning } from '@mini-harness/runs/run-state';
 import type { Completer, ComposerDraft, ComposerModel, DraftMode } from '../composer-api.ts';
 import { CommandRegistry } from './commands.ts';
@@ -86,11 +86,27 @@ export function createComposerModel(
     delete current.submissionError;
     changed(current, focus);
   }
+  async function loadPermission() {
+    const id = selection.activeConversation;
+    if (!id) return;
+    const visit = selection.signal;
+    const owner = entry();
+    try {
+      const permission = await sessions.permission(id, visit);
+      if (visit.aborted) return;
+      owner.permission = permission;
+      change();
+    } catch (error) {
+      if (!visit.aborted) ctx.harnessBrowser.report(error as Error);
+    }
+  }
+  void loadPermission();
   let selected = key();
   selection.subscribe(() => {
     const next = key();
     if (next !== selected) {
       selected = next;
+      void loadPermission();
       change();
     }
   }, signal);
@@ -152,7 +168,9 @@ export function createComposerModel(
       if (!workspace) throw new Error('Add a workspace before starting a conversation.');
       const origin = 'workspace:' + workspace;
       const owner = entryFor(origin);
-      id = (await sessions.create(workspace, owner.permission ?? 'standard')).id;
+      id = (await sessions.create(workspace)).id;
+      if (owner.permission && owner.permission !== 'standard')
+        await sessions.setPermission(id, owner.permission);
       drafts.set(id, owner);
       drafts.delete(origin);
       if (!visit.aborted) {
@@ -249,14 +267,13 @@ export function createComposerModel(
       entry().mode = value;
       change();
     },
-    permission: () => ctx.harnessBrowser.session()?.permission ?? entry().permission ?? 'standard',
+    permission: () => entry().permission ?? 'standard',
     async setPermission(value) {
       const id = selection.activeConversation;
+      const owner = entry();
       if (id) await sessions.setPermission(id, value);
-      else {
-        entry().permission = value;
-        change();
-      }
+      owner.permission = value;
+      if (entry() === owner) change();
     },
     choose(model) {
       const current = draft();

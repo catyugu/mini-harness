@@ -1,3 +1,4 @@
+import type {} from '@mini-harness/runs/permissions';
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
@@ -26,7 +27,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       signal.throwIfAborted();
       if (caller.get('harnessToolPolicy')?.(sessionId, { name: 'shell' }) === false)
         throw new Error('Tool denied by conversation policy: shell');
-      return sessions.assertAvailable(sessionId).permission;
+      sessions.assertAvailable(sessionId);
+      return caller.get('harnessConversationPermissions')?.get(sessionId) ?? 'standard';
     };
     if (checkPermission() !== 'standard') return;
     const reason = dangerousCommand(command);
@@ -79,7 +81,10 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
   ctx.effect(() => changes.register('shell-approvals'));
   ctx.effect(() => {
     const changed = (event: Event) => {
-      if (event instanceof CustomEvent && sessions.get(event.detail.id)?.permission === 'fullAccess')
+      if (
+        event instanceof CustomEvent &&
+        ctx.get('harnessConversationPermissions')?.get(event.detail.id) === 'fullAccess'
+      )
         settleSession(event.detail.id, 'once');
     };
     sessions.events.addEventListener('change', changed);

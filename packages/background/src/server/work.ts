@@ -222,7 +222,7 @@ export class Background {
           };
           save(sessions.log(id), workPrefix + work.id, work);
         }
-        if (!sessions.hasInbox(id, work.id + ':settled')) this.notify(id, work);
+        if (!this.ctx.harnessRuns.hasInbox(id, work.id + ':settled')) this.notify(id, work);
       }
     }
   }

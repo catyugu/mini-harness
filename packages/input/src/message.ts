@@ -25,3 +25,10 @@ export interface PreparedMessage {
 }
 
 export type InputSource = 'user' | 'agent' | 'plugin' | 'task';
+
+export interface MessageOrigin {
+  source: InputSource;
+  label?: string;
+  senderSessionId?: string;
+  taskId?: string;
+}

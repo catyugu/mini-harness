@@ -67,7 +67,7 @@ it never retries an unknown tool outcome automatically.
 User, assistant and tool messages carry typed content-block arrays. Tool results carry a single terminal state. Assistant messages carry a required stop reason; optional error diagnostics never determine that reason.
 
 The event stream has one append sequence and a selected conversation branch.
-Messages, model choices, thinking settings, plugin records, context replacements and branch selections advance the conversation leaf. Run, inbox, model-attempt and session-setting records
+Messages, model choices, thinking settings, plugin records, context replacements and branch selections advance the conversation leaf. Session-scoped plugin records and model-attempt records
 advance only the sequence. Operational changes therefore cannot invalidate a
 user's edit merely because a run was reserved or another input was queued.
 
@@ -85,7 +85,7 @@ The read projection exposes:
 - `model`, `thinkingLevel` and `leafId`: the selected branch's settings and identity.
 - `run`: the latest operational run state, reduced in append order.
 
-Pending input is read separately through `SessionLogPort.inbox()`; `queue()` also exposes failed deliveries for the UI. See [the source contract](../packages/sessions/src/log-api.ts) for the exact projection fields.
+Runs exposes pending and failed deliveries through `RunPort.queue()`.
 
 A `context-replace` event applies one or more ordered splices to the parent branch's effective model messages as one durable write. A splice can preserve source identities for one-for-one edits. Full history continues to use the original records. A branch event can carry plugin-owned display descriptors, independently of its domain fields. Each descriptor selects its own content or a source path within the event. Context Management uses this mechanism to display a committed summary without storing it twice. The effective context is updated incrementally as the branch advances and can be read without building the display timeline.
 
@@ -101,7 +101,7 @@ through the log.
 
 ## Durable inbox
 
-All accepted messages are committed to the Session Log Inbox with a stable delivery ID and mode. Origin metadata identifies user input, agent and plugin messages, and task notifications. It can record the sender Session and Task. Consuming a message commits the model-visible record with the same delivery ID, so replay can reconstruct pending messages and conversation history together.
+Runs commits accepted messages as session-scoped plugin records with a stable delivery ID and mode. Origin metadata identifies user input, agent and plugin messages, and task notifications. It can record the sender Session and Task. Consuming a message commits the model-visible record with the same delivery ID, so replay can reconstruct pending messages and conversation history together.
 
 A durable pause persists Stop across restarts. The next user message clears the pause in the same acceptance record. Unpaused pending messages can start a new Run after settlement or startup. Cancelling a pending message writes an explicit acknowledgement and leaves its identity available for idempotency checks.
 
@@ -118,7 +118,7 @@ There is no archive state.
 
 ## Extension records
 
-Plugin records use a typed payload (`PluginRecord<Data>` / `SessionRecords<Data>`) in the same record log with an explicit owner (plugin ID and instance ID). A branch event may carry multiple display descriptors in `displays`, each identifying its renderer by plugin ID and kind, with a title and either a presentation payload or an explicit source path. Display metadata does not change the model context; the source is resolved from the committed event. A producer can assign a stable record ID before the durable event is written. Live records use the same renderer and a generic set/append/remove protocol, with independent text channels and a snapshot of active records. The committed display replaces its live counterpart by ID; individual stream chunks are not persisted. Plugin records advance the branch by default. A record with `scope: 'session'` stays outside the branch, carries no display descriptors, and remains queryable by owner. Deleting a conversation removes all of its records.
+Plugin records use a typed payload (`PluginRecord<Data>` / `SessionRecords<Data>`) in the same record log with an explicit owner (plugin ID and instance ID). A branch event may carry multiple display descriptors in `displays`, each identifying its renderer by plugin ID and kind, with a title and either a presentation payload or an explicit source path. Display metadata does not change the model context; the source is resolved from the committed event. A producer can assign a stable record ID before the durable event is written. Live records use the same renderer and a generic set/append/remove protocol, with independent text channels and a snapshot of active records. The committed display replaces its live counterpart by ID; individual stream chunks are not persisted. Plugin records advance the branch by default. A record with `scope: 'session'` stays outside the branch, carries no display descriptors, and remains queryable by owner. A plugin can list attachment identities in `attachments` to retain original bytes in an export. Deleting a conversation removes all of its records.
 
 ## Retry identity
 

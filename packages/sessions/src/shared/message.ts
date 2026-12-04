@@ -1,5 +1,5 @@
 import type { SessionDisplayRecord } from './display-record.ts';
-import type { MessageOrigin } from './queue.ts';
+import type { MessageOrigin } from '@mini-harness/input/message';
 import type {
   NativeAssistantMessage,
   NativeContent,

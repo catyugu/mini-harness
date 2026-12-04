@@ -7,16 +7,20 @@
     "./api": "./src/api.ts",
     "./stream": "./src/shared/stream.ts",
     "./run-state": "./src/shared/run-state.ts",
-    "./browser/client": "./src/browser/client.ts"
+    "./browser/client": "./src/browser/client.ts",
+    "./permissions": "./src/shared/permissions.ts",
+    "./queue": "./src/shared/queue.ts"
   },
   "miniHarness": {
     "api": [
       "./api",
       "./stream",
-      "./run-state"
+      "./run-state",
+      "./permissions"
     ],
     "profileModules": {
-      "@mini-harness/runs": "./src/manifest.ts"
+      "@mini-harness/runs": "./src/manifest.ts",
+      "@mini-harness/tool-policy": "./src/permission-policy.ts"
     }
   },
   "dependencies": {

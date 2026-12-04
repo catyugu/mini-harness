@@ -27,9 +27,10 @@ import {
 } from '@mini-harness/llm/api';
 import { recordPublisher, type RunStreamEvent } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
-import type { MessageOrigin, MessageMode } from '@mini-harness/sessions/queue';
-import type { SessionLogPort, InboxItem, SessionProjection } from '@mini-harness/sessions/log-api';
-import { Inbox } from './inbox.ts';
+import type { MessageMode } from './shared/queue.ts';
+import type { MessageOrigin } from '@mini-harness/input/message';
+import type { SessionLogPort, SessionProjection } from '@mini-harness/sessions/log-api';
+import { Inbox, type InboxItem } from './inbox.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
 import {

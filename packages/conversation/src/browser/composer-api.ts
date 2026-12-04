@@ -1,8 +1,8 @@
-import type { ConversationPermission } from '@mini-harness/sessions/identity';
+import type { ConversationPermission } from '@mini-harness/runs/permissions';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunInput, RunRevision } from '@mini-harness/runs/api';
-import type { MessageMode } from '@mini-harness/sessions/queue';
+import type { MessageMode } from '@mini-harness/runs/queue';
 
 export interface ComposerCommand {
   name: string;

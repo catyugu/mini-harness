@@ -2,11 +2,12 @@ import type { PluginRecordQuery, SessionStore } from '@mini-harness/sessions/rec
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isRunning, type RunHistoryEntry, type RunInfo } from './shared/run-state.ts';
 
-export const settledPrefix = 'settled:';
+const runPrefix = 'run:';
+export const settledPrefix = runPrefix + 'settled:';
 const owner = { pluginId: 'core:runs', instanceId: 'core:runs' };
 
 export function runRecords(sessions: SessionStore, id: string, query?: PluginRecordQuery) {
-  return sessions.pluginRecords<RunInfo>(id, owner, query);
+  return sessions.pluginRecords<RunInfo>(id, owner, { keyPrefix: runPrefix, ...query });
 }
 
 export function recordRun(sessions: SessionStore, run: RunInfo) {
@@ -14,7 +15,7 @@ export function recordRun(sessions: SessionStore, run: RunInfo) {
     type: 'plugin-record',
     owner,
     scope: 'session',
-    key: isRunning(run) ? undefined : settledPrefix + run.id,
+    key: (isRunning(run) ? runPrefix + 'active:' : settledPrefix) + run.id,
     data: run,
   });
 }

@@ -9,10 +9,10 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { terminal, type TaskEvent, type TaskPort, type TaskSnapshot } from '@mini-harness/tasks/api';
 import { imageMimeType } from '@mini-harness/input/prepare';
 import { validateModelOptions } from '@mini-harness/llm/options';
-import { defaultMessageMode, messageModes } from '@mini-harness/sessions/queue';
+import { defaultMessageMode, messageModes } from './shared/queue.ts';
 import type { Attachment, InputSource } from '@mini-harness/input/message';
 import type { CapabilityObservation } from '@mini-harness/plugin-api/observations';
-import { Inbox } from './inbox.ts';
+import { Inbox, inboxProjection } from './inbox.ts';
 import { assertImageInput } from '@mini-harness/models/selection';
 import { selectInputModel, SessionRun } from './session-run.ts';
 import { recordPublisher, type RunEvent } from './shared/stream.ts';
@@ -154,12 +154,7 @@ export class Runs implements RunPort {
     const owner = this.lane(id);
     const context = this.scopes.context(`session:${id}`);
     const policy: RunPolicy | undefined = context.bail('runs/policy', id);
-    const pending = new Set(
-      this.registry
-        .log(id)
-        .inbox()
-        .map(({ id }) => id),
-    );
+    const pending = new Set(new Inbox(this.registry.log(id)).pending().map(({ id }) => id));
     let runSource: InputSource | undefined;
     let events: RunEvents;
     const task = this.tasks.start<string>(
@@ -182,6 +177,10 @@ export class Runs implements RunPort {
                 return;
               }
               events.info.inputEntryId = event.message.id;
+              if (event.message.id === this.firstUserInputId(id)) {
+                const title = event.message.content[0]?.text || event.message.attachments[0]?.name;
+                if (title) this.registry.rename(id, title, 'auto');
+              }
               runSource ??= event.source;
               events.publish(event);
               this.observe({
@@ -246,12 +245,13 @@ export class Runs implements RunPort {
     const mode = input.mode ?? (origin.source === 'user' ? defaultMessageMode : 'queue');
     if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
     const log = this.registry.log(id);
+    const inbox = new Inbox(log);
     const messageId = input.messageId ?? randomUUID();
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
-    if (log.hasInbox(messageId))
-      return { messageId, taskId: this.current(id)?.id, run: this.info(id), queue: log.queue() };
-    if ((origin.source === 'user' || origin.source === 'plugin') && log.inbox().length >= 16)
+    if (inbox.has(messageId))
+      return { messageId, taskId: this.current(id)?.id, run: this.info(id), queue: inbox.queue() };
+    if ((origin.source === 'user' || origin.source === 'plugin') && inbox.pending().length >= 16)
       throw new DomainError('conflict', 'Queue is full');
     validateModelOptions(input.model, input.thinkingLevel);
     const selection = { mode, origin, model: input.model, thinkingLevel: input.thinkingLevel };
@@ -280,20 +280,17 @@ export class Runs implements RunPort {
         assertImageInput(capabilities, imageCount);
       }
     }
-    log.append({
-      type: 'inbox-enqueued',
-      item: {
-        id: messageId,
-        ...selection,
-        ...this.registry.prepareInput(id, input.message, input.attachments),
-        ...(origin.source === 'user' && { resume: true }),
-      },
+    inbox.enqueue({
+      id: messageId,
+      ...selection,
+      ...this.registry.prepareInput(id, input.message, input.attachments),
+      ...(origin.source === 'user' && { resume: true }),
     });
     const active = this.current(id);
-    if (active && this.streams.has(id) && mode === 'interrupt' && !log.inboxPaused())
+    if (active && this.streams.has(id) && mode === 'interrupt' && !inbox.paused)
       active.cancel(new DOMException('Interrupted by a new message', 'AbortError'));
     const task = active ?? this.wake(id);
-    return { messageId, taskId: task?.id, run: this.info(id), queue: log.queue() };
+    return { messageId, taskId: task?.id, run: this.info(id), queue: inbox.queue() };
   }
 
   stop(id: string) {
@@ -301,8 +298,7 @@ export class Runs implements RunPort {
     this.registry.assertAvailable(id);
     const current = this.current(id);
     if (!current || this.streams.has(id)) {
-      const log = this.registry.log(id);
-      if (!log.inboxPaused()) log.append({ type: 'inbox-paused' });
+      new Inbox(this.registry.log(id)).pause();
     }
     return current?.cancel(new DOMException('Stopped by the user', 'AbortError')) ?? false;
   }
@@ -311,9 +307,9 @@ export class Runs implements RunPort {
     if (this.tasks.sealed || this.current(id)) return;
     try {
       this.registry.assertAvailable(id);
-      const log = this.registry.log(id);
-      const pending = log.inbox();
-      if (log.inboxPaused() || !pending.length) return;
+      const inbox = new Inbox(this.registry.log(id));
+      const pending = inbox.pending();
+      if (inbox.paused || !pending.length) return;
       // Retry only when the previous executor advanced the inbox or new work arrived.
       if (
         !interrupted &&
@@ -343,8 +339,14 @@ export class Runs implements RunPort {
         recordRun(this.registry, ended);
         this.observe({ type: 'run-ended', sessionId: id, run: ended, answer: ended.error });
       }
+      if (
+        this.registry.inspectLog(id, (log) => {
+          const state = inboxProjection(log);
+          return state.pending.size !== 0 && !state.paused;
+        })
+      )
+        this.wake(id);
     }
-    for (const id of this.registry.readyInboxSessions()) this.wake(id);
   }
 
   /** Revision preparation and task admission happen in one synchronous turn. */
@@ -474,16 +476,24 @@ export class Runs implements RunPort {
     return () => {};
   }
 
+  hasInbox(id: string, messageId: string) {
+    return this.registry.inspectLog(id, (log) => inboxProjection(log).seen.has(messageId)) ?? false;
+  }
+
+  firstUserInputId(id: string) {
+    return this.registry.inspectLog(id, (log) => inboxProjection(log).firstUserInputId);
+  }
+
   queue(id: string, strict = true) {
     this.registry.assertAvailable(id);
-    return this.registry.inspectLog(id, (log) => log.queue(), strict) ?? [];
+    return this.registry.inspectLog(id, (log) => inboxProjection(log).queue(), strict) ?? [];
   }
 
   async cancelQueue(id: string, itemId?: string, signal?: AbortSignal) {
     signal?.throwIfAborted();
     this.assertOpen();
     this.registry.assertAvailable(id);
-    return new Inbox(this.registry.log(id)).cancel('User cancelled', itemId);
+    return new Inbox(this.registry.log(id)).cancel(itemId);
   }
 
   async runTask<T>(

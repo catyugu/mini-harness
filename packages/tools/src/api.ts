@@ -90,6 +90,7 @@ export function defineTool<Schema extends TSchema>(
 
 declare module 'mini-harness/cordis' {
   interface Context {
+    harnessToolPolicy: (sessionId: string, tool: Pick<ToolDefinition, 'name' | 'tags'>) => boolean;
     harnessTools: ToolPort;
   }
 }

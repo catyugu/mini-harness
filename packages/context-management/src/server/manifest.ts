@@ -24,6 +24,9 @@ function setup(ctx: Context) {
   const { harnessSessions: sessions, harnessChanges: changes } = ctx;
   const notify = (id?: string) => changes.invalidate('context-management', id);
   const defaults = () => validateSettings(ctx.fiber.effectiveConfig);
+  const settingsOwner = { pluginId: owner, instanceId: owner };
+  const key = 'settings';
+  const settings = (id: string) => sessions.pluginRecords(id, settingsOwner, { key })[0]?.data;
   const compacting = new Set<string>();
   const statistics = new WeakMap<Pick<SessionLogPort, 'entries'>, Statistics>();
   const createManager = (scoped: Context, id: string) =>
@@ -38,7 +41,7 @@ function setup(ctx: Context) {
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
-      configuration(log.setting(owner), defaults()).settings,
+      configuration(settings(step.sessionId), defaults()).settings,
       step.runId,
       reason,
     );
@@ -115,7 +118,7 @@ function setup(ctx: Context) {
                   log,
                   request,
                   projectMessages,
-                  configuration(log.setting(owner), defaults()).settings,
+                  configuration(settings(id), defaults()).settings,
                   taskId,
                 );
                 return Boolean(compacted);
@@ -146,7 +149,7 @@ function setup(ctx: Context) {
               statistics.set(log, entry);
             }
             return {
-              ...configuration(log.setting(owner), defaults()),
+              ...configuration(settings(id), defaults()),
               ...entry.read(projection.leafId),
             };
           },
@@ -165,8 +168,8 @@ function setup(ctx: Context) {
         if (custom?.summaryModel && !ctx.harnessModels.resolve(custom.summaryModel))
           throw new HttpError('invalid_input', 'Unknown summary model');
         const log = sessions.log(params.id);
-        if (custom || log.setting(owner) != null)
-          log.append({ type: 'session-setting', owner, value: custom });
+        if (custom || settings(params.id) != null)
+          log.append({ type: 'plugin-record', scope: 'session', owner: settingsOwner, key, data: custom });
         return { ok: true };
       }),
     );

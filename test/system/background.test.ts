@@ -60,7 +60,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
   for (let restart = 0; restart < 2; restart++) {
     await app.close();
     app = await createMiniHarnessServer(paths);
-    const { harnessSessions, harnessTasks } = app.runtime.plugins.ctx;
+    const { harnessSessions, harnessTasks, harnessRuns } = app.runtime.plugins.ctx;
     assert.deepEqual(harnessTasks.list(), []);
     if (restart === 1) {
       const control = expectPresent(
@@ -95,10 +95,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
       }
     }
     assert.deepEqual(
-      harnessSessions
-        .log(id)
-        .inbox()
-        .map(({ id }) => id),
+      harnessRuns.queue(id).map(({ id }) => id),
       ['already-delivered:settled', 'lost:settled'],
     );
     const records = harnessSessions.pluginRecords<{ id: string; state: string }>(id, owner, {
@@ -169,5 +166,5 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     JSON.parse(result.content[0].type === 'text' ? result.content[0].text : '').state,
     'cancelled',
   );
-  assert.equal(ctx.harnessSessions.hasInbox(id, workId + ':settled'), true);
+  assert.equal(ctx.harnessRuns.hasInbox(id, workId + ':settled'), true);
 });

@@ -1,3 +1,4 @@
+import { inboxOwner } from './inbox.ts';
 import { observe } from '@mini-harness/plugin-api/observations';
 import type { Context } from 'mini-harness/cordis';
 import { registerRoutes } from './routes.ts';
@@ -38,7 +39,10 @@ export function setup(ctx: Context) {
     transport.effect(() => changes.register('queue'));
     transport.effect(() => {
       const changed = (event: Event) => {
-        if (event instanceof CustomEvent && event.detail.queue) changes.invalidate('queue', event.detail.id);
+        if (!(event instanceof CustomEvent)) return;
+        const { id, owner, key, acknowledges } = event.detail;
+        if (acknowledges || (owner?.instanceId === inboxOwner.instanceId && key?.startsWith('inbox:')))
+          changes.invalidate('queue', id);
       };
       catalog.events.addEventListener('change', changed);
       return () => catalog.events.removeEventListener('change', changed);

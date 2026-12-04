@@ -1,4 +1,4 @@
-import type { MessageOrigin } from '@mini-harness/sessions/queue';
+import type { MessageOrigin } from '@mini-harness/input/message';
 
 export function notificationLabel(origin?: MessageOrigin) {
   if (origin && origin.source !== 'user') return origin.label ?? 'Plugin message';

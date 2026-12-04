@@ -84,9 +84,8 @@ test('operational entries keep the transcript leaf stable and revision uses comp
     scope: 'session',
     data: { value: 'operational record' },
   });
-  log.append({ type: 'inbox-enqueued', item: { id: 'queued', mode: 'steer', text: 'later', images: [] } });
   assert.equal(log.projection().leafId, first.id);
-  assert.equal(log.entries().length, 3);
+  assert.equal(log.entries().length, 2);
   const second = log.revise(user('revised'), null, first.id);
   assert.deepEqual(
     log
@@ -107,23 +106,6 @@ test('operational entries keep the transcript leaf stable and revision uses comp
   );
   assert.deepEqual(log.projection(null).timeline.filter(isViewMessage), []);
   assert.equal(log.projection().leafId, second.id);
-});
-
-test('a durable message acknowledges inbox delivery exactly once and restart retains pending input', (t) => {
-  const { open } = fixture(t);
-  let log = open();
-  log.append({ type: 'inbox-enqueued', item: { id: 'delivered', mode: 'steer', text: 'first', images: [] } });
-  log.append({ ...user('first'), inboxId: 'delivered' });
-  assert.throws(() => log.append({ ...user('duplicate'), inboxId: 'delivered' }), /not pending/);
-  log.append({ type: 'inbox-enqueued', item: { id: 'pending', mode: 'queue', text: 'next', images: [] } });
-  log.close();
-  log = open();
-  assert.deepEqual(
-    log.inbox().map(({ id }) => id),
-    ['pending'],
-  );
-  log.append({ type: 'inbox-cancelled', ids: ['pending'], reason: 'User cancelled' });
-  assert.deepEqual(log.inbox(), []);
 });
 
 test('recovery discards only a torn final record and preserves every acknowledged record', (t) => {

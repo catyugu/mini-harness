@@ -142,7 +142,7 @@ export function setup(ctx: Context) {
 
   const notify = ({ run, answer }: { run: RunInfo; answer?: string }) => {
     const child = sessions.get(run.sessionId);
-    if (!child?.parentId || sessions.hasInbox(child.parentId, run.id + ':settled')) return;
+    if (!child?.parentId || runs.hasInbox(child.parentId, run.id + ':settled')) return;
     try {
       sessions.assertAvailable(child.id);
       runs.send(child.parentId, {
@@ -163,7 +163,7 @@ export function setup(ctx: Context) {
     for (const { id, parentId } of sessions.list()) {
       if (!parentId) continue;
       for (const run of runs.settlements(id))
-        if (!sessions.hasInbox(parentId, run.id + ':settled'))
+        if (!runs.hasInbox(parentId, run.id + ':settled'))
           notify({ run, answer: run.error ?? runs.result(id, run.id)?.answer });
     }
   });

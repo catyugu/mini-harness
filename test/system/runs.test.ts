@@ -1,4 +1,4 @@
-import { sendRun, activeRunCount } from '../support/runs.ts';
+import { sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/sessions/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
@@ -225,6 +225,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     type: 'plugin-record',
     owner: { pluginId: 'core:runs', instanceId: 'core:runs' },
     scope: 'session',
+    key: 'run:active:fixture-run',
     data: {
       id: 'fixture-run',
       sessionId: child.id,
@@ -233,14 +234,8 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
       startedAt: new Date().toISOString(),
     },
   });
-  registry.log(child.id).append({
-    type: 'inbox-enqueued',
-    item: { id: 'steer', mode: 'steer', text: 'Old instruction', images: [] },
-  });
-  registry.log(child.id).append({
-    type: 'inbox-enqueued',
-    item: { id: 'follow', mode: 'queue', text: 'Recovered follow-up', images: [] },
-  });
+  seedInbox(registry.log(child.id), { id: 'steer', mode: 'steer', text: 'Old instruction', images: [] });
+  seedInbox(registry.log(child.id), { id: 'follow', mode: 'queue', text: 'Recovered follow-up', images: [] });
   await initial.close();
   const restarted = await createMiniHarnessServer(paths);
   try {
@@ -263,10 +258,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
       [['fixture-run', 'interrupted']],
     );
     assert.deepEqual(
-      restarted.runtime.plugins.ctx.harnessSessions
-        .log(child.id)
-        .queue()
-        .map(({ id, state }) => [id, state]),
+      restarted.runtime.plugins.ctx.harnessRuns.queue(child.id).map(({ id, state }) => [id, state]),
       [],
     );
   } finally {
@@ -404,7 +396,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     const reopened = app.runtime.plugins.ctx.harnessSessions.log(session.id);
     assert.notStrictEqual(reopened, log);
     assert.equal(app.runtime.plugins.ctx.harnessRuns.info(session.id), undefined);
-    for (const item of reopened.inbox())
+    for (const item of app.runtime.plugins.ctx.harnessRuns.queue(session.id))
       await app.runtime.plugins.ctx.harnessRuns.cancelQueue(session.id, item.id);
     if (fault === 'torn') assert.deepEqual(readFileSync(file), original);
     assert.equal(
@@ -481,10 +473,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   const session = registry.create();
   await sendRun(runs, session.id, 'Earlier user message');
   const log = registry.log(session.id);
-  log.append({
-    type: 'inbox-enqueued',
-    item: { id: 'recover-this', mode: 'queue', text: 'fail this queued input', images: [] },
-  });
+  seedInbox(log, { id: 'recover-this', mode: 'queue', text: 'fail this queued input', images: [] });
   const failed = runs.send(session.id, { message: 'Manual input waiting for delivery', mode: 'queue' });
   runs.cancelQueue(session.id, failed.messageId);
   assert.equal(failed.run?.state, 'queued');
@@ -620,11 +609,9 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
   app = await createMiniHarnessServer(paths);
   const { harnessRuns: runs, harnessSessions: sessions } = app.runtime.plugins.ctx;
   assert.equal(runs.current(id), undefined);
-  assert.equal(sessions.log(id).inboxPaused(), true);
   assert.equal(runs.send(id, message).queue.length, 1);
   await sendRun(runs, id, 'Resume', undefined, { mode: 'queue' });
   await runs.current(id)?.result;
-  assert.equal(sessions.log(id).inboxPaused(), false);
   assert.equal(runs.send(id, message).queue.length, 0);
   assert.deepEqual(
     sessions

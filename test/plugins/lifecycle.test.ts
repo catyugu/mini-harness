@@ -1562,7 +1562,6 @@ test('historical conversations do not allocate Cordis service names', async (t) 
       workspaceId: null,
       parentId: null,
       createdAt: new Date().toISOString(),
-      permission: 'standard',
     }),
   );
   const { app } = await fixture(t, undefined, (paths) => writeJson(paths.registry, { sessions: records }));

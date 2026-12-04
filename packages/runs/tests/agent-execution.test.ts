@@ -6,9 +6,8 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { Type } from 'typebox';
 import { randomUUID } from 'node:crypto';
-import { Inbox } from '../src/inbox.ts';
+import { Inbox, type InboxItem } from '../src/inbox.ts';
 import type { Attachment } from '@mini-harness/input/message';
-import type { InboxItem } from '@mini-harness/sessions/log-api';
 import type { RunStreamEvent } from '../src/shared/stream.ts';
 import { SessionRun } from '../src/session-run.ts';
 import { nativeExecutor } from '@mini-harness/tools/execution';
@@ -110,19 +109,16 @@ async function fixture(
       },
     ) {
       const log = sessions.log(record.id);
-      log.append({
-        type: 'inbox-enqueued',
-        item: {
-          id: randomUUID(),
-          mode: 'queue',
-          text,
-          images: options.images ?? [],
-          model: options.choice,
-          thinkingLevel: options.thinkingLevel,
-        },
+      new Inbox(log).enqueue({
+        id: randomUUID(),
+        mode: 'queue',
+        text,
+        images: options.images ?? [],
+        model: options.choice,
+        thinkingLevel: options.thinkingLevel,
       });
       let answer = '';
-      while (log.inbox().length)
+      while (new Inbox(log).pending().length)
         answer = await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
           sessionRun.prompt(ctx, record, emit, { ...options, signal: task.signal, task }),
         ).result;
@@ -142,11 +138,14 @@ function queueInput(
 ) {
   const log = sessions.log(id);
   const model = options?.model ?? log.projection().model;
-  log.append({
-    type: 'inbox-enqueued',
-    item: { id: randomUUID(), mode, ...sessions.prepareInput(id, text, attachments), ...options, model },
+  new Inbox(log).enqueue({
+    id: randomUUID(),
+    mode,
+    ...sessions.prepareInput(id, text, attachments),
+    ...options,
+    model,
   });
-  return log.queue();
+  return new Inbox(log).queue();
 }
 
 test('an alternative executor owns the model protocol and executes without the registered implementation', async (t) => {
@@ -498,7 +497,7 @@ test('identical queued text preserves each attachment identity and is delivered 
         ?.toString('base64'),
     );
   assert.deepEqual(stored, [data, data]);
-  assert.deepEqual(sessions.log(record.id).queue(), []);
+  assert.deepEqual(new Inbox(sessions.log(record.id)).queue(), []);
 });
 
 test('steering accepts off, skips deterministic failures and resets incompatible inherited thinking for a new model', async (t) => {
@@ -561,16 +560,13 @@ test('steering accepts off, skips deterministic failures and resets incompatible
   );
   await ready;
   const log = sessions.log(record.id);
-  log.append({
-    type: 'inbox-enqueued',
-    item: {
-      id: 'stale-level',
-      mode: 'steer',
-      text: 'Stale instruction',
-      images: [],
-      model: { provider: model.provider, id: 'new-model' },
-      thinkingLevel: 'high',
-    },
+  new Inbox(log).enqueue({
+    id: 'stale-level',
+    mode: 'steer',
+    text: 'Stale instruction',
+    images: [],
+    model: { provider: model.provider, id: 'new-model' },
+    thinkingLevel: 'high',
   });
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
   await queueInput(sessions, record.id, 'Keep reasoning', 'queue', undefined, {
@@ -581,7 +577,6 @@ test('steering accepts off, skips deterministic failures and resets incompatible
   });
   const queue = await queueInput(sessions, record.id, 'Cancel me', 'queue');
   new Inbox(log).cancel(
-    'User cancelled',
     expectPresent(
       queue.find(({ summary }) => summary === 'Cancel me'),
       'cancelled entry',
@@ -603,12 +598,11 @@ test('steering accepts off, skips deterministic failures and resets incompatible
       .find(({ toolCallId }) => toolCallId === 'steered-call')?.toolState,
     'skipped',
   );
-  assert.deepEqual(log.inbox(), []);
+  assert.deepEqual(new Inbox(log).pending(), []);
   assert.deepEqual(
-    log.queue().map(({ id, state }) => [id, state]),
+    new Inbox(log).queue().map(({ id, state }) => [id, state]),
     [['stale-level', 'failed']],
   );
-  assert.ok(log.entries().some(({ type }) => type === 'inbox-cancelled'));
   assert.equal(log.entries().filter((entry) => entry.type === 'message' && entry.inboxId).length, 4);
 });
 
@@ -858,7 +852,7 @@ test('a queued follow-up can preselect the next model and thinking level', async
     { model: 'next-model', thinking: 'medium' },
   ]);
   assert.deepEqual(sessions.log(record.id).projection().model, { provider: 'fixture', id: 'next-model' });
-  assert.deepEqual(sessions.log(record.id).inbox(), []);
+  assert.deepEqual(new Inbox(sessions.log(record.id)).pending(), []);
 });
 
 test('text models see historical placeholders in the request and audit snapshot, while new images are rejected', async (t) => {

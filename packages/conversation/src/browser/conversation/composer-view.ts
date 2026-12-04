@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ConversationPermission } from '@mini-harness/sessions/identity';
+import type { ConversationPermission } from '@mini-harness/runs/permissions';
 import { bindPopover, fromMarkup, required, scopedElements } from '@mini-harness/ui-primitives/primitives';
-import { messageModes, type MessageMode } from '@mini-harness/sessions/queue';
+import { messageModes, type MessageMode } from '@mini-harness/runs/queue';
 import { modeLabel } from './queue-view.ts';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { promptEditor } from './prompt-editor.ts';

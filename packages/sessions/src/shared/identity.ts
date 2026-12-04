@@ -1,5 +1,3 @@
-export type ConversationPermission = 'standard' | 'readOnly' | 'fullAccess';
-
 export interface SessionRecord {
   id: string;
   workspaceId: string | null;
@@ -7,7 +5,6 @@ export interface SessionRecord {
   title: string;
   titleSource: 'auto' | 'manual';
   createdAt: string;
-  permission?: ConversationPermission;
 }
 
 export interface SessionSearchResult {

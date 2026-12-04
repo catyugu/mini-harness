@@ -332,8 +332,10 @@ export const apply = (ctx) => {
   );
   const { plugins } = app.runtime;
   const registry = plugins.ctx.harnessSessions;
-  const parent = registry.create({ permission: 'readOnly' });
-  const child = registry.create({ parentId: parent.id, permission: 'fullAccess' });
+  const parent = registry.create();
+  const child = registry.create({ parentId: parent.id });
+  plugins.ctx.harnessConversationPermissions.set(parent.id, 'readOnly');
+  plugins.ctx.harnessConversationPermissions.set(child.id, 'fullAccess');
   const list = (id: string) =>
     plugins.ctx.harnessTools.list({ resourceId: id, scope: registry.runScope(id) });
   const original = expectPresent(

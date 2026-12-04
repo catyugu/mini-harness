@@ -59,12 +59,13 @@ const setup = async (ctx: Context) => {
   const data: SessionsData = {
     get: sessions.get,
     subscribe: sessions.subscribe,
-    create: (workspace, permission) => write(workspaceRoute(workspace, '/sessions'), 'POST', { permission }),
+    create: (workspace) => write(workspaceRoute(workspace, '/sessions'), 'POST', {}),
     async rename(id, title) {
       await write(path(id), 'PATCH', { title });
     },
+    permission: (id, signal) => browserRequest(ctx, path(id) + '/permissions', { signal }),
     async setPermission(id, permission) {
-      await write(path(id) + '/permissions', 'PATCH', { permission });
+      await browserRequest(ctx, path(id) + '/permissions', payload('PATCH', { permission }));
     },
     async remove(ids) {
       const { deleted } = await browserRequest<{ deleted: string[] }>(

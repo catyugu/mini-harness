@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
 import type { RunPort, RunSubmission } from '@mini-harness/runs/api';
 import type { StreamEvent } from '@mini-harness/runs/stream';
+import type { SessionLogPort } from '@mini-harness/sessions/records';
 import type { InputSource } from '@mini-harness/input/message';
 
 export async function sendRun(
@@ -25,4 +27,23 @@ export async function sendRun(
 
 export function activeRunCount(ctx: Pick<Context, 'harnessRuns' | 'harnessSessions'>) {
   return ctx.harnessSessions.list().filter(({ id }) => ctx.harnessRuns.current(id)).length;
+}
+
+/** Seed a durable input without admitting a task, to exercise replay and delivery. */
+export function seedInbox(
+  log: SessionLogPort,
+  item: Pick<RunSubmission, 'origin' | 'model' | 'thinkingLevel'> & {
+    id: string;
+    mode: NonNullable<RunSubmission['mode']>;
+    text: string;
+    images: [];
+  },
+) {
+  log.append({
+    type: 'plugin-record',
+    scope: 'session',
+    owner: { pluginId: 'core:runs', instanceId: 'core:runs' },
+    key: 'inbox:' + randomUUID(),
+    data: { type: 'enqueue', item },
+  });
 }

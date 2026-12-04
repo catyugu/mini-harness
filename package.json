@@ -247,6 +247,10 @@
     "./runs/state": {
       "types": "./dist/types/packages/runs/src/shared/run-state.d.ts",
       "default": "./dist/packages/runs/src/shared/run-state.js"
+    },
+    "./runs/permissions": {
+      "types": "./dist/types/packages/runs/src/shared/permissions.d.ts",
+      "default": "./dist/packages/runs/src/shared/permissions.js"
     }
   },
   "packageManager": "pnpm@10.34.9"

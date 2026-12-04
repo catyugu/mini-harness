@@ -1,4 +1,4 @@
-import { sendRun } from '../support/runs.ts';
+import { sendRun, seedInbox } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import { runTool } from '@mini-harness/tools/execution';
@@ -50,16 +50,13 @@ test('recent main model survives child overrides and a restart through the nativ
   });
   await runtime.plugins.ctx.harnessRuns.current(String(child.details?.sessionId))?.result;
   assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
-  runtime.plugins.ctx.harnessSessions.log(other.id).append({
-    type: 'inbox-enqueued',
-    item: {
-      id: 'recovered',
-      mode: 'queue',
-      text: 'Recovered user follow-up',
-      origin: { source: 'plugin' },
-      images: [],
-      model: { provider: 'local-mock', id: 'mock-model' },
-    },
+  seedInbox(runtime.plugins.ctx.harnessSessions.log(other.id), {
+    id: 'recovered',
+    mode: 'queue',
+    text: 'Recovered user follow-up',
+    origin: { source: 'plugin' },
+    images: [],
+    model: { provider: 'local-mock', id: 'mock-model' },
   });
   await sendRun(runtime.plugins.ctx.harnessRuns, other.id, 'Scheduled work', undefined, { source: 'plugin' });
   assert.ok(mock.requests.some(({ model }) => model === 'mock-model'));

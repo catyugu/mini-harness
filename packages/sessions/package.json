@@ -10,7 +10,6 @@
     "./projection": "./src/projection.ts",
     "./message": "./src/shared/message.ts",
     "./user-content": "./src/user-content.ts",
-    "./queue": "./src/shared/queue.ts",
     "./records": "./src/records.ts",
     "./display-record": "./src/shared/display-record.ts"
   },
@@ -20,13 +19,11 @@
       "./identity",
       "./log-api",
       "./message",
-      "./queue",
       "./records",
       "./display-record"
     ],
     "profileModules": {
-      "@mini-harness/sessions": "./src/manifest.ts",
-      "@mini-harness/tool-policy": "./src/permission-policy.ts"
+      "@mini-harness/sessions": "./src/manifest.ts"
     }
   },
   "dependencies": {
@@ -34,7 +31,6 @@
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/tools": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/transport": "workspace:*"
   }

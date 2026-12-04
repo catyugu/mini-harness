@@ -18,7 +18,7 @@ import {
 } from '@mini-harness/plugin-api/scopes';
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
 import type { CapabilityObservation } from '@mini-harness/plugin-api/observations';
-import type { ConversationPermission, SessionRecord } from './shared/identity.ts';
+import type { SessionRecord } from './shared/identity.ts';
 import { advancesBranch, SessionLog, type LogIndex } from './log.ts';
 import { readRecordAt, syncDirectory, type RecordAddress } from './record-log.ts';
 import { loadCatalog, type CatalogState } from './catalog.ts';
@@ -79,12 +79,14 @@ export class SessionRegistry implements SessionStore {
   private notify(
     id: string,
     deleted = false,
-    queue = false,
     record?: RecordAppend,
     entryType?: SessionEntry['type'],
+    owner?: RecordOwner,
+    key?: string,
+    acknowledges?: string,
   ) {
     this.events.dispatchEvent(
-      new CustomEvent('change', { detail: { id, deleted, queue, record, entryType } }),
+      new CustomEvent('change', { detail: { id, deleted, record, entryType, owner, key, acknowledges } }),
     );
   }
 
@@ -193,12 +195,7 @@ export class SessionRegistry implements SessionStore {
     this.logs.clear();
   }
 
-  create({
-    parentId = null,
-    title,
-    workspaceId,
-    permission = 'standard',
-  }: Parameters<SessionStore['create']>[0] = {}) {
+  create({ parentId = null, title, workspaceId }: Parameters<SessionStore['create']>[0] = {}) {
     this.assertOpen();
     const parent = parentId ? this.assertAvailable(parentId) : undefined;
     if (parent && workspaceId !== undefined && workspaceId !== parent.workspaceId)
@@ -222,7 +219,6 @@ export class SessionRegistry implements SessionStore {
       workspaceId: targetWorkspace,
       parentId,
       createdAt: new Date().toISOString(),
-      permission,
     };
     this.commit({ ...this.state, sessions: [...this.state.sessions, session] });
     this.events.dispatchEvent(new CustomEvent('membership', { detail: session.id }));
@@ -240,10 +236,6 @@ export class SessionRegistry implements SessionStore {
     });
     this.notify(id);
     return { ...updated };
-  }
-
-  setPermission(id: string, permission: ConversationPermission) {
-    return this.replace(this.assertAvailable(id), { permission });
   }
 
   rename(id: string, title: string, source: SessionRecord['titleSource'] = 'manual') {
@@ -301,25 +293,20 @@ export class SessionRegistry implements SessionStore {
   private openLog(record: SessionRecord, mode: 'read' | 'write' | 'recover') {
     const { id } = record;
     const writable = mode !== 'read';
-    const onChange = (entry: SessionEntry, log: SessionLog) => {
-      const delivery = entry.type === 'message' && entry.inboxId;
-      if (delivery && log.firstUserInputId() === entry.id) {
-        const title = entry.presentation?.userText || entry.presentation?.attachments[0]?.name;
-        if (title) this.rename(id, title, 'auto');
-      }
-      const inbox = entry.type.startsWith('inbox-');
-      if (inbox || delivery) this.notify(id, false, true);
-      if (!inbox && entry.type !== 'model-request' && entry.type !== 'tool-schema')
-        this.notify(
-          id,
-          false,
-          false,
-          advancesBranch(entry) &&
-            (entry.displays?.length || (entry.type !== 'message' && entry.type !== 'tool-accepted'))
-            ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
-            : undefined,
-          entry.type,
-        );
+    const onChange = (entry: SessionEntry) => {
+      if (entry.type === 'model-request' || entry.type === 'tool-schema') return;
+      this.notify(
+        id,
+        false,
+        advancesBranch(entry) &&
+          (entry.displays?.length || (entry.type !== 'message' && entry.type !== 'tool-accepted'))
+          ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
+          : undefined,
+        entry.type,
+        entry.type === 'plugin-record' ? entry.owner : undefined,
+        entry.type === 'plugin-record' ? entry.key : undefined,
+        entry.type === 'message' ? entry.inboxId : undefined,
+      );
     };
     let log: SessionLog | undefined;
     try {
@@ -388,16 +375,6 @@ export class SessionRegistry implements SessionStore {
         throw new Error('Invalid indexed plugin record');
       return entry as PluginEntry<Data>;
     });
-  }
-
-  readyInboxSessions() {
-    return [...this.indexes.values()]
-      .filter(({ projection }) => projection.wake)
-      .map(({ record }) => record.id);
-  }
-
-  hasInbox(sessionId: string, messageId: string) {
-    return this.indexes.get(sessionId)?.projection.inboxIds.has(messageId) ?? false;
   }
 
   log(id: string): SessionLogPort {
@@ -572,17 +549,17 @@ export class SessionRegistry implements SessionStore {
       const log = this.writer(id);
       const attachments: Record<string, string> = {};
       for (const entry of log.entries()) {
-        const input =
+        const ids =
           entry.type === 'message'
-            ? entry.presentation
-            : entry.type === 'inbox-enqueued'
-              ? entry.item.input
+            ? entry.presentation?.attachments.flatMap(({ id }) => id ?? [])
+            : entry.type === 'plugin-record'
+              ? entry.attachments
               : undefined;
-        for (const file of input?.attachments ?? []) {
-          if (!file.id || Object.hasOwn(attachments, file.id)) continue;
-          const bytes = this.readAttachment(id, file.id);
-          if (!bytes) throw new Error('Missing uploaded attachment: ' + file.name);
-          attachments[file.id] = bytes.toString('base64');
+        for (const attachmentId of ids ?? []) {
+          if (Object.hasOwn(attachments, attachmentId)) continue;
+          const bytes = this.readAttachment(id, attachmentId);
+          if (!bytes) throw new Error('Missing uploaded attachment: ' + attachmentId);
+          attachments[attachmentId] = bytes.toString('base64');
         }
       }
       return { ...record, log: log.serialize(), attachments };

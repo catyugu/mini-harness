@@ -1,6 +1,6 @@
 import type { RunInfo } from '@mini-harness/runs/run-state';
 import type { LiveRecord, RunHistory, ToolProgress } from '@mini-harness/runs/stream';
-import type { QueueEntry } from '@mini-harness/sessions/queue';
+import type { QueueEntry } from '@mini-harness/runs/queue';
 
 export interface RunProjectionState {
   history?: Readonly<RunHistory>;

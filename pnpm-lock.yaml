@@ -246,6 +246,9 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
+      '@mini-harness/runs':
+        specifier: workspace:*
+        version: link:../runs
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -464,9 +467,6 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../tools
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
@@ -500,6 +500,9 @@ importers:
       '@mini-harness/process-execution':
         specifier: workspace:*
         version: link:../process-execution
+      '@mini-harness/runs':
+        specifier: workspace:*
+        version: link:../runs
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools
