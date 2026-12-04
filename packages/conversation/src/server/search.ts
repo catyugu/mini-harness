@@ -43,7 +43,9 @@ export async function searchSessions(sessions: SessionStore, query: string, sign
       for (const entry of messages.reverse()) {
         if (entry.type !== 'message') continue;
         const message = entry.message;
-        const content = entry.presentation?.userText ?? message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ');
+        const content =
+          entry.presentation?.userText ??
+          message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ');
         hit = find(id, 'message', content.slice(0, 32768));
         if (hit) break;
       }
