@@ -2,7 +2,6 @@ import { toolAvailable } from '@mini-harness/tools/execution';
 import { displayMessage } from '@mini-harness/sessions/projection';
 import { conversationTools } from './tool-selection.ts';
 import type { Context } from 'mini-harness/cordis';
-import type { TaskContext } from '@mini-harness/tasks/api';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { AgentTurn } from '@mini-harness/agent/api';
 import {
@@ -10,13 +9,13 @@ import {
   type InputContext,
   type StepContext,
   type RequestPreparation,
-} from '@mini-harness/agent/events';
+} from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import { isDeepStrictEqual } from 'node:util';
+import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { SessionStore } from '@mini-harness/sessions/records';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { ModelCatalogPort } from '@mini-harness/models/api';
-import type { SessionRecord } from '@mini-harness/sessions/identity';
 import {
   isTextImageContent,
   validateNativeMessage,
@@ -25,14 +24,14 @@ import {
   type NativeUserMessage,
   type ToolCallPart,
 } from '@mini-harness/llm/api';
-import { recordPublisher, type RunStreamEvent } from './shared/stream.ts';
+import { recordPublisher } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type { MessageMode } from './shared/queue.ts';
 import type { MessageOrigin } from '@mini-harness/input/message';
 import type { SessionLogPort, SessionProjection } from '@mini-harness/sessions/log-api';
-import { Inbox, type InboxItem } from './inbox.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
+import type { InboxItem, RunExecution, RunExecutionInput } from './execution-api.ts';
 import {
   prepareModelMessages,
   resolveThinking,
@@ -40,28 +39,13 @@ import {
   assertImageInput,
 } from '@mini-harness/models/selection';
 
-function requireService<K extends keyof Context & string>(ctx: Context, name: K): NonNullable<Context[K]> {
-  const value = ctx.get(name);
-  if (value == null) throw new DomainError('unavailable', 'Required service is unavailable: ' + name);
-  return value;
-}
-
 const textOf = (message: NativeAssistantMessage) =>
   message.content
     .filter((part) => part.type === 'text')
     .map((part) => part.text)
     .join('');
-interface SessionPrompt {
-  signal: AbortSignal;
-  task: TaskContext;
-  fallback?: ModelChoice;
-  revision?: Pick<InboxItem, 'text' | 'images' | 'input' | 'model' | 'thinkingLevel'> & {
-    parentId: string | null;
-    expectedLeafId: string | null;
-  };
-}
 
-export function selectInputModel(
+function selectInputModel(
   models: ModelCatalogPort,
   item: Pick<InboxItem, 'model' | 'thinkingLevel'> & Partial<Pick<InboxItem, 'mode' | 'origin'>>,
   previous: Pick<SessionProjection, 'model' | 'thinkingLevel'>,
@@ -86,7 +70,7 @@ export function selectInputModel(
   };
 }
 
-export class SessionRun {
+export class SessionRun implements RunExecution {
   constructor(private readonly sessions: Pick<SessionStore, 'workspacePath' | 'assertAvailable' | 'log'>) {}
 
   /** Never retry an unknown tool outcome after restart or provider failure. */
@@ -123,24 +107,48 @@ export class SessionRun {
     }
   }
 
-  async prompt(
+  checkImages(
     ctx: Context,
     record: SessionRecord,
-    emit: (event: RunStreamEvent) => void | Promise<void>,
-    options: SessionPrompt,
-  ): Promise<string> {
+    input: Pick<InboxItem, 'model' | 'thinkingLevel' | 'mode' | 'origin'>,
+    count: number,
+  ) {
+    const models = ctx.get('harnessModels');
+    if (!models) return;
+    const { capabilities } = selectInputModel(
+      models,
+      input,
+      this.sessions.log(record.id).context(),
+      ctx.get('harnessModelPreference')?.recent() ?? undefined,
+      record.parentId,
+    );
+    assertImageInput(capabilities, count);
+  }
+
+  beforeTask(sessionId: string) {
+    this.closeUnfinishedTools(this.sessions.log(sessionId));
+  }
+
+  async execute(ctx: Context, record: SessionRecord, options: RunExecutionInput): Promise<string> {
     const { id } = record;
-    const { signal, task, revision, fallback } = options;
+    const { signal, task, revision, inbox, emit } = options;
+    const fallback = ctx.get('harnessModelPreference')?.recent() ?? undefined;
+    const models = ctx.get('harnessModels');
+    const agent = ctx.get('harnessAgent');
+    const executor = ctx.get('harnessToolExecutor');
+    if (!models || !agent || !executor)
+      throw new DomainError(
+        'unavailable',
+        'Conversation execution requires Models, Agent and a Tool Executor',
+      );
     const submissionId = task.id;
     signal.throwIfAborted();
     const log = this.sessions.log(id);
     if (!revision) this.closeUnfinishedTools(log);
-    const inbox = new Inbox(log);
     type Input = Pick<InboxItem, 'text' | 'images' | 'input' | 'model' | 'thinkingLevel'> &
       Partial<Pick<InboxItem, 'mode' | 'origin'>>;
 
     const selection = (item: Input, previous = log.context()) => {
-      const models = requireService(ctx, 'harnessModels');
       const selected = selectInputModel(models, item, previous, fallback, record.parentId);
       assertImageInput(selected.capabilities, item.images.length);
       validateNativeMessage({
@@ -167,7 +175,7 @@ export class SessionRun {
         origin.source === 'user' ? item.text : '[' + origin.source + sender + taskRef + '] ' + item.text;
       const initial: NativeUserMessage['content'] = [{ type: 'text', text }, ...item.images];
       const content = await applyTransforms(
-        ctx.events.listeners('agent/prepare-input', scopeTarget(ctx)),
+        ctx.events.listeners('runs/prepare-input', scopeTarget(ctx)),
         initial,
         context,
       );
@@ -237,17 +245,16 @@ export class SessionRun {
     let modelStep = 0;
     const publisher = recordPublisher(emit);
     const target = scopeTarget(ctx);
-    const toolTransforms = () => ctx.events.listeners('agent/tool-result', target);
+    const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
     const prepareTurn = async (turn: number): Promise<AgentTurn> => {
       const current = log.context();
       const model = current.model;
       if (!model) throw new Error('Configure a model before sending a message');
       const cwd = this.sessions.workspacePath(id);
       const step: StepContext = { sessionId: id, turn, cwd, model, signal };
-      const executor = requireService(ctx, 'harnessToolExecutor');
-      const capabilities = selectModel(requireService(ctx, 'harnessModels'), [model]).capabilities;
+      const capabilities = selectModel(models, [model]).capabilities;
       const projectMessages = async (messages: NativeMessage[], requestSignal: AbortSignal) => {
-        const hooks = ctx.events.listeners('agent/project-messages', target);
+        const hooks = ctx.events.listeners('runs/project-messages', target);
         const projected = await applyTransforms(hooks, hooks.length ? structuredClone(messages) : messages, {
           ...step,
           signal: requestSignal,
@@ -276,7 +283,7 @@ export class SessionRun {
         projectMessages,
       };
       const request = await applyTransforms(
-        ctx.events.listeners('agent/prepare-request', target),
+        ctx.events.listeners('runs/prepare-request', target),
         {
           ...executor.present(systemPrompt, schemas, step),
           model,
@@ -290,7 +297,7 @@ export class SessionRun {
       return {
         request,
         recover: (request, failure) =>
-          recoverRequest(ctx.events.listeners('agent/recover-request', target), request, {
+          recoverRequest(ctx.events.listeners('runs/recover-request', target), request, {
             ...preparation,
             failure,
           }),
@@ -370,13 +377,13 @@ export class SessionRun {
         },
       };
     };
-    const answer = await requireService(ctx, 'harnessAgent')
+    const answer = await agent
       .run(ctx, {
         signal,
         retry: modelRetry(ctx, id),
         onEvent: (event) => {
           const displays: RecordPresentation[] = [];
-          for (const { callback } of ctx.events.listeners('agent/records', target)) {
+          for (const { callback } of ctx.events.listeners('runs/records', target)) {
             const contribution = callback(event, publisher);
             if (!contribution?.length) continue;
             if (event.type !== 'assistant')

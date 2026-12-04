@@ -153,7 +153,7 @@ async function checkPackage() {
       import { selectModel } from 'mini-harness/models/selection';
       import type { RunPort } from 'mini-harness/runs';
       import type { TaskPort } from 'mini-harness/tasks';
-      import type { InputContext } from 'mini-harness/agent/events';
+      import type { InputContext } from 'mini-harness/runs/events';
       import type { PromptPort } from 'mini-harness/agent/prompt';
       import type { CapabilityObservation } from 'mini-harness/observations';
       import type { ToolProjection } from 'mini-harness/conversation/display-events';
@@ -204,18 +204,18 @@ async function checkPackage() {
       pluginData.write('state', { count: 1 });
       pluginSecrets.read('credential');
       ctx.on('internal/update', () => {});
-      ctx.on('agent/prepare-input', (content, context: InputContext) => context.source === 'agent' ? content : undefined);
-      ctx.on('agent/project-messages', (messages) => messages);
-       ctx.on('agent/prepare-request', (request) => ({ ...request, systemPrompt: request.systemPrompt.trim(), inputMeasurement: undefined }));
+      ctx.on('runs/prepare-input', (content, context: InputContext) => context.source === 'agent' ? content : undefined);
+      ctx.on('runs/project-messages', (messages) => messages);
+       ctx.on('runs/prepare-request', (request) => ({ ...request, systemPrompt: request.systemPrompt.trim(), inputMeasurement: undefined }));
       ctx.effect(() => prompt.register({ id: 'status', render: ({ cwd }) => typeof cwd === 'string' ? cwd : undefined }));
-      ctx.on('agent/tool-result', (content) => content);
+      ctx.on('runs/tool-result', (content) => content);
       ctx.on('harness/observe', (event: CapabilityObservation) => {
         if (event.type === 'run-ended') void event.run.id;
       });
       ctx.on('conversation/tool-projection', ({ content }: ToolProjection) => content);
       void records.append({ note: 'seen' });
       // @ts-expect-error Input listeners return native user content.
-      ctx.on('agent/prepare-input', () => ({ arbitrary: true }));
+      ctx.on('runs/prepare-input', () => ({ arbitrary: true }));
       void ctx.harnessPluginSettings.set('showDetails', true);
       ctx.effect(() => routes.register('GET', '/api/example/:id', ({ params }) => params.id));
       ctx.effect(() => ctx.harnessUpgrades.register('/api/example/updates', (_request, socket, _head, signal) => {

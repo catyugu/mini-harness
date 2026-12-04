@@ -1,13 +1,15 @@
+import type { Plugin } from 'mini-harness/cordis';
+import type {} from './execution-events.ts';
 import { randomUUID } from 'node:crypto';
-import type { AgentEvent } from './api.ts';
+import type { AgentEvent } from '@mini-harness/agent/api';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 
-const owner = { pluginId: 'core:agent', instanceId: 'core:agent' };
+const owner = { pluginId: 'agent-reasoning', instanceId: 'agent-reasoning' };
 const kind = 'reasoning';
 const title = 'Reasoning';
 
 /** Associate live reasoning with its single durable assistant message. */
-export function reasoningRecords() {
+function reasoningRecords() {
   const live = new WeakMap<RecordPublisher, string>();
   return (event: AgentEvent, sink: RecordPublisher) => {
     let id = live.get(sink);
@@ -32,3 +34,16 @@ export function reasoningRecords() {
     if (id) sink.remove(id);
   };
 }
+
+export const pluginMetadata = {
+  title: 'Agent reasoning',
+  description: 'Show the reasoning returned by the model in conversation history',
+  browser: 'packages/runs/src/browser/reasoning.js',
+  browserStyles: ['packages/runs/src/browser/reasoning.css'],
+};
+
+export const plugin: Plugin.Object = {
+  apply(ctx) {
+    ctx.on('runs/records', reasoningRecords());
+  },
+};

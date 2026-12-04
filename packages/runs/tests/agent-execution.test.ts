@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { Type } from 'typebox';
 import { randomUUID } from 'node:crypto';
-import { Inbox, type InboxItem } from '../src/inbox.ts';
+import { Inbox } from '../src/inbox.ts';
+import type { InboxItem } from '../src/execution-api.ts';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunStreamEvent } from '../src/shared/stream.ts';
 import { SessionRun } from '../src/session-run.ts';
@@ -90,19 +91,20 @@ async function fixture(
     register: () => () => {},
     select: () => undefined,
   });
+  ctx.provide('harnessModelPreference', { recent: () => model, remember: () => {} });
   ctx.provide('harnessToolExecutor', executor);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
-  if (retryModel) ctx.on('agent/model-retry', retryModel);
+  if (retryModel) ctx.on('runs/model-retry', retryModel);
   const sessionRun = new SessionRun(sessions);
   const record = sessions.create();
-  type Prompt = Parameters<SessionRun['prompt']>;
+  type Run = Parameters<SessionRun['execute']>;
   const agent = {
     async prompt(
-      ctx: Prompt[0],
-      record: Prompt[1],
+      ctx: Run[0],
+      record: Run[1],
       text: string,
-      emit: Prompt[2],
-      options: Omit<Prompt[3], 'task' | 'revision'> & {
+      emit: Run[2]['emit'],
+      options: Pick<Run[2], 'signal'> & {
         choice?: InboxItem['model'];
         images?: InboxItem['images'];
         thinkingLevel?: InboxItem['thinkingLevel'];
@@ -120,7 +122,7 @@ async function fixture(
       let answer = '';
       while (new Inbox(log).pending().length)
         answer = await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-          sessionRun.prompt(ctx, record, emit, { ...options, signal: task.signal, task }),
+          sessionRun.execute(ctx, record, { emit, inbox: new Inbox(log), signal: task.signal, task }),
         ).result;
       return answer;
     },
@@ -200,7 +202,6 @@ test('an alternative executor owns the model protocol and executes without the r
     }),
   );
   await agent.prompt(ctx, record, 'Change it', () => {}, {
-    fallback: model,
     signal: new AbortController().signal,
   });
   assert.equal(executions, 0);
@@ -240,7 +241,6 @@ test('duplicate tool call identities fail before executing any side effect', asy
   );
   await assert.rejects(
     agent.prompt(ctx, record, 'Change it', () => {}, {
-      fallback: model,
       signal: new AbortController().signal,
     }),
     /duplicate.*tool|tool.*duplicate/i,
@@ -286,7 +286,6 @@ test('tool execution uses the advertised registration and does not execute a hot
     );
   };
   await agent.prompt(ctx, record, 'Change it', () => {}, {
-    fallback: model,
     signal: new AbortController().signal,
   });
   assert.equal(executions, 0);
@@ -329,7 +328,6 @@ test('malformed tool arguments become durable error results without invoking the
   );
   assert.equal(
     await agent.prompt(ctx, record, 'Inspect', () => {}, {
-      fallback: model,
       signal: new AbortController().signal,
     }),
     'Recovered',
@@ -387,7 +385,7 @@ test('cancellation closes the whole tool batch durably and never executes later 
       (event) => {
         events.push(event);
       },
-      { fallback: model, signal: controller.signal },
+      { signal: controller.signal },
     ),
     /Stopped by test/,
   );
@@ -434,7 +432,6 @@ test('interrupted calls receive an error record before the next prompt and are n
   );
   sessions.log(record.id).append({ type: 'message', message: toolsAnswer(call('interrupted', 'change')) });
   await agent.prompt(ctx, record, 'Continue', () => {}, {
-    fallback: model,
     signal: new AbortController().signal,
   });
   assert.equal(executed, 0);
@@ -465,7 +462,6 @@ test('identical queued text preserves each attachment identity and is delivered 
     },
   });
   const run = agent.prompt(ctx, record, 'Initial', () => {}, {
-    fallback: model,
     signal: new AbortController().signal,
   });
   await ready;
@@ -553,7 +549,6 @@ test('steering accepts off, skips deterministic failures and resets incompatible
       events.push(event);
     },
     {
-      fallback: model,
       signal: new AbortController().signal,
       thinkingLevel: 'off',
     },
@@ -681,7 +676,7 @@ test(
           if (event.message.toolCallId === 'two') release();
         }
       },
-      { fallback: model, signal: AbortSignal.timeout(3000) },
+      { signal: AbortSignal.timeout(3000) },
     );
     assert.deepEqual(started, ['before', 'one', 'two', 'after']);
     assert.deepEqual(snapshots, [
@@ -719,7 +714,7 @@ test('the retry policy cannot replay a model attempt after output has streamed',
       (event) => {
         if (event.type === 'delta') deltas.push(event.text);
       },
-      { fallback: model, signal: new AbortController().signal },
+      { signal: new AbortController().signal },
     ),
     /Transport closed after output/,
   );
@@ -774,18 +769,18 @@ test('request recovery composes with prepared parameters and repeatable message 
       },
     },
   );
-  ctx.on('agent/project-messages', (messages) => {
+  ctx.on('runs/project-messages', (messages) => {
     projections++;
     return [
       ...messages,
       { role: 'user', timestamp: 0, content: [{ type: 'text', text: 'Temporary context' }] },
     ];
   });
-  ctx.on('agent/prepare-request', (request) => {
+  ctx.on('runs/prepare-request', (request) => {
     preparations++;
     return { ...request, maxTokens: 512, systemPrompt: request.systemPrompt + ' [prepared]' };
   });
-  ctx.on('agent/recover-request', async (request, step) => {
+  ctx.on('runs/recover-request', async (request, step) => {
     assert.equal(step.failure.kind, 'context-overflow');
     recoveries++;
     if (recoveries === 1) return { ...request, systemPrompt: request.systemPrompt + ' [repair]' };
@@ -800,7 +795,6 @@ test('request recovery composes with prepared parameters and repeatable message 
   });
   assert.equal(
     await agent.prompt(ctx, record, 'Recover', () => {}, {
-      fallback: model,
       signal: new AbortController().signal,
     }),
     'Done',
@@ -837,7 +831,6 @@ test('a queued follow-up can preselect the next model and thinking level', async
     },
   });
   const pending = agent.prompt(ctx, record, 'Initial', () => {}, {
-    fallback: model,
     signal: new AbortController().signal,
   });
   await started;

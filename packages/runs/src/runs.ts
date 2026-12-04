@@ -3,7 +3,6 @@ import { userContent } from '@mini-harness/sessions/user-content';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { ProfileScopes } from '@mini-harness/plugin-api/configuration';
 import { DomainError } from '@mini-harness/platform/errors';
 import { terminal, type TaskEvent, type TaskPort, type TaskSnapshot } from '@mini-harness/tasks/api';
@@ -13,13 +12,12 @@ import { defaultMessageMode, messageModes } from './shared/queue.ts';
 import type { Attachment, InputSource } from '@mini-harness/input/message';
 import type { CapabilityObservation } from '@mini-harness/plugin-api/observations';
 import { Inbox, inboxProjection } from './inbox.ts';
-import { assertImageInput } from '@mini-harness/models/selection';
-import { selectInputModel, SessionRun } from './session-run.ts';
 import { recordPublisher, type RunEvent } from './shared/stream.ts';
 import { isRunning, type RunDetails, type RunInfo } from './shared/run-state.ts';
 import { projectTimeline, recordRun, runRecords, settledPrefix } from './history.ts';
 import { RunEvents } from './events.ts';
 import type { RunInput, RunPolicy, RunPort, RunSubmission } from './api.ts';
+import type {} from './execution-api.ts';
 import type { SessionStore } from '@mini-harness/sessions/records';
 
 interface Revision extends RunInput {
@@ -50,8 +48,6 @@ export class Runs implements RunPort {
     private readonly tasks: TaskPort,
     private readonly scopes: ProfileScopes,
     private readonly observe: (event: CapabilityObservation, signal?: AbortSignal) => void,
-    private readonly recent: () => ModelChoice | undefined,
-    private readonly sessionRun: SessionRun,
   ) {}
 
   private changed(id: string) {
@@ -143,7 +139,6 @@ export class Runs implements RunPort {
 
   private launch(id: string, revision?: Revision) {
     const record = this.assertIdle(id);
-    const fallback = this.recent();
     const prepared = revision && {
       ...this.registry.prepareInput(id, revision.message, revision.attachments),
       model: revision.model,
@@ -154,7 +149,8 @@ export class Runs implements RunPort {
     const owner = this.lane(id);
     const context = this.scopes.context(`session:${id}`);
     const policy: RunPolicy | undefined = context.bail('runs/policy', id);
-    const pending = new Set(new Inbox(this.registry.log(id)).pending().map(({ id }) => id));
+    const inbox = new Inbox(this.registry.log(id));
+    const pending = new Set(inbox.pending().map(({ id }) => id));
     let runSource: InputSource | undefined;
     let events: RunEvents;
     const task = this.tasks.start<string>(
@@ -167,11 +163,16 @@ export class Runs implements RunPort {
         pool: policy?.pool,
       },
       (task) => {
-        return this.withAgentContext(id, task.signal, (ctx, signal) =>
-          this.sessionRun.prompt(
-            ctx,
-            record,
-            (event) => {
+        return this.withRunContext(id, task.signal, async (ctx, signal) => {
+          const strategy = ctx.get('harnessRunExecution');
+          if (!strategy)
+            throw new DomainError('unavailable', 'No conversation execution strategy is available');
+          return strategy.execute(ctx, record, {
+            inbox,
+            task,
+            signal,
+            revision: prepared,
+            emit: (event) => {
               if (event.type !== 'user') {
                 events.publish(event);
                 return;
@@ -193,16 +194,7 @@ export class Runs implements RunPort {
                 model: event.model,
               });
             },
-            {
-              fallback,
-              signal,
-              task,
-              revision: prepared,
-            },
-          ),
-        ).catch((error) => {
-          task.signal.throwIfAborted();
-          throw error;
+          });
         });
       },
     );
@@ -240,7 +232,7 @@ export class Runs implements RunPort {
 
   send(id: string, input: RunSubmission) {
     this.assertOpen();
-    this.registry.assertAvailable(id);
+    const record = this.registry.assertAvailable(id);
     const origin = input.origin ?? { source: 'plugin' };
     const mode = input.mode ?? (origin.source === 'user' ? defaultMessageMode : 'queue');
     if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
@@ -268,17 +260,7 @@ export class Runs implements RunPort {
         // Lazy scopes resolve their model during delivery.
         if (!(error instanceof DomainError) || error.code !== 'unavailable') throw error;
       }
-      const models = context?.get('harnessModels');
-      if (models) {
-        const { capabilities } = selectInputModel(
-          models,
-          selection,
-          log.projection(),
-          this.recent(),
-          this.registry.get(id)?.parentId ?? null,
-        );
-        assertImageInput(capabilities, imageCount);
-      }
+      if (context) context.get('harnessRunExecution')?.checkImages?.(context, record, selection, imageCount);
     }
     inbox.enqueue({
       id: messageId,
@@ -505,8 +487,8 @@ export class Runs implements RunPort {
     const task = this.tasks.start(
       { owner: this.lane(id), lane: this.lane(id), provider, signal: this.ctx.fiber.signal },
       ({ id: taskId, signal }) =>
-        this.withAgentContext(id, signal, async (ctx, signal) => {
-          this.sessionRun.closeUnfinishedTools(this.registry.log(id));
+        this.withRunContext(id, signal, async (ctx, signal) => {
+          ctx.get('harnessRunExecution')?.beforeTask?.(id);
           return work(ctx, signal, taskId);
         }),
     );
@@ -519,7 +501,7 @@ export class Runs implements RunPort {
     }
   }
 
-  private async withAgentContext<T>(
+  private async withRunContext<T>(
     id: string,
     signal: AbortSignal,
     work: (ctx: Context, signal: AbortSignal) => Promise<T>,
@@ -529,16 +511,12 @@ export class Runs implements RunPort {
     signal.throwIfAborted();
     const scope = this.scopes.context(key);
     const keyForRun = this.registry.runScope(id)!;
-    const services = ['harnessAgent', 'harnessModels', 'harnessLlm', 'harnessToolExecutor'];
-    const fiber = tagScope(scope.extend(), keyForRun).inject(services, () => {});
+    const fiber = tagScope(scope.extend(), keyForRun).inject([], () => {});
     try {
       await fiber;
-      for (const service of services)
-        if (!fiber.ctx.get(service))
-          throw new DomainError('unavailable', 'Required service is unavailable: ' + service);
       return await fiber.run(async (signal) => {
         for (const { context, callback } of fiber.ctx.events.listeners(
-          'agent/setup',
+          'runs/setup',
           scopeTarget(fiber.ctx),
         )) {
           await context.fiber.run(async (signal) => {

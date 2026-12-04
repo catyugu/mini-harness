@@ -1,6 +1,6 @@
 # Runs
 
-Runs owns conversation admission, Inbox delivery, model selection and live replay. A Run uses a Task with an exclusive conversation lane. Its Run ID is the Task ID.
+Runs owns conversation admission, Inbox delivery and live replay. A Run uses a Task with an exclusive conversation lane. Its Run ID is the Task ID.
 
 ## Public API
 
@@ -30,9 +30,32 @@ const receipt = ctx.harnessRuns.send(sessionId, {
 
 Runs registers submission, status, revision, cancellation, failed-input and queue HTTP routes through Transport. A revision changes the selected branch, so replay emits a current branch snapshot when a cursor crosses a committed revision.
 
+## Execution strategy
+
+The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Runs supplies the task context, durable inbox, revision input and replay publisher to the strategy. Its signal owns cancellation.
+
+## Conversation hooks
+
+[`mini-harness/runs/events`](src/execution-events.ts) declares the hooks used by Runs:
+
+| Hook                    | Purpose                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `runs/setup`            | Register scoped capabilities before execution.                                |
+| `runs/records`          | Observe native events and contribute assistant record presentations.          |
+| `runs/prepare-input`    | Transform prepared user content before acceptance.                            |
+| `runs/project-messages` | Repeatable model-visible message projection.                                  |
+| `runs/prepare-request`  | Prepare the final request once per turn.                                      |
+| `runs/recover-request`  | Repair the last attempted request; the first handler to accept recovery wins. |
+| `runs/model-retry`      | Choose whether to retry a failed request before output has streamed.          |
+| `runs/tool-result`      | Transform accepted tool content after raw execution is persisted.             |
+
+These hooks are dispatched by conversation orchestration in Runs; a direct `harnessAgent.run` call uses its supplied callbacks. The native execution API and model request loop do not import session contracts. The conversation execution plugin owns scoped policy dispatch and record contributions. `runs/setup` receives the target Run Context. Resolve the target tool or prompt service from that Context and pass the contributing Context as the registration provider. Return the registration disposer (or an effect disposer for multiple registrations). Runs binds it to both the contributing Fiber and the Run, so either lifetime ending releases the contribution. Synchronous record observers own any per-run state they need. Return transformed values instead of mutating inputs. The [execution reference](../../docs/subsystems/execution.md) describes their position in the persistence flow.
+
+Request recovery uses the last attempted request and the same turn's executor and tool capabilities. Preparation hooks and executor presentation run once per logical turn. Both preparation and recovery handlers can call `step.projectMessages(messages, signal)` to project replacement conversation messages through `runs/project-messages` and the selected model's input capabilities. This operation neither accepts nor produces a request. Put repeatable, nonpersistent message contributions in `runs/project-messages`; use `runs/prepare-request` for once-per-turn effects and final request parameters. A handler replacing projected messages or changing measured parameters must invalidate or update the input measurement.
+
 ## Record publication
 
-Runs owns volatile record updates and their ordered replay. Plugins obtain `liveRecords(sessionId, runId)` and use its `set`, channel `append` and `remove` operations with stable record IDs. A committed Session display record with the same ID replaces its live counterpart. The producer defines the record's meaning and renderer; Runs does not interpret its channels. Runs dispatches `agent/records` to active contributors for each native Agent event. `runTask(provider, id, work)` schedules independent work in the conversation lane under the Fiber that implements it.
+Runs owns volatile record updates and their ordered replay. Plugins obtain `liveRecords(sessionId, runId)` and use its `set`, channel `append` and `remove` operations with stable record IDs. A committed Session display record with the same ID replaces its live counterpart. The producer defines the record's meaning and renderer; Runs does not interpret its channels. Runs dispatches `runs/records` to active contributors for each native Agent event. `runTask(provider, id, work)` schedules independent work in the conversation lane under the Fiber that implements it.
 
 Foreground tool output is streamed in named channels. Runs owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. File-changing plugins report paths using `recordChange` for the matching execution rather than requiring Runs to interpret tool result metadata.
 

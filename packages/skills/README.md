@@ -34,7 +34,7 @@ Root and directory links are followed with physical-directory cycle detection an
 
 ## Integration and lifetime
 
-The server [manifest](src/manifest.ts) requires application paths, Workspaces, Sessions, Tools, Prompt and Profile scopes. [setup.ts](src/server/setup.ts) contributes a prompt section, a user-only `agent/prepare-input` listener and the read-only `load_skill` tool. The listener does not interpret plugin- or agent-originated input as a user invocation.
+The server [manifest](src/manifest.ts) requires application paths, Workspaces, Sessions, Tools, Prompt and Profile scopes. [setup.ts](src/server/setup.ts) contributes a prompt section, a user-only `runs/prepare-input` listener and the read-only `load_skill` tool. The listener does not interpret plugin- or agent-originated input as a user invocation.
 
 When HTTP routing is available, `/api/workspaces/:id/skills` lists the workspace's skills. A supplied session must belong to that workspace; the route prepares its scope first. The browser entry registers composer commands and a skill button, refreshes for the current workspace/conversation, and aborts obsolete requests. Cordis disposes these registrations with the plugin.
 

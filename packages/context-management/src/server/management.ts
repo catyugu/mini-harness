@@ -7,7 +7,7 @@ import {
 } from '@mini-harness/llm/api';
 import type { ModelCatalogPort } from '@mini-harness/models/api';
 import type { ModelFailure, ModelRetry } from '@mini-harness/agent/api';
-import type { RequestPreparation } from '@mini-harness/agent/events';
+import type { RequestPreparation } from '@mini-harness/runs/execution-events';
 import { requestModel } from '@mini-harness/agent/model-request';
 import { selectModel } from '@mini-harness/models/selection';
 import { DomainError } from '@mini-harness/platform/errors';

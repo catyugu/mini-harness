@@ -105,7 +105,7 @@ import { appendFileSync } from 'node:fs';
 export const provide = ['inputTransform'];
 export const apply = (ctx) => {
       ctx.provide('inputTransform', true);
-      ctx.on("agent/prepare-input", (content, { original }) => {
+      ctx.on("runs/prepare-input", (content, { original }) => {
         appendFileSync(${JSON.stringify(trace)}, 'prepare ' + original.userText + '\\n');
         if (original.userText === 'Blocked') throw new Error('fixture input denied');
         return [...content, { type: 'text', text: '[z]' }];
@@ -120,7 +120,7 @@ export const apply = (ctx) => {
     `
 export const inject = ['inputTransform'];
 export const apply = (ctx) => {
-      ctx.on("agent/prepare-input", (content) => [...content, { type: 'text', text: '[a]' }]);
+      ctx.on("runs/prepare-input", (content) => [...content, { type: 'text', text: '[a]' }]);
     };
 `,
   );
@@ -221,21 +221,21 @@ export const apply = (ctx) => {
     `
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
-    ctx.on("agent/prepare-request", (request) => ({ ...request, systemPrompt: request.systemPrompt + '[second]', inputMeasurement: undefined }));
-    ctx.on("agent/prepare-request", (request, { turn }) => turn === 1 ? ({
+    ctx.on("runs/prepare-request", (request) => ({ ...request, systemPrompt: request.systemPrompt + '[second]', inputMeasurement: undefined }));
+    ctx.on("runs/prepare-request", (request, { turn }) => turn === 1 ? ({
       ...request, systemPrompt: request.systemPrompt + '[first]', inputMeasurement: undefined
     }) : undefined, { prepend: true });
-    ctx.on("agent/project-messages", (messages, { turn }) => turn === 1 ? [
+    ctx.on("runs/project-messages", (messages, { turn }) => turn === 1 ? [
       ...messages, { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() }
     ] : undefined);
-    ctx.on("agent/model-retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? {} : undefined);
+    ctx.on("runs/model-retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? {} : undefined);
     ctx.effect(() => ctx.harnessTools.register({ name: 'check', description: 'Check mode', parameters: { type: 'object' },
       async execute({ mode }) {
         if (mode !== 'allowed') throw new Error('denied input');
         return { state: 'finished', content: [{ type: 'text', text: 'Value' }] };
       }
     }));
-    ctx.on("agent/tool-result", (content, { tool }) => tool === 'check'
+    ctx.on("runs/tool-result", (content, { tool }) => tool === 'check'
       ? [{ type: 'text', text: content[0].text + ' transformed' }] : undefined);
     ctx.on("conversation/tool-projection", ({ content, tool }) =>
       tool === 'check' && content[0]?.text === 'Value transformed'
@@ -337,7 +337,7 @@ export const apply = (ctx) => {
         return { state: 'finished', content: [{ type: 'text', text: 'private value' }] };
       }
     }));
-    ctx.on("agent/tool-result", (content, { tool }) => {
+    ctx.on("runs/tool-result", (content, { tool }) => {
       if (tool === 'sensitive') throw new Error('broken redactor');
       return content;
     });
@@ -377,7 +377,7 @@ test('an invalid transformed request fails before the provider is invoked', asyn
     {},
     `
 export const apply = (ctx) => {
-    ctx.on("agent/project-messages", () => [{ role: 'toolResult', toolCallId: 'missing',
+    ctx.on("runs/project-messages", () => [{ role: 'toolResult', toolCallId: 'missing',
       toolName: 'example', timestamp: Date.now(), state: 'finished', content: [] }]);
   };
 `,
@@ -440,7 +440,7 @@ test('unloading a request hook signals cancellation and waits for cleanup', { ti
     `
 export const apply = (ctx) => {
     const state = globalThis[Symbol.for('mini-harness-test-hook-drain')];
-    ctx.on("agent/project-messages", async (_messages, { signal }) => {
+    ctx.on("runs/project-messages", async (_messages, { signal }) => {
       signal.addEventListener('abort', state.cancelled, { once: true });
       state.entered();
       await state.hold;

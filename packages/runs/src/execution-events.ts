@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
-import type { AgentEvent, ModelFailure, ModelRetry } from './api.ts';
+import type { AgentEvent, ModelFailure, ModelRetry } from '@mini-harness/agent/api';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { InputSource, PreparedMessage } from '@mini-harness/input/message';
@@ -56,22 +56,22 @@ export type ToolResultTransform = Transform<ToolResult['content'], ToolResultCon
 declare module 'mini-harness/cordis' {
   interface Events {
     /** Configure capabilities before the first step. Cleanup is owned by both the Run and contributor. */
-    'agent/setup'(
+    'runs/setup'(
       target: Context,
       sessionId: string,
       signal: AbortSignal,
     ): void | (() => void | Promise<void>) | Promise<void | (() => void | Promise<void>)>;
     /** Synchronous observer; presentations belong to the committed assistant message. */
-    'agent/records'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;
-    'agent/tool-result': ToolResultTransform;
-    'agent/prepare-input': InputPreparation;
+    'runs/records'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;
+    'runs/tool-result': ToolResultTransform;
+    'runs/prepare-input': InputPreparation;
     /** Repeatable message projection, including ephemeral message contributions. */
-    'agent/project-messages': MessageProjection;
+    'runs/project-messages': MessageProjection;
     /** Prepare the final request once per logical turn. */
-    'agent/prepare-request': Transform<LlmRequest, RequestPreparation>;
+    'runs/prepare-request': Transform<LlmRequest, RequestPreparation>;
     /** Repair the actual last attempt's prepared request, or return undefined to decline. */
-    'agent/recover-request': Transform<LlmRequest, RequestRecovery>;
-    'agent/model-retry': ModelRetryHandler;
+    'runs/recover-request': Transform<LlmRequest, RequestRecovery>;
+    'runs/model-retry': ModelRetryHandler;
   }
 }
 
@@ -79,7 +79,7 @@ declare module 'mini-harness/cordis' {
 export function modelRetry(ctx: Context, sessionId: string) {
   return async (failure: ModelFailure) => {
     const { signal, ...input } = failure;
-    for (const { context, callback } of ctx.events.listeners('agent/model-retry', scopeTarget(ctx))) {
+    for (const { context, callback } of ctx.events.listeners('runs/model-retry', scopeTarget(ctx))) {
       const retry = await context.fiber.run((signal) => callback({ ...input, sessionId, signal }), signal);
       if (retry !== undefined) return retry;
     }

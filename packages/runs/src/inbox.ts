@@ -1,20 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { SessionEntry, SessionLogPort, SessionLogReader } from '@mini-harness/sessions/log-api';
-import type { ImageInput, MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
-import type { ModelSelection, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { messageModes, type MessageMode, type QueueEntry } from './shared/queue.ts';
 
-export interface InboxItem {
-  id: string;
-  mode: MessageMode;
-  origin?: MessageOrigin;
-  resume?: true;
-  text: string;
-  images: ImageInput[];
-  input?: PreparedMessage;
-  model?: ModelSelection;
-  thinkingLevel?: ThinkingLevel | null;
-}
+import type { InboxItem } from './execution-api.ts';
 
 type InboxEvent =
   | { type: 'enqueue'; item: InboxItem }

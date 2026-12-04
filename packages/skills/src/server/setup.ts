@@ -9,7 +9,7 @@ export function setup(ctx: Context) {
   const loader = new SkillLoader(defaultSkillRoots(ctx.harnessState.paths.home), (path, error) =>
     ctx.logger.warn('Could not discover skill at %s: %s', path, String(error)),
   );
-  ctx.on('agent/prepare-input', async (content, { source, original, cwd, signal }) => {
+  ctx.on('runs/prepare-input', async (content, { source, original, cwd, signal }) => {
     if (source !== 'user') return;
     const invocation = await loader.invocation(cwd, original.userText);
     signal.throwIfAborted();

@@ -32,7 +32,7 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
         `
     export const inject = ["harnessSessions"];
     export const apply = (ctx) => {
-          ctx.on("agent/tool-result", async (_content, { sessionId, tool }) => {
+          ctx.on("runs/tool-result", async (_content, { sessionId, tool }) => {
             if (tool === 'ls') await ctx.harnessSessions.records(sessionId, {
               pluginId: 'bad-renderer', instanceId: 'bad-renderer'
             }).append({}, { kind: 'progress', title: 'Tool progress record' });

@@ -96,10 +96,6 @@
       "types": "./dist/types/packages/agent/src/api.d.ts",
       "default": "./dist/packages/agent/src/api.js"
     },
-    "./agent/events": {
-      "types": "./dist/types/packages/agent/src/events.d.ts",
-      "default": "./dist/packages/agent/src/events.js"
-    },
     "./agent/prompt": {
       "types": "./dist/types/packages/agent/src/prompt-api.d.ts",
       "default": "./dist/packages/agent/src/prompt-api.js"
@@ -251,6 +247,14 @@
     "./runs/permissions": {
       "types": "./dist/types/packages/runs/src/shared/permissions.d.ts",
       "default": "./dist/packages/runs/src/shared/permissions.js"
+    },
+    "./runs/events": {
+      "types": "./dist/types/packages/runs/src/execution-events.d.ts",
+      "default": "./dist/packages/runs/src/execution-events.js"
+    },
+    "./runs/execution": {
+      "types": "./dist/types/packages/runs/src/execution-api.d.ts",
+      "default": "./dist/packages/runs/src/execution-api.js"
     }
   },
   "packageManager": "pnpm@10.34.9"

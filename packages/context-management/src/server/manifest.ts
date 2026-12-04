@@ -1,6 +1,6 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import { modelRetry, type RequestPreparation } from '@mini-harness/agent/events';
+import { modelRetry, type RequestPreparation } from '@mini-harness/runs/execution-events';
 import type { LlmRequest } from '@mini-harness/llm/api';
 import type {} from '@mini-harness/runs/api';
 import { prepareModelMessages, selectModel } from '@mini-harness/models/selection';
@@ -46,8 +46,8 @@ function setup(ctx: Context) {
       reason,
     );
   };
-  ctx.on('agent/prepare-request', (request, step) => prepare(request, step, 'normal'));
-  ctx.on('agent/recover-request', (request, step) => {
+  ctx.on('runs/prepare-request', (request, step) => prepare(request, step, 'normal'));
+  ctx.on('runs/recover-request', (request, step) => {
     const { kind } = step.failure;
     if (kind === 'context-overflow' || kind === 'image-limit') return prepare(request, step, kind);
   });

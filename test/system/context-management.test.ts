@@ -405,7 +405,7 @@ test('context overflow offloads images without dropping another plugin’s prepa
   assert.equal((await request(endpoint, 'PUT', { ...settings, autoCompact: false })).status, 200);
   let preparations = 0;
   ctx.on(
-    'agent/prepare-request',
+    'runs/prepare-request',
     (request) => {
       preparations++;
       return { ...request, maxTokens: 512, systemPrompt: request.systemPrompt + ' [prepared]' };

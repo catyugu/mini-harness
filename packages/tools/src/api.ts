@@ -26,8 +26,6 @@ export interface ToolDefinition<Arguments = Record<string, any>> extends ToolSch
   metadata?: Record<string, unknown>;
   /** Calls are serial unless this returns true for the validated arguments. */
   isConcurrencySafe?(args: Arguments): boolean;
-  /** Allow independent execution through start_background. */
-  background?: boolean;
   execute(args: Arguments, context: ToolContext): Promise<ToolResult>;
 }
 

@@ -69,7 +69,8 @@ export class Background {
     const tool = provider.harnessTools
       .list({ resourceId: sessionId, scope: sessions.scope(sessionId) })
       .find((candidate) => candidate.name === name);
-    if (!tool?.background) throw new Error('Tool does not support background execution: ' + name);
+    if (!tool?.tags?.includes('background'))
+      throw new Error('Tool does not support background execution: ' + name);
     const policy = () => provider.get('harnessToolPolicy')?.(sessionId, tool) !== false;
     if (!policy()) throw new Error('Tool denied by conversation policy: ' + name);
     const prepared = prepareTool(tool, args);

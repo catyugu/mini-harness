@@ -128,7 +128,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     name: 'fixture_work',
     description: 'Produce output until cancelled',
     parameters: { type: 'object' },
-    background: true,
+    tags: ['background'],
     async execute(_, { signal, write }) {
       write('Still running', 'stdout');
       return new Promise((_, reject) => {

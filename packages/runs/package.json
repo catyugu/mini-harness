@@ -9,18 +9,24 @@
     "./run-state": "./src/shared/run-state.ts",
     "./browser/client": "./src/browser/client.ts",
     "./permissions": "./src/shared/permissions.ts",
-    "./queue": "./src/shared/queue.ts"
+    "./queue": "./src/shared/queue.ts",
+    "./execution-api": "./src/execution-api.ts",
+    "./execution-events": "./src/execution-events.ts"
   },
   "miniHarness": {
     "api": [
       "./api",
       "./stream",
       "./run-state",
-      "./permissions"
+      "./permissions",
+      "./execution-api",
+      "./execution-events"
     ],
     "profileModules": {
       "@mini-harness/runs": "./src/manifest.ts",
-      "@mini-harness/tool-policy": "./src/permission-policy.ts"
+      "@mini-harness/tool-policy": "./src/permission-policy.ts",
+      "@mini-harness/run-execution": "./src/default-execution.ts",
+      "@mini-harness/agent-reasoning": "./src/reasoning.ts#plugin"
     }
   },
   "dependencies": {

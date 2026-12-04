@@ -450,7 +450,7 @@ test('mobile background tasks and subagents use independent popovers', async ({ 
         name: 'fixture_background',
         label: 'Fixture job',
         description: 'Produce output and wait for cancellation',
-        background: true,
+        tags: ['background'],
         parameters: { type: 'object' },
         async execute(_, { signal, write }) {
           write('Task output is visible');

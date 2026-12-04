@@ -36,7 +36,7 @@ export function setup(ctx: Context) {
         },
         { additionalProperties: false },
       ),
-      background: true,
+      tags: ['background'],
       execute: async (args, { signal, write }): Promise<ToolResult> => {
         const cwd = workspace.workspacePath(sessionId);
         if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');

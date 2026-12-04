@@ -29,30 +29,11 @@ The executor presents tool schemas, interprets the assistant response and delive
 
 [`mini-harness/agent/prompt`](src/prompt-api.ts) declares `harnessPrompt`. Register named sections in an activation-owned effect. Selection uses the nearest scope, then the highest priority for the same section ID; equal winning priorities conflict. Selected sections render by ascending order and then ID. The caller supplies the fields required by each section, and rendering runs under the section provider's Fiber and the request signal.
 
-## Conversation hooks
-
-[`mini-harness/agent/events`](src/events.ts) declares the hooks used by Runs:
-
-| Hook                     | Purpose                                                                       |
-| ------------------------ | ----------------------------------------------------------------------------- |
-| `agent/setup`            | Register scoped capabilities before execution.                                |
-| `agent/records`          | Observe native events and contribute assistant record presentations.          |
-| `agent/prepare-input`    | Transform prepared user content before acceptance.                            |
-| `agent/project-messages` | Repeatable model-visible message projection.                                  |
-| `agent/prepare-request`  | Prepare the final request once per turn.                                      |
-| `agent/recover-request`  | Repair the last attempted request; the first handler to accept recovery wins. |
-| `agent/model-retry`      | Choose whether to retry a failed request before output has streamed.          |
-| `agent/tool-result`      | Transform accepted tool content after raw execution is persisted.             |
-
-These hooks are dispatched by conversation orchestration in Runs; a direct `harnessAgent.run` call uses its supplied callbacks. The native execution API and model request loop do not import session contracts. The conversation integration in `events.ts` owns scoped policy dispatch and record contributions. `agent/setup` receives the target Run Context. Resolve the target tool or prompt service from that Context and pass the contributing Context as the registration provider. Return the registration disposer (or an effect disposer for multiple registrations). Runs binds it to both the contributing Fiber and the Run, so either lifetime ending releases the contribution. Synchronous record observers own any per-run state they need. Return transformed values instead of mutating inputs. The [execution reference](../../docs/subsystems/execution.md) describes their position in the persistence flow.
-
-Request recovery uses the last attempted request and the same turn's executor and tool capabilities. Preparation hooks and executor presentation run once per logical turn. Both preparation and recovery handlers can call `step.projectMessages(messages, signal)` to project replacement conversation messages through `agent/project-messages` and the selected model's input capabilities. This operation neither accepts nor produces a request. Put repeatable, nonpersistent message contributions in `agent/project-messages`; use `agent/prepare-request` for once-per-turn effects and final request parameters. A handler replacing projected messages or changing measured parameters must invalidate or update the input measurement.
-
 ## Configuration, lifetime and failures
 
 The base Profile mounts separate `core:agent`, `core:prompt` and `core:prompt-defaults` entries. [Agent configuration](src/manifests/agent.ts) bounds a run's model steps. [Context Management](../context-management/README.md) prepares and repairs persistent conversation requests.
 
-The caller's signal owns cancellation. Agent reports phase, request, attempt metrics, assistant-start, text and thinking deltas, and assistant events through `onEvent`. The loop does not construct session or display records. The Agent plugin contributes its reasoning record through `agent/records` for conversation-bound runs. Model errors, invalid tool protocol and exhausting the turn limit reject the run. Transient retry applies before streamed output. A normalized context-limit error can invoke the caller’s recovery callback to replace the request for the same step.
+The caller's signal owns cancellation. Agent reports phase, request, attempt metrics, assistant-start, text and thinking deltas, and assistant events through `onEvent`. The loop does not construct session or display records. The optional Agent Reasoning plugin publishes reasoning for conversation-bound runs. Model errors, invalid tool protocol and exhausting the turn limit reject the run. Transient retry applies before streamed output. A normalized context-limit error can invoke the caller’s recovery callback to replace the request for the same step.
 
 ## Verification
 

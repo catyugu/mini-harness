@@ -815,7 +815,7 @@ test('Agent setup contributes to the Run’s resolved Tools and Prompt services'
     {},
     `
 export function apply(ctx) {
-  ctx.on('agent/setup', (run, id) => ctx.effect(function* () {
+  ctx.on('runs/setup', (run, id) => ctx.effect(function* () {
     const tools = run.get('harnessTools');
     const prompt = run.get('harnessPrompt');
     yield tools.register({
