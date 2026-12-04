@@ -9,11 +9,13 @@ import { projectHistory, projectToolEvent, projectToolResult } from './display-e
 export function setupSessionData(ctx: Context) {
   const { harnessSessions: sessions, harnessRuns: runs, harnessChanges: changes } = ctx;
   ctx.effect(() => changes.register('sessions'));
-  ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/sessions/search', ({ url, signal }) => {
-    const query = (url.searchParams.get('q') ?? '').trim();
-    if (query.length > 120) throw new HttpError('invalid_input', 'Search query is too long');
-    return searchSessions(sessions, query, signal);
-  }));
+  ctx.effect(() =>
+    ctx.harnessRoutes.register('GET', '/api/sessions/search', ({ url, signal }) => {
+      const query = (url.searchParams.get('q') ?? '').trim();
+      if (query.length > 120) throw new HttpError('invalid_input', 'Search query is too long');
+      return searchSessions(sessions, query, signal);
+    }),
+  );
   ctx.effect(() => {
     const invalidate = (event: Event) => {
       if (event instanceof CustomEvent) changes.invalidate('sessions', event.detail.id);

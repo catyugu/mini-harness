@@ -35,9 +35,7 @@ export const apply = (ctx) => {
   await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Persist this conversation');
   const route = '/extensions/records/entries';
   const value = { note: 'stored by the plugin' };
-  const beforePluginRecords = projectTimeline(
-    app.runtime.plugins.ctx.harnessSessions.log(session.id),
-  ).leafId;
+  const beforePluginRecords = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).leafId;
   const notes = '/extensions/records/notes?id=' + session.id;
   const added = await request(route, 'POST', { id: session.id, value });
   assert.equal(added.status, 200);

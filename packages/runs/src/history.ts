@@ -23,7 +23,11 @@ export function recordRun(sessions: SessionStore, run: RunInfo) {
 }
 
 /** Project visible messages and run attribution without constructing model context. */
-export function projectTimeline(log: SessionLogReader, records: ReturnType<typeof runRecords> = [], leafId = log.leafId) {
+export function projectTimeline(
+  log: SessionLogReader,
+  records: ReturnType<typeof runRecords> = [],
+  leafId = log.leafId,
+) {
   const branch = log.branch(leafId);
   const branchIds = new Set(branch.map(({ id }) => id));
   const timeline: RunHistoryEntry[] = [];
@@ -36,8 +40,10 @@ export function projectTimeline(log: SessionLogReader, records: ReturnType<typeo
       const { parentId, data: run } = records[index];
       runId = isRunning(run) ? run.id : undefined;
       const { id, state, error, startedAt, finishedAt } = run;
-      if ((parentId === null || branchIds.has(parentId)) &&
-        (state === 'failed' || state === 'cancelled' || state === 'interrupted'))
+      if (
+        (parentId === null || branchIds.has(parentId)) &&
+        (state === 'failed' || state === 'cancelled' || state === 'interrupted')
+      )
         timeline.push({ type: 'termination', id, state, error, startedAt, finishedAt });
     }
   }
@@ -52,7 +58,14 @@ export function projectTimeline(log: SessionLogReader, records: ReturnType<typeo
     if (message.role === 'assistant')
       for (const block of message.content)
         if (block.type === 'toolCall') calls.set(block.id, block.arguments);
-    timeline.push(displayMessage(entry, message, runId, message.role === 'toolResult' ? calls.get(message.toolCallId) : undefined));
+    timeline.push(
+      displayMessage(
+        entry,
+        message,
+        runId,
+        message.role === 'toolResult' ? calls.get(message.toolCallId) : undefined,
+      ),
+    );
   }
   advance(Infinity);
   return { timeline, leafId, model, thinkingLevel };

@@ -120,8 +120,7 @@ test('a single user turn supports repeated token-budget compaction while tools e
   assert.ok(checkpoints >= 2);
   const log = ctx.harnessSessions.log(session.id);
   assert.equal(
-    projectTimeline(log).timeline.filter((entry) => entry.type === 'message' && entry.role === 'user')
-      .length,
+    projectTimeline(log).timeline.filter((entry) => entry.type === 'message' && entry.role === 'user').length,
     1,
   );
   assert.ok(log.entries().filter(contextSplice).length >= 2);

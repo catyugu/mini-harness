@@ -34,14 +34,21 @@ export async function searchSessions(sessions: SessionStore, query: string, sign
     }
     let hit = find(id, 'title', title);
     if (!hit) {
-      const messages = sessions.inspectLog(id, (log) =>
-        log.branch().filter((entry) => entry.type === 'message' && entry.message.role !== 'toolResult').slice(-500)
-      ) ?? [];
+      const messages =
+        sessions.inspectLog(id, (log) =>
+          log
+            .branch()
+            .filter((entry) => entry.type === 'message' && entry.message.role !== 'toolResult')
+            .slice(-500),
+        ) ?? [];
       for (const entry of messages.reverse()) {
         if (entry.type !== 'message') continue;
         const message = entry.message;
-        const parts = message.role === 'user' ? userContent(message.content, entry.presentation).content : message.content;
-        const content = parts.flatMap((part) => part.type === 'text' ? [part.text] : []).join(' ');
+        const parts =
+          message.role === 'user'
+            ? userContent(message.content, entry.presentation).content
+            : message.content;
+        const content = parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ');
         hit = find(id, 'message', content.slice(0, 32768));
         if (hit) break;
       }
