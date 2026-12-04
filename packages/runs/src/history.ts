@@ -26,10 +26,14 @@ export function projectTimeline(
   records: ReturnType<typeof runRecords>,
   leafId?: string | null,
 ) {
-  const { timeline, timelineSequences, model, thinkingLevel, leafId: leaf, branchIds } = projectTranscript(
-    log,
-    leafId,
-  );
+  const {
+    timeline,
+    timelineSequences,
+    model,
+    thinkingLevel,
+    leafId: leaf,
+    branchIds,
+  } = projectTranscript(log, leafId);
   const entries: RunHistoryEntry[] = [];
   let index = 0;
   let runId: string | undefined;
