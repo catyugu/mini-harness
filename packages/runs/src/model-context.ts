@@ -21,10 +21,14 @@ export interface MessagePatch {
 export function applyMessagePatch(messages: NativeMessage[], patch: MessagePatch, end = messages.length) {
   const { start, deleteCount, insert } = patch;
   if (
-    !Number.isSafeInteger(start) || start < 0 ||
-    !Number.isSafeInteger(deleteCount) || deleteCount < 0 ||
-    start + deleteCount > end || !Array.isArray(insert)
-  ) throw new Error('Invalid message splice');
+    !Number.isSafeInteger(start) ||
+    start < 0 ||
+    !Number.isSafeInteger(deleteCount) ||
+    deleteCount < 0 ||
+    start + deleteCount > end ||
+    !Array.isArray(insert)
+  )
+    throw new Error('Invalid message splice');
   messages.splice(start, deleteCount, ...insert);
 }
 
