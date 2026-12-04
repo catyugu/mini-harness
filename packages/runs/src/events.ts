@@ -18,10 +18,6 @@ export class RunEvents {
   partial = '';
   private records: LiveRecord[] = [];
 
-  get activeRecords() {
-    return this.records;
-  }
-
   readonly handle: TaskHandle<string>;
   writeError?: Error;
 
@@ -37,8 +33,8 @@ export class RunEvents {
     };
   }
 
-  get activeTools() {
-    return this.tools;
+  activity() {
+    return { partial: this.partial, tools: this.tools, records: this.records };
   }
 
   publish(event: StreamEvent) {
@@ -82,9 +78,7 @@ export class RunEvents {
       emit({
         type: 'snapshot',
         ...history(),
-        partial: this.partial,
-        tools: this.activeTools,
-        records: this.activeRecords,
+        ...this.activity(),
         run: { ...this.info },
         sequence: this.info.sequence,
         runId: this.info.id,

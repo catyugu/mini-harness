@@ -69,12 +69,7 @@ export class Runs implements RunPort {
   }
 
   activity(id: string) {
-    const events = this.streams.get(id);
-    return {
-      partial: events?.partial,
-      tools: events?.activeTools ?? [],
-      records: events?.activeRecords ?? [],
-    };
+    return this.streams.get(id)?.activity() ?? { partial: undefined, tools: [], records: [] };
   }
 
   liveRecords(id: string, runId: string) {

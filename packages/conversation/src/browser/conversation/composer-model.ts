@@ -123,6 +123,22 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (!visit.aborted) void runs.refresh();
   }
 
+  async function withSubmission(owner: DraftOwner, current: Draft, work: () => Promise<void>) {
+    const version = current.version;
+    delete current.submissionError;
+    owner.submitting = true;
+    change();
+    try {
+      await work();
+    } catch (error) {
+      if (version === current.version && !(error instanceof DOMException && error.name === 'AbortError'))
+        current.submissionError = error instanceof Error ? error.message : String(error);
+    } finally {
+      delete owner.submitting;
+      if (entry() === owner) change();
+    }
+  }
+
   async function send() {
     const owner = entry();
     const current = owner.edit ?? owner.input;
@@ -139,20 +155,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (!text.trim() && !attachments.length && (revision?.images?.length ?? 0) === removedImages.length)
       return;
     const input = { message: text, attachments };
-    delete current.submissionError;
-    owner.submitting = true;
-    change();
-    try {
+    await withSubmission(owner, current, async () => {
       const run = await submit(input, current.options, revision && { ...revision.revision, removedImages });
       if (!run || run.inputEntryId !== null) clearAccepted(owner, current, version);
       else if (version === current.version && run.state === 'failed') current.failedRun = run.id;
-    } catch (error) {
-      if (version === current.version)
-        current.submissionError = error instanceof Error ? error.message : String(error);
-    } finally {
-      delete owner.submitting;
-      if (entry() === owner) change();
-    }
+    });
   }
 
   return {
@@ -307,11 +314,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const current = draft();
       if (run.inputEntryId === null && current.failedRun === run.id) return send();
       const visit = selection.signal;
-      delete current.submissionError;
-      let version = current.version;
-      owner.submitting = true;
-      change();
-      try {
+      const version = current.version;
+      await withSubmission(owner, current, async () => {
         const input = await readFailedInput(ctx, id, run.id, visit);
         if (visit.aborted || runs.get().run?.id !== run.id) return;
         if (!input) throw new Error('This run did not accept a message. Check the draft and send it again.');
@@ -331,15 +335,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
           current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';
           return;
         }
-        version = current.version;
         await submit(submission, current.options);
-      } catch (error) {
-        if (version === current.version && !(error instanceof DOMException && error.name === 'AbortError'))
-          current.submissionError = error instanceof Error ? error.message : String(error);
-      } finally {
-        delete owner.submitting;
-        if (entry() === owner) change();
-      }
+      });
     },
   };
 }

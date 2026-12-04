@@ -107,21 +107,20 @@ const plugin: Plugin.Object = {
         },
       };
     }
-    function models(ordered: Contribution[], lists = new Map<Contribution, ModelSummary[]>()) {
-      const summaries: ModelSummary[] = [];
+    function* models(ordered: Contribution[], lists = new Map<Contribution, ModelSummary[]>()) {
       const matches = new Map<string, ReturnType<typeof match>>();
       for (const entry of ordered) {
         if (!('source' in entry)) continue;
         for (const model of lists.get(entry) ?? entry.source.list()) {
           const key = JSON.stringify([model.provider, model.id]);
           if (!matches.has(key)) matches.set(key, match(ordered, model));
-          if (matches.get(key)?.definition?.entry === entry) {
-            summaries.push(model);
+          const selected = matches.get(key);
+          if (selected?.definition.entry === entry) {
+            yield { model, selected };
             matches.set(key, undefined);
           }
         }
       }
-      return summaries;
     }
     function add(entry: Contribution) {
       contributions.add(entry);
@@ -138,7 +137,7 @@ const plugin: Plugin.Object = {
           return add({ source, adapter, priority, owner, scope: scopeOf(owner) });
         },
         list() {
-          return models(visible(Service.caller(this)));
+          return Array.from(models(visible(Service.caller(this))), ({ model }) => model);
         },
         async available() {
           const caller = Service.caller(this);
@@ -153,7 +152,7 @@ const plugin: Plugin.Object = {
                 : [],
             ),
           );
-          return models(visible(caller), new Map(lists));
+          return Array.from(models(visible(caller), new Map(lists)), ({ model }) => model);
         },
         resolve(choice) {
           const ordered = visible(Service.caller(this));
@@ -161,14 +160,8 @@ const plugin: Plugin.Object = {
             const selected = match(ordered, { provider: choice.provider, id: choice.id });
             return selected && bind(selected);
           }
-          for (const entry of ordered) {
-            if (!('source' in entry)) continue;
-            for (const candidate of entry.source.list()) {
-              if (candidate.provider !== choice.provider) continue;
-              const winner = match(ordered, candidate);
-              if (winner?.definition.entry === entry) return bind(winner);
-            }
-          }
+          for (const { model, selected } of models(ordered))
+            if (model.provider === choice.provider) return bind(selected);
         },
         registerOverride(adapter, priority = 0) {
           const owner = Service.caller(this);
