@@ -10,7 +10,6 @@ type SessionOperation<Data = unknown> =
       type: 'message';
       message: NativeMessage;
       presentation?: PreparedMessage;
-      submissionId?: string;
       inboxId?: string;
       origin?: MessageOrigin;
       selection?: { model: ModelChoice; thinkingLevel?: ThinkingLevel };

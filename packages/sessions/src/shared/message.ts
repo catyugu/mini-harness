@@ -27,7 +27,6 @@ export interface UserViewMessage extends MessageFields {
   role: 'user';
   content: TextPart[];
   attachments: ViewAttachment[];
-  submissionId?: string;
   inboxId?: string;
   origin?: MessageOrigin;
 }

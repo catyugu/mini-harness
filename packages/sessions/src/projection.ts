@@ -30,7 +30,6 @@ export function displayMessage(
         role: 'user',
         ...userContent(message.content, entry.type === 'message' ? entry.presentation : undefined),
         ...(entry.type === 'message' && {
-          submissionId: entry.submissionId,
           inboxId: entry.inboxId,
           origin: entry.origin,
         }),

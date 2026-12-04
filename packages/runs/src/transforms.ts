@@ -1,17 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
+import type { Transform } from './execution-events.ts';
 import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
 
-interface AgentListener<Handler> {
-  context: Context;
-  callback: Handler;
-}
-
-type Transform<Value, Input> = AgentListener<
-  (value: Value, context: Input) => Value | undefined | Promise<Value | undefined>
->;
+type Listener<Value, Input> = { context: Context; callback: Transform<Value, Input> };
 
 async function invoke<Value, Input extends { signal: AbortSignal }>(
-  { context, callback }: Transform<Value, Input>,
+  { context, callback }: Listener<Value, Input>,
   value: Value,
   input: Input,
 ): Promise<Value | undefined> {
@@ -32,7 +26,7 @@ async function invoke<Value, Input extends { signal: AbortSignal }>(
 }
 
 export async function applyTransforms<Value, Input extends { signal: AbortSignal }>(
-  hooks: Transform<Value, Input>[],
+  hooks: Listener<Value, Input>[],
   value: Value,
   input: Input,
 ): Promise<Value> {
@@ -45,7 +39,7 @@ export async function applyTransforms<Value, Input extends { signal: AbortSignal
 }
 
 export async function recoverRequest<Value, Input extends { signal: AbortSignal }>(
-  hooks: Transform<Value, Input>[],
+  hooks: Listener<Value, Input>[],
   value: Value,
   input: Input,
 ): Promise<Value | undefined> {

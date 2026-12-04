@@ -24,7 +24,6 @@ export function executionInput(
       message: { role: 'user', content: prepared.content, timestamp: Date.now() },
       presentation: prepared.presentation,
       selection: prepared.selection,
-      submissionId: task.id,
       inboxId,
       origin,
     } as const;

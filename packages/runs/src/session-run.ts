@@ -85,7 +85,7 @@ export class SessionRun implements RunExecution {
         'unavailable',
         'Conversation execution requires Models, Agent and a Tool Executor',
       );
-    const submissionId = task.id;
+    const runId = task.id;
     signal.throwIfAborted();
     const log = this.sessions.log(id);
     if (!revision) closeUnfinishedTools(log);
@@ -186,7 +186,7 @@ export class SessionRun implements RunExecution {
       const preparation: RequestPreparation = {
         ...step,
         context: ctx,
-        runId: submissionId,
+        runId,
         binding,
         projectMessages,
       };
@@ -307,7 +307,7 @@ export class SessionRun implements RunExecution {
             if (!requestId) throw new Error('Missing model request for attempt');
             recordModelAttempt(log, {
               requestId,
-              runId: submissionId,
+              runId,
               step: modelStep,
               ...event.metrics,
             });

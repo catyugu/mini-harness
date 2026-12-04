@@ -14,7 +14,7 @@ export interface StepContext extends ToolTurn {
   readonly cwd?: string;
 }
 
-type Transform<Value, Input> = (
+export type Transform<Value, Input> = (
   value: Value,
   context: Input,
 ) => Value | undefined | Promise<Value | undefined>;

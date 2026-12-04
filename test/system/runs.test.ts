@@ -480,10 +480,10 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   await assert.rejects(expectPresent(runs.current(session.id)?.result, 'active run'));
   assert.equal(runs.info(session.id)?.state, 'failed');
   assert.ok(runs.info(session.id)?.inputEntryId);
-  const delivered = projectTimeline(log)
+  const delivered = runs.history(session.id)!
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user')
-    .find(({ submissionId }) => submissionId === failedId);
+    .find(({ runId }) => runId === failedId);
   assert.equal(delivered?.inboxId, 'recover-this');
   assert.deepEqual(runs.retryInput(session.id, failedId), {
     message: 'fail this queued input',
@@ -506,10 +506,10 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   const acceptedId = expectPresent(accepted.taskId, 'accepted task');
   await assert.rejects(expectPresent(runs.current(session.id)?.result, 'active run'));
   assert.equal(
-    projectTimeline(log)
+    runs.history(session.id)!
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user')
-      .find(({ submissionId }) => submissionId === acceptedId)?.inboxId,
+      .find(({ runId }) => runId === acceptedId)?.inboxId,
     accepted.messageId,
   );
   assert.deepEqual(runs.retryInput(session.id, acceptedId)?.missing, []);
