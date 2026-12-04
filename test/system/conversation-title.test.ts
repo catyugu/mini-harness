@@ -134,9 +134,12 @@ test(
 
     await sendRun(runs, session.id, 'Follow-up', undefined, { model });
     const log = sessions.log(session.id);
-    const sourceEntryId = expectPresent(log.entries().find((entry) =>
-      entry.type === 'message' && entry.origin?.source === 'user' && entry.inboxId,
-    )?.id, 'first input');
+    const sourceEntryId = expectPresent(
+      log
+        .entries()
+        .find((entry) => entry.type === 'message' && entry.origin?.source === 'user' && entry.inboxId)?.id,
+      'first input',
+    );
     await runs.reviseAndStart(session.id, {
       sourceEntryId,
       expectedLeafId: log.leafId,
