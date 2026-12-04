@@ -10,7 +10,9 @@ export function apply(ctx: Context) {
       return ctx.fiber.run(async (signal) => {
         const preference: ModelPreference | undefined = scope.get('harnessModelPreference');
         const model = preference?.recent() ?? { provider: 'example', id: 'echo' };
-        async function prepare(item: Pick<InboxItem, 'text' | 'images' | 'input'>): Promise<PreparedRunInput> {
+        async function prepare(
+          item: Pick<InboxItem, 'text' | 'images' | 'input'>,
+        ): Promise<PreparedRunInput> {
           return {
             content: [{ type: 'text', text: item.text }, ...item.images],
             presentation: item.input ?? { userText: item.text, attachments: [] },
@@ -18,7 +20,8 @@ export function apply(ctx: Context) {
           };
         }
         const { revision, inbox } = input;
-        const item = revision ?? await inbox.deliver(['interrupt', 'steer', 'queue'], signal, prepare, true);
+        const item =
+          revision ?? (await inbox.deliver(['interrupt', 'steer', 'queue'], signal, prepare, true));
         if (!item) return '';
         if (revision) revision.commit(await prepare(revision));
         signal.throwIfAborted();

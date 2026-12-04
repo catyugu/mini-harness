@@ -31,11 +31,7 @@ import type { MessageOrigin } from '@mini-harness/input/message';
 import { recordModelRequest, recordModelAttempt, recordModelDiagnostic } from './model-audit.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
-import {
-  type InboxItem,
-  type RunExecution,
-  type RunExecutionInput,
-} from './execution-api.ts';
+import { type InboxItem, type RunExecution, type RunExecutionInput } from './execution-api.ts';
 import {
   prepareModelMessages,
   resolveThinking,
@@ -143,12 +139,7 @@ export class SessionRun implements RunExecution {
 
     const originOf = (item: InboxItem): MessageOrigin => item.origin ?? { source: 'user' };
     const deliver = (modes: MessageMode[], requireInput = false) =>
-      inbox.deliver(
-        modes,
-        signal,
-        (item) => prepare(item, selection(item), originOf(item)),
-        requireInput,
-      );
+      inbox.deliver(modes, signal, (item) => prepare(item, selection(item), originOf(item)), requireInput);
     if (revision) {
       const origin = { source: 'user' } as const;
       revision.commit(

@@ -168,34 +168,38 @@ export class Runs implements RunPort {
           const strategy = ctx.get('harnessRunExecution');
           if (!strategy)
             throw new DomainError('unavailable', 'No conversation execution strategy is available');
-          const answer = await strategy.execute(ctx, record, executionInput(
-            this.registry.log(id),
-            task,
-            signal,
-            (event) => {
-              if (event.type !== 'user') {
+          const answer = await strategy.execute(
+            ctx,
+            record,
+            executionInput(
+              this.registry.log(id),
+              task,
+              signal,
+              (event) => {
+                if (event.type !== 'user') {
+                  events.publish(event);
+                  return;
+                }
+                events.info.inputEntryId = event.message.id;
+                if (event.message.id === this.firstUserInputId(id)) {
+                  const title = event.message.content[0]?.text || event.message.attachments[0]?.name;
+                  if (title) this.registry.rename(id, title, 'auto');
+                }
+                runSource ??= event.source;
                 events.publish(event);
-                return;
-              }
-              events.info.inputEntryId = event.message.id;
-              if (event.message.id === this.firstUserInputId(id)) {
-                const title = event.message.content[0]?.text || event.message.attachments[0]?.name;
-                if (title) this.registry.rename(id, title, 'auto');
-              }
-              runSource ??= event.source;
-              events.publish(event);
-              this.observe({
-                type: 'input-accepted',
-                sessionId: id,
-                inputEntryId: event.message.id,
-                parentId: record.parentId,
-                source: event.source,
-                runSource,
-                model: event.model,
-              });
-            },
-            prepared,
-          ));
+                this.observe({
+                  type: 'input-accepted',
+                  sessionId: id,
+                  inputEntryId: event.message.id,
+                  parentId: record.parentId,
+                  source: event.source,
+                  runSource,
+                  model: event.model,
+                });
+              },
+              prepared,
+            ),
+          );
           events.publish({ type: 'complete', text: answer });
           return answer;
         });
@@ -504,8 +508,7 @@ export class Runs implements RunPort {
     this.assertIdle(id);
     const task = this.tasks.start(
       { owner: this.lane(id), lane: this.lane(id), provider, signal: this.ctx.fiber.signal },
-      ({ id: taskId, signal }) =>
-        this.withRunContext(id, signal, (ctx, signal) => work(ctx, signal, taskId)),
+      ({ id: taskId, signal }) => this.withRunContext(id, signal, (ctx, signal) => work(ctx, signal, taskId)),
     );
     this.changed(id);
     try {

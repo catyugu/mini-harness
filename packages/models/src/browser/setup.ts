@@ -37,7 +37,10 @@ const setup = async (ctx: Context) => {
         ({ configured, provider, id }) => configured && choice?.provider === provider && choice.id === id,
       );
       if (!selected) return 'Choose a configured model before sending.';
-      if (!selected.input.includes('image') && attachments?.some(({ mimeType }) => mimeType.startsWith('image/')))
+      if (
+        !selected.input.includes('image') &&
+        attachments?.some(({ mimeType }) => mimeType.startsWith('image/'))
+      )
         return 'The selected model does not support image input. Choose an image-capable model and retry.';
     });
     composer.effect(() =>

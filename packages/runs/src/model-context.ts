@@ -161,4 +161,3 @@ export function closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
       });
   }
 }
-
