@@ -12,19 +12,21 @@ function setup(ctx: Context) {
       restore: (data) => (isCanonicalWorkspacePath(data) ? { path: data, expanded: new Set() } : undefined),
     },
     title: ({ path }) => (path === '.' ? 'Files' : (path.split('/').at(-1) ?? path)),
-    create: ({ path, expanded }, scope, signal) =>
-      fileTree(ctx, scope, path, signal, expanded, (path) => open(path, scope)),
+    create({ path, expanded }, workspaceId, signal) {
+      const scope = { workspaceId };
+      return fileTree(ctx, scope, path, signal, expanded, (path) => open(path, scope));
+    },
   });
   function open(path: string, { workspaceId }: WorkspaceView) {
     path = normalizeWorkspacePath(path);
-    tab.open({ owner: { workspaceId }, key: path, data: { path, expanded: new Set() } });
+    tab.open({ owner: workspaceId, key: path, data: { path, expanded: new Set() } });
   }
   ctx.provide('miniFileTree', { open });
   ctx.miniTabs.contribute('files', {
     title: 'Workspace files',
     icon: 'files',
     description: 'Browse files and folders.',
-    open: (scope) => open('.', scope),
+    open: (workspaceId) => open('.', { workspaceId }),
   });
   ctx.effect(() => fileCompletion(ctx));
 }

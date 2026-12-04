@@ -87,12 +87,12 @@ test('subagent configuration, recursive tree navigation, batch export and perman
     })
     .toBe(true);
   await ancestors.getByRole('button', { name: 'Child task', exact: true }).click();
-  await expect(page.locator('#conversationTitle')).toHaveText('Child task');
+  await expect(page.locator('#viewTitle')).toHaveText('Child task');
   await page.locator('.subagent-tasks').getByRole('button', { name: 'Subagents', exact: true }).click();
   await tasks.getByRole('button', { name: 'Open conversation: Leaf task', exact: true }).click();
-  await expect(page.locator('#conversationTitle')).toHaveText('Leaf task');
+  await expect(page.locator('#viewTitle')).toHaveText('Leaf task');
   await page.reload();
-  await expect(page.locator('#conversationTitle')).toHaveText('Leaf task');
+  await expect(page.locator('#viewTitle')).toHaveText('Leaf task');
   await expect(page.locator('.session-row .run-state')).toHaveCount(0);
   await page.getByRole('button', { name: 'Select conversations' }).click();
   await page.getByRole('checkbox', { name: 'Select Parent task', exact: true }).check();

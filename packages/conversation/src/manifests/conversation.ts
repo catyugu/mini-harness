@@ -1,11 +1,11 @@
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
+import { setup } from '../server/setup.ts';
 import { Type } from 'typebox';
 import { defaultMessageMode, messageModes } from '@mini-harness/runs/queue';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import { setup } from '../server/setup.ts';
 
-export const composerConfig = defineConfig(
+export const sendingModeConfig = defineConfig(
   Type.Object(
     {
       messageMode: Type.Union(
@@ -25,12 +25,16 @@ export const metadata: PluginInfo = {
   browser: 'packages/conversation/src/browser/conversation/setup.js',
 };
 
-const plugin: Plugin.Object = {
+export const stateMetadata: PluginInfo = {
+  title: 'Conversation state',
+  description: 'Selection, run projection and message contributions',
+  browser: 'packages/conversation/src/browser/conversation/state-setup.js',
+};
+
+export const state: Plugin.Object = {
   inject: ['harnessChanges', 'harnessSessions', 'harnessRuns', 'harnessRoutes'],
   apply: setup,
 };
-
-export default plugin;
 
 export const composerMetadata: PluginInfo = {
   title: 'Composer',
@@ -42,4 +46,16 @@ export const historyMetadata: PluginInfo = {
   title: 'History',
   description: 'Conversation messages and record contributions',
   browser: 'packages/conversation/src/browser/conversation/history-setup.js',
+};
+
+export const composerViewMetadata: PluginInfo = {
+  title: 'Composer view',
+  description: 'Default conversation editor and input controls',
+  browser: 'packages/conversation/src/browser/conversation/composer-view.js',
+};
+
+export const sendingModeMetadata: PluginInfo = {
+  title: 'Sending mode',
+  description: 'Choose how input is delivered during a conversation run',
+  browser: 'packages/conversation/src/browser/conversation/sending-mode.js',
 };

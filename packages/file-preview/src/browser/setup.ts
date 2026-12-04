@@ -138,7 +138,7 @@ function setup(ctx: Context) {
           return { kind, sessionId, id, name, mimeType } as Record<string, string>;
         }
       },
-      restore(resource, { workspaceId }) {
+      restore(resource, workspaceId) {
         if (!resource || typeof resource !== 'object' || Array.isArray(resource)) return;
         if (resource.kind === 'workspace' && isCanonicalWorkspacePath(resource.path))
           return { kind: 'workspace', workspaceId, path: resource.path };
@@ -154,7 +154,7 @@ function setup(ctx: Context) {
       },
     },
     title: nameOf,
-    create: (resource, scope, signal) => sidebar(ctx, resource, scope, signal),
+    create: (resource, workspaceId, signal) => sidebar(ctx, resource, { workspaceId }, signal),
   });
   let active: ReturnType<typeof mediaDialog> | undefined;
   ctx.provide('miniFilePreview', {
@@ -183,7 +183,7 @@ function setup(ctx: Context) {
               ? resource.sessionId + ':' + resource.id
               : resource.key;
         tab.open({
-          owner: { workspaceId },
+          owner: workspaceId,
           key: resource.kind + ':' + key,
           data: resource,
           signal: resource.kind === 'memory' ? signal : undefined,
@@ -200,7 +200,7 @@ function setup(ctx: Context) {
         },
         { once: true },
       );
-      ctx.miniTabs.onWorkspaceChange(() => dialog.close(), dialog.signal);
+      ctx.miniTabs.onScopeChange(() => dialog.close(), dialog.signal);
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       const failure = (message: string) => {

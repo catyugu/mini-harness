@@ -15,7 +15,7 @@ import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { imageMime } from './attachment-card.ts';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
-import type { MessageExtensions } from './message-extensions.ts';
+import type { MessageContributions } from '../history-api.ts';
 import { groupHistory, textOf } from './timeline.ts';
 import { notificationLabel } from './notification.ts';
 
@@ -24,7 +24,7 @@ export function createMessageView(
   signal: AbortSignal,
   viewport: HTMLElement,
   messages: HTMLElement,
-  extensions: MessageExtensions,
+  extensions: MessageContributions,
   current: () => { workspaceId?: string; sessionId?: string; leafId?: string | null },
   retryLast: () => void,
 ) {

@@ -52,31 +52,28 @@ test('slot contributions can precede their owner and survive remount', () => {
 test('owners and contributions have unique identities', () => {
   const registry = new SlotRegistry();
   const owner = element();
-  const close = registry.define('conversation.body', node(owner), 'single');
-  assert.throws(() => registry.define('conversation.body', node(element())), /Duplicate slot owner/);
+  const close = registry.define('app.body', node(owner), 'single');
+  assert.throws(() => registry.define('app.body', node(element())), /Duplicate slot owner/);
   const child = element();
-  const dispose = registry.register('conversation.body', node(child));
-  assert.throws(() => registry.register('conversation.body', node(element())), /Multiple entries/);
-  assert.throws(
-    () => registry.register('conversation.body', node(child)),
-    /Conflicting contribution priority/,
-  );
+  const dispose = registry.register('app.body', node(child));
+  assert.throws(() => registry.register('app.body', node(element())), /Multiple entries/);
+  assert.throws(() => registry.register('app.body', node(child)), /Conflicting contribution priority/);
   dispose();
   close();
   const later = element();
-  const stop = registry.define('conversation.body', node(later), 'single');
+  const stop = registry.define('app.body', node(later), 'single');
   assert.deepEqual(later.children, []);
   stop();
 });
 
 test('a late single owner rejects ambiguous earlier contributions without claiming the outlet', () => {
   const registry = new SlotRegistry();
-  const first = registry.register('conversation.body', node(element()));
-  const second = registry.register('conversation.body', node(element()));
-  assert.throws(() => registry.define('conversation.body', node(element()), 'single'), /Multiple entries/);
+  const first = registry.register('app.body', node(element()));
+  const second = registry.register('app.body', node(element()));
+  assert.throws(() => registry.define('app.body', node(element()), 'single'), /Multiple entries/);
   second();
   const outlet = element();
-  const release = registry.define('conversation.body', node(outlet), 'single');
+  const release = registry.define('app.body', node(outlet), 'single');
   assert.equal(outlet.children.length, 1);
   release();
   first();

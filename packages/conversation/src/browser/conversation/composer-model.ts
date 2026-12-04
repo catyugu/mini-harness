@@ -1,11 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import type { Attachment } from '@mini-harness/input/message';
-import type { ConversationPermission } from '@mini-harness/runs/permissions';
-import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
-import type { RunInput, RunRevision } from '@mini-harness/runs/api';
+import type { RunSubmission, RunRevision } from '@mini-harness/runs/api';
 import { readFailedInput, reviseInput, sendInput } from '@mini-harness/runs/browser/client';
-import type { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { defaultMessageMode, type MessageMode } from '@mini-harness/runs/queue';
 import { isRunning } from '@mini-harness/runs/run-state';
 import type { Completer, ComposerDraft, ComposerModel, DraftMode } from '../composer-api.ts';
 import { CommandRegistry } from './commands.ts';
@@ -13,8 +9,7 @@ import { CommandRegistry } from './commands.ts';
 interface Draft {
   text: string;
   attachments: (Attachment & { originalIndex?: number })[];
-  model?: ModelChoice;
-  thinkingLevel?: ThinkingLevel | null;
+  id: object;
   revision?: DraftMode;
   cursor?: { start: number; end: number };
   version: number;
@@ -27,8 +22,6 @@ interface Draft {
 interface DraftOwner {
   input: Draft;
   edit?: Draft;
-  permission?: ConversationPermission;
-  mode?: MessageMode;
   submission?:
     | 'retry'
     | {
@@ -39,10 +32,7 @@ interface DraftOwner {
       };
 }
 
-export function createComposerModel(
-  ctx: Context,
-  settings: ReturnType<typeof browserPluginSettings>,
-): ComposerModel {
+export function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
   const {
     miniConversation: control,
@@ -53,7 +43,7 @@ export function createComposerModel(
   const changes = new EventTarget();
   const commands = new CommandRegistry(),
     completions = new Map<string, Completer>();
-  const blank = (): Draft => ({ text: '', attachments: [], version: 0, loading: 0 });
+  const blank = (): Draft => ({ id: {}, text: '', attachments: [], version: 0, loading: 0 });
   const drafts = new Map<string, DraftOwner>();
   const key = () => selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
   function entryFor(key: string) {
@@ -66,7 +56,6 @@ export function createComposerModel(
   }
   const entry = () => entryFor(key());
   const draft = () => entry().edit ?? entry().input;
-  const mode = () => entry().mode ?? settings.get<MessageMode>('messageMode') ?? defaultMessageMode;
   const busy = () => runs.get().status === 'loading' || Boolean(entry().submission);
   const sending = () => {
     const submission = entry().submission;
@@ -86,31 +75,14 @@ export function createComposerModel(
     delete current.submissionError;
     changed(current, focus);
   }
-  async function loadPermission() {
-    const id = selection.activeConversation;
-    if (!id) return;
-    const visit = selection.signal;
-    const owner = entry();
-    try {
-      const permission = await sessions.permission(id, visit);
-      if (visit.aborted) return;
-      owner.permission = permission;
-      change();
-    } catch (error) {
-      if (!visit.aborted) ctx.harnessBrowser.report(error as Error);
-    }
-  }
-  void loadPermission();
   let selected = key();
   selection.subscribe(() => {
     const next = key();
     if (next !== selected) {
       selected = next;
-      void loadPermission();
       change();
     }
   }, signal);
-  settings.subscribe('messageMode', () => change());
   function clearAccepted(owner: DraftOwner, current: Draft, version: number) {
     if (current.version === version) {
       if (owner.edit === current) delete owner.edit;
@@ -155,13 +127,17 @@ export function createComposerModel(
       change();
     };
   };
-  async function submit(input: RunInput, revision?: RunRevision & { removedImages: number[] }) {
+  async function submit(
+    input: RunSubmission,
+    draftId: object,
+    revision?: RunRevision & { removedImages: number[] },
+  ) {
     let id = selection.activeConversation;
     let visit = selection.signal;
     const workspace = selection.selectedWorkspace;
     const running = isRunning(runs.get().run);
     if (revision && running) throw new Error('Wait for the current operation to finish.');
-    const delivery = running ? mode() : undefined;
+    ctx.emit('composer/prepare-input', input, draftId);
     const reason = ctx.bail('composer/before-send', input);
     if (reason !== undefined) throw new Error(reason);
     if (!id) {
@@ -169,22 +145,20 @@ export function createComposerModel(
       const origin = 'workspace:' + workspace;
       const owner = entryFor(origin);
       id = (await sessions.create(workspace)).id;
-      if (owner.permission && owner.permission !== 'standard')
-        await sessions.setPermission(id, owner.permission);
       drafts.set(id, owner);
       drafts.delete(origin);
+      await ctx.parallel('conversation/initialize', workspace, id);
       if (!visit.aborted) {
         void control.activate(id);
         visit = selection.signal;
       }
-      await ctx.parallel('conversation/initialize', workspace, id);
     }
     if (revision) {
       const run = await reviseInput(ctx, id, { ...input, ...revision });
       if (!visit.aborted) await runs.refresh();
       return run;
     }
-    await sendInput(ctx, id, { ...input, mode: delivery });
+    await sendInput(ctx, id, input);
     if (!visit.aborted) void runs.refresh();
   }
 
@@ -203,7 +177,7 @@ export function createComposerModel(
       revision?.images?.flatMap((_, index) => (originalImages.includes(index) ? [] : [index])) ?? [];
     if (!text.trim() && !attachments.length && (revision?.images?.length ?? 0) === removedImages.length)
       return;
-    const input = { message: text, attachments, model: current.model, thinkingLevel: current.thinkingLevel };
+    const input = { message: text, attachments };
     const submission = {
       draft: current,
       version,
@@ -213,7 +187,7 @@ export function createComposerModel(
     delete current.submissionError;
     owner.submission = submission;
     try {
-      const receipt = submit(input, revision && { ...revision.revision, removedImages });
+      const receipt = submit(input, current.id, revision && { ...revision.revision, removedImages });
       change();
       const run = await receipt;
       if (run) {
@@ -243,8 +217,7 @@ export function createComposerModel(
         awaitingAcceptance,
         attachmentError: current.attachmentError,
         submissionError: current.submissionError,
-        model: current.model && Object.freeze({ ...current.model }),
-        thinkingLevel: current.thinkingLevel,
+        id: current.id,
         attachments: Object.freeze(
           current.attachments.map(({ name, mimeType, data }) => Object.freeze({ name, mimeType, data })),
         ),
@@ -262,34 +235,10 @@ export function createComposerModel(
       );
     },
     sending,
-    mode,
-    chooseMode(value) {
-      entry().mode = value;
-      change();
-    },
-    permission: () => entry().permission ?? 'standard',
-    async setPermission(value) {
-      const id = selection.activeConversation;
-      const owner = entry();
-      if (id) await sessions.setPermission(id, value);
-      owner.permission = value;
-      if (entry() === owner) change();
-    },
-    choose(model) {
+    draftOptionsChanged() {
       const current = draft();
-      if (current.model?.provider === model?.provider && current.model?.id === model?.id) return;
-      current.model = model && { ...model };
-      current.thinkingLevel = undefined;
       delete current.submissionError;
       changed(current);
-    },
-    chooseThinking(level) {
-      const current = draft();
-      if (current.thinkingLevel !== level) {
-        current.thinkingLevel = level;
-        delete current.submissionError;
-        changed(current);
-      }
     },
     setText(text, start = text.length, end = start) {
       const current = draft();
@@ -421,20 +370,14 @@ export function createComposerModel(
           if (current === draft() && !current.text && !current.attachments.length && !current.revision) {
             current.text = submission.message;
             current.attachments = submission.attachments;
-            current.model ??= submission.model;
-            if (current.thinkingLevel === undefined) current.thinkingLevel = submission.thinkingLevel;
+            ctx.emit('composer/restore-input', submission, current.id);
             edited(current, true);
           }
           current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';
           return;
         }
         version = current.version;
-        await submit({
-          ...submission,
-          model: current.model ?? submission.model,
-          thinkingLevel:
-            current.thinkingLevel === undefined ? submission.thinkingLevel : current.thinkingLevel,
-        });
+        await submit(submission, current.id);
       } catch (error) {
         if (version === current.version && !(error instanceof DOMException && error.name === 'AbortError'))
           current.submissionError = error instanceof Error ? error.message : String(error);

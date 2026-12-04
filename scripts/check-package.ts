@@ -255,16 +255,13 @@ async function checkPackage() {
         const projection: RunProjection = ctx.miniRunProjection;
         const primitives: BrowserPrimitives = ctx.miniPrimitives;
         const tabs: RightTabsPort = ctx.miniTabs;
-        tabs.onWorkspaceChange(() => {}, signal);
+        tabs.onScopeChange(() => {}, signal);
         ctx.effect(() => ctx.miniMessages.registerAction({
           id: 'verify-target', label: 'Verify target', icon: 'copy',
           visible: ({ target }) => target.type === 'assistant-turn' && target.messages[0].id === target.id,
           run: ({ target }) => model.insert(target.rawText),
         } satisfies MessageAction));
         model.setText('Write a review');
-        model.choose({ provider: 'local', id: 'example-model' });
-        model.chooseThinking(null);
-        void model.setPermission('readOnly');
         void model.addFiles([new File(['text'], 'notes.txt', { type: 'text/plain' })]);
         model.removeAttachment(0);
         model.subscribe(() => model.draft(), signal);

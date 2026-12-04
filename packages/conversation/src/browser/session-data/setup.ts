@@ -63,10 +63,6 @@ const setup = async (ctx: Context) => {
     async rename(id, title) {
       await write(path(id), 'PATCH', { title });
     },
-    permission: (id, signal) => browserRequest(ctx, path(id) + '/permissions', { signal }),
-    async setPermission(id, permission) {
-      await browserRequest(ctx, path(id) + '/permissions', payload('PATCH', { permission }));
-    },
     async remove(ids) {
       const { deleted } = await browserRequest<{ deleted: string[] }>(
         ctx,

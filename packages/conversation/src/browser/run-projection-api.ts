@@ -20,6 +20,7 @@ export interface RunProjection {
   subscribe(parts: readonly (keyof RunProjectionState)[], listener: () => void, signal: AbortSignal): void;
   refresh(): Promise<boolean>;
   cancel(): Promise<void>;
+  cancelQueue(id?: string): Promise<void> | undefined;
 }
 
 declare module 'mini-harness/cordis' {

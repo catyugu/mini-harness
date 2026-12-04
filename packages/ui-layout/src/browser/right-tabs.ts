@@ -1,7 +1,7 @@
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
 import { Service } from 'mini-harness/cordis';
-import type { JsonValue, RightPanelEntry, RightTab, RightTabType, TabScope } from './api.ts';
+import type { JsonValue, RightPanelEntry, RightTab, RightTabType } from './api.ts';
 
 interface TabIdentity {
   type: string;
@@ -25,7 +25,7 @@ interface TabResource {
   stop?: () => void;
 }
 
-interface WorkspaceTabs {
+interface PanelTabs {
   open: boolean;
   tabs: Tab[];
   active?: Tab;
@@ -34,8 +34,8 @@ interface WorkspaceTabs {
 const prefix = 'mini-harness-panel-tabs:';
 const inspector = '$inspector';
 
-function readWorkspace(workspaceId: string) {
-  const key = prefix + workspaceId;
+function readPanel(ownerId: string) {
+  const key = prefix + ownerId;
   const raw = localStorage.getItem(key);
   if (raw === null) return;
   const isIdentity = (value: unknown): value is TabIdentity =>
@@ -72,21 +72,21 @@ export function createRightTabs(
   panelChanged: (focus: boolean) => void,
   signal: AbortSignal,
 ) {
-  const states = new Map<string, WorkspaceTabs>();
+  const states = new Map<string, PanelTabs>();
   const resources = new Map<Tab, TabResource>();
   const types = new Map<string, RightTabType<unknown>>();
   const entries = new Set<RightPanelEntry>();
-  const workspaceChanges = new EventTarget();
-  let scope: TabScope | undefined;
+  const scopeChanges = new EventTarget();
+  let scope: string | undefined;
   let emptyOpen = false;
   let nextId = 0;
   let shown: HTMLElement | undefined;
   const nextTabId = () => 'right-tab-' + ++nextId;
 
-  function state(workspaceId: string, initiallyOpen = false) {
-    let workspace = states.get(workspaceId);
-    if (!workspace) {
-      const saved = readWorkspace(workspaceId);
+  function state(ownerId: string, initiallyOpen = false) {
+    let panel = states.get(ownerId);
+    if (!panel) {
+      const saved = readPanel(ownerId);
       const tabs = (saved?.tabs ?? []).map(
         ({ type, key, data }): Tab => ({
           id: nextTabId(),
@@ -96,37 +96,36 @@ export function createRightTabs(
           data,
         }),
       );
-      workspace = {
+      panel = {
         open: saved?.open ?? initiallyOpen,
         tabs,
         active: tabs.find((tab) => tab.type === saved?.active?.type && tab.key === saved.active.key),
       };
-      states.set(workspaceId, workspace);
+      states.set(ownerId, panel);
     }
-    return workspace;
+    return panel;
   }
 
-  function persist(workspaceId: string, workspace: WorkspaceTabs) {
+  function persist(ownerId: string, panel: PanelTabs) {
     if (signal.aborted) return;
-    const descriptions = workspace.tabs.flatMap((tab): TabDescriptor[] =>
+    const descriptions = panel.tabs.flatMap((tab): TabDescriptor[] =>
       tab.kind === 'persistent' ? [{ type: tab.type, key: tab.key, data: tab.data }] : [],
     );
-    const active = workspace.active
-      ? (descriptions.find(
-          (tab) => tab.type === workspace.active?.type && tab.key === workspace.active.key,
-        ) ?? descriptions.at(-1))
+    const active = panel.active
+      ? (descriptions.find((tab) => tab.type === panel.active?.type && tab.key === panel.active.key) ??
+        descriptions.at(-1))
       : undefined;
     localStorage.setItem(
-      prefix + workspaceId,
+      prefix + ownerId,
       JSON.stringify({
-        open: workspace.open,
+        open: panel.open,
         active: active ? { type: active.type, key: active.key } : null,
         tabs: descriptions,
       }),
     );
   }
 
-  const current = () => scope && states.get(scope.workspaceId);
+  const current = () => (scope === undefined ? undefined : states.get(scope));
   const panelOpen = () => current()?.open ?? emptyOpen;
   const home = document.createElement('div');
   home.className = 'right-start';
@@ -139,40 +138,40 @@ export function createRightTabs(
   view.bar.before(homeTitle);
   view.body.append(home);
 
-  function visible(workspace: WorkspaceTabs) {
-    return workspace.tabs.filter((tab) => types.has(tab.type) && resources.has(tab));
+  function visible(panel: PanelTabs) {
+    return panel.tabs.filter((tab) => types.has(tab.type) && resources.has(tab));
   }
 
   /** Only an explicit restoration transition can reject a persisted descriptor. */
-  function restoreWorkspace(workspace: WorkspaceTabs, owner: TabScope) {
+  function restorePanel(panel: PanelTabs, owner: string) {
     let removed = false;
-    for (const tab of [...workspace.tabs]) {
+    for (const tab of [...panel.tabs]) {
       if (tab.kind !== 'persistent' || resources.has(tab)) continue;
       const definition = types.get(tab.type);
       if (!definition) continue;
       const data = definition.persistence?.restore(tab.data, owner);
       if (data === undefined) {
-        remove(workspace, tab);
+        remove(panel, tab);
         removed = true;
       } else {
         resources.set(tab, { data });
       }
     }
-    if (removed) persist(owner.workspaceId, workspace);
+    if (removed) persist(owner, panel);
   }
 
   function render(focus = false) {
     if (signal.aborted) return;
     const owner = scope;
-    const workspace = current();
-    const tabs = owner && workspace ? visible(workspace) : [];
-    const selected = workspace?.active;
+    const panel = current();
+    const tabs = owner && panel ? visible(panel) : [];
+    const selected = panel?.active;
     const active = selected && (tabs.includes(selected) ? selected : tabs.at(-1));
     const start = iconButton('Workspace panel home', 'plus');
     start.onclick = () => {
-      if (owner && workspace?.active) {
-        workspace.active = undefined;
-        persist(owner.workspaceId, workspace);
+      if (owner && panel?.active) {
+        panel.active = undefined;
+        persist(owner, panel);
         render(true);
       }
     };
@@ -192,9 +191,9 @@ export function createRightTabs(
         select.onclick = () => activate(tab);
         const close = iconButton('Close tab ' + title, 'close');
         close.onclick = () => {
-          if (!workspace || !owner) return;
-          remove(workspace, tab);
-          persist(owner.workspaceId, workspace);
+          if (!panel || !owner) return;
+          remove(panel, tab);
+          persist(owner, panel);
           render(true);
         };
         item.append(select, close);
@@ -242,10 +241,10 @@ export function createRightTabs(
 
   function activate(tab: Tab) {
     if (!scope) return;
-    const workspace = state(scope.workspaceId);
-    if (workspace.active !== tab) {
-      workspace.active = tab;
-      persist(scope.workspaceId, workspace);
+    const panel = state(scope);
+    if (panel.active !== tab) {
+      panel.active = tab;
+      persist(scope, panel);
     }
     render(true);
   }
@@ -253,9 +252,9 @@ export function createRightTabs(
   function setPanel(open: boolean, focus = false) {
     if (panelOpen() === open) return;
     if (scope) {
-      const workspace = state(scope.workspaceId);
-      workspace.open = open;
-      persist(scope.workspaceId, workspace);
+      const panel = state(scope);
+      panel.open = open;
+      persist(scope, panel);
     } else {
       emptyOpen = open;
     }
@@ -263,19 +262,19 @@ export function createRightTabs(
     render();
   }
 
-  function selectWorkspace(workspaceId?: string) {
-    if (scope?.workspaceId === workspaceId) return;
+  function selectScope(ownerId?: string) {
+    if (scope === ownerId) return;
     for (const tab of current()?.tabs ?? []) unmount(tab);
     const open = !scope && emptyOpen;
     emptyOpen = false;
-    scope = workspaceId ? { workspaceId } : undefined;
-    if (scope) restoreWorkspace(state(scope.workspaceId, open), scope);
-    workspaceChanges.dispatchEvent(new Event('change'));
+    scope = ownerId;
+    if (scope) restorePanel(state(scope, open), scope);
+    scopeChanges.dispatchEvent(new Event('change'));
     panelChanged(false);
     render();
   }
 
-  function mount(tab: Tab, owner: TabScope) {
+  function mount(tab: Tab, owner: string) {
     const controller = new AbortController();
     let node: HTMLElement;
     try {
@@ -302,10 +301,10 @@ export function createRightTabs(
     node.remove();
   }
 
-  function open<T>(type: string, { owner: { workspaceId }, key, data, signal }: RightTab<T>) {
+  function open<T>(type: string, { owner: ownerId, key, data, signal }: RightTab<T>) {
     if (signal?.aborted) return;
-    const target = state(workspaceId);
-    restoreWorkspace(target, { workspaceId });
+    const target = state(ownerId);
+    restorePanel(target, ownerId);
     let tab = target.tabs.find((item) => item.type === type && item.key === key);
     if (!tab) {
       const descriptor = signal ? undefined : types.get(type)!.persistence?.save(data);
@@ -321,8 +320,8 @@ export function createRightTabs(
       if (signal) {
         const close = () => {
           remove(target, created);
-          persist(workspaceId, target);
-          if (scope?.workspaceId === workspaceId) render();
+          persist(ownerId, target);
+          if (scope === ownerId) render();
         };
         signal.addEventListener('abort', close, { once: true });
         resource.stop = () => signal.removeEventListener('abort', close);
@@ -331,17 +330,17 @@ export function createRightTabs(
     if (target.active !== tab || !target.open) {
       target.active = tab;
       target.open = true;
-      persist(workspaceId, target);
+      persist(ownerId, target);
     }
-    if (scope?.workspaceId === workspaceId) {
+    if (scope === ownerId) {
       panelChanged(true);
       render(true);
     }
   }
 
-  function remove(workspace: WorkspaceTabs, tab: Tab) {
-    workspace.tabs.splice(workspace.tabs.indexOf(tab), 1);
-    if (workspace.active === tab) workspace.active = workspace.tabs.at(-1);
+  function remove(panel: PanelTabs, tab: Tab) {
+    panel.tabs.splice(panel.tabs.indexOf(tab), 1);
+    if (panel.active === tab) panel.active = panel.tabs.at(-1);
     release(tab);
   }
 
@@ -351,15 +350,15 @@ export function createRightTabs(
     resources.delete(tab);
   }
 
-  function prune(workspaces: ReadonlySet<string>) {
-    if (scope && !workspaces.has(scope.workspaceId)) selectWorkspace();
+  function prune(owners: ReadonlySet<string>) {
+    if (scope && !owners.has(scope)) selectScope();
     for (const [id, target] of states) {
-      if (workspaces.has(id)) continue;
+      if (owners.has(id)) continue;
       for (const tab of target.tabs) release(tab);
       states.delete(id);
     }
     for (const key of Object.keys(localStorage))
-      if (key.startsWith(prefix) && !workspaces.has(key.slice(prefix.length))) localStorage.removeItem(key);
+      if (key.startsWith(prefix) && !owners.has(key.slice(prefix.length))) localStorage.removeItem(key);
   }
 
   view.toggle.onclick = () => setPanel(!panelOpen(), true);
@@ -367,9 +366,9 @@ export function createRightTabs(
     'keydown',
     (event) => {
       if (!(event.target as HTMLElement).matches('[role=tab]')) return;
-      const workspace = current();
-      if (!scope || !workspace) return;
-      const tabs = visible(workspace);
+      const panel = current();
+      if (!scope || !panel) return;
+      const tabs = visible(panel);
       const index = [...view.bar.querySelectorAll('[role=tab]')].indexOf(event.target as Element);
       const target =
         event.key === 'Home'
@@ -401,7 +400,7 @@ export function createRightTabs(
   });
 
   return Service.track({
-    selectWorkspace,
+    selectScope,
     prune,
     panelOpen,
     setPanel,
@@ -411,7 +410,7 @@ export function createRightTabs(
       types.set(type, definition as RightTabType<unknown>);
       owner.effect(() => () => {
         types.delete(type);
-        for (const [workspaceId, target] of states) {
+        for (const [ownerId, target] of states) {
           let removed = false;
           for (const tab of [...target.tabs]) {
             if (tab.type !== type) continue;
@@ -422,12 +421,12 @@ export function createRightTabs(
               release(tab);
             }
           }
-          if (removed) persist(workspaceId, target);
+          if (removed) persist(ownerId, target);
         }
         render();
       });
-      const workspace = current();
-      if (scope && workspace) restoreWorkspace(workspace, scope);
+      const panel = current();
+      if (scope && panel) restorePanel(panel, scope);
       render();
       return {
         open(tab: RightTab<T>) {
@@ -443,11 +442,11 @@ export function createRightTabs(
           entries.delete(entry);
           render();
         };
-      }, 'Workspace panel entry: ' + id);
+      }, 'Panel entry: ' + id);
     },
-    onWorkspaceChange(listener: () => void, signal: AbortSignal) {
-      workspaceChanges.addEventListener('change', listener, { signal });
-      return () => workspaceChanges.removeEventListener('change', listener);
+    onScopeChange(listener: () => void, signal: AbortSignal) {
+      scopeChanges.addEventListener('change', listener, { signal });
+      return () => scopeChanges.removeEventListener('change', listener);
     },
     inspect(title: string, node: HTMLElement, lifetime: AbortSignal) {
       if (!scope) return;
@@ -455,9 +454,9 @@ export function createRightTabs(
       const key = String(owner.uid);
       const signal = AbortSignal.any([owner.signal, lifetime]);
       if (signal.aborted) return;
-      const workspace = state(scope.workspaceId);
-      const previous = workspace.tabs.find((tab) => tab.type === inspector && tab.key === key);
-      if (previous) remove(workspace, previous);
+      const panel = state(scope);
+      const previous = panel.tabs.find((tab) => tab.type === inspector && tab.key === key);
+      if (previous) remove(panel, previous);
       open(inspector, { owner: scope, key, data: { title, node }, signal });
     },
   });

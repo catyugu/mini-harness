@@ -1,8 +1,5 @@
-import type { ConversationPermission } from '@mini-harness/runs/permissions';
-import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
-import type { RunInput, RunRevision } from '@mini-harness/runs/api';
-import type { MessageMode } from '@mini-harness/runs/queue';
+import type { RunInput, RunRevision, RunSubmission } from '@mini-harness/runs/api';
 
 export interface ComposerCommand {
   name: string;
@@ -42,8 +39,7 @@ export interface DraftMode {
 export interface ComposerDraft {
   readonly text: string;
   readonly attachments: readonly Readonly<Attachment>[];
-  readonly model?: Readonly<ModelChoice>;
-  readonly thinkingLevel?: ThinkingLevel | null;
+  readonly id: object;
   readonly editTitle?: string;
   readonly loading: boolean;
   readonly awaitingAcceptance: boolean;
@@ -54,18 +50,13 @@ export interface ComposerDraft {
 export interface ComposerModel {
   draft(): ComposerDraft;
   sending(): boolean;
-  mode(): MessageMode;
-  chooseMode(mode: MessageMode): void;
   subscribe(listener: (focus: boolean) => void, signal: AbortSignal): void;
   insert(text: string): void;
   setText(text: string, start?: number, end?: number): void;
   cursor(): number;
   addFiles(files: readonly File[]): Promise<void>;
   removeAttachment(index: number): void;
-  choose(model?: ModelChoice): void;
-  chooseThinking(level: ThinkingLevel | null): void;
-  permission(): ConversationPermission;
-  setPermission(permission: ConversationPermission): Promise<void>;
+  draftOptionsChanged(): void;
   beginDraftMode(mode: DraftMode): () => void;
   cancelEdit(): void;
   /** Submission and attachment failures are published on the originating draft. */
@@ -84,6 +75,8 @@ declare module 'mini-harness/cordis' {
   interface Events {
     'conversation/initialize'(workspaceId: string, sessionId: string): void | Promise<void>;
     /** Return a reason to reject input before it is submitted. */
+    'composer/prepare-input'(input: RunSubmission, draft: object): void;
+    'composer/restore-input'(input: Readonly<RunInput>, draft: object): void;
     'composer/before-send'(input: Readonly<RunInput>): string | undefined;
   }
 }
@@ -91,6 +84,8 @@ declare module 'mini-harness/cordis' {
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
     'conversation.composer': { kind: 'list' };
+    'conversation.composer-policy': { kind: 'single' };
+    'conversation.composer-delivery': { kind: 'single' };
     'conversation.composer-primary': { kind: 'single' };
     'conversation.composer-header': { kind: 'list' };
     'conversation.composer-footer': { kind: 'list' };

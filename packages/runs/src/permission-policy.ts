@@ -6,6 +6,8 @@ import type { ConversationPermission } from './shared/permissions.ts';
 export const metadata: PluginInfo = {
   title: 'Conversation tool policy',
   description: 'Select tools according to the conversation mode',
+  browser: 'packages/conversation/src/browser/permissions.js',
+  browserStyles: ['packages/conversation/src/browser/permissions.css'],
 };
 
 const owner = { pluginId: 'tool-policy', instanceId: 'tool-policy' };
@@ -16,6 +18,9 @@ const plugin: Plugin.Object = {
   provide: ['harnessToolPolicy', 'harnessConversationPermissions'],
   apply(ctx) {
     const sessions = ctx.harnessSessions;
+    ctx.inject(['harnessChanges'], (web) => {
+      web.effect(() => web.harnessChanges.register('conversation-permissions'));
+    });
     function get(id: string) {
       return sessions.pluginRecords<ConversationPermission>(id, owner, { key })[0]?.data ?? 'standard';
     }
@@ -23,6 +28,7 @@ const plugin: Plugin.Object = {
       sessions.assertAvailable(id);
       if (get(id) === permission) return;
       sessions.log(id).append({ type: 'plugin-record', owner, scope: 'session', key, data: permission });
+      ctx.get('harnessChanges')?.invalidate('conversation-permissions', id);
     }
     ctx.provide('harnessConversationPermissions', { get, set });
     ctx.provide('harnessToolPolicy', (id, tool) => {

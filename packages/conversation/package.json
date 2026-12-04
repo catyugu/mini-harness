@@ -24,7 +24,10 @@
       "@mini-harness/conversation-history": "./src/manifests/conversation.ts#history",
       "@mini-harness/conversation-navigation": "./src/manifests/navigation.ts",
       "@mini-harness/sessions-data": "./src/manifests/session-data.ts",
-      "@mini-harness/workspace-navigation": "./src/manifests/workspace.ts"
+      "@mini-harness/workspace-navigation": "./src/manifests/workspace.ts",
+      "@mini-harness/conversation-state": "./src/manifests/conversation.ts#state",
+      "@mini-harness/conversation-composer-view": "./src/manifests/conversation.ts#composerView",
+      "@mini-harness/conversation-sending-mode": "./src/manifests/conversation.ts#sendingMode"
     }
   },
   "dependencies": {

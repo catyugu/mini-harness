@@ -64,7 +64,8 @@ function setup(ctx: Context) {
       restore: (data) => (isCanonicalWorkspacePath(data) ? data : undefined),
     },
     title: (path) => 'Diff: ' + (path.split('/').at(-1) ?? path),
-    create(path, scope, signal) {
+    create(path, workspaceId, signal) {
+      const scope = { workspaceId };
       const { root, load } = inspect<Diff>(
         signal,
         path,
@@ -101,7 +102,8 @@ function setup(ctx: Context) {
       restore: (data) => (data === null ? null : undefined),
     },
     title: () => 'Git changes',
-    create(_data, scope, signal) {
+    create(_data, workspaceId, signal) {
+      const scope = { workspaceId };
       const { root, load } = inspect<Changes>(
         signal,
         'Git changes',
@@ -119,8 +121,7 @@ function setup(ctx: Context) {
                 ? 'Untracked'
                 : `Staged: ${status[0].trim() || '–'}, working tree: ${status[1].trim() || '–'}`;
             row.append(state);
-            row.onclick = () =>
-              diff.open({ owner: { workspaceId: scope.workspaceId }, key: path, data: path });
+            row.onclick = () => diff.open({ owner: workspaceId, key: path, data: path });
             body.append(row);
           }
           if (!files.length) body.append(reason ?? 'No Git changes.');
@@ -136,7 +137,7 @@ function setup(ctx: Context) {
     icon: 'list-checks',
     description: 'Inspect changes in this repository.',
     order: 10,
-    open: ({ workspaceId }) => changes.open({ owner: { workspaceId }, key: 'changes', data: null }),
+    open: (workspaceId) => changes.open({ owner: workspaceId, key: 'changes', data: null }),
   });
 }
 

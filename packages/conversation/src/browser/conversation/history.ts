@@ -1,8 +1,8 @@
 import type { Context } from 'mini-harness/cordis';
-import type { MessageExtensions } from './message-extensions.ts';
+import type { MessageContributions } from '../history-api.ts';
 import { createMessageView } from './messages.ts';
 
-export function mountHistory(ctx: Context, extensions: MessageExtensions, signal: AbortSignal) {
+export function mountHistory(ctx: Context, extensions: MessageContributions, signal: AbortSignal) {
   const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: composer } = ctx;
   const viewport = document.createElement('section');
   viewport.id = 'messages';

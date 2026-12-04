@@ -38,12 +38,19 @@ plugins:
     name: '@mini-harness/conversation-navigation'
   - id: core:workspace-navigation
     name: '@mini-harness/workspace-navigation'
+  - id: core:conversation-state
+    name: '@mini-harness/conversation-state'
   - id: core:conversation
     name: '@mini-harness/conversation'
     live: true
   - id: core:composer
     name: '@mini-harness/conversation-composer'
     live: true
+  - id: sending-mode
+    name: '@mini-harness/conversation-sending-mode'
+    live: true
+  - id: composer-view
+    name: '@mini-harness/conversation-composer-view'
   - id: attachments
     name: '@mini-harness/attachment-input'
   - id: core:history

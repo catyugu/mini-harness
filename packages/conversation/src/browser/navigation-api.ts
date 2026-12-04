@@ -14,6 +14,7 @@ export interface ConversationBrowserPort {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessBrowser: ConversationBrowserPort;
+    miniConversation: { activate(id: string, revealWorkspace?: boolean): Promise<boolean> };
   }
 }
 

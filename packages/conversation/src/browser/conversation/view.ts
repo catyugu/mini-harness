@@ -1,4 +1,4 @@
-import type { RunProjectionState } from '../run-projection-api.ts';
+import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { hasContent } from './timeline.ts';
 import type { Context } from 'mini-harness/cordis';
 import { scopedElements, fromMarkup } from '@mini-harness/ui-primitives/primitives';
@@ -6,10 +6,7 @@ import { createRunSummary } from './run-summary.ts';
 import { renderQueue } from './queue-view.ts';
 import { isRunning } from '@mini-harness/runs/run-state';
 
-export function mountConversationLayout(
-  ctx: Context,
-  runs: ReturnType<typeof import('./run-projection.ts').createRunProjection>,
-) {
+export function mountConversationLayout(ctx: Context, runs: RunProjection) {
   const signal = ctx.fiber.signal;
   const browser = ctx.harnessBrowser;
   const view = fromMarkup(`
@@ -34,7 +31,7 @@ export function mountConversationLayout(
         <div id="composerFooter"></div>
       </div>
     </div>`);
-  ctx.effect(() => ctx.miniSlots.register('conversation.body', view));
+  ctx.effect(() => ctx.miniSlots.register('app.body', view));
   const { element } = scopedElements(view);
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-view', element('composerOutlet'), 'single'));
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-footer', element('composerFooter')));

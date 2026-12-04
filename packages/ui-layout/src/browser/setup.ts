@@ -13,7 +13,7 @@ const slots = {
   'sidebar.footer': 'sidebarFooter',
   'header.actions': 'headerActions',
   'header.context': 'headerContext',
-  'conversation.body': 'conversationSlot',
+  'app.body': 'bodySlot',
   'dialog.root': 'dialogSlot',
 } as const;
 
@@ -30,9 +30,7 @@ const setup = (ctx: Context) => {
   ctx.provide('miniTabs', tabs);
   ctx.provide('miniDialogs', dialogs);
   for (const name of Object.keys(slots) as Array<keyof typeof slots>)
-    ctx.effect(() =>
-      ctx.miniSlots.define(name, outlet(name), name === 'conversation.body' ? 'single' : 'list'),
-    );
+    ctx.effect(() => ctx.miniSlots.define(name, outlet(name), name === 'app.body' ? 'single' : 'list'));
 };
 export default {
   inject: ['miniSlots', 'miniPrimitives'],
@@ -61,10 +59,10 @@ function createAppFrame(
   <main class="main" id="main">
     <header class="topbar">
       <button id="sidebarOpen" class="icon-button" type="button" aria-label="Toggle navigation" aria-controls="sidebar" data-icon="menu"></button>
-      <div class="title-block" id="titleBlock"><strong id="conversationTitle">New conversation</strong><div class="header-meta" id="headerMeta"><div class="header-context" id="headerContext"></div><div id="headerActions"></div></div></div>
+      <div class="title-block" id="titleBlock"><strong id="viewTitle">New conversation</strong><div class="header-meta" id="headerMeta"><div class="header-context" id="headerContext"></div><div id="headerActions"></div></div></div>
       <button id="inspectorOpen" class="icon-button" type="button" aria-label="Open workspace panel" aria-controls="inspector" data-icon="panel-right"></button>
     </header>
-    <div id="conversationSlot"></div>
+    <div id="bodySlot"></div>
     <div id="mainSlot" hidden></div>
   </main>
   <aside id="inspector" class="right-panel" aria-label="Workspace panel" inert>
@@ -126,7 +124,7 @@ function createAppFrame(
   function selectPage(id?: string) {
     if (id && !pageViews.has(id)) throw new Error('Unknown page: ' + id);
     selectedPage = id;
-    element('conversationSlot').hidden = Boolean(id);
+    element('bodySlot').hidden = Boolean(id);
     element('titleBlock').hidden = Boolean(id);
     element('mainSlot').hidden = !id;
     for (const [key, { view, trigger }] of pageViews) {
@@ -194,7 +192,7 @@ function createAppFrame(
   };
   const header = {
     setTitle: (title: string) => {
-      element('conversationTitle').textContent = title;
+      element('viewTitle').textContent = title;
     },
   };
   const ui = {

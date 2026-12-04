@@ -58,20 +58,29 @@ export type RecordRenderer = (
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    miniMessages: {
-      render(tool: ToolView, signal: AbortSignal, placement?: ToolPlacement): HTMLElement | undefined;
-      subscribeToTools(listener: (name: string) => void, signal: AbortSignal): void;
-      registerTurnFooter(id: string, render: TurnFooterRenderer): () => void;
-      registerRecord(plugin: string, kind: string, render: RecordRenderer, priority?: number): () => void;
-      registerAction(action: MessageAction): () => void;
-      registerTool(
-        name: string,
-        render: ToolRenderer,
-        placement?: ToolPlacement,
-        priority?: number,
-      ): () => void;
-    };
+    miniMessages: MessageContributions;
   }
+}
+
+export interface MessageContributions {
+  render(tool: ToolView, signal: AbortSignal, placement?: ToolPlacement): HTMLElement | undefined;
+  actionsForMessage(): MessageAction[];
+  subscribe(listener: () => void, signal: AbortSignal): void;
+  turnFooters(): Iterable<TurnFooterRenderer>;
+  subscribeToFooters(listener: () => void, signal: AbortSignal): void;
+  recordRenderer(plugin: string, kind: string): RecordRenderer | undefined;
+  renderRecord(
+    render: RecordRenderer | undefined,
+    record: LiveRecord,
+    context: { sessionId: string; signal: AbortSignal },
+  ): { node: HTMLElement; update(record: LiveRecord): void } | undefined;
+  subscribeToRecords(listener: () => void, signal: AbortSignal): void;
+  report(error: unknown): void;
+  subscribeToTools(listener: (name: string) => void, signal: AbortSignal): void;
+  registerTurnFooter(id: string, render: TurnFooterRenderer): () => void;
+  registerRecord(plugin: string, kind: string, render: RecordRenderer, priority?: number): () => void;
+  registerAction(action: MessageAction): () => void;
+  registerTool(name: string, render: ToolRenderer, placement?: ToolPlacement, priority?: number): () => void;
 }
 
 declare module '@mini-harness/ui-slots/browser/api' {

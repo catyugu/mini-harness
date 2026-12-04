@@ -1,9 +1,5 @@
-export interface TabScope {
-  workspaceId: string;
-}
-
 export interface RightTab<T> {
-  owner: TabScope;
+  owner: string;
   key: string;
   data: T;
   signal?: AbortSignal;
@@ -16,9 +12,9 @@ export interface RightTabType<T> {
   /** Opt in to restoration. Return undefined for transient or invalid resources. */
   persistence?: {
     save(data: T): JsonValue | undefined;
-    restore(data: JsonValue, scope: TabScope): T | undefined;
+    restore(data: JsonValue, scope: string): T | undefined;
   };
-  create(data: T, scope: TabScope, signal: AbortSignal): HTMLElement;
+  create(data: T, scope: string, signal: AbortSignal): HTMLElement;
 }
 
 export interface RightPanelEntry {
@@ -26,14 +22,14 @@ export interface RightPanelEntry {
   icon: string;
   description: string;
   order?: number;
-  open(scope: TabScope): void;
+  open(scope: string): void;
 }
 
 /** Layout owns tab state while the registered type owns its payload and view. */
 export interface RightTabsPort {
   register<T>(type: string, definition: RightTabType<T>): { open(tab: RightTab<T>): void };
   contribute(id: string, entry: RightPanelEntry): void;
-  onWorkspaceChange(listener: () => void, signal: AbortSignal): () => void;
+  onScopeChange(listener: () => void, signal: AbortSignal): () => void;
   inspect(title: string, node: HTMLElement, signal: AbortSignal): void;
 }
 
@@ -53,8 +49,8 @@ declare module 'mini-harness/cordis' {
       contribute(id: string, entry: PageContribution, signal: AbortSignal): () => void;
     };
     miniTabs: RightTabsPort & {
-      selectWorkspace(workspaceId?: string): void;
-      prune(workspaces: ReadonlySet<string>): void;
+      selectScope(id?: string): void;
+      prune(owners: ReadonlySet<string>): void;
     };
     miniDialogs: {
       create(title: string, content: HTMLElement): { node: HTMLDialogElement; dispose(): void };
@@ -70,7 +66,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'sidebar.footer': { kind: 'list' };
     'header.actions': { kind: 'list' };
     'header.context': { kind: 'list' };
-    'conversation.body': { kind: 'single' };
+    'app.body': { kind: 'single' };
     'dialog.root': { kind: 'list' };
   }
 }
