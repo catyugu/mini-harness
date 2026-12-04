@@ -67,7 +67,7 @@ export function applyReplacements(
   let end = contextMessages.length;
   for (const patch of replacements) {
     const { start, deleteCount, insert, preserveSource } = patch;
-    if (deleteCount === 0 || (preserveSource && insert.length !== deleteCount))
+    if (deleteCount === 0 || (preserveSource && (!Array.isArray(insert) || insert.length !== deleteCount)))
       throw new Error('Invalid context replacement interval');
     applyMessagePatch(contextMessages, patch, end);
     end = start;

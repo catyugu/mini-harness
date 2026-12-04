@@ -12,7 +12,8 @@
   },
   "miniHarness": {
     "profileModules": {
-      "@mini-harness/conversation-title": "./src/manifest.ts"
+      "@mini-harness/conversation-title": "./src/manifest.ts",
+      "@mini-harness/default-conversation-title": "./src/default.ts"
     }
   }
 }

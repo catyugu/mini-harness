@@ -92,6 +92,7 @@ export class SessionRegistry implements SessionStore {
           id,
           deleted,
           record,
+          entryId: entry?.id,
           entryType: entry?.type,
           namespace: entry?.type === 'plugin-record' ? entry.namespace : undefined,
           acknowledges: entry?.type === 'message' ? entry.inboxId : undefined,

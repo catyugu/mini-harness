@@ -181,10 +181,6 @@ export class Runs implements RunPort {
                   return;
                 }
                 events.info.inputEntryId = event.message.id;
-                if (event.message.id === this.firstUserInputId(id)) {
-                  const title = event.message.content[0]?.text || event.message.attachments[0]?.name;
-                  if (title) this.registry.rename(id, title, 'auto');
-                }
                 runSource ??= event.source;
                 events.publish(event);
                 this.observe({
@@ -482,10 +478,6 @@ export class Runs implements RunPort {
 
   hasInbox(id: string, messageId: string) {
     return this.registry.inspectLog(id, (log) => inboxProjection(log).seen.has(messageId)) ?? false;
-  }
-
-  firstUserInputId(id: string) {
-    return this.registry.inspectLog(id, (log) => inboxProjection(log).firstUserInputId);
   }
 
   queue(id: string, strict = true) {

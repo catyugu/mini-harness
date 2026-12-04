@@ -74,7 +74,6 @@ export interface RunPort {
     end?: () => void,
   ): () => void;
   hasInbox(id: string, messageId: string): boolean;
-  firstUserInputId(id: string): string | undefined;
   queue(id: string, strict?: boolean): QueueEntry[];
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal): Promise<QueueEntry[]>;
   /** Execute provider-owned work in the conversation's exclusive lane and agent scope. */

@@ -4,7 +4,7 @@ import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm/api';
 import { thinkingLevels } from '@mini-harness/llm/vocabulary';
 import { selectModel } from '@mini-harness/models/selection';
-import type { SessionStore } from '@mini-harness/sessions/records';
+import { firstInputText } from './input.ts';
 
 export const metadata: PluginInfo = {
   title: 'AI Conversation Titles',
@@ -12,17 +12,14 @@ export const metadata: PluginInfo = {
 };
 
 const plugin: Plugin.Object = {
-  inject: ['harnessSessions', 'harnessProfileScopes', 'harnessRuns'],
+  inject: ['harnessSessions', 'harnessProfileScopes'],
   apply(ctx) {
-    const sessions: SessionStore = ctx.harnessSessions;
+    const sessions = ctx.harnessSessions;
     const scopes = ctx.harnessProfileScopes;
     ctx.on('harness/observe', async (event, signal) => {
       if (event.type !== 'input-accepted' || event.source !== 'user') return;
       const { sessionId, inputEntryId, model } = event;
-      if (sessions.get(sessionId)?.titleSource === 'manual') return;
-      if (ctx.harnessRuns.firstUserInputId(sessionId) !== inputEntryId) return;
-      const input = sessions.messageEntry(sessionId, inputEntryId)?.presentation;
-      const text = input?.userText || input?.attachments[0]?.name;
+      const text = firstInputText(sessions, sessionId, inputEntryId);
       if (!text) return;
 
       const scope = scopes.context(`session:${sessionId}`);

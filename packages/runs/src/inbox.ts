@@ -27,7 +27,6 @@ class InboxProjection {
   readonly pending = new Map<string, InboxItem>();
   readonly failures: QueueEntry[] = [];
   paused = false;
-  firstUserInputId?: string;
 
   sync(log: SessionLogReader) {
     for (const entry of log.entries(this.seq)) {
@@ -67,7 +66,6 @@ class InboxProjection {
       if (entry.type === 'message' && entry.inboxId) {
         if (entry.message.role !== 'user' || !this.pending.delete(entry.inboxId))
           throw new Error('Inbox input is not pending');
-        if ((entry.origin?.source ?? 'user') === 'user') this.firstUserInputId ??= entry.id;
       }
       this.seq = entry.seq;
     }
