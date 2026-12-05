@@ -65,6 +65,7 @@ export function mediaDialog(name: string, signal: AbortSignal) {
   return {
     signal: lifetime,
     content,
+    controls,
     close: () => controller.abort(),
     show(media: HTMLImageElement | HTMLVideoElement) {
       content.replaceChildren(media);

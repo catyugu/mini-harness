@@ -46,8 +46,13 @@
   }
   .right-panel > header {
     display: flex;
-    min-height: var(--control-touch);
+    --tab-height: var(--space-8);
+    min-height: var(--tab-height);
     border-bottom: 1px solid var(--border);
+  }
+  .right-panel > header button {
+    min-height: var(--tab-height);
+    padding-block: 0;
   }
   .right-start-title {
     align-self: center;
@@ -101,7 +106,15 @@
     flex: none;
     width: 22px;
     min-width: 0;
-    padding: 3px;
+    padding-inline: 3px;
+  }
+  @media (max-width: 860px), (pointer: coarse) {
+    .right-panel > header {
+      --tab-height: var(--control-touch);
+    }
+    .right-tab .icon-button {
+      min-width: var(--space-8);
+    }
   }
   .right-tab .icon-button svg {
     width: 14px;

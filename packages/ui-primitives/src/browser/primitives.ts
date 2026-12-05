@@ -252,10 +252,18 @@ export function iconButton(label: string, name: Parameters<typeof icon>[0], clas
   const node = document.createElement('button');
   node.type = 'button';
   node.className = className ? 'icon-button ' + className : 'icon-button';
+  setIconButtonContent(node, label, name);
+  return node;
+}
+
+export function setIconButtonContent(
+  node: HTMLButtonElement,
+  label: string,
+  name: Parameters<typeof icon>[0],
+) {
   node.setAttribute('aria-label', label);
   node.title = label;
-  node.append(icon(name));
-  return node;
+  node.replaceChildren(icon(name));
 }
 
 export function field(label: string | HTMLElement, control: HTMLElement, layout?: 'compact' | 'wide') {

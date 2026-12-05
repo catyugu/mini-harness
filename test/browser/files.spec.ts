@@ -1,34 +1,36 @@
 import { expect, type Locator } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { browserTest as test } from '../support/browser.ts';
 
 test('workspace previews follow relative links and restore canonical tabs', async ({ page, launch }) => {
-  const { host } = await launch({
+  const guideText = [
+    '# Guide',
+    '',
+    '- [x] Completed task',
+    '- [ ] Open task',
+    '',
+    'Inline math: $x^2$.',
+    '',
+    '$$',
+    'x^2 + y^2 = z^2',
+    '$$',
+    '',
+    '[Sibling](./detail%20file.txt)',
+    '[Parent](../other.txt)',
+    '[Alias](../docs/../other.txt#section)',
+    '[Directory](.%2F)',
+  ].join('\n');
+  const largeText = ('x'.repeat(255) + '\n').repeat(2047) + 'x'.repeat(255) + 'é after preview\n';
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const clipboardText = () =>
+    page.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n'));
+  const { host, paths } = await launch({
     prepare({ cwd }) {
       mkdirSync(join(cwd, 'docs'));
-      writeFileSync(
-        join(cwd, 'docs', 'guide.md'),
-        [
-          '# Guide',
-          '',
-          '- [x] Completed task',
-          '- [ ] Open task',
-          '',
-          'Inline math: $x^2$.',
-          '',
-          '$$',
-          'x^2 + y^2 = z^2',
-          '$$',
-          '',
-          '[Sibling](./detail%20file.txt)',
-          '[Parent](../other.txt)',
-          '[Alias](../docs/../other.txt#section)',
-          '[Directory](./)',
-        ].join('\n'),
-      );
-      writeFileSync(join(cwd, 'docs', 'detail file.txt'), 'Sibling content');
+      writeFileSync(join(cwd, 'docs', 'guide.md'), '\uFEFF' + guideText);
+      writeFileSync(join(cwd, 'docs', 'detail file.txt'), largeText);
       writeFileSync(join(cwd, 'other.txt'), 'Parent content');
     },
   });
@@ -40,15 +42,54 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await panel.getByRole('button', { name: 'guide.md', exact: true }).click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
   const preview = panel.getByRole('tabpanel', { name: 'guide.md' });
+  await expect(preview.getByRole('heading', { name: 'Guide' })).toBeVisible();
   await expect(preview.getByRole('checkbox', { checked: true })).toBeDisabled();
   await expect(preview.getByRole('checkbox')).toHaveCount(2);
   await expect(preview.getByRole('checkbox', { checked: false })).toBeDisabled();
   await expect(preview.locator('.katex')).toHaveCount(2);
-  await panel.getByRole('button', { name: 'Source', exact: true }).click();
-  await expect(panel.locator('.file-preview')).toContainText('[Sibling](./detail%20file.txt)');
-  await panel.getByRole('button', { name: 'Source', exact: true }).click();
-  await panel.getByRole('link', { name: 'Sibling' }).click();
-  await expect(panel.getByText('Sibling content', { exact: true })).toBeVisible();
+  const updatedText = guideText + '\n\nUpdated after opening.';
+  writeFileSync(join(paths.cwd, 'docs', 'guide.md'), '\uFEFF' + updatedText);
+  await preview.getByRole('button', { name: 'Copy file' }).click();
+  await expect(preview.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  expect(await clipboardText()).toBe(updatedText);
+  const download = page.waitForEvent('download');
+  await preview.getByRole('button', { name: 'Download file' }).click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe('guide.md');
+  expect(readFileSync(await saved.path(), 'utf8')).toBe('\uFEFF' + updatedText);
+  await preview.getByRole('button', { name: 'View source', exact: true }).click();
+  await expect(preview.locator('.file-preview')).toContainText('[Sibling](./detail%20file.txt)');
+  await preview.getByRole('button', { name: 'View rendered', exact: true }).click();
+  const sibling = preview.getByRole('link', { name: 'Sibling' });
+  await expect(sibling.locator('svg[aria-hidden="true"]')).toBeVisible();
+  await sibling.click();
+  const detail = panel.getByRole('tabpanel', { name: 'detail file.txt' });
+  await expect(detail.getByText('Preview shows the first 512 KiB.')).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'View source' })).toBeHidden();
+  let releaseCopy!: () => void;
+  const copyGate = new Promise<void>((resolve) => {
+    releaseCopy = resolve;
+  });
+  await page.route(
+    '**/files/download?*',
+    async (route) => {
+      await copyGate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const copy = detail.getByRole('button', { name: 'Copy file' });
+  try {
+    await copy.click();
+    await expect(copy).toBeDisabled();
+    await detail.getByRole('button', { name: 'Refresh file' }).click();
+    await expect(detail.getByText('Preview shows the first 512 KiB.')).toBeVisible();
+    await expect(copy).toBeDisabled();
+  } finally {
+    releaseCopy();
+  }
+  await expect(detail.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  expect((await clipboardText()) === largeText).toBe(true);
   await guide.click();
   await panel.getByRole('link', { name: 'Directory', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'detail file.txt', exact: true })).toBeVisible();

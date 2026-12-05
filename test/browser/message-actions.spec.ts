@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import { browserTest as test, chooseModel } from '../support/browser.ts';
@@ -37,6 +38,11 @@ test('revising a message restores its image and can remove it on the new branch'
   await thumbnail.click();
   const preview = page.getByRole('dialog', { name: 'icon-192.png' });
   await expect(preview.getByRole('img', { name: 'icon-192.png' })).toHaveJSProperty('naturalWidth', 192);
+  const download = page.waitForEvent('download');
+  await preview.getByRole('button', { name: 'Download file' }).click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe('icon-192.png');
+  expect(readFileSync(await saved.path()).equals(readFileSync(picture))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(preview).toBeHidden();
 

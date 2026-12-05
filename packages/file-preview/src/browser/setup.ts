@@ -1,17 +1,24 @@
 import { refreshOnFileChange, type WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
-import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
+import { button, iconButton, setIconButtonContent } from '@mini-harness/ui-primitives/primitives';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '../shared/content.ts';
 import { type PreviewPlacement, type PreviewResource } from './api.ts';
-import { download, fetchContent, nameOf } from './content.ts';
+import { copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { mediaDialog, mediaElement } from './media.ts';
-import { bindMarkdownNavigation } from './navigation.ts';
+import { bindMarkdownNavigation, workspaceLinkIcon } from './navigation.ts';
 import { source } from './source.ts';
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+
+function fileActionStatus() {
+  const status = document.createElement('p');
+  status.className = 'form-error';
+  status.setAttribute('role', 'status');
+  return status;
 }
 
 function downloadButton(
@@ -21,18 +28,19 @@ function downloadButton(
   signal: AbortSignal,
   status: HTMLElement,
 ) {
-  const trigger = button('Download', 'quiet');
-  trigger.onclick = async () => {
-    trigger.disabled = true;
+  const download = iconButton('Download file', 'download');
+  download.onclick = async () => {
+    download.disabled = true;
+    status.textContent = '';
     try {
-      await download(ctx, resource, scope, signal);
+      await downloadFile(ctx, resource, scope, signal);
     } catch (error) {
       if (!signal.aborted) status.textContent = errorText(error);
     } finally {
-      trigger.disabled = false;
+      if (!signal.aborted) download.disabled = false;
     }
   };
-  return trigger;
+  return download;
 }
 
 function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, signal: AbortSignal) {
@@ -42,17 +50,21 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
   toolbar.className = 'file-preview-header';
   const label = document.createElement('span');
   label.textContent = label.title = resource.kind === 'workspace' ? resource.path : name;
-  const raw = button('Source', 'quiet');
-  raw.hidden = true;
+  const mode = iconButton('View source', 'code');
+  mode.hidden = true;
   const refresh = iconButton('Refresh file', 'refresh');
   refresh.hidden = resource.kind !== 'workspace';
   const status = document.createElement('p');
   status.className = 'hint';
   status.setAttribute('role', 'status');
-  const save = downloadButton(ctx, resource, scope, signal, status);
-  toolbar.append(label, raw, save, refresh);
+  const actionStatus = fileActionStatus();
+  const download = downloadButton(ctx, resource, scope, signal, actionStatus);
+  download.hidden = true;
+  const copy = iconButton('Copy file', 'copy');
+  copy.hidden = true;
+  toolbar.append(label, mode, download, refresh, copy);
   const content = document.createElement('div');
-  root.append(toolbar, status, content);
+  root.append(toolbar, actionStatus, status, content);
   bindMarkdownNavigation(content, signal, {
     open(path) {
       if (resource.kind !== 'workspace') {
@@ -70,20 +82,38 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
   });
   let request: AbortController;
   let showSource = false;
+  let copyFeedback: ReturnType<typeof setTimeout> | undefined;
+  signal.addEventListener('abort', () => clearTimeout(copyFeedback), { once: true });
+  copy.onclick = async () => {
+    clearTimeout(copyFeedback);
+    setIconButtonContent(copy, 'Copy file', 'copy');
+    copy.disabled = true;
+    actionStatus.textContent = '';
+    try {
+      await copyFileText(ctx, resource, scope, signal);
+      if (signal.aborted) return;
+      setIconButtonContent(copy, 'Copied', 'check');
+      copyFeedback = setTimeout(() => setIconButtonContent(copy, 'Copy file', 'copy'), 1500);
+    } catch (error) {
+      if (!signal.aborted) actionStatus.textContent = errorText(error);
+    } finally {
+      if (!signal.aborted) copy.disabled = false;
+    }
+  };
 
   async function load() {
     request?.abort();
     request = new AbortController();
     const lifetime = AbortSignal.any([signal, request.signal]);
     status.textContent = 'Loading file…';
-    if (!content.childElementCount) raw.hidden = save.hidden = true;
     try {
       const preview = await fetchContent(ctx, resource, scope, lifetime);
       if (lifetime.aborted) return;
       status.textContent = '';
       content.replaceChildren();
-      raw.hidden = true;
-      save.hidden = preview.kind === 'directory';
+      mode.hidden = true;
+      download.hidden = preview.kind === 'directory';
+      copy.hidden = preview.kind !== 'text';
       if (preview.kind === 'directory') {
         const files = ctx.get('miniFileTree');
         if (resource.kind === 'workspace' && files) {
@@ -96,7 +126,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
         media.addEventListener(
           'error',
           () => {
-            status.textContent = 'This media could not be played. You can download the original file.';
+            status.textContent = 'This media could not be played.';
           },
           { signal: lifetime },
         );
@@ -107,28 +137,33 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
         const ext = extension(name);
         const code = source(preview.text, codeExtensions.has(ext));
         content.append(code);
+        if (preview.truncated) status.textContent = 'Preview shows the first 512 KiB.';
         if (ext === 'md' || ext === 'markdown') {
           const markdown = document.createElement('div');
-          renderMarkdown(markdown, preview.text);
+          renderMarkdown(
+            markdown,
+            preview.text,
+            resource.kind === 'workspace' ? workspaceLinkIcon : undefined,
+          );
           content.append(markdown);
-          raw.hidden = false;
-          const toggle = () => {
+          mode.hidden = false;
+          const renderMode = () => {
             code.hidden = !showSource;
             markdown.hidden = showSource;
-            raw.setAttribute('aria-pressed', String(showSource));
+            if (showSource) setIconButtonContent(mode, 'View rendered', 'eye');
+            else setIconButtonContent(mode, 'View source', 'code');
           };
-          raw.onclick = () => {
+          mode.onclick = () => {
             showSource = !showSource;
-            toggle();
+            renderMode();
           };
-          toggle();
+          renderMode();
         }
-        if (preview.truncated) status.textContent = 'Preview shows the first 512 KiB.';
       }
     } catch (error) {
       if (!lifetime.aborted) {
         content.replaceChildren();
-        raw.hidden = save.hidden = true;
+        mode.hidden = download.hidden = copy.hidden = true;
         status.textContent = errorText(error);
       }
     }
@@ -216,9 +251,12 @@ function setup(ctx: Context) {
     ctx.miniTabs.onScopeChange(() => dialog.close(), dialog.signal);
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
+    const actionStatus = fileActionStatus();
+    dialog.content.before(actionStatus);
+    dialog.controls.prepend(downloadButton(ctx, resource, scope, dialog.signal, actionStatus));
     const failure = (message: string) => {
       status.textContent = message;
-      dialog.content.replaceChildren(status, downloadButton(ctx, resource, scope, dialog.signal, status));
+      dialog.content.replaceChildren(status);
     };
     void fetchContent(ctx, resource, scope, dialog.signal)
       .then((preview) => {
@@ -228,11 +266,9 @@ function setup(ctx: Context) {
           return;
         }
         const media = mediaElement(preview.data, preview.mimeType, nameOf(resource), dialog.signal);
-        media.addEventListener(
-          'error',
-          () => failure('This media could not be played. You can download the original file.'),
-          { signal: dialog.signal },
-        );
+        media.addEventListener('error', () => failure('This media could not be played.'), {
+          signal: dialog.signal,
+        });
         dialog.show(media);
       })
       .catch((error) => {
