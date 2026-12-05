@@ -13,7 +13,7 @@ import { rmSync } from 'node:fs';
 import { Type } from 'typebox';
 import { randomUUID } from 'node:crypto';
 import { Inbox } from '../src/inbox.ts';
-import { executionInput } from '../src/execution-input.ts';
+import { withExecutionInput } from '../src/execution-input.ts';
 import type { InboxItem } from '../src/execution-api.ts';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunStreamEvent } from '../src/shared/stream.ts';
@@ -129,7 +129,7 @@ async function fixture(
       });
       while (new Inbox(log).pending().length)
         await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-          executeSession(sessions, ctx, record, executionInput(log, task, emit)),
+          withExecutionInput(log, task, emit, (input) => executeSession(sessions, ctx, record, input)),
         ).result;
       const last = modelMessages(log).at(-1);
       return last?.role === 'assistant'

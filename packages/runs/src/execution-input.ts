@@ -20,15 +20,18 @@ const inputContent = ({ text, images }: PreparedInput): NativeUserMessage['conte
   ...images,
 ];
 
-/** Bind strategy input and output to the conversation log. */
-export function executionInput(
+/** Bind submissions to the strategy call, including its cancellation cleanup. */
+export async function withExecutionInput(
   log: SessionLogPort,
   task: TaskContext,
   emit: (event: RunStreamEvent) => void,
+  execute: (input: RunExecutionInput) => Promise<void>,
   revision?: PreparedRevision,
   committed?: (entry: SessionEntry) => void,
-): RunExecutionInput {
-  const { signal } = task;
+): Promise<void> {
+  const submissions = new AbortController();
+  const signal = AbortSignal.any([submissions.signal, task.signal]);
+  const assertActive = () => submissions.signal.throwIfAborted();
   let pendingRevision = revision;
   const inbox = new Inbox(log);
   function commit(
@@ -56,11 +59,15 @@ export function executionInput(
     const entry = edit ? log.fork(event, edit.parentId, edit.expectedLeafId) : log.append(event);
     committed?.(entry);
   }
-  return {
+  const input: RunExecutionInput = {
     task,
     revisionParentId: revision?.parentId,
-    hasSteering: (validate) => inbox.hasValid('steer', validate),
+    hasSteering(validate) {
+      assertActive();
+      return inbox.hasValid('steer', validate);
+    },
     async deliver(modes, prepare = async (item) => ({ content: inputContent(item) }), requireInput) {
+      signal.throwIfAborted();
       if (pendingRevision) {
         const edit = pendingRevision;
         const { content, selection } = await prepare(edit.input);
@@ -78,13 +85,23 @@ export function executionInput(
       );
     },
     assistant(message, displays) {
+      assertActive();
       const entry = log.append({ ...messageRecord({ message, runId: task.id }), displays });
       committed?.(entry);
     },
     toolResult(message, executionId) {
+      assertActive();
       if (executionId) acceptToolResult(log, executionId, message.content);
       else log.append(messageRecord({ message }));
     },
-    emit,
+    emit(event) {
+      assertActive();
+      emit(event);
+    },
   };
+  try {
+    await execute(input);
+  } finally {
+    submissions.abort(new Error('Execution strategy has finished'));
+  }
 }

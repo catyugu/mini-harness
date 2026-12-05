@@ -15,7 +15,7 @@ import type { RunEvent } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { recordRun, runAnswer, runRecords, settlement, settledPrefix } from './run-records.ts';
-import { executionInput, type PreparedRevision } from './execution-input.ts';
+import { withExecutionInput, type PreparedRevision } from './execution-input.ts';
 import type { ConversationExecutionPort, RevisionInput, RunSubmission } from './api.ts';
 
 const lanePrefix = 'conversation:';
@@ -74,7 +74,7 @@ export class ConversationExecution implements ConversationExecutionPort {
         signal: AbortSignal.any([provider.fiber.signal, this.ctx.fiber.signal]),
         pool: policy?.pool,
       },
-      (task) => this.withRunContext(id, task.signal, (ctx, signal) => work(ctx, { ...task, signal })),
+      (task) => this.withRunContext(id, task, (ctx) => work(ctx, task)),
     );
   }
 
@@ -95,20 +95,15 @@ export class ConversationExecution implements ConversationExecutionPort {
         const strategy = ctx.get('harnessRunExecution');
         if (!strategy)
           throw new DomainError('unavailable', 'No conversation execution strategy is available');
-        return strategy.provider.fiber.run(
-          (signal) =>
-            strategy.execute(
-              ctx,
-              record,
-              executionInput(
-                log,
-                { ...task, signal },
-                (event) => run.publish(event),
-                revision,
-                (entry) => this.acceptCommit(id, run, entry, record.parentId),
-              ),
-            ),
-          task.signal,
+        return task.runIn(strategy.provider, () =>
+          withExecutionInput(
+            log,
+            task,
+            (event) => run.publish(event),
+            (input) => strategy.execute(ctx, record, input),
+            revision,
+            (entry) => this.acceptCommit(id, run, entry, record.parentId),
+          ),
         );
       },
       policy,
@@ -385,11 +380,8 @@ export class ConversationExecution implements ConversationExecutionPort {
     return new Inbox(this.registry.log(id)).cancel(itemId);
   }
 
-  private async withRunContext<T>(
-    id: string,
-    signal: AbortSignal,
-    work: (ctx: Context, signal: AbortSignal) => Promise<T>,
-  ) {
+  private async withRunContext<T>(id: string, task: TaskContext, work: (ctx: Context) => Promise<T>) {
+    const { signal } = task;
     const key = `session:${id}` as const;
     const scopes = this.ctx.harnessProfileScopes;
     await scopes.prepare(key, signal);
@@ -400,7 +392,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     const fiber = tagScope(scope.extend(), keyForRun).inject([], () => {});
     try {
       await fiber;
-      return await fiber.run(async (signal) => {
+      return await task.runIn(fiber.ctx, async () => {
         for (const { context, callback } of fiber.ctx.events.listeners(
           'runs/setup',
           scopeTarget(fiber.ctx),
@@ -412,8 +404,8 @@ export class ConversationExecution implements ConversationExecutionPort {
             else fiber.ctx.effect(() => context.effect(() => release));
           }, signal);
         }
-        return work(fiber.ctx, signal);
-      }, signal);
+        return work(fiber.ctx);
+      });
     } finally {
       await fiber.dispose();
     }
