@@ -521,6 +521,22 @@
     line-height: var(--line-body);
     overflow-wrap: anywhere;
   }
+  .markdown a[href] {
+    color: var(--info);
+    text-underline-offset: 0.16em;
+  }
+  .markdown .markdown-link-with-icon {
+    text-decoration: none;
+  }
+  .markdown .markdown-link-with-icon:is(:hover, :focus-visible) {
+    text-decoration: underline;
+  }
+  .markdown-link-with-icon > svg {
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.2em;
+    vertical-align: -0.15em;
+  }
   .markdown :where(p, ul, ol, blockquote, .code-block, .markdown-table) {
     margin-block: 0 0.65em;
   }

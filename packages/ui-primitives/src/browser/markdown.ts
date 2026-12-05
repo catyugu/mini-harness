@@ -1,3 +1,4 @@
+import { icon } from './icons.ts';
 import katex from './vendor/katex.ts';
 import { Marked } from './vendor/marked.ts';
 import purify from './vendor/purify.ts';
@@ -10,7 +11,11 @@ const inlineMath =
 
 export const markdownSource = new WeakMap<HTMLElement, string>();
 
-export function renderMarkdown(target: HTMLElement, text: string, interactive = true) {
+export function renderMarkdown(
+  target: HTMLElement,
+  text: string,
+  linkIcon?: (href: string) => Parameters<typeof icon>[0] | undefined,
+) {
   target.classList.add('markdown');
   markdownSource.set(target, text);
   // Only placeholders emitted by this parse can select formulas for rendering.
@@ -111,9 +116,14 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
     if (language) element.setAttribute('class', language);
     else element.removeAttribute('class');
   }
-  for (const link of fragment.querySelectorAll('a')) {
+  for (const link of fragment.querySelectorAll<HTMLAnchorElement>('a[href]')) {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
+    const spec = linkIcon?.(link.getAttribute('href')!);
+    if (spec) {
+      link.classList.add('markdown-link-with-icon');
+      link.prepend(icon(spec));
+    }
   }
   for (const table of fragment.querySelectorAll('table')) {
     const wrapper = document.createElement('div');
@@ -126,7 +136,7 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
   }
   for (const pre of fragment.querySelectorAll('pre')) {
     const code = pre.querySelector(':scope > code');
-    if (!interactive || !code) {
+    if (!code) {
       pre.className = 'code-block';
       continue;
     }

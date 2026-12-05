@@ -59,10 +59,10 @@ export function mediaType(name: string, mimeType = '') {
   return Object.hasOwn(mediaByExtension, extension(name)) ? mediaByExtension[extension(name)] : undefined;
 }
 
-export function decodeText(bytes: Uint8Array) {
+export function decodeText(bytes: Uint8Array, truncated = false) {
   if (bytes.includes(0)) return undefined;
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: bytes.length === textLimit });
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes, { stream: truncated });
   } catch {
     return undefined;
   }

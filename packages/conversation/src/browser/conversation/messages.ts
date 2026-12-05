@@ -15,7 +15,7 @@ import type {
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { recordRow } from '@mini-harness/ui-primitives/primitives';
 import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
-import { bindMarkdownNavigation } from '@mini-harness/file-preview/browser/navigation';
+import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
 import type { MessageContributions } from '../history-api.ts';
@@ -377,7 +377,7 @@ export function createMessageView(
           return retain('text:' + part.id, part.text, (previous) => {
             const node = previous ?? document.createElement('div');
             node.className = 'message assistant';
-            renderMarkdown(node, part.text);
+            renderMarkdown(node, part.text, workspaceLinkIcon);
             return node;
           });
       }

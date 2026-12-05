@@ -1,6 +1,6 @@
 # File Preview
 
-Previews and downloads workspace files and conversation attachments. It owns preview rendering, media dialogs and their browser resources. File Access owns workspace reads, Sessions owns stored attachment bytes, and UI Layout owns workspace tabs.
+Previews workspace files and conversation attachments. It owns preview rendering, media dialogs and their browser resources. File Access owns workspace reads, Sessions owns stored attachment bytes, and UI Layout owns workspace tabs.
 
 ## Activation and public API
 
@@ -20,15 +20,15 @@ Inside a browser plugin with a workspace ID, a text file can be opened with:
 ctx.miniFilePreview.open({ kind: 'workspace', workspaceId, path: 'README.md' }, 'sidebar');
 ```
 
-Use `attachmentPlacement(name, mimeType)` to choose the default placement: supported image and video media use a dialog, and other content uses the sidebar. Passing `dialog` for content without a media preview displays a download fallback.
+Use `attachmentPlacement(name, mimeType)` to choose the default placement: supported image and video media use a dialog, and other content uses the sidebar. Passing `dialog` for content without a media preview displays a status message.
 
 ## Reads and presentation
 
-The [server routes](src/server/setup.ts) expose `GET /api/workspaces/:id/files/preview` and `/files/download` with a `path` query parameter. They resolve the registered workspace and configured File Access provider before reading. Stored attachments continue to use the Sessions attachment route and retain their original session identity across navigation.
+The [server routes](src/server/setup.ts) expose `GET /api/workspaces/:id/files/preview` and `/files/text` with a `path` query parameter. They resolve the registered workspace and configured File Access provider before reading. Stored attachments continue to use the Sessions attachment route and retain their original session identity across navigation.
 
 Sidebar tabs use the resource name; the preview toolbar shows the workspace-relative path for files and the resource name for attachments and memory resources.
 
-Text previews are bounded, decoded as UTF-8 and marked when truncated. Markdown can switch between the sanitized rendered view and source. Images and videos use recognized media types; unsupported binary content offers download. Workspace downloads are bounded separately. See [`shared/content.ts`](src/shared/content.ts) for supported formats and byte limits, and [`source.ts`](src/browser/source.ts) for display-line limits.
+Text previews are bounded, decoded as UTF-8 and marked when truncated. The Markdown toolbar switches between the sanitized rendered view and source. Copy writes the full original text in either mode and fetches truncated workspace text on demand, up to 16 MiB. Images and videos use recognized media types. Unsupported binary content displays a status message. See [`shared/content.ts`](src/shared/content.ts) for supported formats and byte limits, and [`source.ts`](src/browser/source.ts) for display-line limits.
 
 Rendered document links use the preview container's navigation. Relative paths resolve against the source workspace file, and paths beginning with `/` resolve from the workspace root. External URLs keep their normal browser behavior. Attachments and memory resources have no relative file base. Local file destinations open through the existing preview or directory browser. Document anchors are not supported: fragment-only links display a notice, and links to other files ignore the fragment.
 
@@ -42,6 +42,6 @@ Read failures and unsupported media are presented in the view. Source content is
 
 ## Verification
 
-[File-view tests](../../test/browser/files.spec.ts) cover workspace previews, downloads, refresh and responsive panels. [Conversation tests](../../test/browser/conversation.spec.ts) cover media attachments; [message-action tests](../../test/browser/message-actions.spec.ts) exercise attachment identity and draft lifetime.
+[File-view tests](../../test/browser/files.spec.ts) cover workspace previews, copying, refresh and responsive panels. [Conversation tests](../../test/browser/conversation.spec.ts) cover media attachments; [message-action tests](../../test/browser/message-actions.spec.ts) exercise attachment identity and draft lifetime.
 
 See [Files](../files/README.md) for browsing and editing, [Git Diff](../git-diff/README.md) for repository changes, and [frontend composition](../../docs/subsystems/frontend.md).

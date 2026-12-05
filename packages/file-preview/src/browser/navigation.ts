@@ -1,3 +1,18 @@
+import { codeExtensions, extension } from '../shared/content.ts';
+
+function relativeHref(href: string) {
+  return !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href);
+}
+
+export function workspaceLinkIcon(href: string) {
+  const target = href.trim();
+  if (!relativeHref(target)) return;
+  const path = target.split(/[?#]/, 1)[0];
+  if (!path) return;
+  if (path.endsWith('/') || /(?:^|\/)\.{1,2}$/.test(path)) return 'folder';
+  return codeExtensions.has(extension(path)) ? 'file-code' : 'file-text';
+}
+
 export function bindMarkdownNavigation(
   content: HTMLElement,
   signal: AbortSignal,
@@ -14,7 +29,7 @@ export function bindMarkdownNavigation(
   const navigate = (event: MouseEvent) => {
     if (event.defaultPrevented || event.button > 1 || !(event.target instanceof Element)) return;
     const href = event.target.closest(selector)?.getAttribute('href')?.trim();
-    if (href === undefined || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href)) return;
+    if (href === undefined || !relativeHref(href)) return;
 
     event.preventDefault();
     let path: string;
