@@ -4,7 +4,7 @@ Previews and downloads workspace files and conversation attachments. It owns pre
 
 ## Activation and public API
 
-The [web Profile](../../profiles/web.yml) enables `@mini-harness/file-preview` as `file-preview`. It has no configuration. The server injects Routes, Workspaces, Profile Scopes and File Access; the browser injects `miniTabs` and `miniProjections`, with file-tree navigation used when available.
+The [web Profile](../../profiles/web.yml) enables `@mini-harness/file-preview` as `file-preview`. It has no configuration. The server injects Routes, Workspaces, Profile Scopes and File Access; the browser injects `miniTabs` and `miniProjections`, with file-tree navigation used when available. When the Prompt service is active, File Preview contributes guidance for linking to workspace files in assistant replies.
 
 Browser plugins import [`mini-harness/file-preview`](src/browser/api.ts) and inject `miniFilePreview`. `open(resource, placement)` takes a typed `PreviewResource` and either `sidebar` or `dialog`:
 

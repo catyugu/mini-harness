@@ -18,12 +18,14 @@ interface MockUsage {
   prompt_tokens_details?: { cached_tokens: number };
 }
 
+type MockToolCall = { tool: string; args: Record<string, unknown>; callId?: string };
+
 type MockAnswer =
   | { text: string; usage: MockUsage }
   | string
   | AsyncIterable<string>
   | { overflow: 'context' | 'image' }
-  | { tool: string; args: Record<string, unknown>; text?: string; thinking?: string; callId?: string };
+  | ((MockToolCall | { tools: MockToolCall[] }) & { text?: string; thinking?: string });
 
 export const checkpointFixture = [
   '## Goal and constraints\nContinue the original task.',
@@ -116,6 +118,7 @@ export async function createMockProvider(
         for await (const content of answer) res.write('data: ' + item({ content }, null) + '\n\n');
         res.write('data: ' + item({}, 'stop') + '\n\n');
       } else {
+        const calls = 'tools' in answer ? answer.tools : [answer];
         if (answer.thinking)
           res.write(
             'data: ' + item({ role: 'assistant', reasoning_content: answer.thinking }, null) + '\n\n',
@@ -127,14 +130,12 @@ export async function createMockProvider(
             item(
               {
                 role: 'assistant',
-                tool_calls: [
-                  {
-                    index: 0,
-                    id: answer.callId ?? 'call_' + id,
-                    type: 'function',
-                    function: { name: answer.tool, arguments: JSON.stringify(answer.args) },
-                  },
-                ],
+                tool_calls: calls.map(({ tool, args, callId }, index) => ({
+                  index,
+                  id: callId ?? 'call_' + id + '_' + index,
+                  type: 'function',
+                  function: { name: tool, arguments: JSON.stringify(args) },
+                })),
               },
               null,
             ) +

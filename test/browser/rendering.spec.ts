@@ -1,6 +1,6 @@
 import { expectPresent } from '../support/required.ts';
 import { expect } from '@playwright/test';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
@@ -9,7 +9,11 @@ import { writePlugin } from '../support/plugin-fixture.ts';
 
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
   const longLine = 'x'.repeat(1200);
-  const { host } = await launch({
+  let continueTools!: () => void;
+  const toolsReady = new Promise<void>((resolve) => {
+    continueTools = resolve;
+  });
+  const { host, mock } = await launch({
     reply: async ({ messages }) => {
       const last = expectPresent(messages.at(-1), 'model message');
       if (last.content.startsWith('Add latest notes')) return 'Added notes';
@@ -22,10 +26,14 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
           thinking: last.content.startsWith('Show a result') ? 'Inspect the workspace first.' : undefined,
           callId: 'reused-tool',
         };
-      if (last.content.includes('sample.txt'))
+      if (last.content.includes('sample.txt')) {
+        await toolsReady;
         return { tool: 'shell', args: { command: 'echo ' + longLine } };
+      }
       return [
         '### Workspace',
+        '[Sample file](<docs/Sample File.txt>) and [Same file](./docs/../docs/Sample%20File.txt).',
+        '[External](https://example.test/).',
         '```text\n$code$ and \\(code\\)\n$$code$$\n\\[code\\]\n```',
         String.raw`Inline $x^2$ and \(\frac{1}{2}\).`,
         String.raw`Above display math
@@ -49,6 +57,8 @@ Below display math`,
     prepare(paths) {
       writeFileSync(join(paths.cwd, 'x'.repeat(160) + '.txt'), 'Wide listing');
       writeFileSync(join(paths.cwd, 'sample.txt'), 'A second tool result');
+      mkdirSync(join(paths.cwd, 'docs'));
+      writeFileSync(join(paths.cwd, 'docs', 'Sample File.txt'), 'Assistant link preview');
       const folder = writePlugin(
         paths.plugins,
         'bad-renderer',
@@ -100,7 +110,39 @@ Below display math`,
     .getByRole('textbox', { name: 'Message' })
     .fill('Show a result ' + 'Workspace notes. '.repeat(300));
   await page.getByRole('button', { name: 'Send' }).click();
+  const history = page.getByRole('region', { name: 'Messages' });
+  const toolHeading = (name: string) =>
+    page.locator('.tool-card summary').filter({ has: page.getByText(name, { exact: true }) });
+  const list = toolHeading('ls');
+  const shell = toolHeading('shell');
+  const processes = history.locator('.process-group');
+  const toolGroup = processes.filter({ has: list });
+  const toolGroupHeader = toolGroup.locator(':scope > summary');
+  const reasoning = page.locator('.assistant-reasoning');
+  const reasonHeader = reasoning.locator('summary');
+  const reasoningGroup = processes.filter({ has: reasonHeader });
+  try {
+    await expect(history.locator('.assistant-turn > :is(.process-group, .message)')).toHaveText([
+      /1 process step.*Reasoning/,
+      'Checking the workspace',
+      /2 process steps/,
+    ]);
+    await expect(list).toBeHidden();
+    await expect(reasonHeader).toBeHidden();
+    await toolGroupHeader.click();
+    await list.click();
+  } finally {
+    continueTools();
+  }
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
+  await expect(toolGroupHeader).toHaveText('3 process steps');
+  await expect(list.locator('..')).toHaveJSProperty('open', true);
+  await toolGroupHeader.click();
+  await expect(list).toBeHidden();
+  await expect(shell).toBeHidden();
+  await toolGroupHeader.click();
+  await expect(list.locator('..')).toHaveJSProperty('open', true);
+  await list.click();
   const markdown = page.locator('.message.markdown').filter({
     has: page.getByRole('heading', { name: 'Workspace', exact: true }),
   });
@@ -128,11 +170,6 @@ Below display math`,
       }),
     )
     .toBe(true);
-  const history = page.getByRole('region', { name: 'Messages' });
-  const toolHeading = (name: string) =>
-    history.locator('.tool-card summary').filter({ has: page.getByText(name, { exact: true }) });
-  const list = toolHeading('ls');
-  const shell = toolHeading('shell');
   const horizontalLayout = () =>
     markdown.evaluate((node) => {
       const { x, width } = node.getBoundingClientRect();
@@ -169,8 +206,7 @@ Below display math`,
   await expect(tasks.last()).toBeDisabled();
   await expect(page.locator('.message input')).toHaveCount(2);
   await expect(list).toContainText('Done');
-  const reasoning = page.locator('.assistant-reasoning');
-  const reasonHeader = reasoning.locator('summary');
+  await reasoningGroup.locator(':scope > summary').click();
   await expect(reasonHeader).toHaveText('Reasoning');
   await expect(reasoning.locator('p')).toBeHidden();
   await reasonHeader.click();
@@ -181,6 +217,15 @@ Below display math`,
   expect(failures.length).toBeGreaterThan(0);
   expect(unhandled).toEqual([]);
   await expect(page.locator('body')).toHaveAttribute('data-active-failed-renderers', '0');
+  expect(JSON.stringify(mock.requests[0])).toContain('Markdown links with workspace-relative paths');
+  await expect(markdown.getByRole('link', { name: 'External' })).toHaveAttribute('target', '_blank');
+  const panel = page.getByRole('complementary', { name: 'Workspace panel' });
+  const sampleTab = panel.getByRole('tab', { name: 'Sample File.txt', exact: true });
+  await markdown.getByRole('link', { name: 'Sample file', exact: true }).click();
+  await expect(panel.getByText('Assistant link preview', { exact: true })).toBeVisible();
+  await markdown.getByRole('link', { name: 'Same file', exact: true }).click();
+  await expect(sampleTab).toHaveCount(1);
+  await expect(sampleTab).toHaveAttribute('aria-selected', 'true');
 
   const prompt = page.getByRole('textbox', { name: 'Message' });
   await prompt.fill('Add latest notes. ' + 'More workspace details. '.repeat(300));
@@ -199,4 +244,67 @@ Below display math`,
   await expect(checkpoint).toBeVisible();
   await checkpoint.click();
   await expect(checkpointHeading).toBeVisible();
+});
+
+test('keeps process cards open when parallel tools finish out of order', async ({ page, launch }) => {
+  const names = ['first_probe', 'second_probe'];
+  const { host, root } = await launch({
+    reply: ({ messages }) =>
+      messages.at(-1)?.role === 'user'
+        ? { text: 'Checking in parallel', tools: names.map((tool) => ({ tool, args: {} })) }
+        : 'Parallel checks complete',
+    prepare(paths, root) {
+      writePlugin(
+        paths.plugins,
+        'parallel-probes',
+        {},
+        `
+        import { existsSync } from 'node:fs';
+        import { join } from 'node:path';
+        import { setTimeout } from 'node:timers/promises';
+
+        export const inject = ['harnessTools'];
+        export const apply = (ctx) => {
+          for (const name of ${JSON.stringify(names)}) {
+            const release = join(${JSON.stringify(root)}, name);
+            ctx.effect(() => ctx.harnessTools.register({
+              name,
+              description: 'Wait for the browser test to release this call.',
+              parameters: { type: 'object', properties: {} },
+              tags: ['readOnly'],
+              isConcurrencySafe: () => true,
+              async execute(_args, { signal }) {
+                while (!existsSync(release)) await setTimeout(10, undefined, { signal });
+                return { state: 'finished', content: [{ type: 'text', text: name }] };
+              },
+            }));
+          }
+        };
+        `,
+      );
+      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
+        plugins: [{ id: 'parallel-probes', name: '../../plugins/parallel-probes' }],
+      });
+    },
+  });
+  await page.goto(host.url + '/#token=' + host.token);
+  await page.getByRole('textbox', { name: 'Message' }).fill('Run the parallel checks');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const group = page.locator('.process-group');
+  const cards = group.locator('.tool-card');
+  const namesInOrder = cards.locator('summary > strong');
+  const first = cards.filter({ has: page.getByText('first probe', { exact: true }) });
+  try {
+    await expect(cards.filter({ hasText: 'Running' })).toHaveCount(2);
+    await expect(namesInOrder).toHaveText(['first probe', 'second probe']);
+    await group.locator(':scope > summary').click();
+    await first.locator('summary').click();
+    writeFileSync(join(root, 'second_probe'), '');
+    await expect(namesInOrder).toHaveText(['second probe', 'first probe']);
+    await expect(group).toHaveJSProperty('open', true);
+    await expect(first).toHaveJSProperty('open', true);
+  } finally {
+    for (const name of names) writeFileSync(join(root, name), '');
+  }
+  await expect(page.getByText('Parallel checks complete', { exact: true })).toBeVisible();
 });

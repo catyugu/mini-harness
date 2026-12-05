@@ -291,6 +291,9 @@ importers:
 
   packages/file-preview:
     dependencies:
+      '@mini-harness/agent':
+        specifier: workspace:*
+        version: link:../agent
       '@mini-harness/file-access':
         specifier: workspace:*
         version: link:../file-access

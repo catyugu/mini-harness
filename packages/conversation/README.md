@@ -35,11 +35,15 @@ The independently mounted `composer-view` entry occupies key `composer` in `conv
 
 Plugins contribute above the composer through `conversation.composer-header`. The composer groups auxiliary controls from `conversation.composer` in an overflow menu when space is limited. `conversation.composer-primary` reserves an inline space for a primary control. Plugins own their controls and size them to fit the space provided. See the [composer replacement example](../../docs/examples/browser-panel/web/composer.ts).
 
+Assistant replies can link to workspace files with standard Markdown, for example `[README.md](README.md)` or `[My File.md](<docs/My File.md>)`. The paths are relative to the conversation’s workspace. Percent-encode URL special characters in filenames, such as `%23` for `#` and `%25` for `%`. [File Preview](../file-preview/README.md) opens the destination in the workspace panel and reuses an existing tab for the same path. In user messages, `@"README.md"` remains the file reference syntax.
+
 ## Message and record extensions
 
 Message actions target either one original user message or an entire assistant turn. The context supplies the original `rawText`, session ID, current branch leaf and an action lifetime signal. Use the target discriminant instead of reconstructing content from rendered DOM. Action IDs are unique and `order` controls their display.
 
 Tool and record renderers use keyed priority selection. A higher priority wins; equal priorities for the same key conflict. Each mounted renderer receives a view signal. Returning `undefined` or throwing releases the attempted renderer's lifetime and lets the native fallback render. Plugin display records come from the selected SessionLog branch; a missing or failed record renderer falls back to the saved title. Private record changes still advance the projected branch leaf, preventing revision actions from using a stale leaf.
+
+The default history view groups consecutive records within an assistant turn under a collapsed process heading. Assistant text separates groups. Records without a run remain standalone. Expanding or collapsing a group preserves its mounted record views and their individual disclosure state.
 
 Tool renderers select a placement (`input`, `output`, `summary`, `status` or `action`). Input and output use their default rendering when the renderer is missing, returns `undefined`, or fails. Return `null` to omit that section. Tools explicitly select exposed metadata with `detailKeys`; renderers read those values from `ToolView.details`. The generic history renderer does not interpret tool-specific details. Live output is available through `ToolView.streams`.
 

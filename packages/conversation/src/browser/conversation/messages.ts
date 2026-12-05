@@ -13,7 +13,9 @@ import type {
   TurnFooterRenderer,
 } from '../history-api.ts';
 import { icon } from '@mini-harness/ui-primitives/icons';
+import { recordRow } from '@mini-harness/ui-primitives/primitives';
 import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
+import { bindMarkdownNavigation } from '@mini-harness/file-preview/browser/navigation';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
 import type { MessageContributions } from '../history-api.ts';
@@ -45,6 +47,22 @@ export function createMessageView(
   const recordUpdates = new WeakMap<HTMLElement, (record: LiveRecord) => void>();
   const preview = document.createElement('div');
   preview.className = 'message assistant';
+  bindMarkdownNavigation(messages, signal, {
+    selector: '.assistant-turn > .message.assistant.markdown a[href]',
+    open(path) {
+      if (path.startsWith('/')) {
+        ctx.harnessBrowser.report('Use a workspace-relative file link.');
+        return;
+      }
+      const { workspaceId } = current();
+      const preview = ctx.get('miniFilePreview');
+      if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+      else ctx.harnessBrowser.report('Workspace file preview is unavailable.');
+    },
+    report(message) {
+      ctx.harnessBrowser.report(message);
+    },
+  });
   let following = true;
   let followedOffset: number | undefined;
 
@@ -340,8 +358,18 @@ export function createMessageView(
       part: Extract<ReturnType<typeof groupHistory>[number], { type: 'turn' }>['parts'][number],
     ) {
       switch (part.type) {
-        case 'record':
-          return record(part);
+        case 'process': {
+          const group = retain('process:' + part.id, undefined, () => {
+            const node = recordRow(document.createElement('span'), document.createElement('div'));
+            node.classList.add('process-group');
+            return node;
+          });
+          const label = group.querySelector('.ui-record-label')!;
+          const count = part.records.length;
+          label.textContent = count === 1 ? '1 process step' : count + ' process steps';
+          reconcile(group.querySelector('.ui-record-body')!, part.records.map(record));
+          return group;
+        }
         case 'partial':
           preview.textContent = partial;
           return preview;

@@ -78,9 +78,11 @@ export const apply = (ctx) => {
     },
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
-  assert.match(await prompt(child.id), /\[Plan\]\s+\[Extra\]\s+\[Child status\]/);
+  const contributions = (text: string) =>
+    text.split('\n').filter((line) => /^\[(Plan|Extra|Child status|App status)\]$/.test(line));
+  assert.deepEqual(contributions(await prompt(child.id)), ['[Plan]', '[Extra]', '[Child status]']);
   const siblingPrompt = await prompt(sibling.id);
-  assert.match(siblingPrompt, /\[Plan\]\s+\[Extra\]\s+\[App status\]/);
+  assert.deepEqual(contributions(siblingPrompt), ['[Plan]', '[Extra]', '[App status]']);
   assert.match(siblingPrompt, /^\[Custom base\]/);
   assert.doesNotMatch(siblingPrompt, /You are mini-harness/);
   assert.equal(
@@ -92,7 +94,7 @@ export const apply = (ctx) => {
     ).status,
     200,
   );
-  assert.match(await prompt(child.id), /\[Plan\]\s+\[App status\]/);
+  assert.deepEqual(contributions(await prompt(child.id)), ['[Plan]', '[App status]']);
 });
 
 test('input contributions run at delivery in stable order and keep the submitted text', async (t) => {
