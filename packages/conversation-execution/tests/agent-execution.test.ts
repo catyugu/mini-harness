@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { Inbox, type InboxItem } from '../src/inbox.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
 import type { Attachment } from '@mini-harness/input/message';
-import type { RunStreamEvent } from '../src/shared/stream.ts';
+import { recordPublisher, type RunStreamEvent } from '../src/shared/stream.ts';
 import { executeSession } from '../src/session-run.ts';
 import { executeTools, type ToolExecutor, type ToolProtocol } from '@mini-harness/tools/execution';
 import type { SessionChange, SessionStore } from '@mini-harness/sessions/records';
@@ -127,10 +127,21 @@ async function fixture(
         model: options.choice,
         thinkingLevel: options.thinkingLevel,
       });
-      while (new Inbox(log).pending().length)
-        await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-          withExecutionInput(log, task, emit, (input) => executeSession(sessions, ctx, record, input)),
-        ).result;
+      const fiber = ctx.isolate('harnessRunRecords').plugin({
+        provide: ['harnessRunRecords'],
+        apply(scope) {
+          scope.provide('harnessRunRecords', recordPublisher(emit));
+        },
+      });
+      try {
+        const { ctx: scope } = await fiber;
+        while (new Inbox(log).pending().length)
+          await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
+            withExecutionInput(log, task, emit, (input) => executeSession(sessions, scope, record, input)),
+          ).result;
+      } finally {
+        await fiber.dispose();
+      }
       const last = modelMessages(log).at(-1);
       return last?.role === 'assistant'
         ? last.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')

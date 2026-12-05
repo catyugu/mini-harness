@@ -10,7 +10,7 @@ import { observe, type CapabilityObservation } from '@mini-harness/plugin-api/ob
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, prepareSubmission, recoverInput } from './inputs.ts';
 import { Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
-import { isRunning, messageModes, type RunEvent, type RunInfo } from './shared/stream.ts';
+import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { recordRun, runAnswer, runRecords, settlement, settledPrefix } from './run-records.ts';
@@ -395,7 +395,21 @@ export class ConversationExecution implements ConversationExecutionPort {
     const scope = scopes.context(key);
     const keyForRun = this.registry.runScope(id);
     if (!keyForRun) throw new DomainError('not_found', 'Conversation not found');
-    const fiber = tagScope(scope.extend(), keyForRun).inject([], () => {});
+    const active = this.activeRuns.get(id);
+    const run = active?.handle.id === task.id ? active : undefined;
+    const fiber = tagScope(scope.extend(), keyForRun).plugin({
+      provide: run ? ['harnessRunRecords'] : [],
+      apply(ctx) {
+        if (!run) return;
+        ctx.provide(
+          'harnessRunRecords',
+          recordPublisher((event) => {
+            ctx.fiber.signal.throwIfAborted();
+            run.publish(event);
+          }),
+        );
+      },
+    });
     try {
       await fiber;
       return await task.runIn(fiber.ctx, async () => {

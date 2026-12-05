@@ -19,7 +19,6 @@ import {
   type NativeMessage,
   type NativeUserMessage,
 } from '@mini-harness/llm/api';
-import { recordPublisher } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type {} from './model-audit.ts';
 import { recordModelRequests } from './model-requests.ts';
@@ -40,7 +39,7 @@ export async function executeSession(
   input: RunExecutionInput,
 ) {
   const dependencies = scope.inject(
-    ['harnessModels', 'harnessModelSelection', 'harnessAgent', 'harnessToolExecutor'],
+    ['harnessModels', 'harnessModelSelection', 'harnessAgent', 'harnessToolExecutor', 'harnessRunRecords'],
     () => {},
   );
   try {
@@ -122,7 +121,7 @@ async function runAgent(
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
   const audit = ctx.get('harnessModelAudit');
-  const publisher = recordPublisher(emit);
+  const publisher = ctx.harnessRunRecords;
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
   const prepareTurn = async (turn: number): Promise<AgentTurn> => {
@@ -264,7 +263,7 @@ async function runAgent(
       retry: modelRetry(ctx, id),
       onEvent: (event) => {
         const displays: RecordPresentation[] = [];
-        for (const { callback } of ctx.events.listeners('runs/records', target)) {
+        for (const { callback } of ctx.events.listeners('runs/agent-event', target)) {
           const contribution = callback(event, publisher);
           if (!contribution?.length) continue;
           if (event.type !== 'assistant')

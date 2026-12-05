@@ -5,7 +5,7 @@ import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { TaskContext } from '@mini-harness/tasks/api';
 import type { MessageMode, RunStreamEvent } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm/api';
-import type { RecordPresentation } from '@mini-harness/sessions/display-record';
+import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 
 export interface PreparedInput extends ModelOptions {
   text: string;
@@ -50,5 +50,7 @@ export interface RunExecution {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessRunExecution: RunExecution;
+    /** Available only inside a live conversation Run. */
+    harnessRunRecords: RecordPublisher;
   }
 }

@@ -45,7 +45,7 @@ The `run-execution` Profile entry provides the default orchestration through [`m
 | Hook                    | Purpose                                                                       |
 | ----------------------- | ----------------------------------------------------------------------------- |
 | `runs/setup`            | Register scoped capabilities before execution.                                |
-| `runs/records`          | Observe native events and contribute assistant record presentations.          |
+| `runs/agent-event`      | Observe native events and contribute assistant record presentations.          |
 | `runs/prepare-input`    | Transform prepared user content before acceptance.                            |
 | `runs/project-messages` | Repeatable model-visible message projection.                                  |
 | `runs/prepare-request`  | Prepare the final request once per turn.                                      |
@@ -59,7 +59,7 @@ Preparation and recovery hooks transform `ModelRequestSnapshot` data. The hook c
 
 ## Record publication
 
-The default Agent strategy gives `runs/records` observers a publisher tied to the current run. A committed display record replaces a live record with the same ID. Replacement strategies can emit live record updates through their execution input. Publication takes a JSON snapshot of producer-held payloads once. Replay and live readers share immutable values.
+Within a Run, `harnessRunRecords` supplies the same publisher to the strategy and to the target context supplied by `runs/setup`. Plugins may open, update and remove live records, then commit their own display through Sessions. A committed display replaces a live record with the same ID. Agent event observers can attach displays to an assistant commit when they require atomicity. Publication snapshots payloads and retains the last 1 Mi characters per stream channel.
 
 Uncommitted text and foreground tool output stream separately from branch commits. Conversation Execution owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. The Files plugin exposes its successful writes in tool result details and derives its run summary from the conversation history.
 

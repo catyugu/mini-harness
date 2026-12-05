@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { test } from 'node:test';
+import type { RecordPublisher } from 'mini-harness/sessions/display-record';
 import type { RunExecutionInput } from '@mini-harness/conversation-execution/execution-api';
 import { createFixturePaths } from '../support/mock-provider.ts';
 import { startTestProfile } from '../support/profile.ts';
@@ -29,8 +30,8 @@ test(
     const hold = new Promise<void>((resolve) => {
       release = resolve;
     });
-    let capture!: (input: RunExecutionInput) => void;
-    const entered = new Promise<RunExecutionInput>((resolve) => {
+    let capture!: (input: { input: RunExecutionInput; records: RecordPublisher }) => void;
+    const entered = new Promise<{ input: RunExecutionInput; records: RecordPublisher }>((resolve) => {
       capture = resolve;
     });
     const child = tasks.start({ owner: 'independent' }, () => hold);
@@ -45,13 +46,17 @@ test(
       apply(ctx) {
         ctx.provide('harnessRunExecution', {
           provider: ctx,
-          async execute(_scope, _session, input) {
+          async execute(scope, { id }, input) {
             await input.deliver();
-            capture(input);
+            const records = expectPresent(scope.get('harnessRunRecords'), 'Run record publisher');
+            capture({ input, records });
             try {
               await input.task.waitFor(child.id);
               assert.fail('Waiting succeeded after the strategy was unloaded');
             } finally {
+              sessions
+                .records(id, { pluginId: 'fixture', instanceId: 'fixture' })
+                .append({ saved: true }, { id: 'live', kind: 'note', title: 'Saved' });
               input.assistant({ ...answer, content: [...answer.content] });
             }
           },
@@ -70,22 +75,18 @@ test(
     const { id } = sessions.create();
     execution.send(id, { message: 'Wait for work' });
     const run = expectPresent(execution.currentRun(id), 'current run');
-    const input = await entered;
+    const { input, records } = await entered;
     assert.equal(run.snapshot().state, 'waiting');
     const content = { text: 'Published' };
     const cursor = expectPresent(execution.info(id), 'current status').sequence;
-    input.emit({
-      type: 'record-update',
-      operation: 'set',
-      record: {
-        type: 'record',
-        id: 'live',
-        plugin: 'fixture',
-        instanceId: 'fixture',
-        kind: 'note',
-        title: 'Live',
-        content,
-      },
+    records.set({
+      type: 'record',
+      id: 'live',
+      plugin: 'fixture',
+      instanceId: 'fixture',
+      kind: 'note',
+      title: 'Live',
+      content,
     });
     content.text = 'Changed by producer';
     const snapshot = execution.snapshot(id);
@@ -106,6 +107,11 @@ test(
     await assert.rejects(run.result, (reason) => reason === input.task.signal.reason);
     assert.equal(run.snapshot().state, 'cancelled');
     assert.equal(child.snapshot().state, 'running');
+    assert.equal(
+      execution.history(id).timeline.filter(({ type, id }) => type === 'record' && id === 'live').length,
+      1,
+    );
+    assert.throws(() => records.append('live', 'text', 'Late record output'));
     const leafId = sessions.log(id).leafId;
     assert.equal(execution.result(id, run.id)?.run.answerEntryId, leafId);
     const saved = execution.history(id)?.timeline.find(({ id }) => id === leafId);

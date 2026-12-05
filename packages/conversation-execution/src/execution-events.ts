@@ -61,7 +61,7 @@ type ToolResultTransform = Transform<NativeToolMessage['content'], ToolResultCon
 declare module 'mini-harness/cordis' {
   interface Events {
     /** Synchronous observer; presentations belong to the committed assistant message. */
-    'runs/records'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;
+    'runs/agent-event'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;
     'runs/tool-result': ToolResultTransform;
     'runs/prepare-input': InputPreparation;
     /** Repeatable message projection, including ephemeral message contributions. */
