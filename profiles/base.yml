@@ -30,6 +30,8 @@ plugins:
     name: '@mini-harness/pi-adapter'
   - id: model-selection
     name: '@mini-harness/model-selection'
+  - id: inbox-policy
+    name: '@mini-harness/inbox-policy'
   - id: conversation-execution
     name: '@mini-harness/conversation-execution'
   - id: run-execution

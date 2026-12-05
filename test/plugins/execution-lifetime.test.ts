@@ -18,6 +18,7 @@ test(
       { name: '@mini-harness/sessions' },
       { name: '@mini-harness/tasks' },
       { name: '@mini-harness/conversation-execution' },
+      { name: '@mini-harness/inbox-policy' },
     ]);
     const {
       harnessSessions: sessions,

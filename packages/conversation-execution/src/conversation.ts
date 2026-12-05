@@ -10,7 +10,7 @@ import { observe, type CapabilityObservation } from '@mini-harness/plugin-api/ob
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, prepareSubmission, recoverInput } from './inputs.ts';
 import { Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
-import { defaultMessageMode, isRunning, messageModes, type RunEvent, type RunInfo } from './shared/stream.ts';
+import { isRunning, messageModes, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { recordRun, runAnswer, runRecords, settlement, settledPrefix } from './run-records.ts';
@@ -233,21 +233,24 @@ export class ConversationExecution implements ConversationExecutionPort {
     this.assertOpen();
     this.registry.assertAvailable(id);
     const origin = input.origin ?? { source: 'plugin' };
-    const mode = input.mode ?? (origin.source === 'user' ? defaultMessageMode : 'queue');
-    if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
+    if (input.mode !== undefined && !messageModes.includes(input.mode))
+      throw new DomainError('invalid_input', 'Invalid message mode');
     const log = this.registry.log(id);
     const inbox = new Inbox(log);
     const messageId = input.messageId ?? randomUUID();
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
     if (inbox.has(messageId)) return messageId;
-    if ((origin.source === 'user' || origin.source === 'plugin') && inbox.pending().length >= 16)
-      throw new DomainError('conflict', 'Queue is full');
+    const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).get('harnessInboxPolicy');
+    if (!policy) throw new DomainError('unavailable', 'No inbox policy is available');
+    const mode = policy(origin, input.mode, inbox.size);
     validateModelOptions(input.model, input.thinkingLevel);
-    const selection = { mode, origin, model: input.model, thinkingLevel: input.thinkingLevel };
     inbox.enqueue({
       id: messageId,
-      ...selection,
+      mode,
+      origin,
+      model: input.model,
+      thinkingLevel: input.thinkingLevel,
       ...prepareSubmission(this.registry, id, input.message, input.attachments),
     });
     const active = this.laneTask(id);

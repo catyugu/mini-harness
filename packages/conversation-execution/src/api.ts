@@ -39,6 +39,12 @@ export interface RetryInput extends MessageInput, Partial<ResolvedModelOptions> 
   missing: string[];
 }
 
+export type InboxPolicy = (
+  origin: MessageOrigin,
+  requestedMode: MessageMode | undefined,
+  pending: number,
+) => MessageMode;
+
 type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
 
 export interface ConversationExecutionPort {
@@ -79,6 +85,7 @@ export interface ConversationExecutionPort {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessConversationExecution: ConversationExecutionPort;
+    harnessInboxPolicy: InboxPolicy;
   }
   interface Events {
     'runs/setup'(

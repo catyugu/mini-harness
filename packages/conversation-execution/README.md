@@ -14,7 +14,7 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 });
 ```
 
-`send` synchronously accepts an Inbox input and returns its stable message ID. An explicit message ID makes retries idempotent within the Session, including after delivery. Query the queue or Run separately. Programmatic senders supply an origin when they can identify the sender and related Task.
+`send` synchronously accepts an Inbox input and returns its stable message ID. An explicit message ID makes retries idempotent within the Session, including after delivery. The scoped `harnessInboxPolicy` chooses the effective mode and can reject admission. The default Profile limits pending user and plugin messages to sixteen and queues programmatic input by default. Query the queue or Run separately. Programmatic senders supply an origin when they can identify the sender and related Task.
 
 | Mode      | Delivery                                                                                                  |
 | --------- | --------------------------------------------------------------------------------------------------------- |
