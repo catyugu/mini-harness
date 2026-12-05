@@ -40,7 +40,8 @@ export interface SessionStore {
   modifiedAt(record: SessionRecord): string;
   /** Whether any live operation is waiting for user interaction. */
   waitingForUser(id: string): boolean;
-  inspectLog<T>(id: string, read: (log: SessionLogReader) => T, strict?: boolean): T | undefined;
+  /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
+  inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T;
   entry(id: string, entryId: string): SessionEntry | undefined;
   /** Select records by key or prefix before reading their payloads. */
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];

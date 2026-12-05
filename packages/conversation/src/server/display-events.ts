@@ -1,4 +1,4 @@
-import type { RunHistoryEntry } from '@mini-harness/conversation-execution/run-state';
+import type { RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm/api';
 import type { Context } from 'mini-harness/cordis';

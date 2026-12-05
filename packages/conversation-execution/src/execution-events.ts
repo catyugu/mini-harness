@@ -9,7 +9,7 @@ import type {
   NativeUserMessage,
   NativeToolMessage,
   NativeMessage,
-  LlmRequest,
+  ModelRequestSnapshot,
   ModelBinding,
 } from '@mini-harness/llm/api';
 
@@ -25,7 +25,7 @@ import type { Transform } from './transforms.ts';
 type MessageProjection = Transform<NativeMessage[], StepContext>;
 
 export interface RequestPreparation extends StepContext {
-  readonly runId: string;
+  readonly taskId: string;
   readonly context: Context;
   readonly binding: ModelBinding;
   /** Project conversation messages for this turn's selected model. */
@@ -67,9 +67,9 @@ declare module 'mini-harness/cordis' {
     /** Repeatable message projection, including ephemeral message contributions. */
     'runs/project-messages': MessageProjection;
     /** Prepare the final request once per logical turn. */
-    'runs/prepare-request': Transform<LlmRequest, RequestPreparation>;
+    'runs/prepare-request': Transform<ModelRequestSnapshot, RequestPreparation>;
     /** Repair the actual last attempt's prepared request, or return undefined to decline. */
-    'runs/recover-request': Transform<LlmRequest, RequestRecovery>;
+    'runs/recover-request': Transform<ModelRequestSnapshot, RequestRecovery>;
     'runs/model-retry': ModelRetryHandler;
   }
 }

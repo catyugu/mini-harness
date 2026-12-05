@@ -2,8 +2,9 @@ import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime
 import {
   defaultMessageMode,
   messageModes,
+  isRunning,
   type MessageMode,
-} from '@mini-harness/conversation-execution/queue';
+} from '@mini-harness/conversation-execution/stream';
 import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 import type { Context } from 'mini-harness/cordis';
 import { modeLabel } from './queue-view.ts';
@@ -53,13 +54,13 @@ const setup = (ctx: Context) => {
       (id ? choices.get(id) : undefined) ?? settings.get<MessageMode>('messageMode') ?? defaultMessageMode
     );
   };
-  ctx.on('composer/delivery', () => (runs.running() ? getMode() : undefined));
+  ctx.on('composer/delivery', () => (isRunning(runs.get().run) ? getMode() : undefined));
   ctx.effect(() =>
     ctx.miniSlots.register(
       'conversation.composer-submit',
       (signal) => {
         const button = createSendButton(ctx, signal, () =>
-          runs.running() ? 'Send with ' + modeLabel[getMode()] : 'Send',
+          isRunning(runs.get().run) ? 'Send with ' + modeLabel[getMode()] : 'Send',
         );
         changes.addEventListener('change', button.render, { signal });
         selection.subscribe(button.render, signal);
@@ -77,7 +78,7 @@ const setup = (ctx: Context) => {
         control.setAttribute('aria-label', 'Message sending mode');
         for (const mode of messageModes) control.add(new Option(modeLabel[mode], mode));
         const render = () => {
-          control.hidden = !runs.running();
+          control.hidden = !isRunning(runs.get().run);
           control.value = getMode();
         };
         control.onchange = () => {

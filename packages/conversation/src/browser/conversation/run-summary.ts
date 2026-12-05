@@ -1,4 +1,4 @@
-import { type RunInfo, isRunning } from '@mini-harness/conversation-execution/run-state';
+import { type RunInfo, isRunning } from '@mini-harness/conversation-execution/stream';
 import { required } from '@mini-harness/ui-primitives/primitives';
 
 export function createRunSummary(root: HTMLElement, onDispose: (cleanup: () => void) => void) {

@@ -6,7 +6,7 @@ import { displayRecords } from '@mini-harness/sessions/projection';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { NativeToolMessage } from '@mini-harness/llm/api';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
-import { isRunning, type RunHistoryEntry } from './shared/run-state.ts';
+import { isRunning, type RunHistoryEntry } from './shared/stream.ts';
 
 import type { runRecords } from './run-records.ts';
 
@@ -73,7 +73,9 @@ export function projectEntry(
     }
   },
 ) {
-  const entries: HistoryEntry[] = displayRecords(entry, runId);
+  const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
+    runId ? { ...record, runId } : record,
+  );
   const data = transcriptMessage(entry);
   const stored = data ?? storedMessage(log, entry);
   if (stored) {

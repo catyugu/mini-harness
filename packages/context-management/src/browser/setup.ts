@@ -246,7 +246,7 @@ function mountStats(ctx: Context) {
             method: 'POST',
           });
         } catch (error) {
-          if (id === sessionId) browser.report(error instanceof Error ? error.message : String(error));
+          if (id === sessionId) browser.report(error instanceof Error ? error : String(error));
         }
       };
       row.append(run.node, usage.node, context.node, stop);

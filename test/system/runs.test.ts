@@ -292,7 +292,7 @@ test(
       .history(id)
       ?.timeline.filter(isViewMessage)
       .find(({ id }) => id === outsider.id);
-    assert.ok(outsideMessage);
+    assert.ok(outsideMessage?.role === 'assistant');
     assert.equal(outsideMessage.runId, 'earlier-run');
   },
 );
@@ -328,10 +328,7 @@ test(
       message: 'After the first run',
       mode: 'queue',
     });
-    assert.equal(
-      app.runtime.plugins.ctx.harnessConversationExecution.queue(parent.id).at(-1)?.id,
-      queued.messageId,
-    );
+    assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.queue(parent.id).at(-1)?.id, queued);
     const child = app.runtime.plugins.ctx.harnessSessions.create({ parentId: parent.id });
     const childWork = sendRun(app.runtime.plugins.ctx, child.id, 'Child');
     const childCancelled = assert.rejects(childWork, /cancelled/);
@@ -521,8 +518,10 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     }
     if (fault === 'sync') assert.equal(damaged.at(-1), 10);
     const details = await fetch(base + '/api/sessions/' + session.id + '/history', { headers });
-    assert.equal(details.status, 200);
-    assert.equal((await details.json()).run, undefined);
+    assert.equal(details.status, 503);
+    assert.equal((await details.json()).code, 'unavailable');
+    const execution = app.runtime.plugins.ctx.harnessConversationExecution;
+    assert.throws(() => execution.hasInbox(session.id, 'unavailable'), /session diagnostics/);
     const status = await (await fetch(base + '/api/status', { headers })).json();
     assert.match((await readSummary()).logError, /Injected/);
     assert.ok(status.sessionDiagnostics.some(({ id }: { id: string }) => id === session.id));
@@ -643,7 +642,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   const log = registry.log(session.id);
   seedInbox(log, { id: 'recover-this', mode: 'queue', text: 'fail this queued input', images: [] });
   const failed = execution.send(session.id, { message: 'Manual input waiting for delivery', mode: 'queue' });
-  execution.cancelQueue(session.id, failed.messageId);
+  execution.cancelQueue(session.id, failed);
   const failedTask = expectPresent(execution.currentRun(session.id), 'active run');
   const failedId = failedTask.id;
   await assert.rejects(failedTask.result);
@@ -653,7 +652,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
     .history(session.id)!
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user')
-    .find(({ runId }) => runId === failedId);
+    .find(({ id }) => id === execution.info(session.id)?.inputEntryId);
   assert.equal(delivered?.inboxId, 'recover-this');
   assert.deepEqual(execution.retryInput(session.id, failedId), {
     message: 'fail this queued input',
@@ -680,8 +679,8 @@ test('retry looks up the failed delivery by its native entry identity', async (t
       .history(session.id)!
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user')
-      .find(({ runId }) => runId === acceptedId)?.inboxId,
-    accepted.messageId,
+      .find(({ id }) => id === execution.info(session.id)?.inputEntryId)?.inboxId,
+    accepted,
   );
   assert.deepEqual(execution.retryInput(session.id, acceptedId)?.missing, []);
   assert.deepEqual(execution.retryInput(session.id, acceptedId)?.attachments, [attachment]);
@@ -785,12 +784,12 @@ test('independent work releases the conversation lane without consuming or inter
     mode: 'interrupt',
     messageId: 'queued-input',
   });
-  assert.deepEqual(receipt, { messageId: 'queued-input' });
+  assert.equal(receipt, 'queued-input');
   assert.equal(execution.currentRun(id), undefined);
   assert.equal(independent.signal.aborted, false);
   assert.deepEqual(
     execution.queue(id).map(({ id }) => id),
-    [receipt.messageId],
+    [receipt],
   );
   assert.equal(mock.requests.length, 0);
   release.release();
@@ -827,16 +826,17 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
   const stopped = expectPresent(original.currentRun(id), 'run to stop');
   assert.equal(original.stop(id, stopped.id), true);
   await assert.rejects(stopped.result, /Stopped by the user/);
-  app.runtime.plugins.ctx.harnessConversationExecution.send(id, message);
+  original.cancelQueue(id);
+  original.send(id, message);
   await app.close();
   app = await createMiniHarnessServer(paths);
   const { harnessConversationExecution: execution } = app.runtime.plugins.ctx;
   assert.equal(execution.currentRun(id), undefined);
   const receipt = execution.send(id, message);
-  assert.deepEqual(receipt, { messageId: message.messageId });
+  assert.equal(receipt, message.messageId);
   assert.deepEqual(
     execution.queue(id).map(({ id }) => id),
-    [receipt.messageId],
+    [receipt],
   );
   await sendRun(app.runtime.plugins.ctx, id, 'Resume', undefined, { mode: 'queue' });
   await execution.currentRun(id)?.result;

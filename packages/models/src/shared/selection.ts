@@ -3,7 +3,7 @@ import type { ModelChoice, ModelSelection, ThinkingLevel } from '@mini-harness/l
 export function modelCandidates(
   requested: ModelSelection | undefined,
   inherited: ModelChoice | undefined,
-  recent: ModelChoice | null | undefined,
+  recent: ModelChoice | undefined,
   preferInherited: boolean,
 ): readonly ModelSelection[] {
   if (requested) return [requested];

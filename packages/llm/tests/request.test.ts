@@ -119,7 +119,9 @@ test('recovery opens a separate request version that owns its retries', async ()
         versions.push({ systemPrompt, attempts });
         return (metrics) => attempts.push(metrics);
       },
-      async recover(failed) {
+      async recover(failed, failure) {
+        assert.equal('signal' in failed, false);
+        assert.ok(failure.signal);
         return { ...failed, systemPrompt: 'recovered' };
       },
       retry: () => 0,

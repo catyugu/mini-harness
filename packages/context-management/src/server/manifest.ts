@@ -4,7 +4,7 @@ import { latestRequestSettings } from '@mini-harness/conversation-execution/mode
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { modelRetry, type RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
-import type { LlmRequest } from '@mini-harness/llm/api';
+import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
 import type {} from '@mini-harness/conversation-execution/api';
 import { prepareModelMessages, selectModel } from '@mini-harness/models/selection';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
@@ -32,15 +32,15 @@ function setup(ctx: Context) {
   const settings = (id: string) => sessions.pluginRecords(id, namespace, { key })[0]?.data;
   const compactions = new Map<string, ReturnType<Context['harnessConversationExecution']['runTask']>>();
   const statistics = new WeakMap<Pick<SessionLogPort, 'entries' | 'entry'>, Statistics>();
-  const prepare = (
-    request: LlmRequest,
+  const prepare = async (
+    request: ModelRequestSnapshot,
     step: RequestPreparation,
     reason: 'normal' | 'context-overflow' | 'image-limit',
   ) => {
     const log = sessions.log(step.sessionId);
     const models = step.context.get('harnessModels');
     if (!models) throw new HttpError('unavailable', 'Context management requires the model runtime');
-    return new ContextManagement(
+    const { signal: _, ...prepared } = await new ContextManagement(
       models,
       step.binding,
       modelRetry(step.context, step.sessionId),
@@ -50,9 +50,10 @@ function setup(ctx: Context) {
       { ...request, signal: step.signal },
       step.projectMessages,
       configuration(settings(step.sessionId), defaults()).settings,
-      step.runId,
+      step.taskId,
       reason,
     );
+    return prepared;
   };
   ctx.on('runs/prepare-request', (request, step) => prepare(request, step, 'normal'));
   ctx.on('runs/recover-request', (request, step) => {
@@ -98,7 +99,7 @@ function setup(ctx: Context) {
                 modelRetry(scoped, id),
                 scoped.get('harnessModelAudit'),
               );
-              const projectMessages = async (messages: LlmRequest['messages']) =>
+              const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
                 prepareModelMessages(capabilities, messages);
               const request = await manager.prune(
                 log,
@@ -148,24 +149,19 @@ function setup(ctx: Context) {
     web.effect(() =>
       routes.register('GET', '/api/sessions/:id/context', async ({ params }) => {
         const id = params.id;
-        if (!sessions.get(id)) throw new HttpError('not_found', 'Conversation not found');
-        const result = sessions.inspectLog(
-          id,
-          (log) => {
-            let entry = statistics.get(log);
-            if (!entry) {
-              entry = new Statistics(log);
-              statistics.set(log, entry);
-            }
-            return {
-              ...configuration(settings(id), defaults()),
-              ...entry.read(log.leafId),
-            };
-          },
-          true,
-        );
+        const result = sessions.inspectLog(id, (log) => {
+          let entry = statistics.get(log);
+          if (!entry) {
+            entry = new Statistics(log);
+            statistics.set(log, entry);
+          }
+          return {
+            ...configuration(settings(id), defaults()),
+            ...entry.read(log.leafId),
+          };
+        });
         return {
-          ...(result ?? { ...configuration(undefined, defaults()), turns: 0, steps: 0, assistantUsage: {} }),
+          ...result,
           compacting: compactions.get(id)?.id,
         } satisfies ContextState;
       }),

@@ -31,7 +31,7 @@ export class AgentLoop implements AgentPort {
             if (!next) return;
             step = { ...step, request: next };
             input.onEvent?.({ type: 'assistant-start' });
-            return { ...next, signal };
+            return next;
           },
         },
       );

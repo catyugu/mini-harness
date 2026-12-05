@@ -1,14 +1,18 @@
 import type { ModelChoice, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
-import type { RunEvent, RunProjection } from './shared/stream.ts';
-export { defaultMessageMode, messageModes } from './shared/queue.ts';
-export type { MessageMode, QueueEntry } from './shared/queue.ts';
-export { isRunning } from './shared/run-state.ts';
-export type { RunInfo } from './shared/run-state.ts';
-import type { MessageMode, QueueEntry } from './shared/queue.ts';
 import type { Context } from 'mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
-import type { RunInfo } from './shared/run-state.ts';
+import type {
+  MessageMode,
+  QueueEntry,
+  RunEvent,
+  RunHistory,
+  RunInfo,
+  RunProjection,
+} from './shared/stream.ts';
+
+export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts';
+export type { MessageMode, QueueEntry, RunInfo } from './shared/stream.ts';
 
 interface MessageInput {
   message: string;
@@ -35,11 +39,6 @@ export interface RetryInput extends MessageInput, Partial<ResolvedModelOptions> 
   missing: string[];
 }
 
-export interface SendReceipt {
-  /** Stable ID of the accepted input, including an idempotent retry. */
-  messageId: string;
-}
-
 type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
 
 export interface ConversationExecutionPort {
@@ -55,13 +54,14 @@ export interface ConversationExecutionPort {
     id: string,
     work: (ctx: Context, task: TaskContext) => Promise<T>,
   ): TaskHandle<T>;
-  send(id: string, input: RunSubmission): SendReceipt;
+  /** Accept an input and return its stable message ID, including on an idempotent retry. */
+  send(id: string, input: RunSubmission): string;
   /** Pause the Inbox and cancel only the matching live Run. */
   stop(id: string, runId: string): boolean;
   reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;
   retryInput(id: string, runId: string): RetryInput | undefined;
-  /** Read the visible branch, with current Run activity when no leaf is specified. */
-  history(id: string, leafId?: string | null): RunProjection;
+  history(id: string, leafId?: string | null): RunHistory;
+  snapshot(id: string): RunProjection;
   /** Read one settled run and its answer from the original Assistant message. */
   result(id: string, runId: string): { run: RunInfo; answer?: string } | undefined;
   watch(
@@ -73,7 +73,7 @@ export interface ConversationExecutionPort {
   ): () => void;
   hasInbox(id: string, messageId: string): boolean;
   queue(id: string): QueueEntry[];
-  cancelQueue(id: string, itemId?: string, signal?: AbortSignal): Promise<QueueEntry[]>;
+  cancelQueue(id: string, itemId?: string, signal?: AbortSignal): QueueEntry[];
 }
 
 declare module 'mini-harness/cordis' {
@@ -97,7 +97,7 @@ declare module '@mini-harness/plugin-api/observations' {
       type: 'input-accepted';
       sessionId: string;
       inputEntryId: string;
-      parentId?: string | null;
+      parentId: string | null;
       source: InputSource;
       runSource: InputSource;
       model?: ModelChoice;

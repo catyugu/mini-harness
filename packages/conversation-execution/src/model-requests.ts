@@ -8,7 +8,7 @@ import {
   type SessionLogReader,
 } from '@mini-harness/sessions/log-api';
 
-type RequestOrigin = { runId: string } & ({ purpose: 'step'; step: number } | { purpose: 'summary' });
+type RequestOrigin = { taskId: string } & ({ purpose: 'step'; step: number } | { purpose: 'summary' });
 type RecordedSettings = Omit<ModelRequestMetadata, 'tools'> & { toolSchema?: string };
 type ModelRecord =
   | ({ type: 'model-request'; request: RecordedSettings } & RequestOrigin)

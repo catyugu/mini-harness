@@ -1,18 +1,12 @@
 import type { Context } from 'mini-harness/cordis';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
-import type {
-  RevisionInput,
-  RunSubmission,
-  RetryInput,
-  SendReceipt,
-} from '@mini-harness/conversation-execution/api';
-import type { RunInfo } from '@mini-harness/conversation-execution/run-state';
-import type { QueueEntry } from '@mini-harness/conversation-execution/queue';
+import type { RevisionInput, RunSubmission, RetryInput } from '@mini-harness/conversation-execution/api';
+import type { QueueEntry, RunInfo } from '@mini-harness/conversation-execution/stream';
 
 const path = (id: string) => '/sessions/' + encodeURIComponent(id);
 
 export const sendInput = (ctx: Context, id: string, input: RunSubmission) =>
-  browserRequest<SendReceipt>(ctx, path(id) + '/runs', payload('POST', input));
+  browserRequest<{ messageId: string }>(ctx, path(id) + '/runs', payload('POST', input));
 
 export const reviseInput = (ctx: Context, id: string, input: RevisionInput) =>
   browserRequest<RunInfo>(ctx, path(id) + '/revise', payload('POST', input));

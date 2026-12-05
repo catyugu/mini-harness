@@ -8,7 +8,7 @@ import type { ContextOccupancy, ContextState, TokenTotals } from '../shared/stat
 
 type Observation = { id: string; parentId: string | null } & (
   | { type: 'model-request' | 'context-replace'; occupancy?: ContextOccupancy }
-  | ({ type: 'model-attempt'; runId: string; step?: number } & ModelAttemptMetrics)
+  | ({ type: 'model-attempt'; taskId: string; step?: number } & ModelAttemptMetrics)
   | { type: 'user' }
   | { type: 'assistant'; runId: string }
   | { type: 'tool'; elapsedMs: number }
@@ -51,7 +51,7 @@ function observe(log: StatisticsLog, entry: SessionEntry): Observation | undefin
     return {
       ...record,
       parentId: request.parentId,
-      runId: request.runId,
+      taskId: request.taskId,
       step: request.purpose === 'step' ? request.step : undefined,
     };
   }
@@ -111,14 +111,14 @@ class BranchStatistics {
         break;
       case 'model-attempt': {
         if (entry.step !== undefined) {
-          const key = entry.runId + ':' + entry.step;
+          const key = entry.taskId + ':' + entry.step;
           if (key !== this.lastStep) stats.steps++;
           this.lastStep = key;
         }
         stats.modelMs = (stats.modelMs ?? 0) + entry.elapsedMs;
         const usage = knownUsage(entry.usage);
         stats.usage = addUsage(stats.usage, usage);
-        if (this.pending?.runId !== entry.runId) this.pending = { runId: entry.runId };
+        if (this.pending?.runId !== entry.taskId) this.pending = { runId: entry.taskId };
         this.pending.usage = addUsage(this.pending.usage, usage);
         if (entry.firstTokenMs !== undefined) {
           this.latency += entry.firstTokenMs;

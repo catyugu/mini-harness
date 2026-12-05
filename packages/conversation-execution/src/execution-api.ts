@@ -3,10 +3,9 @@ import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { TaskContext } from '@mini-harness/tasks/api';
-import type { MessageMode } from './shared/queue.ts';
+import type { MessageMode, RunStreamEvent } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm/api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
-import type { RunStreamEvent } from './shared/stream.ts';
 
 export interface PreparedInput extends ModelOptions {
   text: string;
@@ -34,7 +33,9 @@ export interface RunExecutionInput {
   /** Deliver the opening input, or pass a mode to drain that mode at an execution boundary. */
   deliver(options?: { mode?: PendingMode; prepare?: PrepareDelivery }): Promise<PreparedInput | undefined>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
-  toolResult(message: NativeToolMessage, executionId?: string): void;
+  toolResult(
+    result: NativeToolMessage | { executionId: string; content: NativeToolMessage['content'] },
+  ): void;
   /** Publish a JSON snapshot. Replay readers share immutable events. */
   emit(event: RunStreamEvent): void;
 }

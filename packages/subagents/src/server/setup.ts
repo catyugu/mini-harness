@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { TaskPool } from '@mini-harness/tasks/api';
 import type { Context } from 'mini-harness/cordis';
-import { isRunning, type RunInfo } from '@mini-harness/conversation-execution/run-state';
+import { isRunning, type RunInfo } from '@mini-harness/conversation-execution/stream';
 import { defineTool } from '@mini-harness/tools/api';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -81,13 +81,13 @@ export function setup(ctx: Context) {
             const deliveryId = createHash('sha256')
               .update(JSON.stringify([id, executionId, callId]))
               .digest('hex');
-            const receipt = execution.send(sessionId, {
+            const messageId = execution.send(sessionId, {
               message,
               mode,
               messageId: 'agent:' + deliveryId,
               origin: { source: 'agent', senderSessionId: id, taskId: executionId, label: 'Agent message' },
             });
-            return { ...response(receipt), details: { ...receipt } };
+            return { ...response({ messageId }), details: { messageId } };
           },
         }),
     }),
@@ -149,8 +149,9 @@ export function setup(ctx: Context) {
 
   const notify = (run: RunInfo) => {
     const child = sessions.get(run.sessionId);
-    if (!child?.parentId || execution.hasInbox(child.parentId, run.id + ':settled')) return;
+    if (!child?.parentId) return;
     try {
+      if (execution.hasInbox(child.parentId, run.id + ':settled')) return;
       sessions.assertAvailable(child.id);
       const answer = run.error ?? execution.result(child.id, run.id)?.answer;
       execution.send(child.parentId, {
@@ -169,7 +170,7 @@ export function setup(ctx: Context) {
   });
   ctx.on('harness/start', () => {
     for (const { id, parentId } of sessions.list()) {
-      if (!parentId) continue;
+      if (!parentId || sessions.logError(id)) continue;
       for (const run of execution.settlements(id)) notify(run);
     }
   });

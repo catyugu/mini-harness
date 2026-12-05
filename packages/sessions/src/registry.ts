@@ -33,6 +33,17 @@ import {
   storeAttachments,
 } from './storage.ts';
 
+const emptyLog: SessionLogReader = {
+  entries: () => [],
+  branch(leafId) {
+    if (leafId != null) throw new Error('Unknown session branch');
+    return [];
+  },
+  entry: () => undefined,
+  latest: () => undefined,
+  leafId: null,
+};
+
 type Participant = Parameters<SessionStore['beforeDelete']>[0];
 
 const profileScopes = new WeakMap<Paths, Map<string, ScopeKey>>();
@@ -305,7 +316,7 @@ export class SessionRegistry implements SessionStore {
       return log;
     } catch (error) {
       log?.close();
-      if (mode !== 'write' && missing(error)) return;
+      if (mode !== 'write' && missing(error) && !this.indexes.has(id)) return;
       this.fault(id, error instanceof Error ? (error.cause ?? error) : error);
       throw new DomainError(
         'unavailable',
@@ -315,20 +326,34 @@ export class SessionRegistry implements SessionStore {
     }
   }
 
+  private assertLogReadable(id: string) {
+    if (this.logErrors.has(id))
+      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
+  }
+
   private readIndexed(record: SessionRecord, address: RecordAddress) {
-    return (
-      this.logs.get(record.id)?.entry(address.id) ??
-      readRecordAt(nativeFile(this.paths, record, false), address)
-    );
+    try {
+      return (
+        this.logs.get(record.id)?.entry(address.id) ??
+        readRecordAt(nativeFile(this.paths, record, false), address)
+      );
+    } catch (error) {
+      this.fault(record.id, error);
+      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.', {
+        cause: error,
+      });
+    }
   }
 
   entry(id: string, entryId: string) {
+    this.assertLogReadable(id);
     const index = this.indexes.get(id);
     const address = index?.projection.entries.get(entryId);
     if (index && address) return this.readIndexed(index.record, address);
   }
 
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[] {
+    this.assertLogReadable(id);
     const index = this.indexes.get(id);
     const addresses = index?.projection.records.get(namespace);
     if (!index || !addresses) return [];
@@ -369,22 +394,16 @@ export class SessionRegistry implements SessionStore {
     return log;
   }
 
-  inspectLog<T>(id: string, read: (log: SessionLogReader) => T, strict = false): T | undefined {
+  inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T {
+    this.assertLogReadable(id);
     const existing = this.logs.get(id);
     if (existing) return read(existing);
-    const record = this.get(id);
-    if (!record) return;
+    const log = this.openLog(this.assertAvailable(id), 'read');
+    if (!log) return read(emptyLog);
     try {
-      const log = this.openLog(record, 'read');
-      if (!log) return;
-      try {
-        return read(log);
-      } finally {
-        log.close();
-      }
-    } catch (error) {
-      if (!strict && error instanceof DomainError && error.code === 'unavailable') return;
-      throw error;
+      return read(log);
+    } finally {
+      log.close();
     }
   }
 
@@ -393,15 +412,12 @@ export class SessionRegistry implements SessionStore {
     const namespace = 'plugin:' + owner.instanceId;
     return {
       list: () =>
-        this.inspectLog(
-          id,
-          (log) =>
-            log.branch().flatMap((entry) => {
-              const record = recordIn<Data>(entry, namespace);
-              return record ? [{ id: record.id, timestamp: record.timestamp, data: record.data }] : [];
-            }),
-          true,
-        ) ?? [],
+        this.inspectLog(id, (log) =>
+          log.branch().flatMap((entry) => {
+            const record = recordIn<Data>(entry, namespace);
+            return record ? [{ id: record.id, timestamp: record.timestamp, data: record.data }] : [];
+          }),
+        ),
       append: async (data, display) => {
         this.assertAvailable(id);
         return this.log(id).append({

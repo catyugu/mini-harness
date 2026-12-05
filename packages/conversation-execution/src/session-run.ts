@@ -29,7 +29,7 @@ import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
-import type { MessageMode } from './shared/queue.ts';
+import type { MessageMode } from './shared/stream.ts';
 import {
   prepareModelMessages,
   resolveThinking,
@@ -169,7 +169,7 @@ export async function executeSession(
     const preparation: RequestPreparation = {
       ...step,
       context: ctx,
-      runId,
+      taskId: runId,
       binding,
       projectMessages,
     };
@@ -180,7 +180,6 @@ export async function executeSession(
         model,
         messages,
         thinkingLevel,
-        signal,
       },
       preparation,
     );
@@ -188,10 +187,11 @@ export async function executeSession(
     return {
       binding,
       request,
-      onRequest: recordModelRequests(log, { purpose: 'step', runId, step: turn }, audit?.request),
+      onRequest: recordModelRequests(log, { purpose: 'step', taskId: runId, step: turn }, audit?.request),
       recover: (request, failure) =>
         recoverRequest(ctx.events.listeners('runs/recover-request', target), request, {
           ...preparation,
+          signal: failure.signal,
           failure,
         }),
       executeTools,
@@ -263,7 +263,9 @@ export async function executeSession(
               }
             }
           }
-          options.toolResult(output, transformError ? undefined : executionId);
+          options.toolResult(
+            executionId && !transformError ? { executionId, content: output.content } : output,
+          );
           if (transformError) throw transformError;
         },
       },

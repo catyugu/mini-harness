@@ -1,4 +1,4 @@
-import { isRunning, type RunInfo } from '@mini-harness/conversation-execution/run-state';
+import { isRunning, type RunInfo } from '@mini-harness/conversation-execution/stream';
 import type { RunEvent } from '@mini-harness/conversation-execution/stream';
 import { api, AuthenticationError, data, readEvents, wait } from '@mini-harness/ui-runtime/http';
 import type { RunSnapshot } from '../shared/api.ts';

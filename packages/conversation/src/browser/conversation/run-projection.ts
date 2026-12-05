@@ -1,8 +1,9 @@
 import type { Context } from 'mini-harness/cordis';
-import type { QueueEntry } from '@mini-harness/conversation-execution/queue';
-import { isRunning, type RunInfo } from '@mini-harness/conversation-execution/run-state';
 import {
   applyActivity,
+  isRunning,
+  type QueueEntry,
+  type RunInfo,
   type RunEvent,
   type RunProjection as ReplaySnapshot,
 } from '@mini-harness/conversation-execution/stream';
@@ -131,8 +132,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     if (signal.aborted) return;
     if (!(await refresh()) && !signal.aborted) {
       current.cancelling = undefined;
-      if (terminal) update({ ...noActivity, run: terminal });
-      else replace(state);
+      update({ ...noActivity, run: terminal, connectionError: undefined });
     }
   }
 

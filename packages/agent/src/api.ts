@@ -1,6 +1,5 @@
 import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
 import type {
-  LlmRequest,
   ModelRequestSnapshot,
   ModelBinding,
   ToolCallPart,
@@ -20,9 +19,9 @@ export interface AgentTurn {
   onRequest?: ModelRequestLifecycle;
   /** Repair the actual failed request within this turn, or decline recovery. */
   recover?(
-    request: LlmRequest,
+    request: ModelRequestSnapshot,
     failure: ModelFailure,
-  ): LlmRequest | undefined | Promise<LlmRequest | undefined>;
+  ): ModelRequestSnapshot | undefined | Promise<ModelRequestSnapshot | undefined>;
 }
 
 export type AgentEvent =

@@ -5,7 +5,7 @@ import { validateModelOptions } from '@mini-harness/llm/options';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RevisionInput } from './api.ts';
 import type { PreparedRevision } from './execution-input.ts';
-import type { RunInfo } from './shared/run-state.ts';
+import type { RunInfo } from './shared/stream.ts';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { userContent } from './user-content.ts';
 
@@ -33,23 +33,19 @@ function revisionTarget(
       (typeof expectedLeafId !== 'string' || !/^[a-f0-9]{8,64}$/i.test(expectedLeafId)))
   )
     throw new DomainError('invalid_input', 'Invalid revision target');
-  const target = registry.inspectLog(
-    id,
-    (log) => {
-      if (log.leafId !== expectedLeafId)
-        throw new DomainError('conflict', 'Conversation changed; refresh before editing');
-      const source = log.branch().find((entry) => entry.id === sourceEntryId);
-      if (!source) return;
-      const data = transcriptMessage(source);
-      if (!isUserRecord(data)) return;
-      const { attachments } = userContent(data.message.content, data.presentation);
-      return {
-        parentId: source.parentId,
-        images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
-      };
-    },
-    true,
-  );
+  const target = registry.inspectLog(id, (log) => {
+    if (log.leafId !== expectedLeafId)
+      throw new DomainError('conflict', 'Conversation changed; refresh before editing');
+    const source = log.branch().find((entry) => entry.id === sourceEntryId);
+    if (!source) return;
+    const data = transcriptMessage(source);
+    if (!isUserRecord(data)) return;
+    const { attachments } = userContent(data.message.content, data.presentation);
+    return {
+      parentId: source.parentId,
+      images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
+    };
+  });
   if (!target) throw new DomainError('invalid_input', 'User message not found on active branch');
   return target;
 }

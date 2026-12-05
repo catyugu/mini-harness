@@ -340,11 +340,8 @@ test(
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user');
     assert.equal(childInputs.length, 2);
-    assert.ok(
-      childInputs.every(
-        ({ runId, origin }) => runId === childRun.id && origin?.senderSessionId === parent.id,
-      ),
-    );
+    assert.ok(childInputs.every(({ origin }) => origin.senderSessionId === parent.id));
+    assert.equal(execution.info(childId)?.inputEntryId, childInputs[1].id);
     const parentInputs = conversationHistory(app.runtime.plugins.ctx, parent.id)
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user');

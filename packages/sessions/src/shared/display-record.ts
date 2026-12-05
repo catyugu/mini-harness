@@ -19,7 +19,6 @@ export interface SessionDisplayRecord {
   kind: string;
   title: string;
   content?: unknown;
-  runId?: string;
 }
 
 /** Producer-facing live publication; the run owns the stream state and wire protocol. */

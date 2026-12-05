@@ -81,11 +81,11 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
   ctx.effect(() => changes.register('shell-approvals'));
   ctx.effect(() => {
     const changed = (event: Event) => {
-      if (
-        event instanceof CustomEvent &&
-        ctx.get('harnessConversationPermissions')?.get(event.detail.id) === 'fullAccess'
-      )
-        settleSession(event.detail.id, 'once');
+      if (!(event instanceof CustomEvent) || event.detail.deleted) return;
+      const { id } = event.detail;
+      if (sessions.logError(id)) settleSession(id, 'cancelled');
+      else if (pending.size && ctx.get('harnessConversationPermissions')?.get(id) === 'fullAccess')
+        settleSession(id, 'once');
     };
     sessions.events.addEventListener('change', changed);
     return () => sessions.events.removeEventListener('change', changed);

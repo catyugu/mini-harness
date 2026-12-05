@@ -21,7 +21,6 @@ export interface ViewAttachment {
 interface MessageFields {
   type: 'message';
   id: string;
-  runId: string;
   parentId: string | null;
   timestamp: number;
 }
@@ -36,11 +35,13 @@ interface UserViewMessage extends MessageFields {
 
 interface AssistantViewMessage extends MessageFields {
   role: 'assistant';
+  runId: string;
   content: NativeAssistantMessage['content'];
 }
 
 interface ToolViewMessage extends MessageFields {
   role: 'toolResult';
+  runId: string;
   content: NativeToolMessage['content'];
   toolName: string;
   toolCallId: string;
@@ -52,7 +53,7 @@ interface ToolViewMessage extends MessageFields {
 
 export type ViewMessage = UserViewMessage | AssistantViewMessage | ToolViewMessage;
 
-export type HistoryEntry = ViewMessage | SessionDisplayRecord;
+export type HistoryEntry = ViewMessage | (SessionDisplayRecord & { runId?: string });
 
 export function isViewMessage(entry: { type: string }): entry is ViewMessage {
   return entry.type === 'message';

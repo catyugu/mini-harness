@@ -1,3 +1,4 @@
+import { transcriptSelection } from '@mini-harness/conversation-execution/model-context';
 import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
 import type { SessionStore } from '@mini-harness/sessions/records';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
@@ -56,7 +57,11 @@ export class Delegation {
     const parent = this.sessions.get(parentId);
     if (!parent) throw new Error('Parent conversation not found');
     requireChildDepth(this.sessions.depth(parentId), this.settings().maxDepth);
-    const model = selectChildModel(request, this.settings().model, this.runs.history(parentId)?.model);
+    const model = selectChildModel(
+      request,
+      this.settings().model,
+      this.sessions.inspectLog(parentId, (log) => transcriptSelection(log)?.model),
+    );
     const record = this.sessions.create({
       parentId,
       workspaceId: parent.workspaceId,

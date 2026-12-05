@@ -1,6 +1,9 @@
-import type { QueueEntry } from '@mini-harness/conversation-execution/queue';
-import type { RunInfo } from '@mini-harness/conversation-execution/run-state';
-import type { RunActivity, RunHistory } from '@mini-harness/conversation-execution/stream';
+import type {
+  QueueEntry,
+  RunActivity,
+  RunHistory,
+  RunInfo,
+} from '@mini-harness/conversation-execution/stream';
 
 export interface RunProjectionState extends RunActivity {
   history?: Readonly<RunHistory>;

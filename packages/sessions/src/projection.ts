@@ -18,11 +18,10 @@ export function displayContent(event: object, display: RecordPresentation): unkn
   return value;
 }
 
-export function displayRecords(entry: SessionEntry, runId?: string): SessionDisplayRecord[] {
+export function displayRecords(entry: SessionEntry): SessionDisplayRecord[] {
   return (entry.displays ?? []).map((display, index, all) => ({
     type: 'record',
     id: display.id ?? (all.length === 1 ? entry.id : entry.id + ':' + index),
-    ...(runId && { runId }),
     plugin: display.owner.pluginId,
     instanceId: display.owner.instanceId,
     kind: display.kind,

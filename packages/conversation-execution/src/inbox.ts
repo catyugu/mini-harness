@@ -1,6 +1,6 @@
 import { transcriptMessage } from './transcript.ts';
 import { recordIn, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
-import { messageModes, type MessageMode, type QueueEntry } from './shared/queue.ts';
+import { messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
 
 import type { PreparedInput } from './execution-api.ts';
 

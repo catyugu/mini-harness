@@ -11,7 +11,7 @@ export function previewModel(ctx: Context, options: ModelOptions, mode: string |
   const choices = modelCandidates(
     options.model,
     history?.model,
-    recent,
+    recent ?? undefined,
     Boolean(ctx.harnessBrowser.session()?.parentId) || mode === 'steer',
   );
   for (const choice of choices) {

@@ -1,6 +1,6 @@
 import type { PluginRecordQuery, SessionStore } from '@mini-harness/sessions/records';
 import { transcriptMessage } from './transcript.ts';
-import { isRunning, type RunInfo } from './shared/run-state.ts';
+import { isRunning, type RunInfo } from './shared/stream.ts';
 
 export const settledPrefix = 'settled:';
 const namespace = 'runs/history';

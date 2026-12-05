@@ -4,7 +4,7 @@ import type { Context } from 'mini-harness/cordis';
 import { scopedElements, fromMarkup } from '@mini-harness/ui-primitives/primitives';
 import { createRunSummary } from './run-summary.ts';
 import { renderQueue } from './queue-view.ts';
-import { isRunning } from '@mini-harness/conversation-execution/run-state';
+import { isRunning } from '@mini-harness/conversation-execution/stream';
 
 export function mountConversationLayout(ctx: Context, runs: RunProjection) {
   const signal = ctx.fiber.signal;

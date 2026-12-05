@@ -1,4 +1,4 @@
-import type { MessageMode, QueueEntry } from '@mini-harness/conversation-execution/queue';
+import type { MessageMode, QueueEntry } from '@mini-harness/conversation-execution/stream';
 import { notificationLabel } from './notification.ts';
 
 export const modeLabel: Record<MessageMode, string> = {
@@ -9,12 +9,12 @@ export const modeLabel: Record<MessageMode, string> = {
 
 export function renderQueue(
   panel: HTMLElement,
-  queue: readonly QueueEntry[] = [],
+  queue: readonly QueueEntry[],
   cancel: (id?: string) => void | Promise<void>,
 ) {
   panel.replaceChildren();
   let pendingCount = 0;
-  for (const item of queue ?? []) {
+  for (const item of queue) {
     const row = document.createElement('div');
     row.className = 'queue-item';
     const label = document.createElement('span');

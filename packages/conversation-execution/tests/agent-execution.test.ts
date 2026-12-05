@@ -797,53 +797,7 @@ test('request recovery composes with prepared parameters and repeatable message 
     versions.map((request) => request.purpose === 'step' && request.step),
     [1, 1, 1],
   );
-  assert.equal(new Set(versions.map(({ runId }) => runId)).size, 1);
-});
-
-test('a queued follow-up can preselect the next model and thinking level', async (t) => {
-  let release: () => void = () => {
-    throw new Error('Not started');
-  };
-  let entered: () => void = () => {
-    throw new Error('Not started');
-  };
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
-  t.after(() => release());
-  const seen: { model: string; thinking: string }[] = [];
-  const { agent, ctx, record, sessions } = await fixture(t, {
-    async *stream(request) {
-      seen.push({ model: request.model.id, thinking: request.thinkingLevel ?? 'off' });
-      if (seen.length === 1) {
-        entered();
-        await held;
-      }
-      yield { type: 'done', message: answer() };
-    },
-  });
-  const pending = agent.prompt(ctx, record, 'Initial', () => {}, {
-    signal: new AbortController().signal,
-  });
-  await started;
-  await queueInput(sessions, record.id, 'Follow up', 'queue', undefined, {
-    model: { provider: 'fixture', id: 'next-model' },
-    thinkingLevel: 'medium',
-  });
-  release();
-  await pending;
-  assert.deepEqual(seen, [
-    { model: 'native', thinking: 'off' },
-    { model: 'next-model', thinking: 'medium' },
-  ]);
-  assert.deepEqual(projectTimeline(sessions.log(record.id)).model, {
-    provider: 'fixture',
-    id: 'next-model',
-  });
-  assert.deepEqual(new Inbox(sessions.log(record.id)).pending(), []);
+  assert.equal(new Set(versions.map(({ taskId }) => taskId)).size, 1);
 });
 
 test('text models see historical placeholders in the request and audit snapshot, while new images are rejected', async (t) => {

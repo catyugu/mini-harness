@@ -33,17 +33,16 @@ export async function searchSessions(sessions: SessionStore, query: string, sign
       signal.throwIfAborted();
     }
     let hit = find(id, 'title', title);
-    if (!hit) {
-      const messages =
-        sessions.inspectLog(id, (log) =>
-          log
-            .branch()
-            .flatMap((entry) => {
-              const data = transcriptMessage(entry);
-              return data && data.message.role !== 'toolResult' ? [data] : [];
-            })
-            .slice(-500),
-        ) ?? [];
+    if (!hit && !sessions.logError(id)) {
+      const messages = sessions.inspectLog(id, (log) =>
+        log
+          .branch()
+          .flatMap((entry) => {
+            const data = transcriptMessage(entry);
+            return data && data.message.role !== 'toolResult' ? [data] : [];
+          })
+          .slice(-500),
+      );
       for (const { message, presentation } of messages.reverse()) {
         const content =
           presentation?.userText ??

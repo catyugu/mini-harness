@@ -46,21 +46,21 @@ export async function requestModel(
   request: LlmRequest,
   options: {
     onRequest?: ModelRequestLifecycle;
-    recover?(request: LlmRequest, failure: ModelFailure): Promise<LlmRequest | undefined>;
+    recover?(request: ModelRequestSnapshot, failure: ModelFailure): Promise<ModelRequestSnapshot | undefined>;
     delta?(text: string): void;
     thinking?(text: string): void;
     retry?(failure: ModelFailure): number | undefined | Promise<number | undefined>;
   },
 ): Promise<NativeAssistantMessage> {
-  const { signal } = request;
-  function openVersion(request: LlmRequest) {
-    const { signal: _signal, ...snapshot } = request;
+  const { signal, ...initial } = request;
+  function openVersion(snapshot: ModelRequestSnapshot) {
     const toolCallIds = validateRequestSnapshot(snapshot);
     return options.onRequest?.(snapshot, toolCallIds);
   }
 
   if (signal.aborted) return failedMessage(request, signal.reason);
-  let recordAttempt = openVersion(request);
+  let snapshot = initial;
+  let recordAttempt = openVersion(snapshot);
   for (let attempt = 1; ; attempt++) {
     if (signal.aborted) return failedMessage(request, signal.reason);
     const { model } = request;
@@ -112,11 +112,12 @@ export async function requestModel(
       kind: message.errorKind,
     };
     if (failure.kind && failure.kind !== 'transient') {
-      const next = await options.recover?.(request, failure);
+      const next = await options.recover?.(snapshot, failure);
       if (!next) return message;
-      request = next;
+      snapshot = next;
+      request = { ...snapshot, signal };
       if (signal.aborted) return failedMessage(request, signal.reason);
-      recordAttempt = openVersion(request);
+      recordAttempt = openVersion(snapshot);
       continue;
     }
     try {

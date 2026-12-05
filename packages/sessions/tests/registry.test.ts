@@ -181,15 +181,16 @@ test('a corrupt log is isolated, remains deletable and never creates a log for a
   const restored = new SessionRegistry(paths);
   t.after(() => restored.dispose());
   assert.equal(restored.list().length, 3);
-  assert.equal(
+  assert.deepEqual(
     restored.inspectLog(unopened.id, (log) => log.entries()),
-    undefined,
+    [],
   );
   assert.equal(existsSync(nativeFile(paths, unopened, false)), false);
   const entry = restored.entry(healthy.id, intact.id);
   assert.ok(entry?.type === 'plugin-record');
   assert.equal(entry.data, 'intact');
   assert.throws(() => restored.log(damaged.id), /session diagnostics/);
+  assert.throws(() => restored.inspectLog(damaged.id, (log) => log.entries()), /session diagnostics/);
   assert.deepEqual(restored.diagnostics(), [{ id: damaged.id, message: 'Corrupt session log checksum' }]);
   assert.deepEqual(await restored.delete([damaged.id]), [damaged.id]);
   assert.equal(existsSync(invalid), false);

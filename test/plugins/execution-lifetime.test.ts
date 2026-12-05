@@ -87,7 +87,7 @@ test(
       },
     });
     content.text = 'Changed by producer';
-    const snapshot = execution.history(id);
+    const snapshot = execution.snapshot(id);
     assert.deepEqual(snapshot.records[0]?.content, { text: 'Published' });
     assert.equal(Reflect.set(snapshot.records[0]!, 'content', {}), false);
     assert.equal(Reflect.set(snapshot.records[0]!.content as object, 'text', 'Changed by reader'), false);

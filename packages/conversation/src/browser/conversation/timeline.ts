@@ -1,4 +1,4 @@
-import type { RunHistoryEntry } from '@mini-harness/conversation-execution/run-state';
+import type { RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
 import type { LiveRecord, ToolProgress } from '@mini-harness/conversation-execution/stream';
 import type { MessageActionTarget } from '../history-api.ts';
@@ -95,7 +95,7 @@ export function groupHistory(
     }
   }
   for (const entry of records) {
-    response(entry.id, entry.runId ?? runId).parts.push(entry);
+    response(entry.id, runId).parts.push(entry);
   }
   if (partial || tools.length) {
     const { parts } = response('pending', runId);

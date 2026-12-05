@@ -1,12 +1,11 @@
 import type { InputSource } from '@mini-harness/input/message';
 import { freezeJson } from '@mini-harness/platform/json';
-import type { RunInfo } from './shared/run-state.ts';
 import type { TaskHandle } from '@mini-harness/tasks/api';
 import {
   applyActivity,
   type RunActivity,
   type RunEvent,
-  type RunStreamEvent,
+  type RunInfo,
   type StreamEvent,
 } from './shared/stream.ts';
 
@@ -25,6 +24,7 @@ export class ActiveRun {
   constructor(
     readonly handle: TaskHandle<void>,
     readonly pending: ReadonlySet<string>,
+    readonly parentId: string | null,
     private accepted?: (info: RunInfo) => void,
   ) {}
 
@@ -38,17 +38,12 @@ export class ActiveRun {
     return this.live;
   }
 
-  publishLive(event: RunStreamEvent) {
-    if (event.type === 'tool' || (event.type === 'record-update' && event.operation === 'set'))
-      event = JSON.parse(JSON.stringify(event)) as RunStreamEvent;
-    this.publish(event);
-  }
-
   publish(event: StreamEvent) {
-    if (event.type === 'record-update' && event.operation === 'set')
-      event = { ...event, record: { ...event.record, runId: this.handle.id } };
-    const item: RunEvent = { ...event, sequence: this.sequence + 1 };
-    const bytes = JSON.stringify(item).length;
+    let item: RunEvent = { ...event, sequence: this.sequence + 1 };
+    const json = JSON.stringify(item);
+    if (event.type === 'tool' || (event.type === 'record-update' && event.operation === 'set'))
+      item = JSON.parse(json) as RunEvent;
+    const bytes = Buffer.byteLength(json);
     freezeJson(item);
     const activity = applyActivity(this.live, item);
     freezeJson(activity);

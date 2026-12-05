@@ -131,7 +131,7 @@ export class ContextManagement {
       maxTokens: capabilities.maxTokens,
       signal: request.signal,
     };
-    const onRequest = recordModelRequests(log, { purpose: 'summary', runId: taskId }, this.audit?.request);
+    const onRequest = recordModelRequests(log, { purpose: 'summary', taskId }, this.audit?.request);
     const summary = await checkpoint(
       summaryRequest,
       binding,

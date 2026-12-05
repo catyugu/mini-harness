@@ -23,10 +23,10 @@ export function registerRoutes(ctx: Context) {
       throw new HttpError('invalid_input', 'Invalid revision request');
     return ctx.harnessConversationExecution.reviseAndStart(id, input);
   });
-  add('DELETE', '/api/sessions/:id/queue', async ({ params, signal }) => {
+  add('DELETE', '/api/sessions/:id/queue', ({ params, signal }) => {
     return ctx.harnessConversationExecution.cancelQueue(session(params.id), undefined, signal);
   });
-  add('DELETE', '/api/sessions/:id/queue/:item', async ({ params, signal }) => {
+  add('DELETE', '/api/sessions/:id/queue/:item', ({ params, signal }) => {
     return ctx.harnessConversationExecution.cancelQueue(session(params.id), params.item, signal);
   });
   add('POST', '/api/sessions/:id/runs/:run/cancel', ({ params }) => ({
@@ -46,9 +46,8 @@ export function registerRoutes(ctx: Context) {
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new HttpError('invalid_input', 'Invalid run request');
     const { message, model, attachments, thinkingLevel, mode, messageId } = input;
-    return new HttpReply(
-      202,
-      ctx.harnessConversationExecution.send(id, {
+    return new HttpReply(202, {
+      messageId: ctx.harnessConversationExecution.send(id, {
         message,
         model,
         attachments,
@@ -57,6 +56,6 @@ export function registerRoutes(ctx: Context) {
         messageId,
         origin: { source: 'user' },
       }),
-    );
+    });
   });
 }

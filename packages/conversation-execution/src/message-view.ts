@@ -14,7 +14,6 @@ export function displayMessage(
     type: 'message' as const,
     id: entry.id,
     parentId: entry.parentId,
-    runId,
     timestamp: message.timestamp,
   };
   switch (message.role) {
@@ -33,6 +32,7 @@ export function displayMessage(
       return {
         ...fields,
         role: 'assistant',
+        runId,
         content: message.content,
       };
     case 'toolResult': {
@@ -40,6 +40,7 @@ export function displayMessage(
       return {
         ...fields,
         role: 'toolResult',
+        runId,
         content: message.content,
         toolName: message.toolName,
         toolCallId: message.toolCallId,

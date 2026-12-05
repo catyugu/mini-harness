@@ -1,7 +1,51 @@
 import type { NativeToolMessage } from '@mini-harness/llm/api';
 import type { HistoryEntry } from './message.ts';
+import type { TaskState } from '@mini-harness/tasks/api';
+import type { MessageOrigin } from '@mini-harness/input/message';
 import type { RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 import type { ModelChoice, ResolvedModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+
+export interface RunInfo {
+  inputEntryId: string | null;
+  answerEntryId?: string;
+  sequence: number;
+  id: string;
+  sessionId: string;
+  state: TaskState;
+  createdAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+  error?: string;
+}
+
+export interface RunTermination {
+  type: 'termination';
+  id: string;
+  state: 'failed' | 'cancelled' | 'interrupted';
+  createdAt: string;
+  finishedAt?: string;
+  error?: string;
+}
+
+export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'createdAt' | 'finishedAt' | 'error'>;
+
+export const isRunning = (run?: Pick<RunInfo, 'state'>) =>
+  run?.state === 'queued' || run?.state === 'running' || run?.state === 'waiting';
+
+export type RunHistoryEntry = HistoryEntry | RunTermination;
+
+export const messageModes = ['steer', 'interrupt', 'queue'] as const;
+export type MessageMode = (typeof messageModes)[number];
+export const defaultMessageMode: MessageMode = 'interrupt';
+
+export interface QueueEntry {
+  id: string;
+  mode: MessageMode;
+  summary: string;
+  state: 'pending' | 'failed';
+  origin: MessageOrigin;
+  reason?: string;
+}
 
 export interface RunHistory {
   model?: ModelChoice;
@@ -9,7 +53,6 @@ export interface RunHistory {
   leafId: string | null;
   timeline: RunHistoryEntry[];
 }
-import type { RunHistoryEntry, RunInfo } from './run-state.ts';
 
 export interface RunActivity {
   partial: string;

@@ -4,7 +4,7 @@ import { searchSessions } from './search.ts';
 import type { RunSnapshot, SessionSummary } from '../shared/api.ts';
 import { eventStream } from '@mini-harness/transport/http';
 import { HttpError } from '@mini-harness/transport/routes';
-import { isRunning } from '@mini-harness/conversation-execution/run-state';
+import { isRunning } from '@mini-harness/conversation-execution/stream';
 import { projectHistory, projectToolEvent } from './display-events.ts';
 
 export function setupSessionData(ctx: Context) {
@@ -71,8 +71,7 @@ export function setup(ctx: Context) {
   });
 
   add('/api/sessions/:id/history', ({ params: { id } }): RunSnapshot => {
-    sessions.assertAvailable(id);
-    const snapshot = execution.history(id);
+    const snapshot = execution.snapshot(id);
     return {
       ...snapshot,
       timeline: projectHistory(ctx, id, snapshot.timeline),
