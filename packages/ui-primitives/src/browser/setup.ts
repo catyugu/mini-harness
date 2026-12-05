@@ -14,6 +14,17 @@ const setup = (ctx: Context) => {
     iconButton,
     positionFloating,
     bindPopover,
+    diffBlock(parts) {
+      const block = document.createElement('pre');
+      block.className = 'code-block ui-diff';
+      for (const { text, tone } of parts) {
+        const span = document.createElement('span');
+        if (tone) span.dataset.tone = tone;
+        span.textContent = text;
+        block.append(span);
+      }
+      return block;
+    },
     recordRow,
     overflowActions,
     status(text, kind = 'status') {

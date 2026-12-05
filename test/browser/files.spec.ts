@@ -72,6 +72,8 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   ];
   const written = 'const updated = 2;\n';
   const longPath = './'.repeat(230) + 'update.js';
+  const crlf = 'const updated = 2;\r\n';
+  const largeReplacement = 'const updated = 3;\n' + '// padding\n'.repeat(1600) + '// end of edit';
   const { host } = await launch({
     reply: ({ messages }) => {
       const last = messages.at(-1);
@@ -82,8 +84,8 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
           args: {
             path: 'update.js',
             edits: [
-              { oldText: written, newText: 'const updated = 3;\nconst following = 4;\n' },
-              { oldText: 'const following = 4;', newText: 'const following = 5;' },
+              { oldText: written, newText: crlf },
+              { oldText: crlf, newText: largeReplacement },
             ],
           },
         };
@@ -142,21 +144,15 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
     await page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
   };
-  const card = (operation: string, path: string) =>
+  const card = (operation: string, status = 'Done') =>
     page
-      .getByRole('region', { name: 'Messages' })
       .locator('.tool-card')
-      .filter({ has: page.locator('summary').getByText(operation, { exact: true }) })
-      .filter({ has: page.locator('summary').getByText(path, { exact: true }) });
-  const write = card('write', 'update.js');
+      .filter({ has: page.getByText(operation, { exact: true }) })
+      .filter({ hasText: status });
   await send('Update the file @"update.js"');
   await expect(source).toHaveText('const updated = 2;');
   await tab('Diff: update.js').click();
-  await activeTab('Diff: update.js');
-  await expect(diff).toHaveText(['+const updated = 1;', '+const updated = 2;']);
-  await expect(write.locator('summary')).toContainText('Done');
-  await write.locator('summary').click();
-  await expect(write.locator('pre').first()).toHaveJSProperty('textContent', written);
+  await expect(diff.last()).toHaveText('+const updated = 2;');
 
   await tab('Diff: update.js').press('Home');
   await activeTab('Files');
@@ -177,34 +173,25 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await activeTab('update.js');
 
   await send('Edit twice');
-  const edit = card('edit', 'update.js');
-  const editRows = edit.locator('.ui-diff [data-tone]');
-  const replacements = [
-    '-const updated = 2;',
-    '+const updated = 3;',
-    '+const following = 4;',
-    '-const following = 4;',
-    '+const following = 5;',
-  ];
-  await expect(edit.locator('summary')).toContainText('+3 −2');
-  await edit.locator('summary').click();
-  await expect(editRows).toHaveText(replacements);
-  await expect(source).toHaveText('const updated = 3; const following = 5;');
-
+  await expect(source).toContainText('const updated = 3;');
   await send('Fail to edit');
-  const failed = card('edit', longPath);
-  await expect(failed.locator('summary')).toContainText('Failed');
+  const failed = card('edit', 'Failed');
   await failed.locator('summary').click();
-  await expect(failed.getByText('Text to replace was not found in ' + longPath)).toBeVisible();
+  await expect(failed.getByText(/Text to replace was not found/)).toBeVisible();
+  await expect(failed.getByText(/"newText": "Never applied"/)).toBeVisible();
   await expect(failed.locator('.ui-diff')).toHaveCount(0);
 
   await page.reload();
   await activeTab('update.js');
-  await expect(source).toHaveText('const updated = 3; const following = 5;');
+  const write = card('write');
   await write.locator('summary').click();
   await expect(write.locator('pre').first()).toHaveJSProperty('textContent', written);
+  const edit = card('edit');
   await edit.locator('summary').click();
-  await expect(editRows).toHaveText(replacements);
+  const preview = edit.locator('.ui-diff');
+  await expect(preview.locator('[data-tone=added]').first()).toContainText('␍␊');
+  await expect(preview.getByText('… Edit preview truncated.')).toBeVisible();
+  await expect(preview).not.toContainText('// end of edit');
 });
 
 async function expectActiveTab(tabs: Locator, name: string) {

@@ -7,6 +7,11 @@ export interface FloatingOptions {
   prefer?: 'above' | 'below';
 }
 
+export interface DiffPart {
+  text: string;
+  tone?: 'added' | 'removed' | 'muted';
+}
+
 export interface BrowserPrimitives {
   /** Keep one inline row and move excess actions to a native overflow popover. */
   overflowActions(
@@ -31,6 +36,7 @@ export interface BrowserPrimitives {
   dialog(title: string, content: HTMLElement): HTMLDialogElement;
   status(text: string, kind?: 'status' | 'alert'): HTMLElement;
   menu(label: string, items: HTMLElement[]): HTMLElement;
+  diffBlock(parts: Iterable<DiffPart>): HTMLPreElement;
   recordRow(title: string | HTMLElement, body: HTMLElement, trailing?: HTMLElement[]): HTMLDetailsElement;
 }
 

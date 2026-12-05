@@ -17,6 +17,8 @@ Mount the returned nodes through a page, dialog or slot contribution and attach 
 
 `icon` accepts a symbolic icon name or a custom SVG path specification. The [API source](src/browser/api.ts) defines the supported control variants; the [icon implementation](src/browser/icons.ts) owns the icon vocabulary.
 
+`diffBlock(parts)` renders preformatted text with optional added, removed or muted tones. Each part can span several lines. Callers supply the text, markers and any output limits.
+
 ## Optional layout and styling
 
 Use `ui-row` with optional `ui-wrap`, `ui-stack`, `ui-fill`, `ui-fixed`, `ui-truncate`, `ui-scroll` and `ui-content-width` on any native elements. Row and stack spacing is configurable with `--gap`; list rows also accept `--row-size`. `ui-meta`, `ui-status-dot` (with semantic `data-tone`), `ui-disclosure` and `ui-popover` provide shared presentation without prescribing content or business state. Custom components and unlayered plugin styles remain supported.

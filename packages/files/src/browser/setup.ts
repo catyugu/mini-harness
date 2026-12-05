@@ -30,7 +30,7 @@ function setup(ctx: Context) {
     open: (workspaceId) => open('.', { workspaceId }),
   });
   ctx.effect(() => fileCompletion(ctx));
-  ctx.inject(['miniMessages'], registerMutationRecords);
+  ctx.inject(['miniMessages', 'miniPrimitives'], registerMutationRecords);
 }
 
 export default {
