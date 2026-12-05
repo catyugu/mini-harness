@@ -1,13 +1,6 @@
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
@@ -54,14 +47,8 @@ const primitivesVendor = 'packages/ui-primitives/src/browser/vendor';
 const vendorOutput = join('dist', primitivesVendor);
 mkdirSync(vendorOutput, { recursive: true });
 copyFileSync(join(dirname(require.resolve('marked')), 'marked.esm.js'), join(vendorOutput, 'marked.js'));
-copyFileSync(
-  join(dirname(require.resolve('dompurify')), 'purify.es.mjs'),
-  join(vendorOutput, 'purify.js'),
-);
-copyFileSync(
-  join(dirname(require.resolve('marked')), '..', 'LICENSE'),
-  join(vendorOutput, 'marked.LICENSE'),
-);
+copyFileSync(join(dirname(require.resolve('dompurify')), 'purify.es.mjs'), join(vendorOutput, 'purify.js'));
+copyFileSync(join(dirname(require.resolve('marked')), '..', 'LICENSE'), join(vendorOutput, 'marked.LICENSE'));
 copyFileSync(
   join(dirname(require.resolve('dompurify')), '..', 'LICENSE'),
   join(vendorOutput, 'purify.LICENSE'),

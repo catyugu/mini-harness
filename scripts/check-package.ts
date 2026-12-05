@@ -80,7 +80,10 @@ async function checkPackage() {
       'katex.LICENSE',
       'KaTeX-fonts.OFL',
     ])
-      assert.ok(files.some((file) => file.path === primitivesVendor + asset), 'Missing KaTeX asset: ' + asset);
+      assert.ok(
+        files.some((file) => file.path === primitivesVendor + asset),
+        'Missing KaTeX asset: ' + asset,
+      );
     assert.ok(
       files.every(({ path }) => !/\/fonts\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
       'Only WOFF2 KaTeX fonts should be shipped',
