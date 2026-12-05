@@ -106,7 +106,8 @@ export function toolRecord(runId: string, callId: string, content: ToolDisplay):
 
 export type RunEvent = StreamEvent & { sequence: number };
 
-export type RunStreamEvent = RecordUpdate | { type: 'assistant-start' } | { type: 'delta'; text: string };
+export type AssistantStreamEvent = { type: 'assistant-start' } | { type: 'delta'; text: string };
+export type RunStreamEvent = RecordUpdate | AssistantStreamEvent;
 
 /** Runtime-only record channels are never part of the durable history projection. */
 export type LiveRecord = SessionDisplayRecord & { streams?: Readonly<Record<string, string>> };

@@ -3,7 +3,7 @@ import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { TaskContext } from '@mini-harness/tasks/api';
-import type { MessageMode, RunStreamEvent } from './shared/stream.ts';
+import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm/api';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 
@@ -38,8 +38,8 @@ export interface RunExecutionInput {
       | NativeToolMessage
       | { executionId: string; content: NativeToolMessage['content']; state?: 'error' | 'cancelled' },
   ): void;
-  /** Publish a JSON snapshot. Replay readers share immutable events. */
-  emit(event: RunStreamEvent): void;
+  /** Stream an assistant draft. Publish plugin records through the scope. */
+  emit(event: AssistantStreamEvent): void;
 }
 
 export interface RunExecution {

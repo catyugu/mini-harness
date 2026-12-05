@@ -62,7 +62,7 @@ flowchart TD
   Replay --> UI
 ```
 
-A Run is a Task with a conversation-specific lane and durable projection. Conversation Execution resolves the scoped execution strategy from Cordis. The default strategy prepares inputs and orchestrates Agent turns. Agent executes native model turns; the LLM adapter translates the protocol and Tools invokes the selected tool provider through its Cordis Fiber. Subagents submit independent child conversation runs through the same contracts. The client reads durable history and transient replay without owning execution. See [execution](subsystems/execution.md) and [sessions](subsystems/sessions.md).
+A Run is a Task with a conversation-specific lane and durable projection. Conversation Execution resolves the scoped execution strategy from Cordis. Inbox admission and model selection are scoped policies. The default strategy prepares inputs and orchestrates Agent turns. Agent executes native model turns; the LLM adapter translates the protocol and Tools invokes the selected tool provider through its Cordis Fiber. Subagents submit independent child conversation runs through the same contracts. The client reads durable history and transient replay. Foreground tools publish through the same Run record service as other contributors. See [execution](subsystems/execution.md) and [sessions](subsystems/sessions.md).
 
 ## State ownership
 

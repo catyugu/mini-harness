@@ -365,10 +365,9 @@ async function checkPackage() {
         },
       },
     });
-    assert.match(
-      await runIn(scopedId, { message: 'Installed run strategy' }),
-      /Scoped echo: Installed run strategy/,
-    );
+    const scopedRun = await runIn(scopedId, { message: 'Installed run strategy' });
+    assert.match(scopedRun, /Scoped echo: Installed run strategy/);
+    assert.match(scopedRun, /Echo complete/);
     await configure({
       entries: { 'model-provider': { disabled: false } },
       scopes: {

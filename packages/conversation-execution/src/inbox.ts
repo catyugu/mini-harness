@@ -118,7 +118,6 @@ export class Inbox {
   }
 
   enqueue(item: InboxItem) {
-    if (this.has(item.id)) throw new Error('Inbox delivery ID already exists');
     this.append({ type: 'enqueue', item });
   }
 

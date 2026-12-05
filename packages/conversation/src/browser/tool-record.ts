@@ -1,6 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/stream';
 import { icon } from '@mini-harness/ui-primitives/icons';
+import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 import { imageMime } from './conversation/attachment-card.ts';
 import type { RecordRenderer } from './history-api.ts';
 import { textOf } from './conversation/timeline.ts';
@@ -14,7 +15,15 @@ export function toolCard(
   parts: Partial<Record<'status' | 'summary' | 'body' | 'action', Renderer>> = {},
 ): RecordRenderer {
   return (record, { signal, subscribe }) => {
-    const item = document.createElement('details');
+    const item = fromMarkup(`<details class="tool-card ui-record ui-disclosure">
+      <summary><strong class="ui-record-label"></strong><span class="tool-state"></span></summary>
+      <div class="tool-content"></div>
+    </details>`);
+    const summary = required(item.querySelector('summary'));
+    const name = required(summary.querySelector('strong'));
+    const status = required(summary.querySelector('span'));
+    const body = required(item.querySelector('.tool-content'));
+    const disclosure = icon('chevron');
     let rendering: AbortController | undefined;
     signal.addEventListener('abort', () => rendering?.abort(), { once: true });
     const update: Parameters<typeof subscribe>[0] = ({ content, streams }) => {
@@ -33,15 +42,10 @@ export function toolCard(
         }
         child.abort();
       };
-      item.className = 'tool-card ui-record ui-disclosure';
       item.dataset.state = data.state;
-      const summary = document.createElement('summary');
-      const name = document.createElement('strong');
-      name.className = 'ui-record-label';
       name.textContent = data.name.replaceAll('_', ' ');
       name.title = data.name;
-      const status = document.createElement('span');
-      status.className = 'tool-state';
+      const heading: (HTMLElement | SVGElement)[] = [disclosure, name];
       const labels: Record<string, string> = {
         finished: 'Done',
         running: 'Running',
@@ -51,22 +55,19 @@ export function toolCard(
         error: 'Failed',
       };
       const customStatus = render(parts.status);
-      if (customStatus) status.append(customStatus);
-      else status.textContent = labels[data.state] ?? data.state;
-      summary.append(icon('chevron'), name);
+      status.replaceChildren(customStatus ?? labels[data.state]);
       const elapsed = data.elapsedMs;
       if (elapsed !== undefined && Number.isFinite(elapsed)) {
         const duration = document.createElement('span');
         duration.className = 'tool-duration';
         duration.textContent =
           elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s';
-        summary.append(duration);
+        heading.push(duration);
       }
       const annotation = render(parts.summary);
-      if (annotation) summary.append(annotation);
-      summary.append(status);
-      const body = document.createElement('div');
-      body.className = 'tool-content';
+      if (annotation) heading.push(annotation);
+      summary.replaceChildren(...heading, status);
+      body.replaceChildren();
       if (data.arguments !== undefined) {
         const args = document.createElement('pre');
         args.className = 'tool-arguments code-block';
@@ -91,15 +92,7 @@ export function toolCard(
         body.append(img);
       }
       const action = render(parts.action);
-      if (action) {
-        body.append(action);
-      }
-      const oldSummary = item.firstElementChild;
-      const oldBody = item.lastElementChild;
-      if (oldSummary && oldBody) {
-        oldSummary.replaceChildren(...summary.children);
-        oldBody.replaceWith(body);
-      } else item.append(summary, body);
+      if (action) body.append(action);
     };
     update(record);
     subscribe(update);

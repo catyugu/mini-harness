@@ -1,6 +1,5 @@
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { closeUnfinishedTools, recordToolExecution } from './tool-journal.ts';
-import { toolAvailable } from '@mini-harness/tools/execution';
 import { FiberState, type Context, type Plugin } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { AgentTurn } from '@mini-harness/agent/api';
@@ -143,7 +142,7 @@ async function runAgent(
     };
     const policy = ctx.get('harnessToolPolicy');
     const tools = (ctx.get('harnessTools')?.list({ resourceId: id }) ?? []).filter(
-      (tool) => toolAvailable(tool) && policy?.(id, tool) !== false,
+      (tool) => policy?.(id, tool) !== false,
     );
     const metadata = tools.map(({ name, description, parameters, label, metadata }) => ({
       name,
@@ -200,7 +199,7 @@ async function runAgent(
           const tool = advertisedTools.get(call.name);
           if (tool && ctx.get('harnessToolPolicy')?.(id, tool) === false)
             return { state: 'denied', reason: 'Tool denied by conversation policy: ' + call.name };
-          toolPresentation?.start?.(call);
+          toolPresentation?.start(call);
           return undefined;
         },
         update: (call, update) => {
@@ -257,7 +256,7 @@ async function runAgent(
             throw new Error('Record presentations require a committed assistant message');
           displays.push(...contribution);
         }
-        if (event.type === 'thinking' || event.type === 'phase') return;
+        if (event.type === 'thinking') return;
         if (event.type !== 'assistant') {
           emit(event);
           return;

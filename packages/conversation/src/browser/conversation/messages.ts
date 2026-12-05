@@ -414,7 +414,6 @@ export function createMessageView(
     history,
     reset,
     follow,
-    refreshActions,
     partial(text: string) {
       if (!text || !messages.contains(preview)) return false;
       preview.textContent = text;

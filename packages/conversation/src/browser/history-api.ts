@@ -55,7 +55,6 @@ export interface MessageContributions {
   actionsForMessage(): MessageAction[];
   subscribe(listener: () => void, signal: AbortSignal): void;
   turnFooters(): Iterable<TurnFooterRenderer>;
-  subscribeToFooters(listener: () => void, signal: AbortSignal): void;
   recordRenderer(plugin: string, kind: string): RecordRenderer | undefined;
   renderRecord(
     render: RecordRenderer | undefined,

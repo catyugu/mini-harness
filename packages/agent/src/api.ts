@@ -20,7 +20,6 @@ export interface AgentTurn {
 }
 
 export type AgentEvent =
-  | { type: 'phase'; phase: 'model' | 'tools'; turn: number }
   | { type: 'assistant-start' }
   | { type: 'delta'; text: string }
   | { type: 'thinking'; text: string }

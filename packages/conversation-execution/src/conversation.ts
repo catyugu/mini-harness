@@ -52,7 +52,8 @@ export class ConversationExecution implements ConversationExecutionPort {
   private assertIdle(id: string) {
     this.registry.assertAvailable(id);
     this.assertOpen();
-    if (this.laneTask(id)) throw new DomainError('conflict', 'Conversation is already running');
+    if (this.laneTask(id) || this.activeRuns.has(id))
+      throw new DomainError('conflict', 'Conversation is already running');
   }
 
   private startTask<T>(
@@ -175,7 +176,10 @@ export class ConversationExecution implements ConversationExecutionPort {
     void this.ctx.parallel(target, 'runs/ended', run).catch(this.reportObserverError);
   }
 
-  private readonly reportObserverError = (error: unknown) => this.ctx.logger.warn(String(error));
+  private readonly reportObserverError = (error: unknown) =>
+    this.ctx.logger.warn(
+      error instanceof AggregateError ? error.errors.map(String).join('\n') : String(error),
+    );
 
   info(id: string) {
     const run = this.activeRuns.get(id);
@@ -271,7 +275,7 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   private wake(id: string, previous?: ReadonlySet<string>) {
-    if (this.laneTask(id)) return;
+    if (this.laneTask(id) || this.activeRuns.has(id)) return;
     try {
       this.assertOpen();
       this.registry.assertAvailable(id);

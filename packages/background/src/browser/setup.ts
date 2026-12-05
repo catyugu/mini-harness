@@ -98,7 +98,8 @@ function setup(ctx: Context) {
     const renderer = ctx.miniMessages.recordRenderer(toolRecordOwner, field + ':' + task.tool);
     if (!renderer) return;
     const data = toolView(task);
-    return ctx.miniMessages.renderRecord(
+    const lifetime = new AbortController();
+    const label = ctx.miniMessages.renderRecord(
       renderer,
       {
         type: 'record',
@@ -109,8 +110,10 @@ function setup(ctx: Context) {
         title: task.name,
         content: data,
       },
-      { sessionId: active, signal },
+      { sessionId: active, signal: lifetime.signal },
     )?.node.textContent;
+    lifetime.abort();
+    return label;
   }
 
   function label(task: Work) {

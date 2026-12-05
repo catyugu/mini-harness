@@ -71,13 +71,7 @@ function renderResult(tool: ToolView) {
     pre.textContent = (tool.streams.stdout ?? '') + (tool.streams.stderr ?? '');
     return pre;
   }
-  const result =
-    typeof tool.content === 'string'
-      ? tool.content
-      : tool.content
-          ?.filter((b) => b.type === 'text')
-          .map((b) => b.text)
-          .join('\n');
+  const result = tool.content?.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
   if (!result) return;
   const pre = document.createElement('pre');
   pre.className = 'code-block';

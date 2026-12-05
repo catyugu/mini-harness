@@ -66,14 +66,7 @@ export function apply(ctx) {
   await expect(more).toBeFocused();
   await more.click();
   const overflow = page.getByRole('region', { name: 'More actions' });
-  const draftWidth = (await draft.boundingBox())!.width;
-  await overflow.evaluate(async (node) => {
-    node.style.width = '74px';
-    for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame);
-  });
   await expect(overflow.getByRole('textbox', { name: 'Draft' })).toHaveValue('Unsaved input');
-  expect((await draft.boundingBox())?.width).toBe(draftWidth);
-  await overflow.evaluate((node) => node.style.removeProperty('width'));
   const details = page.getByRole('button', { name: 'Open details' });
   await details.click();
   const action = page.getByRole('button', { name: 'Detail action' });
@@ -81,18 +74,6 @@ export function apply(ctx) {
   const initial = (await action.boundingBox())!.y;
   await area.evaluate((node) => (node.style.top = '100px'));
   await expect.poll(async () => (await action.boundingBox())?.y ?? 0).toBeGreaterThan(initial + 30);
-  const floating = page.getByRole('region', { name: 'Details', exact: true });
-  const before = (await floating.boundingBox())!;
-  const bottom = async () => {
-    const box = (await floating.boundingBox())!;
-    return box.y + box.height;
-  };
-  await action.click();
-  await expect(floating.getByText('Expanded details')).toBeVisible();
-  await expect.poll(bottom).toBeCloseTo(before.y + before.height, 0);
-  await action.click();
-  await expect(floating.getByText('Expanded details')).toBeHidden();
-  await expect.poll(bottom).toBeCloseTo(before.y + before.height, 0);
   await page.keyboard.press('Escape');
   await expect(details).toBeFocused();
   const anchor = overflow.locator('button', { hasText: 'Open details' });

@@ -34,9 +34,7 @@ export function mountHistory(ctx: Context, extensions: MessageContributions, sig
     if (history) view.history(history.timeline, run, partial, records);
     else view.reset();
   }
-  extensions.subscribe(view.refreshActions, signal);
-  extensions.subscribeToFooters(render, signal);
-  extensions.subscribeToRecords(render, signal);
+  extensions.subscribe(render, signal);
   runs.subscribe(['history', 'run', 'records'], render, signal);
   runs.subscribe(
     ['partial'],

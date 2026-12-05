@@ -157,29 +157,18 @@ test('queued messages can be discarded or delivered and the active response can 
   }
 });
 
-test('an open browser recovers when its launch credential is replaced', async ({ page, launch }) => {
-  const { host } = await launch();
-  await page.goto(host.url + '/#token=' + host.token);
-  const composer = page.getByRole('textbox', { name: 'Message' });
-  await expect(composer).toBeVisible();
-  await page.evaluate(() => {
-    location.hash = 'token=invalid-credential';
-  });
-  await expect(page.locator('#startupStatus')).toContainText('Session authorization expired');
-  await page.evaluate((token) => {
-    location.hash = 'token=' + token;
-  }, host.token);
-  await composer.fill('Sent after authentication recovered');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
-});
-
-test('an already open tab reconnects to the same instance after restart', async ({ page, launch }) => {
+test('an open tab recovers credentials and reconnects to the same instance after restart', async ({
+  page,
+  launch,
+}) => {
   const { host, paths } = await launch();
   await page.goto(host.url + '/#token=' + host.token);
   const composer = page.getByRole('textbox', { name: 'Message' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const answers = page.locator('.message.assistant');
+  await page.evaluate(() => (location.hash = 'token=invalid-credential'));
+  await expect(page.locator('#startupStatus')).toContainText('Session authorization expired');
+  await page.evaluate((token) => (location.hash = 'token=' + token), host.token);
   await composer.fill('Before restart');
   await send.click();
   await expect(answers).toHaveText('Mock response');

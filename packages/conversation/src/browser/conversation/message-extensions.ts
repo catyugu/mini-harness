@@ -15,7 +15,10 @@ export class MessageExtensions {
   registerRecord(plugin: string, kind: string, render: RecordRenderer, priority = 0) {
     const key = JSON.stringify([plugin, kind]);
     const remove = this.records.add(key, render, priority);
-    const change = () => this.events.dispatchEvent(new Event('records'));
+    const change = () => {
+      this.events.dispatchEvent(new Event('records'));
+      this.events.dispatchEvent(new Event('change'));
+    };
     change();
     return () => {
       const selected = this.records.get(key);
@@ -34,40 +37,34 @@ export class MessageExtensions {
     );
   }
 
-  private renderWithLifetime(parent: AbortSignal, render: (signal: AbortSignal) => HTMLElement | undefined) {
-    const lifetime = new AbortController();
-    try {
-      const node = render(AbortSignal.any([parent, lifetime.signal]));
-      if (node) return node;
-    } catch (error) {
-      this.report(error);
-    }
-    lifetime.abort();
-  }
-
   renderRecord(
     render: RecordRenderer | undefined,
     record: LiveRecord,
     context: { sessionId: string; signal: AbortSignal },
   ) {
     if (!render) return;
-    const listeners = new Set<(record: LiveRecord) => void>();
-    const node = this.renderWithLifetime(context.signal, (signal) => {
-      signal.addEventListener('abort', () => listeners.clear(), { once: true });
-      return render(structuredClone(record), {
-        ...context,
+    const lifetime = new AbortController();
+    const signal = AbortSignal.any([context.signal, lifetime.signal]);
+    const listeners: ((record: LiveRecord) => void)[] = [];
+    let node: HTMLElement | undefined;
+    try {
+      node = render(structuredClone(record), {
+        sessionId: context.sessionId,
         signal,
-        subscribe(listener) {
-          listeners.add(listener);
-        },
+        subscribe: (listener) => listeners.push(listener),
       });
-    });
-    if (!node) return;
+    } catch (error) {
+      this.report(error);
+    }
+    if (!node) {
+      lifetime.abort();
+      return;
+    }
     let current = record;
     return {
       node,
       update: (next: LiveRecord) => {
-        if (current === next) return;
+        if (signal.aborted || current === next) return;
         current = next;
         for (const listener of listeners) {
           try {
@@ -83,19 +80,15 @@ export class MessageExtensions {
   registerTurnFooter(id: string, render: TurnFooterRenderer) {
     if (this.footers.has(id)) throw new Error('Duplicate turn footer: ' + id);
     this.footers.set(id, render);
-    this.events.dispatchEvent(new Event('footers'));
+    this.events.dispatchEvent(new Event('change'));
     return () => {
       this.footers.delete(id);
-      this.events.dispatchEvent(new Event('footers'));
+      this.events.dispatchEvent(new Event('change'));
     };
   }
 
   turnFooters() {
     return this.footers.values();
-  }
-
-  subscribeToFooters(listener: () => void, signal: AbortSignal) {
-    this.events.addEventListener('footers', listener, { signal });
   }
 
   actionsForMessage() {
