@@ -240,14 +240,6 @@
       "types": "./dist/types/packages/runs/src/api.d.ts",
       "default": "./dist/packages/runs/src/api.js"
     },
-    "./runs/state": {
-      "types": "./dist/types/packages/runs/src/shared/run-state.d.ts",
-      "default": "./dist/packages/runs/src/shared/run-state.js"
-    },
-    "./runs/permissions": {
-      "types": "./dist/types/packages/runs/src/shared/permissions.d.ts",
-      "default": "./dist/packages/runs/src/shared/permissions.js"
-    },
     "./runs/events": {
       "types": "./dist/types/packages/runs/src/execution-events.d.ts",
       "default": "./dist/packages/runs/src/execution-events.js"
@@ -259,10 +251,6 @@
     "./runs/model-audit": {
       "types": "./dist/types/packages/runs/src/model-audit.d.ts",
       "default": "./dist/packages/runs/src/model-audit.js"
-    },
-    "./runs/model-context": {
-      "types": "./dist/types/packages/runs/src/model-context.d.ts",
-      "default": "./dist/packages/runs/src/model-context.js"
     },
     "./llm/request": {
       "types": "./dist/types/packages/llm/src/request.d.ts",

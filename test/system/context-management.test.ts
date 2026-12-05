@@ -1,7 +1,6 @@
 import { messageRecord, transcriptMessage } from '@mini-harness/runs/transcript';
 import { contextSplice, modelContext, modelMessages } from '@mini-harness/runs/model-context';
 import { originalMessage } from '@mini-harness/runs/tool-journal';
-import { projectTimeline } from '@mini-harness/runs/history';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
 import { modelAttemptRecord, modelRequestRecord } from '@mini-harness/runs/model-requests';
 import assert from 'node:assert/strict';
@@ -13,7 +12,7 @@ import { defineTool } from '@mini-harness/tools/api';
 import { validateRequestSnapshot } from '@mini-harness/llm/api';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { fixture } from '../support/api-fixture.ts';
-import { sendRun } from '../support/runs.ts';
+import { conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { isViewMessage } from '@mini-harness/runs/message';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
@@ -126,11 +125,13 @@ test('a single user turn supports repeated token-budget compaction while tools e
   assert.ok(checkpoints >= 2);
   const log = ctx.harnessSessions.log(session.id);
   assert.equal(
-    projectTimeline(log).timeline.filter((entry) => entry.type === 'message' && entry.role === 'user').length,
+    conversationHistory(app.runtime.plugins.ctx, session.id).timeline.filter(
+      (entry) => entry.type === 'message' && entry.role === 'user',
+    ).length,
     1,
   );
   assert.ok(log.entries().filter(contextSplice).length >= 2);
-  const submitted = projectTimeline(log).timeline.find(
+  const submitted = conversationHistory(app.runtime.plugins.ctx, session.id).timeline.find(
     (entry) => entry.type === 'message' && entry.role === 'user',
   );
   assert.ok(
@@ -255,7 +256,7 @@ test('context overflow repairs the current request and leaves raw tool results r
   assert.equal(calls, 2);
   assert.equal(overflowed, true);
   const log = ctx.harnessSessions.log(session.id);
-  const latest = projectTimeline(log).timeline.find(
+  const latest = conversationHistory(app.runtime.plugins.ctx, session.id).timeline.find(
     (entry) => entry.type === 'message' && entry.role === 'toolResult' && entry.toolCallId === 'second-probe',
   );
   assert.ok(latest);
@@ -336,7 +337,7 @@ test('switching to a smaller window uses the configured summary model and segmen
   const summaryModel = { provider: 'local-mock', id: 'summary' };
   assert.equal((await request(endpoint, 'PUT', { ...settings, summaryModel })).status, 200);
   for (let index = 0; index < 3; index++)
-    await sendRun(ctx, session.id, 'Document ' + index + '\n' + 'Prior context. '.repeat(1000));
+    await sendRun(ctx, session.id, 'Document ' + index + '\n' + 'Prior context. '.repeat(750));
   const model = { provider: 'local-mock', id: 'smaller' };
   await sendRun(ctx, session.id, 'Continue under the original constraints', undefined, { model });
   assert.equal(mock.requests.at(-1)?.model, model.id);
@@ -536,7 +537,7 @@ test('manual compaction preserves message identities and reports usage without m
   );
   for (let turn = 0; turn < 6; turn++)
     await sendRun(app.runtime.plugins.ctx, session.id, 'Turn ' + turn + ' ' + 'more context '.repeat(100));
-  const before = projectTimeline(log).timeline.filter(isViewMessage);
+  const before = conversationHistory(app.runtime.plugins.ctx, session.id).timeline.filter(isViewMessage);
   const stats = () => request('/sessions/' + session.id + '/context');
   const { body: beforeStats } = await stats();
   assert.equal(beforeStats.steps, 6);
@@ -568,11 +569,11 @@ test('manual compaction preserves message identities and reports usage without m
   assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /iVBORw0KGgo=/);
   assert.ok(log.entries().some((entry) => contextSplice(entry) !== undefined));
   assert.deepEqual(
-    projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(isViewMessage),
+    conversationHistory(app.runtime.plugins.ctx, session.id).timeline.filter(isViewMessage),
     before,
   );
   assert.ok(modelMessages(log).length < before.length);
-  const projection = projectTimeline(log);
+  const projection = conversationHistory(app.runtime.plugins.ctx, session.id);
   assert.match(JSON.stringify(modelMessages(log)[0]), /Summary of earlier conversation/);
   const checkpoints = projection.timeline.filter(
     (entry) =>

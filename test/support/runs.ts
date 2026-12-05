@@ -24,6 +24,12 @@ export async function sendRun(
   }
 }
 
+export function conversationHistory(ctx: Pick<Context, 'harnessConversationExecution'>, id: string) {
+  const history = ctx.harnessConversationExecution.history(id);
+  if (!history) throw new Error('No history for conversation ' + id);
+  return history;
+}
+
 export function activeRunCount(ctx: Pick<Context, 'harnessConversationExecution' | 'harnessSessions'>) {
   return ctx.harnessSessions.list().filter(({ id }) => ctx.harnessConversationExecution.current(id)).length;
 }

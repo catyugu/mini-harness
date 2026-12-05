@@ -1,5 +1,4 @@
-import { projectTimeline } from '@mini-harness/runs/history';
-import { sendRun, activeRunCount } from '../support/runs.ts';
+import { conversationHistory, sendRun, activeRunCount } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { isViewMessage } from '@mini-harness/runs/message';
 import test from 'node:test';
@@ -87,7 +86,7 @@ test(
       app.runtime.plugins.ctx.harnessConversationExecution.info(leafRecord.id),
       'leaf run',
     );
-    assert.deepEqual(projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(leafRecord.id)).model, {
+    assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, leafRecord.id).model, {
       provider: 'local-mock',
       id: 'mock-model',
     });
@@ -108,7 +107,7 @@ test(
     );
     const check = app.runtime.plugins.ctx.harnessSessions.create();
     await sendRun(app.runtime.plugins.ctx, check.id, 'read policy');
-    const result = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(check.id))
+    const result = conversationHistory(app.runtime.plugins.ctx, check.id)
       .timeline.filter(isViewMessage)
       .find((message) => message.role === 'toolResult');
     assert.ok(result);
@@ -149,10 +148,7 @@ test(
       }),
     );
     assert.ok(exported.every(({ log }) => log?.includes('"type":"session"')));
-    assert.equal(
-      projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(leafRecord.id)).model?.id,
-      'mock-model',
-    );
+    assert.equal(conversationHistory(app.runtime.plugins.ctx, leafRecord.id).model?.id, 'mock-model');
   },
 );
 
@@ -343,7 +339,7 @@ test(
         ({ runId, origin }) => runId === childRun.id && origin?.senderSessionId === parent.id,
       ),
     );
-    const parentInputs = projectTimeline(sessions.log(parent.id))
+    const parentInputs = conversationHistory(app.runtime.plugins.ctx, parent.id)
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user');
     assert.equal(parentInputs.length, 2);

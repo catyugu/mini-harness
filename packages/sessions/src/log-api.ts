@@ -1,10 +1,23 @@
-import type { PluginRecord } from './records.ts';
 import type { RecordPresentation } from './shared/display-record.ts';
-export type SessionEvent<Data = unknown> = (PluginRecord<Data> | { type: 'branch' }) & {
+/** Plugin-contributed payloads use the same durable branch record contract as native events. */
+export interface PluginRecord<Data = unknown> {
+  type: 'plugin-record';
+  /** Stable record namespace; private plugin records use their instance address. */
+  namespace: string;
+  data: Data;
+  /** Session-scoped records do not advance the selected branch. */
+  scope?: 'session';
+  /** Records with the same key share a latest-record index entry. */
+  key?: string;
+  /** Attachments referenced by this record and included in a session export. */
+  attachments?: string[];
+}
+
+export type LogRecord<Data = unknown> = (PluginRecord<Data> | { type: 'branch' }) & {
   displays?: readonly RecordPresentation[];
 };
 
-export type SessionEntry<Data = unknown> = SessionEvent<Data> & {
+export type SessionEntry<Data = unknown> = LogRecord<Data> & {
   version: 1;
   seq: number;
   id: string;
@@ -33,9 +46,9 @@ export interface SessionLogPort {
   entries(after?: number): SessionEntry[];
   branch(leafId?: string | null): SessionEntry[];
   /** Returns the immutable committed entry after flushing it to durable storage. */
-  append(event: SessionEvent, expectedLeafId?: string | null): SessionEntry;
+  append(event: LogRecord, expectedLeafId?: string | null): SessionEntry;
   /** Commits a branch record and makes its branch active in one record. */
-  fork(event: SessionEvent, parentId: string | null, expectedLeafId: string | null): SessionEntry;
+  fork(event: LogRecord, parentId: string | null, expectedLeafId: string | null): SessionEntry;
   entry(id: string): SessionEntry | undefined;
   latest(namespace: string, key: string): PluginEntry<unknown> | undefined;
 }

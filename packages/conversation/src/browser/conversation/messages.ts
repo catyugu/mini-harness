@@ -262,7 +262,7 @@ export function createMessageView(
     bubble.className = notification ? 'async-message-body' : 'message user';
     if (notification) {
       const summary = document.createElement('summary');
-      const sender = origin?.senderSessionId;
+      const sender = origin.senderSessionId;
       const title = sender ? ctx.get('harnessBrowser')?.session(sender)?.title : undefined;
       const label = document.createElement('span');
       label.className = 'ui-record-label';
@@ -448,7 +448,7 @@ export function createMessageView(
           });
         case 'tool':
           return retain(progressKey(run?.id, part.id), part, (node?: HTMLDetailsElement) =>
-            toolCard(part, node),
+            toolCard({ ...part, state: 'running' }, node),
           );
         case 'partial':
           preview.textContent = partial;

@@ -5,7 +5,7 @@ import { createThinkingPicker } from './thinking-picker.ts';
 
 import { modelCandidates, thinkingPreference } from '../shared/selection.ts';
 
-export function draftModel(ctx: Context, options: ModelOptions, mode: string | undefined) {
+export function previewModel(ctx: Context, options: ModelOptions, mode: string | undefined) {
   const { history } = ctx.miniRunProjection.get();
   const { models, recent } = ctx.miniModels.get();
   const choices = modelCandidates(
@@ -15,7 +15,6 @@ export function draftModel(ctx: Context, options: ModelOptions, mode: string | u
     Boolean(ctx.harnessBrowser.session()?.parentId) || mode === 'steer',
   );
   for (const choice of choices) {
-    if (!choice) continue;
     const model = models.find(
       (model) =>
         model.configured &&
@@ -57,11 +56,11 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
     run: modelPicker.open,
   });
   signal.addEventListener('abort', removeCommand, { once: true });
-  let previousModel: ReturnType<typeof draftModel>;
+  let previousModel: ReturnType<typeof previewModel>;
   let previousThinking: ThinkingLevel | undefined;
   function render() {
     const options = model.draft().options;
-    const selected = draftModel(ctx, options, ctx.bail('composer/delivery'));
+    const selected = previewModel(ctx, options, ctx.bail('composer/delivery'));
     const thinking = thinkingPreference(options.thinkingLevel, runs.get().history?.thinkingLevel);
     if (previousModel === selected && previousThinking === thinking) return;
     previousModel = selected;

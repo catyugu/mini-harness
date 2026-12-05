@@ -330,10 +330,11 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
               tools: schemas,
             },
             executeTools: executor,
-            execution: {},
             tools,
-            async deliver(result) {
-              messages.push(result);
+            execution: {
+              async deliver(result) {
+                messages.push(result);
+              },
             },
           };
         },

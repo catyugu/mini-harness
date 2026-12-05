@@ -18,7 +18,7 @@ import { RunEvents } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { recordRun, runRecords, settledPrefix } from './run-records.ts';
 import { executionInput, type PreparedRevision } from './execution-input.ts';
-import type { ConversationExecutionPort, RunSubmission } from './api.ts';
+import type { ConversationExecutionPort, RevisionInput, RunSubmission } from './api.ts';
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
@@ -38,7 +38,8 @@ export class ConversationExecution implements ConversationExecutionPort {
 
   current(id: string) {
     const task = this.ctx.harnessTasks.active(lanePrefix + id);
-    return task && (this.activeRuns.get(id)?.handle ?? task);
+    const run = this.activeRuns.get(id)?.handle;
+    return run?.id === task?.id ? run : task;
   }
 
   private assertOpen() {
@@ -90,13 +91,15 @@ export class ConversationExecution implements ConversationExecutionPort {
         const strategy = ctx.get('harnessRunExecution');
         if (!strategy)
           throw new DomainError('unavailable', 'No conversation execution strategy is available');
-        const answer = await strategy.execute(
-          ctx,
-          record,
-          executionInput(log, task, (event) => run.publish(event), revision),
+        return strategy.provider.fiber.run(
+          (signal) =>
+            strategy.execute(
+              ctx,
+              record,
+              executionInput(log, { ...task, signal }, (event) => run.publish(event), revision),
+            ),
+          task.signal,
         );
-        run.publish({ type: 'complete', text: answer });
-        return answer;
       },
       policy,
     );
@@ -200,16 +203,16 @@ export class ConversationExecution implements ConversationExecutionPort {
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
     if (entry.id !== leafId) return;
-    const user = transcriptMessage(entry);
-    if (user?.inboxId) this.ctx.get('harnessChanges')?.invalidate('queue', id);
+    const message = transcriptMessage(entry);
+    if (message?.inboxId) this.ctx.get('harnessChanges')?.invalidate('queue', id);
     const run = this.activeRuns.get(id);
     if (!run) return;
     const commit = projectEntry(this.registry.log(id), entry, run.handle.id);
-    if (isUserRecord(user)) run.inputEntryId = entry.id;
-    if (user?.message.role === 'assistant') run.answerEntryId = entry.id;
+    if (isUserRecord(message)) run.inputEntryId = entry.id;
+    if (message?.message.role === 'assistant') run.answerEntryId = entry.id;
     run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
-    if (!isUserRecord(user)) return;
-    const source = user.origin.source;
+    if (!isUserRecord(message)) return;
+    const source = message.origin.source;
     run.source ??= source;
     run.accepted?.(this.projectRun(id, run));
     this.observe(id, {
@@ -219,7 +222,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       parentId: this.registry.get(id)?.parentId,
       source,
       runSource: run.source,
-      model: user.selection?.model,
+      model: message.selection?.model,
     });
   }
 
@@ -366,7 +369,7 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   /** Revision preparation and task admission happen in one synchronous turn. */
-  async reviseAndStart(id: string, input: Parameters<ConversationExecutionPort['reviseAndStart']>[1]) {
+  async reviseAndStart(id: string, input: RevisionInput) {
     this.assertIdle(id);
     const target = this.revisionTarget(id, input.sourceEntryId, input.expectedLeafId);
     const removed = input.removedImages ?? [];

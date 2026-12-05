@@ -1,33 +1,37 @@
-import type { ModelChoice, ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
 import type { LiveRecord, RunEvent, RunHistory, ToolProgress } from './shared/stream.ts';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 export { defaultMessageMode, messageModes } from './shared/queue.ts';
-export type { MessageMode } from './shared/queue.ts';
-export type { MessageOrigin } from '@mini-harness/input/message';
+export type { MessageMode, QueueEntry } from './shared/queue.ts';
+export { isRunning } from './shared/run-state.ts';
+export type { RunInfo } from './shared/run-state.ts';
 import type { MessageMode, QueueEntry } from './shared/queue.ts';
 import type { Context } from 'mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
 import type { RunInfo } from './shared/run-state.ts';
 
-export interface RunInput extends ModelOptions {
+interface MessageInput {
   message: string;
   attachments?: Attachment[];
 }
 
-export interface RunSubmission extends RunInput {
+export interface RunSubmission extends MessageInput, ModelOptions {
   mode?: MessageMode;
   origin?: MessageOrigin;
   messageId?: string;
 }
 
-export interface RunRevision {
+export interface RevisionTarget {
   sourceEntryId: string;
   expectedLeafId: string | null;
 }
 
-export interface RetryInput extends RunInput {
-  model?: ModelChoice;
+export interface RevisionInput extends MessageInput, ModelOptions, RevisionTarget {
+  removedImages?: number[];
+}
+
+export interface RetryInput extends MessageInput, Partial<ResolvedModelOptions> {
   attachments: Attachment[];
   missing: string[];
 }
@@ -39,14 +43,14 @@ export interface SendReceipt {
   queue: QueueEntry[];
 }
 
-export type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
+type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
 
 export interface ConversationExecutionPort {
   readonly events: EventTarget;
   current(id: string): TaskHandle | undefined;
   /** Publish live records to this exact run, never a newer run of the same session. */
   liveRecords(id: string, runId: string): RecordPublisher;
-  activity(id: string): { partial?: string; tools: ToolProgress[]; records: LiveRecord[] };
+  activity(id: string): { partial: string; tools: ToolProgress[]; records: LiveRecord[] };
   info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
@@ -63,7 +67,7 @@ export interface ConversationExecutionPort {
   ): Promise<T>;
   send(id: string, input: RunSubmission): SendReceipt;
   stop(id: string): boolean;
-  reviseAndStart(id: string, input: RunInput & RunRevision & { removedImages?: number[] }): Promise<RunInfo>;
+  reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;
   retryInput(id: string, runId: string): RetryInput | undefined;
   history(id: string, leafId?: string | null): RunHistory | undefined;
   /** Read one settled run and its answer from the original Assistant message. */

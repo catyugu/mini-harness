@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
-import type { RunInput, RunRevision, RunSubmission, RetryInput, SendReceipt } from '../api.ts';
+import type { RevisionInput, RunSubmission, RetryInput, SendReceipt } from '../api.ts';
 import type { RunInfo } from '../shared/run-state.ts';
 import type { QueueEntry } from '../shared/queue.ts';
 
@@ -9,11 +9,8 @@ const path = (id: string) => '/sessions/' + encodeURIComponent(id);
 export const sendInput = (ctx: Context, id: string, input: RunSubmission) =>
   browserRequest<SendReceipt>(ctx, path(id) + '/runs', payload('POST', input));
 
-export const reviseInput = (
-  ctx: Context,
-  id: string,
-  input: RunInput & RunRevision & { removedImages: number[] },
-) => browserRequest<RunInfo>(ctx, path(id) + '/revise', payload('POST', input));
+export const reviseInput = (ctx: Context, id: string, input: RevisionInput) =>
+  browserRequest<RunInfo>(ctx, path(id) + '/revise', payload('POST', input));
 
 export const readFailedInput = (ctx: Context, id: string, runId: string, signal: AbortSignal) =>
   browserRequest<RetryInput | null>(ctx, path(id) + '/runs/' + encodeURIComponent(runId) + '/input', {

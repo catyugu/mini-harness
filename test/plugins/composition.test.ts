@@ -1,5 +1,4 @@
-import { projectTimeline } from '@mini-harness/runs/history';
-import { sendRun } from '../support/runs.ts';
+import { conversationHistory, sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { isViewMessage } from '@mini-harness/runs/message';
 import { expectPresent } from '../support/required.ts';
@@ -592,7 +591,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   assert.equal((await preview(sibling.id)).body.text, 'application file');
   const lastTool = (id: string) =>
     expectPresent(
-      projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(id))
+      conversationHistory(app.runtime.plugins.ctx, id)
         .timeline.filter(isViewMessage)
         .filter((message) => message.role === 'toolResult')
         .at(-1),
@@ -713,7 +712,7 @@ export const apply = (ctx) => {
   assert.equal(children.length, 3);
   const providerChild = children.find(({ title }) => title === 'Provider child task');
   assert.ok(providerChild);
-  assert.deepEqual(projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(providerChild.id)).model, {
+  assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, providerChild.id).model, {
     provider: 'scoped-only',
     id: 'child-model',
   });
@@ -725,18 +724,15 @@ export const apply = (ctx) => {
   const explicit = children.find(({ title }) => title === 'Explicit child task');
   assert.ok(inherited);
   assert.ok(explicit);
-  assert.deepEqual(
-    projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(inherited.id)).model,
-    scopedChoice,
-  );
-  assert.deepEqual(projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(explicit.id)).model, {
+  assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, inherited.id).model, scopedChoice);
+  assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, explicit.id).model, {
     provider: 'scoped-only',
     id: 'child-model',
   });
   assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(inherited.id)?.state, 'completed');
   assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(explicit.id)?.state, 'completed');
   assert.ok(
-    projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(parent.id))
+    conversationHistory(app.runtime.plugins.ctx, parent.id)
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'toolResult')
       .every(({ toolState }) => toolState === 'finished'),
@@ -746,10 +742,7 @@ export const apply = (ctx) => {
     await sendRun(app.runtime.plugins.ctx, sibling.id, 'Use the application model'),
     'Mock response',
   );
-  assert.deepEqual(
-    projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(sibling.id)).model,
-    applicationChoice,
-  );
+  assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, sibling.id).model, applicationChoice);
   assert.equal(mock.requests.length, 1);
 });
 

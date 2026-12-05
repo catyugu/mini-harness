@@ -7,7 +7,7 @@ import type { ModelSummary } from '../shared/catalog.ts';
 import type { ProviderInfo, ProtocolInfo } from '../shared/pi-provider.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { createModelPicker } from './model-picker.ts';
-import { draftModel, mountModelControls } from './composer.ts';
+import { previewModel, mountModelControls } from './composer.ts';
 
 const setup = async (ctx: Context) => {
   const { miniSettings: settings } = ctx;
@@ -30,7 +30,7 @@ const setup = async (ctx: Context) => {
   ctx.inject(['miniComposer', 'miniRunProjection', 'miniSlots', 'harnessBrowser'], (composer) => {
     composer.on('composer/before-send', ({ model, attachments, mode }) => {
       if (composer.miniRunProjection.running()) return;
-      const selected = draftModel(composer, { model }, mode);
+      const selected = previewModel(composer, { model }, mode);
       if (!selected) return 'Choose a configured model before sending.';
       if (
         !selected.input.includes('image') &&

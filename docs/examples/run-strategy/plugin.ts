@@ -5,22 +5,19 @@ export const provide = ['harnessRunExecution'];
 
 export function apply(ctx: Context) {
   ctx.provide('harnessRunExecution', {
-    execute(_scope, _session, input) {
-      return ctx.fiber.run(async (signal) => {
-        const { revision, inbox } = input;
-        const item = revision?.input ?? (await inbox.deliver(['interrupt', 'steer', 'queue'], signal));
-        if (!item) return '';
-        signal.throwIfAborted();
-        revision?.commit();
-        const answer = 'Scoped echo: ' + item.text;
-        input.assistant({
-          role: 'assistant',
-          content: [{ type: 'text', text: answer }],
-          stopReason: 'stop',
-          timestamp: Date.now(),
-        });
-        return answer;
-      }, input.signal);
+    provider: ctx,
+    async execute(_scope, _session, input) {
+      const item = await input.deliver(['interrupt', 'steer', 'queue']);
+      if (!item) return '';
+      input.task.signal.throwIfAborted();
+      const answer = 'Scoped echo: ' + item.text;
+      input.assistant({
+        role: 'assistant',
+        content: [{ type: 'text', text: answer }],
+        stopReason: 'stop',
+        timestamp: Date.now(),
+      });
+      return answer;
     },
   } satisfies RunExecution);
 }

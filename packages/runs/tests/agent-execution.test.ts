@@ -109,7 +109,8 @@ async function fixture(
       record: Run[2],
       text: string,
       emit: (event: RunStreamEvent) => void,
-      options: Pick<Run[3], 'signal'> & {
+      options: {
+        signal: AbortSignal;
         choice?: InboxItem['model'];
         images?: InboxItem['images'];
         thinkingLevel?: InboxItem['thinkingLevel'];

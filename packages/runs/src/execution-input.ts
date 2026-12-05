@@ -27,16 +27,17 @@ export function executionInput(
   emit: (event: RunStreamEvent) => void,
   revision?: PreparedRevision,
 ): RunExecutionInput {
-  const { id, signal, waitFor } = task;
+  const { signal } = task;
+  let pendingRevision = revision;
   const inbox = new Inbox(log);
   function commit(
     { origin, original, images }: PreparedInput,
     content: NativeUserMessage['content'],
     selection?: ResolvedModelOptions,
     inboxId?: string,
+    edit?: PreparedRevision,
   ) {
     signal.throwIfAborted();
-    const edit = inboxId === undefined ? revision : undefined;
     const message = { role: 'user', content, timestamp: Date.now() } as const;
     const event = messageRecord({
       message,
@@ -54,25 +55,25 @@ export function executionInput(
     else log.append(event);
   }
   return {
-    signal,
-    id,
-    waitFor,
-    inbox: {
-      hasValid: (mode, validate) => inbox.hasValid(mode, validate),
-      deliver: (modes, signal, prepare, requireInput) =>
-        inbox.deliver<{ content: NativeUserMessage['content']; selection?: ResolvedModelOptions }>(
-          modes,
-          signal,
-          prepare ?? (async (item) => ({ content: inputContent(item) })),
-          (item, { content, selection }) => commit(item, content, selection, item.id),
-          requireInput,
-        ),
-    },
-    revision: revision && {
-      input: revision.input,
-      parentId: revision.parentId,
-      commit: (content = inputContent(revision.input), selection) =>
-        commit(revision.input, content, selection),
+    task,
+    revisionParentId: revision?.parentId,
+    hasSteering: (validate) => inbox.hasValid('steer', validate),
+    async deliver(modes, prepare = async (item) => ({ content: inputContent(item) }), requireInput) {
+      if (pendingRevision) {
+        const edit = pendingRevision;
+        const { content, selection } = await prepare(edit.input);
+        if (pendingRevision !== edit) throw new Error('Revision was already delivered');
+        commit(edit.input, content, selection, undefined, edit);
+        pendingRevision = undefined;
+        return edit.input;
+      }
+      return inbox.deliver(
+        modes,
+        signal,
+        prepare,
+        (item, { content, selection }) => commit(item, content, selection, item.id),
+        requireInput,
+      );
     },
     assistant(message, displays) {
       log.append({ ...messageRecord({ message }), displays });

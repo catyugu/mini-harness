@@ -5,9 +5,9 @@ export function modelCandidates(
   inherited: ModelChoice | undefined,
   recent: ModelChoice | null | undefined,
   preferInherited: boolean,
-): readonly (ModelSelection | undefined)[] {
+): readonly ModelSelection[] {
   if (requested) return [requested];
-  return preferInherited ? [inherited, recent ?? undefined] : [recent ?? undefined, inherited];
+  return (preferInherited ? [inherited, recent] : [recent, inherited]).filter((choice) => choice != null);
 }
 
 export function thinkingPreference(explicit?: ThinkingLevel | null, inherited?: ThinkingLevel) {

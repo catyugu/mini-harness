@@ -20,38 +20,29 @@ export interface InboxItem extends PreparedInput {
   id: string;
 }
 
-type PrepareDelivery = (item: InboxItem) => Promise<{
+type PrepareDelivery = (item: PreparedInput) => Promise<{
   content: NativeUserMessage['content'];
   selection?: ResolvedModelOptions;
 }>;
 
-export interface RunInbox {
-  hasValid(mode: MessageMode, validate: (item: InboxItem) => unknown): boolean;
-  /** Use the prepared input directly, or transform its model-visible content. */
+export interface RunExecutionInput {
+  task: TaskContext;
+  /** Defined only while starting a revision. Null denotes the start of the branch. */
+  revisionParentId?: string | null;
+  hasSteering(validate: (item: PreparedInput) => unknown): boolean;
+  /** Deliver an uncommitted revision first, otherwise select a pending message in mode order. */
   deliver(
     modes: readonly MessageMode[],
-    signal: AbortSignal,
     prepare?: PrepareDelivery,
     requireInput?: boolean,
-  ): Promise<InboxItem | undefined>;
-}
-
-export interface RunExecutionInput {
-  signal: AbortSignal;
-  id: string;
-  waitFor: TaskContext['waitFor'];
-  inbox: RunInbox;
-  revision?: {
-    input: PreparedInput;
-    parentId: string | null;
-    commit(content?: NativeUserMessage['content'], selection?: ResolvedModelOptions): void;
-  };
+  ): Promise<PreparedInput | undefined>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
   toolResult(message: NativeToolMessage, executionId?: string): void;
-  emit(event: Exclude<RunStreamEvent, { type: 'complete' }>): void;
+  emit(event: RunStreamEvent): void;
 }
 
 export interface RunExecution {
+  readonly provider: Context;
   execute(ctx: Context, session: SessionRecord, input: RunExecutionInput): Promise<string>;
 }
 

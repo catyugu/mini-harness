@@ -1,5 +1,5 @@
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { defaultMessageMode, messageModes, type MessageMode } from '@mini-harness/runs/queue';
+import { defaultMessageMode, messageModes, type MessageMode } from '@mini-harness/runs/stream';
 import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 import type { Context } from 'mini-harness/cordis';
 import { modeLabel } from './queue-view.ts';

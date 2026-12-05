@@ -28,11 +28,10 @@ export function resolveThinking(
 
 export function selectModel(
   catalog: ModelCatalogPort,
-  choices: readonly (ModelSelection | undefined)[],
+  choices: readonly ModelSelection[],
   unavailable = 'Configure a model before sending a message',
 ) {
   for (const choice of choices) {
-    if (!choice) continue;
     const resolved = catalog.resolve(choice);
     if (resolved) return resolved;
   }

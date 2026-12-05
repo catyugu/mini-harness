@@ -1,5 +1,4 @@
-import { projectTimeline } from '@mini-harness/runs/history';
-import { sendRun, activeRunCount } from '../support/runs.ts';
+import { conversationHistory, sendRun, activeRunCount } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -35,7 +34,7 @@ export const apply = (ctx) => {
   await sendRun(app.runtime.plugins.ctx, session.id, 'Persist this conversation');
   const route = '/extensions/records/entries';
   const value = { note: 'stored by the plugin' };
-  const beforePluginRecords = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).leafId;
+  const beforePluginRecords = conversationHistory(app.runtime.plugins.ctx, session.id).leafId;
   const notes = '/extensions/records/notes?id=' + session.id;
   const added = await request(route, 'POST', { id: session.id, value });
   assert.equal(added.status, 200);
@@ -85,7 +84,11 @@ export const apply = (ctx) => {
     false,
   );
   const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
-  log.fork({ type: 'branch' }, beforePluginRecords, projectTimeline(log).leafId);
+  log.fork(
+    { type: 'branch' },
+    beforePluginRecords,
+    conversationHistory(app.runtime.plugins.ctx, session.id).leafId,
+  );
   assert.deepEqual((await request(notes)).body, []);
   assert.deepEqual(
     (await request('/sessions/' + session.id + '/history')).body.timeline.filter(

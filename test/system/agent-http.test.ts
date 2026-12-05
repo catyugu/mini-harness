@@ -82,7 +82,7 @@ test(
       events.some((event) => event.type === 'delta'),
       raw,
     );
-    assert.equal(events.find((event) => event.type === 'complete')?.text, 'Mock response');
+    assert.equal(events.at(-1)?.run.state, 'completed');
     assert.equal(
       events.some((event) => event.type === 'error'),
       false,

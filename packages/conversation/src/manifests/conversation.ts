@@ -2,7 +2,7 @@ import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
 import { setup } from '../server/setup.ts';
 import { Type } from 'typebox';
-import { defaultMessageMode, messageModes } from '@mini-harness/runs/queue';
+import { defaultMessageMode, messageModes } from '@mini-harness/runs/stream';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 
 export const sendingModeConfig = defineConfig(

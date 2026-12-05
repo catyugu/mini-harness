@@ -1,6 +1,5 @@
 import { messageRecord } from '@mini-harness/runs/transcript';
-import { projectTimeline } from '@mini-harness/runs/history';
-import { sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
+import { conversationHistory, sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/runs/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
@@ -148,7 +147,11 @@ test(
       .split('\n')
       .map((line) => JSON.parse(line));
     assert.ok(events.every((event) => event.sequence > cursor));
-    assert.ok(events.some((event) => event.type === 'complete' || event.type === 'snapshot'));
+    assert.ok(
+      events.some(
+        (event) => (event.type === 'run' || event.type === 'snapshot') && event.run.state === 'completed',
+      ),
+    );
     const finishedRun = app.runtime.plugins.ctx.harnessConversationExecution.info(item.id);
     assert.ok(finishedRun);
     assert.equal(finishedRun.state, 'completed');
@@ -280,7 +283,6 @@ test(
     assert.equal(Boolean(app.runtime.plugins.ctx.harnessConversationExecution.current(other.id)), true);
     held.release();
     assert.equal(await second, 'Done');
-    assert.equal(activeRunCount(app.runtime.plugins.ctx), 0);
     assert.equal(activeRunCount(app.runtime.plugins.ctx), 0);
   },
 );
@@ -476,7 +478,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     if (fault === 'torn') assert.deepEqual(readFileSync(file), original);
     assert.equal(await sendRun(app.runtime.plugins.ctx, session.id, 'Accepted retry'), 'Mock response');
     assert.deepEqual(
-      projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id))
+      conversationHistory(app.runtime.plugins.ctx, session.id)
         .timeline.filter(isViewMessage)
         .filter((message) => message.role === 'user')
         .map(({ content }) => content[0]?.text),
@@ -648,7 +650,7 @@ test(
     assert.equal(await replacement.result, 'Resumed');
     assert.equal(calls, 1);
     assert.equal(mock.requests.length, 2);
-    const timeline = projectTimeline(sessions.log(id)).timeline.filter(isViewMessage);
+    const timeline = conversationHistory(app.runtime.plugins.ctx, id).timeline.filter(isViewMessage);
     assert.equal(timeline.find((entry) => entry.role === 'toolResult')?.toolState, 'cancelled');
     assert.deepEqual(
       timeline.filter((entry) => entry.role === 'user').map(({ content }) => content[0]?.text),
@@ -719,14 +721,14 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
   app.runtime.plugins.ctx.harnessConversationExecution.send(id, message);
   await app.close();
   app = await createMiniHarnessServer(paths);
-  const { harnessConversationExecution: execution, harnessSessions: sessions } = app.runtime.plugins.ctx;
+  const { harnessConversationExecution: execution } = app.runtime.plugins.ctx;
   assert.equal(execution.current(id), undefined);
   assert.equal(execution.send(id, message).queue.length, 1);
   await sendRun(app.runtime.plugins.ctx, id, 'Resume', undefined, { mode: 'queue' });
   await execution.current(id)?.result;
   assert.equal(execution.send(id, message).queue.length, 0);
   assert.deepEqual(
-    projectTimeline(sessions.log(id))
+    conversationHistory(app.runtime.plugins.ctx, id)
       .timeline.filter(isViewMessage)
       .flatMap((entry) => (entry.role === 'user' && entry.origin?.taskId ? [entry.origin.taskId] : [])),
     ['task-123'],

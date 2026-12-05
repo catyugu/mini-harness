@@ -12,12 +12,10 @@ import {
   type SessionLogPort,
   type SessionLogReader,
 } from '@mini-harness/sessions/log-api';
-import type { MessagePatch } from './model-context.ts';
 
 export interface RecordedModelRequest extends Omit<ModelRequestMetadata, 'tools'> {
   toolSchema?: string;
   purpose?: 'summary';
-  audit?: { messagesPatch?: MessagePatch };
 }
 
 export interface ModelAttempt extends ModelAttemptMetrics {
@@ -62,12 +60,7 @@ export function modelRequestRecord(entry: SessionEntry | undefined) {
   return { ...data, id, seq, parentId };
 }
 
-export function recordRequest(
-  log: SessionLogPort,
-  snapshot: ModelRequestSnapshot,
-  purpose?: 'summary',
-  audit?: RecordedModelRequest['audit'],
-) {
+export function recordRequest(log: SessionLogPort, snapshot: ModelRequestSnapshot, purpose?: 'summary') {
   const { messages: _messages, tools, ...metadata } = snapshot;
   validateRequestSnapshot(snapshot);
   const leaf = log.leafId;
@@ -88,14 +81,14 @@ export function recordRequest(
       type: 'plugin-record',
       namespace,
       scope: 'session',
-      data: { type: 'model-request', request: { ...metadata, toolSchema, purpose, audit } },
+      data: { type: 'model-request', request: { ...metadata, toolSchema, purpose } },
     },
     leaf,
   );
 }
 
 export function requestSettings(log: SessionLogReader, request: RecordedModelRequest): ModelRequestMetadata {
-  const { toolSchema, purpose: _purpose, audit: _audit, ...metadata } = request;
+  const { toolSchema, purpose: _purpose, ...metadata } = request;
   if (!toolSchema) return metadata;
   const schema = modelRequestRecord(log.latest(namespace, toolSchema));
   if (schema?.type !== 'tool-schema') throw new Error('Missing recorded tool schema');

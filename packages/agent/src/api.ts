@@ -6,10 +6,9 @@ import type {
   ModelAttemptMetrics,
   ToolCallPart,
   NativeAssistantMessage,
-  NativeToolMessage,
 } from '@mini-harness/llm/api';
 import type { ResolvedTool } from '@mini-harness/tools/api';
-import type { ToolExecution, ToolExecutor, ToolProtocol } from '@mini-harness/tools/execution';
+import type { ToolCallbacks, ToolExecutor, ToolProtocol } from '@mini-harness/tools/execution';
 
 export interface AgentTurn {
   binding: ModelBinding;
@@ -17,13 +16,12 @@ export interface AgentTurn {
   executeTools: ToolExecutor;
   protocol?: ToolProtocol;
   tools: ReadonlyMap<string, ResolvedTool>;
-  execution: Omit<ToolExecution, 'signal' | 'deliver'>;
+  execution: ToolCallbacks;
   /** Repair the actual failed request within this turn, or decline recovery. */
   recover?(
     request: LlmRequest,
     failure: ModelFailure,
   ): LlmRequest | undefined | Promise<LlmRequest | undefined>;
-  deliver(result: NativeToolMessage, signal: AbortSignal, call: ToolCallPart): Promise<void>;
 }
 
 export type AgentEvent =

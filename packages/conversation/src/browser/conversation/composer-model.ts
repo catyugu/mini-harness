@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
-import type { RunSubmission, RunRevision } from '@mini-harness/runs/api';
+import type { RunSubmission, RevisionTarget } from '@mini-harness/runs/api';
 import { readFailedInput, reviseInput, sendInput } from '@mini-harness/runs/browser/client';
 import { isRunning } from '@mini-harness/runs/run-state';
 import type { Completer, ComposerDraft, ComposerModel } from '../composer-api.ts';
@@ -11,7 +11,7 @@ interface Draft {
   text: string;
   attachments: (Attachment & { originalIndex?: number })[];
   options: ModelOptions;
-  revision?: { title: string; target: RunRevision; imageCount: number };
+  revision?: { title: string; target: RevisionTarget; imageCount: number };
   cursor?: { start: number; end: number };
   version: number;
   loading: number;
@@ -91,7 +91,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   async function submit(
     input: RunSubmission,
     options: ModelOptions,
-    revision?: RunRevision & { removedImages: number[] },
+    revision?: RevisionTarget & { removedImages: number[] },
   ) {
     let id = selection.activeConversation;
     let visit = selection.signal;

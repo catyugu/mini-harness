@@ -149,7 +149,7 @@ async function checkPackage() {
       import { defineTool } from 'mini-harness/tools';
       import { executeTools, type ToolExecutor } from 'mini-harness/tools/execution';
       import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
-      import type { SessionRecords, SessionEvent, SessionLogPort } from 'mini-harness/sessions';
+      import type { SessionRecords, LogRecord, SessionLogPort } from 'mini-harness/sessions';
       import { selectModel } from 'mini-harness/models/selection';
       import type { ConversationExecutionPort } from 'mini-harness/runs';
       import type { TaskPort } from 'mini-harness/tasks';
@@ -187,7 +187,7 @@ async function checkPackage() {
       void tasks.start({ owner: 'session:example' }, async () => 'done').result;
       const records: SessionRecords<{ note: string }> = ctx.harnessSessions.records('session', { pluginId: 'fixture', instanceId: 'fixture' });
       const log: SessionLogPort = ctx.harnessSessions.log('session');
-      const event: SessionEvent<{ note: string }> = { type: 'plugin-record', namespace: 'plugin:fixture', data: { note: 'hello' } };
+      const event: LogRecord<{ note: string }> = { type: 'plugin-record', namespace: 'plugin:fixture', data: { note: 'hello' } };
       void log.append(event);
       // @ts-expect-error The registry owns the writer lifecycle.
       log.close();
@@ -520,14 +520,19 @@ async function checkPackage() {
     );
     const runIn = async (id: string, message: string) => {
       const base = '/api/sessions/' + id;
+      const before = mock.requests.length;
       const response = await write(base + '/runs', 'POST', { message });
       assert.equal(response.status, 202);
       const run = await response.json();
       assert.match(await (await get(base + '/events?run=' + run.taskId)).text(), /Mock response/);
       assert.equal((await (await get(base + '/runs')).json()).run.state, 'completed');
+      const request = mock.requests
+        .slice(before)
+        .find((request) => JSON.stringify(request.messages)?.includes(JSON.stringify(message)));
+      assert.ok(request, 'Missing model request for ' + message);
+      return JSON.stringify(request.tools);
     };
-    await runIn(child.childId, 'Pack scoped test');
-    assert.match(JSON.stringify(mock.requests.at(-1)), /scoped_greeting/);
+    assert.match(await runIn(child.childId, 'Pack scoped test'), /scoped_greeting/);
     const scopedHistory = await (await get('/api/sessions/' + child.childId + '/history')).json();
     assert.ok(
       scopedHistory.timeline.some(
@@ -536,11 +541,9 @@ async function checkPackage() {
       ),
     );
     const sibling = await (await write('/api/sessions', 'POST', {})).json();
-    await runIn(sibling.id, 'Pack sibling test');
-    assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)?.tools), /scoped_greeting/);
+    assert.doesNotMatch(await runIn(sibling.id, 'Pack sibling test'), /scoped_greeting/);
     assert.equal((await write('/api/settings', 'PATCH', { scopes: {} })).status, 200);
-    await runIn(child.childId, 'Pack after scope removal');
-    assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)?.tools), /scoped_greeting/);
+    assert.doesNotMatch(await runIn(child.childId, 'Pack after scope removal'), /scoped_greeting/);
     const strategyScope = 'session:' + sibling.id;
     const entry = (id: string) => ({ name: 'mini-harness-sdk-' + id, disabled: false });
     assert.equal(

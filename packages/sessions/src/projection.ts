@@ -1,8 +1,8 @@
 import type { RecordPresentation, SessionDisplayRecord } from './shared/display-record.ts';
-import type { SessionEntry, SessionEvent } from './log-api.ts';
+import type { SessionEntry, LogRecord } from './log-api.ts';
 
 /** Select content explicitly from the event, without interpreting its business meaning. */
-export function displayContent(event: SessionEvent, display: RecordPresentation): unknown {
+export function displayContent(event: LogRecord, display: RecordPresentation): unknown {
   if (!display.source) return display.content;
   let value: unknown = event;
   for (const key of display.source) {

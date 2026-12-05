@@ -80,7 +80,7 @@ export function setup(ctx: Context) {
       timeline: projectHistory(ctx, id, history?.timeline ?? []),
       run: execution.info(id),
       queue: execution.queue(id, false),
-      partial: partial ?? '',
+      partial,
       records,
       tools: tools.map((tool) => projectToolEvent(ctx, id, tool)),
     };

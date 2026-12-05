@@ -140,7 +140,8 @@ export class ContextManagement {
         return requestModel(binding, outgoing, {
           retry: this.retry,
           request: ({ signal: _signal, ...snapshot }) => {
-            requestId = recordRequest(log, snapshot, 'summary', this.audit?.request(log, snapshot)).id;
+            requestId = recordRequest(log, snapshot, 'summary').id;
+            this.audit?.request(log, requestId, snapshot);
           },
           attempt(metrics) {
             if (!requestId) throw new Error('Missing model request for attempt');

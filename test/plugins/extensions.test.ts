@@ -1,10 +1,9 @@
 import { modelRequestRecord, recordRequest } from '@mini-harness/runs/model-requests';
 import { messageRecord } from '@mini-harness/runs/transcript';
 import { toolRecord } from '@mini-harness/runs/tool-journal';
-import { projectTimeline } from '@mini-harness/runs/history';
 import { modelContext, modelMessages } from '@mini-harness/runs/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
-import { sendRun, seedInbox } from '../support/runs.ts';
+import { conversationHistory, sendRun, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/runs/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
@@ -166,7 +165,7 @@ export const apply = (ctx) => {
     ).reason ?? '',
     /fixture input denied/,
   );
-  const messages = projectTimeline(log)
+  const messages = conversationHistory(app.runtime.plugins.ctx, session.id)
     .timeline.filter(isViewMessage)
     .filter(({ role }) => role === 'user');
   assert.deepEqual(
@@ -176,7 +175,7 @@ export const apply = (ctx) => {
 
   const edit = await plugins.ctx.harnessConversationExecution.reviseAndStart(session.id, {
     sourceEntryId: expectPresent(messages.at(-1)?.id, 'edited message'),
-    expectedLeafId: projectTimeline(log).leafId,
+    expectedLeafId: conversationHistory(app.runtime.plugins.ctx, session.id).leafId,
     message: 'Edited',
   });
   await plugins.ctx.harnessConversationExecution.current(edit.sessionId)?.result;
@@ -185,7 +184,7 @@ export const apply = (ctx) => {
   await assert.rejects(sendRun(plugins.ctx, session.id, 'Blocked'), /fixture input denied/);
   assert.equal(mock.requests.length, before);
   assert.doesNotMatch(
-    JSON.stringify(projectTimeline(log).timeline.filter(isViewMessage)),
+    JSON.stringify(conversationHistory(app.runtime.plugins.ctx, session.id).timeline.filter(isViewMessage)),
     /Blocked|lost|Manual/,
   );
 });
@@ -285,12 +284,12 @@ export const apply = (ctx) => {
   assert.match(requests[0].request.systemPrompt, /\[first\]\[second\]$/);
   assert.deepEqual(
     expectPresent(
-      expectPresent(requests[0].request.audit?.messagesPatch, 'transformed message patch').insert.at(-1),
+      expectPresent(requests[0].messagesPatch, 'transformed message patch').insert.at(-1),
       'transformed message',
     ).content,
     [{ type: 'text', text: 'Temporary context' }],
   );
-  assert.equal(requests[1].request.audit?.messagesPatch, undefined);
+  assert.equal(requests[1].messagesPatch, undefined);
   assert.deepEqual(
     expectPresent(requestSnapshot(sessionLog, requests[0].id).messages.at(-1), 'model input message').content,
     [{ type: 'text', text: 'Temporary context' }],
@@ -391,7 +390,7 @@ export const apply = (ctx) => {
     /private value/,
   );
   assert.doesNotMatch(
-    JSON.stringify({ events, projection: projectTimeline(log) }),
+    JSON.stringify({ events, projection: conversationHistory(app.runtime.plugins.ctx, session.id) }),
     /private (value|progress)/,
   );
   assert.match(JSON.stringify(modelMessages(log).at(-1)), /transformation failed/);
@@ -795,8 +794,9 @@ test('recorded requests reuse their tool schema and restore transformed input', 
     tools: [{ name: 'read', description: 'Read a file', parameters: { type: 'object', properties: {} } }],
   };
   const audit = app.runtime.plugins.ctx.harnessModelAudit;
-  const first = recordRequest(log, request, undefined, audit.request(log, request));
-  const second = recordRequest(log, request, undefined, audit.request(log, request));
+  const first = recordRequest(log, request);
+  const second = recordRequest(log, request);
+  for (const { id } of [first, second]) audit.request(log, id, request);
 
   assert.equal(log.entries().filter((entry) => modelRequestRecord(entry)?.type === 'tool-schema').length, 1);
   for (const { id } of [first, second]) assert.deepEqual(requestSnapshot(log, id), request);

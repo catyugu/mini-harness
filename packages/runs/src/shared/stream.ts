@@ -1,3 +1,5 @@
+export { defaultMessageMode, messageModes } from './queue.ts';
+export type { MessageMode, QueueEntry } from './queue.ts';
 import type { NativeToolMessage } from '@mini-harness/llm/api';
 import type { HistoryEntry } from './message.ts';
 import type { RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
@@ -35,7 +37,6 @@ export interface ToolProgress {
   type: 'tool';
   id: string;
   name: string;
-  state: 'running';
   arguments?: unknown;
   content?: NativeToolMessage['content'];
   streams?: Readonly<Record<string, string>>;
@@ -54,7 +55,6 @@ export type RunStreamEvent =
   | RecordUpdate
   | { type: 'assistant-start' }
   | { type: 'delta'; text: string }
-  | { type: 'complete'; text: string }
   | ToolProgress
   | ToolOutput
   | { type: 'error'; error: string };

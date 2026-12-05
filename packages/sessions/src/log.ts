@@ -18,7 +18,7 @@ import {
   recordIn,
   type SessionCommit,
   type SessionEntry,
-  type SessionEvent,
+  type LogRecord,
   type SessionLogPort,
 } from './log-api.ts';
 import { displayContent } from './projection.ts';
@@ -229,12 +229,12 @@ export class SessionLog implements SessionLogPort {
     return entries.reverse();
   }
 
-  private persist(event: SessionEvent, parentId: string | null, expectedLeafId?: string | null) {
+  private persist(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
     if (this.closed) throw new Error('Session log is closed');
     if (this.readOnly) throw new Error('Session log is read-only');
     if (expectedLeafId !== undefined && expectedLeafId !== this.leafId)
       throw new DomainError('conflict', 'Conversation changed; refresh before editing');
-    const value = JSON.parse(JSON.stringify(event)) as SessionEvent;
+    const value = JSON.parse(JSON.stringify(event)) as LogRecord;
     const entry = {
       ...value,
       version: 1,
@@ -266,11 +266,11 @@ export class SessionLog implements SessionLogPort {
     return entry;
   }
 
-  append(event: SessionEvent, expectedLeafId?: string | null) {
+  append(event: LogRecord, expectedLeafId?: string | null) {
     return this.persist(event, this.leafId, expectedLeafId);
   }
 
-  fork(event: SessionEvent, parentId: string | null, expectedLeafId: string | null) {
+  fork(event: LogRecord, parentId: string | null, expectedLeafId: string | null) {
     if (!advancesBranch(event)) throw new Error('Cannot fork with a session-scoped record');
     return this.persist(event, parentId, expectedLeafId);
   }
@@ -313,7 +313,7 @@ export function syncDirectory(path: string) {
   }
 }
 
-function validateEvent(event: SessionEvent) {
+function validateEvent(event: LogRecord) {
   if (event.displays !== undefined && !Array.isArray(event.displays))
     throw new Error('Invalid record presentations');
   for (const display of event.displays ?? []) {
@@ -366,6 +366,6 @@ function ownsRecord(pluginId: string, instanceId: string) {
   return slash > 0 && isScopeAddress(instanceId.slice(0, slash)) && instanceId.slice(slash + 1) === pluginId;
 }
 
-export function advancesBranch(entry: SessionEvent) {
+export function advancesBranch(entry: LogRecord) {
   return entry.type !== 'plugin-record' || entry.scope !== 'session';
 }

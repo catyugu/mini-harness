@@ -1,6 +1,6 @@
 import type { Attachment } from '@mini-harness/input/message';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { MessageMode, RunSubmission, RunRevision } from '@mini-harness/runs/api';
+import type { MessageMode, RunSubmission, RevisionTarget } from '@mini-harness/runs/api';
 
 export interface ComposerCommand {
   name: string;
@@ -34,7 +34,7 @@ export interface EditInput {
   text: string;
   images: Attachment[];
   attachments: Attachment[];
-  revision: RunRevision;
+  revision: RevisionTarget;
 }
 
 export interface ComposerDraft {

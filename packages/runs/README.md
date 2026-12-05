@@ -32,7 +32,7 @@ Conversation Execution owns visible transcript projection and revision preparati
 
 ## Execution strategy
 
-The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution supplies a scoped signal, durable inbox delivery, revision input and message submission. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Conversation Execution writes transcript records. The durable branch commit drives replay for all visible messages, including tool results recovered from an unfinished execution. Completion is derived from the strategy's return value.
+The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution invokes the strategy under its provider Fiber and supplies a Task context whose signal follows that lifetime. It also supplies durable input and output operations. The same `deliver` operation commits the replacement input of a revision or the next pending inbox item. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Conversation Execution writes transcript records. The durable branch commit drives replay for all visible messages, including tool results recovered from an unfinished execution. Completion is derived from the strategy's return value.
 
 ## Conversation hooks
 

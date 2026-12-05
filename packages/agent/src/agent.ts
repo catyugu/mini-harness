@@ -42,7 +42,7 @@ export class AgentLoop implements AgentPort {
           },
         },
       );
-      const { request, protocol, executeTools, execution, deliver } = step;
+      const { request, protocol, executeTools, execution } = step;
       let result = original;
       let diagnostic: Extract<AgentEvent, { type: 'assistant' }>['diagnostic'];
       if (protocol && !assistantFailed(original)) {
@@ -83,7 +83,7 @@ export class AgentLoop implements AgentPort {
               throw new Error('Unmatched tool executor result: ' + result.toolCallId);
             validateNativeMessage(result);
             pending.delete(call.id);
-            await deliver(result, workSignal, call);
+            await execution.deliver(result, workSignal);
           },
         });
         signal.throwIfAborted();

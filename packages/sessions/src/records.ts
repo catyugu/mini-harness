@@ -7,24 +7,10 @@ import type {
   SessionLogPort,
   SessionLogReader,
 } from './log-api.ts';
-export type { SessionLogPort, SessionEntry, SessionEvent, SessionCommit } from './log-api.ts';
+export type { SessionLogPort, SessionEntry, LogRecord, SessionCommit, PluginRecord } from './log-api.ts';
 
 import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 export type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
-
-/** Plugin-contributed payloads use the same durable branch record contract as native events. */
-export interface PluginRecord<Data = unknown> {
-  type: 'plugin-record';
-  /** Stable record namespace; private plugin records use their instance address. */
-  namespace: string;
-  data: Data;
-  /** Session-scoped records do not advance the selected branch. */
-  scope?: 'session';
-  /** Records with the same key share a latest-record index entry. */
-  key?: string;
-  /** Attachments referenced by this record and included in a session export. */
-  attachments?: string[];
-}
 
 export interface SessionRecords<Data = unknown> {
   list(): { id: string; timestamp: string; data: Data }[];
