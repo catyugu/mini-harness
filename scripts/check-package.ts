@@ -137,7 +137,8 @@ async function checkPackage() {
       import type {} from 'mini-harness/transport';
       import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
       import type { InputContext } from 'mini-harness/conversation-execution/events';
-      import type { CapabilityObservation } from 'mini-harness/observations';
+      import type { ModelSelectionPolicy } from 'mini-harness/models';
+      import type {} from 'mini-harness/conversation-execution/strategy';
       import type { SlotRenderer } from 'mini-harness/ui-slots';
       import type {} from 'mini-harness/conversation/composer';
       import type {} from 'mini-harness/ui-layout';
@@ -179,9 +180,15 @@ async function checkPackage() {
         step.signal.throwIfAborted();
         return { ...request, systemPrompt: request.systemPrompt.trim(), inputMeasurement: undefined };
       });
-      ctx.on('harness/observe', (event: CapabilityObservation) => {
-        if (event.type === 'run-ended') void event.run.id;
-      });
+      ctx.on('runs/ended', (run) => { void run.id; });
+      const select: ModelSelectionPolicy = (scope, requested) => {
+        if (!requested.model) throw new Error('Choose a model');
+        const binding = scope.harnessModels.resolve(requested.model);
+        if (!binding) throw new Error('Model unavailable');
+        return binding;
+      };
+      ctx.provide('harnessModelSelection', select);
+      ctx.get('harnessRunRecords')?.remove('note');
       // @ts-expect-error Input listeners return native user content.
       ctx.on('runs/prepare-input', () => ({ arbitrary: true }));
       ctx.effect(() => ctx.harnessUpgrades.register('/api/example/updates', (_request, socket, _head, signal) => {

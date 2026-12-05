@@ -87,9 +87,8 @@ test(
       app.runtime.configuration.update({ entries: { 'conversation-title': { disabled } } });
     const titleOf = (id: string) => sessions.get(id)?.title;
     const observedTitles = new Map<string, string | undefined>();
-    ctx.on('harness/observe', (event) => {
-      if (event.type === 'input-accepted' && event.source === 'user')
-        observedTitles.set(event.sessionId, titleOf(event.sessionId));
+    ctx.on('runs/input-accepted', (event) => {
+      if (event.source === 'user') observedTitles.set(event.sessionId, titleOf(event.sessionId));
     });
 
     const historical = sessions.create();

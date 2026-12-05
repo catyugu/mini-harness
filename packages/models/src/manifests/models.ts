@@ -87,14 +87,8 @@ const plugin: Plugin.Object = {
         });
     };
     ctx.on('models/catalog-changed', revalidate);
-    ctx.on('harness/observe', (event) => {
-      if (
-        event.type === 'input-accepted' &&
-        event.model &&
-        event.source === 'user' &&
-        event.runSource === 'user' &&
-        !event.parentId
-      ) {
+    ctx.on('runs/input-accepted', (event) => {
+      if (event.model && event.source === 'user' && event.runSource === 'user' && !event.parentId) {
         void remember(event.model).catch(() => {
           /* The preference owner reports failed writes. */
         });

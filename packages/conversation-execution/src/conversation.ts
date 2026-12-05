@@ -6,7 +6,6 @@ import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
 import { randomUUID } from 'node:crypto';
 import { validateModelOptions } from '@mini-harness/llm/options';
-import { observe, type CapabilityObservation } from '@mini-harness/plugin-api/observations';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, prepareSubmission, recoverInput } from './inputs.ts';
 import { Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
@@ -15,7 +14,7 @@ import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { recordRun, runAnswer, runRecords, settlement, settledPrefix } from './run-records.ts';
 import { withExecutionInput, type PreparedRevision } from './execution-input.ts';
-import type { ConversationExecutionPort, RevisionInput, RunSubmission } from './api.ts';
+import type { AcceptedInput, ConversationExecutionPort, RevisionInput, RunSubmission } from './api.ts';
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
@@ -162,8 +161,7 @@ export class ConversationExecution implements ConversationExecutionPort {
         if (run) {
           this.activeRuns.delete(id);
           run.close();
-          if (!run.writeError)
-            this.observe(id, { type: 'run-ended', sessionId: id, run: this.projectRun(id, run) });
+          if (!run.writeError) this.runEnded(this.projectRun(id, run));
         }
         const interrupted = run?.handle.signal.reason === interruptReason;
         if (!run?.writeError) queueMicrotask(() => this.wake(id, interrupted ? undefined : run?.pending));
@@ -172,9 +170,12 @@ export class ConversationExecution implements ConversationExecutionPort {
     }
   }
 
-  private observe(id: string, event: CapabilityObservation) {
-    observe(this.ctx, event, undefined, this.registry.runScope(id));
+  private runEnded(run: RunInfo) {
+    const target = scopeTarget(this.ctx, this.registry.runScope(run.sessionId));
+    void this.ctx.parallel(target, 'runs/ended', run).catch(this.reportObserverError);
   }
+
+  private readonly reportObserverError = (error: unknown) => this.ctx.logger.warn(String(error));
 
   info(id: string) {
     const run = this.activeRuns.get(id);
@@ -190,14 +191,13 @@ export class ConversationExecution implements ConversationExecutionPort {
       changes?.invalidate('queue', id);
     const run = this.activeRuns.get(id);
     if (!run || entry.id !== leafId) return;
-    let accepted: CapabilityObservation | undefined;
+    let accepted: AcceptedInput | undefined;
     try {
       const message = transcriptMessage(entry);
       if (message?.runId === run.handle.id) {
         if (isUserRecord(message)) {
           run.inputEntryId = entry.id;
           accepted = {
-            type: 'input-accepted',
             sessionId: id,
             inputEntryId: entry.id,
             parentId: run.parentId,
@@ -217,7 +217,10 @@ export class ConversationExecution implements ConversationExecutionPort {
       this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
       run.resetReplay();
     }
-    if (accepted) this.observe(id, accepted);
+    if (accepted) {
+      const target = scopeTarget(this.ctx, this.registry.runScope(id));
+      void this.ctx.parallel(target, 'runs/input-accepted', accepted).catch(this.reportObserverError);
+    }
   }
 
   settlements(id: string) {
@@ -298,7 +301,7 @@ export class ConversationExecution implements ConversationExecutionPort {
             error: 'Run interrupted before settlement was recorded',
           };
           recordRun(this.registry, run);
-          this.observe(id, { type: 'run-ended', sessionId: id, run });
+          this.runEnded(run);
         }
         if (
           this.registry.inspectLog(id, (log) => {

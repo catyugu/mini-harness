@@ -30,7 +30,7 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 
 Conversation Execution saves Run admission and settlement as session-scoped records. `info` reads live status from Tasks and otherwise returns the latest settled status if available. If a settlement write fails, existing replay subscribers still receive the terminal Task state, the Run result rejects, and Sessions reports the write through its log diagnostics. `settlements(id)` lists terminal metadata for recovery. `result(id, runId)` also reads that Run's saved answer from its assistant message. Startup marks unfinished Runs interrupted and resumes pending input in unpaused sessions.
 
-`input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. Strategies that select a model include it in the observation.
+`runs/input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. Strategies that select a model include it. `runs/ended` publishes the durable settlement. Both Cordis events reach observers in the conversation scope.
 
 Conversation Execution owns visible transcript projection and revision preparation. Its HTTP routes expose those capabilities alongside submission, status, cancellation and the queue. A revision changes the selected branch, so replay emits a current branch snapshot when a cursor crosses a committed revision.
 

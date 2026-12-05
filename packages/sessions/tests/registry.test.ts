@@ -97,7 +97,7 @@ test('restart finishes a journaled deletion after partial cleanup', async (t) =>
     }),
   );
   const forgotten: string[] = [];
-  const restored = new SessionRegistry(paths, undefined, undefined, async (keys) => {
+  const restored = new SessionRegistry(paths, undefined, async (keys) => {
     forgotten.push(...keys);
   });
   t.after(() => restored.dispose());

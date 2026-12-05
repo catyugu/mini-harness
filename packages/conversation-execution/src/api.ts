@@ -82,32 +82,28 @@ export interface ConversationExecutionPort {
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal): QueueEntry[];
 }
 
+export interface AcceptedInput {
+  sessionId: string;
+  inputEntryId: string;
+  parentId: string | null;
+  source: InputSource;
+  runSource: InputSource;
+  model?: ModelChoice;
+}
+
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessConversationExecution: ConversationExecutionPort;
     harnessInboxPolicy: InboxPolicy;
   }
   interface Events {
+    'runs/input-accepted'(input: AcceptedInput): void | Promise<void>;
+    'runs/ended'(run: RunInfo): void | Promise<void>;
     'runs/setup'(
       target: Context,
       sessionId: string,
       signal: AbortSignal,
     ): void | (() => void | Promise<void>) | Promise<void | (() => void | Promise<void>)>;
     'runs/policy'(sessionId: string): RunPolicy | undefined;
-  }
-}
-
-declare module '@mini-harness/plugin-api/observations' {
-  interface CapabilityObservations {
-    'run-ended': { type: 'run-ended'; sessionId: string; run: RunInfo };
-    'input-accepted': {
-      type: 'input-accepted';
-      sessionId: string;
-      inputEntryId: string;
-      parentId: string | null;
-      source: InputSource;
-      runSource: InputSource;
-      model?: ModelChoice;
-    };
   }
 }

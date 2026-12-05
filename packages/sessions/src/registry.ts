@@ -20,7 +20,6 @@ import {
   type ScopeKey,
 } from '@mini-harness/plugin-api/scopes';
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
-import type { CapabilityObservation } from '@mini-harness/plugin-api/observations';
 import type { SessionRecord } from './shared/identity.ts';
 import { SessionLog, readRecordAt, syncDirectory, type RecordAddress, type LogIndex } from './log.ts';
 import { loadCatalog, type CatalogState } from './catalog.ts';
@@ -64,7 +63,6 @@ export class SessionRegistry implements SessionStore {
   constructor(
     private readonly paths: Paths,
     private readonly workspaceService: () => WorkspacePort | undefined = () => undefined,
-    private readonly observe?: (event: CapabilityObservation, key?: ScopeKey) => void,
     private readonly forgetScopes?: (keys: ScopeAddress[]) => Promise<void>,
   ) {
     this.runtimeScopes = profileScopes.get(paths) ?? new Map();
@@ -194,7 +192,6 @@ export class SessionRegistry implements SessionStore {
     this.commit({ ...this.state, sessions: [...this.state.sessions, session] });
     this.events.dispatchEvent(new CustomEvent('membership', { detail: session.id }));
     this.notify(session.id);
-    this.observe?.({ type: 'session-created', sessionId: session.id }, this.runScope(session.id));
     return { ...session };
   }
 
@@ -513,17 +510,15 @@ export class SessionRegistry implements SessionStore {
       return { id, workspaceId: record.workspaceId };
     });
     if (all.length) {
-      const locations = all.map((id) => ({ id, key: this.runScope(id) }));
       this.commit({
         ...this.state,
         sessions: this.state.sessions.filter((entry) => !chosen.has(entry.id)),
         pendingDelete,
       });
       await this.recoverDeletion();
-      for (const { id, key } of locations) {
+      for (const id of all) {
         this.events.dispatchEvent(new CustomEvent('membership', { detail: id }));
         this.notify(id, true);
-        this.observe?.({ type: 'session-deleted', sessionId: id }, key);
         this.runtimeScopes.delete(id);
       }
     }
