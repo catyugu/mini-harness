@@ -1,5 +1,5 @@
-import { closeUnfinishedTools, modelContext, type SessionContext } from './model-context.ts';
-import { recordToolExecution } from './tool-journal.ts';
+import { modelMessages, transcriptSelection } from './model-context.ts';
+import { closeUnfinishedTools, recordToolExecution } from './tool-journal.ts';
 import { toolAvailable } from '@mini-harness/tools/execution';
 import { conversationTools } from './tool-selection.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -14,7 +14,7 @@ import {
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { SessionStore } from '@mini-harness/sessions/records';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { ModelCatalogPort } from '@mini-harness/models/api';
 import {
   isTextImageContent,
@@ -26,7 +26,8 @@ import {
 import { recordPublisher } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type { MessageMode } from './shared/queue.ts';
-import { recordModelRequest, recordModelAttempt, recordModelDiagnostic } from './model-audit.ts';
+import type {} from './model-audit.ts';
+import { recordRequest } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
 import { type PreparedInput, type RunExecutionInput } from './execution-api.ts';
@@ -46,15 +47,15 @@ const textOf = (message: NativeAssistantMessage) =>
 function selectInputModel(
   models: ModelCatalogPort,
   item: PreparedInput,
-  previous: Pick<SessionContext, 'model' | 'thinkingLevel'>,
+  previous: ResolvedModelOptions | undefined,
   fallback: ModelChoice | undefined,
   parentId: string | null,
 ) {
   const choices = item.model
     ? [item.model]
     : parentId || item.mode === 'steer' || item.origin.source !== 'user'
-      ? [previous.model, fallback]
-      : [fallback, previous.model];
+      ? [previous?.model, fallback]
+      : [fallback, previous?.model];
   const selected = selectModel(
     models,
     choices,
@@ -64,7 +65,7 @@ function selectInputModel(
   );
   return {
     ...selected,
-    thinkingLevel: resolveThinking(selected.capabilities, item.thinkingLevel, previous.thinkingLevel),
+    thinkingLevel: resolveThinking(selected.capabilities, item.thinkingLevel, previous?.thinkingLevel),
   };
 }
 
@@ -85,8 +86,8 @@ export async function executeSession(
     throw new DomainError('unavailable', 'Conversation execution requires Models, Agent and a Tool Executor');
   signal.throwIfAborted();
   const log = sessions.log(id);
-  if (!revision) closeUnfinishedTools(log);
-  const selection = (item: PreparedInput, previous = modelContext(log)) => {
+  if (!revision) closeUnfinishedTools(log, modelMessages(log));
+  const selection = (item: PreparedInput, previous = transcriptSelection(log)) => {
     const selected = selectInputModel(models, item, previous, fallback, record.parentId);
     assertImageInput(selected.capabilities, item.images.length);
     return selected;
@@ -129,25 +130,26 @@ export async function executeSession(
     const { input, parentId } = revision;
     const { content, selection: selected } = await prepare(
       input,
-      selection(input, modelContext(log, parentId)),
+      selection(input, transcriptSelection(log, parentId)),
     );
     revision.commit(content, selected);
-    closeUnfinishedTools(log);
+    closeUnfinishedTools(log, modelMessages(log));
   } else {
     if (!(await deliver(['interrupt', 'steer', 'queue'], true))) return '';
     while (await deliver(['interrupt'])) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
   }
+  const audit = ctx.get('harnessModelAudit');
   let requestId: string | undefined;
   let modelStep = 0;
   const publisher = recordPublisher(emit);
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
   const prepareTurn = async (turn: number): Promise<AgentTurn> => {
-    const current = modelContext(log);
-    const model = current.model;
-    if (!model) throw new Error('Configure a model before sending a message');
+    const current = transcriptSelection(log);
+    if (!current) throw new Error('Configure a model before sending a message');
+    const { model, thinkingLevel } = current;
     const cwd = sessions.workspacePath(id);
     const step: StepContext = { sessionId: id, turn, cwd, model, signal };
     const binding = selectModel(models, [model]);
@@ -170,7 +172,7 @@ export async function executeSession(
     }));
     const systemPrompt =
       (await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
-    const messages = await projectMessages(current.contextMessages, signal);
+    const messages = await projectMessages(modelMessages(log), signal);
     const advertisedTools = new Map(tools.filter(toolAvailable).map((tool) => [tool.name, tool]));
     const schemas = metadata
       .filter(({ name }) => advertisedTools.has(name))
@@ -188,7 +190,7 @@ export async function executeSession(
         ...(protocol ? protocol.present(systemPrompt, schemas, step) : { systemPrompt, tools: schemas }),
         model,
         messages,
-        thinkingLevel: current.thinkingLevel,
+        thinkingLevel,
         signal,
       },
       preparation,
@@ -293,12 +295,13 @@ export async function executeSession(
           return;
         }
         if (event.type === 'request') {
-          requestId = recordModelRequest(log, event.request).id;
+          requestId = recordRequest(log, event.request, undefined, audit?.request(log, event.request)).id;
           return;
         }
         if (event.type === 'model-attempt') {
+          if (!audit) return;
           if (!requestId) throw new Error('Missing model request for attempt');
-          recordModelAttempt(log, {
+          audit.attempt(log, {
             requestId,
             runId,
             step: modelStep,
@@ -311,7 +314,7 @@ export async function executeSession(
           return;
         }
         const { diagnostic, message: result } = event;
-        if (diagnostic) recordModelDiagnostic(log, diagnostic);
+        if (diagnostic) audit?.diagnostic(log, diagnostic);
         options.assistant(result, displays.length ? displays : undefined);
       },
       afterTurn: async () => {
@@ -320,7 +323,7 @@ export async function executeSession(
       prepare: prepareTurn,
     })
     .catch((error) => {
-      if (signal.aborted) closeUnfinishedTools(log, true);
+      if (signal.aborted) closeUnfinishedTools(log, modelMessages(log), true);
       throw error;
     });
   return textOf(answer);

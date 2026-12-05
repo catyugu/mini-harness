@@ -2,7 +2,7 @@ import { messageRecord } from '@mini-harness/runs/transcript';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { NativeAssistantMessage } from '@mini-harness/llm/api';
-import { modelContext, replaceContext } from '@mini-harness/runs/model-context';
+import { modelContext, replaceContext, modelMessages } from '@mini-harness/runs/model-context';
 import {
   acceptToolResult,
   originalMessage,
@@ -47,17 +47,16 @@ test('compaction and context edits change model context without deleting convers
     ['old context', 'recent context', 'new question'].map((text) => [{ type: 'text', text }]),
   );
   assert.deepEqual(
-    modelContext(log).contextMessages.map(({ content }) => content),
+    modelMessages(log).map(({ content }) => content),
     ['Summary of earlier conversation:\nSummary', 'redacted recent context', 'new question'].map((text) => [
       { type: 'text', text },
     ]),
   );
-  assert.equal(modelContext(log).contextEntryIds[1], keep.id);
-  assert.equal(modelContext(log).contextEntryIds.length, modelContext(log).contextMessages.length);
+  assert.equal(modelContext(log).entries[1].entryId, keep.id);
   const compacted = modelContext(log);
   log.fork(messageRecord({ message: user('new branch') }), keep.id, compacted.leafId);
   assert.deepEqual(
-    modelContext(log).contextMessages.map(({ content }) => content),
+    modelMessages(log).map(({ content }) => content),
     ['old context', 'recent context', 'new branch'].map((text) => [{ type: 'text', text }]),
   );
   assert.deepEqual(modelContext(log, compacted.leafId), compacted);
@@ -100,7 +99,7 @@ test('context replacement resets request validation to the effective messages', 
   const restored = await createMiniHarnessServer(paths);
   try {
     const reopened = restored.runtime.plugins.ctx.harnessSessions.log(id);
-    assert.deepEqual(modelContext(reopened).contextMessages, [summary, call, result]);
+    assert.deepEqual(modelMessages(reopened), [summary, call, result]);
   } finally {
     await restored.close();
   }
@@ -123,13 +122,13 @@ test('tool execution stays auditable while accepted content is stored as a compa
   const accepted = acceptToolResult(log, raw.id, [{ type: 'text', text: content + ' redacted' }]);
   assert.ok(sessions.export([id])[0].log.length < 9000, 'Original content should not be duplicated');
   assert.equal(modelContext(log).leafId, accepted.id);
-  const before = modelContext(log).contextMessages[0];
+  const before = modelMessages(log)[0];
   assert.equal(before.role, 'toolResult');
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {
     const reopened = restored.runtime.plugins.ctx.harnessSessions.log(id);
-    assert.deepEqual(modelContext(reopened).contextMessages[0], before);
+    assert.deepEqual(modelMessages(reopened)[0], before);
     assert.equal(reopened.entries().filter((entry) => toolRecord(entry)?.type === 'execution').length, 1);
     assert.throws(() => acceptToolResult(reopened, 'a'.repeat(32), []), /missing execution/);
   } finally {

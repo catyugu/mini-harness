@@ -1,5 +1,5 @@
 import { messageRecord, transcriptMessage } from '@mini-harness/runs/transcript';
-import { contextSplice, modelContext } from '@mini-harness/runs/model-context';
+import { contextSplice, modelContext, modelMessages } from '@mini-harness/runs/model-context';
 import { originalMessage } from '@mini-harness/runs/tool-journal';
 import { projectTimeline } from '@mini-harness/runs/history';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
@@ -130,9 +130,7 @@ test('a single user turn supports repeated token-budget compaction while tools e
   );
   assert.ok(
     submitted &&
-      JSON.stringify(modelContext(log).contextMessages).includes(
-        'Complete the task and preserve the constraints',
-      ),
+      JSON.stringify(modelMessages(log)).includes('Complete the task and preserve the constraints'),
   );
   assertPaired(log, mock);
 
@@ -206,7 +204,7 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   const counts = prepared.inputMeasurement;
   assert.ok(counts && totalTokens(counts) > counts.budget * targetRatio);
   assert.ok(totalTokens(counts) <= counts.budget);
-  assert.ok(modelContext(log).contextEntryIds.includes(submitted.id));
+  assert.ok(modelContext(log).entries.some(({ entryId }) => entryId === submitted.id));
 });
 
 test('context overflow repairs the current request and leaves raw tool results recoverable', async (t) => {
@@ -286,7 +284,7 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   const before = modelContext(sessionLog);
   const compacted = await request(path + '/compact', 'POST');
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
-  assert.ok(modelContext(sessionLog).contextMessages.length < before.contextMessages.length);
+  assert.ok(modelMessages(sessionLog).length < before.entries.length);
   const checkpoint = modelAuditEntries(sessionLog).find(
     (entry) => entry.type === 'model-request' && entry.request.purpose === 'summary',
   );
@@ -369,9 +367,9 @@ test('image rejection offloads all historical images and an irreducible overflow
   await sendRun(ctx, session.id, 'Latest image', undefined, { attachments: [attachment] });
   assert.equal(imageRequests, 2);
   const log = ctx.harnessSessions.log(session.id);
-  const images = (content: ReturnType<typeof modelContext>['contextMessages']) =>
+  const images = (content: ReturnType<typeof modelMessages>) =>
     content.flatMap((message) => message.content.filter((part) => part.type === 'image'));
-  assert.equal(images(modelContext(log).contextMessages).length, 1);
+  assert.equal(images(modelMessages(log)).length, 1);
   const requests = modelAuditEntries(log).filter(({ type }) => type === 'model-request');
   const rejected = requestSnapshot(log, requests.at(-2)!.id);
   const repaired = requestSnapshot(log, requests.at(-1)!.id);
@@ -384,7 +382,7 @@ test('image rejection offloads all historical images and an irreducible overflow
   );
   await assert.rejects(sendRun(ctx, plain.id, 'Always overflow'), /Automatic compaction is off/);
   const failed = ctx.harnessSessions.log(plain.id);
-  assert.equal(modelContext(failed).contextMessages.filter(({ role }) => role === 'user').length, 1);
+  assert.equal(modelMessages(failed).filter(({ role }) => role === 'user').length, 1);
   assert.equal(modelAuditEntries(failed).filter(({ type }) => type === 'model-attempt').length, 1);
 });
 
@@ -497,12 +495,12 @@ test('stopping a manual checkpoint or unloading its plugin releases the lane and
   }
 });
 
-test('native compaction reduces context and preserves message identities and history', async (t) => {
+test('manual compaction preserves message identities and works without model audit', async (t) => {
   const { app, mock, request } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.content.startsWith('Write a continuation checkpoint') ? checkpointFixture : 'Done',
   );
   await app.runtime.configuration.update({
-    entries: { 'context-management': { config: { autoCompact: false } } },
+    entries: { 'context-management': { config: { autoCompact: false } }, 'model-audit': { disabled: true } },
   });
   const { body: session } = await request('/sessions', 'POST', {});
   const compact = () => request('/sessions/' + session.id + '/compact', 'POST');
@@ -517,6 +515,10 @@ test('native compaction reduces context and preserves message identities and his
   const before = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(
     isViewMessage,
   );
+  assert.equal(
+    modelAuditEntries(log).some(({ type }) => type === 'model-request' || type === 'model-attempt'),
+    false,
+  );
   const compacted = await compact();
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
   assert.equal(mock.requests.length, 7);
@@ -527,9 +529,9 @@ test('native compaction reduces context and preserves message identities and his
     projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(isViewMessage),
     before,
   );
-  assert.ok(modelContext(log).contextMessages.length < before.length);
+  assert.ok(modelMessages(log).length < before.length);
   const projection = projectTimeline(log);
-  assert.match(JSON.stringify(modelContext(log).contextMessages[0]), /Summary of earlier conversation/);
+  assert.match(JSON.stringify(modelMessages(log)[0]), /Summary of earlier conversation/);
   const checkpoints = projection.timeline.filter(
     (entry) =>
       entry.type === 'record' && entry.plugin === 'context-management' && entry.kind === 'checkpoint',

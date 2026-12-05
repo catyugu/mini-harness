@@ -1,3 +1,4 @@
+import { modelRequestRecord } from '@mini-harness/runs/model-requests';
 import { transcriptMessage } from '@mini-harness/runs/transcript';
 import { contextSplice } from '@mini-harness/runs/model-context';
 import { toolRecord } from '@mini-harness/runs/tool-journal';
@@ -45,13 +46,15 @@ function observe(entry: SessionEntry): Observation | undefined {
   const { id, parentId } = entry;
   const audit = modelAudit(entry);
   if (audit?.type === 'model-attempt') return audit;
-  if (audit?.type === 'model-request' && !audit.request.purpose)
+  const request = modelRequestRecord(entry);
+  if (request?.type === 'model-request' && !request.request.purpose)
     return {
       id,
       parentId,
-      type: audit.type,
+      type: request.type,
       occupancy:
-        audit.request.inputMeasurement && occupancy(audit.request.inputMeasurement, audit.request.model),
+        request.request.inputMeasurement &&
+        occupancy(request.request.inputMeasurement, request.request.model),
     };
   const splice = contextSplice(entry);
   if (splice?.measurement)

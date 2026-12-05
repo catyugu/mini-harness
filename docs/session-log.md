@@ -25,7 +25,7 @@ native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 `parentId`, an ISO timestamp and a SHA-256 checksum. Native IDs contain 32
 hexadecimal characters.
 
-A `model-request` entry captures the native input before streaming without duplicating history.
+A `model-request` entry stores the request configuration before streaming. The optional Model Audit plugin records the exact model-visible input without duplicating history.
 Its parent identifies the active branch snapshot. The optional `messagesPatch` splices
 only changed messages into that snapshot, including transforms and compaction inputs.
 A content-addressed `tool-schema` record stores each distinct advertised tool list once
@@ -80,8 +80,7 @@ conversation deletion removes the entire log, including every branch.
 The read projection exposes:
 
 - `timeline`: the selected branch's visible messages and display records, plus applicable run terminations, with stable identities and presentation metadata.
-- `contextMessages`: effective model messages after applying the branch's context replacements.
-- `contextEntryIds`: source IDs aligned with model messages. A checkpoint uses its replacement record's ID.
+- `entries`: effective model messages paired with their source entry IDs after applying branch replacements. A checkpoint uses its replacement record's ID.
 - `model`, `thinkingLevel` and `leafId`: the selected branch's settings and identity.
 - `run`: the latest operational run state, reduced in append order.
 

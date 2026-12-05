@@ -34,6 +34,8 @@ plugins:
     name: '@mini-harness/conversation-execution'
   - id: run-execution
     name: '@mini-harness/run-execution'
+  - id: model-audit
+    name: '@mini-harness/model-audit'
   - id: agent-reasoning
     name: '@mini-harness/agent-reasoning'
   - id: default-conversation-title

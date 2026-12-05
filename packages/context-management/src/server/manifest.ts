@@ -1,6 +1,6 @@
-import { closeUnfinishedTools, modelContext } from '@mini-harness/runs/model-context';
-import { originalMessage } from '@mini-harness/runs/tool-journal';
-import { modelAuditEntries, requestDefinition } from '@mini-harness/runs/model-audit';
+import { modelMessages } from '@mini-harness/runs/model-context';
+import { closeUnfinishedTools, originalMessage } from '@mini-harness/runs/tool-journal';
+import { latestRequestSettings } from '@mini-harness/runs/model-requests';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { modelRetry, type RequestPreparation } from '@mini-harness/runs/execution-events';
@@ -40,7 +40,12 @@ function setup(ctx: Context) {
     const log = sessions.log(step.sessionId);
     const models = step.context.get('harnessModels');
     if (!models) throw new HttpError('unavailable', 'Context management requires the model runtime');
-    return new ContextManagement(models, step.binding, modelRetry(step.context, step.sessionId)).prepare(
+    return new ContextManagement(
+      models,
+      step.binding,
+      modelRetry(step.context, step.sessionId),
+      step.context.get('harnessModelAudit'),
+    ).prepare(
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
@@ -76,46 +81,32 @@ function setup(ctx: Context) {
               notify(id);
               try {
                 const log = sessions.log(id);
-                closeUnfinishedTools(log);
-                const projection = modelContext(log);
-                if (!projection.contextMessages.length)
+                closeUnfinishedTools(log, modelMessages(log));
+                const messages = modelMessages(log);
+                if (!messages.length)
                   throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
-                const ancestors = new Set(log.branch().map(({ id }) => id));
-                const latest = modelAuditEntries(log)
-                  .reverse()
-                  .find(
-                    (entry) =>
-                      entry.type === 'model-request' &&
-                      !entry.request.purpose &&
-                      entry.parentId !== null &&
-                      ancestors.has(entry.parentId),
-                  );
-                if (!latest)
+                const settingsForRequest = latestRequestSettings(log);
+                if (!settingsForRequest)
                   throw new HttpError('invalid_input', 'No model request has been prepared for this branch');
-                const {
-                  model: choice,
-                  systemPrompt,
-                  tools,
-                  thinkingLevel,
-                  maxTokens,
-                } = requestDefinition(log, latest.id);
                 const models = scoped.get('harnessModels');
                 if (!models)
                   throw new HttpError('unavailable', 'Context management requires the model runtime');
-                const binding = selectModel(models, [choice]);
+                const binding = selectModel(models, [settingsForRequest.model]);
                 const { model, capabilities } = binding;
-                const manager = new ContextManagement(models, binding, modelRetry(scoped, id));
+                const manager = new ContextManagement(
+                  models,
+                  binding,
+                  modelRetry(scoped, id),
+                  scoped.get('harnessModelAudit'),
+                );
                 const projectMessages = async (messages: LlmRequest['messages']) =>
                   prepareModelMessages(capabilities, messages);
                 const request = await manager.prune(
                   log,
                   {
+                    ...settingsForRequest,
                     model,
-                    systemPrompt,
-                    tools,
-                    thinkingLevel,
-                    maxTokens,
-                    messages: await projectMessages(projection.contextMessages),
+                    messages: await projectMessages(messages),
                     signal,
                   },
                   projectMessages,
@@ -148,7 +139,6 @@ function setup(ctx: Context) {
         const result = sessions.inspectLog(
           id,
           (log) => {
-            const projection = modelContext(log);
             let entry = statistics.get(log);
             if (!entry) {
               entry = new Statistics(log);
@@ -156,7 +146,7 @@ function setup(ctx: Context) {
             }
             return {
               ...configuration(settings(id), defaults()),
-              ...entry.read(projection.leafId),
+              ...entry.read(log.leafId),
             };
           },
           true,

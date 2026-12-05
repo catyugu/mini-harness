@@ -6,10 +6,12 @@ import type {
   SessionDisplayRecord,
 } from '@mini-harness/sessions/display-record';
 import type { InputSource } from '@mini-harness/input/message';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { SessionContext } from '../model-context.ts';
+import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 
-export interface RunHistory extends Pick<SessionContext, 'model' | 'thinkingLevel' | 'leafId'> {
+export interface RunHistory {
+  model?: ModelChoice;
+  thinkingLevel?: ThinkingLevel;
+  leafId: string | null;
   timeline: RunHistoryEntry[];
 }
 import type { RunHistoryEntry, RunInfo } from './run-state.ts';
@@ -54,7 +56,7 @@ export type RunStreamEvent =
       type: 'user';
       source: InputSource;
       model?: ModelChoice;
-      thinkingLevel?: import('@mini-harness/llm/vocabulary').ThinkingLevel;
+      thinkingLevel?: ThinkingLevel;
       revised: boolean;
       message: Extract<ViewMessage, { role: 'user' }>;
     }

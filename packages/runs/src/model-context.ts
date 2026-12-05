@@ -1,6 +1,6 @@
-import { messageRecord, transcriptMessage } from './transcript.ts';
+import { transcriptMessage } from './transcript.ts';
 import { RequestMessages, type InputMeasurement, type NativeMessage } from '@mini-harness/llm/api';
-import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import {
   recordIn,
   type SessionLogPort,
@@ -8,18 +8,20 @@ import {
   type SessionEntry,
 } from '@mini-harness/sessions/log-api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
-import { acceptToolResult, originalMessage, toolRecord } from './tool-journal.ts';
-import { toolFailure } from '@mini-harness/tools/execution';
-import type { ToolCallPart } from '@mini-harness/llm/api';
+import { originalMessage } from './tool-journal.ts';
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
-export interface MessagePatch {
+export interface MessagePatch<Message = NativeMessage> {
   start: number;
   deleteCount: number;
-  insert: NativeMessage[];
+  insert: Message[];
 }
 
-export function applyMessagePatch(messages: NativeMessage[], patch: MessagePatch, end = messages.length) {
+export function applyMessagePatch<Message>(
+  messages: Message[],
+  patch: MessagePatch<Message>,
+  end = messages.length,
+) {
   const { start, deleteCount, insert } = patch;
   if (
     !Number.isSafeInteger(start) ||
@@ -39,14 +41,14 @@ export interface ContextReplacement extends MessagePatch {
   preserveSource?: true;
 }
 
+interface SourcedMessage {
+  entryId: string;
+  message: NativeMessage;
+}
+
 export interface SessionContext {
   leafId: string | null;
-  /** Effective messages on the selected branch after applying replacements. */
-  contextMessages: NativeMessage[];
-  /** Original entry IDs parallel to contextMessages. Synthetic entries use their replacement record ID. */
-  contextEntryIds: string[];
-  model?: ModelChoice;
-  thinkingLevel?: ThinkingLevel;
+  entries: SourcedMessage[];
 }
 
 interface ContextSplice {
@@ -60,19 +62,29 @@ export function contextSplice(entry: SessionEntry): ContextSplice | undefined {
   return recordIn<ContextSplice>(entry, namespace)?.data;
 }
 
-export function applyReplacements(
-  { contextMessages, contextEntryIds }: SessionContext,
+function applyReplacements(
+  entries: SourcedMessage[],
   replacements: ContextReplacement[],
-  id: string,
+  replacementId: string,
 ) {
-  let end = contextMessages.length;
+  let end = entries.length;
   for (const patch of replacements) {
     const { start, deleteCount, insert, preserveSource } = patch;
-    if (deleteCount === 0 || (preserveSource && (!Array.isArray(insert) || insert.length !== deleteCount)))
+    if (deleteCount === 0 || !Array.isArray(insert) || (preserveSource && insert.length !== deleteCount))
       throw new Error('Invalid context replacement interval');
-    applyMessagePatch(contextMessages, patch, end);
+    applyMessagePatch(
+      entries,
+      {
+        start,
+        deleteCount,
+        insert: insert.map((message, index) => ({
+          entryId: preserveSource ? entries[start + index]?.entryId : replacementId,
+          message,
+        })),
+      },
+      end,
+    );
     end = start;
-    if (!preserveSource) contextEntryIds.splice(start, deleteCount, ...insert.map(() => id));
   }
 }
 
@@ -91,28 +103,37 @@ export function modelContext(log: SessionLogReader, leafId = log.leafId): Sessio
   }
   const state: SessionContext =
     cached && cached.leafId === ancestor
-      ? {
-          ...cached,
-          contextMessages: [...cached.contextMessages],
-          contextEntryIds: [...cached.contextEntryIds],
-        }
-      : { leafId: null, contextMessages: [], contextEntryIds: [] };
+      ? { leafId: cached.leafId, entries: [...cached.entries] }
+      : { leafId: null, entries: [] };
   for (const entry of records.reverse()) {
-    const selection = transcriptMessage(entry)?.selection;
-    if (selection) ({ model: state.model, thinkingLevel: state.thinkingLevel } = selection);
     const splice = contextSplice(entry);
-    if (splice) applyReplacements(state, splice.replacements, entry.id);
+    if (splice) applyReplacements(state.entries, splice.replacements, entry.id);
     else {
       const message = originalMessage(log, entry);
-      if (message) {
-        state.contextMessages.push(message);
-        state.contextEntryIds.push(entry.id);
-      }
+      if (message) state.entries.push({ entryId: entry.id, message });
     }
   }
   state.leafId = leafId;
   if (leafId === log.leafId) contexts.set(log, state);
   return structuredClone(state);
+}
+
+export function modelMessages(log: SessionLogReader, leafId = log.leafId) {
+  return modelContext(log, leafId).entries.map(({ message }) => message);
+}
+
+export function transcriptSelection(
+  log: SessionLogReader,
+  leaf = log.leafId,
+): ResolvedModelOptions | undefined {
+  for (
+    let entry = leaf === null ? undefined : log.entry(leaf);
+    entry;
+    entry = entry.parentId === null ? undefined : log.entry(entry.parentId)
+  ) {
+    const selection = transcriptMessage(entry)?.selection;
+    if (selection) return selection;
+  }
 }
 
 export function replaceContext(
@@ -123,43 +144,9 @@ export function replaceContext(
 ) {
   if (!data.replacements.length) throw new Error('Invalid context replacement');
   const context = modelContext(log, leafId);
-  applyReplacements(context, data.replacements, '');
+  applyReplacements(context.entries, data.replacements, '');
   const checker = new RequestMessages();
-  checker.append(context.contextMessages);
+  checker.append(context.entries.map(({ message }) => message));
   checker.complete();
   return log.append({ type: 'plugin-record', namespace, data, displays }, leafId);
-}
-
-/** Never retry an unknown tool outcome after restart or provider failure. */
-export function closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
-  const pending = new Map<string, ToolCallPart>();
-  for (const message of modelContext(log).contextMessages) {
-    if (message.role === 'assistant')
-      for (const part of message.content) if (part.type === 'toolCall') pending.set(part.id, part);
-    if (message.role === 'toolResult') pending.delete(message.toolCallId);
-  }
-  if (!pending.size) return;
-  const branch = new Set(log.branch().map(({ id }) => id));
-  const executed = new Map(
-    log.entries().flatMap((entry) => {
-      const record = toolRecord(entry);
-      return record?.type === 'execution' && record.parentId !== null && branch.has(record.parentId)
-        ? [[record.result.toolCallId, record] as const]
-        : [];
-    }),
-  );
-  for (const call of pending.values()) {
-    const execution = executed.get(call.id);
-    if (execution) acceptToolResult(log, execution.id, execution.result.content);
-    else
-      log.append(
-        messageRecord({
-          message: toolFailure(
-            call,
-            cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
-            'cancelled',
-          ),
-        }),
-      );
-  }
 }

@@ -1,7 +1,7 @@
 import { messageRecord, transcriptMessage } from '../src/transcript.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { projectTimeline } from '../src/history.ts';
-import { modelContext } from '../src/model-context.ts';
+import { modelMessages } from '../src/model-context.ts';
 import { modelAuditEntries, requestSnapshot } from '../src/model-audit.ts';
 import { isViewMessage } from '../src/shared/message.ts';
 import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
@@ -62,6 +62,7 @@ async function fixture(
     { name: '@mini-harness/tasks' },
     { name: '@mini-harness/tools' },
     { name: '@mini-harness/llm' },
+    { name: '@mini-harness/model-audit' },
     { name: '@mini-harness/agent', config: { maxTurns: 8 } },
   ]);
   t.after(async () => {
@@ -214,7 +215,7 @@ test('a custom tool protocol and executor can be selected independently', async 
   assert.equal(executions, 0);
   assert.equal(requests, 2);
   assert.ok(
-    modelContext(sessions.log(record.id)).contextMessages.some(
+    modelMessages(sessions.log(record.id)).some(
       (message) => message.role === 'toolResult' && message.toolCallId === 'custom-call',
     ),
   );
@@ -620,9 +621,7 @@ test(
       },
     });
     const log = () =>
-      modelContext(sessions.log(record.id)).contextMessages.filter(
-        (message) => message.role === 'toolResult',
-      );
+      modelMessages(sessions.log(record.id)).filter((message) => message.role === 'toolResult');
     const started: string[] = [];
     let release: () => void = () => {
       throw new Error('Not started');

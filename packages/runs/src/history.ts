@@ -2,7 +2,7 @@ import { originalMessage } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
 import { transcriptMessage } from './transcript.ts';
 import { displayRecords } from '@mini-harness/sessions/projection';
-import type { SessionContext } from './model-context.ts';
+import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isRunning, type RunHistoryEntry } from './shared/run-state.ts';
 
@@ -18,7 +18,7 @@ export function projectTimeline(
   const branchIds = new Set(branch.map(({ id }) => id));
   const timeline: RunHistoryEntry[] = [];
   const calls = new Map<string, unknown>();
-  let model: SessionContext['model'], thinkingLevel: SessionContext['thinkingLevel'];
+  let model: ModelChoice | undefined, thinkingLevel: ThinkingLevel | undefined;
   let index = 0;
   let runId: string | undefined;
   function advance(before: number) {

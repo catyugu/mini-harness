@@ -1,4 +1,6 @@
-import { transcriptMessage } from './transcript.ts';
+import { toolFailure } from '@mini-harness/tools/execution';
+import type { NativeMessage, ToolCallPart } from '@mini-harness/llm/api';
+import { messageRecord, transcriptMessage } from './transcript.ts';
 import { validateNativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
 import {
   recordIn,
@@ -61,4 +63,38 @@ export function originalMessage(log: SessionLogReader, entry: SessionEntry | und
     applyContentDelta(JSON.stringify(result.content), accepted.delta),
   ) as NativeToolMessage['content'];
   return { ...result, content };
+}
+
+/** Never retry an unknown tool outcome after restart or provider failure. */
+export function closeUnfinishedTools(log: SessionLogPort, messages: NativeMessage[], cancelled = false) {
+  const pending = new Map<string, ToolCallPart>();
+  for (const message of messages) {
+    if (message.role === 'assistant')
+      for (const part of message.content) if (part.type === 'toolCall') pending.set(part.id, part);
+    if (message.role === 'toolResult') pending.delete(message.toolCallId);
+  }
+  if (!pending.size) return;
+  const branch = new Set(log.branch().map(({ id }) => id));
+  const executed = new Map(
+    log.entries().flatMap((entry) => {
+      const record = toolRecord(entry);
+      return record?.type === 'execution' && record.parentId !== null && branch.has(record.parentId)
+        ? [[record.result.toolCallId, record] as const]
+        : [];
+    }),
+  );
+  for (const call of pending.values()) {
+    const execution = executed.get(call.id);
+    if (execution) acceptToolResult(log, execution.id, execution.result.content);
+    else
+      log.append(
+        messageRecord({
+          message: toolFailure(
+            call,
+            cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
+            'cancelled',
+          ),
+        }),
+      );
+  }
 }

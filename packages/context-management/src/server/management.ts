@@ -1,5 +1,6 @@
 import { transcriptMessage } from '@mini-harness/runs/transcript';
-import { recordModelRequest, recordModelAttempt } from '@mini-harness/runs/model-audit';
+import type { audit as modelAudit } from '@mini-harness/runs/model-audit';
+import { recordRequest } from '@mini-harness/runs/model-requests';
 import {
   assistantFailed,
   validateRequestSnapshot,
@@ -14,6 +15,7 @@ import { selectModel } from '@mini-harness/models/selection';
 import { DomainError } from '@mini-harness/platform/errors';
 import {
   modelContext,
+  modelMessages,
   replaceContext,
   type ContextReplacement,
   type SessionContext,
@@ -41,8 +43,8 @@ function pendingInputStart(log: SessionLogPort, projection: SessionContext) {
     if (message.role === 'assistant' && !assistantFailed(message)) break;
     if (message.role === 'user') pending.add(entry.id);
   }
-  const first = projection.contextEntryIds.findIndex((id) => pending.has(id));
-  return first === -1 ? projection.contextMessages.length : first;
+  const first = projection.entries.findIndex(({ entryId }) => pending.has(entryId));
+  return first === -1 ? projection.entries.length : first;
 }
 
 export class ContextManagement {
@@ -50,6 +52,7 @@ export class ContextManagement {
     private readonly models: ModelCatalogPort,
     private readonly binding: ModelBinding,
     private readonly retry: (failure: ModelFailure) => Promise<number | undefined>,
+    private readonly audit?: typeof modelAudit,
   ) {}
 
   private measure(log: SessionLogPort, request: LlmRequest) {
@@ -77,7 +80,7 @@ export class ContextManagement {
   ) {
     if (!replacements.length) return this.measure(log, request);
     replaceContext(log, { replacements }, log.leafId);
-    return this.measureContext(log, request, modelContext(log).contextMessages, projectMessages);
+    return this.measureContext(log, request, modelMessages(log), projectMessages);
   }
 
   prune(log: SessionLogPort, request: LlmRequest, projectMessages: ProjectMessages) {
@@ -93,7 +96,7 @@ export class ContextManagement {
   ) {
     const counts = request.inputMeasurement;
     const projection = modelContext(log);
-    const { contextMessages: messages, contextEntryIds } = projection;
+    const messages = projection.entries.map(({ message }) => message);
     const fixed = counts.system + counts.tools;
     const target = Math.min(
       Math.floor(counts.budget * settings.targetRatio),
@@ -131,14 +134,17 @@ export class ContextManagement {
     const summary = await checkpoint(
       summaryRequest,
       binding,
-      messages.slice(0, cut).map((message, index) => offloadMessage(message, contextEntryIds[index])),
+      projection.entries.slice(0, cut).map(({ message, entryId }) => offloadMessage(message, entryId)),
       async (outgoing) => {
         validateRequestSnapshot(outgoing);
-        const { id: requestId } = recordModelRequest(log, outgoing, 'summary');
+        if (!this.audit) return requestModel(binding, outgoing, { retry: this.retry });
+        const audit = this.audit;
+        const { signal: _signal, ...snapshot } = outgoing;
+        const { id: requestId } = recordRequest(log, snapshot, 'summary', audit.request(log, snapshot));
         return requestModel(binding, outgoing, {
           retry: this.retry,
           attempt(metrics) {
-            recordModelAttempt(log, { requestId, runId: taskId, summary: true, ...metrics });
+            audit.attempt(log, { requestId, runId: taskId, summary: true, ...metrics });
           },
         });
       },

@@ -1,26 +1,19 @@
-import { applyMessagePatch, modelContext, type MessagePatch } from './model-context.ts';
-import { createHash } from 'node:crypto';
+import { applyMessagePatch, modelMessages, type MessagePatch } from './model-context.ts';
 import { isDeepStrictEqual } from 'node:util';
 import {
   validateRequestSnapshot,
-  type LlmRequest,
-  type ModelRequestMetadata,
+  type ModelRequestSnapshot,
   type NativeMessage,
   type NativeUsage,
 } from '@mini-harness/llm/api';
-import type { ToolSchema } from '@mini-harness/llm/vocabulary';
+import type { Plugin } from 'mini-harness/cordis';
+import { modelRequestRecord, recordRequest, requestSettings } from './model-requests.ts';
 import {
   recordIn,
   type SessionEntry,
   type SessionLogPort,
   type SessionLogReader,
 } from '@mini-harness/sessions/log-api';
-
-interface RecordedModelRequest extends Omit<ModelRequestMetadata, 'tools'> {
-  toolSchema?: string;
-  purpose?: 'summary';
-  messagesPatch?: MessagePatch;
-}
 
 export interface ModelAttempt {
   requestId: string;
@@ -33,9 +26,7 @@ export interface ModelAttempt {
 }
 
 type ModelAudit =
-  | { type: 'model-request'; request: RecordedModelRequest }
   | ({ type: 'model-attempt' } & ModelAttempt)
-  | { type: 'tool-schema'; tools: ToolSchema[] }
   | { type: 'diagnostic'; code: 'invalid-tool-calls' | 'executor-response'; message: NativeMessage };
 
 const namespace = 'runs/model-audit';
@@ -60,6 +51,9 @@ function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePa
 }
 
 export function modelAudit(entry: SessionEntry | undefined) {
+  const request = modelRequestRecord(entry);
+  if (request?.type === 'tool-schema' || (request?.type === 'model-request' && request.request.audit))
+    return request;
   const record = recordIn<ModelAudit>(entry, namespace);
   if (record) {
     const { id, seq, parentId, data } = record;
@@ -75,26 +69,12 @@ function append(log: SessionLogPort, data: ModelAudit, expectedLeaf?: string | n
   return log.append({ type: 'plugin-record', namespace, scope: 'session', key, data }, expectedLeaf);
 }
 
-export function recordModelRequest(
-  log: SessionLogPort,
-  snapshot: Omit<LlmRequest, 'signal'>,
-  purpose?: 'summary',
-) {
-  const { messages, tools, ...metadata } = snapshot;
-  validateRequestSnapshot(snapshot);
-  const { leafId, contextMessages } = modelContext(log);
-  const messagesPatch = messagePatch(contextMessages, messages);
-  const toolSchema = tools && createHash('sha256').update(JSON.stringify(tools)).digest('hex');
-  if (toolSchema && tools && !log.latest(namespace, toolSchema))
-    append(log, { type: 'tool-schema', tools }, leafId, toolSchema);
-  return append(
-    log,
-    {
-      type: 'model-request',
-      request: { ...metadata, toolSchema, purpose, messagesPatch },
-    },
-    leafId,
-  );
+function auditRequest(log: SessionLogReader, snapshot: ModelRequestSnapshot) {
+  return { messagesPatch: messagePatch(modelMessages(log), snapshot.messages) };
+}
+
+export function recordModelRequest(log: SessionLogPort, snapshot: ModelRequestSnapshot, purpose?: 'summary') {
+  return recordRequest(log, snapshot, purpose, auditRequest(log, snapshot));
 }
 
 export function recordModelAttempt(log: SessionLogPort, attempt: ModelAttempt) {
@@ -120,23 +100,37 @@ function requestRecord(log: SessionLogReader, id: string) {
   return entry;
 }
 
-function definition(log: SessionLogReader, request: RecordedModelRequest) {
-  const { toolSchema, messagesPatch: _, purpose: _purpose, ...metadata } = request;
-  if (!toolSchema) return metadata;
-  const schema = modelAudit(log.latest(namespace, toolSchema));
-  if (schema?.type !== 'tool-schema') throw new Error('Missing recorded tool schema');
-  return { ...metadata, tools: schema.tools };
-}
-
-export function requestDefinition(log: SessionLogReader, id: string): ModelRequestMetadata {
-  return definition(log, requestRecord(log, id).request);
-}
-
 export function requestSnapshot(log: SessionLogReader, id: string) {
   const { request, parentId } = requestRecord(log, id);
-  const { contextMessages: messages } = modelContext(log, parentId);
-  if (request.messagesPatch) applyMessagePatch(messages, request.messagesPatch);
-  const snapshot = { ...definition(log, request), messages };
+  const messages = modelMessages(log, parentId);
+  if (request.audit?.messagesPatch) applyMessagePatch(messages, request.audit.messagesPatch);
+  const snapshot = { ...requestSettings(log, request), messages };
   validateRequestSnapshot(snapshot);
   return snapshot;
 }
+
+export const audit = {
+  request: auditRequest,
+  attempt: recordModelAttempt,
+  diagnostic: recordModelDiagnostic,
+};
+
+declare module 'mini-harness/cordis' {
+  interface Context {
+    harnessModelAudit: typeof audit;
+  }
+}
+
+export const metadata = {
+  title: 'Model Audit',
+  description: 'Record replayable model requests, attempts and diagnostics',
+};
+
+const plugin: Plugin.Object = {
+  provide: ['harnessModelAudit'],
+  apply(ctx) {
+    ctx.provide('harnessModelAudit', audit);
+  },
+};
+
+export default plugin;
