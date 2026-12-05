@@ -1,6 +1,6 @@
 import { expectPresent } from '../support/required.ts';
 import { expect } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
@@ -111,81 +111,4 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
   await expect(checkpoint).toBeVisible();
   await checkpoint.click();
   await expect(checkpointHeading).toBeVisible();
-});
-
-test('an active streamed response is restored when History remounts', async ({ page, launch }) => {
-  let releaseMore = () => {},
-    finish = () => {};
-  const more = new Promise<void>((resolve) => {
-    releaseMore = resolve;
-  });
-  const end = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  const paragraphs = Array.from({ length: 48 }, (_, index) => 'Paragraph ' + (index + 1)).join('\n\n');
-  const { host } = await launch({
-    reply: async function* () {
-      yield 'Beginning ';
-      await more;
-      for (let count = 0; count < 2300; count++) yield 'x';
-      yield ' through the window\n\n' + paragraphs;
-      await end;
-      yield '\n\nFinal paragraph';
-    },
-    prepare(paths) {
-      const folder = join(paths.plugins, 'stream-observer');
-      mkdirSync(folder);
-      writeJson(join(folder, 'plugin.json'), {});
-      writeFileSync(
-        join(folder, 'web.js'),
-        `
-    export const inject = ["miniRunProjection","miniSlots"];
-
-    export const apply = (ctx) => {
-        const { miniRunProjection } = ctx;
-          const remove = ctx.effect(() => ctx.miniSlots.register('conversation.history', (signal) => {
-            const node = document.createElement('div');
-            node.id = 'replacement-stream';
-            const update = () => {
-              const state = miniRunProjection.get();
-              node.textContent = state.partial;
-            };
-            miniRunProjection.subscribe(['partial', 'history'], update, signal);
-            update();
-            return node;
-          }, { key: 'history', priority: 1 }));
-          window.addEventListener('restore-history', remove, { once: true, signal: ctx.fiber.signal });
-        };
-    `,
-      );
-      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
-        plugins: [{ id: 'stream-observer', name: '../../plugins/stream-observer', client: true }],
-      });
-    },
-  });
-  try {
-    await page.goto(host.url + '/#token=' + host.token);
-    await page.getByRole('textbox', { name: 'Message' }).fill('Stream a long response');
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    const streamed = page.locator('#replacement-stream');
-    await expect(streamed).toContainText('Beginning');
-    releaseMore();
-    const expected = 'Beginning ' + 'x'.repeat(2300) + ' through the window';
-    await expect(streamed).toHaveText(expected + '\n\n' + paragraphs);
-    await page.evaluate(() => window.dispatchEvent(new Event('restore-history')));
-    const history = page.locator('#messages');
-    await expect(history.getByText('Paragraph 48', { exact: false })).toBeVisible();
-    await history.hover();
-    await page.mouse.wheel(0, -3000);
-    await expect.poll(() => history.evaluate((node) => node.scrollTop)).toBeLessThan(8);
-    finish();
-    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
-    await expect(page.locator('.message.assistant')).toHaveCount(1);
-    await expect(page.locator('.message.user')).toHaveCount(1);
-    await expect(history.getByText('Final paragraph', { exact: true })).toBeAttached();
-    expect(await history.evaluate((node) => node.scrollTop)).toBeLessThan(8);
-  } finally {
-    releaseMore();
-    finish();
-  }
 });

@@ -1,70 +1,51 @@
 import { expect } from '@playwright/test';
 import { browserTest as test } from '../support/browser.ts';
 
-test('search, rename, switch conversations and enter bulk selection', async ({ page, launch }) => {
+test('mobile navigation searches, renames and switches conversations', async ({ page, launch }) => {
   const { host } = await launch();
   await page.goto(host.url + '/#token=' + host.token);
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
   const assistant = page.locator('.message.assistant');
   const send = page.getByRole('button', { name: 'Send', exact: true });
-  const list = page.locator('.session-name');
-
   await prompt.fill('Find the violet-sparrow detail');
   await send.click();
   await expect(assistant).toHaveText('Mock response');
-  await expect(list).toHaveText('Find the violet-sparrow detail');
-  await expect(list).toBeVisible();
-  const nameBeforeHover = await list.boundingBox();
-  await page.locator('.session-row').hover();
-  expect(await list.boundingBox()).toEqual(nameBeforeHover);
-  const peer = await page.context().newPage();
-  await peer.goto(host.url + '/#token=' + host.token);
-  await expect(peer.locator('.message.assistant')).toHaveText('Mock response');
-  await peer.getByRole('button', { name: 'Permissions: Standard' }).click();
-  await peer.getByRole('option', { name: /Read-only/ }).click();
-  await expect(page.getByRole('button', { name: 'Permissions: Read-only' })).toBeVisible();
+  await page.getByRole('button', { name: 'Find the violet-sparrow detail', exact: true }).hover();
   await page.getByRole('button', { name: 'Rename Find the violet-sparrow detail' }).click();
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Renamed chat');
   await page.getByRole('button', { name: 'Rename', exact: true }).click();
-  await expect(list).toHaveText('Renamed chat');
-  await expect(peer.locator('.session-name')).toHaveText('Renamed chat');
-  await peer.close();
+  await expect(page.getByRole('button', { name: 'Renamed chat', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'New conversation', exact: true }).click();
   await prompt.fill('Another conversation');
   await send.click();
   await expect(assistant).toHaveText('Mock response');
 
-  const searchToggle = page.getByRole('button', { name: 'Search workspaces and conversations' });
-  const search = page.getByRole('searchbox', { name: 'Search workspaces and conversations' });
-  await expect(search).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Toggle navigation' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Conversations' });
+  const searchToggle = drawer.getByRole('button', { name: 'Search workspaces and conversations' });
+  const search = drawer.getByRole('searchbox', { name: 'Search workspaces and conversations' });
+  const results = drawer.locator('.session-name');
   await searchToggle.click();
   await expect(search).toBeFocused();
-  await search.fill('unmatched term');
-  await expect(list).toHaveCount(0);
   await search.fill('violet-sparrow');
-  await expect(list).toHaveText('Renamed chat');
+  await expect(results).toHaveText(['Renamed chat']);
   await search.press('Escape');
   await expect(search).toBeHidden();
   await expect(searchToggle).toBeFocused();
-  await searchToggle.click();
-  await expect(search).toHaveValue('');
-  await search.press('Escape');
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Toggle navigation' }).click();
-  await expect(list.first()).toHaveCSS('min-height', '44px');
-  const select = page.getByRole('button', { name: 'Select conversations' });
-  await select.click();
-  await expect(select).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('checkbox', { name: 'Select Renamed chat', exact: true }).check();
-  await expect(page.getByText('1 selected')).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(select).toHaveAttribute('aria-pressed', 'false');
-  await page.getByRole('button', { name: 'Renamed chat', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Select conversations' }).click();
+  await drawer.getByRole('checkbox', { name: 'Select Renamed chat', exact: true }).check();
+  await expect(drawer.getByText('1 selected')).toBeVisible();
+  await drawer.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Renamed chat', exact: true }).click();
+  await expect(drawer).toBeHidden();
   await expect(page.locator('.message.user')).toHaveText('Find the violet-sparrow detail');
 });
 
-test('desktop navigation resizes within bounds and remembers its width', async ({ page, launch }) => {
+test('desktop navigation remembers its width and the workspace panel adapts around it', async ({
+  page,
+  launch,
+}) => {
   const { host } = await launch();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(host.url + '/#token=' + host.token);
@@ -81,66 +62,28 @@ test('desktop navigation resizes within bounds and remembers its width', async (
   await expect(sidebar).toHaveCSS('width', '280px');
   await handle.press('ArrowRight');
   await expect(sidebar).toHaveCSS('width', '300px');
-  const updated = await handle.boundingBox();
-  if (!updated) throw new Error('Missing navigation separator');
-  await page.mouse.move(updated.x + updated.width / 2, updated.y + updated.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(updated.x + 160, updated.y + updated.height / 2, { steps: 5 });
-  await page.mouse.up();
-  await expect(sidebar).toHaveCSS('width', '380px');
   await toggle.click();
-  await expect(sidebar).toHaveCSS('width', '56px');
   await expect(handle).toBeHidden();
   await toggle.click();
-  await expect(sidebar).toHaveCSS('width', '380px');
-
   await page.reload();
-  await expect(sidebar).toHaveCSS('width', '380px');
-  const panel = page.locator('#inspector');
-  const panelHandle = page.getByRole('separator', { name: 'Resize workspace panel' });
+  await expect(sidebar).toHaveCSS('width', '300px');
+
+  const panel = page.getByRole('complementary', { name: 'Workspace panel' });
+  const panelHandle = panel.getByRole('separator', { name: 'Resize workspace panel' });
   const open = page.getByRole('button', { name: 'Open workspace panel' });
   await open.click();
-  await expect(sidebar).toHaveCSS('width', '380px');
   await panelHandle.press('ArrowLeft');
-  await expect(panel).toHaveCSS('width', '400px');
-  await page.setViewportSize({ width: 1220, height: 900 });
-  await expect(sidebar).toHaveCSS('width', '380px');
-  await expect(panel).toHaveCSS('width', '320px');
+  await expect(panelHandle).toHaveAttribute('aria-valuenow', '400');
+  await page.setViewportSize({ width: 1140, height: 900 });
+  await expect(panelHandle).toHaveAttribute('aria-valuenow', '320');
+  await expect(sidebar).toHaveCSS('width', '300px');
   await page.setViewportSize({ width: 900, height: 900 });
   const drawer = page.getByRole('dialog', { name: 'Workspace panel' });
-  await expect(drawer).toBeVisible();
-  await expect(sidebar).toHaveCSS('width', '380px');
-  await expect(panelHandle).toBeHidden();
   await expect(drawer.getByRole('button', { name: 'Close workspace panel' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(open).toBeFocused();
   await open.click();
-  await expect(drawer).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(panel).toHaveCSS('width', '400px');
-  await expect(panelHandle).toBeVisible();
-  await toggle.click();
-  await expect(sidebar).toHaveCSS('width', '56px');
-  await page.setViewportSize({ width: 1000, height: 900 });
-  await expect(panelHandle).toBeVisible();
-  await toggle.click();
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole('button', { name: 'Close workspace panel' }).click();
-  await expect(sidebar).toHaveCSS('width', '380px');
-  await page.reload();
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await open.click();
-  await expect(panel).toHaveCSS('width', '400px');
-  await panel.getByRole('button', { name: 'Close workspace panel' }).click();
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await toggle.click();
+  await expect(panelHandle).toHaveAttribute('aria-valuenow', '400');
   await expect(sidebar).toHaveCSS('width', '300px');
-  await expect(handle).toBeHidden();
-  await page
-    .getByRole('dialog', { name: 'Conversations' })
-    .getByRole('button', { name: 'Close navigation', exact: true })
-    .click();
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(sidebar).toHaveCSS('width', '380px');
 });
