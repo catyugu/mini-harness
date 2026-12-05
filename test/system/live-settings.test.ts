@@ -43,7 +43,7 @@ test('appearance, parallelism and child defaults update without interrupting a r
   assert.equal(runtime.settings.entries['theme']?.config?.appearance, 'dark');
   assert.strictEqual(runtime.plugins.ctx.harnessSessions.log(item.id), original);
   assert.equal(runtime.settings.entries.subagents?.config?.maxParallel, 2);
-  assert.equal(Boolean(runtime.plugins.ctx.harnessConversationExecution.current(item.id)), true);
+  assert.equal(Boolean(runtime.plugins.ctx.harnessConversationExecution.currentRun(item.id)), true);
   await assert.rejects(
     runtime.configuration.update({
       entries: { subagents: { config: { model: { provider: 'missing', id: 'unavailable' } } } },
@@ -60,7 +60,7 @@ test('appearance, parallelism and child defaults update without interrupting a r
   assert.equal(runtime.settings.entries.subagents?.config?.maxParallel, 2);
   await runtime.configuration.update({ entries: { files: { disabled: true } } });
   assert.equal(runtime.settings.entries.files?.disabled, true);
-  assert.equal(Boolean(runtime.plugins.ctx.harnessConversationExecution.current(item.id)), true);
+  assert.equal(Boolean(runtime.plugins.ctx.harnessConversationExecution.currentRun(item.id)), true);
   release();
   assert.equal(await pending, 'Done');
   const firstMessage = conversationHistory(runtime.plugins.ctx, item.id).timeline.filter(isViewMessage)[0].id;

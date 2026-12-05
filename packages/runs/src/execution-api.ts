@@ -43,7 +43,7 @@ export interface RunExecutionInput {
 
 export interface RunExecution {
   readonly provider: Context;
-  execute(ctx: Context, session: SessionRecord, input: RunExecutionInput): Promise<string>;
+  execute(ctx: Context, session: SessionRecord, input: RunExecutionInput): Promise<void>;
 }
 
 declare module 'mini-harness/cordis' {

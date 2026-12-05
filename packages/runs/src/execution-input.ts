@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { NativeUserMessage } from '@mini-harness/llm/api';
-import type { SessionLogPort } from '@mini-harness/sessions/log-api';
+import type { SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
 import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks/api';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
@@ -26,6 +26,7 @@ export function executionInput(
   task: TaskContext,
   emit: (event: RunStreamEvent) => void,
   revision?: PreparedRevision,
+  committed?: (entry: SessionEntry) => void,
 ): RunExecutionInput {
   const { signal } = task;
   let pendingRevision = revision;
@@ -41,6 +42,7 @@ export function executionInput(
     const message = { role: 'user', content, timestamp: Date.now() } as const;
     const event = messageRecord({
       message,
+      runId: task.id,
       presentation: isDeepStrictEqual(
         images,
         content.filter((part) => part.type === 'image'),
@@ -51,8 +53,8 @@ export function executionInput(
       inboxId,
       origin,
     });
-    if (edit) log.fork(event, edit.parentId, edit.expectedLeafId);
-    else log.append(event);
+    const entry = edit ? log.fork(event, edit.parentId, edit.expectedLeafId) : log.append(event);
+    committed?.(entry);
   }
   return {
     task,
@@ -76,7 +78,8 @@ export function executionInput(
       );
     },
     assistant(message, displays) {
-      log.append({ ...messageRecord({ message }), displays });
+      const entry = log.append({ ...messageRecord({ message, runId: task.id }), displays });
+      committed?.(entry);
     },
     toolResult(message, executionId) {
       if (executionId) acceptToolResult(log, executionId, message.content);

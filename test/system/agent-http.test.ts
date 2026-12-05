@@ -143,7 +143,7 @@ test(
       /Unknown skill: unavailable/,
     );
     await app.runtime.plugins.ctx.harnessSessions.delete([child.id]);
-    for (let pending = runs.current(session.id); pending; pending = runs.current(session.id))
+    for (let pending = runs.currentRun(session.id); pending; pending = runs.currentRun(session.id))
       await pending.result;
 
     // Use the new server's token after restart.

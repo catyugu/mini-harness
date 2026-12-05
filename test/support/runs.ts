@@ -11,14 +11,15 @@ export async function sendRun(
   emit?: (event: StreamEvent) => void,
   { source = 'user', ...options }: Omit<RunSubmission, 'message'> & { source?: InputSource } = {},
 ) {
-  for (let current = execution.current(id); current; current = execution.current(id))
+  for (let current = execution.currentRun(id); current; current = execution.currentRun(id))
     await current.result.catch(() => {});
   const receipt = execution.send(id, { message, origin: { source }, ...options });
-  const task = execution.current(id);
+  const task = execution.currentRun(id);
   if (!task || task.id !== receipt.taskId) throw new Error('No active run for accepted input');
   const stop = emit && execution.watch(id, task.id, 0, emit);
   try {
-    return (await task.result) as string;
+    await task.result;
+    return execution.result(id, task.id)?.answer ?? '';
   } finally {
     stop?.();
   }
@@ -31,7 +32,8 @@ export function conversationHistory(ctx: Pick<Context, 'harnessConversationExecu
 }
 
 export function activeRunCount(ctx: Pick<Context, 'harnessConversationExecution' | 'harnessSessions'>) {
-  return ctx.harnessSessions.list().filter(({ id }) => ctx.harnessConversationExecution.current(id)).length;
+  return ctx.harnessSessions.list().filter(({ id }) => ctx.harnessConversationExecution.currentRun(id))
+    .length;
 }
 
 /** Seed a durable input without admitting a task, to exercise replay and delivery. */

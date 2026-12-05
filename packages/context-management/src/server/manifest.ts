@@ -76,7 +76,7 @@ function setup(ctx: Context) {
         routes.register('POST', '/api/sessions/:id/compact', async ({ params }) => {
           const { id } = params;
           try {
-            const compacted = await run.harnessConversationExecution.runTask(
+            const task = run.harnessConversationExecution.runTask(
               ctx,
               id,
               async (scoped, { signal, id: taskId }) => {
@@ -131,7 +131,7 @@ function setup(ctx: Context) {
                 }
               },
             );
-            return { ok: true, compacted };
+            return { ok: true, compacted: await task.result };
           } catch (error) {
             if (error instanceof Error && error.name === 'AbortError') return { cancelled: true };
             throw error;

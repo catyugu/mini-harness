@@ -77,7 +77,7 @@ export function projectEntry(
       displayMessage(
         entry,
         message,
-        runId,
+        message.role === 'toolResult' ? runId : data?.runId,
         message.role === 'toolResult' ? toolArguments(message) : undefined,
       ),
     );

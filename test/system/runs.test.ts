@@ -78,11 +78,11 @@ test(
     const cursor = firstEvent.sequence;
     controller.abort();
     await reader.cancel().catch(() => {});
-    assert.equal(Boolean(app.runtime.plugins.ctx.harnessConversationExecution.current(item.id)), true);
+    assert.equal(Boolean(app.runtime.plugins.ctx.harnessConversationExecution.currentRun(item.id)), true);
     const status = await (await fetch(base + '/api/sessions/' + item.id + '/runs', { headers })).json();
     assert.equal(status.run.state, 'running');
     const { harnessConversationExecution: execution } = app.runtime.plugins.ctx;
-    const pending = execution.current(item.id)?.result;
+    const pending = execution.currentRun(item.id)?.result;
     const observed: RunEvent[] = [];
     const detach = execution.watch(item.id, runId, status.run.sequence, (event) => observed.push(event));
     const record = app.runtime.plugins.ctx.harnessSessions.log(item.id).append({
@@ -108,7 +108,7 @@ test(
       publisher.append(id, 'text', 'chunk');
     }
     assert.deepEqual(
-      execution.activity(item.id).records.map(({ streams }) => streams?.text),
+      execution.snapshot(item.id).records.map(({ streams }) => streams?.text),
       ['First chunk', 'First chunk'],
     );
     const committed = app.runtime.plugins.ctx.harnessSessions.log(item.id).append({
@@ -123,7 +123,7 @@ test(
         source: ['data', 'text'],
       })),
     });
-    assert.deepEqual(execution.activity(item.id).records, []);
+    assert.deepEqual(execution.snapshot(item.id).records, []);
     const published = observed.find((event) => event.type === 'branch' && event.leafId === committed.id);
     assert.ok(published?.type === 'branch');
     assert.deepEqual(
@@ -203,7 +203,7 @@ test(
       }),
     );
     const { taskId } = execution.send(id, { message: 'Continue' });
-    const run = expectPresent(execution.current(id), 'new run');
+    const run = expectPresent(execution.currentRun(id), 'new run');
     const events: RunEvent[] = [];
     const detach = execution.watch(id, expectPresent(taskId, 'run id'), 0, (event) => events.push(event));
     await entered.promise;
@@ -236,8 +236,48 @@ test(
         .filter(({ id }) => id === recovered.id).length,
       1,
     );
+    const outsider = sessions.log(id).append(
+      messageRecord({
+        message: { role: 'assistant', timestamp: 2, stopReason: 'stop', content: [] },
+      }),
+    );
+    assert.equal(execution.info(id)?.answerEntryId, undefined);
+    const log = sessions.log.bind(sessions);
+    let failProjection = true;
+    const fault = t.mock.method(sessions, 'log', (sessionId: string) => {
+      if (sessionId === id && failProjection) {
+        failProjection = false;
+        throw new Error('Fixture projection failure');
+      }
+      return log(sessionId);
+    });
+    let closed = false;
+    execution.watch(
+      id,
+      run.id,
+      execution.info(id)!.sequence,
+      () => {},
+      () => {
+        closed = true;
+      },
+    );
     held.release();
-    assert.equal(await run.result, 'Recovered');
+    try {
+      await run.result;
+    } finally {
+      fault.mock.restore();
+    }
+    assert.equal(closed, true);
+    assert.equal(failProjection, false);
+    const result = expectPresent(execution.result(id, run.id), 'settled run');
+    assert.equal(result.answer, 'Recovered');
+    assert.notEqual(result.run.answerEntryId, outsider.id);
+    const outsideMessage = execution
+      .history(id)
+      ?.timeline.filter(isViewMessage)
+      .find(({ id }) => id === outsider.id);
+    assert.ok(outsideMessage);
+    assert.equal(outsideMessage.runId, undefined);
   },
 );
 
@@ -280,7 +320,7 @@ test(
     await Promise.all([cancelled, childCancelled]);
     assert.deepEqual(new Set(deleted), new Set([parent.id, child.id]));
     assert.equal(app.runtime.plugins.ctx.harnessSessions.get(parent.id), undefined);
-    assert.equal(Boolean(app.runtime.plugins.ctx.harnessConversationExecution.current(other.id)), true);
+    assert.equal(Boolean(app.runtime.plugins.ctx.harnessConversationExecution.currentRun(other.id)), true);
     held.release();
     assert.equal(await second, 'Done');
     assert.equal(activeRunCount(app.runtime.plugins.ctx), 0);
@@ -453,7 +493,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
       syncBuiltinESMExports();
     }
     assert.throws(() => log.append({ type: 'branch' }), /closed/);
-    assert.equal(Boolean(app.runtime.plugins.ctx.harnessConversationExecution.current(session.id)), false);
+    assert.equal(Boolean(app.runtime.plugins.ctx.harnessConversationExecution.currentRun(session.id)), false);
     const damaged = readFileSync(file);
     if (fault === 'append') assert.deepEqual(damaged, original);
     if (fault === 'torn') {
@@ -513,14 +553,14 @@ test(
     const { harnessSessions: registry, harnessConversationExecution: execution } = app.runtime.plugins.ctx;
     const session = registry.create();
     execution.send(session.id, { message: 'First' });
-    const first = expectPresent(execution.current(session.id), 'first run');
-    assert.equal(await first.result, 'Done');
+    const first = expectPresent(execution.currentRun(session.id), 'first run');
+    await first.result;
     execution.send(session.id, { message: 'Later' });
-    const later = expectPresent(execution.current(session.id), 'later run');
+    const later = expectPresent(execution.currentRun(session.id), 'later run');
     const cancelled = assert.rejects(later.result, /cancelled/);
     await entered.promise;
     assert.equal(first.cancel(), false);
-    assert.equal(Boolean(execution.current(session.id)), true);
+    assert.equal(Boolean(execution.currentRun(session.id)), true);
     assert.equal(later.cancel(), true);
     assert.equal(later.cancel(), false);
     held.release();
@@ -550,7 +590,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   execution.cancelQueue(session.id, failed.messageId);
   assert.equal(failed.run?.state, 'queued');
   const failedId = expectPresent(failed.taskId, 'failed task');
-  await assert.rejects(expectPresent(execution.current(session.id)?.result, 'active run'));
+  await assert.rejects(expectPresent(execution.currentRun(session.id)?.result, 'active run'));
   assert.equal(execution.info(session.id)?.state, 'failed');
   assert.ok(execution.info(session.id)?.inputEntryId);
   const delivered = execution
@@ -578,7 +618,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   });
   assert.equal(accepted.run?.state, 'queued');
   const acceptedId = expectPresent(accepted.taskId, 'accepted task');
-  await assert.rejects(expectPresent(execution.current(session.id)?.result, 'active run'));
+  await assert.rejects(expectPresent(execution.currentRun(session.id)?.result, 'active run'));
   assert.equal(
     execution
       .history(session.id)!
@@ -631,7 +671,7 @@ test(
     const { id } = sessions.create();
     const user = { source: 'user' } as const;
     execution.send(id, { message: 'Hold tool', origin: user });
-    const first = expectPresent(execution.current(id), 'original run');
+    const first = expectPresent(execution.currentRun(id), 'original run');
     const finished = assert.rejects(first.result, /Interrupted by a new message/);
     await entered.promise;
     assert.deepEqual(
@@ -641,13 +681,14 @@ test(
     execution.send(id, { message: 'Interrupt one', origin: user });
     await abort.promise;
     execution.send(id, { message: 'Interrupt two', origin: user });
-    assert.equal(execution.current(id)?.id, first.id);
+    assert.equal(execution.currentRun(id)?.id, first.id);
     assert.equal(mock.requests.length, 1);
     cleanup.release();
     await finished;
-    const replacement = expectPresent(execution.current(id), 'replacement run');
+    const replacement = expectPresent(execution.currentRun(id), 'replacement run');
     assert.notEqual(replacement.id, first.id);
-    assert.equal(await replacement.result, 'Resumed');
+    await replacement.result;
+    assert.equal(execution.result(id, replacement.id)?.answer, 'Resumed');
     assert.equal(calls, 1);
     assert.equal(mock.requests.length, 2);
     const timeline = conversationHistory(app.runtime.plugins.ctx, id).timeline.filter(isViewMessage);
@@ -680,20 +721,21 @@ test('independent work releases the conversation lane without consuming or inter
     signal.throwIfAborted();
     throw new Error('Independent task failed');
   });
-  const failed = assert.rejects(independent, /Independent task failed/);
+  const failed = assert.rejects(independent.result, /Independent task failed/);
   await entered.promise;
-  const task = expectPresent(execution.current(id), 'independent task');
+  assert.equal(execution.currentRun(id), undefined);
   const receipt = execution.send(id, { message: 'Wait for the lane', mode: 'interrupt' });
-  assert.equal(receipt.taskId, task.id);
+  assert.equal(receipt.taskId, independent.id);
   assert.equal(receipt.run, undefined);
-  assert.equal(task.signal.aborted, false);
+  assert.equal(independent.signal.aborted, false);
   assert.equal(receipt.queue[0]?.id, receipt.messageId);
   assert.equal(mock.requests.length, 0);
   release.release();
   await failed;
-  const next = expectPresent(execution.current(id), 'automatically started conversation run');
-  assert.notEqual(next.id, task.id);
-  assert.equal(await next.result, 'Delivered');
+  const next = expectPresent(execution.currentRun(id), 'automatically started conversation run');
+  assert.notEqual(next.id, independent.id);
+  await next.result;
+  assert.equal(execution.result(id, next.id)?.answer, 'Delivered');
   assert.deepEqual(execution.queue(id), []);
   assert.deepEqual(
     execution.settlements(id).map(({ id }) => id),
@@ -722,10 +764,10 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
   await app.close();
   app = await createMiniHarnessServer(paths);
   const { harnessConversationExecution: execution } = app.runtime.plugins.ctx;
-  assert.equal(execution.current(id), undefined);
+  assert.equal(execution.currentRun(id), undefined);
   assert.equal(execution.send(id, message).queue.length, 1);
   await sendRun(app.runtime.plugins.ctx, id, 'Resume', undefined, { mode: 'queue' });
-  await execution.current(id)?.result;
+  await execution.currentRun(id)?.result;
   assert.equal(execution.send(id, message).queue.length, 0);
   assert.deepEqual(
     conversationHistory(app.runtime.plugins.ctx, id)

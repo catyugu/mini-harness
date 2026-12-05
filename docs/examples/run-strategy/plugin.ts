@@ -8,7 +8,7 @@ export function apply(ctx: Context) {
     provider: ctx,
     async execute(_scope, _session, input) {
       const item = await input.deliver(['interrupt', 'steer', 'queue']);
-      if (!item) return '';
+      if (!item) return;
       input.task.signal.throwIfAborted();
       const answer = 'Scoped echo: ' + item.text;
       input.assistant({
@@ -17,7 +17,6 @@ export function apply(ctx: Context) {
         stopReason: 'stop',
         timestamp: Date.now(),
       });
-      return answer;
     },
   } satisfies RunExecution);
 }

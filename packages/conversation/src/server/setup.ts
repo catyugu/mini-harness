@@ -72,17 +72,12 @@ export function setup(ctx: Context) {
 
   add('/api/sessions/:id/history', ({ params: { id } }): RunSnapshot => {
     sessions.assertAvailable(id);
-    const history = execution.history(id);
-    const { partial, tools, records } = execution.activity(id);
+    const snapshot = execution.snapshot(id);
     return {
-      ...history,
-      leafId: history?.leafId ?? null,
-      timeline: projectHistory(ctx, id, history?.timeline ?? []),
-      run: execution.info(id),
+      ...snapshot,
+      timeline: projectHistory(ctx, id, snapshot.timeline),
       queue: execution.queue(id, false),
-      partial,
-      records,
-      tools: tools.map((tool) => projectToolEvent(ctx, id, tool)),
+      tools: snapshot.tools.map((tool) => projectToolEvent(ctx, id, tool)),
     };
   });
 

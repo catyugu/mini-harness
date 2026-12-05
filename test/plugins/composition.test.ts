@@ -707,7 +707,7 @@ export const apply = (ctx) => {
     .list()
     .filter(({ parentId }) => parentId === parent.id);
   await Promise.all(
-    children.map(({ id }) => app.runtime.plugins.ctx.harnessConversationExecution.current(id)?.result),
+    children.map(({ id }) => app.runtime.plugins.ctx.harnessConversationExecution.currentRun(id)?.result),
   );
   assert.equal(children.length, 3);
   const providerChild = children.find(({ title }) => title === 'Provider child task');

@@ -21,7 +21,7 @@ interface UserMessageRecord {
   selection?: ResolvedModelOptions;
 }
 
-type MessageRecord =
+type MessageRecord = { runId?: string } & (
   | UserMessageRecord
   | {
       message: NativeAssistantMessage | NativeToolMessage;
@@ -29,7 +29,8 @@ type MessageRecord =
       origin?: never;
       inboxId?: never;
       selection?: never;
-    };
+    }
+);
 
 export function isUserRecord(record: MessageRecord | undefined): record is UserMessageRecord {
   return record?.message.role === 'user';
@@ -41,7 +42,9 @@ function object(value: unknown): value is Record<string, unknown> {
 
 function validate(data: unknown): asserts data is MessageRecord {
   if (!object(data) || !object(data.message)) throw new Error('Invalid transcript message');
-  const { message, presentation, origin, inboxId, selection } = data;
+  const { message, presentation, origin, inboxId, selection, runId } = data;
+  if (runId !== undefined && (typeof runId !== 'string' || !runId))
+    throw new Error('Invalid transcript run ID');
   validateNativeMessage(message as unknown as NativeMessage);
   if (message.role !== 'user') {
     if (

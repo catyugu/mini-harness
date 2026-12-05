@@ -11,7 +11,7 @@ import {
   type ToolProgress,
 } from './shared/stream.ts';
 
-export class RunEvents {
+export class ActiveRun {
   private events: RunEvent[] = [];
   private bytes = 0;
   private listeners = new Map<(event: RunEvent) => void, () => void>();
@@ -22,13 +22,12 @@ export class RunEvents {
   sequence = 0;
   inputEntryId: string | null = null;
   answerEntryId?: string;
-  started = false;
   source?: InputSource;
   writeError?: Error;
 
   constructor(
     private readonly sessionId: string,
-    readonly handle: TaskHandle<string>,
+    readonly handle: TaskHandle<void>,
     readonly pending: ReadonlySet<string>,
     readonly accepted?: (info: RunInfo) => void,
   ) {}
@@ -70,10 +69,18 @@ export class RunEvents {
     }
   }
 
+  resetReplay() {
+    this.sequence++;
+    this.events = [];
+    this.bytes = 0;
+    this.close();
+  }
+
   watch(after: number, emit: (event: RunEvent) => void, snapshot: () => void, end = () => {}) {
     const revisesBranch = (event: RunEvent) => event.type === 'branch' && event.forked;
     const pending = this.events.filter((event) => event.sequence > after);
-    if (after < (this.events[0]?.sequence ?? 1) - 1 || pending.some(revisesBranch)) snapshot();
+    if (after < (this.events[0]?.sequence ?? this.sequence + 1) - 1 || pending.some(revisesBranch))
+      snapshot();
     else for (const event of pending) emit(structuredClone(event));
 
     const listener = (event: RunEvent) => (revisesBranch(event) ? snapshot() : emit(event));

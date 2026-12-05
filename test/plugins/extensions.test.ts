@@ -147,7 +147,7 @@ export const apply = (ctx) => {
   seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] });
   seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] });
   await sendRun(plugins.ctx, session.id, 'Manual', undefined, { mode: 'queue' });
-  await plugins.ctx.harnessConversationExecution.current(session.id)?.result;
+  await plugins.ctx.harnessConversationExecution.currentRun(session.id)?.result;
   assert.deepEqual(readFileSync(trace, 'utf8').trimEnd().split('\n'), [
     'prepare Blocked',
     'prepare Recovered',
@@ -178,7 +178,7 @@ export const apply = (ctx) => {
     expectedLeafId: conversationHistory(app.runtime.plugins.ctx, session.id).leafId,
     message: 'Edited',
   });
-  await plugins.ctx.harnessConversationExecution.current(edit.sessionId)?.result;
+  await plugins.ctx.harnessConversationExecution.currentRun(edit.sessionId)?.result;
   assert.match(readFileSync(trace, 'utf8'), /prepare Edited\nmodel Edited\[z\]\[a\]\n$/);
   const before = mock.requests.length;
   await assert.rejects(sendRun(plugins.ctx, session.id, 'Blocked'), /fixture input denied/);

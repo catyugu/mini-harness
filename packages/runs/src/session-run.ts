@@ -21,7 +21,6 @@ import {
   isTextImageContent,
   validateNativeMessage,
   type NativeMessage,
-  type NativeAssistantMessage,
   type NativeUserMessage,
 } from '@mini-harness/llm/api';
 import { recordPublisher } from './shared/stream.ts';
@@ -37,12 +36,6 @@ import {
   selectModel,
   assertImageInput,
 } from '@mini-harness/models/selection';
-
-const textOf = (message: NativeAssistantMessage) =>
-  message.content
-    .filter((part) => part.type === 'text')
-    .map((part) => part.text)
-    .join('');
 
 function selectInputModel(
   models: ModelCatalogPort,
@@ -75,7 +68,7 @@ export async function executeSession(
   ctx: Context,
   record: SessionRecord,
   options: RunExecutionInput,
-): Promise<string> {
+): Promise<void> {
   const { id } = record;
   const {
     task: { signal, id: runId, waitFor },
@@ -142,7 +135,7 @@ export async function executeSession(
       ),
     true,
   );
-  if (!first) return '';
+  if (!first) return;
   if (revisionParentId !== undefined) closeUnfinishedTools(log, modelMessages(log));
   else
     while (await options.deliver(['interrupt'], prepareInput)) {
@@ -287,7 +280,7 @@ export async function executeSession(
       },
     };
   };
-  const answer = await agent
+  await agent
     .run({
       signal,
       retry: modelRetry(ctx, id),
@@ -337,7 +330,6 @@ export async function executeSession(
       if (signal.aborted) closeUnfinishedTools(log, modelMessages(log), true);
       throw error;
     });
-  return textOf(answer);
 }
 
 export const metadata = {

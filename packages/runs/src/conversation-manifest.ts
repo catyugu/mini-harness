@@ -20,7 +20,7 @@ const plugin: Plugin.Object = {
     ctx.harnessTasks.subscribe((event) => execution.taskChanged(event));
     ctx.effect(() =>
       catalog.beforeDelete({
-        busy: (id) => Boolean(execution.current(id)),
+        busy: (id) => execution.busy(id),
         async quiesce(ids) {
           await Promise.all(ids.map((id) => execution.remove(id)));
         },
@@ -30,12 +30,7 @@ const plugin: Plugin.Object = {
       const changed = (event: Event) => {
         if (!(event instanceof CustomEvent)) return;
         const { id, commit } = (event as CustomEvent<SessionChange>).detail;
-        if (!commit) return;
-        try {
-          execution.committed(id, commit);
-        } catch (error) {
-          ctx.logger.error('Could not project conversation commit ' + commit.entry.id, error);
-        }
+        if (commit) execution.replayCommit(id, commit);
       };
       catalog.events.addEventListener('change', changed);
       return () => catalog.events.removeEventListener('change', changed);

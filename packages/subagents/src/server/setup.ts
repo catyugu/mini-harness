@@ -124,8 +124,15 @@ export function setup(ctx: Context) {
             const child = sessionId && sessions.get(sessionId);
             if (!child || child.parentId !== id) throw new DomainError('not_found', 'Subagent not found');
             if (action === 'stop') execution.stop(child.id);
-            const run =
-              action === 'wait' ? await execution.wait(child.id, waitFor, signal) : execution.info(child.id);
+            const active = action === 'wait' ? execution.currentRun(child.id) : undefined;
+            if (active) {
+              if (waitFor) await waitFor(active.id);
+              else await ctx.harnessTasks.wait(active.id, signal);
+              const result = execution.result(child.id, active.id);
+              if (!result) throw new Error('Subagent settlement could not be saved');
+              return response({ sessionId: child.id, title: child.title, ...result });
+            }
+            const run = execution.info(child.id);
             const details = { sessionId: child.id, title: child.title, run };
             const requested = action === 'status' ? runId : undefined;
             if (requested && requested !== run?.id) {
@@ -141,11 +148,12 @@ export function setup(ctx: Context) {
     }),
   );
 
-  const notify = ({ run, answer }: { run: RunInfo; answer?: string }) => {
+  const notify = (run: RunInfo) => {
     const child = sessions.get(run.sessionId);
     if (!child?.parentId || execution.hasInbox(child.parentId, run.id + ':settled')) return;
     try {
       sessions.assertAvailable(child.id);
+      const answer = run.error ?? execution.result(child.id, run.id)?.answer;
       execution.send(child.parentId, {
         message: 'Child run ' + run.state + (answer ? ': ' + answer.slice(0, 4000) : '.'),
         messageId: run.id + ':settled',
@@ -158,14 +166,12 @@ export function setup(ctx: Context) {
     }
   };
   ctx.on('harness/observe', (event) => {
-    if (event.type === 'run-ended') notify(event);
+    if (event.type === 'run-ended') notify(event.run);
   });
   ctx.on('harness/start', () => {
     for (const { id, parentId } of sessions.list()) {
       if (!parentId) continue;
-      for (const run of execution.settlements(id))
-        if (!execution.hasInbox(parentId, run.id + ':settled'))
-          notify({ run, answer: run.error ?? execution.result(id, run.id)?.answer });
+      for (const run of execution.settlements(id)) notify(run);
     }
   });
 }

@@ -127,12 +127,14 @@ async function fixture(
         model: options.choice,
         thinkingLevel: options.thinkingLevel,
       });
-      let answer = '';
       while (new Inbox(log).pending().length)
-        answer = await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
+        await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
           executeSession(sessions, ctx, record, executionInput(log, task, emit)),
         ).result;
-      return answer;
+      const last = modelMessages(log).at(-1);
+      return last?.role === 'assistant'
+        ? last.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
+        : '';
     },
   };
   return { agent, ctx, sessions, tools, record };

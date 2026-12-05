@@ -3,6 +3,7 @@ import { defineConfig } from 'mini-harness/configuration';
 export const provide = ['taskNotes'];
 export const inject = [
   'harnessSessions',
+  'harnessTasks',
   'harnessConversationExecution',
   'harnessPluginSettings',
   'harnessPluginData',
@@ -124,17 +125,18 @@ export function apply(ctx: Context) {
         model,
         origin: { source: 'plugin', senderSessionId: parentId },
       });
-      const run = execution.current(child.id);
+      const run = execution.currentRun(child.id);
       if (!run || run.id !== taskId) throw new Error('The follow-up could not start');
       followUps.set(run.id, run.cancel);
       try {
-        const outcome = await execution.wait(child.id, undefined, signal);
+        await ctx.harnessTasks.wait(run.id, signal);
+        const outcome = execution.result(child.id, run.id);
         if (!outcome) throw new Error('Missing follow-up outcome');
         return {
           childId: child.id,
           runId: run.id,
-          state: outcome.state,
-          text: outcome.state === 'completed' ? await run.result : undefined,
+          state: outcome.run.state,
+          text: outcome.answer,
         };
       } finally {
         followUps.delete(run.id);

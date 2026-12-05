@@ -1,6 +1,6 @@
 import type { ModelChoice, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
-import type { LiveRecord, RunEvent, RunHistory, ToolProgress } from './shared/stream.ts';
+import type { RunEvent, RunHistory, RunProjection } from './shared/stream.ts';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 export { defaultMessageMode, messageModes } from './shared/queue.ts';
 export type { MessageMode, QueueEntry } from './shared/queue.ts';
@@ -47,24 +47,19 @@ type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
 
 export interface ConversationExecutionPort {
   readonly events: EventTarget;
-  current(id: string): TaskHandle | undefined;
+  currentRun(id: string): TaskHandle<void> | undefined;
   /** Publish live records to this exact run, never a newer run of the same session. */
   liveRecords(id: string, runId: string): RecordPublisher;
-  activity(id: string): { partial: string; tools: ToolProgress[]; records: LiveRecord[] };
+  snapshot(id: string): RunProjection;
   info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
-  wait(
-    id: string,
-    waitFor: ((taskId: string) => Promise<void>) | undefined,
-    signal: AbortSignal,
-  ): Promise<RunInfo | undefined>;
   /** Execute provider-owned work in the conversation's exclusive lane and agent scope. */
   runTask<T>(
     provider: Context,
     id: string,
     work: (ctx: Context, task: TaskContext) => Promise<T>,
-  ): Promise<T>;
+  ): TaskHandle<T>;
   send(id: string, input: RunSubmission): SendReceipt;
   stop(id: string): boolean;
   reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;
@@ -100,8 +95,7 @@ declare module 'mini-harness/cordis' {
 
 declare module '@mini-harness/plugin-api/observations' {
   interface CapabilityObservations {
-    'run-started': { type: 'run-started'; sessionId: string; run: RunInfo };
-    'run-ended': { type: 'run-ended'; sessionId: string; run: RunInfo; answer?: string };
+    'run-ended': { type: 'run-ended'; sessionId: string; run: RunInfo };
     'input-accepted': {
       type: 'input-accepted';
       sessionId: string;

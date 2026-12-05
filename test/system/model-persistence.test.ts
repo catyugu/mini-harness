@@ -48,7 +48,7 @@ test('recent main model survives child overrides and a restart through the nativ
     provider: 'local-mock',
     model: 'mock-model',
   });
-  await runtime.plugins.ctx.harnessConversationExecution.current(String(child.details?.sessionId))?.result;
+  await runtime.plugins.ctx.harnessConversationExecution.currentRun(String(child.details?.sessionId))?.result;
   assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
   seedInbox(runtime.plugins.ctx.harnessSessions.log(other.id), {
     id: 'recovered',
@@ -104,7 +104,7 @@ test('a failed recent-model write does not delay accepted input or terminate exe
       origin: { source: 'user' },
     });
     assert.equal(run.run?.state, 'queued');
-    await execution.current(session.id)?.result;
+    await execution.currentRun(session.id)?.result;
     assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
     await sendRun(context, registry.create().id, 'Use the current preference despite the failed write');
     assert.equal(execution.info(session.id)?.state, 'completed');

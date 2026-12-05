@@ -148,7 +148,7 @@ test(
       message: 'Revised',
       model,
     });
-    await execution.current(session.id)?.result;
+    await execution.currentRun(session.id)?.result;
     assert.equal(titleOf(session.id), 'Report summary');
     assert.equal(requests.length, 1);
 

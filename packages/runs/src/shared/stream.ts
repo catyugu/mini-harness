@@ -13,17 +13,18 @@ export interface RunHistory {
 }
 import type { RunHistoryEntry, RunInfo } from './run-state.ts';
 
+export interface RunProjection extends RunHistory {
+  run?: RunInfo;
+  partial: string;
+  tools: ToolProgress[];
+  records: LiveRecord[];
+}
+
 export type StreamEvent =
   | RunStreamEvent
   | { type: 'run'; run: RunInfo }
   | BranchCommit
-  | ({
-      type: 'snapshot';
-      partial: string;
-      tools: ToolProgress[];
-      records: LiveRecord[];
-      run: RunInfo;
-    } & RunHistory);
+  | (RunProjection & { type: 'snapshot'; run: RunInfo });
 
 export interface BranchCommit {
   type: 'branch';
