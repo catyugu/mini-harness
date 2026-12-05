@@ -21,7 +21,27 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
           thinking: last.content.startsWith('Show a result') ? 'Inspect the workspace first.' : undefined,
           callId: 'reused-tool',
         };
-      return '### Workspace\n\n```text\nExample\n```\n\n<img src=x onerror="alert(1)">\n\n<p class="overlay">A tool note</p>';
+      return [
+        '### Workspace',
+        '```text\n$code$ and \\(code\\)\n$$code$$\n\\[code\\]\n```',
+        String.raw`Inline $x^2$ and \(\frac{1}{2}\).`,
+        String.raw`Above display math
+$$
+\sum_{i=1}^n i
+$$
+Below display math`,
+        String.raw`\[${'a+b+'.repeat(90)}c\]`,
+        'Code: `$code$`, `\\(code\\)` and <code>$raw$</code>.',
+        String.raw`Prices: $5.00 and $10.00. Escaped: \$x\$ and \\(not math\\). Use \[literal\] here.`,
+        String.raw`Unfinished math: $x + 1 and \(y + 2.`,
+        '$$unfinished display',
+        String.raw`Broken math: $\frac{1}$.`,
+        String.raw`Blocked math: \(\includegraphics{https://example.test/image.png}\).`,
+        '- [x] Complete\n  - Plain nested item\n- [ ] Pending\n\n  A second paragraph\n- Plain item',
+        '<img src=x onerror="alert(1)">',
+        '<p class="overlay">A tool note</p><input type="checkbox" checked>',
+        '<ul><li><input type="text" value="Removed">Another item</li></ul>',
+      ].join('\n\n');
     },
     prepare(paths) {
       writeFileSync(join(paths.cwd, 'sample.txt'), 'A second tool result');
@@ -77,9 +97,41 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
     .fill('Show a result ' + 'Workspace notes. '.repeat(300));
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
-  await expect(page.locator('.code-block code')).toHaveText('Example');
+  const markdown = page.locator('.message.markdown');
+  await expect(markdown.locator('p .katex math')).toHaveCount(3);
+  await expect(markdown.locator('.katex-display math')).toHaveCount(2);
+  await expect(markdown.locator('.katex-error')).toHaveText(String.raw`\frac{1}`);
+  await expect(markdown.locator('p', { hasText: 'Prices:' })).toHaveText(
+    'Prices: $5.00 and $10.00. Escaped: $x$ and \\(not math\\). Use [literal] here.',
+  );
+  await expect(markdown.getByText('Unfinished math: $x + 1 and (y + 2.', { exact: true })).toBeVisible();
+  await expect(markdown.getByText('$$unfinished display', { exact: true })).toBeVisible();
+  await expect(markdown.locator('p > code')).toHaveText(['$code$', '\\(code\\)', '$raw$']);
+  await expect(markdown.locator('.code-block code')).toHaveText(
+    '$code$ and \\(code\\)\n$$code$$\n\\[code\\]',
+  );
+  const wideMath = markdown.locator('.markdown-math').last();
+  await page.setViewportSize({ width: 390, height: 780 });
+  await expect
+    .poll(() =>
+      wideMath.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        return (
+          bounds.left >= 0 && bounds.right <= window.innerWidth && element.scrollWidth > element.clientWidth
+        );
+      }),
+    )
+    .toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.locator('.message img, .message .overlay')).toHaveCount(0);
   await expect(page.getByText('A tool note')).toBeVisible();
+  const tasks = page.locator('.message').getByRole('checkbox');
+  await expect(tasks).toHaveCount(2);
+  await expect(tasks.first()).toBeChecked();
+  await expect(tasks.last()).not.toBeChecked();
+  await expect(tasks.first()).toBeDisabled();
+  await expect(tasks.last()).toBeDisabled();
+  await expect(page.locator('.message input')).toHaveCount(2);
   await expect(page.locator('.tool-card summary')).toContainText('ls');
   await expect(page.locator('.tool-card summary')).toContainText('Done');
   const reasoning = page.locator('.assistant-reasoning');

@@ -1,12 +1,63 @@
-import { marked } from './vendor/marked.ts';
+import katex from './vendor/katex.ts';
+import { Marked } from './vendor/marked.ts';
 import purify from './vendor/purify.ts';
+
+// Stop display math at paragraph and fence boundaries when its closer is still missing.
+const blockMath =
+  /^ {0,3}(?:\$\$(?!\$)((?:\\[^\n]|[^\\$\n]|\$(?!\$)|\n(?![ \t]*\n| {0,3}(?:`{3,}|~{3,})))+)\$\$|\\\[((?:\\(?!\])[^\n]|[^\\\n]|\n(?![ \t]*\n| {0,3}(?:`{3,}|~{3,})))+)\\\])[ \t]*(?:\n|$)/;
+const inlineMath =
+  /^(?:\$(?![\s$])((?:\\[^\n]|[^\\$`\n])+)(?<!\s)\$(?![\d$])|\\\(((?:\\(?!\))[^\n]|[^\\`\n])+)\\\))/;
 
 export const markdownSource = new WeakMap<HTMLElement, string>();
 
 export function renderMarkdown(target: HTMLElement, text: string, interactive = true) {
   target.classList.add('markdown');
   markdownSource.set(target, text);
-  const fragment = purify.sanitize(marked.parse(text, { async: false, gfm: true }), {
+  // Only placeholders emitted by this parse can select formulas for rendering.
+  const marker = 'math-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
+  const formulas = new Map<string, { text: string; displayMode: boolean }>();
+  function placeholder(text: string, displayMode: boolean) {
+    const title = `${marker}-${formulas.size}`;
+    formulas.set(title, { text, displayMode });
+    const tag = displayMode ? 'p' : 'em';
+    return `<${tag} title="${title}"></${tag}>`;
+  }
+
+  const parser = new Marked({
+    gfm: true,
+    extensions: [
+      {
+        name: 'blockMath',
+        level: 'block',
+        start(src) {
+          for (const opener of src.matchAll(/\n(?= {0,3}(?:\$\$|\\\[))/g)) {
+            const index = opener.index + 1;
+            if (blockMath.test(src.slice(index))) return index;
+          }
+        },
+        tokenizer(src) {
+          const match = blockMath.exec(src);
+          if (match) return { type: 'blockMath', raw: match[0], text: (match[1] ?? match[2]).trim() };
+        },
+        renderer: (token) => placeholder(token.text, true),
+      },
+      {
+        name: 'inlineMath',
+        level: 'inline',
+        start: (src) => src.search(/\$|\\\(/),
+        tokenizer(src) {
+          if (this.lexer.state.inRawBlock) return;
+          const match = inlineMath.exec(src);
+          if (match) return { type: 'inlineMath', raw: match[0], text: match[1] ?? match[2] };
+          // Keep dollar runs intact so a display opener is not split into inline math.
+          const dollars = /^\$+/.exec(src);
+          if (dollars) return { type: 'text', raw: dollars[0], text: dollars[0] };
+        },
+        renderer: (token) => placeholder(token.text, false),
+      },
+    ],
+  });
+  const fragment = purify.sanitize(parser.parse(text, { async: false }), {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: [
       'a',
@@ -22,6 +73,7 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
       'h5',
       'h6',
       'hr',
+      'input',
       'li',
       'ol',
       'p',
@@ -36,8 +88,22 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
       'ul',
     ],
     ALLOWED_ATTR: ['href', 'title', 'class', 'start'],
+    ADD_ATTR: (attribute, tag) => tag === 'input' && ['type', 'checked', 'disabled'].includes(attribute),
     ALLOW_DATA_ATTR: false,
   });
+  for (const input of fragment.querySelectorAll('input')) {
+    if (
+      input.type !== 'checkbox' ||
+      !input.matches('li > input:first-child, li > p:first-child > input:first-child')
+    ) {
+      input.remove();
+      continue;
+    }
+    for (const { name } of [...input.attributes]) {
+      if (name !== 'type' && name !== 'checked' && name !== 'disabled') input.removeAttribute(name);
+    }
+    input.disabled = true;
+  }
   for (const element of fragment.querySelectorAll('[class]')) {
     const language = element.matches('pre > code')
       ? [...element.classList].find((name) => /^language-[\w+-]{1,40}$/.test(name))
@@ -85,6 +151,27 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
     header.append(label, copy);
     pre.replaceWith(box);
     box.append(header, pre);
+  }
+  for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
+    const formula = formulas.get(placeholder.getAttribute('title') ?? '');
+    if (!formula) continue;
+    const { text, displayMode } = formula;
+    const math = document.createElement(displayMode ? 'div' : 'span');
+    if (displayMode) math.className = 'markdown-math';
+    try {
+      katex.render(text, math, {
+        displayMode,
+        trust: false,
+        throwOnError: false,
+        maxSize: 20,
+        maxExpand: 200,
+      });
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      math.classList.add('katex-error');
+      math.textContent = text;
+    }
+    placeholder.replaceWith(math);
   }
   target.replaceChildren(fragment);
 }

@@ -43,23 +43,36 @@ writeFileSync(
   JSON.stringify(Object.fromEntries(profileModules), null, 2) + '\n',
 );
 
-mkdirSync('dist/packages/ui-primitives/src/browser/vendor', { recursive: true });
-copyFileSync(
-  join(dirname(require.resolve('marked')), 'marked.esm.js'),
-  'dist/packages/ui-primitives/src/browser/vendor/marked.js',
-);
-copyFileSync(
-  join(dirname(require.resolve('dompurify')), 'purify.es.mjs'),
-  'dist/packages/ui-primitives/src/browser/vendor/purify.js',
-);
-copyFileSync(
-  join(dirname(require.resolve('marked')), '..', 'LICENSE'),
-  'dist/packages/ui-primitives/src/browser/vendor/marked.LICENSE',
-);
+const primitivesVendor = 'packages/ui-primitives/src/browser/vendor';
+const vendorOutput = join('dist', primitivesVendor);
+mkdirSync(vendorOutput, { recursive: true });
+copyFileSync(join(dirname(require.resolve('marked')), 'marked.esm.js'), join(vendorOutput, 'marked.js'));
+copyFileSync(join(dirname(require.resolve('dompurify')), 'purify.es.mjs'), join(vendorOutput, 'purify.js'));
+copyFileSync(join(dirname(require.resolve('marked')), '..', 'LICENSE'), join(vendorOutput, 'marked.LICENSE'));
 copyFileSync(
   join(dirname(require.resolve('dompurify')), '..', 'LICENSE'),
-  'dist/packages/ui-primitives/src/browser/vendor/purify.LICENSE',
+  join(vendorOutput, 'purify.LICENSE'),
 );
+
+const katex = dirname(require.resolve('katex'));
+await build({
+  entryPoints: [join(katex, 'katex.mjs')],
+  outfile: join(vendorOutput, 'katex.js'),
+  format: 'esm',
+  minify: true,
+  legalComments: 'eof',
+});
+const mathStyles = readFileSync(join(katex, 'katex.min.css'), 'utf8').replace(
+  /src:\s*url\(fonts\/([^)]*\.woff2)\)[^;}]*/g,
+  'src:url(/' + primitivesVendor + '/fonts/$1) format("woff2")',
+);
+writeFileSync(join(vendorOutput, 'katex.min.css'), mathStyles);
+copyFileSync(join(katex, '..', 'LICENSE'), join(vendorOutput, 'katex.LICENSE'));
+const fonts = join(vendorOutput, 'fonts');
+mkdirSync(fonts, { recursive: true });
+for (const font of readdirSync(join(katex, 'fonts'))) {
+  if (font.endsWith('.woff2')) copyFileSync(join(katex, 'fonts', font), join(fonts, font));
+}
 
 for (const owner of readdirSync('vendor', { withFileTypes: true })) {
   if (!owner.isDirectory()) continue;

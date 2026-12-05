@@ -13,6 +13,7 @@ import { parseNpmPackResult } from './npm-pack.ts';
 import { createFixturePaths, createMockProvider } from '../test/support/mock-provider.ts';
 
 const execFile = promisify(exec);
+const mathPrompt = 'Render the installed fraction';
 const npmPath =
   process.env.MINI_HARNESS_NPM_CLI ??
   resolve(
@@ -36,11 +37,13 @@ async function availablePort() {
 
 async function checkPackage() {
   const work = await mkdtemp(join(process.env.RUNNER_TEMP || tmpdir(), 'mini-harness-pack-'));
-  const mock = await createMockProvider(({ messages }) =>
-    messages.at(-1)?.content === 'Pack smoke test'
-      ? { tool: 'save_task_note', args: { note: 'Installed SDK recorded progress' } }
-      : 'Mock response',
-  );
+  const mock = await createMockProvider(({ messages }) => {
+    const prompt = messages.at(-1)?.content;
+    if (prompt === 'Pack smoke test')
+      return { tool: 'save_task_note', args: { note: 'Installed SDK recorded progress' } };
+    if (prompt === mathPrompt) return String.raw`The fraction is $\frac{1}{2}$.`;
+    return 'Mock response';
+  });
   const { root, paths } = createFixturePaths(mock.url);
   const installed = join(work, 'install');
   const plugin = join(installed, 'task-notes');
@@ -69,6 +72,27 @@ async function checkPackage() {
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
+    const primitivesVendor = 'dist/packages/ui-primitives/src/browser/vendor/';
+    for (const asset of [
+      'katex.js',
+      'katex.min.css',
+      'fonts/KaTeX_Main-Regular.woff2',
+      'katex.LICENSE',
+      'KaTeX-fonts.OFL',
+    ])
+      assert.ok(
+        files.some((file) => file.path === primitivesVendor + asset),
+        'Missing KaTeX asset: ' + asset,
+      );
+    assert.ok(
+      files.every(({ path }) => !/\/fonts\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
+      'Only WOFF2 KaTeX fonts should be shipped',
+    );
+    assert.equal(
+      files.filter(({ path }) => path.endsWith('/fonts/KaTeX_Main-Regular.woff2')).length,
+      1,
+      'KaTeX fonts should be shipped once',
+    );
     assert.ok(
       files.every(
         ({ path }: { path: string }) =>
@@ -396,6 +420,16 @@ async function checkPackage() {
         await page.goto(info.url + '/#token=' + token);
         const replacement = page.getByRole('textbox', { name: 'Replacement message' });
         await expect(replacement).toBeVisible();
+        await replacement.fill(mathPrompt);
+        await page.getByRole('button', { name: 'Send replacement message' }).click();
+        await expect(page.locator('math mfrac')).toHaveText('12');
+        await expect
+          .poll(() =>
+            page.evaluate(() =>
+              [...document.fonts].some((font) => font.family === 'KaTeX_Main' && font.status === 'loaded'),
+            ),
+          )
+          .toBe(true);
         await replacement.fill('Preserve this draft');
         await configure({
           entries: {
