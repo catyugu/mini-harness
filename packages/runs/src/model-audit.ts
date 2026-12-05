@@ -4,7 +4,6 @@ import {
   validateRequestSnapshot,
   type ModelRequestSnapshot,
   type NativeMessage,
-  type NativeUsage,
 } from '@mini-harness/llm/api';
 import type { Plugin } from 'mini-harness/cordis';
 import { modelRequestRecord, requestSettings } from './model-requests.ts';
@@ -15,19 +14,11 @@ import {
   type SessionLogReader,
 } from '@mini-harness/sessions/log-api';
 
-export interface ModelAttempt {
-  requestId: string;
-  runId: string;
-  summary?: true;
-  step?: number;
-  elapsedMs: number;
-  firstTokenMs?: number;
-  usage?: NativeUsage;
+interface ModelDiagnostic {
+  type: 'diagnostic';
+  code: 'invalid-tool-calls' | 'executor-response';
+  message: NativeMessage;
 }
-
-type ModelAudit =
-  | ({ type: 'model-attempt' } & ModelAttempt)
-  | { type: 'diagnostic'; code: 'invalid-tool-calls' | 'executor-response'; message: NativeMessage };
 
 const namespace = 'runs/model-audit';
 
@@ -53,8 +44,8 @@ function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePa
 export function modelAudit(entry: SessionEntry | undefined) {
   const request = modelRequestRecord(entry);
   if (request?.type === 'model-request' && request.request.audit) return request;
-  const record = recordIn<ModelAudit>(entry, namespace);
-  if (record) {
+  const record = recordIn<ModelDiagnostic>(entry, namespace);
+  if (record?.data.type === 'diagnostic') {
     const { id, seq, parentId, data } = record;
     return { ...data, id, seq, parentId };
   }
@@ -64,29 +55,17 @@ export function modelAuditEntries(log: Pick<SessionLogReader, 'entries'>) {
   return log.entries().flatMap((entry) => modelAudit(entry) ?? []);
 }
 
-function append(log: SessionLogPort, data: ModelAudit) {
-  log.append({ type: 'plugin-record', namespace, scope: 'session', data });
-}
-
 function auditRequest(log: SessionLogReader, snapshot: ModelRequestSnapshot) {
   return { messagesPatch: messagePatch(modelMessages(log), snapshot.messages) };
 }
 
-function recordModelAttempt(log: SessionLogPort, attempt: ModelAttempt) {
-  if (
-    modelAudit(log.entry(attempt.requestId))?.type !== 'model-request' ||
-    !Number.isFinite(attempt.elapsedMs) ||
-    attempt.elapsedMs < 0
-  )
-    throw new Error('Invalid recorded model attempt');
-  append(log, { type: 'model-attempt', ...attempt });
-}
-
-function recordModelDiagnostic(
-  log: SessionLogPort,
-  diagnostic: Omit<Extract<ModelAudit, { type: 'diagnostic' }>, 'type'>,
-) {
-  append(log, { type: 'diagnostic', ...diagnostic });
+function recordModelDiagnostic(log: SessionLogPort, diagnostic: Omit<ModelDiagnostic, 'type'>) {
+  log.append({
+    type: 'plugin-record',
+    namespace,
+    scope: 'session',
+    data: { type: 'diagnostic', ...diagnostic },
+  });
 }
 
 function requestRecord(log: SessionLogReader, id: string) {
@@ -106,7 +85,6 @@ export function requestSnapshot(log: SessionLogReader, id: string) {
 
 export const audit = {
   request: auditRequest,
-  attempt: recordModelAttempt,
   diagnostic: recordModelDiagnostic,
 };
 
@@ -118,7 +96,7 @@ declare module 'mini-harness/cordis' {
 
 export const metadata = {
   title: 'Model Audit',
-  description: 'Record replayable model requests, attempts and diagnostics',
+  description: 'Record replayable model requests and execution diagnostics',
 };
 
 const plugin: Plugin.Object = {

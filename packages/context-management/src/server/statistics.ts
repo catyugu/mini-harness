@@ -1,8 +1,7 @@
-import { modelRequestRecord } from '@mini-harness/runs/model-requests';
+import { modelAttemptRecord, modelRequestRecord, type ModelAttempt } from '@mini-harness/runs/model-requests';
 import { transcriptMessage } from '@mini-harness/runs/transcript';
 import { contextSplice } from '@mini-harness/runs/model-context';
 import { toolRecord } from '@mini-harness/runs/tool-journal';
-import { modelAudit, type ModelAttempt } from '@mini-harness/runs/model-audit';
 import type { NativeUsage } from '@mini-harness/llm/api';
 import type { SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { ContextOccupancy, ContextState, TokenTotals } from '../shared/state.ts';
@@ -39,13 +38,14 @@ function occupancy(
   counts: import('@mini-harness/llm/api').InputMeasurement,
   model: ContextOccupancy['model'],
 ): ContextOccupancy {
-  return { ...counts, model, total: counts.system + counts.tools + counts.messages };
+  const { uncalibratedTokens: _uncalibratedTokens, ...measured } = counts;
+  return { ...measured, model, total: measured.system + measured.tools + measured.messages };
 }
 
 function observe(entry: SessionEntry): Observation | undefined {
   const { id, parentId } = entry;
-  const audit = modelAudit(entry);
-  if (audit?.type === 'model-attempt') return audit;
+  const attempt = modelAttemptRecord(entry);
+  if (attempt) return attempt;
   const request = modelRequestRecord(entry);
   if (request?.type === 'model-request' && !request.request.purpose)
     return {

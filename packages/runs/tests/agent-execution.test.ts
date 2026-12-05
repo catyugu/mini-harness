@@ -3,6 +3,7 @@ import { prepareInput } from '@mini-harness/input/prepare';
 import { projectTimeline } from '../src/history.ts';
 import { modelMessages } from '../src/model-context.ts';
 import { modelAuditEntries, requestSnapshot } from '../src/model-audit.ts';
+import { modelAttemptRecord, modelRequestRecord } from '../src/model-requests.ts';
 import { isViewMessage } from '../src/shared/message.ts';
 import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { expectPresent } from '../../../test/support/required.ts';
@@ -698,6 +699,13 @@ test('the retry policy cannot replay a model attempt after output has streamed',
     /Transport closed after output/,
   );
   assert.deepEqual({ requests, retries, deltas }, { requests: 1, retries: 0, deltas: ['Partial'] });
+  const attempts = ctx.harnessSessions
+    .log(record.id)
+    .entries()
+    .flatMap((entry) => modelAttemptRecord(entry) ?? []);
+  assert.equal(attempts.length, 1);
+  assert.equal(attempts[0].usage, undefined);
+  assert.ok(attempts[0].firstTokenMs !== undefined && attempts[0].firstTokenMs <= attempts[0].elapsedMs);
 });
 
 test('request recovery composes with prepared parameters and repeatable message projection', async (t) => {
@@ -782,6 +790,14 @@ test('request recovery composes with prepared parameters and repeatable message 
     { requests, preparations, recoveries, presentations, projections },
     { requests: 3, preparations: 1, recoveries: 2, presentations: 1, projections: 2 },
   );
+  const entries = ctx.harnessSessions.log(record.id).entries();
+  const versions = entries.map(modelRequestRecord).filter((entry) => entry?.type === 'model-request');
+  const attempts = entries.flatMap((entry) => modelAttemptRecord(entry) ?? []);
+  assert.deepEqual(
+    attempts.map(({ requestId }) => requestId),
+    versions.map(({ id }) => id),
+  );
+  assert.equal(new Set(attempts.map(({ runId, step }) => runId + ':' + step)).size, 1);
 });
 
 test('a queued follow-up can preselect the next model and thinking level', async (t) => {

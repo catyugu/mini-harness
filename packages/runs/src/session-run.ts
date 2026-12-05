@@ -28,7 +28,7 @@ import { recordPublisher } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type { MessageMode } from './shared/queue.ts';
 import type {} from './model-audit.ts';
-import { recordRequest } from './model-requests.ts';
+import { recordModelAttempt, recordRequest } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
 import { type PreparedInput, type RunExecutionInput } from './execution-api.ts';
@@ -301,9 +301,8 @@ export async function executeSession(
           return;
         }
         if (event.type === 'model-attempt') {
-          if (!audit) return;
           if (!requestId) throw new Error('Missing model request for attempt');
-          audit.attempt(log, {
+          recordModelAttempt(log, {
             requestId,
             runId,
             step: modelStep,

@@ -46,8 +46,14 @@ export async function requestModel(
   },
 ): Promise<NativeAssistantMessage> {
   const { signal } = request;
-  options.request?.(request);
+  let announceRequest = true;
   for (let attempt = 1; ; attempt++) {
+    if (signal.aborted) return failedMessage(request, signal.reason);
+    if (announceRequest) {
+      options.request?.(request);
+      announceRequest = false;
+      if (signal.aborted) return failedMessage(request, signal.reason);
+    }
     const { model } = request;
     const started = performance.now();
     let firstTokenMs: number | undefined;
@@ -56,7 +62,6 @@ export async function requestModel(
       partial = '',
       thinking = '';
     try {
-      signal.throwIfAborted();
       await llm.stream(request, (event) => {
         if (event.type === 'done') message = event.message;
         else {
@@ -101,7 +106,7 @@ export async function requestModel(
       const next = await options.recover?.(request, failure);
       if (!next) return message;
       request = next;
-      options.request?.(request);
+      announceRequest = true;
       continue;
     }
     try {

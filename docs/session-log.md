@@ -25,8 +25,7 @@ native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 `parentId`, an ISO timestamp and a SHA-256 checksum. Native IDs contain 32
 hexadecimal characters.
 
-A `model-request` entry stores the request configuration before streaming. The optional Model Audit plugin records the exact model-visible input without duplicating history.
-Its parent identifies the active branch snapshot. The optional `messagesPatch` splices
+A `model-request` entry stores the request configuration before streaming. Its parent identifies the active branch snapshot. The optional Model Audit plugin marks the entry as replayable and records the exact model-visible input without duplicating history. The optional `messagesPatch` splices
 only changed messages into that snapshot, including transforms and compaction inputs.
 A content-addressed `tool-schema` record stores each distinct advertised tool list once
 per conversation. Model requests refer to its SHA-256 hash via `toolSchema`.
@@ -88,7 +87,7 @@ Conversation Execution exposes pending and failed deliveries through `harnessCon
 
 A context splice record applies one or more ordered replacements to the parent branch's effective model messages as one durable write. A splice can preserve source identities for one-for-one edits. Full history continues to use the original records. A branch event can carry plugin-owned display descriptors, independently of its domain fields. Each descriptor selects its own content or a source path within the event. Context Management uses this mechanism to display a committed summary without storing it twice. The effective context is updated incrementally as the branch advances and can be read without building the display timeline.
 
-Model requests may record their measured input counts and budget. Model attempts record timing and provider-reported usage by request ID, separately from assistant messages. Conversation settings store plugin-owned values without advancing the branch; null removes a setting.
+Model requests may record measured input counts, the input budget and the uncalibrated estimate used for usage calibration. Model attempt records link timing and any provider-reported usage to a request ID independently of Model Audit. Conversation settings store plugin-owned values without advancing the branch. A null value removes a setting.
 
 Each user message retains its original input presentation and origin alongside the accepted model input. The inbox ID is present for a queued delivery. Model selection is optional. Assistant messages and tool results carry no user input metadata. Transcript validates writes and checks loaded entries on first interpretation. Preparation can
 change the model-visible content while the interface keeps the submitted text and

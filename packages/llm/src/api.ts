@@ -78,6 +78,8 @@ export interface InputMeasurement extends InputTokenCounts {
   window: number;
   budget: number;
   estimated: boolean;
+  /** Total input estimate before applying provider usage calibration. */
+  uncalibratedTokens?: number;
 }
 
 export interface ModelAttemptMetrics {

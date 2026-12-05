@@ -3,6 +3,7 @@ import { contextSplice, modelContext, modelMessages } from '@mini-harness/runs/m
 import { originalMessage } from '@mini-harness/runs/tool-journal';
 import { projectTimeline } from '@mini-harness/runs/history';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
+import { modelAttemptRecord, modelRequestRecord } from '@mini-harness/runs/model-requests';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -47,16 +48,20 @@ function assertPaired(log: SessionLogPort, mock: MockProvider) {
   for (const request of requests) validateRequestSnapshot(requestSnapshot(log, request.id));
 }
 
-test('provider input usage calibrates the next request without compounding previous estimates', async (t) => {
+test('provider input usage calibrates requests without audit or compounding previous estimates', async (t) => {
   const { app, request } = await fixture(t, () => withUsage('Done', 1600));
+  await app.runtime.configuration.update({ entries: { 'model-audit': { disabled: true } } });
   const ctx = app.runtime.plugins.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   for (const text of ['First', 'Second', 'Third']) await sendRun(ctx, session.id, text);
   const log = ctx.harnessSessions.log(session.id);
-  const recorded = modelAuditEntries(log).filter((entry) => entry.type === 'model-request');
+  const recorded = log
+    .entries()
+    .map(modelRequestRecord)
+    .filter((entry) => entry?.type === 'model-request');
   assert.equal(recorded.length, 3);
   for (const entry of recorded.slice(1)) {
-    const measurement = requestSnapshot(log, entry.id).inputMeasurement;
+    const measurement = entry.request.inputMeasurement;
     assert.ok(measurement?.estimated);
     // Only a short exchange was added to the previous request.
     assert.ok(Math.abs(totalTokens(measurement) - 1600) < 200);
@@ -291,7 +296,7 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   assert.ok(checkpoint);
   assert.equal(requestSnapshot(sessionLog, checkpoint.id).maxTokens, 1024);
   const compactedContext = modelContext(sessionLog);
-  assert.ok(modelAuditEntries(sessionLog).some(({ type }) => type === 'model-attempt'));
+  assert.ok(sessionLog.entries().some(modelAttemptRecord));
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {
@@ -383,7 +388,7 @@ test('image rejection offloads all historical images and an irreducible overflow
   await assert.rejects(sendRun(ctx, plain.id, 'Always overflow'), /Automatic compaction is off/);
   const failed = ctx.harnessSessions.log(plain.id);
   assert.equal(modelMessages(failed).filter(({ role }) => role === 'user').length, 1);
-  assert.equal(modelAuditEntries(failed).filter(({ type }) => type === 'model-attempt').length, 1);
+  assert.equal(failed.entries().filter(modelAttemptRecord).length, 1);
 });
 
 test('context overflow offloads images without dropping another plugin’s prepared parameters', async (t) => {
@@ -495,12 +500,25 @@ test('stopping a manual checkpoint or unloading its plugin releases the lane and
   }
 });
 
-test('manual compaction preserves message identities and works without model audit', async (t) => {
-  const { app, mock, request } = await fixture(t, ({ messages }) =>
-    messages.at(-1)?.content.startsWith('Write a continuation checkpoint') ? checkpointFixture : 'Done',
+test('manual compaction preserves message identities and reports usage without model audit', async (t) => {
+  const summaryModel = { provider: 'local-mock', id: 'summary' };
+  const { app, mock, request } = await fixture(
+    t,
+    ({ messages }) =>
+      summary(messages.at(-1)?.content) ? withUsage(checkpointFixture, 800) : withUsage('Done', 1600),
+    (paths) => {
+      const file = join(paths.home, 'models.json');
+      const models = JSON.parse(readFileSync(file, 'utf8'));
+      const catalog = models.providers[summaryModel.provider].models;
+      catalog.push({ ...catalog[0], id: summaryModel.id, name: 'Summary' });
+      writeFileSync(file, JSON.stringify(models));
+    },
   );
   await app.runtime.configuration.update({
-    entries: { 'context-management': { config: { autoCompact: false } }, 'model-audit': { disabled: true } },
+    entries: {
+      'context-management': { config: { autoCompact: false, summaryModel } },
+      'model-audit': { disabled: true },
+    },
   });
   const { body: session } = await request('/sessions', 'POST', {});
   const compact = () => request('/sessions/' + session.id + '/compact', 'POST');
@@ -518,13 +536,34 @@ test('manual compaction preserves message identities and works without model aud
   );
   for (let turn = 0; turn < 6; turn++)
     await sendRun(app.runtime.plugins.ctx, session.id, 'Turn ' + turn + ' ' + 'more context '.repeat(100));
-  const before = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(
-    isViewMessage,
-  );
-  assert.deepEqual(modelAuditEntries(log), []);
+  const before = projectTimeline(log).timeline.filter(isViewMessage);
+  const stats = () => request('/sessions/' + session.id + '/context');
+  const { body: beforeStats } = await stats();
+  assert.equal(beforeStats.steps, 6);
+  assert.deepEqual(beforeStats.usage, { input: 9120, cacheRead: 480, output: 120 });
+
   const compacted = await compact();
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
+  assert.equal(compacted.body.compacted, true);
   assert.equal(mock.requests.length, 7);
+  const { body: afterStats } = await stats();
+  assert.equal(afterStats.steps, 6);
+  assert.deepEqual(afterStats.usage, { input: 9840, cacheRead: 560, output: 140 });
+  assert.ok(afterStats.modelMs > beforeStats.modelMs);
+  assert.ok(afterStats.occupancy.total < beforeStats.occupancy.total);
+  assert.deepEqual(afterStats.assistantUsage, beforeStats.assistantUsage);
+
+  const entries = log.entries();
+  const attempts = entries.flatMap((entry) => modelAttemptRecord(entry) ?? []);
+  const requests = entries.map(modelRequestRecord).filter((entry) => entry?.type === 'model-request');
+  assert.deepEqual(
+    attempts.map(({ requestId }) => requestId),
+    requests.map(({ id }) => id),
+  );
+  assert.equal(attempts.at(-1)?.summary, true);
+  assert.equal(requests.at(-1)?.request.purpose, 'summary');
+  assert.deepEqual(modelAuditEntries(log), []);
+  assert.throws(() => requestSnapshot(log, requests.at(-1)!.id), /Model request not found/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /Image 1 offloaded/);
   assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /iVBORw0KGgo=/);
   assert.ok(log.entries().some((entry) => contextSplice(entry) !== undefined));

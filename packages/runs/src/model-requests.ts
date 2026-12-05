@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   validateRequestSnapshot,
+  type ModelAttemptMetrics,
   type ModelRequestMetadata,
   type ModelRequestSnapshot,
 } from '@mini-harness/llm/api';
@@ -19,11 +20,40 @@ export interface RecordedModelRequest extends Omit<ModelRequestMetadata, 'tools'
   audit?: { messagesPatch?: MessagePatch };
 }
 
+export interface ModelAttempt extends ModelAttemptMetrics {
+  requestId: string;
+  runId: string;
+  summary?: true;
+  step?: number;
+}
+
 type RequestRecord =
   | { type: 'model-request'; request: RecordedModelRequest }
   | { type: 'tool-schema'; tools: ToolSchema[] };
 
+type AttemptRecord = { type: 'model-attempt' } & ModelAttempt;
+
 const namespace = 'llm/request';
+// Attempts retain their on-disk address. Audit diagnostics share the namespace.
+const attemptNamespace = 'runs/model-audit';
+
+export function modelAttemptRecord(entry: SessionEntry | undefined) {
+  const record = recordIn<AttemptRecord>(entry, attemptNamespace);
+  if (record?.data.type !== 'model-attempt') return;
+  const { id, seq, parentId, data } = record;
+  return { ...data, id, seq, parentId };
+}
+
+export function recordModelAttempt(log: SessionLogPort, attempt: ModelAttempt) {
+  if (
+    modelRequestRecord(log.entry(attempt.requestId))?.type !== 'model-request' ||
+    !Number.isFinite(attempt.elapsedMs) ||
+    attempt.elapsedMs < 0
+  )
+    throw new Error('Invalid recorded model attempt');
+  const data: AttemptRecord = { type: 'model-attempt', ...attempt };
+  log.append({ type: 'plugin-record', namespace: attemptNamespace, scope: 'session', data });
+}
 
 export function modelRequestRecord(entry: SessionEntry | undefined) {
   const record = recordIn<RequestRecord>(entry, namespace);

@@ -36,6 +36,8 @@ A stream yields text or thinking deltas, tool calls and a final `done` event con
 
 `validateNativeMessage` checks message shape. `validateRequestSnapshot` and `RequestMessages` validate a complete or incrementally built request, including unique tool-call IDs and exactly matched tool results. A partial tool exchange cannot become the next model request.
 
+[`requestModel`](src/request.ts) reports each request version before its first stream invocation and emits metrics when each invocation settles, including on failure or cancellation. Retries of an unchanged request emit only another attempt. Cancellation before invoking the stream does not produce attempt metrics.
+
 The `model-runtime` entry supplies selection without installing a provider. The default Pi adapter is a separate entry owned by Models. There is no LLM configuration schema or transcript store.
 
 ## Verification
