@@ -6,7 +6,8 @@
   "exports": {
     "./api": "./src/api.ts",
     "./options": "./src/options.ts",
-    "./vocabulary": "./src/vocabulary.ts"
+    "./vocabulary": "./src/vocabulary.ts",
+    "./request": "./src/request.ts"
   },
   "miniHarness": {
     "profileModules": {

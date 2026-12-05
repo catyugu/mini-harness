@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     "./api": "./src/api.ts",
-    "./prompt-api": "./src/prompt-api.ts",
-    "./model-request": "./src/model-request.ts"
+    "./prompt-api": "./src/prompt-api.ts"
   },
   "miniHarness": {
     "profileModules": {

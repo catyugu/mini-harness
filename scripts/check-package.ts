@@ -147,7 +147,7 @@ async function checkPackage() {
       import { createScopeKey, type ScopeKey } from 'mini-harness/scopes';
       import type { ProfileConfiguration, ScopeSettings } from 'mini-harness/configuration';
       import { defineTool } from 'mini-harness/tools';
-      import { executeTools, type ToolExecutorPort } from 'mini-harness/tools/execution';
+      import { executeTools, type ToolExecutor } from 'mini-harness/tools/execution';
       import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
       import type { SessionRecords, SessionEvent, SessionLogPort } from 'mini-harness/sessions';
       import { selectModel } from 'mini-harness/models/selection';
@@ -195,7 +195,7 @@ async function checkPackage() {
       log.file;
       void records.append({ note: 'hello' });
       void selectModel;
-      const executor: ToolExecutorPort = ctx.harnessToolExecutor;
+      const executor: ToolExecutor = ctx.harnessToolExecutor;
       void executeTools;
       void executor;
       const prompt: PromptPort = ctx.harnessPrompt;

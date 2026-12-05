@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Type } from 'typebox';
 import { defineTool } from '../src/api.ts';
-import { nativeExecutor } from '../src/execution.ts';
+import { executeTools } from '../src/execution.ts';
 import { ToolRegistry } from '../src/registry.ts';
 import { Context } from 'mini-harness/cordis';
 import type { ToolDefinition } from '../src/api.ts';
@@ -27,7 +27,7 @@ test('a concurrent cancellation does not hide a genuine tool failure', async () 
     },
   });
   const states: string[] = [];
-  await nativeExecutor.execute([call('one', 'fail'), call('two', 'fail')], registered(tool), {
+  await executeTools([call('one', 'fail'), call('two', 'fail')], registered(tool), {
     signal: controller.signal,
     async deliver(result) {
       states.push(result.state);
@@ -51,7 +51,7 @@ test('a fatal pipeline failure stops dispatch and drains active calls', async ()
   const started: string[] = [];
   let drained = 0;
   await assert.rejects(
-    nativeExecutor.execute(calls, tools, {
+    executeTools(calls, tools, {
       signal: new AbortController().signal,
       start(call) {
         started.push(call.id);

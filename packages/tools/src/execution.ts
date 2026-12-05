@@ -29,24 +29,24 @@ export interface ToolExecution {
   deliver(result: NativeToolMessage, signal: AbortSignal): Promise<void>;
 }
 
-export interface ToolExecutorPort {
+export interface ToolProtocol {
   present(
     systemPrompt: string,
     tools: readonly ToolSchema[],
     context: ToolTurn,
   ): Pick<LlmRequest, 'systemPrompt' | 'tools'>;
   interpret(message: NativeAssistantMessage, context: ToolTurn): NativeAssistantMessage;
-  /** Interpret, execute and deliver a result for each call. */
-  execute(
-    calls: readonly ToolCallPart[],
-    tools: ReadonlyMap<string, ResolvedTool>,
-    execution: ToolExecution,
-  ): Promise<void>;
 }
+
+export type ToolExecutor = (
+  calls: readonly ToolCallPart[],
+  tools: ReadonlyMap<string, ResolvedTool>,
+  execution: ToolExecution,
+) => Promise<void>;
 
 const parallelLimit = 16;
 
-export const executeTools: ToolExecutorPort['execute'] = async (calls, tools, execution) => {
+export const executeTools: ToolExecutor = async (calls, tools, execution) => {
   const { signal } = execution;
   function* jobs() {
     for (const call of calls) {
@@ -138,15 +138,10 @@ async function executeTool(
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    harnessToolExecutor: ToolExecutorPort;
+    harnessToolExecutor: ToolExecutor;
+    harnessToolProtocol: ToolProtocol;
   }
 }
-
-export const nativeExecutor: ToolExecutorPort = {
-  present: (systemPrompt, tools) => ({ systemPrompt, tools: [...tools] }),
-  interpret: (message) => message,
-  execute: executeTools,
-};
 
 export const executorMetadata = {
   title: 'Tool Executor',
@@ -156,6 +151,6 @@ export const executorMetadata = {
 export const executor = {
   provide: ['harnessToolExecutor'],
   apply(ctx: Context) {
-    ctx.provide('harnessToolExecutor', nativeExecutor);
+    ctx.provide('harnessToolExecutor', executeTools);
   },
 };

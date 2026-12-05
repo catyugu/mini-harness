@@ -119,7 +119,7 @@ declare module 'mini-harness/cordis' {
 declare module '@mini-harness/plugin-api/observations' {
   interface CapabilityObservations {
     'run-started': { type: 'run-started'; sessionId: string; run: RunInfo };
-    'run-ended': { type: 'run-ended'; sessionId: string; run: RunInfo };
+    'run-ended': { type: 'run-ended'; sessionId: string; run: RunInfo; answer?: string };
     'input-accepted': {
       type: 'input-accepted';
       sessionId: string;

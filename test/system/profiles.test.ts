@@ -237,11 +237,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     export const provide = ['harnessToolExecutor'];
     export const inject = ['harnessTools', 'harnessModels', 'harnessProcess', 'harnessState'];
     export function apply(ctx) {
-      ctx.provide('harnessToolExecutor', {
-        present: (systemPrompt, tools) => ({ systemPrompt, tools: [...tools] }),
-        interpret: (message) => message,
-        execute: executeTools,
-      });
+      ctx.provide('harnessToolExecutor', executeTools);
       for (const id of ['adapter-one', 'adapter-two']) {
         const resolve = (choice) => choice.provider === id
           ? { provider: id, id: choice.id }
@@ -320,9 +316,9 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
         description,
         parameters,
       }));
-      const result = await app.ctx.harnessAgent.run(app.ctx, {
+      const result = await app.ctx.harnessAgent.run({
         signal,
-        prepare(turn) {
+        prepare() {
           const binding = app.ctx.harnessModels.resolve(model);
           assert.ok(binding);
           return {
@@ -330,9 +326,11 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
             request: {
               model,
               messages,
-              ...executor.present('', schemas, { model, signal, turn }),
+              systemPrompt: '',
+              tools: schemas,
             },
-            executor,
+            executeTools: executor,
+            execution: {},
             tools,
             async deliver(result) {
               messages.push(result);

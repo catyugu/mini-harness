@@ -8,9 +8,8 @@ import {
   type NativeMessage,
 } from '@mini-harness/llm/api';
 import type { ModelCatalogPort } from '@mini-harness/models/api';
-import type { ModelFailure, ModelRetry } from '@mini-harness/agent/api';
 import type { RequestPreparation } from '@mini-harness/runs/execution-events';
-import { requestModel } from '@mini-harness/agent/model-request';
+import { requestModel, type ModelFailure } from '@mini-harness/llm/request';
 import { selectModel } from '@mini-harness/models/selection';
 import { DomainError } from '@mini-harness/platform/errors';
 import {
@@ -50,7 +49,7 @@ export class ContextManagement {
   constructor(
     private readonly models: ModelCatalogPort,
     private readonly binding: ModelBinding,
-    private readonly retry: (failure: ModelFailure) => Promise<ModelRetry | undefined>,
+    private readonly retry: (failure: ModelFailure) => Promise<number | undefined>,
   ) {}
 
   private measure(log: SessionLogPort, request: LlmRequest) {

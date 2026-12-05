@@ -1,6 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
-import type { AgentEvent, ModelFailure, ModelRetry } from '@mini-harness/agent/api';
+import type { AgentEvent } from '@mini-harness/agent/api';
+import type { ModelFailure } from '@mini-harness/llm/request';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { InputSource, PreparedMessage } from '@mini-harness/input/message';
@@ -34,7 +35,7 @@ export interface RequestRecovery extends RequestPreparation {
 
 export type ModelRetryHandler = (
   failure: ModelFailure & { readonly sessionId: string },
-) => ModelRetry | undefined | Promise<ModelRetry | undefined>;
+) => number | undefined | Promise<number | undefined>;
 
 export interface InputContext {
   readonly sessionId: string;

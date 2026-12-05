@@ -79,8 +79,9 @@ export async function executeSession(
   const fallback = ctx.get('harnessModelPreference')?.recent() ?? undefined;
   const models = ctx.get('harnessModels');
   const agent = ctx.get('harnessAgent');
-  const executor = ctx.get('harnessToolExecutor');
-  if (!models || !agent || !executor)
+  const executeTools = ctx.get('harnessToolExecutor');
+  const protocol = ctx.get('harnessToolProtocol');
+  if (!models || !agent || !executeTools)
     throw new DomainError('unavailable', 'Conversation execution requires Models, Agent and a Tool Executor');
   signal.throwIfAborted();
   const log = sessions.log(id);
@@ -184,7 +185,7 @@ export async function executeSession(
     const request = await applyTransforms(
       ctx.events.listeners('runs/prepare-request', target),
       {
-        ...executor.present(systemPrompt, schemas, step),
+        ...(protocol ? protocol.present(systemPrompt, schemas, step) : { systemPrompt, tools: schemas }),
         model,
         messages,
         thinkingLevel: current.thinkingLevel,
@@ -201,7 +202,8 @@ export async function executeSession(
           ...preparation,
           failure,
         }),
-      executor,
+      executeTools,
+      protocol,
       tools: advertisedTools,
       execution: {
         executionId: runId,
@@ -273,7 +275,7 @@ export async function executeSession(
     };
   };
   const answer = await agent
-    .run(ctx, {
+    .run({
       signal,
       retry: modelRetry(ctx, id),
       onEvent: (event) => {

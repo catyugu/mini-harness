@@ -12,12 +12,19 @@ import type { LlmRequest } from 'mini-harness/llm';
 import 'mini-harness/agent';
 
 export function respond(ctx: Context, request: Omit<LlmRequest, 'signal'>, signal: AbortSignal) {
-  return ctx.harnessAgent.run(ctx, {
+  return ctx.harnessAgent.run({
     signal,
     prepare() {
       const binding = ctx.harnessModels.resolve(request.model);
       if (!binding) throw new Error('Model unavailable');
-      return { binding, request, executor: ctx.harnessToolExecutor, tools: new Map() };
+      return {
+        binding,
+        request,
+        executeTools: ctx.harnessToolExecutor,
+        tools: new Map(),
+        execution: {},
+        async deliver() {},
+      };
     },
   });
 }

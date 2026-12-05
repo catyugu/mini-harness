@@ -17,12 +17,11 @@ import type { InboxItem } from '../src/execution-api.ts';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunStreamEvent } from '../src/shared/stream.ts';
 import { executeSession } from '../src/session-run.ts';
-import { nativeExecutor } from '@mini-harness/tools/execution';
+import { executeTools, type ToolExecutor, type ToolProtocol } from '@mini-harness/tools/execution';
 import type { SessionStore } from '@mini-harness/sessions/records';
 import { startTestProfile } from '../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools/api';
 import type { LlmAdapter, NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
-import type { ModelRetry } from '@mini-harness/agent/api';
 import { createFixturePaths } from '../../../test/support/mock-provider.ts';
 
 const model = { provider: 'fixture', id: 'native' };
@@ -49,9 +48,10 @@ const toolsAnswer = (...calls: ToolCallPart[]): NativeAssistantMessage => ({
 async function fixture(
   t: TestContext,
   llm: Pick<LlmAdapter, 'stream'>,
-  retryModel?: () => Promise<ModelRetry>,
+  retryModel?: () => Promise<number>,
   thinkingLevels: (id: string) => ThinkingLevel[] | undefined = () => undefined,
-  executor = nativeExecutor,
+  protocol?: ToolProtocol,
+  executor: ToolExecutor = executeTools,
 ) {
   const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
   const app = await startTestProfile(paths, 'execution', [
@@ -96,6 +96,7 @@ async function fixture(
   });
   ctx.provide('harnessModelPreference', { recent: () => model, remember: () => {} });
   ctx.provide('harnessToolExecutor', executor);
+  if (protocol) ctx.provide('harnessToolProtocol', protocol);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
   if (retryModel) ctx.on('runs/model-retry', retryModel);
   const record = sessions.create();
@@ -157,7 +158,7 @@ function queueInput(
   return new Inbox(log).queue();
 }
 
-test('an alternative executor owns the model protocol and executes without the registered implementation', async (t) => {
+test('a custom tool protocol and executor can be selected independently', async (t) => {
   let requests = 0,
     executions = 0;
   const { agent, ctx, tools, record, sessions } = await fixture(
@@ -172,7 +173,6 @@ test('an alternative executor owns the model protocol and executes without the r
     undefined,
     undefined,
     {
-      ...nativeExecutor,
       present: (systemPrompt, tools) => ({
         systemPrompt: systemPrompt + ' custom protocol: ' + tools.map((tool) => tool.name).join(', '),
       }),
@@ -180,21 +180,21 @@ test('an alternative executor owns the model protocol and executes without the r
         message.content.some((part) => part.type === 'text' && part.text === 'call change')
           ? toolsAnswer(call('custom-call', 'change'))
           : message,
-      async execute(calls, _tools, execution) {
-        for (const call of calls) {
-          await execution.deliver(
-            {
-              role: 'toolResult',
-              toolCallId: call.id,
-              toolName: call.name,
-              content: [{ type: 'text', text: 'changed externally' }],
-              timestamp: Date.now(),
-              state: 'finished',
-            },
-            execution.signal,
-          );
-        }
-      },
+    },
+    async (calls, _tools, execution) => {
+      for (const call of calls) {
+        await execution.deliver(
+          {
+            role: 'toolResult',
+            toolCallId: call.id,
+            toolName: call.name,
+            content: [{ type: 'text', text: 'changed externally' }],
+            timestamp: Date.now(),
+            state: 'finished',
+          },
+          execution.signal,
+        );
+      }
     },
   );
   tools.register(
@@ -698,7 +698,7 @@ test('the retry policy cannot replay a model attempt after output has streamed',
     },
     async () => {
       retries++;
-      return {};
+      return 0;
     },
   );
   const deltas: string[] = [];
@@ -758,10 +758,10 @@ test('request recovery composes with prepared parameters and repeatable message 
     undefined,
     undefined,
     {
-      ...nativeExecutor,
-      present(systemPrompt, tools, step) {
+      interpret: (message) => message,
+      present(systemPrompt, tools) {
         presentations++;
-        return nativeExecutor.present(systemPrompt + ' [presented]', tools, step);
+        return { systemPrompt: systemPrompt + ' [presented]', tools: [...tools] };
       },
     },
   );

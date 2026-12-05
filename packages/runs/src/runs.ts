@@ -148,8 +148,15 @@ export class Runs implements RunPort {
     }
     const result = task.result.finally(() => {
       if (events.writeError) throw events.writeError;
-      this.observe({ type: 'run-ended', sessionId: id, run: structuredClone(info) });
     });
+    const settled = (answer?: string) => {
+      if (!events.writeError)
+        this.observe({ type: 'run-ended', sessionId: id, run: structuredClone(info), answer });
+    };
+    void result.then(
+      (value) => settled(typeof value === 'string' ? value : undefined),
+      () => settled(info.error),
+    );
     const handle = { ...task, result };
     void result.catch(() => {});
     events = new RunEvents(info, handle);

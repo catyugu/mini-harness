@@ -49,7 +49,7 @@ export function seedInbox(
       type: 'enqueue',
       item: {
         ...item,
-        origin: item.origin ?? { source: 'plugin' },
+        origin: item.origin ?? { source: 'user' },
         original: { userText: item.text, attachments: [] },
       },
     },

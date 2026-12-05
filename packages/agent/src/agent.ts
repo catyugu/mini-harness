@@ -1,4 +1,3 @@
-import type { Context } from 'mini-harness/cordis';
 import { isDeepStrictEqual } from 'node:util';
 import {
   assistantFailed,
@@ -7,12 +6,12 @@ import {
   type ToolCallPart,
 } from '@mini-harness/llm/api';
 import type { AgentEvent, AgentPort, AgentRun } from './api.ts';
-import { requestModel } from './model-request.ts';
+import { requestModel } from '@mini-harness/llm/request';
 
 export class AgentLoop implements AgentPort {
   constructor(private readonly limit: () => number) {}
 
-  async run(_ctx: Context, input: AgentRun) {
+  async run(input: AgentRun) {
     const { signal } = input;
     const maxTurns = this.limit();
     const knownCalls = new Set<string>();
@@ -42,11 +41,11 @@ export class AgentLoop implements AgentPort {
           },
         },
       );
-      const { request, executor, execution, deliver } = step;
+      const { request, protocol, executeTools, execution, deliver } = step;
       let result = original;
       let diagnostic: Extract<AgentEvent, { type: 'assistant' }>['diagnostic'];
-      if (!assistantFailed(original)) {
-        result = executor.interpret(original, { model: request.model, turn, signal });
+      if (protocol && !assistantFailed(original)) {
+        result = protocol.interpret(original, { model: request.model, turn, signal });
         if (!isDeepStrictEqual(result, original))
           diagnostic = { code: 'executor-response', message: original };
       }
@@ -74,7 +73,7 @@ export class AgentLoop implements AgentPort {
       if (calls.length) {
         input.onEvent?.({ type: 'phase', phase: 'tools', turn });
         const pending = new Map(calls.map((call) => [call.id, call]));
-        await executor.execute(calls, step.tools, {
+        await executeTools(calls, step.tools, {
           ...execution,
           signal,
           async deliver(result, workSignal) {
@@ -83,7 +82,7 @@ export class AgentLoop implements AgentPort {
               throw new Error('Unmatched tool executor result: ' + result.toolCallId);
             validateNativeMessage(result);
             pending.delete(call.id);
-            await deliver?.(result, workSignal, call);
+            await deliver(result, workSignal, call);
           },
         });
         signal.throwIfAborted();

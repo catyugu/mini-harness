@@ -748,7 +748,7 @@ export const apply = (ctx) => {
   assert.equal(mock.requests.length, 1);
 });
 
-test('a replacement Agent receives a scoped run Fiber and releases its resources on success and failure', async (t) => {
+test('a replacement Agent runs within the configured session scope', async (t) => {
   const { app, paths, request } = await fixture(t);
   const file = join(paths.plugins, 'agent-lifetime.log');
   writePlugin(
@@ -760,10 +760,12 @@ import { appendFileSync } from 'node:fs';
 export const provide = ['harnessAgent', 'agentMarker'];
 export function apply(ctx) {
   ctx.provide('agentMarker', 'session service');
+  ctx.on('runs/setup', (run) => {
+    if (run.fiber === ctx.fiber || run.get('agentMarker') !== 'session service')
+      throw new Error('Missing isolated run context');
+  });
   ctx.provide('harnessAgent', {
-    async run(run, input) {
-      if (run.fiber === ctx.fiber || run.get('agentMarker') !== 'session service')
-        throw new Error('Missing isolated run context');
+    async run(input) {
       const turn = await input.prepare(1);
       const content = turn.request.messages.at(-1).content;
       const text = content[0].text;

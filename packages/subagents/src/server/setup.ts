@@ -157,11 +157,7 @@ export function setup(ctx: Context) {
     }
   };
   ctx.on('harness/observe', (event) => {
-    if (event.type === 'run-ended')
-      notify({
-        run: event.run,
-        answer: event.run.error ?? execution.result(event.sessionId, event.run.id)?.answer,
-      });
+    if (event.type === 'run-ended') notify(event);
   });
   ctx.on('harness/start', () => {
     for (const { id, parentId } of sessions.list()) {

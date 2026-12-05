@@ -1,13 +1,19 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ModelStreamError, validateNativeMessage } from '@mini-harness/llm/api';
+import { ModelStreamError, validateNativeMessage } from './api.ts';
 import type {
   ModelBinding,
   LlmRequest,
   ModelAttemptMetrics,
   ModelErrorKind,
   NativeAssistantMessage,
-} from '@mini-harness/llm/api';
-import type { ModelFailure, ModelRetry } from './api.ts';
+} from './api.ts';
+export interface ModelFailure {
+  readonly model: Readonly<LlmRequest['model']>;
+  readonly attempt: number;
+  readonly error: string;
+  readonly kind?: ModelErrorKind;
+  readonly signal: AbortSignal;
+}
 
 function failedMessage(
   { model, signal }: LlmRequest,
@@ -36,7 +42,7 @@ export async function requestModel(
     delta?(text: string): void;
     thinking?(text: string): void;
     attempt?(metrics: ModelAttemptMetrics): void;
-    retry?(failure: ModelFailure): ModelRetry | undefined | Promise<ModelRetry | undefined>;
+    retry?(failure: ModelFailure): number | undefined | Promise<number | undefined>;
   },
 ): Promise<NativeAssistantMessage> {
   const { signal } = request;
@@ -100,14 +106,11 @@ export async function requestModel(
     }
     try {
       const custom = await options.retry?.(failure);
-      const retry =
-        custom ?? (message.errorKind === 'transient' ? { delayMs: 250 * 2 ** (attempt - 1) } : undefined);
-      if (!retry) return message;
-      if (retry.delayMs !== undefined) {
-        if (!Number.isSafeInteger(retry.delayMs) || retry.delayMs < 0 || retry.delayMs > 2_147_483_647)
-          throw new Error('Invalid model retry delay');
-        if (retry.delayMs) await sleep(retry.delayMs, undefined, { signal });
-      }
+      const delay = custom ?? (message.errorKind === 'transient' ? 250 * 2 ** (attempt - 1) : undefined);
+      if (delay === undefined) return message;
+      if (!Number.isSafeInteger(delay) || delay < 0 || delay > 2_147_483_647)
+        throw new Error('Invalid model retry delay');
+      if (delay) await sleep(delay, undefined, { signal });
     } catch (error) {
       return failedMessage(request, error);
     }
