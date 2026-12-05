@@ -1,6 +1,7 @@
 import { fileRoute, refreshOnFileChange } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { button, diffBlock, iconButton, type DiffLine } from '@mini-harness/ui-primitives/primitives';
+import type { DiffPart } from '@mini-harness/ui-primitives/api';
+import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 
@@ -72,14 +73,14 @@ function setup(ctx: Context) {
         (signal) => browserRequest(ctx, fileRoute(scope, '/files/diff', { path }), { signal }),
         ({ content, truncated }, body) => {
           const lines = content.trimEnd().split('\n');
-          const rows = lines.slice(0, 5000).map((text): DiffLine => {
+          const rows = lines.slice(0, 5000).map((text): DiffPart => {
             if (/^(?:@@|diff |index |--- |\+\+\+ )/.test(text)) return { text, tone: 'muted' };
             if (text.startsWith('+')) return { text, tone: 'added' };
             if (text.startsWith('-')) return { text, tone: 'removed' };
             return { text };
           });
           if (truncated || lines.length > 5000) rows.push({ text: '… Diff is truncated.', tone: 'muted' });
-          body.append(diffBlock(rows));
+          body.append(ctx.miniPrimitives.diffBlock(rows));
         },
       );
       refreshOnFileChange(ctx, scope, root, signal, load);
@@ -131,4 +132,4 @@ function setup(ctx: Context) {
   });
 }
 
-export default { inject: ['miniTabs', 'miniProjections'], provide: [], apply: setup };
+export default { inject: ['miniTabs', 'miniProjections', 'miniPrimitives'], provide: [], apply: setup };
