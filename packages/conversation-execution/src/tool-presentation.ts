@@ -1,32 +1,8 @@
 import type { Context } from 'mini-harness/cordis';
-import { isTextImageContent, type NativeToolMessage, type ToolCallPart } from '@mini-harness/llm/api';
-import type { RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm/api';
+import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+import type { ToolProjection } from './execution-events.ts';
 import { toolRecordOwner, type ToolDisplay } from './shared/tool-record.ts';
-
-export interface ToolProjection {
-  sessionId: string;
-  tool: string;
-  content: NativeToolMessage['content'];
-}
-
-export type ToolActivity =
-  | { type: 'progress'; content?: NativeToolMessage['content'] }
-  | { type: 'output'; text: string; channel: string };
-
-type ToolProjectionHandler = (projection: ToolProjection) => NativeToolMessage['content'] | undefined;
-
-declare module 'mini-harness/cordis' {
-  interface Events {
-    'conversation/tool-projection': ToolProjectionHandler;
-    'runs/tool-activity'(
-      this: Context,
-      source: Readonly<{ sessionId: string; runId: string }>,
-      call: ToolCallPart,
-      activity: ToolActivity,
-      records: RecordPublisher,
-    ): void;
-  }
-}
 
 export function projectTool(target: Context, projection: ToolProjection) {
   let { content } = projection;
@@ -94,12 +70,12 @@ export const metadata = {
 
 export default {
   apply(ctx: Context) {
-    ctx.on('runs/tool-activity', function ({ sessionId, runId }, call, activity, records) {
+    ctx.on('runs/tool-activity', function ({ sessionId, runId }, activity, records) {
       if (activity.type === 'output') {
-        records.append(toolRecordId(runId, call.id), activity.channel, activity.text);
+        records.append(toolRecordId(runId, activity.callId), activity.channel, activity.text);
         return;
       }
-      const { content } = activity;
+      const { call, content } = activity;
       const record = toolRecord(runId, call.id, {
         name: call.name,
         arguments: call.arguments,

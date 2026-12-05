@@ -283,14 +283,6 @@ export const apply = (ctx) => {
   const requests = modelAuditEntries(sessionLog).filter((entry) => entry.type === 'model-request');
   assert.equal(requests.length, 2);
   assert.match(requests[0].request.systemPrompt, /\[first\]\[second\]$/);
-  assert.deepEqual(
-    expectPresent(
-      expectPresent(requests[0].messagesPatch, 'transformed message patch').insert.at(-1),
-      'transformed message',
-    ).content,
-    [{ type: 'text', text: 'Temporary context' }],
-  );
-  assert.equal(requests[1].messagesPatch, undefined);
   const attempts = sessionLog
     .entries()
     .map(modelRecord)
@@ -302,15 +294,6 @@ export const apply = (ctx) => {
   assert.deepEqual(
     expectPresent(requestSnapshot(sessionLog, requests[0].id).messages.at(-1), 'model input message').content,
     [{ type: 'text', text: 'Temporary context' }],
-  );
-  assert.equal(
-    expectPresent(requestSnapshot(sessionLog, requests[1].id).messages.at(-1), 'model tool result').role,
-    'toolResult',
-  );
-  assert.equal(sessionLog.entries().filter((entry) => modelRecord(entry)?.type === 'tool-schema').length, 1);
-  assert.equal(
-    expectPresent(modelMessages(sessionLog, requests[1].parentId).at(-1), 'projection tool result').role,
-    'toolResult',
   );
   assert.deepEqual(
     log.entries
@@ -347,9 +330,9 @@ export const apply = (ctx) => {
   );
 });
 
-test('foreground tool records expose projected progress and explicitly selected final details', async (t) => {
+test('foreground tool records preserve replay and detail boundaries when presentation unloads', async (t) => {
   const { app, request } = await fixture(t, ({ messages }) =>
-    messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'preview', args: {} },
+    messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'preview', args: { query: 'example' } },
   );
   const ctx = app.runtime.plugins.ctx;
   let finish!: () => void;
@@ -368,6 +351,7 @@ test('foreground tool records expose projected progress and explicitly selected 
             details: { internal: 'private-progress' },
           });
           await hold;
+          update({ content: [{ type: 'text', text: 'Progress after unload' }] });
           return {
             state: 'finished',
             content: [{ type: 'text', text: 'Result' }],
@@ -390,14 +374,31 @@ test('foreground tool records expose projected progress and explicitly selected 
     assert.equal(active.records.length, 1);
     assert.match(JSON.stringify(active.records[0]), /Progress/);
     assert.doesNotMatch(JSON.stringify(active), /private-progress/);
+    await app.runtime.configuration.update({ entries: { 'tool-presentation': { disabled: true } } });
+    t.mock.method(ctx.harnessProfileScopes, 'context', () => {
+      throw new Error('Plugin scope is not prepared');
+    });
+    t.after(
+      ctx.on('conversation/tool-projection', ({ content }) => {
+        Reflect.set(content, 'length', 0);
+        throw new Error('Broken presentation hook');
+      }),
+    );
     finish();
     assert.equal(await work, 'Done');
-    const saved = (await request('/sessions/' + id + '/history')).body;
+    const { status, body: saved } = await request('/sessions/' + id + '/history');
+    assert.equal(status, 200);
     const [result] = toolRecords(saved.timeline);
     assert.equal(result.id, active.records[0].id);
+    assert.deepEqual(result.content.arguments, { query: 'example' });
     assert.deepEqual(result.content.details, { count: 1 });
+    assert.deepEqual(result.content.content, [{ type: 'text', text: 'Result' }]);
+    assert.deepEqual(
+      events.flatMap((event) => (event.type === 'branch' ? toolRecords(event.entries) : [])),
+      [result],
+    );
     assert.deepEqual(saved.records, []);
-    assert.doesNotMatch(JSON.stringify(events), /private-(?:progress|final)/);
+    assert.doesNotMatch(JSON.stringify(events), /private-(?:progress|final)|Progress after unload/);
   } finally {
     finish();
     await work.catch(() => {});

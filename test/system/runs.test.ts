@@ -396,41 +396,22 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
 });
 
 test('late observers receive a saved snapshot and stale cursors cannot attach to a newer run', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const app = await createMiniHarnessServer(paths);
-  t.after(async () => {
-    await app.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  const item = app.runtime.plugins.ctx.harnessSessions.create();
-  await sendRun(app.runtime.plugins.ctx, item.id, 'First');
-  const first = app.runtime.plugins.ctx.harnessConversationExecution.info(item.id);
+  const { app } = await fixture(t);
+  const ctx = app.runtime.plugins.ctx;
+  const execution = ctx.harnessConversationExecution;
+  const { id } = ctx.harnessSessions.create();
+  await sendRun(ctx, id, 'First');
+  const first = expectPresent(execution.info(id), 'completed run');
   const events: RunEvent[] = [];
-  assert.ok(first);
-  app.runtime.plugins.ctx.harnessConversationExecution.watch(item.id, first.id, 0, (event) =>
-    events.push(event),
-  );
+  execution.watch(id, first.id, 0, (event) => events.push(event));
   assert.equal(events.length, 1);
-  assert.ok(events[0]);
-  assert.equal(events[0].type, 'snapshot');
-  assert.ok(
-    events[0].type === 'snapshot' &&
-      events[0].timeline.filter(isViewMessage).some(({ role }) => role === 'assistant'),
-  );
-  await sendRun(app.runtime.plugins.ctx, item.id, 'Second');
-  assert.throws(
-    () => app.runtime.plugins.ctx.harnessConversationExecution.watch(item.id, first.id, 0, () => {}),
-    /Run not found/,
-  );
-  const latest = app.runtime.plugins.ctx.harnessConversationExecution.info(item.id);
-  assert.ok(latest);
-  assert.throws(
-    () =>
-      app.runtime.plugins.ctx.harnessConversationExecution.watch(item.id, latest.id, Number.NaN, () => {}),
-    /Invalid event cursor/,
-  );
+  const snapshot = events[0];
+  assert.ok(snapshot?.type === 'snapshot');
+  assert.ok(snapshot.timeline.filter(isViewMessage).some(({ role }) => role === 'assistant'));
+  await sendRun(ctx, id, 'Second');
+  assert.throws(() => execution.watch(id, first.id, 0, () => {}), /Run not found/);
+  const latest = expectPresent(execution.info(id), 'latest run');
+  assert.throws(() => execution.watch(id, latest.id, Number.NaN, () => {}), /Invalid event cursor/);
 });
 
 test('append, torn write and fsync failures evict the writer without acknowledging a queued run', async (t) => {

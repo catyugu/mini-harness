@@ -11,6 +11,7 @@ import type {
   NativeMessage,
   ModelRequestSnapshot,
   ModelBinding,
+  ToolCallPart,
 } from '@mini-harness/llm/api';
 
 import type { ToolTurn } from '@mini-harness/tools/execution';
@@ -58,11 +59,29 @@ interface ToolResultContext extends StepContext {
 
 type ToolResultTransform = Transform<NativeToolMessage['content'], ToolResultContext>;
 
+export interface ToolProjection {
+  sessionId: string;
+  tool: string;
+  content: NativeToolMessage['content'];
+}
+
+export type ToolActivity =
+  | { type: 'progress'; call: ToolCallPart; content?: NativeToolMessage['content'] }
+  | { type: 'output'; callId: string; text: string; channel: string };
+
 declare module 'mini-harness/cordis' {
   interface Events {
     /** Synchronous observer; presentations belong to the committed assistant message. */
     'runs/agent-event'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;
     'runs/tool-result': ToolResultTransform;
+    /** Observe foreground progress for the current model turn. */
+    'runs/tool-activity'(
+      this: Context,
+      source: Readonly<{ sessionId: string; runId: string }>,
+      activity: ToolActivity,
+      records: RecordPublisher,
+    ): void;
+    'conversation/tool-projection'(projection: ToolProjection): NativeToolMessage['content'] | undefined;
     'runs/prepare-input': InputPreparation;
     /** Repeatable message projection, including ephemeral message contributions. */
     'runs/project-messages': MessageProjection;
