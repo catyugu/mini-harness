@@ -479,8 +479,9 @@ async function checkPackage() {
       body: JSON.stringify({ message: 'Pack smoke test' }),
     });
     assert.equal(startedRun.status, 202);
-    const run = await startedRun.json();
-    const chat = await fetch(url + '/events?run=' + run.taskId, { headers });
+    assert.equal(typeof (await startedRun.json()).messageId, 'string');
+    const { run } = await (await fetch(url + '/runs', { headers })).json();
+    const chat = await fetch(url + '/events?run=' + run.id, { headers });
     assert.match(await chat.text(), /Mock response/);
     assert.match(JSON.stringify(mock.requests[0]?.messages), /Task notes are available/);
     const status = await (await fetch(url + '/runs', { headers })).json();
@@ -523,8 +524,8 @@ async function checkPackage() {
       const before = mock.requests.length;
       const response = await write(base + '/runs', 'POST', { message });
       assert.equal(response.status, 202);
-      const run = await response.json();
-      assert.match(await (await get(base + '/events?run=' + run.taskId)).text(), /Mock response/);
+      const { run } = await (await get(base + '/runs')).json();
+      assert.match(await (await get(base + '/events?run=' + run.id)).text(), /Mock response/);
       assert.equal((await (await get(base + '/runs')).json()).run.state, 'completed');
       const request = mock.requests
         .slice(before)
@@ -563,9 +564,9 @@ async function checkPackage() {
       message: 'Installed run strategy',
     });
     assert.equal(switched.status, 202);
-    const switchedRun = await switched.json();
+    const { run: switchedRun } = await (await get('/api/sessions/' + sibling.id + '/runs')).json();
     assert.match(
-      await (await get('/api/sessions/' + sibling.id + '/events?run=' + switchedRun.taskId)).text(),
+      await (await get('/api/sessions/' + sibling.id + '/events?run=' + switchedRun.id)).text(),
       /Scoped echo: Installed run strategy/,
     );
     assert.equal(
@@ -589,9 +590,9 @@ async function checkPackage() {
       model: exampleModel,
     });
     assert.equal(echo.status, 202);
-    const echoRun = await echo.json();
+    const { run: echoRun } = await (await get('/api/sessions/' + sibling.id + '/runs')).json();
     assert.match(
-      await (await get('/api/sessions/' + sibling.id + '/events?run=' + echoRun.taskId)).text(),
+      await (await get('/api/sessions/' + sibling.id + '/events?run=' + echoRun.id)).text(),
       /Echo: Installed model/,
     );
     assert.equal(
@@ -613,9 +614,9 @@ async function checkPackage() {
       model: exampleModel,
     });
     assert.equal(transport.status, 202);
-    const transportRun = await transport.json();
+    const { run: transportRun } = await (await get('/api/sessions/' + sibling.id + '/runs')).json();
     assert.match(
-      await (await get('/api/sessions/' + sibling.id + '/events?run=' + transportRun.taskId)).text(),
+      await (await get('/api/sessions/' + sibling.id + '/events?run=' + transportRun.id)).text(),
       /Scoped model transport/,
     );
     assert.equal((await write('/api/settings', 'PATCH', { scopes: {} })).status, 200);

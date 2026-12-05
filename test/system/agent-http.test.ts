@@ -68,7 +68,9 @@ test(
       message: 'Test native integration',
     });
     assert.equal(started.status, 202);
-    const { taskId: runId } = await started.json();
+    const {
+      run: { id: runId },
+    } = await (await get('/api/sessions/' + session.id + '/runs')).json();
     const stream = await get('/api/sessions/' + session.id + '/events?run=' + runId);
     assert.equal(stream.status, 200);
     const raw = await stream.text();
@@ -93,9 +95,8 @@ test(
     // Native skill command is resolved by the skills plugin, using the configured .mini-harness skill directory.
     const skillRun = await post('/api/sessions/' + session.id + '/runs', { message: '/skill:verification' });
     assert.equal(skillRun.status, 202);
-    const skillRequest = await get(
-      '/api/sessions/' + session.id + '/events?run=' + (await skillRun.json()).taskId,
-    );
+    const { run: skill } = await (await get(sessionPath + '/runs')).json();
+    const skillRequest = await get(sessionPath + '/events?run=' + skill.id);
     assert.equal(skillRequest.status, 200);
     assert.equal((await skillRequest.text()).includes('"type":"error"'), false);
     const directory = await realpath(skillDir);

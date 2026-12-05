@@ -13,9 +13,9 @@ export async function sendRun(
 ) {
   for (let current = execution.currentRun(id); current; current = execution.currentRun(id))
     await current.result.catch(() => {});
-  const receipt = execution.send(id, { message, origin: { source }, ...options });
+  execution.send(id, { message, origin: { source }, ...options });
   const task = execution.currentRun(id);
-  if (!task || task.id !== receipt.taskId) throw new Error('No active run for accepted input');
+  if (!task) throw new Error('No active run after accepting input');
   const stop = emit && execution.watch(id, task.id, 0, emit);
   try {
     await task.result;

@@ -36,10 +36,8 @@ export interface RetryInput extends MessageInput, Partial<ResolvedModelOptions> 
 }
 
 export interface SendReceipt {
+  /** Stable ID of the accepted input, including an idempotent retry. */
   messageId: string;
-  taskId?: string;
-  run?: RunInfo;
-  queue: QueueEntry[];
 }
 
 type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;

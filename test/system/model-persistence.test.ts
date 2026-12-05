@@ -98,12 +98,12 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   renameSync(config, old);
   mkdirSync(config);
   try {
-    const run = execution.send(session.id, {
+    execution.send(session.id, {
       message: 'Accept this despite the unwritable setting',
       model: { provider: 'local-mock', id: 'second-model' },
       origin: { source: 'user' },
     });
-    assert.equal(run.run?.state, 'queued');
+    assert.equal(execution.info(session.id)?.state, 'queued');
     await execution.currentRun(session.id)?.result;
     assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
     await sendRun(context, registry.create().id, 'Use the current preference despite the failed write');

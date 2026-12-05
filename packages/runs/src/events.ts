@@ -28,8 +28,14 @@ export class ActiveRun {
   constructor(
     readonly handle: TaskHandle<void>,
     readonly pending: ReadonlySet<string>,
-    readonly accepted?: (info: RunInfo) => void,
+    private accepted?: (info: RunInfo) => void,
   ) {}
+
+  takeRevisionReceipt() {
+    const accepted = this.accepted;
+    this.accepted = undefined;
+    return accepted;
+  }
 
   activity() {
     return { partial: this.partial, tools: this.tools, records: this.records };

@@ -81,14 +81,13 @@ export function setup(ctx: Context) {
             const deliveryId = createHash('sha256')
               .update(JSON.stringify([id, executionId, callId]))
               .digest('hex');
-            const { messageId, taskId } = execution.send(sessionId, {
+            const receipt = execution.send(sessionId, {
               message,
               mode,
               messageId: 'agent:' + deliveryId,
               origin: { source: 'agent', senderSessionId: id, taskId: executionId, label: 'Agent message' },
             });
-            const receipt = { messageId, taskId };
-            return { ...response(receipt), details: receipt };
+            return { ...response(receipt), details: { ...receipt } };
           },
         }),
     }),

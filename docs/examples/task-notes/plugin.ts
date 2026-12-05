@@ -120,13 +120,13 @@ export function apply(ctx: Context) {
       if (!model || !models.resolve(model))
         throw new HttpError('invalid_input', 'Send a message to the parent conversation first');
       const child = sessions.create({ parentId, title: 'Task follow-up' });
-      const { taskId } = execution.send(child.id, {
+      execution.send(child.id, {
         message,
         model,
         origin: { source: 'plugin', senderSessionId: parentId },
       });
       const run = execution.currentRun(child.id);
-      if (!run || run.id !== taskId) throw new Error('The follow-up could not start');
+      if (!run) throw new Error('The follow-up could not start');
       followUps.set(run.id, run.cancel);
       try {
         await ctx.harnessTasks.wait(run.id, signal);

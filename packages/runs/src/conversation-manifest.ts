@@ -1,6 +1,5 @@
 import type { Plugin } from 'mini-harness/cordis';
 import { ConversationExecution } from './conversation.ts';
-import { inboxNamespace } from './inbox.ts';
 import type { SessionChange } from '@mini-harness/sessions/records';
 import { registerRoutes } from './routes.ts';
 
@@ -30,7 +29,7 @@ const plugin: Plugin.Object = {
       const changed = (event: Event) => {
         if (!(event instanceof CustomEvent)) return;
         const { id, commit } = (event as CustomEvent<SessionChange>).detail;
-        if (commit) execution.replayCommit(id, commit);
+        if (commit) execution.committed(id, commit);
       };
       catalog.events.addEventListener('change', changed);
       return () => catalog.events.removeEventListener('change', changed);
@@ -38,16 +37,6 @@ const plugin: Plugin.Object = {
     ctx.inject(['harnessChanges'], (transport) => {
       const changes = transport.harnessChanges;
       transport.effect(() => changes.register('queue'));
-      transport.effect(() => {
-        const changed = (event: Event) => {
-          if (!(event instanceof CustomEvent)) return;
-          const { id, commit } = (event as CustomEvent<SessionChange>).detail;
-          if (commit?.entry.type === 'plugin-record' && commit.entry.namespace === inboxNamespace)
-            changes.invalidate('queue', id);
-        };
-        catalog.events.addEventListener('change', changed);
-        return () => catalog.events.removeEventListener('change', changed);
-      });
     });
     ctx.inject(['harnessRoutes'], registerRoutes);
   },

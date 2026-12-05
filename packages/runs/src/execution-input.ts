@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { NativeUserMessage } from '@mini-harness/llm/api';
-import type { SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
+import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks/api';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
@@ -27,7 +27,6 @@ export async function withExecutionInput(
   emit: (event: RunStreamEvent) => void,
   execute: (input: RunExecutionInput) => Promise<void>,
   revision?: PreparedRevision,
-  committed?: (entry: SessionEntry) => void,
 ): Promise<void> {
   const submissions = new AbortController();
   const signal = AbortSignal.any([submissions.signal, task.signal]);
@@ -56,8 +55,8 @@ export async function withExecutionInput(
       inboxId,
       origin,
     });
-    const entry = edit ? log.fork(event, edit.parentId, edit.expectedLeafId) : log.append(event);
-    committed?.(entry);
+    if (edit) log.fork(event, edit.parentId, edit.expectedLeafId);
+    else log.append(event);
   }
   const input: RunExecutionInput = {
     task,
@@ -86,8 +85,7 @@ export async function withExecutionInput(
     },
     assistant(message, displays) {
       assertActive();
-      const entry = log.append({ ...messageRecord({ message, runId: task.id }), displays });
-      committed?.(entry);
+      log.append({ ...messageRecord({ message, runId: task.id }), displays });
     },
     toolResult(message, executionId) {
       assertActive();

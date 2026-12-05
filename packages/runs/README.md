@@ -14,7 +14,7 @@ const receipt = ctx.harnessConversationExecution.send(sessionId, {
 });
 ```
 
-`send` synchronously commits a message and returns its stable ID, the current queue projection and the active Run when available. An explicit message ID makes retrying acceptance idempotent within its Session. Programmatic senders supply an origin when they can identify the sender and related Task.
+`send` synchronously accepts an Inbox input and returns its stable message ID. An explicit message ID makes retries idempotent within the Session, including after delivery. Query the queue or Run separately. Programmatic senders supply an origin when they can identify the sender and related Task.
 
 | Mode      | Delivery                                                                                                  |
 | --------- | --------------------------------------------------------------------------------------------------------- |

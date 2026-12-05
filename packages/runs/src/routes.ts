@@ -45,7 +45,7 @@ export function registerRoutes(ctx: Context) {
     const input = await body(20 * 1024 * 1024);
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new HttpError('invalid_input', 'Invalid run request');
-    const { message, model, attachments, thinkingLevel, mode } = input;
+    const { message, model, attachments, thinkingLevel, mode, messageId } = input;
     return new HttpReply(
       202,
       ctx.harnessConversationExecution.send(id, {
@@ -54,6 +54,7 @@ export function registerRoutes(ctx: Context) {
         attachments,
         thinkingLevel,
         mode,
+        messageId,
         origin: { source: 'user' },
       }),
     );

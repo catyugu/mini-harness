@@ -56,10 +56,13 @@ test(
     const start = await fetch(base + '/api/sessions/' + item.id + '/runs', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ message: 'Keep working' }),
+      body: JSON.stringify({ message: 'Keep working', messageId: 'reconnect-input' }),
     });
     assert.equal(start.status, 202);
-    const { taskId: runId } = await start.json();
+    assert.deepEqual(await start.json(), { messageId: 'reconnect-input' });
+    const {
+      run: { id: runId },
+    } = await (await fetch(base + '/api/sessions/' + item.id + '/runs', { headers })).json();
     const response = await fetch(base + '/api/sessions/' + item.id + '/events?run=' + runId, {
       headers,
       signal: controller.signal,
@@ -184,12 +187,23 @@ test(
         },
       }),
     );
-    const { taskId } = execution.send(id, { message: 'Continue' });
+    execution.send(id, { message: 'Continue' });
     const run = expectPresent(execution.currentRun(id), 'new run');
     const events: RunEvent[] = [];
-    const detach = execution.watch(id, expectPresent(taskId, 'run id'), 0, (event) => events.push(event));
+    const inputIdentities: { leafId: string; inputEntryId?: string | null }[] = [];
+    const detach = execution.watch(id, run.id, 0, (event) => {
+      if (
+        event.type === 'branch' &&
+        event.entries.some((entry) => entry.type === 'message' && entry.role === 'user')
+      ) {
+        inputIdentities.push({ leafId: event.leafId, inputEntryId: execution.info(id)?.inputEntryId });
+      }
+      events.push(event);
+    });
     await entered.promise;
     detach();
+    assert.equal(inputIdentities.length, 1);
+    assert.equal(inputIdentities[0].inputEntryId, inputIdentities[0].leafId);
     const messages = events.flatMap((event) =>
       event.type === 'branch' ? event.entries.filter(isViewMessage) : [],
     );
@@ -294,7 +308,10 @@ test(
       message: 'After the first run',
       mode: 'queue',
     });
-    assert.equal(queued.queue.at(-1)?.id, queued.messageId);
+    assert.equal(
+      app.runtime.plugins.ctx.harnessConversationExecution.queue(parent.id).at(-1)?.id,
+      queued.messageId,
+    );
     const child = app.runtime.plugins.ctx.harnessSessions.create({ parentId: parent.id });
     const childWork = sendRun(app.runtime.plugins.ctx, child.id, 'Child');
     const childCancelled = assert.rejects(childWork, /cancelled/);
@@ -570,9 +587,9 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   seedInbox(log, { id: 'recover-this', mode: 'queue', text: 'fail this queued input', images: [] });
   const failed = execution.send(session.id, { message: 'Manual input waiting for delivery', mode: 'queue' });
   execution.cancelQueue(session.id, failed.messageId);
-  assert.equal(failed.run?.state, 'queued');
-  const failedId = expectPresent(failed.taskId, 'failed task');
-  await assert.rejects(expectPresent(execution.currentRun(session.id)?.result, 'active run'));
+  const failedTask = expectPresent(execution.currentRun(session.id), 'active run');
+  const failedId = failedTask.id;
+  await assert.rejects(failedTask.result);
   assert.equal(execution.info(session.id)?.state, 'failed');
   assert.ok(execution.info(session.id)?.inputEntryId);
   const delivered = execution
@@ -598,9 +615,9 @@ test('retry looks up the failed delivery by its native entry identity', async (t
     attachments: [attachment],
     origin: { source: 'user' },
   });
-  assert.equal(accepted.run?.state, 'queued');
-  const acceptedId = expectPresent(accepted.taskId, 'accepted task');
-  await assert.rejects(expectPresent(execution.currentRun(session.id)?.result, 'active run'));
+  const nextTask = expectPresent(execution.currentRun(session.id), 'active run');
+  const acceptedId = nextTask.id;
+  await assert.rejects(nextTask.result);
   assert.equal(
     execution
       .history(session.id)!
@@ -706,11 +723,18 @@ test('independent work releases the conversation lane without consuming or inter
   const failed = assert.rejects(independent.result, /Independent task failed/);
   await entered.promise;
   assert.equal(execution.currentRun(id), undefined);
-  const receipt = execution.send(id, { message: 'Wait for the lane', mode: 'interrupt' });
-  assert.equal(receipt.taskId, independent.id);
-  assert.equal(receipt.run, undefined);
+  const receipt = execution.send(id, {
+    message: 'Wait for the lane',
+    mode: 'interrupt',
+    messageId: 'queued-input',
+  });
+  assert.deepEqual(receipt, { messageId: 'queued-input' });
+  assert.equal(execution.currentRun(id), undefined);
   assert.equal(independent.signal.aborted, false);
-  assert.equal(receipt.queue[0]?.id, receipt.messageId);
+  assert.deepEqual(
+    execution.queue(id).map(({ id }) => id),
+    [receipt.messageId],
+  );
   assert.equal(mock.requests.length, 0);
   release.release();
   await failed;
@@ -747,10 +771,16 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
   app = await createMiniHarnessServer(paths);
   const { harnessConversationExecution: execution } = app.runtime.plugins.ctx;
   assert.equal(execution.currentRun(id), undefined);
-  assert.equal(execution.send(id, message).queue.length, 1);
+  const receipt = execution.send(id, message);
+  assert.deepEqual(receipt, { messageId: message.messageId });
+  assert.deepEqual(
+    execution.queue(id).map(({ id }) => id),
+    [receipt.messageId],
+  );
   await sendRun(app.runtime.plugins.ctx, id, 'Resume', undefined, { mode: 'queue' });
   await execution.currentRun(id)?.result;
-  assert.equal(execution.send(id, message).queue.length, 0);
+  assert.deepEqual(execution.send(id, message), receipt);
+  assert.deepEqual(execution.queue(id), []);
   assert.deepEqual(
     conversationHistory(app.runtime.plugins.ctx, id)
       .timeline.filter(isViewMessage)

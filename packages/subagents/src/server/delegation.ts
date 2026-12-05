@@ -62,13 +62,14 @@ export class Delegation {
       workspaceId: parent.workspaceId,
       title: childTitle(request.task),
     });
-    const { taskId } = this.runs.send(record.id, {
+    this.runs.send(record.id, {
       message: request.task,
       model,
       origin: { source: 'agent', senderSessionId: parentId, taskId: creator, label: 'Agent message' },
       mode: 'queue',
     });
-    if (!taskId) throw new Error('Child conversation accepted the task but could not start: ' + record.id);
-    return { sessionId: record.id, taskId, state: 'accepted' as const };
+    const run = this.runs.currentRun(record.id);
+    if (!run) throw new Error('Child conversation accepted the task but could not start: ' + record.id);
+    return { sessionId: record.id, taskId: run.id, state: 'accepted' as const };
   }
 }

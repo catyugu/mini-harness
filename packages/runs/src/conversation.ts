@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { SessionCommit, SessionEntry, SessionStore } from '@mini-harness/sessions/records';
+import type { SessionCommit, SessionStore } from '@mini-harness/sessions/records';
 import { isRunning, type RunInfo } from './shared/run-state.ts';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
@@ -9,7 +9,7 @@ import { validateModelOptions } from '@mini-harness/llm/options';
 import { observe, type CapabilityObservation } from '@mini-harness/plugin-api/observations';
 import { InvalidTranscript, isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, prepareSubmission, recoverInput } from './inputs.ts';
-import { Inbox, inboxProjection } from './inbox.ts';
+import { Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
 import { defaultMessageMode, messageModes } from './shared/queue.ts';
 import type { RunEvent } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
@@ -102,7 +102,6 @@ export class ConversationExecution implements ConversationExecutionPort {
             (event) => run.publish(event),
             (input) => strategy.execute(ctx, record, input),
             revision,
-            (entry) => this.acceptCommit(id, run, entry, record.parentId),
           ),
         );
       },
@@ -190,36 +189,40 @@ export class ConversationExecution implements ConversationExecutionPort {
     };
   }
 
-  replayCommit(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
+  committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
+    const changes = this.ctx.get('harnessChanges');
+    if (entry.type === 'plugin-record' && entry.namespace === inboxNamespace)
+      changes?.invalidate('queue', id);
     const run = this.activeRuns.get(id);
     if (!run || entry.id !== leafId) return;
+    let accepted: CapabilityObservation | undefined;
     try {
+      const message = transcriptMessage(entry);
+      if (message?.runId === run.handle.id) {
+        if (isUserRecord(message)) {
+          run.inputEntryId = entry.id;
+          accepted = {
+            type: 'input-accepted',
+            sessionId: id,
+            inputEntryId: entry.id,
+            parentId: this.registry.get(id)?.parentId,
+            source: message.origin.source,
+            runSource: (run.source ??= message.origin.source),
+            model: message.selection?.model,
+          };
+          if (message.inboxId) changes?.invalidate('queue', id);
+          else run.takeRevisionReceipt()?.(this.projectRun(id, run));
+        } else if (message.message.role === 'assistant') {
+          run.answerEntryId = entry.id;
+        }
+      }
       const commit = projectEntry(this.registry.log(id), entry, run.handle.id);
       run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
     } catch (error) {
-      this.ctx.logger.error('Could not project conversation commit ' + entry.id, error);
+      this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
       run.resetReplay();
     }
-  }
-
-  private acceptCommit(id: string, run: ActiveRun, entry: SessionEntry, parentId: string | null) {
-    const message = transcriptMessage(entry);
-    if (message?.message.role === 'assistant') run.answerEntryId = entry.id;
-    if (!isUserRecord(message)) return;
-    run.inputEntryId = entry.id;
-    const source = message.origin.source;
-    run.source ??= source;
-    run.accepted?.(this.projectRun(id, run));
-    this.observe(id, {
-      type: 'input-accepted',
-      sessionId: id,
-      inputEntryId: entry.id,
-      parentId,
-      source,
-      runSource: run.source,
-      model: message.selection?.model,
-    });
-    if (message.inboxId) this.ctx.get('harnessChanges')?.invalidate('queue', id);
+    if (accepted) this.observe(id, accepted);
   }
 
   settlements(id: string) {
@@ -241,8 +244,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     const messageId = input.messageId ?? randomUUID();
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
-    if (inbox.has(messageId))
-      return { messageId, taskId: this.laneTask(id)?.id, run: this.info(id), queue: inbox.queue() };
+    if (inbox.has(messageId)) return { messageId };
     if ((origin.source === 'user' || origin.source === 'plugin') && inbox.pending().length >= 16)
       throw new DomainError('conflict', 'Queue is full');
     validateModelOptions(input.model, input.thinkingLevel);
@@ -255,8 +257,8 @@ export class ConversationExecution implements ConversationExecutionPort {
     const active = this.laneTask(id);
     if (active && this.currentRun(id)?.id === active.id && mode === 'interrupt' && !inbox.paused)
       active.cancel(interruptReason);
-    const task = active ?? this.wake(id);
-    return { messageId, taskId: task?.id, run: this.info(id), queue: inbox.queue() };
+    if (!active) this.wake(id);
+    return { messageId };
   }
 
   stop(id: string) {
