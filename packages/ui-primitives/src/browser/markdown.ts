@@ -11,11 +11,9 @@ const inlineMath =
 
 export const markdownSource = new WeakMap<HTMLElement, string>();
 
-export function renderMarkdown(
-  target: HTMLElement,
-  text: string,
-  linkIcon?: (href: string) => Parameters<typeof icon>[0] | undefined,
-) {
+type LinkIcon = (href: string) => Parameters<typeof icon>[0] | undefined;
+
+export function renderMarkdown(target: HTMLElement, text: string, linkIcon?: LinkIcon) {
   target.classList.add('markdown');
   markdownSource.set(target, text);
   // Only placeholders emitted by this parse can select formulas for rendering.
@@ -62,7 +60,33 @@ export function renderMarkdown(
       },
     ],
   });
-  const fragment = purify.sanitize(parser.parse(text, { async: false }), {
+  const fragment = markdownFragment(parser.parser(parser.lexer(text)), linkIcon);
+  for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
+    const formula = formulas.get(placeholder.getAttribute('title') ?? '');
+    if (!formula) continue;
+    const { text, displayMode } = formula;
+    const math = document.createElement(displayMode ? 'div' : 'span');
+    if (displayMode) math.className = 'markdown-math';
+    try {
+      katex.render(text, math, {
+        displayMode,
+        trust: false,
+        throwOnError: false,
+        maxSize: 20,
+        maxExpand: 200,
+      });
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      math.classList.add('katex-error');
+      math.textContent = text;
+    }
+    placeholder.replaceWith(math);
+  }
+  target.replaceChildren(fragment);
+}
+
+function markdownFragment(html: string, linkIcon?: LinkIcon) {
+  const fragment = purify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: [
       'a',
@@ -162,26 +186,5 @@ export function renderMarkdown(
     pre.replaceWith(box);
     box.append(header, pre);
   }
-  for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
-    const formula = formulas.get(placeholder.getAttribute('title') ?? '');
-    if (!formula) continue;
-    const { text, displayMode } = formula;
-    const math = document.createElement(displayMode ? 'div' : 'span');
-    if (displayMode) math.className = 'markdown-math';
-    try {
-      katex.render(text, math, {
-        displayMode,
-        trust: false,
-        throwOnError: false,
-        maxSize: 20,
-        maxExpand: 200,
-      });
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error;
-      math.classList.add('katex-error');
-      math.textContent = text;
-    }
-    placeholder.replaceWith(math);
-  }
-  target.replaceChildren(fragment);
+  return fragment;
 }
