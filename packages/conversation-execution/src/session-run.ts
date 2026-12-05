@@ -20,6 +20,7 @@ import {
 } from '@mini-harness/llm/api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type {} from './model-audit.ts';
+import type {} from './tool-presentation.ts';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
@@ -37,10 +38,15 @@ export async function executeSession(
   record: SessionRecord,
   input: RunExecutionInput,
 ) {
-  const dependencies = scope.inject(
-    ['harnessModels', 'harnessModelSelection', 'harnessAgent', 'harnessToolExecutor', 'harnessRunRecords'],
-    () => {},
-  );
+  const required = [
+    'harnessModels',
+    'harnessModelSelection',
+    'harnessAgent',
+    'harnessToolExecutor',
+    'harnessRunRecords',
+  ];
+  if (scope.get('harnessToolPresentation')) required.push('harnessToolPresentation');
+  const dependencies = scope.inject(required, () => {});
   try {
     const fiber = await dependencies;
     if (fiber.state !== FiberState.ACTIVE)
@@ -68,6 +74,7 @@ async function runAgent(
   } = options;
   const { harnessModels: models, harnessAgent: agent, harnessToolExecutor: executeTools } = ctx;
   const protocol = ctx.get('harnessToolProtocol');
+  const presentation = ctx.get('harnessToolPresentation');
   signal.throwIfAborted();
   const log = sessions.log(id);
   if (revisionParentId === undefined) closeUnfinishedTools(log);
@@ -124,7 +131,6 @@ async function runAgent(
   const audit = ctx.get('harnessModelAudit');
   const publisher = ctx.harnessRunRecords;
   const target = scopeTarget(ctx);
-  const toolPresentation = ctx.bail('runs/tool-presentation', publisher, runId);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
   const prepareTurn = async (turn: number): Promise<AgentTurn> => {
     const current = transcriptSelection(log);
@@ -201,13 +207,14 @@ async function runAgent(
           const tool = advertisedTools.get(call.name);
           if (tool && ctx.get('harnessToolPolicy')?.(id, tool) === false)
             return { state: 'denied', reason: 'Tool denied by conversation policy: ' + call.name };
-          toolPresentation?.start(call);
+          presentation?.show(target, id, publisher, runId, call);
           return undefined;
         },
         update: (call, update) => {
-          if (!toolTransforms().length) toolPresentation?.update?.(call, update);
+          if (!toolTransforms().length)
+            presentation?.show(target, id, publisher, runId, call, update.content);
         },
-        write: toolPresentation?.write,
+        write: (call, text, channel) => presentation?.write(publisher, runId, call.id, text, channel),
         async deliver(output, toolSignal) {
           const hooks = toolTransforms();
           if (output.state !== 'finished' || !hooks.length) {

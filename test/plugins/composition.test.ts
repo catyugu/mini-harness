@@ -1,6 +1,5 @@
-import { conversationHistory, sendRun } from '../support/runs.ts';
+import { toolRecords, conversationHistory, sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
-import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -246,14 +245,9 @@ export const apply = (ctx, config) => {
   assert.match(JSON.stringify(await runTool(tool, 'scope', {})), new RegExp(parent.id));
   assert.equal(await sendRun(app.runtime.plugins.ctx, parent.id, 'Run scoped greeting'), 'Finished greeting');
   const saved = (await request('/sessions/' + parent.id + '/history')).body;
-  assert.equal(
-    expectPresent(
-      saved.timeline.find(
-        (message: { role: string; content: { text?: string }[] }) => message.role === 'toolResult',
-      ),
-      'persisted tool result',
-    ).content[0]?.text,
-    'Greeting returned.',
+  assert.deepEqual(
+    expectPresent(toolRecords(saved.timeline)[0], 'persisted tool result').content.content?.[0],
+    { type: 'text', text: 'Greeting returned.' },
   );
   assert.ok(JSON.stringify(mock.requests).includes(parent.workspaceId + ':' + parent.id));
 
@@ -565,12 +559,9 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   assert.equal((await preview(sibling.id)).body.text, 'application file');
   const lastTool = (id: string) =>
     expectPresent(
-      conversationHistory(app.runtime.plugins.ctx, id)
-        .timeline.filter(isViewMessage)
-        .filter((message) => message.role === 'toolResult')
-        .at(-1),
+      toolRecords(conversationHistory(app.runtime.plugins.ctx, id).timeline).at(-1),
       'tool result',
-    );
+    ).content;
   await sendRun(app.runtime.plugins.ctx, child.id, 'read in inherited scope');
   assert.match(JSON.stringify(lastTool(child.id).content), /scoped file/);
   await sendRun(app.runtime.plugins.ctx, sibling.id, 'read in sibling');
@@ -582,7 +573,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   ]) {
     await sendRun(app.runtime.plugins.ctx, id, 'shell execution');
     assert.deepEqual((await request('/shell/approvals')).body, []);
-    assert.equal(lastTool(id).toolState, 'finished');
+    assert.equal(lastTool(id).state, 'finished');
     assert.match(JSON.stringify(lastTool(id).content), new RegExp(expected));
   }
 });
@@ -721,11 +712,11 @@ export const apply = (ctx) => {
   });
   assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(inherited.id)?.state, 'completed');
   assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(explicit.id)?.state, 'completed');
-  assert.ok(
-    conversationHistory(app.runtime.plugins.ctx, parent.id)
-      .timeline.filter(isViewMessage)
-      .filter((message) => message.role === 'toolResult')
-      .every(({ toolState }) => toolState === 'finished'),
+  assert.deepEqual(
+    toolRecords(conversationHistory(app.runtime.plugins.ctx, parent.id).timeline).map(
+      ({ content }) => content.state,
+    ),
+    ['finished', 'finished', 'finished'],
   );
   assert.deepEqual(app.runtime.plugins.ctx.harnessModelPreference.recent(), applicationChoice);
   assert.equal(

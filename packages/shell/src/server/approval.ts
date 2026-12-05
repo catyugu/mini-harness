@@ -1,4 +1,4 @@
-import type {} from '@mini-harness/conversation/display-events';
+import type {} from '@mini-harness/conversation/session-data';
 import type {} from '@mini-harness/conversation-execution/permissions';
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';

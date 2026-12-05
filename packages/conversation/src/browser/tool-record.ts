@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/stream';
+import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 import { imageMime } from './conversation/attachment-card.ts';

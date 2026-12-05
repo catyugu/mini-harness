@@ -1,8 +1,7 @@
-import type { NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
 import type { HistoryEntry } from './message.ts';
 import type { TaskState } from '@mini-harness/tasks/api';
 import type { MessageOrigin } from '@mini-harness/input/message';
-import type { RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { ModelChoice, ResolvedModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 
 export interface RunInfo {
@@ -77,41 +76,12 @@ interface BranchCommit {
   forked: boolean;
 }
 
-export interface ToolDisplay {
-  name: string;
-  state: ToolResultState | 'running';
-  content?: NativeToolMessage['content'];
-  arguments?: unknown;
-  details?: Record<string, unknown>;
-  elapsedMs?: number;
-}
-
-export const toolRecordOwner = 'tool-presentation';
-
-export function toolRecordId(runId: string, callId: string) {
-  return toolRecordOwner + ':' + JSON.stringify([runId, callId]);
-}
-
-export function toolRecord(runId: string, callId: string, content: ToolDisplay): SessionDisplayRecord {
-  return {
-    type: 'record',
-    id: toolRecordId(runId, callId),
-    plugin: toolRecordOwner,
-    instanceId: toolRecordOwner,
-    kind: content.name,
-    title: content.name,
-    content,
-  };
-}
-
 export type RunEvent = StreamEvent & { sequence: number };
 
 export type AssistantStreamEvent = { type: 'assistant-start' } | { type: 'delta'; text: string };
 export type RunStreamEvent = RecordUpdate | AssistantStreamEvent;
 
-/** Runtime-only record channels are never part of the durable history projection. */
-export type LiveRecord = SessionDisplayRecord & { streams?: Readonly<Record<string, string>> };
-
+export type { LiveRecord } from '@mini-harness/sessions/display-record';
 /** Volatile presentation updates. Only the producer interprets its data and channel names. */
 type RecordUpdate =
   | { type: 'record-update'; operation: 'set'; record: LiveRecord }
@@ -152,8 +122,6 @@ function commitActivity({ partial, records }: RunActivity, entries: readonly His
   for (const entry of entries) {
     if (entry.type === 'record') records = records.filter(({ id }) => id !== entry.id);
     else if (entry.role === 'assistant') partial = '';
-    else if (entry.role === 'toolResult')
-      records = records.filter(({ id }) => id !== toolRecordId(entry.runId, entry.toolCallId));
   }
   return { partial, records };
 }

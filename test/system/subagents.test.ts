@@ -1,4 +1,10 @@
-import { conversationHistory, sendRun, activeRunCount, seedInboxPause } from '../support/runs.ts';
+import {
+  conversationHistory,
+  sendRun,
+  activeRunCount,
+  seedInboxPause,
+  toolRecords,
+} from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import test from 'node:test';
@@ -55,15 +61,9 @@ test(
       },
     });
     const parent = app.runtime.plugins.ctx.harnessSessions.create();
-    const toolResults: Extract<
-      import('@mini-harness/conversation-execution/message').ViewMessage,
-      { role: 'toolResult' }
-    >[] = [];
+    const toolResults: ReturnType<typeof toolRecords> = [];
     await sendRun(app.runtime.plugins.ctx, parent.id, 'root task', (event) => {
-      if (event.type === 'branch')
-        toolResults.push(
-          ...event.entries.filter((entry) => entry.type === 'message' && entry.role === 'toolResult'),
-        );
+      if (event.type === 'branch') toolResults.push(...toolRecords(event.entries));
     });
     await waitUntil(
       () => app.runtime.plugins.ctx.harnessSessions.descendants([parent.id]).length,
@@ -104,16 +104,14 @@ test(
     );
     assert.ok(
       toolResults.some(
-        (event) => event.toolState === 'finished' && event.details?.sessionId === childRecord.id,
+        ({ content }) => content.state === 'finished' && content.details?.sessionId === childRecord.id,
       ),
     );
     const check = app.runtime.plugins.ctx.harnessSessions.create();
     await sendRun(app.runtime.plugins.ctx, check.id, 'read policy');
-    const result = conversationHistory(app.runtime.plugins.ctx, check.id)
-      .timeline.filter(isViewMessage)
-      .find((message) => message.role === 'toolResult');
+    const result = toolRecords(conversationHistory(app.runtime.plugins.ctx, check.id).timeline)[0]?.content;
     assert.ok(result);
-    assert.equal(result.toolState, 'finished');
+    assert.equal(result.state, 'finished');
     assert.match(JSON.stringify(result.content), /private fixture/);
     await waitUntil(
       () => activeRunCount(app.runtime.plugins.ctx),

@@ -1,5 +1,5 @@
 import { runTool } from '@mini-harness/tools/execution';
-import { seedInboxPause, sendRun } from '../support/runs.ts';
+import { seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,14 +23,9 @@ test('enabled Shell runs consecutive commands without approval and respects read
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   assert.deepEqual((await request('/shell/approvals')).body, []);
   const history = (await request('/sessions/' + session.id + '/history')).body.timeline;
-  const results = history.filter((message: { role: string }) => message.role === 'toolResult');
+  const results = toolRecords(history);
   assert.equal(results.length, 2);
-  assert.ok(
-    results.every(
-      (result: { details: { exitCode: number }; toolState: string }) =>
-        result.details.exitCode === 0 && result.toolState === 'finished',
-    ),
-  );
+  assert.ok(results.every(({ content }) => content.details?.exitCode === 0 && content.state === 'finished'));
   assert.equal(
     (await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'readOnly' })).status,
     200,
@@ -155,10 +150,11 @@ test('foreground Shell streams live output and commits one final result', async 
     assert.equal(await work, 'Done');
     const completed = (await request('/sessions/' + id + '/history')).body;
     assert.deepEqual(completed.records, []);
-    const results = completed.timeline.filter((entry: { role?: string }) => entry.role === 'toolResult');
+    const results = toolRecords(completed.timeline);
     assert.equal(results.length, 1);
-    assert.deepEqual(results[0].details, { exitCode: 0, timeoutMs: 15000 });
-    assert.match(JSON.stringify(results[0].content), /final-shell-output/);
+    assert.equal(results[0].id, active.records[0].id);
+    assert.deepEqual(results[0].content.details, { exitCode: 0, timeoutMs: 15000 });
+    assert.match(JSON.stringify(results[0].content.content), /final-shell-output/);
   } finally {
     release();
     await work.catch(() => {});

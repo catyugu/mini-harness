@@ -5,21 +5,29 @@ import { transcriptMessage } from './transcript.ts';
 import { displayRecords } from '@mini-harness/sessions/projection';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { NativeToolMessage } from '@mini-harness/llm/api';
+import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isRunning, type RunHistoryEntry } from './shared/stream.ts';
 
 import type { runRecords } from './run-records.ts';
+
+type PresentToolResult = (
+  log: SessionLogReader,
+  entry: SessionEntry,
+  runId: string,
+  message: NativeToolMessage,
+) => SessionDisplayRecord;
 
 /** Project visible messages and run attribution without constructing model context. */
 export function projectTimeline(
   log: SessionLogReader,
   records: ReturnType<typeof runRecords> = [],
   leafId = log.leafId,
+  presentToolResult?: PresentToolResult,
 ) {
   const branch = log.branch(leafId);
   const branchIds = new Set(branch.map(({ id }) => id));
   const timeline: RunHistoryEntry[] = [];
-  const calls = new Map<string, unknown>();
   let model: ModelChoice | undefined, thinkingLevel: ThinkingLevel | undefined;
   let index = 0;
   let runId: string | undefined;
@@ -37,16 +45,9 @@ export function projectTimeline(
   }
   for (const entry of branch) {
     advance(entry.seq);
-    const commit = projectEntry(log, entry, runId, (message, owner) =>
-      calls.get(JSON.stringify([owner, message.toolCallId])),
-    );
+    const commit = projectEntry(log, entry, runId, presentToolResult);
     if (commit.selection) ({ model, thinkingLevel } = commit.selection);
-    for (const item of commit.entries) {
-      if (item.type === 'message' && item.role === 'assistant')
-        for (const part of item.content)
-          if (part.type === 'toolCall') calls.set(JSON.stringify([item.runId, part.id]), part.arguments);
-      timeline.push(item);
-    }
+    timeline.push(...commit.entries);
   }
   advance(Infinity);
   return { timeline, leafId, model, thinkingLevel };
@@ -57,21 +58,7 @@ export function projectEntry(
   log: SessionLogReader,
   entry: SessionEntry,
   runId: string | undefined,
-  toolArguments = (message: NativeToolMessage, owner: string): unknown => {
-    for (let id = entry.parentId; id !== null; ) {
-      const parent = log.entry(id);
-      if (!parent) break;
-      const data = transcriptMessage(parent);
-      const messageAtParent = data?.runId === owner ? data.message : undefined;
-      if (messageAtParent?.role === 'assistant') {
-        const call = messageAtParent.content.find(
-          (part) => part.type === 'toolCall' && part.id === message.toolCallId,
-        );
-        if (call?.type === 'toolCall') return call.arguments;
-      }
-      id = parent.parentId;
-    }
-  },
+  presentToolResult?: PresentToolResult,
 ) {
   const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
     runId ? { ...record, runId } : record,
@@ -80,8 +67,8 @@ export function projectEntry(
   const stored = data ?? storedMessage(log, entry);
   if (stored) {
     const { message, runId } = stored;
-    const args = message.role === 'toolResult' ? toolArguments(message, runId) : undefined;
-    entries.push(displayMessage(entry, message, runId, args));
+    if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));
+    else if (presentToolResult) entries.push({ ...presentToolResult(log, entry, runId, message), runId });
   }
   return { entries, selection: data?.selection };
 }

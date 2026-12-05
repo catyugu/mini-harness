@@ -1,12 +1,6 @@
 import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 import type { MessageOrigin } from '@mini-harness/input/message';
-import type {
-  NativeAssistantMessage,
-  NativeContent,
-  NativeToolMessage,
-  TextPart,
-  ToolResultState,
-} from '@mini-harness/llm/api';
+import type { NativeAssistantMessage, NativeContent, TextPart } from '@mini-harness/llm/api';
 
 export type MessageContent = readonly NativeContent[];
 
@@ -39,19 +33,7 @@ interface AssistantViewMessage extends MessageFields {
   content: NativeAssistantMessage['content'];
 }
 
-interface ToolViewMessage extends MessageFields {
-  role: 'toolResult';
-  runId: string;
-  content: NativeToolMessage['content'];
-  toolName: string;
-  toolCallId: string;
-  toolState: ToolResultState;
-  arguments?: unknown;
-  details?: Record<string, unknown>;
-  elapsedMs?: number;
-}
-
-export type ViewMessage = UserViewMessage | AssistantViewMessage | ToolViewMessage;
+export type ViewMessage = UserViewMessage | AssistantViewMessage;
 
 export type HistoryEntry = ViewMessage | (SessionDisplayRecord & { runId?: string });
 

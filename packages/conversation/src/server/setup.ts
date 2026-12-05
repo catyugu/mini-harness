@@ -6,7 +6,6 @@ import type { RunSnapshot, SessionSummary } from '../shared/api.ts';
 import { eventStream } from '@mini-harness/transport/http';
 import { HttpError } from '@mini-harness/transport/routes';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
-import { projectHistory, projectRecord } from './display-events.ts';
 
 export function setupSessionData(ctx: Context) {
   const { harnessSessions: sessions, harnessConversationExecution: execution, harnessChanges: changes } = ctx;
@@ -74,13 +73,7 @@ export function setup(ctx: Context) {
   });
 
   add('/api/sessions/:id/history', ({ params: { id } }): RunSnapshot => {
-    const snapshot = execution.snapshot(id);
-    return {
-      ...snapshot,
-      timeline: projectHistory(ctx, id, snapshot.timeline),
-      queue: execution.queue(id),
-      records: snapshot.records.map((record) => projectRecord(ctx, id, record)),
-    };
+    return { ...execution.snapshot(id), queue: execution.queue(id) };
   });
 
   add('/api/sessions/:id/events', ({ params: { id }, url, response }) => {
@@ -93,17 +86,7 @@ export function setup(ctx: Context) {
       runId,
       Number(url.searchParams.get('after') ?? 0),
       (event) => {
-        if (event.type === 'snapshot')
-          stream.send({
-            ...event,
-            timeline: projectHistory(ctx, id, event.timeline),
-            records: event.records.map((record) => projectRecord(ctx, id, record)),
-          });
-        else if (event.type === 'branch')
-          stream.send({ ...event, entries: projectHistory(ctx, id, event.entries) });
-        else if (event.type === 'record-update' && event.operation === 'set')
-          stream.send({ ...event, record: projectRecord(ctx, id, event.record) });
-        else stream.send(event);
+        stream.send(event);
         if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run)) response.end();
       },
       () => response.end(),

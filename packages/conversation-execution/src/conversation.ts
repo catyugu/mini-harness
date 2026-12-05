@@ -215,7 +215,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           run.answerEntryId = entry.id;
         }
       }
-      const commit = projectEntry(this.registry.log(id), entry, run.handle.id);
+      const commit = projectEntry(this.registry.log(id), entry, run.handle.id, this.toolPresenter(id));
       run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
     } catch (error) {
       this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
@@ -339,8 +339,16 @@ export class ConversationExecution implements ConversationExecutionPort {
     return recoverInput(this.registry, run);
   }
 
+  private toolPresenter(id: string) {
+    const scope = this.ctx.harnessProfileScopes.context(`session:${id}`);
+    const presentation = scope.get('harnessToolPresentation');
+    return presentation?.result.bind(presentation, scopeTarget(scope, this.registry.runScope(id)), id);
+  }
+
   history(id: string, leafId?: string | null) {
-    return this.registry.inspectLog(id, (log) => projectTimeline(log, runRecords(this.registry, id), leafId));
+    return this.registry.inspectLog(id, (log) =>
+      projectTimeline(log, runRecords(this.registry, id), leafId, this.toolPresenter(id)),
+    );
   }
 
   snapshot(id: string) {

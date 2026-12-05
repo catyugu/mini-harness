@@ -1,6 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import type { RunSubmission } from '@mini-harness/conversation-execution/api';
-import type { StreamEvent } from '@mini-harness/conversation-execution/stream';
+import type { RunHistoryEntry, StreamEvent } from '@mini-harness/conversation-execution/stream';
+import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
 import type { SessionLogPort } from '@mini-harness/sessions/records';
 import type { InputSource } from '@mini-harness/input/message';
 
@@ -27,6 +28,14 @@ export async function sendRun(
 
 export function conversationHistory(ctx: Pick<Context, 'harnessConversationExecution'>, id: string) {
   return ctx.harnessConversationExecution.history(id);
+}
+
+export function toolRecords(entries: readonly RunHistoryEntry[]) {
+  return entries.flatMap((entry) =>
+    entry.type === 'record' && entry.plugin === toolRecordOwner
+      ? [{ ...entry, content: entry.content as ToolDisplay }]
+      : [],
+  );
 }
 
 export function activeRunCount(ctx: Pick<Context, 'harnessConversationExecution' | 'harnessSessions'>) {

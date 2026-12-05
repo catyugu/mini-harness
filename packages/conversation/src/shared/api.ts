@@ -11,3 +11,9 @@ export interface SessionSummary extends SessionRecord {
 export interface RunSnapshot extends RunProjection {
   queue: QueueEntry[];
 }
+
+declare module 'mini-harness/cordis' {
+  interface Events {
+    'conversation/waiting-for-user'(sessionId: string): true | void;
+  }
+}

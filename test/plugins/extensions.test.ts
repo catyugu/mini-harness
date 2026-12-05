@@ -2,14 +2,16 @@ import { modelRecord } from '@mini-harness/conversation-execution/model-requests
 import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
 import { modelContext, modelMessages } from '@mini-harness/conversation-execution/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/conversation-execution/model-audit';
-import { conversationHistory, sendRun, seedInbox } from '../support/runs.ts';
+import { conversationHistory, sendRun, seedInbox, toolRecords } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture } from '../support/api-fixture.ts';
+import { fixture, waitUntil } from '../support/api-fixture.ts';
+import { defineTool } from '@mini-harness/tools/api';
+import type { StreamEvent } from '@mini-harness/conversation-execution/stream';
 
 import { writePlugin } from '../support/plugin-fixture.ts';
 
@@ -343,6 +345,63 @@ export const apply = (ctx) => {
     await sendRun(app.runtime.plugins.ctx, session.id, 'Restore the built-in LLM'),
     'Mock response',
   );
+});
+
+test('foreground tool records expose projected progress and explicitly selected final details', async (t) => {
+  const { app, request } = await fixture(t, ({ messages }) =>
+    messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'preview', args: {} },
+  );
+  const ctx = app.runtime.plugins.ctx;
+  let finish!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  t.after(
+    ctx.harnessTools.register(
+      defineTool({
+        name: 'preview',
+        description: 'Return synthetic preview metadata',
+        parameters: { type: 'object' },
+        async execute(_args, { update }) {
+          update({
+            content: [{ type: 'text', text: 'Progress' }],
+            details: { internal: 'private-progress' },
+          });
+          await hold;
+          return {
+            state: 'finished',
+            content: [{ type: 'text', text: 'Result' }],
+            details: { count: 1, internal: 'private-final' },
+            detailKeys: ['count'],
+          };
+        },
+      }),
+    ),
+  );
+  const { id } = ctx.harnessSessions.create();
+  const events: StreamEvent[] = [];
+  const work = sendRun(ctx, id, 'Preview a result', (event) => events.push(event));
+  try {
+    await waitUntil(
+      () => ctx.harnessConversationExecution.snapshot(id).records,
+      (records) => records.some(({ content }) => JSON.stringify(content).includes('Progress')),
+    );
+    const active = (await request('/sessions/' + id + '/history')).body;
+    assert.equal(active.records.length, 1);
+    assert.match(JSON.stringify(active.records[0]), /Progress/);
+    assert.doesNotMatch(JSON.stringify(active), /private-progress/);
+    finish();
+    assert.equal(await work, 'Done');
+    const saved = (await request('/sessions/' + id + '/history')).body;
+    const [result] = toolRecords(saved.timeline);
+    assert.equal(result.id, active.records[0].id);
+    assert.deepEqual(result.content.details, { count: 1 });
+    assert.deepEqual(saved.records, []);
+    assert.doesNotMatch(JSON.stringify(events), /private-(?:progress|final)/);
+  } finally {
+    finish();
+    await work.catch(() => {});
+  }
 });
 
 test('a failed model-visible transform preserves the execution and never sends the raw result', async (t) => {

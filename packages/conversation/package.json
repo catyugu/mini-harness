@@ -9,7 +9,7 @@
     "./browser/tool-record": "./src/browser/tool-record.ts",
     "./browser/history-api": "./src/browser/history-api.ts",
     "./browser/navigation-api": "./src/browser/navigation-api.ts",
-    "./display-events": "./src/server/display-events.ts"
+    "./session-data": "./src/shared/api.ts"
   },
   "miniHarness": {
     "profileModules": {

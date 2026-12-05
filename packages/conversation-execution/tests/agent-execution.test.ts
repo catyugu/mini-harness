@@ -310,9 +310,7 @@ test('tool execution uses the advertised registration and does not execute a hot
   });
   assert.equal(executions, 0);
   assert.equal(
-    projectTimeline(sessions.log(record.id))
-      .timeline.filter(isViewMessage)
-      .find((message) => message.role === 'toolResult')?.toolState,
+    modelMessages(sessions.log(record.id)).find((message) => message.role === 'toolResult')?.state,
     'error',
   );
 });
@@ -352,9 +350,7 @@ test('malformed tool arguments become durable error results without invoking the
   );
   assert.equal(executions, 0);
   assert.equal(
-    projectTimeline(sessions.log(record.id))
-      .timeline.filter(isViewMessage)
-      .filter((message) => message.role === 'toolResult').length,
+    modelMessages(sessions.log(record.id)).filter((message) => message.role === 'toolResult').length,
     1,
   );
 });
@@ -396,13 +392,11 @@ test('cancellation closes the whole tool batch durably and never executes later 
     agent.prompt(ctx, record, 'Run tools', () => {}, { signal: controller.signal }),
     /Stopped by test/,
   );
-  const results = projectTimeline(sessions.log(record.id))
-    .timeline.filter(isViewMessage)
-    .filter((message) => message.role === 'toolResult');
+  const results = modelMessages(sessions.log(record.id)).filter((message) => message.role === 'toolResult');
   assert.equal(ranFirst, 1);
   assert.equal(ranSecond, 0);
   assert.deepEqual(
-    results.map(({ toolCallId, toolState }) => [toolCallId, toolState]),
+    results.map(({ toolCallId, state }) => [toolCallId, state]),
     [
       ['one', 'cancelled'],
       ['two', 'skipped'],
@@ -552,10 +546,9 @@ test('steered and queued inputs apply the selected model and thinking level at d
   ]);
   assert.deepEqual(projectTimeline(log).model, { ...model, id: 'new-model' });
   assert.equal(
-    projectTimeline(log)
-      .timeline.filter(isViewMessage)
+    modelMessages(log)
       .filter((message) => message.role === 'toolResult')
-      .find(({ toolCallId }) => toolCallId === 'steered-call')?.toolState,
+      .find(({ toolCallId }) => toolCallId === 'steered-call')?.state,
     'skipped',
   );
   assert.deepEqual(new Inbox(log).pending(), []);

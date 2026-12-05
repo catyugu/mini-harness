@@ -100,9 +100,9 @@
       "types": "./dist/types/packages/agent/src/prompt-api.d.ts",
       "default": "./dist/packages/agent/src/prompt-api.js"
     },
-    "./conversation/display-events": {
-      "types": "./dist/types/packages/conversation/src/server/display-events.d.ts",
-      "default": "./dist/packages/conversation/src/server/display-events.js"
+    "./conversation-execution/tool-presentation": {
+      "types": "./dist/types/packages/conversation-execution/src/tool-presentation.d.ts",
+      "default": "./dist/packages/conversation-execution/src/tool-presentation.js"
     },
     "./conversation/composer": {
       "types": "./dist/types/packages/conversation/src/browser/composer-api.d.ts",

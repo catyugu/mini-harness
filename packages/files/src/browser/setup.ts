@@ -3,6 +3,7 @@ import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/
 import type { Context } from 'mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import { fileTree } from './tree.ts';
+import { toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 
 function setup(ctx: Context) {
   type Directory = { path: string; expanded: Set<string> };
@@ -41,8 +42,9 @@ function setup(ctx: Context) {
           const { run, history } = runs.get();
           const paths = new Set<string>();
           for (const entry of history?.timeline ?? []) {
-            if (entry.type !== 'message' || entry.role !== 'toolResult' || entry.runId !== run?.id) continue;
-            const path = entry.details?.changedPath;
+            if (entry.type !== 'record' || entry.plugin !== toolRecordOwner || entry.runId !== run?.id)
+              continue;
+            const path = (entry.content as ToolView).details?.changedPath;
             if (typeof path === 'string') paths.add(path);
           }
           node.hidden = !paths.size;

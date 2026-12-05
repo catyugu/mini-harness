@@ -1,6 +1,6 @@
 import type { RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
-import { toolRecord, type LiveRecord } from '@mini-harness/conversation-execution/stream';
+import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { MessageActionTarget } from '../history-api.ts';
 
 export const textOf = (content: MessageContent = []) =>
@@ -10,7 +10,7 @@ export const textOf = (content: MessageContent = []) =>
     .join('\n');
 
 export function hasContent(entry: RunHistoryEntry) {
-  if (entry.type !== 'message' || entry.role === 'toolResult') return true;
+  if (entry.type !== 'message') return true;
   if (entry.role === 'user' && entry.attachments.length) return true;
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
@@ -25,7 +25,7 @@ interface Turn {
   target?: Extract<MessageActionTarget, { type: 'assistant-turn' }>;
 }
 
-type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' | 'toolResult' }> | Turn;
+type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' }> | Turn;
 
 export function groupHistory(
   entries: readonly RunHistoryEntry[],
@@ -70,19 +70,6 @@ export function groupHistory(
       continue;
     }
     const { parts } = response(entry.id, entry.runId);
-    if (entry.role === 'toolResult') {
-      parts.push(
-        toolRecord(entry.runId, entry.toolCallId, {
-          name: entry.toolName,
-          state: entry.toolState,
-          arguments: entry.arguments,
-          content: entry.content,
-          details: entry.details,
-          elapsedMs: entry.elapsedMs,
-        }),
-      );
-      continue;
-    }
     assistant.push(entry);
     const blocks = entry.content;
     let adjacent = true;

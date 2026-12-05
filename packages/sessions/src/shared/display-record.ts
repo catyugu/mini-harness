@@ -21,9 +21,14 @@ export interface SessionDisplayRecord {
   content?: unknown;
 }
 
+export interface LiveRecord extends SessionDisplayRecord {
+  activity?: string;
+  streams?: Readonly<Record<string, string>>;
+}
+
 /** Producer-facing live publication; the run owns the stream state and wire protocol. */
 export interface RecordPublisher {
-  set(record: SessionDisplayRecord): void;
+  set(record: Omit<LiveRecord, 'streams'>): void;
   append(id: string, channel: string, text: string): void;
   remove(id: string): void;
 }
