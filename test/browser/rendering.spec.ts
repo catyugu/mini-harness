@@ -43,16 +43,17 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
       writeFileSync(
         join(folder, 'web.js'),
         `
+    import { toolCard, toolRecordOwner } from "mini-harness/conversation/tool-record";
     export const inject = ["miniMessages"];
 
     export const apply = (ctx) => {
-          ctx.effect(() => ctx.miniMessages.registerTool('ls', (_tool, signal) => {
+          ctx.effect(() => ctx.miniMessages.registerRecord(toolRecordOwner, 'ls', toolCard({ body: (_tool, signal) => {
             document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers ?? 0) + 1);
             signal.addEventListener('abort', () => {
               document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers) - 1);
             }, { once: true });
             throw new Error('broken fixture tool renderer');
-          }));
+          } })));
         };
     `,
       );

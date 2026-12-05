@@ -1,6 +1,6 @@
 import type { RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
-import type { LiveRecord, ToolProgress } from '@mini-harness/conversation-execution/stream';
+import { toolRecord, type LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { MessageActionTarget } from '../history-api.ts';
 
 export const textOf = (content: MessageContent = []) =>
@@ -15,11 +15,7 @@ export function hasContent(entry: RunHistoryEntry) {
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 
-type TurnPart =
-  | { type: 'text'; id: string; text: string }
-  | { type: 'partial' }
-  | Extract<RunHistoryEntry, { type: 'record' } | { role: 'toolResult' }>
-  | ToolProgress;
+type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
 
 interface Turn {
   type: 'turn';
@@ -35,7 +31,6 @@ export function groupHistory(
   entries: readonly RunHistoryEntry[],
   runId: string | undefined,
   partial: string,
-  tools: readonly ToolProgress[],
   records: readonly LiveRecord[],
 ): HistoryRow[] {
   const rows: HistoryRow[] = [];
@@ -76,7 +71,16 @@ export function groupHistory(
     }
     const { parts } = response(entry.id, entry.runId);
     if (entry.role === 'toolResult') {
-      parts.push(entry);
+      parts.push(
+        toolRecord(entry.runId, entry.toolCallId, {
+          name: entry.toolName,
+          state: entry.toolState,
+          arguments: entry.arguments,
+          content: entry.content,
+          details: entry.details,
+          elapsedMs: entry.elapsedMs,
+        }),
+      );
       continue;
     }
     assistant.push(entry);
@@ -97,11 +101,7 @@ export function groupHistory(
   for (const entry of records) {
     response(entry.id, runId).parts.push(entry);
   }
-  if (partial || tools.length) {
-    const { parts } = response('pending', runId);
-    if (partial) parts.push({ type: 'partial' });
-    parts.push(...tools);
-  }
+  if (partial) response('pending', runId).parts.push({ type: 'partial' });
   finish();
   return rows;
 }

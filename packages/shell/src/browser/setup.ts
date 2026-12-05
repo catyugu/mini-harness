@@ -1,8 +1,8 @@
+import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { button, field } from '@mini-harness/ui-primitives/primitives';
 import { shellLimits } from '../shared/limits.ts';
-import type { ToolView } from '@mini-harness/conversation/browser/history-api';
 import { registerApprovals } from './approval.ts';
 
 function registerConfiguration(ctx: Context) {
@@ -125,9 +125,26 @@ function renderDiagnostics({ details }: ToolView) {
 const setup = async (ctx: Context) => {
   await registerApprovals(ctx);
   ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
-  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderResult));
-  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderExitCode, 'summary'));
-  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderInput, 'input'));
-  ctx.effect(() => ctx.miniMessages.registerTool('shell', renderDiagnostics, 'diagnostics'));
+  ctx.effect(() =>
+    ctx.miniMessages.registerRecord(
+      toolRecordOwner,
+      'shell',
+      toolCard({
+        body: renderResult,
+        summary: renderExitCode,
+      }),
+    ),
+  );
+  for (const [field, render] of Object.entries({
+    input: renderInput,
+    summary: renderExitCode,
+    diagnostics: renderDiagnostics,
+  })) {
+    ctx.effect(() =>
+      ctx.miniMessages.registerRecord(toolRecordOwner, field + ':shell', ({ content }) =>
+        render(content as ToolView),
+      ),
+    );
+  }
 };
 export default { inject: ['miniMessages', 'miniProjections'], provide: [], apply: setup };

@@ -521,6 +521,9 @@ importers:
 
   packages/subagents:
     dependencies:
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../conversation
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../conversation-execution

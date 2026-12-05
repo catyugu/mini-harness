@@ -6,6 +6,7 @@
   "exports": {
     "./browser/composer-api": "./src/browser/composer-api.ts",
     "./browser/run-projection-api": "./src/browser/run-projection-api.ts",
+    "./browser/tool-record": "./src/browser/tool-record.ts",
     "./browser/history-api": "./src/browser/history-api.ts",
     "./browser/navigation-api": "./src/browser/navigation-api.ts",
     "./display-events": "./src/server/display-events.ts"

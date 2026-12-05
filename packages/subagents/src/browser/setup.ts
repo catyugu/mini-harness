@@ -1,3 +1,4 @@
+import { toolCard, toolRecordOwner } from '@mini-harness/conversation/browser/tool-record';
 import { registerConfiguration } from './configuration.ts';
 import type { Context } from 'mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation-execution/stream';
@@ -130,48 +131,42 @@ const setup = (ctx: Context) => {
   }, 1000);
   ctx.effect(() => () => clearInterval(timer));
   ctx.effect(() =>
-    ctx.miniMessages.registerTool('delegate', ({ details }, lifetime) => {
-      const sessionId = details?.sessionId;
-      if (typeof sessionId !== 'string') return;
-      const text = document.createElement('span');
-      text.className = 'subagent-receipt';
-      const update = () => {
-        const child = services.session(sessionId);
-        text.textContent = child
-          ? child.title + ' · ' + runStatus(child.run, child.waitingForUser)
-          : 'Accepted';
-      };
-      services.onConversationChange(update, lifetime);
-      update();
-      return text;
-    }),
-  );
-  ctx.effect(() =>
-    ctx.miniMessages.registerTool(
+    ctx.miniMessages.registerRecord(
+      toolRecordOwner,
       'delegate',
-      ({ details }) => {
-        const sessionId = details?.sessionId;
-        if (typeof sessionId !== 'string') return;
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'link-button';
-        button.append(icon('chevron'), document.createTextNode(' Open child conversation'));
-        button.onclick = () => services.openConversation(sessionId);
-        return button;
-      },
-      'action',
-    ),
-  );
-  ctx.effect(() =>
-    ctx.miniMessages.registerTool(
-      'delegate',
-      ({ details }) => {
-        if (details?.state !== 'accepted') return;
-        const node = document.createElement('span');
-        node.textContent = 'Accepted';
-        return node;
-      },
-      'status',
+      toolCard({
+        body: ({ details }, lifetime) => {
+          const sessionId = details?.sessionId;
+          if (typeof sessionId !== 'string') return;
+          const text = document.createElement('span');
+          text.className = 'subagent-receipt';
+          const update = () => {
+            const child = services.session(sessionId);
+            text.textContent = child
+              ? child.title + ' · ' + runStatus(child.run, child.waitingForUser)
+              : 'Accepted';
+          };
+          services.onConversationChange(update, lifetime);
+          update();
+          return text;
+        },
+        action: ({ details }) => {
+          const sessionId = details?.sessionId;
+          if (typeof sessionId !== 'string') return;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'link-button';
+          button.append(icon('chevron'), document.createTextNode(' Open child conversation'));
+          button.onclick = () => services.openConversation(sessionId);
+          return button;
+        },
+        status: ({ details }) => {
+          if (details?.state !== 'accepted') return;
+          const node = document.createElement('span');
+          node.textContent = 'Accepted';
+          return node;
+        },
+      }),
     ),
   );
 };

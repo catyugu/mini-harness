@@ -1,5 +1,5 @@
+import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import type { Context } from 'mini-harness/cordis';
-import type { ToolView } from '@mini-harness/conversation/browser/history-api';
 import type { Work, WorkOutput } from '../shared/work.ts';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { icon } from '@mini-harness/ui-primitives/icons';
@@ -93,16 +93,32 @@ function setup(ctx: Context) {
   const open = () => panel.matches(':popover-open');
   let expanded: ReturnType<typeof createOutput> | undefined;
 
-  function input(task: Work) {
-    return ctx.miniMessages.render(toolView(task), signal, 'input')?.textContent;
+  function toolLabel(task: Work, field: 'input' | 'summary' | 'diagnostics') {
+    if (!active) return;
+    const renderer = ctx.miniMessages.recordRenderer(toolRecordOwner, field + ':' + task.tool);
+    if (!renderer) return;
+    const data = toolView(task);
+    return ctx.miniMessages.renderRecord(
+      renderer,
+      {
+        type: 'record',
+        id: task.id,
+        plugin: toolRecordOwner,
+        instanceId: toolRecordOwner,
+        kind: task.tool,
+        title: task.name,
+        content: data,
+      },
+      { sessionId: active, signal },
+    )?.node.textContent;
   }
 
   function label(task: Work) {
-    return input(task) || task.name;
+    return toolLabel(task, 'input') || task.name;
   }
 
   function statusLabel(task: Work) {
-    return ctx.miniMessages.render(toolView(task), signal, 'summary')?.textContent || status(task);
+    return toolLabel(task, 'summary') || status(task);
   }
 
   function closeOutput() {
@@ -120,7 +136,7 @@ function setup(ctx: Context) {
       <pre class="task-output" aria-label="Task output"></pre>
     </div>`);
     const command = required(node.querySelector<HTMLElement>('.task-input'));
-    const commandText = input(task) ?? JSON.stringify(task.arguments, null, 2);
+    const commandText = toolLabel(task, 'input') ?? JSON.stringify(task.arguments, null, 2);
     command.hidden = !commandText;
     required(command.querySelector('pre')).textContent = commandText;
     const copy = (text: () => string, title: string) => {
@@ -152,11 +168,7 @@ function setup(ctx: Context) {
         output.textContent = shown;
         if (following) output.scrollTop = output.scrollHeight;
       }
-      const diagnostics = ctx.miniMessages.render(
-        toolView(next),
-        lifetime.signal,
-        'diagnostics',
-      )?.textContent;
+      const diagnostics = toolLabel(next, 'diagnostics');
       warning.textContent = [
         truncated ? 'Earlier output was truncated' : '',
         diagnostics,
@@ -353,7 +365,7 @@ function setup(ctx: Context) {
   browser.onConversationChange(() => {
     if (browser.session()?.id !== active) void refresh();
   }, signal);
-  ctx.miniMessages.subscribeToTools(() => {
+  ctx.miniMessages.subscribeToRecords(() => {
     closeOutput();
     render();
     events.dispatchEvent(new Event('change'));
@@ -401,17 +413,19 @@ function setup(ctx: Context) {
     update();
     return node;
   };
-  ctx.effect(() => ctx.miniMessages.registerTool('start_background', receipt));
   ctx.effect(() =>
-    ctx.miniMessages.registerTool(
+    ctx.miniMessages.registerRecord(
+      toolRecordOwner,
       'start_background',
-      ({ details }) => {
-        if (details?.state !== 'accepted') return;
-        const node = document.createElement('span');
-        node.textContent = 'Accepted';
-        return node;
-      },
-      'status',
+      toolCard({
+        body: receipt,
+        status: ({ details }) => {
+          if (details?.state !== 'accepted') return;
+          const node = document.createElement('span');
+          node.textContent = 'Accepted';
+          return node;
+        },
+      }),
     ),
   );
   void refresh();

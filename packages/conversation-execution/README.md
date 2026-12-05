@@ -61,7 +61,7 @@ Preparation and recovery hooks transform `ModelRequestSnapshot` data. The hook c
 
 Within a Run, `harnessRunRecords` supplies the same publisher to the strategy and to the target context supplied by `runs/setup`. Plugins may open, update and remove live records, then commit their own display through Sessions. A committed display replaces a live record with the same ID. Agent event observers can attach displays to an assistant commit when they require atomicity. Publication snapshots payloads and retains the last 1 Mi characters per stream channel.
 
-Uncommitted text and foreground tool output stream separately from branch commits. Conversation Execution owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. The Files plugin exposes its successful writes in tool result details and derives its run summary from the conversation history.
+Uncommitted text streams separately from branch commits. The tool-presentation plugin publishes foreground tool progress and output through the Run record publisher. Conversation Execution owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. The Files plugin exposes its successful writes in tool result details and derives its run summary from the conversation history.
 
 See [execution](../../docs/subsystems/execution.md) and [the Session Log format](../../docs/session-log.md).
 

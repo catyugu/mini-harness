@@ -1,3 +1,4 @@
+import { toolRecordOwner } from '@mini-harness/conversation-execution/stream';
 import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { hasContent } from './timeline.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -63,8 +64,8 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
     if (browser.session()?.waitingForUser) return 'Waiting for user…';
     if (state.status === 'reconnecting') return 'Reconnecting…';
     if (state.run?.state === 'queued') return 'Queued…';
-    const tool = state.tools.at(-1);
-    if (tool) return 'Running ' + tool.name + '…';
+    const tool = [...state.records].reverse().find(({ plugin }) => plugin === toolRecordOwner);
+    if (tool) return 'Running ' + tool.title + '…';
     return isRunning(state.run) ? 'Thinking…' : '';
   }
 
@@ -101,7 +102,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
   }
   browser.onConversationChange(renderSelection, signal);
   runs.subscribe(
-    ['history', 'run', 'queue', 'status', 'tools', 'loadError', 'connectionError'],
+    ['history', 'run', 'queue', 'status', 'records', 'loadError', 'connectionError'],
     render,
     signal,
   );

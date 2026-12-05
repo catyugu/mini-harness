@@ -1,4 +1,9 @@
-import type { RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
+import {
+  toolRecordOwner,
+  type LiveRecord,
+  type RunHistoryEntry,
+  type ToolDisplay,
+} from '@mini-harness/conversation-execution/stream';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm/api';
 import type { Context } from 'mini-harness/cordis';
@@ -47,15 +52,19 @@ export function projectHistory(
   );
 }
 
-export function projectToolEvent<T extends { name: string; content?: NativeToolMessage['content'] }>(
-  ctx: Context,
-  sessionId: string,
-  event: T,
-): T {
-  return event.content === undefined
-    ? event
-    : {
-        ...event,
-        content: projectTool(ctx, { sessionId, tool: event.name, content: event.content }),
-      };
+export function projectRecord(ctx: Context, sessionId: string, record: LiveRecord): LiveRecord {
+  if (record.plugin !== toolRecordOwner) return record;
+  const data = record.content as ToolDisplay;
+  if (!data.content) return record;
+  return {
+    ...record,
+    content: {
+      ...data,
+      content: projectTool(ctx, {
+        sessionId,
+        tool: data.name,
+        content: data.content,
+      }),
+    },
+  };
 }

@@ -342,7 +342,7 @@ export class ConversationExecution implements ConversationExecutionPort {
   snapshot(id: string) {
     return {
       ...this.history(id),
-      ...(this.activeRuns.get(id)?.activity() ?? { partial: '', tools: [], records: [] }),
+      ...(this.activeRuns.get(id)?.activity() ?? { partial: '', records: [] }),
       run: this.info(id),
     };
   }
@@ -397,7 +397,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (!keyForRun) throw new DomainError('not_found', 'Conversation not found');
     const active = this.activeRuns.get(id);
     const run = active?.handle.id === task.id ? active : undefined;
-    const fiber = tagScope(scope.extend(), keyForRun).plugin({
+    const fiber = tagScope(scope.isolate('harnessRunRecords'), keyForRun).plugin({
       provide: run ? ['harnessRunRecords'] : [],
       apply(ctx) {
         if (!run) return;

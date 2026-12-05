@@ -21,6 +21,7 @@
       "@mini-harness/inbox-policy": "./src/inbox.ts#deliveryPolicy",
       "@mini-harness/tool-policy": "./src/permission-policy.ts",
       "@mini-harness/run-execution": "./src/session-run.ts",
+      "@mini-harness/tool-presentation": "./src/tool-presentation.ts",
       "@mini-harness/agent-reasoning": "./src/reasoning.ts#plugin",
       "@mini-harness/conversation-execution": "./src/conversation-manifest.ts",
       "@mini-harness/model-audit": "./src/model-audit.ts"

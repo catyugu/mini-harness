@@ -6,6 +6,7 @@ import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { InputSource, PreparedMessage } from '@mini-harness/input/message';
 import type {
+  ToolCallPart,
   NativeUserMessage,
   NativeToolMessage,
   NativeMessage,
@@ -13,7 +14,7 @@ import type {
   ModelBinding,
 } from '@mini-harness/llm/api';
 
-import type { ToolTurn } from '@mini-harness/tools/execution';
+import type { ToolExecution, ToolTurn } from '@mini-harness/tools/execution';
 
 export interface StepContext extends ToolTurn {
   readonly sessionId: string;
@@ -63,6 +64,10 @@ declare module 'mini-harness/cordis' {
     /** Synchronous observer; presentations belong to the committed assistant message. */
     'runs/agent-event'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;
     'runs/tool-result': ToolResultTransform;
+    'runs/tool-presentation'(
+      records: RecordPublisher,
+      runId: string,
+    ): (Pick<ToolExecution, 'update' | 'write'> & { start(call: ToolCallPart): void }) | void;
     'runs/prepare-input': InputPreparation;
     /** Repeatable message projection, including ephemeral message contributions. */
     'runs/project-messages': MessageProjection;

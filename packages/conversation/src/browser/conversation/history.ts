@@ -30,15 +30,14 @@ export function mountHistory(ctx: Context, extensions: MessageContributions, sig
   );
 
   function render() {
-    const { history, run, partial, tools, records } = runs.get();
-    if (history) view.history(history.timeline, run, partial, tools, records);
+    const { history, run, partial, records } = runs.get();
+    if (history) view.history(history.timeline, run, partial, records);
     else view.reset();
   }
   extensions.subscribe(view.refreshActions, signal);
-  extensions.subscribeToTools(view.refreshTools, signal);
   extensions.subscribeToFooters(render, signal);
   extensions.subscribeToRecords(render, signal);
-  runs.subscribe(['history', 'run', 'tools', 'records'], render, signal);
+  runs.subscribe(['history', 'run', 'records'], render, signal);
   runs.subscribe(
     ['partial'],
     () => {

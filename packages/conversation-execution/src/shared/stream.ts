@@ -1,4 +1,4 @@
-import type { NativeToolMessage } from '@mini-harness/llm/api';
+import type { NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
 import type { HistoryEntry } from './message.ts';
 import type { TaskState } from '@mini-harness/tasks/api';
 import type { MessageOrigin } from '@mini-harness/input/message';
@@ -56,7 +56,6 @@ export interface RunHistory {
 
 export interface RunActivity {
   partial: string;
-  tools: readonly Readonly<ToolProgress>[];
   records: readonly Readonly<LiveRecord>[];
 }
 
@@ -78,30 +77,36 @@ interface BranchCommit {
   forked: boolean;
 }
 
-export interface ToolProgress {
-  type: 'tool';
-  id: string;
+export interface ToolDisplay {
   name: string;
-  arguments?: unknown;
+  state: ToolResultState | 'running';
   content?: NativeToolMessage['content'];
-  streams?: Readonly<Record<string, string>>;
+  arguments?: unknown;
+  details?: Record<string, unknown>;
+  elapsedMs?: number;
 }
 
-interface ToolOutput {
-  type: 'tool-output';
-  id: string;
-  channel: string;
-  text: string;
+export const toolRecordOwner = 'tool-presentation';
+
+export function toolRecordId(runId: string, callId: string) {
+  return toolRecordOwner + ':' + JSON.stringify([runId, callId]);
+}
+
+export function toolRecord(runId: string, callId: string, content: ToolDisplay): SessionDisplayRecord {
+  return {
+    type: 'record',
+    id: toolRecordId(runId, callId),
+    plugin: toolRecordOwner,
+    instanceId: toolRecordOwner,
+    kind: content.name,
+    title: content.name,
+    content,
+  };
 }
 
 export type RunEvent = StreamEvent & { sequence: number };
 
-export type RunStreamEvent =
-  | RecordUpdate
-  | { type: 'assistant-start' }
-  | { type: 'delta'; text: string }
-  | ToolProgress
-  | ToolOutput;
+export type RunStreamEvent = RecordUpdate | { type: 'assistant-start' } | { type: 'delta'; text: string };
 
 /** Runtime-only record channels are never part of the durable history projection. */
 export type LiveRecord = SessionDisplayRecord & { streams?: Readonly<Record<string, string>> };
@@ -119,7 +124,12 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
   if (event.operation === 'remove') return records.filter((record) => record.id !== id);
   const next = [...records];
   if (event.operation === 'set') {
-    next.splice(index < 0 ? next.length : index, index < 0 ? 0 : 1, event.record);
+    const streams = next[index]?.streams;
+    next.splice(
+      index < 0 ? next.length : index,
+      index < 0 ? 0 : 1,
+      streams ? { ...event.record, streams } : event.record,
+    );
   } else {
     if (index < 0) throw new Error('Record has not been opened: ' + id);
     const record = next[index];
@@ -137,34 +147,14 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
   return next;
 }
 
-/** The owner and browser replica reduce the same tool events. Output snapshots retain a bounded tail. */
-function updateTools(tools: readonly ToolProgress[], event: ToolProgress | ToolOutput): ToolProgress[] {
-  const index = tools.findIndex(({ id }) => id === event.id);
-  const next = [...tools];
-  if (event.type === 'tool') {
-    const streams = tools[index]?.streams;
-    next.splice(index < 0 ? next.length : index, index < 0 ? 0 : 1, { ...event, streams });
-  } else {
-    if (index < 0) throw new Error('Tool has not been started: ' + event.id);
-    const tool = tools[index];
-    const streams = tool.streams ?? {};
-    const previous = Object.hasOwn(streams, event.channel) ? streams[event.channel] : '';
-    next[index] = {
-      ...tool,
-      streams: { ...streams, [event.channel]: (previous + event.text).slice(-1048576) },
-    };
-  }
-  return next;
-}
-
-function commitActivity(activity: RunActivity, entries: readonly HistoryEntry[]): RunActivity {
-  let { partial, tools, records } = activity;
+function commitActivity({ partial, records }: RunActivity, entries: readonly HistoryEntry[]): RunActivity {
   for (const entry of entries) {
     if (entry.type === 'record') records = records.filter(({ id }) => id !== entry.id);
     else if (entry.role === 'assistant') partial = '';
-    else if (entry.role === 'toolResult') tools = tools.filter(({ id }) => id !== entry.toolCallId);
+    else if (entry.role === 'toolResult')
+      records = records.filter(({ id }) => id !== toolRecordId(entry.runId, entry.toolCallId));
   }
-  return { partial, tools, records };
+  return { partial, records };
 }
 
 export function applyActivity(activity: RunActivity, event: StreamEvent): Partial<RunActivity> {
@@ -173,9 +163,6 @@ export function applyActivity(activity: RunActivity, event: StreamEvent): Partia
       return { partial: '' };
     case 'delta':
       return { partial: activity.partial + event.text };
-    case 'tool':
-    case 'tool-output':
-      return { tools: updateTools(activity.tools, event) };
     case 'record-update':
       return { records: updateRecords(activity.records, event) };
     case 'branch':

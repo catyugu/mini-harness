@@ -112,6 +112,10 @@
       "types": "./dist/types/packages/conversation/src/browser/run-projection-api.d.ts",
       "default": "./dist/packages/conversation/src/browser/run-projection-api.js"
     },
+    "./conversation/tool-record": {
+      "types": "./dist/types/packages/conversation/src/browser/tool-record.d.ts",
+      "default": "./dist/packages/conversation/src/browser/tool-record.js"
+    },
     "./conversation/history": {
       "types": "./dist/types/packages/conversation/src/browser/history-api.d.ts",
       "default": "./dist/packages/conversation/src/browser/history-api.js"

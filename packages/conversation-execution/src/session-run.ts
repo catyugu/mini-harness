@@ -123,6 +123,7 @@ async function runAgent(
   const audit = ctx.get('harnessModelAudit');
   const publisher = ctx.harnessRunRecords;
   const target = scopeTarget(ctx);
+  const toolPresentation = ctx.bail('runs/tool-presentation', publisher, runId);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
   const prepareTurn = async (turn: number): Promise<AgentTurn> => {
     const current = transcriptSelection(log);
@@ -199,27 +200,13 @@ async function runAgent(
           const tool = advertisedTools.get(call.name);
           if (tool && ctx.get('harnessToolPolicy')?.(id, tool) === false)
             return { state: 'denied', reason: 'Tool denied by conversation policy: ' + call.name };
-          emit({
-            type: 'tool',
-            id: call.id,
-            name: call.name,
-            arguments: call.arguments,
-          });
+          toolPresentation?.start?.(call);
           return undefined;
         },
-        update(call, value) {
-          if (toolTransforms().length) return;
-          emit({
-            type: 'tool',
-            id: call.id,
-            name: call.name,
-            arguments: call.arguments,
-            content: value.content,
-          });
+        update: (call, update) => {
+          if (!toolTransforms().length) toolPresentation?.update?.(call, update);
         },
-        write(call, text, channel) {
-          emit({ type: 'tool-output', id: call.id, channel, text });
-        },
+        write: toolPresentation?.write,
         async deliver(output, toolSignal) {
           const hooks = toolTransforms();
           if (output.state !== 'finished' || !hooks.length) {

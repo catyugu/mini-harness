@@ -140,16 +140,21 @@ test('foreground Shell streams live output and commits one final result', async 
   const release = () => writeFileSync(join(paths.cwd, 'release-shell-test'), '');
   try {
     await waitUntil(
-      () => runs.snapshot(id).tools,
+      () => runs.snapshot(id).records,
       (tools) => tools.some((tool) => tool.streams?.stdout?.includes('live-shell-output')),
     );
     const active = (await request('/sessions/' + id + '/history')).body;
-    assert.match(active.tools[0].streams.stdout, /live-shell-output/);
-    assert.ok(events.some((event) => event.type === 'tool-output' && event.channel === 'stdout'));
+    assert.match(active.records[0].streams.stdout, /live-shell-output/);
+    assert.ok(
+      events.some(
+        (event) =>
+          event.type === 'record-update' && event.operation === 'append' && event.channel === 'stdout',
+      ),
+    );
     release();
     assert.equal(await work, 'Done');
     const completed = (await request('/sessions/' + id + '/history')).body;
-    assert.deepEqual(completed.tools, []);
+    assert.deepEqual(completed.records, []);
     const results = completed.timeline.filter((entry: { role?: string }) => entry.role === 'toolResult');
     assert.equal(results.length, 1);
     assert.deepEqual(results[0].details, { exitCode: 0, timeoutMs: 15000 });
