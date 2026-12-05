@@ -98,7 +98,7 @@ export class Background {
         if (!policy()) throw new Error('Tool denied by conversation policy: ' + name);
         return executePreparedTool(prepared, callId, {
           signal: task.signal,
-          onUpdate: (update) => {
+          update: (update) => {
             progress = update;
             this.change(sessionId);
           },

@@ -18,9 +18,7 @@
       "@mini-harness/conversation-navigation": "./src/manifests/navigation.ts",
       "@mini-harness/sessions-data": "./src/manifests/session-data.ts",
       "@mini-harness/workspace-navigation": "./src/manifests/workspace.ts",
-      "@mini-harness/message-renderers": "./src/manifests/conversation.ts#renderers",
       "@mini-harness/conversation-state": "./src/manifests/conversation.ts#state",
-      "@mini-harness/conversation-composer-view": "./src/manifests/conversation.ts#composerView",
       "@mini-harness/conversation-sending-mode": "./src/manifests/conversation.ts#sendingMode"
     }
   },

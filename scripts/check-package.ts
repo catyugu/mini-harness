@@ -672,7 +672,6 @@ async function checkPackage() {
             await write('/api/settings', 'PATCH', {
               entries: {
                 'browser-panel': { disabled: false, config: { replaceComposer: true } },
-                'composer-view': { disabled: true },
               },
             })
           ).status,

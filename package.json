@@ -263,6 +263,10 @@
     "./runs/model-context": {
       "types": "./dist/types/packages/runs/src/model-context.d.ts",
       "default": "./dist/packages/runs/src/model-context.js"
+    },
+    "./llm/request": {
+      "types": "./dist/types/packages/llm/src/request.d.ts",
+      "default": "./dist/packages/llm/src/request.js"
     }
   },
   "packageManager": "pnpm@10.34.9"

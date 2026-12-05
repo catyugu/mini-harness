@@ -18,7 +18,7 @@ export function createRunSummary(root: HTMLElement, onDispose: (cleanup: () => v
   function renderElapsed() {
     if (!current) return;
     const end = current.finishedAt ? Date.parse(current.finishedAt) : Date.now();
-    const seconds = Math.max(0, Math.floor((end - Date.parse(current.startedAt)) / 1000));
+    const seconds = Math.max(0, Math.floor((end - Date.parse(current.createdAt)) / 1000));
     elapsed.textContent =
       seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
   }

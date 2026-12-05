@@ -232,7 +232,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
       sessionId: child.id,
       state: 'running',
       sequence: 1,
-      startedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
     },
   });
   seedInbox(registry.log(child.id), { id: 'steer', mode: 'steer', text: 'Old instruction', images: [] });

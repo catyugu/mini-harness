@@ -1,7 +1,7 @@
 import type { Plugin } from 'mini-harness/cordis';
 import { ConversationExecution } from './conversation.ts';
 import { inboxNamespace } from './inbox.ts';
-import { transcriptMessage, transcriptNamespace } from './transcript.ts';
+import { transcriptNamespace } from './transcript.ts';
 import { registerRoutes } from './routes.ts';
 
 export const metadata = {

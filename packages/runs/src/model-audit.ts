@@ -7,7 +7,7 @@ import {
   type NativeUsage,
 } from '@mini-harness/llm/api';
 import type { Plugin } from 'mini-harness/cordis';
-import { modelRequestRecord, recordRequest, requestSettings } from './model-requests.ts';
+import { modelRequestRecord, requestSettings } from './model-requests.ts';
 import {
   recordIn,
   type SessionEntry,
@@ -52,8 +52,7 @@ function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePa
 
 export function modelAudit(entry: SessionEntry | undefined) {
   const request = modelRequestRecord(entry);
-  if (request?.type === 'tool-schema' || (request?.type === 'model-request' && request.request.audit))
-    return request;
+  if (request?.type === 'model-request' && request.request.audit) return request;
   const record = recordIn<ModelAudit>(entry, namespace);
   if (record) {
     const { id, seq, parentId, data } = record;
@@ -65,19 +64,15 @@ export function modelAuditEntries(log: Pick<SessionLogReader, 'entries'>) {
   return log.entries().flatMap((entry) => modelAudit(entry) ?? []);
 }
 
-function append(log: SessionLogPort, data: ModelAudit, expectedLeaf?: string | null, key?: string) {
-  return log.append({ type: 'plugin-record', namespace, scope: 'session', key, data }, expectedLeaf);
+function append(log: SessionLogPort, data: ModelAudit) {
+  log.append({ type: 'plugin-record', namespace, scope: 'session', data });
 }
 
 function auditRequest(log: SessionLogReader, snapshot: ModelRequestSnapshot) {
   return { messagesPatch: messagePatch(modelMessages(log), snapshot.messages) };
 }
 
-export function recordModelRequest(log: SessionLogPort, snapshot: ModelRequestSnapshot, purpose?: 'summary') {
-  return recordRequest(log, snapshot, purpose, auditRequest(log, snapshot));
-}
-
-export function recordModelAttempt(log: SessionLogPort, attempt: ModelAttempt) {
+function recordModelAttempt(log: SessionLogPort, attempt: ModelAttempt) {
   if (
     modelAudit(log.entry(attempt.requestId))?.type !== 'model-request' ||
     !Number.isFinite(attempt.elapsedMs) ||
@@ -87,7 +82,7 @@ export function recordModelAttempt(log: SessionLogPort, attempt: ModelAttempt) {
   append(log, { type: 'model-attempt', ...attempt });
 }
 
-export function recordModelDiagnostic(
+function recordModelDiagnostic(
   log: SessionLogPort,
   diagnostic: Omit<Extract<ModelAudit, { type: 'diagnostic' }>, 'type'>,
 ) {

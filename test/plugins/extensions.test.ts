@@ -1,8 +1,9 @@
+import { modelRequestRecord, recordRequest } from '@mini-harness/runs/model-requests';
 import { messageRecord } from '@mini-harness/runs/transcript';
 import { toolRecord } from '@mini-harness/runs/tool-journal';
 import { projectTimeline } from '@mini-harness/runs/history';
 import { modelContext, modelMessages } from '@mini-harness/runs/model-context';
-import { modelAuditEntries, requestSnapshot, recordModelRequest } from '@mini-harness/runs/model-audit';
+import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
 import { sendRun, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/runs/message';
 import { expectPresent } from '../support/required.ts';
@@ -237,7 +238,7 @@ export const apply = (ctx) => {
     ctx.on("runs/project-messages", (messages, { turn }) => turn === 1 ? [
       ...messages, { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() }
     ] : undefined);
-    ctx.on("runs/model-retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? {} : undefined);
+    ctx.on("runs/model-retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? 0 : undefined);
     ctx.effect(() => ctx.harnessTools.register({ name: 'check', description: 'Check mode', parameters: { type: 'object' },
       async execute({ mode }) {
         if (mode !== 'allowed') throw new Error('denied input');
@@ -295,7 +296,10 @@ export const apply = (ctx) => {
     expectPresent(requestSnapshot(sessionLog, requests[1].id).messages.at(-1), 'model tool result').role,
     'toolResult',
   );
-  assert.equal(modelAuditEntries(sessionLog).filter((entry) => entry.type === 'tool-schema').length, 1);
+  assert.equal(
+    sessionLog.entries().filter((entry) => modelRequestRecord(entry)?.type === 'tool-schema').length,
+    1,
+  );
   assert.equal(
     expectPresent(modelMessages(sessionLog, requests[1].parentId).at(-1), 'projection tool result').role,
     'toolResult',
@@ -781,10 +785,11 @@ test('recorded requests reuse their tool schema and restore transformed input', 
     messages: [user('transformed')],
     tools: [{ name: 'read', description: 'Read a file', parameters: { type: 'object', properties: {} } }],
   };
-  const first = recordModelRequest(log, request);
-  const second = recordModelRequest(log, request);
+  const audit = app.runtime.plugins.ctx.harnessModelAudit;
+  const first = recordRequest(log, request, undefined, audit.request(log, request));
+  const second = recordRequest(log, request, undefined, audit.request(log, request));
 
-  assert.equal(modelAuditEntries(log).filter(({ type }) => type === 'tool-schema').length, 1);
+  assert.equal(log.entries().filter((entry) => modelRequestRecord(entry)?.type === 'tool-schema').length, 1);
   for (const { id } of [first, second]) assert.deepEqual(requestSnapshot(log, id), request);
   assert.deepEqual(modelMessages(log)[0].content, [{ type: 'text', text: 'original' }]);
 });

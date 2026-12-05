@@ -9,11 +9,9 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 | `sessions-data`        | Session metadata, navigation selection and remote updates.              |
 | `conversation-state`   | Run projection and navigation activation.                               |
 | `conversation`         | Default conversation frame and feedback.                                |
-| `composer`             | Drafts, editing and submission.                                         |
-| `composer-view`        | Default prompt editor and composer outlets.                             |
+| `composer`             | Drafts, submission and the default editor.                              |
 | `sending-mode`         | Default and per-conversation input delivery strategy.                   |
-| `message-renderers`    | Message actions, tool views and record contributions.                   |
-| `history`              | Default messages and record display.                                    |
+| `history`              | Default message view, actions, tool views and record contributions.     |
 | `navigation`           | Conversation tree, search, rename, bulk selection, export and deletion. |
 | `workspace-navigation` | Workspace picker and synchronization with workspace panels.             |
 
@@ -26,7 +24,7 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 | Import                                                                          | Service and purpose                                                                                                                                                      |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [`mini-harness/conversation/run-projection`](src/browser/run-projection-api.ts) | `miniRunProjection` provides the current Run, history, streamed text and records, active tools and queue. Subscribe to the fields a renderer uses.                       |
-| [`mini-harness/conversation/composer`](src/browser/composer-api.ts)             | `miniComposer` edits drafts, prepares attachments, submits input and registers commands, completions and revision modes.                                                 |
+| [`mini-harness/conversation/composer`](src/browser/composer-api.ts)             | `miniComposer` edits drafts, prepares attachments, submits input and registers commands, completions and message revisions.                                              |
 | [`mini-harness/conversation/history`](src/browser/history-api.ts)               | `miniMessages` registers message actions, tool views and plugin-record renderers.                                                                                        |
 | [`mini-harness/conversation/navigation`](src/browser/navigation-api.ts)         | `harnessBrowser` reads current Session and workspace metadata, requests navigation, observes changes and reports operation feedback until navigation or the next report. |
 
@@ -52,4 +50,4 @@ Server plugins can import [`mini-harness/conversation/display-events`](src/serve
 
 See [frontend composition](../../docs/subsystems/frontend.md), [session coordination](../../docs/subsystems/sessions.md), and the [UI component cookbook](../../docs/cookbook/adding-a-ui-component.md).
 
-Conversation State owns selection activation and run projection. Message Renderers owns contribution registration independently of the state and view entries. The default Conversation, Composer View and History entries mount views against those services. Disabling a view keeps the service and its draft or projection available to a replacement. Models owns the selection controls and writes typed options into the current draft, the permissions plugin owns its selector and draft mode, and Sending Mode contributes the delivery policy and its submit button through the slot registry. Revision receipts report committed input identity directly, without a history scan.
+Conversation State owns selection activation and run projection. Composer and History each provide a service and a default renderer. A slot replacement uses the same draft and message registries. Models owns the selection controls and writes typed options into the current draft, the permissions plugin owns its selector and draft mode, and Sending Mode contributes the delivery policy and its submit button through the slot registry. Revision receipts report committed input identity directly, without a history scan.

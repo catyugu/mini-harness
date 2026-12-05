@@ -26,7 +26,8 @@ export class AgentLoop implements AgentPort {
         {
           request(request) {
             for (const id of validateRequestSnapshot(request)) knownCalls.add(id);
-            input.onEvent?.({ type: 'request', request });
+            const { signal: _signal, ...snapshot } = request;
+            input.onEvent?.({ type: 'request', request: snapshot });
           },
           delta: (text) => input.onEvent?.({ type: 'delta', text }),
           thinking: (text) => input.onEvent?.({ type: 'thinking', text }),

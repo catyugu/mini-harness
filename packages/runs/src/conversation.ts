@@ -29,7 +29,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     const inbox = new Inbox(this.registry.log(id));
     const pending = new Set(inbox.pending().map(({ id }) => id));
     let runSource: InputSource | undefined;
-    const task = this.runs.start(id, async (ctx, work) => {
+    const task = this.runs.start(this.ctx, id, async (ctx, work) => {
       const strategy = ctx.get('harnessRunExecution');
       if (!strategy) throw new DomainError('unavailable', 'No conversation execution strategy is available');
       const answer = await strategy.execute(
@@ -41,6 +41,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           (event) => {
             work.publish(event);
             if (event.type !== 'user') return;
+            if (event.message.inboxId) this.ctx.get('harnessChanges')?.invalidate('queue', id);
             runSource ??= event.source;
             accepted?.(this.runs.info(id)!);
             observe(
@@ -106,7 +107,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       ...this.prepareInput(id, input.message, input.attachments),
     });
     const active = this.runs.current(id);
-    if (active && this.runs.tracked(id) && mode === 'interrupt' && !inbox.paused)
+    if (active && this.runs.info(id)?.id === active.id && mode === 'interrupt' && !inbox.paused)
       active.cancel(new DOMException('Interrupted by a new message', 'AbortError'));
     const task = active ?? this.wake(id);
     return { messageId, taskId: task?.id, run: this.runs.info(id), queue: inbox.queue() };
@@ -116,7 +117,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     this.runs.assertOpen();
     this.registry.assertAvailable(id);
     const current = this.runs.current(id);
-    if (!current || this.runs.tracked(id)) {
+    if (!current || this.runs.info(id)?.id === current.id) {
       new Inbox(this.registry.log(id)).pause();
     }
     return current?.cancel(new DOMException('Stopped by the user', 'AbortError')) ?? false;

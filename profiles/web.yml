@@ -38,8 +38,6 @@ plugins:
     name: '@mini-harness/conversation-navigation'
   - id: workspace-navigation
     name: '@mini-harness/workspace-navigation'
-  - id: message-renderers
-    name: '@mini-harness/message-renderers'
   - id: conversation-state
     name: '@mini-harness/conversation-state'
   - id: conversation
@@ -51,8 +49,6 @@ plugins:
   - id: sending-mode
     name: '@mini-harness/conversation-sending-mode'
     live: true
-  - id: composer-view
-    name: '@mini-harness/conversation-composer-view'
   - id: attachments
     name: '@mini-harness/attachment-input'
   - id: history

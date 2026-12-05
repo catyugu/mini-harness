@@ -1,6 +1,7 @@
 import type { ModelFailure } from '@mini-harness/llm/request';
 import type {
   LlmRequest,
+  ModelRequestSnapshot,
   ModelBinding,
   ModelAttemptMetrics,
   ToolCallPart,
@@ -10,11 +11,9 @@ import type {
 import type { ResolvedTool } from '@mini-harness/tools/api';
 import type { ToolExecution, ToolExecutor, ToolProtocol } from '@mini-harness/tools/execution';
 
-type Request = Omit<LlmRequest, 'signal'>;
-
 export interface AgentTurn {
   binding: ModelBinding;
-  request: Request;
+  request: ModelRequestSnapshot;
   executeTools: ToolExecutor;
   protocol?: ToolProtocol;
   tools: ReadonlyMap<string, ResolvedTool>;
@@ -29,7 +28,7 @@ export interface AgentTurn {
 
 export type AgentEvent =
   | { type: 'phase'; phase: 'model' | 'tools'; turn: number }
-  | { type: 'request'; request: Request }
+  | { type: 'request'; request: ModelRequestSnapshot }
   | { type: 'model-attempt'; metrics: ModelAttemptMetrics }
   | { type: 'assistant-start' }
   | { type: 'delta'; text: string }

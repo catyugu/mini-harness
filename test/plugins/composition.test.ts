@@ -763,13 +763,14 @@ export function apply(ctx) {
   ctx.on('runs/setup', (run) => {
     if (run.fiber === ctx.fiber || run.get('agentMarker') !== 'session service')
       throw new Error('Missing isolated run context');
+    run.effect(() => () => appendFileSync(${JSON.stringify(file)}, 'settled\\n'));
   });
   ctx.provide('harnessAgent', {
     async run(input) {
       const turn = await input.prepare(1);
       const content = turn.request.messages.at(-1).content;
       const text = content[0].text;
-      run.effect(() => () => appendFileSync(${JSON.stringify(file)}, text + '\\n'));
+      appendFileSync(${JSON.stringify(file)}, text + '\\n');
       if (text === 'fail') throw new Error('Expected custom agent failure');
       return { role: 'assistant', content: [{ type: 'text', text: 'Custom answer' }], timestamp: Date.now(), stopReason: 'stop' };
     },
@@ -790,9 +791,9 @@ export function apply(ctx) {
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   assert.equal(await sendRun(root, session.id, 'success'), 'Custom answer');
-  assert.equal(readFileSync(file, 'utf8'), 'success\n');
+  assert.equal(readFileSync(file, 'utf8'), 'success\nsettled\n');
   await assert.rejects(sendRun(root, session.id, 'fail'), /Expected custom agent failure/);
-  assert.equal(readFileSync(file, 'utf8'), 'success\nfail\n');
+  assert.equal(readFileSync(file, 'utf8'), 'success\nsettled\nfail\nsettled\n');
   assert.notEqual(await sendRun(root, sibling.id, 'Default loop'), 'Custom answer');
 });
 

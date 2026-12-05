@@ -64,7 +64,7 @@ export interface ToolContext {
 export interface ToolInvocation {
   signal?: AbortSignal;
   executionId?: string;
-  onUpdate?(update: ToolUpdate): void;
+  update?(update: ToolUpdate): void;
   write?(text: string, channel?: string): void;
   report?(message: string): void;
   waitFor?(id: string, signal: AbortSignal): Promise<void>;

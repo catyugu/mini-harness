@@ -243,7 +243,8 @@ export interface ModelBinding extends ResolvedModel {
   stream(request: LlmRequest, emit: (event: LlmEvent) => void): Promise<void>;
 }
 
-export interface ModelCatalogPort extends ModelSource {
+export interface ModelCatalogPort {
+  list(): ModelSummary[];
   resolve(choice: ModelSelection): ModelBinding | undefined;
   available(): Promise<ModelSummary[]>;
   /** Register model metadata and its adapter together, with one scope, priority and lifetime. */

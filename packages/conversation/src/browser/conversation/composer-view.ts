@@ -4,7 +4,7 @@ import { promptEditor } from './prompt-editor.ts';
 import { createComposer, createSendButton } from './composer.ts';
 import { isRunning } from '@mini-harness/runs/run-state';
 
-function mountComposer(ctx: Context, signal: AbortSignal) {
+export function mountComposer(ctx: Context, signal: AbortSignal) {
   const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: model } = ctx;
   const composer = fromMarkup(`<form id="composer" class="composer">
           <div id="draftMode" class="draft-mode" hidden><span></span><button type="button" aria-label="Cancel editing">Cancel</button></div>
@@ -133,21 +133,3 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
   render();
   return composer;
 }
-
-export default {
-  inject: [
-    'harnessBrowser',
-    'miniRunProjection',
-    'miniComposer',
-    'miniSlots',
-    'miniPrimitives',
-    'miniSelection',
-  ],
-  apply(ctx: Context) {
-    ctx.effect(() =>
-      ctx.miniSlots.register('conversation.composer-view', (signal) => mountComposer(ctx, signal), {
-        key: 'composer',
-      }),
-    );
-  },
-};

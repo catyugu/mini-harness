@@ -515,10 +515,7 @@ test('manual compaction preserves message identities and works without model aud
   const before = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(
     isViewMessage,
   );
-  assert.equal(
-    modelAuditEntries(log).some(({ type }) => type === 'model-request' || type === 'model-attempt'),
-    false,
-  );
+  assert.deepEqual(modelAuditEntries(log), []);
   const compacted = await compact();
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
   assert.equal(mock.requests.length, 7);

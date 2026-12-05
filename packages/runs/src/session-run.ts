@@ -3,7 +3,7 @@ import { modelMessages, transcriptSelection } from './model-context.ts';
 import { closeUnfinishedTools, recordToolExecution } from './tool-journal.ts';
 import { toolAvailable } from '@mini-harness/tools/execution';
 import { conversationTools } from './tool-selection.ts';
-import type { Context } from 'mini-harness/cordis';
+import type { Context, Plugin } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { AgentTurn } from '@mini-harness/agent/api';
 import {
@@ -330,3 +330,25 @@ export async function executeSession(
     });
   return textOf(answer);
 }
+
+export const metadata = {
+  title: 'Agent execution strategy',
+  description: 'Compose agent turns, models and tools for conversation runs',
+};
+
+const plugin: Plugin.Object = {
+  inject: ['harnessSessions'],
+  provide: ['harnessRunExecution'],
+  apply(ctx) {
+    ctx.provide('harnessRunExecution', {
+      execute(scope, record, options) {
+        return ctx.fiber.run(
+          (signal) => executeSession(ctx.harnessSessions, scope, record, { ...options, signal }),
+          options.signal,
+        );
+      },
+    });
+  },
+};
+
+export default plugin;

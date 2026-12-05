@@ -84,7 +84,7 @@ The read projection exposes:
 - `model`, `thinkingLevel` and `leafId`: the selected branch's settings and identity.
 - `run`: the latest operational run state, reduced in append order.
 
-Runs exposes pending and failed deliveries through `RunPort.queue()`.
+Conversation Execution exposes pending and failed deliveries through `harnessConversationExecution.queue()`.
 
 A context splice record applies one or more ordered replacements to the parent branch's effective model messages as one durable write. A splice can preserve source identities for one-for-one edits. Full history continues to use the original records. A branch event can carry plugin-owned display descriptors, independently of its domain fields. Each descriptor selects its own content or a source path within the event. Context Management uses this mechanism to display a committed summary without storing it twice. The effective context is updated incrementally as the branch advances and can be read without building the display timeline.
 
@@ -100,7 +100,7 @@ through the log.
 
 ## Durable inbox
 
-Runs commits accepted messages as session-scoped plugin records with a stable delivery ID and mode. Origin metadata identifies user input, agent and plugin messages, and task notifications. It can record the sender Session and Task. Consuming a message commits the model-visible record with the same delivery ID, so replay can reconstruct pending messages and conversation history together.
+Conversation Execution commits accepted messages as session-scoped plugin records with a stable delivery ID and mode. Origin metadata identifies user input, agent and plugin messages, and task notifications. It can record the sender Session and Task. Consuming a message commits the model-visible record with the same delivery ID, so replay can reconstruct pending messages and conversation history together.
 
 A durable pause persists Stop across restarts. The next user message clears the pause in the same acceptance record. Unpaused pending messages can start a new Run after settlement or startup. Cancelling a pending message writes an explicit acknowledgement and leaves its identity available for idempotency checks.
 

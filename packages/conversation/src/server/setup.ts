@@ -1,3 +1,4 @@
+import { transcriptNamespace } from '@mini-harness/runs/transcript';
 import type { Context } from 'mini-harness/cordis';
 import { searchSessions } from './search.ts';
 import type { RunSnapshot, SessionSummary } from '../shared/api.ts';
@@ -37,11 +38,11 @@ export function setupSessionData(ctx: Context) {
         const run = info && {
           id: info.id,
           state: info.state,
-          startedAt: info.startedAt,
+          createdAt: info.createdAt,
           finishedAt: info.finishedAt,
           error: info.error,
         };
-        const lastRun = run?.finishedAt ?? run?.startedAt;
+        const lastRun = run?.finishedAt ?? run?.createdAt;
         return {
           ...record,
           updatedAt: lastRun && lastRun > modified ? lastRun : modified,
@@ -66,7 +67,11 @@ export function setup(ctx: Context) {
   ctx.effect(() => changes.register('conversation-records'));
   ctx.effect(() => {
     const invalidate = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail.record)
+      if (
+        event instanceof CustomEvent &&
+        event.detail.record &&
+        (event.detail.namespace !== transcriptNamespace || event.detail.record.records.length)
+      )
         changes.invalidate('conversation-records', event.detail.id);
     };
     sessions.events.addEventListener('change', invalidate);

@@ -10,8 +10,8 @@ export function apply(ctx: Context) {
         const { revision, inbox } = input;
         const item = revision?.input ?? (await inbox.deliver(['interrupt', 'steer', 'queue'], signal));
         if (!item) return '';
-        revision?.commit();
         signal.throwIfAborted();
+        revision?.commit();
         const answer = 'Scoped echo: ' + item.text;
         input.assistant({
           role: 'assistant',

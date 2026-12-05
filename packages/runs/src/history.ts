@@ -25,12 +25,12 @@ export function projectTimeline(
     for (; records[index] && records[index].seq < before; index++) {
       const { parentId, data: run } = records[index];
       runId = isRunning(run) ? run.id : undefined;
-      const { id, state, error, startedAt, finishedAt } = run;
+      const { id, state, error, createdAt, finishedAt } = run;
       if (
         (parentId === null || branchIds.has(parentId)) &&
         (state === 'failed' || state === 'cancelled' || state === 'interrupted')
       )
-        timeline.push({ type: 'termination', id, state, error, startedAt, finishedAt });
+        timeline.push({ type: 'termination', id, state, error, createdAt, finishedAt });
     }
   }
   for (const entry of branch) {

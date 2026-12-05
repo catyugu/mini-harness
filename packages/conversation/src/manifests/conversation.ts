@@ -42,28 +42,16 @@ export const state: Plugin.Object = {
   apply: setup,
 };
 
-export const renderersMetadata: PluginInfo = {
-  title: 'Message renderers',
-  description: 'Conversation message and record contributions',
-  browser: 'packages/conversation/src/browser/conversation/message-extensions.js',
-};
-
 export const composerMetadata: PluginInfo = {
   title: 'Composer',
-  description: 'Conversation input and draft contributions',
+  description: 'Conversation input, drafts and default editor',
   browser: 'packages/conversation/src/browser/conversation/composer-setup.js',
 };
 
 export const historyMetadata: PluginInfo = {
   title: 'History',
   description: 'Conversation messages and record contributions',
-  browser: 'packages/conversation/src/browser/conversation/history-setup.js',
-};
-
-export const composerViewMetadata: PluginInfo = {
-  title: 'Composer view',
-  description: 'Default conversation editor and input controls',
-  browser: 'packages/conversation/src/browser/conversation/composer-view.js',
+  browser: 'packages/conversation/src/browser/conversation/message-extensions.js',
 };
 
 export const sendingModeMetadata: PluginInfo = {

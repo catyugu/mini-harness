@@ -1,3 +1,4 @@
+import { mountHistory } from './history.ts';
 import type { Context } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { LiveRecord } from '@mini-harness/runs/stream';
@@ -160,6 +161,16 @@ export class MessageExtensions {
 export default {
   provide: ['miniMessages'],
   apply(ctx: Context) {
-    ctx.provide('miniMessages', new MessageExtensions());
+    const messages = new MessageExtensions();
+    ctx.provide('miniMessages', messages);
+    ctx.inject(['harnessBrowser', 'miniRunProjection', 'miniComposer', 'miniSlots'], (browser) => {
+      browser.effect(() =>
+        browser.miniSlots.register(
+          'conversation.history',
+          (signal) => mountHistory(browser, messages, signal),
+          { key: 'history' },
+        ),
+      );
+    });
   },
 };

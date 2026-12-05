@@ -341,7 +341,7 @@ export function createMessageView(
     node.dataset.state = run.state;
     const label = document.createElement('div');
     label.className = run.state === 'failed' ? 'message error' : 'hint';
-    const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.startedAt)) / 1000;
+    const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.createdAt)) / 1000;
     label.textContent =
       run.state === 'failed'
         ? 'Run failed' + (run.error ? ': ' + run.error : '')

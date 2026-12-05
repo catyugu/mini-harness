@@ -64,7 +64,7 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
             signal,
             executionId: execution.executionId,
             waitFor: execution.waitFor,
-            onUpdate: (update) => execution.update?.(call, update),
+            update: (update) => execution.update?.(call, update),
             write: (text, channel = 'output') => execution.write?.(call, text, channel),
           });
       } catch (error) {

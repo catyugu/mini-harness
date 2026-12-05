@@ -24,7 +24,7 @@ const receipt = ctx.harnessConversationExecution.send(sessionId, {
 
 `stop` persists a pause before requesting cancellation. Subsequent explicit user input resumes delivery. Notifications accumulate in the Session Log through a pause. `cancelQueue` discards specified pending messages. `reviseAndStart` handles an explicit branch revision, which supplies its own leaf identity.
 
-`info`, `activity` and `watch` expose current state and replay. `history` combines the selected branch with durable Run attribution and termination records. `wait` waits for the selected conversation's current Run and reads its saved settlement. `retryInput` reads the failed Run's input. `runTask` admits independent plugin work in the same exclusive lane and agent scope, so incoming messages remain durable until it settles. Runs saves admission and settlement as session-scoped plugin records. Settled runs reference the original Assistant entry. `settlements(id)` lists terminal metadata, and `result(id, runId)` reads the answer for one committed run. Startup marks unfinished Runs interrupted and Conversation Execution resumes pending messages in unpaused sessions.
+`info`, `activity` and `watch` expose current state and replay. `history` combines the selected branch with durable Run attribution and termination records. `wait` waits for the selected conversation's current Run and reads its saved settlement. `retryInput` reads the failed Run's input. `runTask` admits independent plugin work in the same exclusive lane and agent scope, so incoming messages remain durable until it settles. Runs saves admission and settlement as session-scoped plugin records. Settled runs reference the original Assistant entry. `settlements(id)` lists terminal metadata, and `result(id, runId)` reads the answer for one committed run. Startup marks unfinished Runs interrupted. Conversation Execution resumes pending messages in unpaused sessions.
 
 `input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. Strategies that select a model include it in the observation.
 
@@ -32,7 +32,7 @@ Conversation Execution owns visible transcript projection and revision preparati
 
 ## Execution strategy
 
-The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution supplies a scoped signal, durable inbox delivery, revision input and message submission. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Runs writes the records and publishes the matching replay events. Completion is derived from the strategy's return value.
+The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution supplies a scoped signal, durable inbox delivery, revision input and message submission. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Conversation Execution writes transcript records and publishes the matching replay events through Runs. Completion is derived from the strategy's return value.
 
 ## Conversation hooks
 
@@ -46,7 +46,7 @@ The `run-execution` Profile entry provides the default orchestration through [`m
 | `runs/project-messages` | Repeatable model-visible message projection.                                  |
 | `runs/prepare-request`  | Prepare the final request once per turn.                                      |
 | `runs/recover-request`  | Repair the last attempted request; the first handler to accept recovery wins. |
-| `runs/model-retry`      | Choose whether to retry a failed request before output has streamed.          |
+| `runs/model-retry`      | Return the retry delay in milliseconds before output has streamed.            |
 | `runs/tool-result`      | Transform accepted tool content after raw execution is persisted.             |
 
 These hooks are dispatched by conversation orchestration in Runs; a direct `harnessAgent.run` call uses its supplied callbacks. The native execution API and model request loop do not import session contracts. The conversation execution plugin owns scoped policy dispatch and record contributions. `runs/setup` receives the target Run Context. Resolve the target tool or prompt service from that Context and pass the contributing Context as the registration provider. Return the registration disposer (or an effect disposer for multiple registrations). Runs binds it to both the contributing Fiber and the Run, so either lifetime ending releases the contribution. Synchronous record observers own any per-run state they need. Return transformed values instead of mutating inputs. The [execution reference](../../docs/subsystems/execution.md) describes their position in the persistence flow.
@@ -65,7 +65,7 @@ See [execution](../../docs/subsystems/execution.md) and [the Session Log format]
 
 The default policy plugin provides `harnessToolPolicy` for tool admission and `harnessConversationPermissions` for the conversation's persisted mode. Read-only mode restricts descendants to tools tagged `readOnly`. The policy stores the mode in a keyed, session-scoped record and owns its HTTP routes.
 
-Runs stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs independently of Runs.
+Conversation Execution stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs independently of Runs.
 
 [Model audit records](src/model-audit.ts) store requests, shared tool schemas and attempt measurements as session-scoped plugin records. The audit reader reconstructs the exact request from its branch, the recorded schema and its optional message splice.
 

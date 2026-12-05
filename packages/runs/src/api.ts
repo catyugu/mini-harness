@@ -57,9 +57,8 @@ export interface RunPort {
   settlement(id: string, runId: string): RunInfo | undefined;
   assertOpen(): void;
   assertIdle(id: string): void;
-  tracked(id: string): boolean;
   publishBranch(id: string, event: import('@mini-harness/sessions/display-record').RecordAppend): void;
-  start<T>(id: string, work: (ctx: Context, run: RunWork) => Promise<T>): TaskHandle<T>;
+  start<T>(provider: Context, id: string, work: (ctx: Context, run: RunWork) => Promise<T>): TaskHandle<T>;
   wait(
     id: string,
     waitFor: ((taskId: string) => Promise<void>) | undefined,

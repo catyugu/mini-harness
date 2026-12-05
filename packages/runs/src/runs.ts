@@ -21,8 +21,8 @@ function projectRun(
     id: task.id,
     sessionId,
     state: task.state,
-    startedAt: task.createdAt,
-    executedAt: task.startedAt,
+    createdAt: task.createdAt,
+    startedAt: task.startedAt,
     finishedAt: task.finishedAt,
     error: task.error,
   };
@@ -75,10 +75,9 @@ export class Runs implements RunPort {
   }
 
   assertIdle(id: string) {
-    const record = this.registry.assertAvailable(id);
+    this.registry.assertAvailable(id);
     this.assertOpen();
     if (this.current(id)) throw new DomainError('conflict', 'Conversation is already running');
-    return record;
   }
 
   private taskChanged(id: string, { type, task }: TaskEvent) {
@@ -86,7 +85,7 @@ export class Runs implements RunPort {
     const events = this.streams.get(id);
     if (events?.info.id !== task.id) return;
     const info = events.info;
-    const firstAdmission = !info.executedAt && task.state === 'running';
+    const firstAdmission = !info.startedAt && task.state === 'running';
     const ended = terminal(task.state);
     try {
       const next = projectRun(id, task, {
@@ -113,7 +112,7 @@ export class Runs implements RunPort {
     }
   }
 
-  start<T>(id: string, work: (ctx: Context, task: RunWork) => Promise<T>) {
+  start<T>(provider: Context, id: string, work: (ctx: Context, task: RunWork) => Promise<T>) {
     this.assertIdle(id);
     const lane = this.lane(id);
     const context = this.scopes.context(`session:${id}`);
@@ -124,8 +123,8 @@ export class Runs implements RunPort {
         owner: lane,
         lane,
         onEvent: (event) => this.taskChanged(id, event),
-        provider: policy?.provider ?? this.ctx,
-        signal: this.ctx.fiber.signal,
+        provider: policy?.provider ?? provider,
+        signal: AbortSignal.any([provider.fiber.signal, this.ctx.fiber.signal]),
         pool: policy?.pool,
       },
       (task) =>
@@ -158,15 +157,10 @@ export class Runs implements RunPort {
       () => settled(info.error),
     );
     const handle = { ...task, result };
-    void result.catch(() => {});
     events = new RunEvents(info, handle);
     this.streams.set(id, events);
     this.changed(id);
     return handle;
-  }
-
-  tracked(id: string) {
-    return this.streams.has(id);
   }
 
   recover() {

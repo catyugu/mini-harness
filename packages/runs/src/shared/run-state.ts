@@ -8,9 +8,8 @@ export interface RunInfo {
   id: string;
   sessionId: string;
   state: TaskState;
-  startedAt: string;
-  /** Actual admission time; startedAt is the existing UI's acceptance timestamp. */
-  executedAt?: string;
+  createdAt: string;
+  startedAt?: string;
   finishedAt?: string;
   error?: string;
 }
@@ -19,12 +18,12 @@ export interface RunTermination {
   type: 'termination';
   id: string;
   state: 'failed' | 'cancelled' | 'interrupted';
-  startedAt: string;
+  createdAt: string;
   finishedAt?: string;
   error?: string;
 }
 
-export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'startedAt' | 'finishedAt' | 'error'>;
+export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'createdAt' | 'finishedAt' | 'error'>;
 
 export const isRunning = (run?: Pick<RunInfo, 'state'>) =>
   run?.state === 'queued' || run?.state === 'running' || run?.state === 'waiting';
