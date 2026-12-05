@@ -62,6 +62,7 @@ async function fixture(
     { name: '@mini-harness/tasks' },
     { name: '@mini-harness/tools' },
     { name: '@mini-harness/llm' },
+    { name: '@mini-harness/model-selection' },
     { name: '@mini-harness/model-audit' },
     { name: '@mini-harness/agent', config: { maxTurns: 8 } },
   ]);

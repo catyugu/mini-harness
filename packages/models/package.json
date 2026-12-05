@@ -7,13 +7,13 @@
     "./api": "./src/server/api.ts",
     "./browser/api": "./src/browser/api.ts",
     "./catalog": "./src/shared/catalog.ts",
-    "./selection": "./src/server/selection.ts",
-    "./model-preference": "./src/shared/selection.ts"
+    "./selection": "./src/server/selection.ts"
   },
   "miniHarness": {
     "profileModules": {
       "@mini-harness/pi-adapter": "./src/manifests/pi-adapter.ts",
       "@mini-harness/model-store": "./src/manifests/store.ts",
+      "@mini-harness/model-selection": "./src/server/selection.ts",
       "@mini-harness/models": "./src/manifests/models.ts",
       "@mini-harness/ui-models": "./src/manifests/models.ts#administration"
     }

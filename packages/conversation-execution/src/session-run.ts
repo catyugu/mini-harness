@@ -1,4 +1,3 @@
-import { modelCandidates } from '@mini-harness/models/model-preference';
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { closeUnfinishedTools, recordToolExecution } from './tool-journal.ts';
 import { toolAvailable } from '@mini-harness/tools/execution';
@@ -14,8 +13,6 @@ import {
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { SessionStore } from '@mini-harness/sessions/records';
-import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
-import type { ModelCatalogPort } from '@mini-harness/models/api';
 import {
   isTextImageContent,
   validateNativeMessage,
@@ -37,40 +34,22 @@ import {
   assertImageInput,
 } from '@mini-harness/models/selection';
 
-function selectInputModel(
-  models: ModelCatalogPort,
-  item: PreparedInput,
-  previous: ResolvedModelOptions | undefined,
-  fallback: ModelChoice | undefined,
-  inherit: boolean,
-) {
-  const choices = modelCandidates(item.model, previous?.model, fallback, inherit);
-  const selected = selectModel(
-    models,
-    choices,
-    item.model
-      ? 'Unknown model: ' + item.model.provider + (item.model.id === undefined ? '' : '/' + item.model.id)
-      : undefined,
-  );
-  return {
-    ...selected,
-    thinkingLevel: resolveThinking(selected.capabilities, item.thinkingLevel, previous?.thinkingLevel),
-  };
-}
-
 export async function executeSession(
   sessions: SessionStore,
   scope: Context,
   record: SessionRecord,
   input: RunExecutionInput,
 ) {
-  const dependencies = scope.inject(['harnessModels', 'harnessAgent', 'harnessToolExecutor'], () => {});
+  const dependencies = scope.inject(
+    ['harnessModels', 'harnessModelSelection', 'harnessAgent', 'harnessToolExecutor'],
+    () => {},
+  );
   try {
     const fiber = await dependencies;
     if (fiber.state !== FiberState.ACTIVE)
       throw new DomainError(
         'unavailable',
-        'Conversation execution requires Models, Agent and a Tool Executor',
+        'Conversation execution requires Models, Model Selection, Agent and a Tool Executor',
       );
     await input.task.runIn(fiber.ctx, () => runAgent(sessions, fiber.ctx, record, input));
   } finally {
@@ -90,7 +69,6 @@ async function runAgent(
     revisionParentId,
     emit,
   } = options;
-  const fallback = ctx.get('harnessModelPreference')?.recent() ?? undefined;
   const { harnessModels: models, harnessAgent: agent, harnessToolExecutor: executeTools } = ctx;
   const protocol = ctx.get('harnessToolProtocol');
   signal.throwIfAborted();
@@ -98,7 +76,7 @@ async function runAgent(
   if (revisionParentId === undefined) closeUnfinishedTools(log);
   const selection = (item: PreparedInput, mode?: MessageMode, leafId = log.leafId) => {
     const inherit = record.parentId !== null || mode === 'steer' || item.origin.source !== 'user';
-    const selected = selectInputModel(models, item, transcriptSelection(log, leafId), fallback, inherit);
+    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId), inherit);
     assertImageInput(selected.capabilities, item.images.length);
     return selected;
   };

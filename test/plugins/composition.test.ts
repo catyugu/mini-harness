@@ -594,7 +594,9 @@ test('scoped model catalogs govern explicit runs and inherited or model-selected
     'scoped-models',
     {},
     `
+import { resolveThinking, selectModel } from 'mini-harness/models/selection';
 export const inject = ["harnessModels"];
+export const provide = ["harnessModelSelection"];
 export const apply = (ctx) => {
       const provider = 'scoped-only';
       const ids = ['child-model', 'parent-model'];
@@ -633,6 +635,15 @@ export const apply = (ctx) => {
         }
       };
       ctx.effect(() => ctx.harnessModels.register(source, adapter));
+      ctx.provide('harnessModelSelection', (scope, requested, previous, preferPrevious) => {
+        const selected = selectModel(scope.harnessModels, [
+          requested.model ?? (preferPrevious ? previous?.model : undefined) ?? { provider, id: 'child-model' },
+        ]);
+        return {
+          ...selected,
+          thinkingLevel: resolveThinking(selected.capabilities, requested.thinkingLevel, previous?.thinkingLevel),
+        };
+      });
     };
 `,
   );
@@ -644,7 +655,7 @@ export const apply = (ctx) => {
   const configured = await request('/settings', 'PATCH', {
     scopes: {
       ['session:' + parent.id]: {
-        isolate: ['harnessModels'],
+        isolate: ['harnessModels', 'harnessModelSelection'],
         entries: {
           'scoped-model-runtime': { name: '@mini-harness/llm', disabled: false },
           'scoped-models': { name: '../../plugins/scoped-models', disabled: false },
@@ -675,8 +686,12 @@ export const apply = (ctx) => {
   );
   assert.equal(
     await sendRun(app.runtime.plugins.ctx, parent.id, 'Continue without an explicit model'),
-    'Scoped parent-model',
+    'Scoped child-model',
   );
+  assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, parent.id).model, {
+    provider: 'scoped-only',
+    id: 'child-model',
+  });
   const children = app.runtime.plugins.ctx.harnessSessions
     .list()
     .filter(({ parentId }) => parentId === parent.id);
