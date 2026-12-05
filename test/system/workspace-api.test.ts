@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from
 import { join } from 'node:path';
 
 import { fixture } from '../support/api-fixture.ts';
+import { toolRecords } from '../support/runs.ts';
 
 test('workspace registration, session navigation and scoped tools leave an active run executing', async (t) => {
   let release: () => void = () => {
@@ -109,8 +110,11 @@ test('workspace registration, session navigation and scoped tools leave an activ
       assert.equal(readFileSync(join(next, 'isolated.txt'), 'utf8'), 'second workspace');
       assert.equal(existsSync(join(paths.cwd, 'isolated.txt')), false);
       const { body: history } = await request('/sessions/' + other.id + '/history');
-      const write = history.timeline.find(({ toolName }: { toolName?: string }) => toolName === 'write');
-      assert.equal(write?.details.changedPath, 'isolated.txt');
+      const write = expectPresent(
+        toolRecords(history.timeline).find(({ kind }) => kind === 'write'),
+        'file write record',
+      ).content;
+      assert.equal(write.details?.changedPath, 'isolated.txt');
       assert.deepEqual(write.arguments, { path: 'isolated.txt', content: 'second workspace' });
       assert.equal((await request('/sessions/' + session.id + '/runs')).body.run.state, 'running');
       assert.equal((await request(second, 'PATCH', { name: 'Second project' })).body.name, 'Second project');

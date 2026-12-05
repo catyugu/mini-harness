@@ -137,8 +137,7 @@ async function checkPackage() {
       import type {} from 'mini-harness/transport';
       import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
       import type { InputContext } from 'mini-harness/conversation-execution/events';
-      import type { ModelSelectionPolicy } from 'mini-harness/models';
-      import type {} from 'mini-harness/conversation-execution/strategy';
+      import type { ModelSelectionPolicy } from 'mini-harness/conversation-execution/strategy';
       import type { SlotRenderer } from 'mini-harness/ui-slots';
       import type {} from 'mini-harness/conversation/composer';
       import type {} from 'mini-harness/ui-layout';
@@ -185,7 +184,7 @@ async function checkPackage() {
         if (!requested.model) throw new Error('Choose a model');
         const binding = scope.harnessModels.resolve(requested.model);
         if (!binding) throw new Error('Model unavailable');
-        return binding;
+        return { model: binding.model };
       };
       ctx.provide('harnessModelSelection', select);
       ctx.get('harnessRunRecords')?.remove('note');
