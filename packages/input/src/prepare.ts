@@ -1,6 +1,7 @@
+import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import { createHash } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { Attachment, ImageInput } from './message.ts';
+import type { Attachment } from './message.ts';
 
 export const imageMimeType = /^image\/(png|jpeg|gif|webp)$/;
 
@@ -11,7 +12,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
     throw new DomainError('invalid_input', 'Attach at most eight files');
   const userText = text.trim();
   let modelText = text;
-  const images: ImageInput[] = [];
+  const images: ImagePart[] = [];
   const files: { id: string; bytes: Buffer }[] = [];
   const metadata: { name: string; mimeType: string; id: string; size: number }[] = [];
   let total = 0;
@@ -76,7 +77,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
   return {
     text: modelText.trim() || 'See attached images.',
     images,
-    input: { userText, attachments: metadata },
+    original: { userText, attachments: metadata },
     files,
   };
 }

@@ -1,4 +1,4 @@
-import type { ThinkingLevel, ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
 import type { LiveRecord, RunEvent, RunHistory, ToolProgress } from './shared/stream.ts';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
@@ -10,10 +10,8 @@ import type { Context } from 'mini-harness/cordis';
 import type { TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
 import type { RunInfo } from './shared/run-state.ts';
 
-export interface RunInput {
+export interface RunInput extends ModelOptions {
   message: string;
-  model?: ModelSelection;
-  thinkingLevel?: ThinkingLevel | null;
   attachments?: Attachment[];
 }
 
@@ -102,7 +100,7 @@ declare module '@mini-harness/plugin-api/observations' {
       parentId?: string | null;
       source: InputSource;
       runSource: InputSource;
-      model: ModelChoice;
+      model?: ModelChoice;
     };
   }
 }

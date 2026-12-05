@@ -4,6 +4,22 @@ export interface ModelSelection {
   id?: string;
 }
 
+export interface ModelOptions {
+  model?: ModelSelection;
+  thinkingLevel?: ThinkingLevel | null;
+}
+
+export interface ResolvedModelOptions {
+  model: ModelChoice;
+  thinkingLevel?: ThinkingLevel;
+}
+
+export interface ImagePart {
+  type: 'image';
+  mimeType: string;
+  data: string;
+}
+
 export interface ModelChoice {
   provider: string;
   id: string;

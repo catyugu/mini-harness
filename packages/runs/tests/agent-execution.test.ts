@@ -116,6 +116,8 @@ async function fixture(
       new Inbox(log).enqueue({
         id: randomUUID(),
         mode: 'queue',
+        origin: { source: 'user' },
+        original: { userText: text, attachments: [] },
         text,
         images: options.images ?? [],
         model: options.choice,
@@ -147,6 +149,7 @@ function queueInput(
   new Inbox(log).enqueue({
     id: randomUUID(),
     mode,
+    origin: { source: 'user' },
     ...prepared,
     ...options,
     model,
@@ -551,6 +554,8 @@ test('steering accepts off, skips deterministic failures and resets incompatible
   new Inbox(log).enqueue({
     id: 'stale-level',
     mode: 'steer',
+    origin: { source: 'user' },
+    original: { userText: 'Stale instruction', attachments: [] },
     text: 'Stale instruction',
     images: [],
     model: { provider: model.provider, id: 'new-model' },

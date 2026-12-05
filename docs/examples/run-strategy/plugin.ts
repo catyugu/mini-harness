@@ -1,29 +1,16 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ModelPreference } from 'mini-harness/models';
-import type { InboxItem, PreparedRunInput, RunExecution } from 'mini-harness/runs/execution';
+import type { RunExecution } from 'mini-harness/runs/execution';
 
 export const provide = ['harnessRunExecution'];
 
 export function apply(ctx: Context) {
   ctx.provide('harnessRunExecution', {
-    execute(scope, _session, input) {
+    execute(_scope, _session, input) {
       return ctx.fiber.run(async (signal) => {
-        const preference: ModelPreference | undefined = scope.get('harnessModelPreference');
-        const model = preference?.recent() ?? { provider: 'example', id: 'echo' };
-        async function prepare(
-          item: Pick<InboxItem, 'text' | 'images' | 'input'>,
-        ): Promise<PreparedRunInput> {
-          return {
-            content: [{ type: 'text', text: item.text }, ...item.images],
-            presentation: item.input ?? { userText: item.text, attachments: [] },
-            selection: { model },
-          };
-        }
         const { revision, inbox } = input;
-        const item =
-          revision ?? (await inbox.deliver(['interrupt', 'steer', 'queue'], signal, prepare, true));
+        const item = revision?.input ?? (await inbox.deliver(['interrupt', 'steer', 'queue'], signal));
         if (!item) return '';
-        if (revision) revision.commit(await prepare(revision));
+        revision?.commit();
         signal.throwIfAborted();
         const answer = 'Scoped echo: ' + item.text;
         input.assistant({

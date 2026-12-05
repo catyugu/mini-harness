@@ -90,6 +90,7 @@ const plugin: Plugin.Object = {
     ctx.on('harness/observe', (event) => {
       if (
         event.type === 'input-accepted' &&
+        event.model &&
         event.source === 'user' &&
         event.runSource === 'user' &&
         !event.parentId

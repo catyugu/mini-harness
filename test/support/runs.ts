@@ -42,6 +42,13 @@ export function seedInbox(
     type: 'plugin-record',
     scope: 'session',
     namespace: 'runs/inbox',
-    data: { type: 'enqueue', item },
+    data: {
+      type: 'enqueue',
+      item: {
+        ...item,
+        origin: item.origin ?? { source: 'plugin' },
+        original: { userText: item.text, attachments: [] },
+      },
+    },
   });
 }

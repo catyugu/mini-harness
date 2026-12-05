@@ -1,15 +1,10 @@
-import type { ModelChoice, ThinkingLevel, ToolSchema } from './vocabulary.ts';
+import type { ImagePart, ModelChoice, ThinkingLevel, ToolSchema } from './vocabulary.ts';
 
 /** Harness-owned transcript. Provider details stay opaque outside the adapter. */
 export interface TextPart {
   type: 'text';
   text: string;
   textSignature?: string;
-}
-export interface ImagePart {
-  type: 'image';
-  data: string;
-  mimeType: string;
 }
 export interface ThinkingPart {
   type: 'thinking';

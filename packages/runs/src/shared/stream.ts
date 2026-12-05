@@ -53,7 +53,7 @@ export type RunStreamEvent =
   | {
       type: 'user';
       source: InputSource;
-      model: ModelChoice;
+      model?: ModelChoice;
       thinkingLevel?: import('@mini-harness/llm/vocabulary').ThinkingLevel;
       revised: boolean;
       message: Extract<ViewMessage, { role: 'user' }>;

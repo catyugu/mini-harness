@@ -12,7 +12,6 @@ import {
   type RequestPreparation,
 } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
-import { isDeepStrictEqual } from 'node:util';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { SessionStore } from '@mini-harness/sessions/records';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
@@ -27,11 +26,10 @@ import {
 import { recordPublisher } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type { MessageMode } from './shared/queue.ts';
-import type { MessageOrigin } from '@mini-harness/input/message';
 import { recordModelRequest, recordModelAttempt, recordModelDiagnostic } from './model-audit.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
-import { type InboxItem, type RunExecutionInput } from './execution-api.ts';
+import { type PreparedInput, type RunExecutionInput } from './execution-api.ts';
 import {
   prepareModelMessages,
   resolveThinking,
@@ -47,14 +45,14 @@ const textOf = (message: NativeAssistantMessage) =>
 
 function selectInputModel(
   models: ModelCatalogPort,
-  item: Pick<InboxItem, 'model' | 'thinkingLevel'> & Partial<Pick<InboxItem, 'mode' | 'origin'>>,
+  item: PreparedInput,
   previous: Pick<SessionContext, 'model' | 'thinkingLevel'>,
   fallback: ModelChoice | undefined,
   parentId: string | null,
 ) {
   const choices = item.model
     ? [item.model]
-    : parentId || item.mode === 'steer' || item.origin?.source !== 'user'
+    : parentId || item.mode === 'steer' || item.origin.source !== 'user'
       ? [previous.model, fallback]
       : [fallback, previous.model];
   const selected = selectModel(
@@ -88,23 +86,20 @@ export async function executeSession(
   signal.throwIfAborted();
   const log = sessions.log(id);
   if (!revision) closeUnfinishedTools(log);
-  type Input = Pick<InboxItem, 'text' | 'images' | 'input' | 'model' | 'thinkingLevel'> &
-    Partial<Pick<InboxItem, 'mode' | 'origin'>>;
-
-  const selection = (item: Input, previous = modelContext(log)) => {
+  const selection = (item: PreparedInput, previous = modelContext(log)) => {
     const selected = selectInputModel(models, item, previous, fallback, record.parentId);
     assertImageInput(selected.capabilities, item.images.length);
     return selected;
   };
 
-  const prepare = async (item: Input, selected: ReturnType<typeof selection>, origin: MessageOrigin) => {
-    const presentation = item.input ?? { userText: item.text, attachments: [] };
+  const prepare = async (item: PreparedInput, selected: ReturnType<typeof selection>) => {
+    const { origin } = item;
     const context: InputContext = {
       sessionId: id,
       model: selected.model,
       source: origin.source,
       signal,
-      original: { ...presentation, images: item.images },
+      original: { ...item.original, images: item.images },
       cwd: sessions.workspacePath(id),
     };
     const sender = origin.senderSessionId ? ' from session ' + origin.senderSessionId : '';
@@ -124,21 +119,19 @@ export async function executeSession(
     sessions.assertAvailable(id);
     return {
       selection: { model: selected.model, thinkingLevel: selected.thinkingLevel },
-      presentation: isDeepStrictEqual(item.images, preparedImages)
-        ? presentation
-        : { ...presentation, images: item.images },
       content,
     };
   };
 
-  const originOf = (item: InboxItem): MessageOrigin => item.origin ?? { source: 'user' };
   const deliver = (modes: MessageMode[], requireInput = false) =>
-    inbox.deliver(modes, signal, (item) => prepare(item, selection(item), originOf(item)), requireInput);
+    inbox.deliver(modes, signal, (item) => prepare(item, selection(item)), requireInput);
   if (revision) {
-    const origin = { source: 'user' } as const;
-    revision.commit(
-      await prepare(revision, selection(revision, modelContext(log, revision.parentId)), origin),
+    const { input, parentId } = revision;
+    const { content, selection: selected } = await prepare(
+      input,
+      selection(input, modelContext(log, parentId)),
     );
+    revision.commit(content, selected);
     closeUnfinishedTools(log);
   } else {
     if (!(await deliver(['interrupt', 'steer', 'queue'], true))) return '';

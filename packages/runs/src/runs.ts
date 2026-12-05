@@ -18,15 +18,10 @@ import { recordPublisher, type RunEvent } from './shared/stream.ts';
 import { isRunning, type RunInfo } from './shared/run-state.ts';
 import { projectTimeline, recordRun, runRecords, settledPrefix } from './history.ts';
 import { RunEvents, runSnapshot } from './events.ts';
-import type { RunInput, RunPolicy, RunPort, RunSubmission } from './api.ts';
+import type { RunPolicy, RunPort, RunSubmission } from './api.ts';
 import type {} from './execution-api.ts';
-import { executionInput } from './execution-input.ts';
+import { executionInput, type PreparedRevision } from './execution-input.ts';
 import type { SessionStore } from '@mini-harness/sessions/records';
-
-interface Revision extends RunInput {
-  parentId: string | null;
-  expectedLeafId: string | null;
-}
 
 function projectRun(
   sessionId: string,
@@ -132,15 +127,8 @@ export class Runs implements RunPort {
     }
   }
 
-  private launch(id: string, revision?: Revision, accepted?: (info: RunInfo) => void) {
+  private launch(id: string, revision?: PreparedRevision, accepted?: (info: RunInfo) => void) {
     const record = this.assertIdle(id);
-    const prepared = revision && {
-      ...this.prepareInput(id, revision.message, revision.attachments),
-      model: revision.model,
-      thinkingLevel: revision.thinkingLevel,
-      parentId: revision.parentId,
-      expectedLeafId: revision.expectedLeafId,
-    };
     const owner = this.lane(id);
     const context = this.scopes.context(`session:${id}`);
     const policy: RunPolicy | undefined = context.bail('runs/policy', id);
@@ -188,7 +176,7 @@ export class Runs implements RunPort {
                   model: event.model,
                 });
               },
-              prepared,
+              revision,
             ),
           );
           events.publish({ type: 'complete', text: answer });
@@ -255,7 +243,6 @@ export class Runs implements RunPort {
       id: messageId,
       ...selection,
       ...this.prepareInput(id, input.message, input.attachments),
-      ...(origin.source === 'user' && { resume: true }),
     });
     const active = this.current(id);
     if (active && this.streams.has(id) && mode === 'interrupt' && !inbox.paused)
@@ -374,14 +361,18 @@ export class Runs implements RunPort {
     if (missing.length)
       throw new DomainError('invalid_input', 'Reattach the original text files: ' + missing.join(', '));
     const attachments = [...target.images.filter((_, index) => !removed.includes(index)), ...attached];
+    validateModelOptions(input.model, input.thinkingLevel);
     return new Promise<RunInfo>((resolve, reject) => {
       const { info, task } = this.launch(
         id,
         {
-          message: input.message,
-          attachments,
-          model: input.model,
-          thinkingLevel: input.thinkingLevel,
+          input: {
+            ...this.prepareInput(id, input.message, attachments),
+            origin: { source: 'user' },
+            mode: 'queue',
+            model: input.model,
+            thinkingLevel: input.thinkingLevel,
+          },
           parentId: target.parentId,
           expectedLeafId: input.expectedLeafId,
         },

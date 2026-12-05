@@ -17,7 +17,7 @@ const plugin: Plugin.Object = {
     const sessions = ctx.harnessSessions;
     const scopes = ctx.harnessProfileScopes;
     ctx.on('harness/observe', async (event, signal) => {
-      if (event.type !== 'input-accepted' || event.source !== 'user') return;
+      if (event.type !== 'input-accepted' || event.source !== 'user' || !event.model) return;
       const { sessionId, inputEntryId, model } = event;
       const text = firstInputText(sessions, sessionId, inputEntryId);
       if (!text) return;

@@ -18,7 +18,7 @@ function queueEntry(item: InboxItem): QueueEntry {
     mode: item.mode,
     origin: item.origin,
     state: 'pending',
-    summary: (item.input?.userText || item.input?.attachments[0]?.name || item.text).slice(0, 180),
+    summary: (item.original.userText || item.original.attachments[0]?.name || item.text).slice(0, 180),
   };
 }
 
@@ -41,12 +41,15 @@ class InboxProjection {
             !messageModes.includes(item.mode) ||
             typeof item.text !== 'string' ||
             !Array.isArray(item.images) ||
+            typeof item.original?.userText !== 'string' ||
+            !Array.isArray(item.original.attachments) ||
+            !item.origin ||
             this.seen.has(item.id)
           )
             throw new Error('Invalid queued input');
           this.seen.add(item.id);
           this.pending.set(item.id, item);
-          if (item.resume) this.paused = false;
+          if (item.origin.source === 'user') this.paused = false;
           break;
         }
         case 'pause':
@@ -104,7 +107,7 @@ export class Inbox {
       scope: 'session',
       data: event,
       attachments:
-        event.type === 'enqueue' ? event.item.input?.attachments.flatMap(({ id }) => id ?? []) : undefined,
+        event.type === 'enqueue' ? event.item.original.attachments.flatMap(({ id }) => id ?? []) : undefined,
     });
   }
 

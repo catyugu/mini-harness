@@ -1,7 +1,8 @@
+import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import type { Context } from 'mini-harness/cordis';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { Static, TSchema } from 'typebox';
-import type { TextPart, ImagePart, NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
+import type { TextPart, NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
 
 import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 

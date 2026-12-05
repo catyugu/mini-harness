@@ -13,6 +13,7 @@
     }
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*"
+    "@mini-harness/platform": "workspace:*",
+    "@mini-harness/llm": "workspace:*"
   }
 }

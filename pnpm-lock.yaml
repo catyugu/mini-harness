@@ -342,6 +342,9 @@ importers:
 
   packages/input:
     dependencies:
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../llm
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform

@@ -1,15 +1,11 @@
+import type { ImagePart } from '@mini-harness/llm/vocabulary';
+
 /** Browser-safe attachment and image input contract. */
 export interface Attachment {
   name: string;
   mimeType: string;
   data: string;
 }
-export interface ImageInput {
-  type: 'image';
-  mimeType: string;
-  data: string;
-}
-
 export interface InputAttachment {
   name: string;
   mimeType: string;
@@ -21,7 +17,7 @@ export interface PreparedMessage {
   userText: string;
   attachments: InputAttachment[];
   /** Original images when preparation changed the model-visible images. */
-  images?: ImageInput[];
+  images?: ImagePart[];
 }
 
 export type InputSource = 'user' | 'agent' | 'plugin' | 'task';

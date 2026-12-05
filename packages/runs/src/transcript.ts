@@ -1,5 +1,5 @@
 import { validateNativeMessage, type NativeMessage } from '@mini-harness/llm/api';
-import { isThinkingLevel, type ModelChoice, type ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import { recordIn, type SessionEntry } from '@mini-harness/sessions/log-api';
 import type { PluginRecord } from '@mini-harness/sessions/records';
@@ -11,7 +11,7 @@ interface MessageRecord {
   presentation?: PreparedMessage;
   inboxId?: string;
   origin?: MessageOrigin;
-  selection?: { model: ModelChoice; thinkingLevel?: ThinkingLevel };
+  selection?: ResolvedModelOptions;
 }
 
 function validate({ message, selection }: MessageRecord) {

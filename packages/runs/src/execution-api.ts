@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ImageInput, MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
-import type { ModelChoice, ModelSelection, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
+import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { TaskContext } from '@mini-harness/tasks/api';
 import type { MessageMode } from './shared/queue.ts';
@@ -8,45 +8,43 @@ import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } fro
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type { RunStreamEvent } from './shared/stream.ts';
 
-export interface InboxItem {
-  id: string;
-  mode: MessageMode;
-  origin?: MessageOrigin;
-  resume?: true;
+export interface PreparedInput extends ModelOptions {
   text: string;
-  images: ImageInput[];
-  input?: PreparedMessage;
-  model?: ModelSelection;
-  thinkingLevel?: ThinkingLevel | null;
+  images: ImagePart[];
+  original: PreparedMessage;
+  origin: MessageOrigin;
+  mode: MessageMode;
 }
 
-export interface PreparedRunInput {
-  content: NativeUserMessage['content'];
-  presentation: PreparedMessage;
-  selection: { model: ModelChoice; thinkingLevel?: ThinkingLevel };
+export interface InboxItem extends PreparedInput {
+  id: string;
 }
+
+type PrepareDelivery = (item: InboxItem) => Promise<{
+  content: NativeUserMessage['content'];
+  selection?: ResolvedModelOptions;
+}>;
 
 export interface RunInbox {
   hasValid(mode: MessageMode, validate: (item: InboxItem) => unknown): boolean;
-  /** Prepare and durably acknowledge the next input. No acknowledgement is needed from the strategy. */
+  /** Use the prepared input directly, or transform its model-visible content. */
   deliver(
     modes: readonly MessageMode[],
     signal: AbortSignal,
-    prepare: (item: InboxItem) => Promise<PreparedRunInput>,
+    prepare?: PrepareDelivery,
     requireInput?: boolean,
   ): Promise<InboxItem | undefined>;
 }
-
-export type RevisionInput = Pick<InboxItem, 'text' | 'images' | 'input' | 'model' | 'thinkingLevel'> & {
-  parentId: string | null;
-  expectedLeafId: string | null;
-};
 
 export interface RunExecutionInput {
   signal: AbortSignal;
   task: TaskContext;
   inbox: RunInbox;
-  revision?: RevisionInput & { commit(prepared: PreparedRunInput): void };
+  revision?: {
+    input: PreparedInput;
+    parentId: string | null;
+    commit(content?: NativeUserMessage['content'], selection?: ResolvedModelOptions): void;
+  };
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
   toolResult(message: NativeToolMessage, args: unknown, executionId?: string): void;
   emit(event: Exclude<RunStreamEvent, { type: 'user' | 'assistant-end' | 'tool-end' | 'complete' }>): void;
