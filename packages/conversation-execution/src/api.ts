@@ -56,7 +56,8 @@ export interface ConversationExecutionPort {
     work: (ctx: Context, task: TaskContext) => Promise<T>,
   ): TaskHandle<T>;
   send(id: string, input: RunSubmission): SendReceipt;
-  stop(id: string): boolean;
+  /** Pause the Inbox and cancel only the matching live Run. */
+  stop(id: string, runId: string): boolean;
   reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;
   retryInput(id: string, runId: string): RetryInput | undefined;
   /** Read the visible branch, with current Run activity when no leaf is specified. */

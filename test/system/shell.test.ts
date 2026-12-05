@@ -1,5 +1,5 @@
 import { runTool } from '@mini-harness/tools/execution';
-import { sendRun } from '../support/runs.ts';
+import { seedInboxPause, sendRun } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -95,7 +95,7 @@ test('independent shell calls use one task, retain output channels and do not du
   });
   const session = ctx.harnessSessions.create();
   ctx.harnessConversationPermissions.set(session.id, 'fullAccess');
-  ctx.harnessConversationExecution.stop(session.id);
+  seedInboxPause(ctx.harnessSessions.log(session.id));
   const tool = ctx.harnessTools
     .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
     .find(({ name }) => name === 'start_background');
@@ -201,7 +201,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
       .find(({ name }) => name === 'start_background'),
     'background tool',
   );
-  ctx.harnessConversationExecution.stop(session.id);
+  seedInboxPause(ctx.harnessSessions.log(session.id));
   const receipt = await runTool(background, 'background-approval', { tool: 'shell', arguments: { command } });
   const base = '/sessions/' + session.id + '/background';
   const workId = String(receipt.details?.workId);

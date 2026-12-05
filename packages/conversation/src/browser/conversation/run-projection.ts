@@ -234,7 +234,7 @@ export function createRunProjection(ctx: Context): RunProjection {
       current.cancelling = request;
       replace(state);
       try {
-        const { cancelled } = await stopRun(ctx, current.id);
+        const { cancelled } = await stopRun(ctx, current.id, run.id);
         if (!currentRequest()) return;
         if (!cancelled) clear();
         if (!current.observing) await refresh();

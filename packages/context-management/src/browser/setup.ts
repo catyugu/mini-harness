@@ -237,10 +237,23 @@ function mountStats(ctx: Context) {
       run.panel.append(runList);
       usage.panel.append(usageList);
       context.panel.append(bar, contextList);
-      row.append(run.node, usage.node, context.node);
+      const stop = button('Cancel compaction');
+      stop.onclick = async () => {
+        if (!id || !state?.compacting) return;
+        const sessionId = id;
+        try {
+          await browserRequest(ctx, '/sessions/' + sessionId + '/compact/' + state.compacting + '/cancel', {
+            method: 'POST',
+          });
+        } catch (error) {
+          if (id === sessionId) browser.report(error instanceof Error ? error.message : String(error));
+        }
+      };
+      row.append(run.node, usage.node, context.node, stop);
 
       function render() {
         row.hidden = !state;
+        stop.hidden = !state?.compacting;
         if (!state) {
           for (const item of [run, usage, context])
             if (item.panel.matches(':popover-open')) item.panel.hidePopover();

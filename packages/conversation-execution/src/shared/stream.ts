@@ -13,8 +13,8 @@ import type { RunHistoryEntry, RunInfo } from './run-state.ts';
 
 export interface RunActivity {
   partial: string;
-  tools: readonly ToolProgress[];
-  records: readonly LiveRecord[];
+  tools: readonly Readonly<ToolProgress>[];
+  records: readonly Readonly<LiveRecord>[];
 }
 
 export interface RunProjection extends RunHistory, RunActivity {

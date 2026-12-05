@@ -36,6 +36,10 @@ export function activeRunCount(ctx: Pick<Context, 'harnessConversationExecution'
     .length;
 }
 
+export function seedInboxPause(log: SessionLogPort) {
+  log.append({ type: 'plugin-record', scope: 'session', namespace: 'runs/inbox', data: { type: 'pause' } });
+}
+
 /** Seed a durable input without admitting a task, to exercise replay and delivery. */
 export function seedInbox(
   log: SessionLogPort,

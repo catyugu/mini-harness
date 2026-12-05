@@ -122,9 +122,9 @@ export function setup(ctx: Context) {
               );
             const child = sessionId && sessions.get(sessionId);
             if (!child || child.parentId !== id) throw new DomainError('not_found', 'Subagent not found');
-            if (action === 'stop') execution.stop(child.id);
-            const active = action === 'wait' ? execution.currentRun(child.id) : undefined;
-            if (active) {
+            const active = execution.currentRun(child.id);
+            if (action === 'stop' && active) execution.stop(child.id, runId ?? active.id);
+            if (action === 'wait' && active) {
               if (waitFor) await waitFor(active.id);
               else await ctx.harnessTasks.wait(active.id, signal);
               const result = execution.result(child.id, active.id);

@@ -99,7 +99,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           withExecutionInput(
             log,
             task,
-            (event) => run.publish(event),
+            (event) => run.publishLive(event),
             (input) => strategy.execute(ctx, record, input),
             revision,
           ),
@@ -149,13 +149,15 @@ export class ConversationExecution implements ConversationExecutionPort {
       if (run && type === 'transition') {
         const info = this.projectRun(id, run);
         info.sequence++;
-        if (ended) recordRun(this.registry, info);
+        if (ended) {
+          try {
+            recordRun(this.registry, info);
+          } catch (error) {
+            run.writeError = new Error('Run settlement could not be saved', { cause: error });
+            this.ctx.logger.error('Could not record run ' + task.id, error);
+          }
+        }
         run.publish({ type: 'run', run: info });
-      }
-    } catch (error) {
-      if (run) {
-        this.ctx.logger.error('Could not record run ' + task.id, error);
-        run.writeError = new Error('Run settlement could not be saved', { cause: error });
       }
     } finally {
       if (ended) {
@@ -166,7 +168,7 @@ export class ConversationExecution implements ConversationExecutionPort {
             this.observe(id, { type: 'run-ended', sessionId: id, run: this.projectRun(id, run) });
         }
         const interrupted = run?.handle.signal.reason === interruptReason;
-        queueMicrotask(() => this.wake(id, interrupted ? undefined : run?.pending));
+        if (!run?.writeError) queueMicrotask(() => this.wake(id, interrupted ? undefined : run?.pending));
       }
       this.changed(id);
     }
@@ -178,7 +180,10 @@ export class ConversationExecution implements ConversationExecutionPort {
 
   info(id: string) {
     const run = this.activeRuns.get(id);
-    return run ? this.projectRun(id, run) : runRecords(this.registry, id, { limit: 1 })[0]?.data;
+    if (run) return this.projectRun(id, run);
+    if (this.registry.logError(id)) return;
+    const latest = runRecords(this.registry, id, { limit: 1 })[0]?.data;
+    if (latest && !isRunning(latest)) return latest;
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
@@ -253,14 +258,13 @@ export class ConversationExecution implements ConversationExecutionPort {
     return { messageId };
   }
 
-  stop(id: string) {
+  stop(id: string, runId: string) {
+    const current = this.currentRun(id);
+    if (current?.id !== runId || current.signal.aborted || terminal(current.snapshot().state)) return false;
     this.assertOpen();
     this.registry.assertAvailable(id);
-    const current = this.laneTask(id);
-    if (!current || this.currentRun(id)?.id === current.id) {
-      new Inbox(this.registry.log(id)).pause();
-    }
-    return current?.cancel(new DOMException('Stopped by the user', 'AbortError')) ?? false;
+    new Inbox(this.registry.log(id)).pause();
+    return current.cancel(new DOMException('Stopped by the user', 'AbortError'));
   }
 
   private wake(id: string, previous?: ReadonlySet<string>) {
@@ -284,7 +288,7 @@ export class ConversationExecution implements ConversationExecutionPort {
   recover() {
     for (const { id } of this.registry.list()) {
       if (this.laneTask(id)) continue;
-      const info = this.info(id);
+      const info = runRecords(this.registry, id, { limit: 1 })[0]?.data;
       if (info && isRunning(info)) {
         const run: RunInfo = {
           ...info,

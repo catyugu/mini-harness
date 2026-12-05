@@ -35,6 +35,7 @@ export interface RunExecutionInput {
   deliver(options?: { mode?: PendingMode; prepare?: PrepareDelivery }): Promise<PreparedInput | undefined>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
   toolResult(message: NativeToolMessage, executionId?: string): void;
+  /** Publish a JSON snapshot. Replay readers share immutable events. */
   emit(event: RunStreamEvent): void;
 }
 

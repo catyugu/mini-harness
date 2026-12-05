@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { runTool } from '@mini-harness/tools/execution';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
-import { sendRun } from '../support/runs.ts';
+import { seedInboxPause, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
@@ -20,7 +20,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
   });
   const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.plugins.ctx;
   const { id } = sessions.create();
-  execution.stop(id);
+  seedInboxPause(sessions.log(id));
   const text = 'x'.repeat(1024 * 1024);
   sessions.log(id).append({
     type: 'plugin-record',
@@ -144,7 +144,8 @@ test('Background can wait and cancel independently with Subagents disabled', asy
       (items) => items[0]?.outputCursor > 0,
     );
     workId = work.id;
-    assert.equal(execution.stop(id), true);
+    const active = expectPresent(execution.currentRun(id), 'active run');
+    assert.equal(execution.stop(id, active.id), true);
     await stopped;
   } finally {
     release();

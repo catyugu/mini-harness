@@ -30,7 +30,7 @@ function setup(ctx: Context) {
   const namespace = 'context-management/settings';
   const key = 'settings';
   const settings = (id: string) => sessions.pluginRecords(id, namespace, { key })[0]?.data;
-  const compacting = new Set<string>();
+  const compactions = new Map<string, ReturnType<Context['harnessConversationExecution']['runTask']>>();
   const statistics = new WeakMap<Pick<SessionLogPort, 'entries' | 'entry'>, Statistics>();
   const prepare = (
     request: LlmRequest,
@@ -75,70 +75,76 @@ function setup(ctx: Context) {
       run.effect(() =>
         routes.register('POST', '/api/sessions/:id/compact', async ({ params }) => {
           const { id } = params;
+          const task = run.harnessConversationExecution.runTask(
+            ctx,
+            id,
+            async (scoped, { signal, id: taskId }) => {
+              const log = sessions.log(id);
+              closeUnfinishedTools(log);
+              const messages = modelMessages(log);
+              if (!messages.length)
+                throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
+              const settingsForRequest = latestRequestSettings(log);
+              if (!settingsForRequest)
+                throw new HttpError('invalid_input', 'No model request has been prepared for this branch');
+              const models = scoped.get('harnessModels');
+              if (!models)
+                throw new HttpError('unavailable', 'Context management requires the model runtime');
+              const binding = selectModel(models, [settingsForRequest.model]);
+              const { model, capabilities } = binding;
+              const manager = new ContextManagement(
+                models,
+                binding,
+                modelRetry(scoped, id),
+                scoped.get('harnessModelAudit'),
+              );
+              const projectMessages = async (messages: LlmRequest['messages']) =>
+                prepareModelMessages(capabilities, messages);
+              const request = await manager.prune(
+                log,
+                {
+                  ...settingsForRequest,
+                  model,
+                  messages: await projectMessages(messages),
+                  signal,
+                },
+                projectMessages,
+              );
+              const compacted = await manager.compact(
+                log,
+                request,
+                projectMessages,
+                configuration(settings(id), defaults()).settings,
+                taskId,
+              );
+              return Boolean(compacted);
+            },
+          );
+          compactions.set(id, task);
+          notify(id);
           try {
-            const task = run.harnessConversationExecution.runTask(
-              ctx,
-              id,
-              async (scoped, { signal, id: taskId }) => {
-                compacting.add(id);
-                notify(id);
-                try {
-                  const log = sessions.log(id);
-                  closeUnfinishedTools(log);
-                  const messages = modelMessages(log);
-                  if (!messages.length)
-                    throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
-                  const settingsForRequest = latestRequestSettings(log);
-                  if (!settingsForRequest)
-                    throw new HttpError(
-                      'invalid_input',
-                      'No model request has been prepared for this branch',
-                    );
-                  const models = scoped.get('harnessModels');
-                  if (!models)
-                    throw new HttpError('unavailable', 'Context management requires the model runtime');
-                  const binding = selectModel(models, [settingsForRequest.model]);
-                  const { model, capabilities } = binding;
-                  const manager = new ContextManagement(
-                    models,
-                    binding,
-                    modelRetry(scoped, id),
-                    scoped.get('harnessModelAudit'),
-                  );
-                  const projectMessages = async (messages: LlmRequest['messages']) =>
-                    prepareModelMessages(capabilities, messages);
-                  const request = await manager.prune(
-                    log,
-                    {
-                      ...settingsForRequest,
-                      model,
-                      messages: await projectMessages(messages),
-                      signal,
-                    },
-                    projectMessages,
-                  );
-                  const compacted = await manager.compact(
-                    log,
-                    request,
-                    projectMessages,
-                    configuration(settings(id), defaults()).settings,
-                    taskId,
-                  );
-                  return Boolean(compacted);
-                } finally {
-                  compacting.delete(id);
-                  notify(id);
-                }
-              },
-            );
             return { ok: true, compacted: await task.result };
           } catch (error) {
             if (error instanceof Error && error.name === 'AbortError') return { cancelled: true };
             throw error;
+          } finally {
+            if (compactions.get(id) === task) {
+              compactions.delete(id);
+              notify(id);
+            }
           }
         }),
       );
     });
+    web.effect(() =>
+      routes.register('POST', '/api/sessions/:id/compact/:task/cancel', ({ params }) => {
+        const task = compactions.get(params.id);
+        return {
+          cancelled:
+            task?.id === params.task && task.cancel(new DOMException('Compaction cancelled', 'AbortError')),
+        };
+      }),
+    );
     web.effect(() =>
       routes.register('GET', '/api/sessions/:id/context', async ({ params }) => {
         const id = params.id;
@@ -160,7 +166,7 @@ function setup(ctx: Context) {
         );
         return {
           ...(result ?? { ...configuration(undefined, defaults()), turns: 0, steps: 0, assistantUsage: {} }),
-          compacting: compacting.has(id) ? 'manual' : undefined,
+          compacting: compactions.get(id)?.id,
         } satisfies ContextState;
       }),
     );

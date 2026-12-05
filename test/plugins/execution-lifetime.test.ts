@@ -71,6 +71,30 @@ test(
     const run = expectPresent(execution.currentRun(id), 'current run');
     const input = await entered;
     assert.equal(run.snapshot().state, 'waiting');
+    const content = { text: 'Published' };
+    const cursor = expectPresent(execution.info(id), 'current status').sequence;
+    input.emit({
+      type: 'record-update',
+      operation: 'set',
+      record: {
+        type: 'record',
+        id: 'live',
+        plugin: 'fixture',
+        instanceId: 'fixture',
+        kind: 'note',
+        title: 'Live',
+        content,
+      },
+    });
+    content.text = 'Changed by producer';
+    const snapshot = execution.history(id);
+    assert.deepEqual(snapshot.records[0]?.content, { text: 'Published' });
+    assert.equal(Reflect.set(snapshot.records[0]!, 'content', {}), false);
+    assert.equal(Reflect.set(snapshot.records[0]!.content as object, 'text', 'Changed by reader'), false);
+    execution.watch(id, run.id, cursor, (event) => {
+      assert.ok(event.type === 'record-update' && event.operation === 'set');
+      assert.strictEqual(event.record, snapshot.records[0]);
+    })();
     const abort = AbortSignal.timeout(5000);
     await Promise.race([
       strategy.dispose(),

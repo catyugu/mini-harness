@@ -1,4 +1,4 @@
-import { conversationHistory, sendRun, activeRunCount } from '../support/runs.ts';
+import { conversationHistory, sendRun, activeRunCount, seedInboxPause } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import test from 'node:test';
@@ -126,7 +126,7 @@ test(
       (count) => count === 0,
     );
     const ctx = app.runtime.plugins.ctx;
-    ctx.harnessConversationExecution.stop(childRecord.id);
+    seedInboxPause(ctx.harnessSessions.log(childRecord.id));
     await sendRun(ctx, leafRecord.id, 'Follow-up');
     const control = expectPresent(
       ctx.harnessTools.list({ resourceId: childRecord.id }).find(({ name }) => name === 'subagent_control'),
@@ -174,7 +174,9 @@ test('stopping a root leaves its delegated child running', { timeout: 15000 }, a
   await Promise.all([parentEntered.promise, childEntered.promise]);
   const child = ctx.harnessSessions.list().find(({ parentId }) => parentId === parent.id);
   assert.ok(child);
-  assert.equal(ctx.harnessConversationExecution.stop(parent.id), true);
+  const { harnessConversationExecution: execution } = ctx;
+  const active = expectPresent(execution.currentRun(parent.id), 'parent run');
+  assert.equal(execution.stop(parent.id, active.id), true);
   await aborted;
   assert.equal(ctx.harnessConversationExecution.info(child.id)?.state, 'running');
   held.release();
@@ -213,7 +215,7 @@ test(
     });
     await app.runtime.configuration.update({ entries: { subagents: { config: { maxParallel: 1 } } } });
     const parent = app.runtime.plugins.ctx.harnessSessions.create();
-    app.runtime.plugins.ctx.harnessConversationExecution.stop(parent.id);
+    seedInboxPause(app.runtime.plugins.ctx.harnessSessions.log(parent.id));
     const tools = app.runtime.plugins.ctx.harnessTools;
     const delegate = expectPresent(
       tools
@@ -241,9 +243,11 @@ test(
       Boolean,
     );
     assert.ok(queued);
-    assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(queued.id)?.state, 'queued');
-    app.runtime.plugins.ctx.harnessConversationExecution.stop(queued.id);
-    await app.runtime.plugins.ctx.harnessConversationExecution.currentRun(queued.id)?.result?.catch(() => {});
+    const execution = app.runtime.plugins.ctx.harnessConversationExecution;
+    const active = expectPresent(execution.currentRun(queued.id), 'queued child run');
+    assert.equal(active.snapshot().state, 'queued');
+    execution.stop(queued.id, active.id);
+    await assert.rejects(active.result, /Stopped by the user/);
     assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(queued.id)?.state, 'cancelled');
     assert.equal(requests, 1);
     await app.runtime.configuration.update({ entries: { subagents: { config: { maxParallel: 2 } } } });

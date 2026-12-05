@@ -479,8 +479,10 @@ test('stopping a manual checkpoint or unloading its plugin releases the lane and
         throw new Error('Compaction settled before cancellation: ' + JSON.stringify(result));
       }),
     ]);
-    assert.equal((await request(endpoint + '/context')).body.compacting, 'manual');
-    assert.equal((await request(endpoint + '/cancel', 'POST')).body.cancelled, true);
+    const { compacting: taskId } = (await request(endpoint + '/context')).body;
+    assert.equal(typeof taskId, 'string');
+    const cancel = (id: string) => request(endpoint + '/compact/' + id + '/cancel', 'POST');
+    assert.deepEqual((await cancel(taskId)).body, { cancelled: true });
     assert.deepEqual((await compact).body, { cancelled: true });
     assert.deepEqual(modelContext(log), before);
     assert.equal((await request(endpoint + '/context')).body.compacting, undefined);
@@ -490,6 +492,11 @@ test('stopping a manual checkpoint or unloading its plugin releases the lane and
       enteredAgain,
       running.then(() => assert.fail('Second compaction ended before unload')),
     ]);
+    const { compacting: nextTaskId } = (await request(endpoint + '/context')).body;
+    assert.equal(typeof nextTaskId, 'string');
+    assert.notEqual(nextTaskId, taskId);
+    assert.deepEqual((await cancel(taskId)).body, { cancelled: false });
+    assert.equal((await request(endpoint + '/context')).body.compacting, nextTaskId);
     assert.equal(ctx.harnessConversationExecution.currentRun(session.id), undefined);
     const disabled = await request('/settings', 'PATCH', {
       entries: { 'context-management': { disabled: true } },

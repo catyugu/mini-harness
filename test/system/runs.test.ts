@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import fs, { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
+import { fixture } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import type { RunEvent } from '@mini-harness/conversation-execution/stream';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
@@ -175,6 +176,16 @@ test(
     });
     const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.plugins.ctx;
     const { id } = sessions.create();
+    let executions = 0;
+    app.runtime.plugins.ctx.harnessTools.register({
+      name: 'write_once',
+      description: 'Record a side effect',
+      parameters: { type: 'object' },
+      async execute() {
+        executions++;
+        return { state: 'finished', content: [] };
+      },
+    });
     sessions.log(id).append(
       messageRecord({
         runId: 'earlier-run',
@@ -183,7 +194,12 @@ test(
           timestamp: 1,
           stopReason: 'toolUse',
           content: [
-            { type: 'toolCall', id: 'interrupted-call', name: 'read', arguments: { path: 'fixture.txt' } },
+            {
+              type: 'toolCall',
+              id: 'interrupted-call',
+              name: 'write_once',
+              arguments: { path: 'fixture.txt' },
+            },
           ],
         },
       }),
@@ -203,6 +219,7 @@ test(
     });
     await entered.promise;
     detach();
+    assert.equal(executions, 0);
     assert.equal(inputIdentities.length, 1);
     assert.equal(inputIdentities[0].inputEntryId, inputIdentities[0].leafId);
     const messages = events.flatMap((event) =>
@@ -529,46 +546,84 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
   }
 });
 
-test(
-  'task handles cancel only their own run and cannot cancel a later run in the same conversation',
-  { timeout: 15000 },
-  async (t) => {
-    const entered = gate(),
-      held = gate();
-    let requests = 0;
-    const mock = await createMockProvider(async () => {
-      if (++requests > 1) {
-        entered.release();
-        await held.promise;
-      }
-      return 'Done';
-    });
-    const { root, paths } = createFixturePaths(mock.url);
-    const app = await createMiniHarnessServer(paths);
-    t.after(async () => {
-      held.release();
-      await app.close();
-      await mock.close();
-      rmSync(root, { recursive: true, force: true });
-    });
-    const { harnessSessions: registry, harnessConversationExecution: execution } = app.runtime.plugins.ctx;
-    const session = registry.create();
-    execution.send(session.id, { message: 'First' });
-    const first = expectPresent(execution.currentRun(session.id), 'first run');
-    await first.result;
-    execution.send(session.id, { message: 'Later' });
-    const later = expectPresent(execution.currentRun(session.id), 'later run');
-    const cancelled = assert.rejects(later.result, /cancelled/);
-    await entered.promise;
-    assert.equal(first.cancel(), false);
-    assert.equal(Boolean(execution.currentRun(session.id)), true);
-    assert.equal(later.cancel(), true);
-    assert.equal(later.cancel(), false);
+test('a stale HTTP Stop leaves the replacement run and its Inbox untouched', async (t) => {
+  const entered = gate();
+  const held = gate();
+  t.after(held.release);
+  const { app, request } = await fixture(t, async ({ messages }) => {
+    if (messages.at(-1)?.content.endsWith('Replacement')) {
+      entered.release();
+      await held.promise;
+    }
+    return 'Done';
+  });
+  const ctx = app.runtime.plugins.ctx;
+  const { id } = ctx.harnessSessions.create();
+  const execution = ctx.harnessConversationExecution;
+  execution.send(id, { message: 'First' });
+  const first = expectPresent(execution.currentRun(id), 'first run');
+  await first.result;
+  execution.send(id, { message: 'Replacement' });
+  const replacement = expectPresent(execution.currentRun(id), 'replacement run');
+  await entered.promise;
+  const stop = (runId: string) => request('/sessions/' + id + '/runs/' + runId + '/cancel', 'POST');
+  assert.deepEqual((await stop(first.id)).body, { cancelled: false });
+  assert.equal(replacement.signal.aborted, false);
+  execution.send(id, { message: 'Queued behind replacement' });
+  held.release();
+  await replacement.result;
+  const queued = expectPresent(execution.currentRun(id), 'Inbox delivery after stale Stop');
+  const cancelled = assert.rejects(queued.result, /Stopped by the user/);
+  assert.deepEqual((await stop(queued.id)).body, { cancelled: true });
+  await cancelled;
+});
+
+test('a settlement write failure closes replay and reports a Session Log diagnostic', async (t) => {
+  const entered = gate();
+  const held = gate();
+  t.after(held.release);
+  const { app, base, headers, request } = await fixture(t, async () => {
+    entered.release();
+    await held.promise;
+    return 'Answer';
+  });
+  const ctx = app.runtime.plugins.ctx;
+  const { id } = ctx.harnessSessions.create();
+  const execution = ctx.harnessConversationExecution;
+  execution.send(id, { message: 'Finish' });
+  const run = expectPresent(execution.currentRun(id), 'active run');
+  const failed = assert.rejects(run.result, /Run settlement could not be saved/);
+  await entered.promise;
+  const stream = await fetch(base + '/api/sessions/' + id + '/events?run=' + run.id, { headers });
+  const write = fs.writeSync;
+  const fault = t.mock.method(fs, 'writeSync', ((...args: Parameters<typeof write>) => {
+    if (String(args[1]).includes('"key":"settled:' + run.id + '"'))
+      throw new Error('Injected settlement failure');
+    return Reflect.apply(write, fs, args);
+  }) as typeof write);
+  syncBuiltinESMExports();
+  try {
     held.release();
-    await cancelled;
-    assert.equal(execution.info(session.id)?.state, 'cancelled');
-  },
-);
+    await failed;
+  } finally {
+    fault.mock.restore();
+    syncBuiltinESMExports();
+  }
+  const events = (await stream.text())
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as RunEvent);
+  const terminal = events.at(-1);
+  assert.ok(terminal?.type === 'run');
+  assert.equal(terminal.run.state, 'completed');
+  assert.equal(execution.currentRun(id), undefined);
+  assert.deepEqual((await request('/sessions/' + id + '/runs')).body, { run: null });
+  const {
+    body: [summary],
+  } = await request('/session-summaries?id=' + id);
+  assert.equal(summary.run, undefined);
+  assert.match(summary.logError, /Injected settlement failure/);
+});
 
 test('retry looks up the failed delivery by its native entry identity', async (t) => {
   const mock = await createMockProvider(({ messages }) => {
@@ -767,7 +822,11 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
     messageId: 'task-123:settled',
     mode: 'queue' as const,
   };
-  app.runtime.plugins.ctx.harnessConversationExecution.stop(id);
+  const original = app.runtime.plugins.ctx.harnessConversationExecution;
+  original.send(id, { message: 'Start paused conversation' });
+  const stopped = expectPresent(original.currentRun(id), 'run to stop');
+  assert.equal(original.stop(id, stopped.id), true);
+  await assert.rejects(stopped.result, /Stopped by the user/);
   app.runtime.plugins.ctx.harnessConversationExecution.send(id, message);
   await app.close();
   app = await createMiniHarnessServer(paths);

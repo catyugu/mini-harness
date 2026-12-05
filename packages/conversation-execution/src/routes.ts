@@ -29,8 +29,8 @@ export function registerRoutes(ctx: Context) {
   add('DELETE', '/api/sessions/:id/queue/:item', async ({ params, signal }) => {
     return ctx.harnessConversationExecution.cancelQueue(session(params.id), params.item, signal);
   });
-  add('POST', '/api/sessions/:id/cancel', ({ params }) => ({
-    cancelled: ctx.harnessConversationExecution.stop(session(params.id)),
+  add('POST', '/api/sessions/:id/runs/:run/cancel', ({ params }) => ({
+    cancelled: ctx.harnessConversationExecution.stop(session(params.id), params.run),
   }));
   add(
     'GET',

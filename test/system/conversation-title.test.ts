@@ -195,7 +195,8 @@ test(
       () => requests.length,
       (count) => count === 5,
     );
-    assert.ok(execution.stop(stopped.id));
+    const active = expectPresent(execution.currentRun(stopped.id), 'active run');
+    assert.ok(execution.stop(stopped.id, active.id));
     await stop;
     stoppedTitle('Stopped run title');
     await waitUntil(
