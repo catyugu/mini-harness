@@ -35,7 +35,7 @@ These authenticated endpoints are relative to `/api/extensions/task-notes`. [Tra
 | `POST /follow-up`        | Accepts `parentId` and `message`. Resolves the parent's committed model, creates a child and waits for its result. Returns `childId`, `runId`, Run state and text. |
 | `POST /cancel-follow-up` | Accepts `runId`. Cancels an active follow-up started by this plugin while its request is waiting. Reports whether cancellation was requested.                      |
 
-The follow-up route passes its request signal to Runs. Closing that request ends the wait. The child Run continues in its own conversation. The [child-run cookbook](../../cookbook/adding-a-subagent-provider.md) explains how to select the required lifetime.
+The follow-up route passes its request signal to Conversation Execution. Closing that request ends the wait. The child Run continues in its own conversation. The [child-run cookbook](../../cookbook/adding-a-subagent-provider.md) explains how to select the required lifetime.
 
 Disable the plugin to release its tool, routes and browser contributions. Previously committed records remain in the conversation; the history view falls back to their saved display metadata after the custom renderer is removed. Stop the example with `npx mini-harness stop`.
 

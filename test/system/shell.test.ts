@@ -133,7 +133,7 @@ test('foreground Shell streams live output and commits one final result', async 
     messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'shell', args: { command, timeoutMs: 15000 } },
   );
   await app.runtime.configuration.update({ entries: { shell: { disabled: false } } });
-  const { harnessRuns: runs, harnessSessions: sessions } = app.runtime.plugins.ctx;
+  const { harnessConversationExecution: runs, harnessSessions: sessions } = app.runtime.plugins.ctx;
   const { id } = sessions.create();
   const events: StreamEvent[] = [];
   const work = sendRun(app.runtime.plugins.ctx, id, 'Stream shell output', (event) => events.push(event));

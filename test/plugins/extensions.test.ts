@@ -148,7 +148,7 @@ export const apply = (ctx) => {
   seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] });
   seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] });
   await sendRun(plugins.ctx, session.id, 'Manual', undefined, { mode: 'queue' });
-  await plugins.ctx.harnessRuns.current(session.id)?.result;
+  await plugins.ctx.harnessConversationExecution.current(session.id)?.result;
   assert.deepEqual(readFileSync(trace, 'utf8').trimEnd().split('\n'), [
     'prepare Blocked',
     'prepare Recovered',
@@ -179,7 +179,7 @@ export const apply = (ctx) => {
     expectedLeafId: projectTimeline(log).leafId,
     message: 'Edited',
   });
-  await plugins.ctx.harnessRuns.current(edit.sessionId)?.result;
+  await plugins.ctx.harnessConversationExecution.current(edit.sessionId)?.result;
   assert.match(readFileSync(trace, 'utf8'), /prepare Edited\nmodel Edited\[z\]\[a\]\n$/);
   const before = mock.requests.length;
   await assert.rejects(sendRun(plugins.ctx, session.id, 'Blocked'), /fixture input denied/);
@@ -274,7 +274,10 @@ export const apply = (ctx) => {
   const visible = await request('/sessions/' + session.id + '/history');
   assert.match(JSON.stringify(visible.body.timeline), /Display value/);
   assert.doesNotMatch(JSON.stringify(log), /Display value/);
-  const run = expectPresent(app.runtime.plugins.ctx.harnessRuns.info(session.id), 'completed run');
+  const run = expectPresent(
+    app.runtime.plugins.ctx.harnessConversationExecution.info(session.id),
+    'completed run',
+  );
   const replay = await fetch(base + '/api/sessions/' + session.id + '/events?run=' + run.id, { headers });
   assert.match(await replay.text(), /Display value/);
   const requests = modelAuditEntries(sessionLog).filter((entry) => entry.type === 'model-request');

@@ -10,18 +10,17 @@ flowchart TD
   Plugins --> Cordis
   Agent --> LLM
   Agent --> Tools
-  Runs --> Sessions
-  ConversationExecution --> Runs
+  ConversationExecution --> Sessions
   DefaultExecution --> ConversationExecution
   DefaultExecution --> Agent
-  Runs --> Tasks
-  Subagents --> Runs
+  ConversationExecution --> Tasks
+  Subagents --> ConversationExecution
   Background --> Tasks
   Background --> Tools
-  Background --> Runs
+  Background --> ConversationExecution
   Subagents --> Sessions
   Subagents --> Tasks
-  Conversation --> Runs
+  Conversation --> ConversationExecution
   Conversation --> Sessions
   Conversation --> Layout
   Layout --> Slots
@@ -51,15 +50,14 @@ The launcher supplies paths, process controls and the Profile. Native declaratio
 ```mermaid
 flowchart TD
   UI[Client input] --> Execution[Conversation Execution commits Inbox input]
-  Execution --> Runs
-  Runs --> Tasks[Task Runtime]
+  Execution --> Tasks[Task Runtime]
   Tasks --> Strategy[Scoped run strategy]
   Strategy --> Agent[Agent turn loop]
   Agent --> LLM[Selected LLM adapter]
   LLM --> Agent
   Agent --> Tools[Tool Executor]
-  Runs --> Log[SessionLog]
-  Runs --> Replay[Run replay]
+  Execution --> Log[SessionLog]
+  Execution --> Replay[Run replay]
   Log --> UI
   Replay --> UI
 ```
@@ -76,8 +74,7 @@ A Run is a Task with a conversation-specific lane and durable projection. Conver
 | Workspace identity and canonical roots                                             | Workspaces             |
 | Conversation identity, titles, ancestry, branch history and attachments            | Sessions               |
 | Live task state, exclusive lanes, capacity and settlement                          | Tasks                  |
-| Run admission, settlement and replay                                               | Runs                   |
-| Inbox delivery, revisions and transcript projection                                | Conversation Execution |
+| Run admission, settlement, replay, inbox delivery, revisions and transcript        | Conversation Execution |
 | Independent tool work, output and completion delivery                              | Background             |
 | Child delegation, concurrency policy and completion delivery                       | Subagents              |
 | Context preparation policy, token meter and derived usage statistics               | Context Management     |

@@ -478,7 +478,7 @@ test('stopping a manual checkpoint or unloading its plugin releases the lane and
       enteredAgain,
       running.then(() => assert.fail('Second compaction ended before unload')),
     ]);
-    const task = ctx.harnessRuns.current(session.id)!;
+    const task = ctx.harnessConversationExecution.current(session.id)!;
     const settled = assert.rejects(task.result, { name: 'AbortError' });
     const disabled = await request('/settings', 'PATCH', {
       entries: { 'context-management': { disabled: true } },
@@ -487,7 +487,7 @@ test('stopping a manual checkpoint or unloading its plugin releases the lane and
     await settled;
     await running;
     assert.equal(task.snapshot().state, 'cancelled');
-    assert.equal(ctx.harnessRuns.current(session.id), undefined);
+    assert.equal(ctx.harnessConversationExecution.current(session.id), undefined);
     assert.deepEqual(modelContext(log), before);
     assert.equal(await sendRun(ctx, session.id, 'Continue'), 'Finished');
   } finally {

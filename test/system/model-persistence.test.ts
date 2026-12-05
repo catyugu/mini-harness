@@ -52,7 +52,7 @@ test('recent main model survives child overrides and a restart through the nativ
     provider: 'local-mock',
     model: 'mock-model',
   });
-  await runtime.plugins.ctx.harnessRuns.current(String(child.details?.sessionId))?.result;
+  await runtime.plugins.ctx.harnessConversationExecution.current(String(child.details?.sessionId))?.result;
   assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
   seedInbox(runtime.plugins.ctx.harnessSessions.log(other.id), {
     id: 'recovered',
@@ -95,7 +95,7 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   });
   await runtime.start();
   const context = runtime.plugins.ctx;
-  const { harnessSessions: registry, harnessRuns: runs, harnessConversationExecution: execution } = context;
+  const { harnessSessions: registry, harnessConversationExecution: execution } = context;
   const session = registry.create();
   const config = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
   const old = config + '.original';
@@ -108,10 +108,10 @@ test('a failed recent-model write does not delay accepted input or terminate exe
       origin: { source: 'user' },
     });
     assert.equal(run.run?.state, 'queued');
-    await runs.current(session.id)?.result;
+    await execution.current(session.id)?.result;
     assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
     await sendRun(context, registry.create().id, 'Use the current preference despite the failed write');
-    assert.equal(runs.info(session.id)?.state, 'completed');
+    assert.equal(execution.info(session.id)?.state, 'completed');
     assert.equal(mock.requests.at(-1)?.model, 'second-model');
     await context.harnessModelStore.saveProvider({
       id: 'local-mock',

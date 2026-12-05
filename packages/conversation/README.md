@@ -1,6 +1,6 @@
 # Conversation
 
-Composes the conversation screen, navigation, editing drafts and user-visible history. It owns browser selection and interaction state, and projects Sessions and Runs into views. Sessions owns persistent conversations, branches and attachments; Runs owns execution admission and replay.
+Composes the conversation screen, navigation, editing drafts and user-visible history. It owns browser selection and interaction state, and projects Sessions and Conversation Execution into views. Sessions owns persistent conversations, branches and attachments; Conversation Execution owns execution admission and replay.
 
 ## State and composition
 

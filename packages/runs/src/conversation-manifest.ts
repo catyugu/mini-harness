@@ -6,22 +6,26 @@ import { registerRoutes } from './routes.ts';
 
 export const metadata = {
   title: 'Conversation execution',
-  description: 'Conversation input, revisions and transcript',
+  description: 'Conversation runs, inbox and transcript',
 };
 
 const plugin: Plugin.Object = {
-  inject: ['harnessSessions', 'harnessRuns'],
+  inject: ['harnessProfileScopes', 'harnessSessions', 'harnessTasks'],
   provide: ['harnessConversationExecution'],
   apply(ctx) {
-    const { harnessSessions: catalog, harnessRuns: runs } = ctx;
-    const execution = new ConversationExecution(ctx, catalog, runs);
+    const catalog = ctx.harnessSessions;
+    const execution = new ConversationExecution(ctx, catalog);
     ctx.provide('harnessConversationExecution', execution);
     ctx.on('harness/start', () => execution.recover());
-    ctx.effect(() => {
-      const idle = (event: Event) => execution.wake((event as CustomEvent).detail.id);
-      runs.events.addEventListener('idle', idle);
-      return () => runs.events.removeEventListener('idle', idle);
-    });
+    ctx.harnessTasks.subscribe((event) => execution.taskChanged(event));
+    ctx.effect(() =>
+      catalog.beforeDelete({
+        busy: (id) => Boolean(execution.current(id)),
+        async quiesce(ids) {
+          await Promise.all(ids.map((id) => execution.remove(id)));
+        },
+      }),
+    );
     ctx.effect(() => {
       const changed = (event: Event) => {
         if (
@@ -29,7 +33,7 @@ const plugin: Plugin.Object = {
           event.detail.record &&
           (event.detail.namespace !== transcriptNamespace || event.detail.record.records.length)
         )
-          runs.publishBranch(event.detail.id, event.detail.record);
+          execution.publishBranch(event.detail.id, event.detail.record);
       };
       catalog.events.addEventListener('change', changed);
       return () => catalog.events.removeEventListener('change', changed);

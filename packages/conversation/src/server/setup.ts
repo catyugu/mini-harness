@@ -8,7 +8,7 @@ import { isRunning } from '@mini-harness/runs/run-state';
 import { projectHistory, projectToolEvent, projectToolResult } from './display-events.ts';
 
 export function setupSessionData(ctx: Context) {
-  const { harnessSessions: sessions, harnessRuns: runs, harnessChanges: changes } = ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution, harnessChanges: changes } = ctx;
   ctx.effect(() => changes.register('sessions'));
   ctx.effect(() =>
     ctx.harnessRoutes.register('GET', '/api/sessions/search', ({ url, signal }) => {
@@ -21,7 +21,7 @@ export function setupSessionData(ctx: Context) {
     const invalidate = (event: Event) => {
       if (event instanceof CustomEvent) changes.invalidate('sessions', event.detail.id);
     };
-    const sources = [sessions.events, runs.events];
+    const sources = [sessions.events, execution.events];
     for (const source of sources) source.addEventListener('change', invalidate);
     return () => sources.forEach((source) => source.removeEventListener('change', invalidate));
   });
@@ -33,7 +33,7 @@ export function setupSessionData(ctx: Context) {
         ? [...new Set(ids)].flatMap((id) => sessions.get(id) ?? [])
         : sessions.list();
       return records.map((record) => {
-        const info = runs.info(record.id);
+        const info = execution.info(record.id);
         const modified = sessions.modifiedAt(record);
         const run = info && {
           id: info.id,
@@ -56,12 +56,7 @@ export function setupSessionData(ctx: Context) {
 }
 
 export function setup(ctx: Context) {
-  const {
-    harnessSessions: sessions,
-    harnessRuns: runs,
-    harnessConversationExecution: execution,
-    harnessChanges: changes,
-  } = ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution, harnessChanges: changes } = ctx;
   const add = (path: string, handler: Parameters<typeof ctx.harnessRoutes.register>[2]) =>
     ctx.effect(() => ctx.harnessRoutes.register('GET', path, handler));
   ctx.effect(() => changes.register('conversation-records'));
@@ -81,12 +76,12 @@ export function setup(ctx: Context) {
   add('/api/sessions/:id/history', ({ params: { id } }): RunSnapshot => {
     sessions.assertAvailable(id);
     const history = execution.history(id);
-    const { partial, tools, records } = runs.activity(id);
+    const { partial, tools, records } = execution.activity(id);
     return {
       ...history,
       leafId: history?.leafId ?? null,
       timeline: projectHistory(ctx, id, history?.timeline ?? []),
-      run: runs.info(id),
+      run: execution.info(id),
       queue: execution.queue(id, false),
       partial: partial ?? '',
       records,

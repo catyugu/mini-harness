@@ -707,7 +707,9 @@ export const apply = (ctx) => {
   const children = app.runtime.plugins.ctx.harnessSessions
     .list()
     .filter(({ parentId }) => parentId === parent.id);
-  await Promise.all(children.map(({ id }) => app.runtime.plugins.ctx.harnessRuns.current(id)?.result));
+  await Promise.all(
+    children.map(({ id }) => app.runtime.plugins.ctx.harnessConversationExecution.current(id)?.result),
+  );
   assert.equal(children.length, 3);
   const providerChild = children.find(({ title }) => title === 'Provider child task');
   assert.ok(providerChild);
@@ -715,7 +717,10 @@ export const apply = (ctx) => {
     provider: 'scoped-only',
     id: 'child-model',
   });
-  assert.equal(app.runtime.plugins.ctx.harnessRuns.info(providerChild.id)?.state, 'completed');
+  assert.equal(
+    app.runtime.plugins.ctx.harnessConversationExecution.info(providerChild.id)?.state,
+    'completed',
+  );
   const inherited = children.find(({ title }) => title === 'Inherited child task');
   const explicit = children.find(({ title }) => title === 'Explicit child task');
   assert.ok(inherited);
@@ -728,8 +733,8 @@ export const apply = (ctx) => {
     provider: 'scoped-only',
     id: 'child-model',
   });
-  assert.equal(app.runtime.plugins.ctx.harnessRuns.info(inherited.id)?.state, 'completed');
-  assert.equal(app.runtime.plugins.ctx.harnessRuns.info(explicit.id)?.state, 'completed');
+  assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(inherited.id)?.state, 'completed');
+  assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(explicit.id)?.state, 'completed');
   assert.ok(
     projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(parent.id))
       .timeline.filter(isViewMessage)

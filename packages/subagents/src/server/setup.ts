@@ -14,7 +14,7 @@ const response = (value: unknown) => ({
 
 /** Optional plugin: delegation, scheduling and child-model rules exist only while mounted. */
 export function setup(ctx: Context) {
-  const { harnessSessions: sessions, harnessRuns: runs, harnessConversationExecution: execution } = ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   const policy = () => ctx.fiber.effectiveConfig as unknown as SubagentPolicy;
   const validate = ({ model }: SubagentPolicy) => {
     if (model && !ctx.harnessModels.resolve(model))
@@ -119,12 +119,13 @@ export function setup(ctx: Context) {
                 sessions
                   .list()
                   .filter(({ parentId }) => parentId === id)
-                  .map(({ id, title }) => ({ sessionId: id, title, run: runs.info(id) })),
+                  .map(({ id, title }) => ({ sessionId: id, title, run: execution.info(id) })),
               );
             const child = sessionId && sessions.get(sessionId);
             if (!child || child.parentId !== id) throw new DomainError('not_found', 'Subagent not found');
             if (action === 'stop') execution.stop(child.id);
-            const run = action === 'wait' ? await runs.wait(child.id, waitFor, signal) : runs.info(child.id);
+            const run =
+              action === 'wait' ? await execution.wait(child.id, waitFor, signal) : execution.info(child.id);
             const details = { sessionId: child.id, title: child.title, run };
             const requested = action === 'status' ? runId : undefined;
             if (requested && requested !== run?.id) {
@@ -162,7 +163,7 @@ export function setup(ctx: Context) {
   ctx.on('harness/start', () => {
     for (const { id, parentId } of sessions.list()) {
       if (!parentId) continue;
-      for (const run of runs.settlements(id))
+      for (const run of execution.settlements(id))
         if (!execution.hasInbox(parentId, run.id + ':settled'))
           notify({ run, answer: run.error ?? execution.result(id, run.id)?.answer });
     }

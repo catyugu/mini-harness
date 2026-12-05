@@ -3,7 +3,6 @@ import { defineConfig } from 'mini-harness/configuration';
 export const provide = ['taskNotes'];
 export const inject = [
   'harnessSessions',
-  'harnessRuns',
   'harnessConversationExecution',
   'harnessPluginSettings',
   'harnessPluginData',
@@ -16,7 +15,7 @@ export const inject = [
 ];
 import { HttpError } from 'mini-harness/transport';
 import type { SessionStore, SessionRecords } from 'mini-harness/sessions';
-import type { RunPort } from 'mini-harness/runs';
+import type { ConversationExecutionPort } from 'mini-harness/runs';
 import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
 import type { PromptPort } from 'mini-harness/agent/prompt';
 import type { ToolDefinition } from 'mini-harness/tools';
@@ -43,8 +42,7 @@ export const Config = defineConfig(
 );
 export function apply(ctx: Context) {
   const sessions: SessionStore = ctx.harnessSessions;
-  const runs: RunPort = ctx.harnessRuns;
-  const execution = ctx.harnessConversationExecution;
+  const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
   const followUps = new Map<string, () => boolean>();
   const data: PluginData = ctx.harnessPluginData;
   const secrets: PluginSecrets = ctx.harnessPluginSecrets;
@@ -126,11 +124,11 @@ export function apply(ctx: Context) {
         model,
         origin: { source: 'plugin', senderSessionId: parentId },
       });
-      const run = runs.current(child.id);
+      const run = execution.current(child.id);
       if (!run || run.id !== taskId) throw new Error('The follow-up could not start');
       followUps.set(run.id, run.cancel);
       try {
-        const outcome = await runs.wait(child.id, undefined, signal);
+        const outcome = await execution.wait(child.id, undefined, signal);
         if (!outcome) throw new Error('Missing follow-up outcome');
         return {
           childId: child.id,

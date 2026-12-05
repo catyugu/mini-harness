@@ -1,6 +1,6 @@
 import type { ModelChoice, ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
-import type { LiveRecord, RunEvent, RunHistory, RunStreamEvent, ToolProgress } from './shared/stream.ts';
+import type { LiveRecord, RunEvent, RunHistory, ToolProgress } from './shared/stream.ts';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 export { defaultMessageMode, messageModes } from './shared/queue.ts';
 export type { MessageMode } from './shared/queue.ts';
@@ -41,11 +41,7 @@ export interface SendReceipt {
 
 export type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
 
-export interface RunWork extends TaskContext {
-  publish(event: RunStreamEvent): void;
-}
-
-export interface RunPort {
+export interface ConversationExecutionPort {
   readonly events: EventTarget;
   current(id: string): TaskHandle | undefined;
   /** Publish live records to this exact run, never a newer run of the same session. */
@@ -54,33 +50,17 @@ export interface RunPort {
   info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
-  settlement(id: string, runId: string): RunInfo | undefined;
-  assertOpen(): void;
-  assertIdle(id: string): void;
-  publishBranch(id: string, event: import('@mini-harness/sessions/display-record').RecordAppend): void;
-  start<T>(provider: Context, id: string, work: (ctx: Context, run: RunWork) => Promise<T>): TaskHandle<T>;
   wait(
     id: string,
     waitFor: ((taskId: string) => Promise<void>) | undefined,
     signal: AbortSignal,
   ): Promise<RunInfo | undefined>;
-  watch(
-    id: string,
-    runId: string,
-    after: number,
-    history: () => RunHistory,
-    emit: (event: RunEvent) => void,
-    end?: () => void,
-  ): () => void;
   /** Execute provider-owned work in the conversation's exclusive lane and agent scope. */
   runTask<T>(
     provider: Context,
     id: string,
-    work: (ctx: Context, signal: AbortSignal, taskId: string) => Promise<T>,
+    work: (ctx: Context, task: TaskContext) => Promise<T>,
   ): Promise<T>;
-}
-
-export interface ConversationExecutionPort {
   send(id: string, input: RunSubmission): SendReceipt;
   stop(id: string): boolean;
   reviseAndStart(id: string, input: RunInput & RunRevision & { removedImages?: number[] }): Promise<RunInfo>;
@@ -102,7 +82,6 @@ export interface ConversationExecutionPort {
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    harnessRuns: RunPort;
     harnessConversationExecution: ConversationExecutionPort;
   }
   interface Events {

@@ -28,8 +28,6 @@ plugins:
     name: '@mini-harness/llm'
   - id: pi-adapter
     name: '@mini-harness/pi-adapter'
-  - id: runs
-    name: '@mini-harness/runs'
   - id: conversation-execution
     name: '@mini-harness/conversation-execution'
   - id: run-execution

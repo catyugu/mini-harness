@@ -151,7 +151,7 @@ async function checkPackage() {
       import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
       import type { SessionRecords, SessionEvent, SessionLogPort } from 'mini-harness/sessions';
       import { selectModel } from 'mini-harness/models/selection';
-      import type { RunPort } from 'mini-harness/runs';
+      import type { ConversationExecutionPort } from 'mini-harness/runs';
       import type { TaskPort } from 'mini-harness/tasks';
       import type { InputContext } from 'mini-harness/runs/events';
       import type { PromptPort } from 'mini-harness/agent/prompt';
@@ -179,7 +179,7 @@ async function checkPackage() {
         apply(ctx) { ctx.provide('example', { greet: (name: string) => name.toUpperCase() }); }
       };
       ctx.example.greet('world');
-      const runs: RunPort = ctx.harnessRuns;
+      const runs: ConversationExecutionPort = ctx.harnessConversationExecution;
       void runs;
       const pluginData: PluginData = ctx.harnessPluginData;
       const pluginSecrets: PluginSecrets = ctx.harnessPluginSecrets;

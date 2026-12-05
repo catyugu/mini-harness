@@ -123,7 +123,7 @@ test(
       join(skillDir, 'SKILL.md'),
       '---\nname: verification\ndescription: New description\n---\nChanged skill body',
     );
-    const { harnessRuns: runs } = app.runtime.plugins.ctx;
+    const { harnessConversationExecution: runs } = app.runtime.plugins.ctx;
     await sendRun(app.runtime.plugins.ctx, session.id, '', undefined, {
       attachments: [
         {

@@ -14,12 +14,7 @@ test(
   async (t) => {
     const { app } = await fixture(t);
     const ctx = app.runtime.plugins.ctx;
-    const {
-      harnessModels: models,
-      harnessRuns: runs,
-      harnessConversationExecution: execution,
-      harnessSessions: sessions,
-    } = ctx;
+    const { harnessModels: models, harnessConversationExecution: execution, harnessSessions: sessions } = ctx;
     const model = { provider: 'title-fixture', id: 'fixture' };
     const capabilities = {
       id: model.id,
@@ -153,7 +148,7 @@ test(
       message: 'Revised',
       model,
     });
-    await runs.current(session.id)?.result;
+    await execution.current(session.id)?.result;
     assert.equal(titleOf(session.id), 'Report summary');
     assert.equal(requests.length, 1);
 

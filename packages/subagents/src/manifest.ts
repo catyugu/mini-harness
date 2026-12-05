@@ -39,7 +39,7 @@ export const metadata: PluginInfo = {
 
 const plugin: Plugin.Object = {
   Config,
-  inject: ['harnessTools', 'harnessSessions', 'harnessModels', 'harnessRuns', 'harnessConversationExecution'],
+  inject: ['harnessTools', 'harnessSessions', 'harnessModels', 'harnessConversationExecution'],
   apply: setup,
 };
 

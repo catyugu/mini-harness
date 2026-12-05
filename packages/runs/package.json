@@ -22,7 +22,6 @@
   },
   "miniHarness": {
     "profileModules": {
-      "@mini-harness/runs": "./src/manifest.ts",
       "@mini-harness/tool-policy": "./src/permission-policy.ts",
       "@mini-harness/run-execution": "./src/session-run.ts",
       "@mini-harness/agent-reasoning": "./src/reasoning.ts#plugin",

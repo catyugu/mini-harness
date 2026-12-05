@@ -8,6 +8,6 @@ export const metadata: PluginInfo = {
 };
 
 export default {
-  inject: ['harnessSessions', 'harnessRuns', 'harnessChanges', 'harnessRoutes'],
+  inject: ['harnessSessions', 'harnessConversationExecution', 'harnessChanges', 'harnessRoutes'],
   apply: setupSessionData,
 };

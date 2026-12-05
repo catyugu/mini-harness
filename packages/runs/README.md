@@ -1,10 +1,10 @@
-# Runs
+# Conversation Execution
 
-Runs owns run lifetime, settlement and live replay. Conversation Execution owns input delivery, revisions and the transcript. A Run uses a Task with an exclusive conversation lane. Its Run ID is the Task ID.
+Conversation Execution owns run settlement, replay, input delivery, revisions and the transcript. A Run uses a Task with an exclusive conversation lane. Its Run ID is the Task ID.
 
 ## Public API
 
-Import [`mini-harness/runs`](src/api.ts). Inject `harnessRuns` to start and observe runs, and `harnessConversationExecution` to deliver conversation input.
+Import [`mini-harness/runs`](src/api.ts). Inject `harnessConversationExecution` to submit input, run scoped work and observe runs.
 
 ```ts
 const receipt = ctx.harnessConversationExecution.send(sessionId, {
@@ -24,7 +24,7 @@ const receipt = ctx.harnessConversationExecution.send(sessionId, {
 
 `stop` persists a pause before requesting cancellation. Subsequent explicit user input resumes delivery. Notifications accumulate in the Session Log through a pause. `cancelQueue` discards specified pending messages. `reviseAndStart` handles an explicit branch revision, which supplies its own leaf identity.
 
-`info`, `activity` and `watch` expose current state and replay. `history` combines the selected branch with durable Run attribution and termination records. `wait` waits for the selected conversation's current Run and reads its saved settlement. `retryInput` reads the failed Run's input. `runTask` admits independent plugin work in the same exclusive lane and agent scope, so incoming messages remain durable until it settles. Runs saves admission and settlement as session-scoped plugin records. Settled runs reference the original Assistant entry. `settlements(id)` lists terminal metadata, and `result(id, runId)` reads the answer for one committed run. Startup marks unfinished Runs interrupted. Conversation Execution resumes pending messages in unpaused sessions.
+`info`, `activity` and `watch` expose current state and replay. `history` combines the selected branch with durable Run attribution and termination records. `wait` waits for the selected conversation's current Run and reads its saved settlement. `retryInput` reads the failed Run's input. `runTask` admits independent plugin work in the same exclusive lane and agent scope. It does not create a conversation Run record. A message in Interrupt mode cancels only a conversation Run. Tasks settlement releases the lane and triggers delivery of pending messages. Conversation Execution saves Run admission and settlement as session-scoped plugin records. Settled runs reference the original Assistant entry. `settlements(id)` lists terminal metadata, and `result(id, runId)` reads the answer for one committed run. Startup marks unfinished Runs interrupted and resumes pending messages in unpaused sessions.
 
 `input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. Strategies that select a model include it in the observation.
 
@@ -32,7 +32,7 @@ Conversation Execution owns visible transcript projection and revision preparati
 
 ## Execution strategy
 
-The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution supplies a scoped signal, durable inbox delivery, revision input and message submission. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Conversation Execution writes transcript records and publishes the matching replay events through Runs. Completion is derived from the strategy's return value.
+The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution supplies a scoped signal, durable inbox delivery, revision input and message submission. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Conversation Execution writes transcript records and publishes the matching replay events. Completion is derived from the strategy's return value.
 
 ## Conversation hooks
 
@@ -55,7 +55,7 @@ Request recovery uses the last attempted request and the same turn's executor an
 
 ## Record publication
 
-Runs owns volatile record updates and their ordered replay. Plugins obtain `liveRecords(sessionId, runId)` and use its `set`, channel `append` and `remove` operations with stable record IDs. A committed Session display record with the same ID replaces its live counterpart. The producer defines the record's meaning and renderer; Runs does not interpret its channels. Runs dispatches `runs/records` to active contributors for each native Agent event. `runTask(provider, id, work)` schedules independent work in the conversation lane under the Fiber that implements it.
+Conversation Execution owns volatile record updates and their ordered replay. Plugins obtain `liveRecords(sessionId, runId)` and use its `set`, channel `append` and `remove` operations with stable record IDs. A committed Session display record with the same ID replaces its live counterpart. The producer defines the record's meaning and renderer; Runs does not interpret its channels. Runs dispatches `runs/records` to active contributors for each native Agent event.
 
 Foreground tool output is streamed in named channels. Runs owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. The Files plugin exposes its successful writes in tool result details and derives its run summary from the conversation history.
 
@@ -65,7 +65,7 @@ See [execution](../../docs/subsystems/execution.md) and [the Session Log format]
 
 The default policy plugin provides `harnessToolPolicy` for tool admission and `harnessConversationPermissions` for the conversation's persisted mode. Read-only mode restricts descendants to tools tagged `readOnly`. The policy stores the mode in a keyed, session-scoped record and owns its HTTP routes.
 
-Conversation Execution stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs independently of Runs.
+Conversation Execution stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs.
 
 [Model audit records](src/model-audit.ts) store requests, shared tool schemas and attempt measurements as session-scoped plugin records. The audit reader reconstructs the exact request from its branch, the recorded schema and its optional message splice.
 

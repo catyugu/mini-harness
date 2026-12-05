@@ -38,7 +38,7 @@ export function registerRoutes(ctx: Context) {
     ({ params }) => ctx.harnessConversationExecution.retryInput(session(params.id), params.run) ?? null,
   );
   add('GET', '/api/sessions/:id/runs', ({ params }) => ({
-    run: ctx.harnessRuns.info(session(params.id)) ?? null,
+    run: ctx.harnessConversationExecution.info(session(params.id)) ?? null,
   }));
   add('POST', '/api/sessions/:id/runs', async ({ params, body }) => {
     const id = session(params.id);
