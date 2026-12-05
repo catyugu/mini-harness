@@ -1,8 +1,7 @@
-import type { Context } from 'mini-harness/cordis';
-import { modelCandidates, thinkingPreference } from '../shared/selection.ts';
+import { thinkingPreference } from '../shared/selection.ts';
 import { isThinkingLevel, type ThinkingLevel, type ModelSelection } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { ModelCatalogPort, ModelSelectionPolicy } from './api.ts';
+import type { ModelCatalogPort } from './api.ts';
 import type { NativeMessage } from '@mini-harness/llm/api';
 
 import type { ProviderModel } from '../shared/catalog.ts';
@@ -63,34 +62,4 @@ export function prepareModelMessages(
   });
 }
 
-const defaultSelection: ModelSelectionPolicy = (ctx, item, previous, inherit) => {
-  const choices = modelCandidates(
-    item.model,
-    previous?.model,
-    ctx.get('harnessModelPreference')?.recent() ?? undefined,
-    inherit,
-  );
-  const selected = selectModel(
-    ctx.harnessModels,
-    choices,
-    item.model
-      ? 'Unknown model: ' + item.model.provider + (item.model.id === undefined ? '' : '/' + item.model.id)
-      : undefined,
-  );
-  return {
-    ...selected,
-    thinkingLevel: resolveThinking(selected.capabilities, item.thinkingLevel, previous?.thinkingLevel),
-  };
-};
-
-export const metadata = {
-  title: 'Model selection',
-  description: 'Select the model and thinking level for conversation input.',
-};
-
-export default {
-  provide: ['harnessModelSelection'],
-  apply(ctx: Context) {
-    ctx.provide('harnessModelSelection', defaultSelection);
-  },
-};
+export { modelCandidates } from '../shared/selection.ts';

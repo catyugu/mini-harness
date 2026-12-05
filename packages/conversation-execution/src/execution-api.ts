@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
+import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { TaskContext } from '@mini-harness/tasks/api';
@@ -13,6 +13,13 @@ export interface PreparedInput extends ModelOptions {
   original: PreparedMessage;
   origin: MessageOrigin;
 }
+
+export type ModelSelectionPolicy = (
+  scope: Context,
+  requested: ModelOptions,
+  previous: ResolvedModelOptions | undefined,
+  input: { source: InputSource; mode?: MessageMode; parentId: string | null },
+) => ResolvedModelOptions;
 
 type PendingMode = Exclude<MessageMode, 'queue'>;
 
@@ -50,6 +57,7 @@ export interface RunExecution {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessRunExecution: RunExecution;
+    harnessModelSelection: ModelSelectionPolicy;
     /** Available only inside a live conversation Run. */
     harnessRunRecords: RecordPublisher;
   }

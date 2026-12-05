@@ -635,12 +635,13 @@ export const apply = (ctx) => {
         }
       };
       ctx.effect(() => ctx.harnessModels.register(source, adapter));
-      ctx.provide('harnessModelSelection', (scope, requested, previous, preferPrevious) => {
+      ctx.provide('harnessModelSelection', (scope, requested, previous, { parentId, mode, source }) => {
+        const preferPrevious = parentId !== null || mode === 'steer' || source !== 'user';
         const selected = selectModel(scope.harnessModels, [
           requested.model ?? (preferPrevious ? previous?.model : undefined) ?? { provider, id: 'child-model' },
         ]);
         return {
-          ...selected,
+          model: selected.model,
           thinkingLevel: resolveThinking(selected.capabilities, requested.thinkingLevel, previous?.thinkingLevel),
         };
       });

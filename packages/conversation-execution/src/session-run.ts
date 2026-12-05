@@ -72,13 +72,18 @@ async function runAgent(
   const log = sessions.log(id);
   if (revisionParentId === undefined) closeUnfinishedTools(log);
   const selection = (item: PreparedInput, mode?: MessageMode, leafId = log.leafId) => {
-    const inherit = record.parentId !== null || mode === 'steer' || item.origin.source !== 'user';
-    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId), inherit);
-    assertImageInput(selected.capabilities, item.images.length);
-    return selected;
+    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId), {
+      source: item.origin.source,
+      mode,
+      parentId: record.parentId,
+    });
+    const { capabilities } = selectModel(models, [selected.model]);
+    resolveThinking(capabilities, selected.thinkingLevel);
+    assertImageInput(capabilities, item.images.length);
+    return { selected, capabilities };
   };
 
-  const prepare = async (item: PreparedInput, selected: ReturnType<typeof selection>) => {
+  const prepare = async (item: PreparedInput, { selected, capabilities }: ReturnType<typeof selection>) => {
     const { origin } = item;
     const context: InputContext = {
       sessionId: id,
@@ -100,13 +105,10 @@ async function runAgent(
     );
     validateNativeMessage({ role: 'user', content, timestamp: 0 });
     const preparedImages = content.filter((part) => part.type === 'image');
-    assertImageInput(selected.capabilities, preparedImages.length);
+    assertImageInput(capabilities, preparedImages.length);
     signal.throwIfAborted();
     sessions.assertAvailable(id);
-    return {
-      selection: { model: selected.model, thinkingLevel: selected.thinkingLevel },
-      content,
-    };
+    return { selection: selected, content };
   };
 
   const prepareInput = (item: PreparedInput, mode?: MessageMode) => prepare(item, selection(item, mode));
