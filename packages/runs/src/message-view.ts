@@ -1,6 +1,6 @@
 import { userContent } from './user-content.ts';
 import type { NativeMessage } from '@mini-harness/llm/api';
-import { transcriptMessage } from './transcript.ts';
+import { isUserRecord, transcriptMessage } from './transcript.ts';
 import type { ViewMessage } from './shared/message.ts';
 import type { SessionEntry } from '@mini-harness/sessions/log-api';
 
@@ -26,12 +26,13 @@ export function displayMessage(
   switch (message.role) {
     case 'user': {
       const data = transcriptMessage(entry);
+      if (!isUserRecord(data)) throw new Error('Missing user input metadata');
       return {
         ...fields,
         role: 'user',
-        ...userContent(message.content, data?.presentation),
-        inboxId: data?.inboxId,
-        origin: data?.origin,
+        ...userContent(message.content, data.presentation),
+        inboxId: data.inboxId,
+        origin: data.origin,
       };
     }
     case 'assistant':

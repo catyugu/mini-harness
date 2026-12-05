@@ -47,8 +47,8 @@ export interface RunExecutionInput {
     commit(content?: NativeUserMessage['content'], selection?: ResolvedModelOptions): void;
   };
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
-  toolResult(message: NativeToolMessage, args: unknown, executionId?: string): void;
-  emit(event: Exclude<RunStreamEvent, { type: 'user' | 'assistant-end' | 'tool-end' | 'complete' }>): void;
+  toolResult(message: NativeToolMessage, executionId?: string): void;
+  emit(event: Exclude<RunStreamEvent, { type: 'complete' }>): void;
 }
 
 export interface RunExecution {

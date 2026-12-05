@@ -1,5 +1,8 @@
+import type { InputSource } from '@mini-harness/input/message';
+import type { RunInfo } from './shared/run-state.ts';
 import type { TaskHandle } from '@mini-harness/tasks/api';
 import {
+  commitActivity,
   updateRecords,
   updateTools,
   type LiveRecord,
@@ -20,12 +23,14 @@ export class RunEvents {
   inputEntryId: string | null = null;
   answerEntryId?: string;
   started = false;
+  source?: InputSource;
   writeError?: Error;
 
   constructor(
     private readonly sessionId: string,
     readonly handle: TaskHandle<string>,
     readonly pending: ReadonlySet<string>,
+    readonly accepted?: (info: RunInfo) => void,
   ) {}
 
   activity() {
@@ -38,15 +43,14 @@ export class RunEvents {
       this.records = updateRecords(this.records, event);
     }
     if (event.type === 'branch') {
-      const records = event.records.map((record) => ({ ...record, runId: this.handle.id }));
-      const ids = new Set(records.map(({ id }) => id));
-      event = { ...event, records };
-      this.records = this.records.filter(({ id }) => !ids.has(id));
+      const { partial, tools, records } = commitActivity(this.activity(), event.entries);
+      this.partial = partial;
+      if (tools !== this.tools) this.tools = [...tools];
+      if (records !== this.records) this.records = [...records];
     }
-    if (event.type === 'assistant-start' || event.type === 'assistant-end') this.partial = '';
+    if (event.type === 'assistant-start') this.partial = '';
     if (event.type === 'delta') this.partial += event.text;
-    if (event.type === 'tool' || event.type === 'tool-output' || event.type === 'tool-end')
-      this.tools = updateTools(this.tools, event);
+    if (event.type === 'tool' || event.type === 'tool-output') this.tools = updateTools(this.tools, event);
     const item: RunEvent = {
       ...event,
       runId: this.handle.id,
@@ -67,7 +71,7 @@ export class RunEvents {
   }
 
   watch(after: number, emit: (event: RunEvent) => void, snapshot: () => void, end = () => {}) {
-    const revisesBranch = (event: RunEvent) => event.type === 'user' && event.revised;
+    const revisesBranch = (event: RunEvent) => event.type === 'branch' && event.forked;
     const pending = this.events.filter((event) => event.sequence > after);
     if (after < (this.events[0]?.sequence ?? 1) - 1 || pending.some(revisesBranch)) snapshot();
     else for (const event of pending) emit(structuredClone(event));

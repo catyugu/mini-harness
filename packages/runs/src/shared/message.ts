@@ -28,7 +28,7 @@ export interface UserViewMessage extends MessageFields {
   content: TextPart[];
   attachments: ViewAttachment[];
   inboxId?: string;
-  origin?: MessageOrigin;
+  origin: MessageOrigin;
 }
 
 export interface AssistantViewMessage extends MessageFields {

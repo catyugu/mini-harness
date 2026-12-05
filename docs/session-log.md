@@ -46,7 +46,7 @@ commits a safe error and preserves the original execution only for auditing.
 ## Appending and recovering
 
 Each append writes one complete JSON record followed by a newline, then calls
-`fsync` before returning. The in-memory projection advances only after that
+`fsync` before returning. The in-memory projection advances and publishes its commit only after that
 write succeeds. A write failure closes the writer so a subsequent append cannot
 hide a partial record. Creating or atomically replacing a log also synchronizes
 its containing directory on platforms that support directory synchronization.
@@ -90,7 +90,7 @@ A context splice record applies one or more ordered replacements to the parent b
 
 Model requests may record their measured input counts and budget. Model attempts record timing and provider-reported usage by request ID, separately from assistant messages. Conversation settings store plugin-owned values without advancing the branch; null removes a setting.
 
-User presentation is stored separately from the accepted model input. Preparation can
+Each user message retains its original input presentation and origin alongside the accepted model input. The inbox ID is present for a queued delivery. Model selection is optional. Assistant messages and tool results carry no user input metadata. Transcript validates writes and checks loaded entries on first interpretation. Preparation can
 change the model-visible content while the interface keeps the submitted text and
 attachment labels. When preparation changes images, the presentation retains the
 original images for display and editing. Accepted skill instructions are stored with

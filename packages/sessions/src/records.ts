@@ -1,7 +1,13 @@
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { SessionRecord } from './shared/identity.ts';
-import type { PluginEntry, SessionEntry, SessionLogPort, SessionLogReader } from './log-api.ts';
-export type { SessionLogPort, SessionEntry, SessionEvent } from './log-api.ts';
+import type {
+  PluginEntry,
+  SessionCommit,
+  SessionEntry,
+  SessionLogPort,
+  SessionLogReader,
+} from './log-api.ts';
+export type { SessionLogPort, SessionEntry, SessionEvent, SessionCommit } from './log-api.ts';
 
 import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 export type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
@@ -27,8 +33,15 @@ export interface SessionRecords<Data = unknown> {
 
 export type PluginRecordQuery = { limit?: number; keyPrefix?: string } | { key: string };
 
+export interface SessionChange {
+  id: string;
+  deleted: boolean;
+  commit?: SessionCommit;
+}
+
 /** The native persistence provider owns the conversation catalog, history and writers. */
 export interface SessionStore {
+  /** `change` events carry SessionChange. Log commits are included only after a successful write. */
   readonly events: EventTarget;
   get(id: string): SessionRecord | undefined;
   scope(id: string): ScopeKey | undefined;

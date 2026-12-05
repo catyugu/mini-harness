@@ -32,7 +32,7 @@ Conversation Execution owns visible transcript projection and revision preparati
 
 ## Execution strategy
 
-The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution supplies a scoped signal, durable inbox delivery, revision input and message submission. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Conversation Execution writes transcript records and publishes the matching replay events. Completion is derived from the strategy's return value.
+The `run-execution` Profile entry provides the default orchestration through [`mini-harness/runs/execution`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution supplies a scoped signal, durable inbox delivery, revision input and message submission. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Conversation Execution writes transcript records. The durable branch commit drives replay for all visible messages, including tool results recovered from an unfinished execution. Completion is derived from the strategy's return value.
 
 ## Conversation hooks
 
@@ -57,7 +57,7 @@ Request recovery uses the last attempted request and the same turn's executor an
 
 Conversation Execution owns volatile record updates and their ordered replay. Plugins obtain `liveRecords(sessionId, runId)` and use its `set`, channel `append` and `remove` operations with stable record IDs. A committed Session display record with the same ID replaces its live counterpart. The producer defines the record's meaning and renderer; Runs does not interpret its channels. Runs dispatches `runs/records` to active contributors for each native Agent event.
 
-Foreground tool output is streamed in named channels. Runs owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. The Files plugin exposes its successful writes in tool result details and derives its run summary from the conversation history.
+Uncommitted text and foreground tool output stream separately from branch commits. Runs owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. The Files plugin exposes its successful writes in tool result details and derives its run summary from the conversation history.
 
 See [execution](../../docs/subsystems/execution.md) and [the Session Log format](../../docs/session-log.md).
 

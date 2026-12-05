@@ -32,7 +32,7 @@ The [public contract](src/records.ts) groups four kinds of operation:
 - Persistence: append through the log port, retain original uploads by content identity, read stored attachments, and create owner-specific record access.
 - Lifetime: availability checks, deletion participants, export and recursive deletion.
 
-`log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` provides the read-only type of the same record interface.
+`log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` provides the read-only type of the same record interface. Committed entries and their payloads are immutable. The `change` notification supplies the committed entry and the previous and current branch leaves after the write succeeds.
 
 `pluginRecords(id, namespace, query?)` reads committed records in a stable domain or private plugin namespace across all branches. A plugin can query a single key or filter by key prefix before applying a limit. `entry(id, entryId)` reads any committed record by ID. `log.fork(event, parentId, expectedLeafId)` atomically commits a branch record to a selected parent. For a key reused across records, queries return the latest value at its original position. Plugins can append session-scoped records using `scope: 'session'` to keep the branch leaf unchanged. The owning plugin interprets the payload and handles recovery.
 

@@ -273,7 +273,7 @@ export async function executeSession(
             }
           }
         }
-        options.toolResult(output, call.arguments, transformError ? undefined : executionId);
+        options.toolResult(output, transformError ? undefined : executionId);
         if (transformError) throw transformError;
       },
     };

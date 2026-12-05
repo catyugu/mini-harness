@@ -509,7 +509,13 @@ test('manual compaction preserves message identities and works without model aud
   assert.match(small.body.error, /Nothing to compact/);
   const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  log.append(messageRecord({ message: { role: 'user', content: [image], timestamp: 1 } }));
+  log.append(
+    messageRecord({
+      message: { role: 'user', content: [image], timestamp: 1 },
+      presentation: { userText: '', attachments: [] },
+      origin: { source: 'user' },
+    }),
+  );
   for (let turn = 0; turn < 6; turn++)
     await sendRun(app.runtime.plugins.ctx, session.id, 'Turn ' + turn + ' ' + 'more context '.repeat(100));
   const before = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(

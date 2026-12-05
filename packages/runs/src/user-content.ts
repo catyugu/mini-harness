@@ -3,8 +3,8 @@ import type { PreparedMessage } from '@mini-harness/input/message';
 import type { NativeUserMessage, TextPart } from '@mini-harness/llm/api';
 import type { ViewAttachment } from './shared/message.ts';
 
-export function userContent(content: NativeUserMessage['content'], presentation?: PreparedMessage) {
-  const images = presentation?.images ?? content.filter((part) => part.type === 'image');
+export function userContent(content: NativeUserMessage['content'], presentation: PreparedMessage) {
+  const images = presentation.images ?? content.filter((part) => part.type === 'image');
   const identities = images.map(
     ({ data, mimeType }) =>
       [
@@ -14,7 +14,7 @@ export function userContent(content: NativeUserMessage['content'], presentation?
   );
   const byId = new Map(identities);
   const matched = new Set<string>();
-  const attachments: ViewAttachment[] = (presentation?.attachments ?? []).map((file) => {
+  const attachments: ViewAttachment[] = presentation.attachments.map((file) => {
     const key = file.id + ':' + file.mimeType;
     const image = byId.get(key);
     if (!image) return file;
@@ -24,9 +24,7 @@ export function userContent(content: NativeUserMessage['content'], presentation?
   for (const [key, image] of identities)
     if (!matched.has(key)) attachments.push({ ...image, name: 'Image ' + (attachments.length + 1) });
   return {
-    content: presentation
-      ? [{ type: 'text', text: presentation.userText } satisfies TextPart]
-      : content.filter((part) => part.type === 'text'),
+    content: [{ type: 'text', text: presentation.userText } satisfies TextPart],
     attachments,
   };
 }

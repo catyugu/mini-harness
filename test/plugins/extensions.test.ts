@@ -781,7 +781,13 @@ test('recorded requests reuse their tool schema and restore transformed input', 
     content: [{ type: 'text' as const, text }],
     timestamp: 1,
   });
-  log.append(messageRecord({ message: user('original') }));
+  log.append(
+    messageRecord({
+      message: user('original'),
+      presentation: { userText: 'original', attachments: [] },
+      origin: { source: 'user' },
+    }),
+  );
   const request = {
     model: { provider: 'test', id: 'model' },
     systemPrompt: 'system',

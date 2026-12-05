@@ -14,7 +14,13 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/plugin-api/selection';
-import { recordIn, type SessionEntry, type SessionEvent, type SessionLogPort } from './log-api.ts';
+import {
+  recordIn,
+  type SessionCommit,
+  type SessionEntry,
+  type SessionEvent,
+  type SessionLogPort,
+} from './log-api.ts';
 import { displayContent } from './projection.ts';
 
 export interface LogIndex {
@@ -64,6 +70,16 @@ function parseRecord(line: string) {
   return entry;
 }
 
+function freezeEntry(entry: SessionEntry): SessionEntry {
+  function freeze(value: unknown) {
+    if (!value || typeof value !== 'object') return;
+    for (const child of Object.values(value)) freeze(child);
+    Object.freeze(value);
+  }
+  freeze(entry);
+  return entry;
+}
+
 export function readRecordAt(file: string, address: RecordAddress): SessionEntry {
   const handle = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
@@ -76,7 +92,7 @@ export function readRecordAt(file: string, address: RecordAddress): SessionEntry
     }
     const entry = parseRecord(bytes.toString('utf8'));
     if (entry.id !== address.id) throw new Error('Indexed session record has changed');
-    return entry as SessionEntry;
+    return freezeEntry(entry as SessionEntry);
   } finally {
     closeSync(handle);
   }
@@ -97,7 +113,7 @@ export class SessionLog implements SessionLogPort {
     readonly file: string,
     readonly sessionId: string,
     createdAt = new Date().toISOString(),
-    private readonly changed?: (entry: SessionEntry) => void,
+    private readonly changed?: (commit: SessionCommit) => void,
     private readonly readOnly = false,
     private readonly writeFailed?: (error: unknown) => void,
   ) {
@@ -166,6 +182,7 @@ export class SessionLog implements SessionLogPort {
   }
 
   private remember(entry: SessionEntry, offset: number, length: number) {
+    freezeEntry(entry);
     this.records.push(entry);
     this.byId.set(entry.id, entry);
     if (advancesBranch(entry)) this.currentLeafId = entry.id;
@@ -197,7 +214,7 @@ export class SessionLog implements SessionLogPort {
   }
 
   entries(after = 0) {
-    return structuredClone(this.records.slice(after));
+    return this.records.slice(after);
   }
 
   branch(leafId: string | null = this.leafId) {
@@ -209,7 +226,7 @@ export class SessionLog implements SessionLogPort {
       entry = entry.parentId && this.byId.get(entry.parentId)
     )
       entries.push(entry);
-    return structuredClone(entries.reverse());
+    return entries.reverse();
   }
 
   private persist(event: SessionEvent, parentId: string | null, expectedLeafId?: string | null) {
@@ -243,9 +260,10 @@ export class SessionLog implements SessionLogPort {
         cause: error,
       });
     }
+    const previousLeafId = this.leafId;
     this.remember(entry, offset, length);
-    this.changed?.(entry);
-    return structuredClone(entry);
+    this.changed?.({ entry, previousLeafId, leafId: this.leafId });
+    return entry;
   }
 
   append(event: SessionEvent, expectedLeafId?: string | null) {
@@ -258,7 +276,7 @@ export class SessionLog implements SessionLogPort {
   }
 
   entry(id: string) {
-    return structuredClone(this.byId.get(id));
+    return this.byId.get(id);
   }
 
   latest(namespace: string, key: string) {

@@ -18,7 +18,7 @@ import type { Attachment } from '@mini-harness/input/message';
 import type { RunStreamEvent } from '../src/shared/stream.ts';
 import { executeSession } from '../src/session-run.ts';
 import { executeTools, type ToolExecutor, type ToolProtocol } from '@mini-harness/tools/execution';
-import type { SessionStore } from '@mini-harness/sessions/records';
+import type { SessionChange, SessionStore } from '@mini-harness/sessions/records';
 import { startTestProfile } from '../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools/api';
 import type { LlmAdapter, NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
@@ -377,17 +377,8 @@ test('cancellation closes the whole tool batch durably and never executes later 
       },
     }),
   );
-  const events: RunStreamEvent[] = [];
   await assert.rejects(
-    agent.prompt(
-      ctx,
-      record,
-      'Run tools',
-      (event) => {
-        events.push(event);
-      },
-      { signal: controller.signal },
-    ),
+    agent.prompt(ctx, record, 'Run tools', () => {}, { signal: controller.signal }),
     /Stopped by test/,
   );
   const results = projectTimeline(sessions.log(record.id))
@@ -401,10 +392,6 @@ test('cancellation closes the whole tool batch durably and never executes later 
       ['one', 'cancelled'],
       ['two', 'skipped'],
     ],
-  );
-  assert.deepEqual(
-    events.flatMap((event) => (event.type === 'tool-end' ? [event.message.toolState] : [])),
-    ['cancelled', 'skipped'],
   );
 });
 
@@ -580,10 +567,6 @@ test('steering accepts off, skips deterministic failures and resets incompatible
   await run;
   assert.deepEqual(levels, ['off', 'off', 'high', undefined]);
   assert.ok(!events.some(({ type }) => type === 'error'));
-  assert.deepEqual(
-    events.flatMap((event) => (event.type === 'tool-end' ? [event.message.toolState] : [])),
-    ['skipped'],
-  );
   assert.equal(
     projectTimeline(log)
       .timeline.filter(isViewMessage)
@@ -661,18 +644,19 @@ test(
       }),
     );
     const snapshots: string[][] = [];
-    await agent.prompt(
-      ctx,
-      record,
-      'Run batch',
-      (event) => {
-        if (event.type === 'tool-end' && event.message.toolState === 'finished') {
-          snapshots.push(log().map(({ toolCallId }) => toolCallId));
-          if (event.message.toolCallId === 'two') release();
-        }
-      },
-      { signal: AbortSignal.timeout(3000) },
-    );
+    const committed = (event: Event) => {
+      const { commit } = (event as CustomEvent<SessionChange>).detail;
+      const message = transcriptMessage(commit?.entry)?.message;
+      if (message?.role !== 'toolResult') return;
+      snapshots.push(log().map(({ toolCallId }) => toolCallId));
+      if (message.toolCallId === 'two') release();
+    };
+    sessions.events.addEventListener('change', committed);
+    try {
+      await agent.prompt(ctx, record, 'Run batch', () => {}, { signal: AbortSignal.timeout(3000) });
+    } finally {
+      sessions.events.removeEventListener('change', committed);
+    }
     assert.deepEqual(started, ['before', 'one', 'two', 'after']);
     assert.deepEqual(snapshots, [
       ['before'],
@@ -856,7 +840,13 @@ test('text models see historical placeholders in the request and audit snapshot,
     },
   });
   const log = sessions.log(record.id);
-  log.append(messageRecord({ message: { role: 'user', content: [image], timestamp: 1 } }));
+  log.append(
+    messageRecord({
+      message: { role: 'user', content: [image], timestamp: 1 },
+      presentation: { userText: '', attachments: [] },
+      origin: { source: 'user' },
+    }),
+  );
   const choice = { ...model, id: 'text-only' },
     signal = new AbortController().signal;
   await agent.prompt(ctx, record, 'Continue with text', () => {}, { signal, choice });

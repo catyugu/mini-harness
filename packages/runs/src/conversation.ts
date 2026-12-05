@@ -1,22 +1,21 @@
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { SessionStore } from '@mini-harness/sessions/records';
+import type { SessionCommit, SessionStore } from '@mini-harness/sessions/records';
 import { isRunning, type RunInfo } from './shared/run-state.ts';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
-import type { RecordAppend } from '@mini-harness/sessions/display-record';
 import { randomUUID } from 'node:crypto';
 import { imageMimeType, prepareInput } from '@mini-harness/input/prepare';
-import type { Attachment, InputSource } from '@mini-harness/input/message';
+import type { Attachment } from '@mini-harness/input/message';
 import { validateModelOptions } from '@mini-harness/llm/options';
 import { observe, type CapabilityObservation } from '@mini-harness/plugin-api/observations';
-import { transcriptMessage } from './transcript.ts';
+import { InvalidTranscript, isUserRecord, transcriptMessage } from './transcript.ts';
 import { userContent } from './user-content.ts';
 import { Inbox, inboxProjection } from './inbox.ts';
 import { defaultMessageMode, messageModes } from './shared/queue.ts';
 import { recordPublisher, type RunEvent } from './shared/stream.ts';
 import { RunEvents } from './events.ts';
-import { projectTimeline } from './history.ts';
+import { projectEntry, projectTimeline } from './history.ts';
 import { recordRun, runRecords, settledPrefix } from './run-records.ts';
 import { executionInput, type PreparedRevision } from './execution-input.ts';
 import type { ConversationExecutionPort, RunSubmission } from './api.ts';
@@ -84,7 +83,6 @@ export class ConversationExecution implements ConversationExecutionPort {
     const pending = new Set(new Inbox(log).pending().map(({ id }) => id));
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: RunEvents;
-    let runSource: InputSource | undefined;
     const task = this.startTask(
       this.ctx,
       id,
@@ -95,29 +93,7 @@ export class ConversationExecution implements ConversationExecutionPort {
         const answer = await strategy.execute(
           ctx,
           record,
-          executionInput(
-            log,
-            task,
-            (event) => {
-              if (event.type === 'user') run.inputEntryId = event.message.id;
-              if (event.type === 'assistant-end') run.answerEntryId = event.message.id;
-              run.publish(event);
-              if (event.type !== 'user') return;
-              if (event.message.inboxId) this.ctx.get('harnessChanges')?.invalidate('queue', id);
-              runSource ??= event.source;
-              accepted?.(this.projectRun(id, run));
-              this.observe(id, {
-                type: 'input-accepted',
-                sessionId: id,
-                inputEntryId: event.message.id,
-                parentId: record.parentId,
-                source: event.source,
-                runSource,
-                model: event.model,
-              });
-            },
-            revision,
-          ),
+          executionInput(log, task, (event) => run.publish(event), revision),
         );
         run.publish({ type: 'complete', text: answer });
         return answer;
@@ -127,7 +103,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     const result = task.result.finally(() => {
       if (run.writeError) throw run.writeError;
     });
-    run = new RunEvents(id, { ...task, result }, pending);
+    run = new RunEvents(id, { ...task, result }, pending, accepted);
     try {
       recordRun(this.registry, this.projectRun(id, run));
     } catch (error) {
@@ -222,8 +198,29 @@ export class ConversationExecution implements ConversationExecutionPort {
     });
   }
 
-  publishBranch(id: string, event: RecordAppend) {
-    this.activeRuns.get(id)?.publish({ type: 'branch', ...event });
+  committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
+    if (entry.id !== leafId) return;
+    const user = transcriptMessage(entry);
+    if (user?.inboxId) this.ctx.get('harnessChanges')?.invalidate('queue', id);
+    const run = this.activeRuns.get(id);
+    if (!run) return;
+    const commit = projectEntry(this.registry.log(id), entry, run.handle.id);
+    if (isUserRecord(user)) run.inputEntryId = entry.id;
+    if (user?.message.role === 'assistant') run.answerEntryId = entry.id;
+    run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
+    if (!isUserRecord(user)) return;
+    const source = user.origin.source;
+    run.source ??= source;
+    run.accepted?.(this.projectRun(id, run));
+    this.observe(id, {
+      type: 'input-accepted',
+      sessionId: id,
+      inputEntryId: entry.id,
+      parentId: this.registry.get(id)?.parentId,
+      source,
+      runSource: run.source,
+      model: user.selection?.model,
+    });
   }
 
   settlements(id: string) {
@@ -321,13 +318,18 @@ export class ConversationExecution implements ConversationExecutionPort {
         recordRun(this.registry, run);
         this.observe(id, { type: 'run-ended', sessionId: id, run });
       }
-      if (
-        this.registry.inspectLog(id, (log) => {
-          const state = inboxProjection(log);
-          return state.pending.size !== 0 && !state.paused;
-        })
-      )
-        this.wake(id);
+      try {
+        if (
+          this.registry.inspectLog(id, (log) => {
+            const state = inboxProjection(log);
+            return state.pending.size !== 0 && !state.paused;
+          })
+        )
+          this.wake(id);
+      } catch (error) {
+        if (!(error instanceof InvalidTranscript)) throw error;
+        this.ctx.logger.error('Could not recover conversation ' + id, error);
+      }
     }
   }
 
@@ -347,7 +349,7 @@ export class ConversationExecution implements ConversationExecutionPort {
         const source = log.branch().find((entry) => entry.id === sourceEntryId);
         if (!source) return;
         const data = transcriptMessage(source);
-        if (data?.message.role !== 'user') return;
+        if (!isUserRecord(data)) return;
         const { attachments } = userContent(data.message.content, data.presentation);
         return {
           parentId: source.parentId,
@@ -416,7 +418,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (run?.id !== runId || run.state !== 'failed')
       throw new DomainError('conflict', 'This run is no longer the failed conversation run');
     const input = run.inputEntryId && transcriptMessage(this.registry.entry(id, run.inputEntryId));
-    if (!input || input.message.role !== 'user') return;
+    if (!input || !isUserRecord(input)) return;
     const { message, presentation, selection } = input;
     const attachments: Attachment[] = [],
       missing: string[] = [];
@@ -427,9 +429,8 @@ export class ConversationExecution implements ConversationExecutionPort {
       else if (data) attachments.push({ name, mimeType, data });
       else missing.push(name);
     }
-    const text = message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
     return {
-      message: presentation?.userText ?? text,
+      message: presentation.userText,
       attachments,
       missing,
       model: selection?.model,

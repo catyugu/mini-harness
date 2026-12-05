@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { discardQueuedInput, readQueue, stopRun } from '@mini-harness/runs/browser/client';
-import { isRunning, type RunHistoryEntry, type RunInfo } from '@mini-harness/runs/run-state';
-import { updateRecords, updateTools, type RunEvent } from '@mini-harness/runs/stream';
+import { isRunning, type RunInfo } from '@mini-harness/runs/run-state';
+import { commitActivity, updateRecords, updateTools, type RunEvent } from '@mini-harness/runs/stream';
 import type { RunSnapshot } from '../../shared/api.ts';
 import type { RunProjectionState } from '../run-projection-api.ts';
 import { observeRun, readProjection } from '../run-client.ts';
@@ -64,31 +64,13 @@ export function createRunProjection(ctx: Context) {
     });
   }
 
-  function append(entry: RunHistoryEntry) {
-    const history = state.history!;
-    return history.timeline.some(({ id }) => id === entry.id)
-      ? history
-      : { ...history, leafId: entry.id, timeline: [...history.timeline, entry] };
-  }
-
   function accept(event: RunEvent) {
     switch (event.type) {
-      case 'user':
-        update({
-          history: { ...append(event.message), model: event.model, thinkingLevel: event.thinkingLevel },
-        });
-        break;
       case 'assistant-start':
         update({ partial: '' });
         break;
       case 'delta':
         update({ partial: state.partial + event.text });
-        break;
-      case 'assistant-end':
-        update({ history: append(event.message), partial: '' });
-        break;
-      case 'tool-end':
-        update({ history: append(event.message), tools: updateTools(state.tools, event) });
         break;
       case 'tool': {
         const { runId: _runId, runSessionId: _sessionId, sequence: _sequence, ...tool } = event;
@@ -104,14 +86,19 @@ export function createRunProjection(ctx: Context) {
       case 'branch': {
         const history = state.history!;
         const timeline = [...history.timeline];
-        for (const record of event.records) {
-          const index = timeline.findIndex(({ id }) => id === record.id);
-          timeline.splice(index < 0 ? timeline.length : index, index < 0 ? 0 : 1, record);
+        for (const entry of event.entries) {
+          const index = timeline.findIndex(({ type, id }) => type === entry.type && id === entry.id);
+          timeline.splice(index < 0 ? timeline.length : index, index < 0 ? 0 : 1, entry);
         }
-        const ids = new Set(event.records.map(({ id }) => id));
         update({
-          history: { ...history, timeline, leafId: event.leafId },
-          records: state.records.filter(({ id }) => !ids.has(id)),
+          history: {
+            ...history,
+            ...event.selection,
+            thinkingLevel: event.selection ? event.selection.thinkingLevel : history.thinkingLevel,
+            timeline,
+            leafId: event.leafId,
+          },
+          ...commitActivity(state, event.entries),
         });
         break;
       }

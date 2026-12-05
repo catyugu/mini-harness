@@ -1,11 +1,11 @@
-import { transcriptNamespace } from '@mini-harness/runs/transcript';
+import type { SessionChange } from '@mini-harness/sessions/records';
 import type { Context } from 'mini-harness/cordis';
 import { searchSessions } from './search.ts';
 import type { RunSnapshot, SessionSummary } from '../shared/api.ts';
 import { eventStream } from '@mini-harness/transport/http';
 import { HttpError } from '@mini-harness/transport/routes';
 import { isRunning } from '@mini-harness/runs/run-state';
-import { projectHistory, projectToolEvent, projectToolResult } from './display-events.ts';
+import { projectHistory, projectToolEvent } from './display-events.ts';
 
 export function setupSessionData(ctx: Context) {
   const { harnessSessions: sessions, harnessConversationExecution: execution, harnessChanges: changes } = ctx;
@@ -62,12 +62,9 @@ export function setup(ctx: Context) {
   ctx.effect(() => changes.register('conversation-records'));
   ctx.effect(() => {
     const invalidate = (event: Event) => {
-      if (
-        event instanceof CustomEvent &&
-        event.detail.record &&
-        (event.detail.namespace !== transcriptNamespace || event.detail.record.records.length)
-      )
-        changes.invalidate('conversation-records', event.detail.id);
+      if (!(event instanceof CustomEvent)) return;
+      const { id, commit } = (event as CustomEvent<SessionChange>).detail;
+      if (commit && commit.leafId !== commit.previousLeafId) changes.invalidate('conversation-records', id);
     };
     sessions.events.addEventListener('change', invalidate);
     return () => sessions.events.removeEventListener('change', invalidate);
@@ -105,8 +102,8 @@ export function setup(ctx: Context) {
             timeline: projectHistory(ctx, id, event.timeline),
             tools: event.tools.map((tool) => projectToolEvent(ctx, id, tool)),
           });
-        else if (event.type === 'tool-end')
-          stream.send({ ...event, message: projectToolResult(ctx, id, event.message) });
+        else if (event.type === 'branch')
+          stream.send({ ...event, entries: projectHistory(ctx, id, event.entries) });
         else stream.send(event.type === 'tool' ? projectToolEvent(ctx, id, event) : event);
         if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run)) response.end();
       },

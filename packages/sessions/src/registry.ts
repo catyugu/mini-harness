@@ -1,5 +1,4 @@
-import { displayRecords } from './projection.ts';
-import { recordIn, type PluginEntry, type SessionEntry, type SessionLogReader } from './log-api.ts';
+import { recordIn, type PluginEntry, type SessionCommit, type SessionLogReader } from './log-api.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, unlinkSync } from 'node:fs';
@@ -7,7 +6,13 @@ import { dirname } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
-import type { PluginRecordQuery, RecordOwner, SessionRecords, SessionStore } from './records.ts';
+import type {
+  PluginRecordQuery,
+  RecordOwner,
+  SessionChange,
+  SessionRecords,
+  SessionStore,
+} from './records.ts';
 import {
   createScopeKey,
   scopeParentOf,
@@ -17,14 +22,7 @@ import {
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
 import type { CapabilityObservation } from '@mini-harness/plugin-api/observations';
 import type { SessionRecord } from './shared/identity.ts';
-import {
-  advancesBranch,
-  SessionLog,
-  readRecordAt,
-  syncDirectory,
-  type RecordAddress,
-  type LogIndex,
-} from './log.ts';
+import { SessionLog, readRecordAt, syncDirectory, type RecordAddress, type LogIndex } from './log.ts';
 import { loadCatalog, type CatalogState } from './catalog.ts';
 import {
   attachmentDirectory,
@@ -78,22 +76,8 @@ export class SessionRegistry implements SessionStore {
     this.state = state;
   }
 
-  private notify(id: string, deleted = false, entry?: SessionEntry) {
-    const record =
-      entry && advancesBranch(entry)
-        ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
-        : undefined;
-    this.events.dispatchEvent(
-      new CustomEvent('change', {
-        detail: {
-          id,
-          deleted,
-          record,
-          entryId: entry?.id,
-          namespace: entry?.type === 'plugin-record' ? entry.namespace : undefined,
-        },
-      }),
-    );
+  private notify(id: string, deleted = false, commit?: SessionCommit) {
+    this.events.dispatchEvent(new CustomEvent<SessionChange>('change', { detail: { id, deleted, commit } }));
   }
 
   list(workspaceId?: string | null) {
@@ -297,7 +281,7 @@ export class SessionRegistry implements SessionStore {
   private openLog(record: SessionRecord, mode: 'read' | 'write' | 'recover') {
     const { id } = record;
     const writable = mode !== 'read';
-    const onChange = (entry: SessionEntry) => this.notify(id, false, entry);
+    const onChange = (commit: SessionCommit) => this.notify(id, false, commit);
     let log: SessionLog | undefined;
     try {
       const file = nativeFile(this.paths, record, mode === 'write');

@@ -22,11 +22,6 @@ export interface SessionDisplayRecord {
   runId?: string;
 }
 
-export interface RecordAppend {
-  leafId: string;
-  records: SessionDisplayRecord[];
-}
-
 /** Producer-facing live publication; the run owns the stream state and wire protocol. */
 export interface RecordPublisher {
   set(record: SessionDisplayRecord): void;

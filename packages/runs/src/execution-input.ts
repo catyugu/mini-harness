@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { NativeUserMessage } from '@mini-harness/llm/api';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
-import { displayMessage } from './message-view.ts';
 import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks/api';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
@@ -21,7 +20,7 @@ const inputContent = ({ text, images }: PreparedInput): NativeUserMessage['conte
   ...images,
 ];
 
-/** A run owns durable message submission and its corresponding replay events. */
+/** Bind strategy input and output to the conversation log. */
 export function executionInput(
   log: SessionLogPort,
   task: TaskContext,
@@ -51,14 +50,8 @@ export function executionInput(
       inboxId,
       origin,
     });
-    const entry = edit ? log.fork(event, edit.parentId, edit.expectedLeafId) : log.append(event);
-    emit({
-      type: 'user',
-      source: origin.source,
-      ...selection,
-      revised: Boolean(edit),
-      message: displayMessage(entry, message, task.id),
-    });
+    if (edit) log.fork(event, edit.parentId, edit.expectedLeafId);
+    else log.append(event);
   }
   return {
     signal,
@@ -82,14 +75,11 @@ export function executionInput(
         commit(revision.input, content, selection),
     },
     assistant(message, displays) {
-      const entry = log.append({ ...messageRecord({ message }), displays });
-      emit({ type: 'assistant-end', message: displayMessage(entry, message, task.id) });
+      log.append({ ...messageRecord({ message }), displays });
     },
-    toolResult(message, args, executionId) {
-      const entry = executionId
-        ? acceptToolResult(log, executionId, message.content)
-        : log.append(messageRecord({ message }));
-      emit({ type: 'tool-end', message: displayMessage(entry, message, task.id, args) });
+    toolResult(message, executionId) {
+      if (executionId) acceptToolResult(log, executionId, message.content);
+      else log.append(messageRecord({ message }));
     },
     emit,
   };

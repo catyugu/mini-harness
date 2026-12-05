@@ -45,7 +45,8 @@ test('native records survive reopen and reads cannot mutate the log', (t) => {
   log.append({ ...note('answer'), data: payload });
   const snapshot = log.branch()[1];
   assert.ok(snapshot.type === 'plugin-record');
-  (snapshot.data as typeof payload).nested.value = 'mutated';
+  assert.throws(() => ((snapshot.data as typeof payload).nested.value = 'mutated'), TypeError);
+  assert.strictEqual(log.entry(snapshot.id), snapshot);
   log.close();
   assert.deepEqual(notes(open()), ['question', payload]);
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);

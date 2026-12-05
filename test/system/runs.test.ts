@@ -1,3 +1,4 @@
+import { messageRecord } from '@mini-harness/runs/transcript';
 import { projectTimeline } from '@mini-harness/runs/history';
 import { sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/runs/message';
@@ -92,7 +93,7 @@ test(
     });
     const branch = observed.find((event) => event.type === 'branch');
     assert.equal(branch?.leafId, record.id);
-    assert.deepEqual(branch?.records, []);
+    assert.deepEqual(branch?.entries, []);
     const owner = { pluginId: 'fixture', instanceId: 'fixture' };
     const publisher = execution.liveRecords(item.id, runId);
     for (const id of ['live-a', 'live-b']) {
@@ -127,7 +128,9 @@ test(
     const published = observed.find((event) => event.type === 'branch' && event.leafId === committed.id);
     assert.ok(published?.type === 'branch');
     assert.deepEqual(
-      published.records.map(({ id, content }) => ({ id, content })),
+      published.entries
+        .filter((entry) => entry.type === 'record')
+        .map(({ id, content }) => ({ id, content })),
       [
         { id: 'live-a', content: 'Committed' },
         { id: 'live-b', content: 'Committed' },
@@ -160,6 +163,78 @@ test(
     assert.equal(persistedRun.data.state, 'completed');
     assert.equal(persistedRun.data.id, finishedRun.id);
     assert.equal(persistedRun.data.result, undefined);
+  },
+);
+
+test(
+  'replay includes a recovered tool result while the next model request is active',
+  { timeout: 15000 },
+  async (t) => {
+    const entered = gate();
+    const held = gate();
+    const mock = await createMockProvider(async () => {
+      entered.release();
+      await held.promise;
+      return 'Recovered';
+    });
+    const { root, paths } = createFixturePaths(mock.url);
+    const app = await createMiniHarnessServer(paths);
+    t.after(async () => {
+      held.release();
+      await app.close();
+      await mock.close();
+      rmSync(root, { recursive: true, force: true });
+    });
+    const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.plugins.ctx;
+    const { id } = sessions.create();
+    sessions.log(id).append(
+      messageRecord({
+        message: {
+          role: 'assistant',
+          timestamp: 1,
+          stopReason: 'toolUse',
+          content: [
+            { type: 'toolCall', id: 'interrupted-call', name: 'read', arguments: { path: 'fixture.txt' } },
+          ],
+        },
+      }),
+    );
+    const { taskId } = execution.send(id, { message: 'Continue' });
+    const run = expectPresent(execution.current(id), 'new run');
+    const events: RunEvent[] = [];
+    const detach = execution.watch(id, expectPresent(taskId, 'run id'), 0, (event) => events.push(event));
+    await entered.promise;
+    detach();
+    const messages = events.flatMap((event) =>
+      event.type === 'branch' ? event.entries.filter(isViewMessage) : [],
+    );
+    assert.deepEqual(
+      messages.map(({ role }) => role),
+      ['toolResult', 'user'],
+    );
+    const [recovered] = messages;
+    assert.ok(recovered.role === 'toolResult');
+    assert.equal(recovered.toolCallId, 'interrupted-call');
+    assert.equal(recovered.toolState, 'cancelled');
+    assert.deepEqual(recovered.arguments, { path: 'fixture.txt' });
+    assert.deepEqual(
+      recovered,
+      execution.history(id)?.timeline.find(({ id }) => id === recovered.id),
+    );
+    const replayed: RunEvent[] = [];
+    const cursor = expectPresent(
+      events.find((event) => event.type === 'run'),
+      'run start',
+    ).sequence;
+    execution.watch(id, run.id, cursor, (event) => replayed.push(event))();
+    assert.equal(
+      replayed
+        .flatMap((event) => (event.type === 'branch' ? event.entries : []))
+        .filter(({ id }) => id === recovered.id).length,
+      1,
+    );
+    held.release();
+    assert.equal(await run.result, 'Recovered');
   },
 );
 

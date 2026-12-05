@@ -56,9 +56,13 @@ test(
       },
     });
     const parent = app.runtime.plugins.ctx.harnessSessions.create();
-    const toolEvents: Extract<import('@mini-harness/runs/stream').StreamEvent, { type: 'tool-end' }>[] = [];
+    const toolResults: Extract<import('@mini-harness/runs/message').ViewMessage, { role: 'toolResult' }>[] =
+      [];
     await sendRun(app.runtime.plugins.ctx, parent.id, 'root task', (event) => {
-      if (event.type === 'tool-end') toolEvents.push(event);
+      if (event.type === 'branch')
+        toolResults.push(
+          ...event.entries.filter((entry) => entry.type === 'message' && entry.role === 'toolResult'),
+        );
     });
     await waitUntil(
       () => app.runtime.plugins.ctx.harnessSessions.descendants([parent.id]).length,
@@ -98,9 +102,8 @@ test(
       false,
     );
     assert.ok(
-      toolEvents.some(
-        (event) =>
-          event.message.toolState === 'finished' && event.message.details?.sessionId === childRecord.id,
+      toolResults.some(
+        (event) => event.toolState === 'finished' && event.details?.sessionId === childRecord.id,
       ),
     );
     const check = app.runtime.plugins.ctx.harnessSessions.create();

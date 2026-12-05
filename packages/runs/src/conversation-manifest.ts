@@ -1,7 +1,7 @@
 import type { Plugin } from 'mini-harness/cordis';
 import { ConversationExecution } from './conversation.ts';
 import { inboxNamespace } from './inbox.ts';
-import { transcriptNamespace } from './transcript.ts';
+import type { SessionChange } from '@mini-harness/sessions/records';
 import { registerRoutes } from './routes.ts';
 
 export const metadata = {
@@ -28,12 +28,14 @@ const plugin: Plugin.Object = {
     );
     ctx.effect(() => {
       const changed = (event: Event) => {
-        if (
-          event instanceof CustomEvent &&
-          event.detail.record &&
-          (event.detail.namespace !== transcriptNamespace || event.detail.record.records.length)
-        )
-          execution.publishBranch(event.detail.id, event.detail.record);
+        if (!(event instanceof CustomEvent)) return;
+        const { id, commit } = (event as CustomEvent<SessionChange>).detail;
+        if (!commit) return;
+        try {
+          execution.committed(id, commit);
+        } catch (error) {
+          ctx.logger.error('Could not project conversation commit ' + commit.entry.id, error);
+        }
       };
       catalog.events.addEventListener('change', changed);
       return () => catalog.events.removeEventListener('change', changed);
@@ -44,8 +46,9 @@ const plugin: Plugin.Object = {
       transport.effect(() => {
         const changed = (event: Event) => {
           if (!(event instanceof CustomEvent)) return;
-          const { id, namespace } = event.detail;
-          if (namespace === inboxNamespace) changes.invalidate('queue', id);
+          const { id, commit } = (event as CustomEvent<SessionChange>).detail;
+          if (commit?.entry.type === 'plugin-record' && commit.entry.namespace === inboxNamespace)
+            changes.invalidate('queue', id);
         };
         catalog.events.addEventListener('change', changed);
         return () => catalog.events.removeEventListener('change', changed);

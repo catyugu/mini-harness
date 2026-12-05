@@ -76,9 +76,8 @@ test(
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line));
-    const user = events.find((event) => event.type === 'user');
-    assert.deepEqual(user.message.content, [{ type: 'text', text: 'Test native integration' }]);
-    assert.equal(Object.hasOwn(user, 'text'), false);
+    const user = events.flatMap((event) => event.entries ?? []).find((entry) => entry.role === 'user');
+    assert.deepEqual(user.content, [{ type: 'text', text: 'Test native integration' }]);
     assert.ok(
       events.some((event) => event.type === 'delta'),
       raw,

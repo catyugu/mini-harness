@@ -69,8 +69,7 @@ class InboxProjection {
       }
       const message = transcriptMessage(entry);
       if (message?.inboxId) {
-        if (message.message.role !== 'user' || !this.pending.delete(message.inboxId))
-          throw new Error('Inbox input is not pending');
+        if (!this.pending.delete(message.inboxId)) throw new Error('Inbox input is not pending');
       }
       this.seq = entry.seq;
     }

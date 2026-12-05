@@ -12,6 +12,12 @@ export type SessionEntry<Data = unknown> = SessionEvent<Data> & {
   timestamp: string;
 };
 
+export interface SessionCommit {
+  entry: SessionEntry;
+  previousLeafId: string | null;
+  leafId: string | null;
+}
+
 export type PluginEntry<Data> = Extract<SessionEntry<Data>, { type: 'plugin-record' }>;
 
 export function recordIn<Data>(
@@ -26,7 +32,7 @@ export interface SessionLogPort {
   readonly leafId: string | null;
   entries(after?: number): SessionEntry[];
   branch(leafId?: string | null): SessionEntry[];
-  /** Returns only after the complete record has been flushed to durable storage. */
+  /** Returns the immutable committed entry after flushing it to durable storage. */
   append(event: SessionEvent, expectedLeafId?: string | null): SessionEntry;
   /** Commits a branch record and makes its branch active in one record. */
   fork(event: SessionEvent, parentId: string | null, expectedLeafId: string | null): SessionEntry;

@@ -23,8 +23,20 @@ test('compaction and context edits change model context without deleting convers
   const sessions = app.runtime.plugins.ctx.harnessSessions;
   const { id } = sessions.create();
   const log = sessions.log(id);
-  log.append(messageRecord({ message: user('old context') }));
-  const keep = log.append(messageRecord({ message: user('recent context') }));
+  log.append(
+    messageRecord({
+      message: user('old context'),
+      presentation: { userText: 'old context', attachments: [] },
+      origin: { source: 'user' },
+    }),
+  );
+  const keep = log.append(
+    messageRecord({
+      message: user('recent context'),
+      presentation: { userText: 'recent context', attachments: [] },
+      origin: { source: 'user' },
+    }),
+  );
   replaceContext(
     log,
     {
@@ -38,7 +50,13 @@ test('compaction and context edits change model context without deleting convers
   assert.deepEqual(originalMessage(log, log.entry(keep.id))?.content, [
     { type: 'text', text: 'recent context' },
   ]);
-  log.append(messageRecord({ message: user('new question') }));
+  log.append(
+    messageRecord({
+      message: user('new question'),
+      presentation: { userText: 'new question', attachments: [] },
+      origin: { source: 'user' },
+    }),
+  );
   assert.deepEqual(
     log
       .branch()
@@ -54,7 +72,15 @@ test('compaction and context edits change model context without deleting convers
   );
   assert.equal(modelContext(log).entries[1].entryId, keep.id);
   const compacted = modelContext(log);
-  log.fork(messageRecord({ message: user('new branch') }), keep.id, compacted.leafId);
+  log.fork(
+    messageRecord({
+      message: user('new branch'),
+      presentation: { userText: 'new branch', attachments: [] },
+      origin: { source: 'user' },
+    }),
+    keep.id,
+    compacted.leafId,
+  );
   assert.deepEqual(
     modelMessages(log).map(({ content }) => content),
     ['old context', 'recent context', 'new branch'].map((text) => [{ type: 'text', text }]),

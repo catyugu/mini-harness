@@ -1,9 +1,11 @@
 import { originalMessage } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
+import type { HistoryEntry } from './shared/message.ts';
 import { transcriptMessage } from './transcript.ts';
 import { displayRecords } from '@mini-harness/sessions/projection';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
-import type { SessionLogReader } from '@mini-harness/sessions/log-api';
+import type { NativeToolMessage } from '@mini-harness/llm/api';
+import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isRunning, type RunHistoryEntry } from './shared/run-state.ts';
 
 import type { runRecords } from './run-records.ts';
@@ -35,23 +37,49 @@ export function projectTimeline(
   }
   for (const entry of branch) {
     advance(entry.seq);
-    const selection = transcriptMessage(entry)?.selection;
-    if (selection) ({ model, thinkingLevel } = selection);
-    timeline.push(...displayRecords(entry, runId));
-    const message = originalMessage(log, entry);
-    if (!message) continue;
-    if (message.role === 'assistant')
-      for (const block of message.content)
-        if (block.type === 'toolCall') calls.set(block.id, block.arguments);
-    timeline.push(
+    const commit = projectEntry(log, entry, runId, (message) => calls.get(message.toolCallId));
+    if (commit.selection) ({ model, thinkingLevel } = commit.selection);
+    for (const item of commit.entries) {
+      if (item.type === 'message' && item.role === 'assistant')
+        for (const part of item.content) if (part.type === 'toolCall') calls.set(part.id, part.arguments);
+      timeline.push(item);
+    }
+  }
+  advance(Infinity);
+  return { timeline, leafId, model, thinkingLevel };
+}
+
+/** Project the same committed entry for history and incremental replay. */
+export function projectEntry(
+  log: SessionLogReader,
+  entry: SessionEntry,
+  runId: string | undefined,
+  toolArguments = (message: NativeToolMessage): unknown => {
+    for (let id = entry.parentId; id !== null; ) {
+      const parent = log.entry(id);
+      if (!parent) break;
+      const messageAtParent = transcriptMessage(parent)?.message;
+      if (messageAtParent?.role === 'assistant') {
+        const call = messageAtParent.content.find(
+          (part) => part.type === 'toolCall' && part.id === message.toolCallId,
+        );
+        if (call?.type === 'toolCall') return call.arguments;
+      }
+      id = parent.parentId;
+    }
+  },
+) {
+  const entries: HistoryEntry[] = displayRecords(entry, runId);
+  const data = transcriptMessage(entry);
+  const message = data?.message ?? originalMessage(log, entry);
+  if (message)
+    entries.push(
       displayMessage(
         entry,
         message,
         runId,
-        message.role === 'toolResult' ? calls.get(message.toolCallId) : undefined,
+        message.role === 'toolResult' ? toolArguments(message) : undefined,
       ),
     );
-  }
-  advance(Infinity);
-  return { timeline, leafId, model, thinkingLevel };
+  return { entries, selection: data?.selection };
 }

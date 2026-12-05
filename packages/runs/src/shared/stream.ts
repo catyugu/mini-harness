@@ -1,12 +1,7 @@
 import type { NativeToolMessage } from '@mini-harness/llm/api';
-import type { ViewMessage } from './message.ts';
-import type {
-  RecordAppend,
-  RecordPublisher,
-  SessionDisplayRecord,
-} from '@mini-harness/sessions/display-record';
-import type { InputSource } from '@mini-harness/input/message';
-import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { HistoryEntry } from './message.ts';
+import type { RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+import type { ModelChoice, ResolvedModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 
 export interface RunHistory {
   model?: ModelChoice;
@@ -19,7 +14,7 @@ import type { RunHistoryEntry, RunInfo } from './run-state.ts';
 export type StreamEvent =
   | RunStreamEvent
   | { type: 'run'; run: RunInfo }
-  | ({ type: 'branch' } & RecordAppend)
+  | BranchCommit
   | ({
       type: 'snapshot';
       partial: string;
@@ -27,6 +22,14 @@ export type StreamEvent =
       records: LiveRecord[];
       run: RunInfo;
     } & RunHistory);
+
+export interface BranchCommit {
+  type: 'branch';
+  leafId: string;
+  entries: HistoryEntry[];
+  selection?: ResolvedModelOptions;
+  forked: boolean;
+}
 
 export interface ToolProgress {
   type: 'tool';
@@ -50,16 +53,6 @@ export type RunEvent = StreamEvent & { runId: string; runSessionId: string; sequ
 export type RunStreamEvent =
   | RecordUpdate
   | { type: 'assistant-start' }
-  | { type: 'assistant-end'; message: Extract<ViewMessage, { role: 'assistant' }> }
-  | { type: 'tool-end'; message: Extract<ViewMessage, { role: 'toolResult' }> }
-  | {
-      type: 'user';
-      source: InputSource;
-      model?: ModelChoice;
-      thinkingLevel?: ThinkingLevel;
-      revised: boolean;
-      message: Extract<ViewMessage, { role: 'user' }>;
-    }
   | { type: 'delta'; text: string }
   | { type: 'complete'; text: string }
   | ToolProgress
@@ -101,9 +94,8 @@ export function updateRecords(records: readonly LiveRecord[], event: RecordUpdat
 /** The owner and browser replica reduce the same tool events. Output snapshots retain a bounded tail. */
 export function updateTools(
   tools: readonly ToolProgress[],
-  event: ToolProgress | ToolOutput | Extract<RunStreamEvent, { type: 'tool-end' }>,
+  event: ToolProgress | ToolOutput,
 ): ToolProgress[] {
-  if (event.type === 'tool-end') return tools.filter(({ id }) => id !== event.message.toolCallId);
   const index = tools.findIndex(({ id }) => id === event.id);
   const next = [...tools];
   if (event.type === 'tool') {
@@ -122,7 +114,20 @@ export function updateTools(
   return next;
 }
 
-/** Both the scoped agent observer and public Runs service use the same producer port. */
+export function commitActivity(
+  activity: { partial: string; tools: readonly ToolProgress[]; records: readonly LiveRecord[] },
+  entries: readonly HistoryEntry[],
+) {
+  let { partial, tools, records } = activity;
+  for (const entry of entries) {
+    if (entry.type === 'record') records = records.filter(({ id }) => id !== entry.id);
+    else if (entry.role === 'assistant') partial = '';
+    else if (entry.role === 'toolResult') tools = tools.filter(({ id }) => id !== entry.toolCallId);
+  }
+  return { partial, tools, records };
+}
+
+/** Bind a live record producer to a conversation replay. */
 export function recordPublisher(emit: (event: RecordUpdate) => void): RecordPublisher {
   return {
     set: (record) => emit({ type: 'record-update', operation: 'set', record }),
