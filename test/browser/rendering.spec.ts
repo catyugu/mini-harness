@@ -245,3 +245,66 @@ Below display math`,
   await checkpoint.click();
   await expect(checkpointHeading).toBeVisible();
 });
+
+test('keeps process cards open when parallel tools finish out of order', async ({ page, launch }) => {
+  const names = ['first_probe', 'second_probe'];
+  const { host, root } = await launch({
+    reply: ({ messages }) =>
+      messages.at(-1)?.role === 'user'
+        ? { text: 'Checking in parallel', tools: names.map((tool) => ({ tool, args: {} })) }
+        : 'Parallel checks complete',
+    prepare(paths, root) {
+      writePlugin(
+        paths.plugins,
+        'parallel-probes',
+        {},
+        `
+        import { existsSync } from 'node:fs';
+        import { join } from 'node:path';
+        import { setTimeout } from 'node:timers/promises';
+
+        export const inject = ['harnessTools'];
+        export const apply = (ctx) => {
+          for (const name of ${JSON.stringify(names)}) {
+            const release = join(${JSON.stringify(root)}, name);
+            ctx.effect(() => ctx.harnessTools.register({
+              name,
+              description: 'Wait for the browser test to release this call.',
+              parameters: { type: 'object', properties: {} },
+              tags: ['readOnly'],
+              isConcurrencySafe: () => true,
+              async execute(_args, { signal }) {
+                while (!existsSync(release)) await setTimeout(10, undefined, { signal });
+                return { state: 'finished', content: [{ type: 'text', text: name }] };
+              },
+            }));
+          }
+        };
+        `,
+      );
+      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
+        plugins: [{ id: 'parallel-probes', name: '../../plugins/parallel-probes' }],
+      });
+    },
+  });
+  await page.goto(host.url + '/#token=' + host.token);
+  await page.getByRole('textbox', { name: 'Message' }).fill('Run the parallel checks');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const group = page.locator('.process-group');
+  const cards = group.locator('.tool-card');
+  const namesInOrder = cards.locator('summary > strong');
+  const first = cards.filter({ has: page.getByText('first probe', { exact: true }) });
+  try {
+    await expect(cards.filter({ hasText: 'Running' })).toHaveCount(2);
+    await expect(namesInOrder).toHaveText(['first probe', 'second probe']);
+    await group.locator(':scope > summary').click();
+    await first.locator('summary').click();
+    writeFileSync(join(root, 'second_probe'), '');
+    await expect(namesInOrder).toHaveText(['second probe', 'first probe']);
+    await expect(group).toHaveJSProperty('open', true);
+    await expect(first).toHaveJSProperty('open', true);
+  } finally {
+    for (const name of names) writeFileSync(join(root, name), '');
+  }
+  await expect(page.getByText('Parallel checks complete', { exact: true })).toBeVisible();
+});

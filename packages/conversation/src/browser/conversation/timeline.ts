@@ -37,6 +37,7 @@ export function groupHistory(
   records: readonly LiveRecord[],
 ): HistoryRow[] {
   const rows: HistoryRow[] = [];
+  let boundary: string | undefined;
   let turn: Turn | undefined;
   let assistant: ViewMessage[] = [];
 
@@ -56,32 +57,32 @@ export function groupHistory(
     assistant = [];
   }
 
-  function response(id: string, runId?: string) {
+  function response(runId?: string) {
     if (turn?.runId !== runId) finish();
-    return (turn ??= { type: 'turn', id, runId, parts: [] });
+    return (turn ??= { type: 'turn', id: JSON.stringify([boundary, runId]), runId, parts: [] });
   }
 
-  function addRecord({ parts }: Turn, record: LiveRecord) {
+  function addRecord({ id, parts }: Turn, record: LiveRecord) {
     const previous = parts.at(-1);
     if (previous?.type === 'process') previous.records.push(record);
-    else parts.push({ type: 'process', id: record.id, records: [record] });
+    else {
+      const textId = previous?.type === 'text' ? previous.id : null;
+      parts.push({ type: 'process', id: JSON.stringify([id, textId]), records: [record] });
+    }
   }
 
   for (const entry of entries) {
-    if (entry.type === 'termination' || (entry.type === 'message' && entry.role === 'user')) {
+    if (entry.type === 'record' && entry.runId) {
+      addRecord(response(entry.runId), entry);
+      continue;
+    }
+    if (entry.type !== 'message' || entry.role === 'user') {
       finish();
+      boundary = entry.id;
       if (hasContent(entry)) rows.push(entry);
       continue;
     }
-    if (entry.type === 'record') {
-      if (entry.runId) addRecord(response(entry.id, entry.runId), entry);
-      else {
-        finish();
-        rows.push(entry);
-      }
-      continue;
-    }
-    const { parts } = response(entry.id, entry.runId);
+    const { parts } = response(entry.runId);
     assistant.push(entry);
     const blocks = entry.content;
     let adjacent = true;
@@ -97,8 +98,8 @@ export function groupHistory(
       }
     }
   }
-  for (const entry of records) addRecord(response(entry.id, runId), entry);
-  if (partial) response('pending', runId).parts.push({ type: 'partial' });
+  for (const entry of records) addRecord(response(runId), entry);
+  if (partial) response(runId).parts.push({ type: 'partial' });
   finish();
   return rows;
 }
