@@ -13,9 +13,8 @@ import { observeRun, readProjection } from '../run-client.ts';
 
 type ProjectionContent = Omit<RunProjectionState, 'status'>;
 
-const noActivity: Pick<ProjectionContent, 'partial' | 'tools' | 'records'> = {
+const noActivity: Pick<ProjectionContent, 'partial' | 'records'> = {
   partial: '',
-  tools: [],
   records: [],
 };
 const empty: ProjectionContent = { ...noActivity, queue: [] };
@@ -38,8 +37,8 @@ function status(visit: Visit | undefined, state: ProjectionContent): RunProjecti
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function snapshotState({ timeline, leafId, model, thinkingLevel, partial, tools, records }: ReplaySnapshot) {
-  return { history: { timeline, leafId, model, thinkingLevel }, partial, tools, records };
+function snapshotState({ timeline, leafId, model, thinkingLevel, partial, records }: ReplaySnapshot) {
+  return { history: { timeline, leafId, model, thinkingLevel }, partial, records };
 }
 
 export function createRunProjection(ctx: Context): RunProjection {

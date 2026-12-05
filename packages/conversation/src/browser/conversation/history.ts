@@ -1,9 +1,13 @@
 import type { Context } from 'mini-harness/cordis';
-import type { MessageContributions } from '../history-api.ts';
 import { createMessageView } from './messages.ts';
 
-export function mountHistory(ctx: Context, extensions: MessageContributions, signal: AbortSignal) {
-  const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: composer } = ctx;
+function mountHistory(ctx: Context, signal: AbortSignal) {
+  const {
+    harnessBrowser: browser,
+    miniRunProjection: runs,
+    miniComposer: composer,
+    miniMessages: extensions,
+  } = ctx;
   const viewport = document.createElement('section');
   viewport.id = 'messages';
   viewport.className = 'messages';
@@ -30,15 +34,12 @@ export function mountHistory(ctx: Context, extensions: MessageContributions, sig
   );
 
   function render() {
-    const { history, run, partial, tools, records } = runs.get();
-    if (history) view.history(history.timeline, run, partial, tools, records);
+    const { history, run, partial, records } = runs.get();
+    if (history) view.history(history.timeline, run, partial, records);
     else view.reset();
   }
-  extensions.subscribe(view.refreshActions, signal);
-  extensions.subscribeToTools(view.refreshTools, signal);
-  extensions.subscribeToFooters(render, signal);
-  extensions.subscribeToRecords(render, signal);
-  runs.subscribe(['history', 'run', 'tools', 'records'], render, signal);
+  extensions.subscribe(render, signal);
+  runs.subscribe(['history', 'run', 'records'], render, signal);
   runs.subscribe(
     ['partial'],
     () => {
@@ -56,3 +57,14 @@ export function mountHistory(ctx: Context, extensions: MessageContributions, sig
   render();
   return viewport;
 }
+
+export default {
+  inject: ['harnessBrowser', 'miniRunProjection', 'miniComposer', 'miniMessages', 'miniSlots'],
+  apply(ctx: Context) {
+    ctx.effect(() =>
+      ctx.miniSlots.register('conversation.history', (signal) => mountHistory(ctx, signal), {
+        key: 'history',
+      }),
+    );
+  },
+};

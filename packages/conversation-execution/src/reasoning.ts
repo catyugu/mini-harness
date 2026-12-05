@@ -44,6 +44,6 @@ export const pluginMetadata = {
 
 export const plugin: Plugin.Object = {
   apply(ctx) {
-    ctx.on('runs/records', reasoningRecords());
+    ctx.on('runs/agent-event', reasoningRecords());
   },
 };

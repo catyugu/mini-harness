@@ -1,8 +1,6 @@
-import { modelCandidates } from '@mini-harness/models/model-preference';
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { closeUnfinishedTools, recordToolExecution } from './tool-journal.ts';
-import { toolAvailable } from '@mini-harness/tools/execution';
-import type { Context, Plugin } from 'mini-harness/cordis';
+import { FiberState, type Context, type Plugin } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { AgentTurn } from '@mini-harness/agent/api';
 import {
@@ -10,24 +8,21 @@ import {
   type InputContext,
   type StepContext,
   type RequestPreparation,
+  type ToolActivity,
 } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { SessionStore } from '@mini-harness/sessions/records';
-import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
-import type { ModelCatalogPort } from '@mini-harness/models/api';
 import {
   isTextImageContent,
   validateNativeMessage,
   type NativeMessage,
   type NativeUserMessage,
 } from '@mini-harness/llm/api';
-import { recordPublisher } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type {} from './model-audit.ts';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
-import { toolFailure } from '@mini-harness/tools/execution';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
 import type { MessageMode } from './shared/stream.ts';
 import {
@@ -37,29 +32,35 @@ import {
   assertImageInput,
 } from '@mini-harness/models/selection';
 
-function selectInputModel(
-  models: ModelCatalogPort,
-  item: PreparedInput,
-  previous: ResolvedModelOptions | undefined,
-  fallback: ModelChoice | undefined,
-  inherit: boolean,
+export async function executeSession(
+  sessions: SessionStore,
+  scope: Context,
+  record: SessionRecord,
+  input: RunExecutionInput,
 ) {
-  const choices = modelCandidates(item.model, previous?.model, fallback, inherit);
-  const selected = selectModel(
-    models,
-    choices,
-    item.model
-      ? 'Unknown model: ' + item.model.provider + (item.model.id === undefined ? '' : '/' + item.model.id)
-      : undefined,
-  );
-  return {
-    ...selected,
-    thinkingLevel: resolveThinking(selected.capabilities, item.thinkingLevel, previous?.thinkingLevel),
-  };
+  const required = [
+    'harnessModels',
+    'harnessModelSelection',
+    'harnessAgent',
+    'harnessToolExecutor',
+    'harnessRunRecords',
+  ];
+  const dependencies = scope.inject(required, () => {});
+  try {
+    const fiber = await dependencies;
+    if (fiber.state !== FiberState.ACTIVE)
+      throw new DomainError(
+        'unavailable',
+        'Conversation execution requires Models, Model Selection, Agent and a Tool Executor',
+      );
+    await input.task.runIn(fiber.ctx, () => runAgent(sessions, fiber.ctx, record, input));
+  } finally {
+    await dependencies.dispose();
+  }
 }
 
-export async function executeSession(
-  sessions: Pick<SessionStore, 'workspacePath' | 'assertAvailable' | 'log'>,
+async function runAgent(
+  sessions: SessionStore,
   ctx: Context,
   record: SessionRecord,
   options: RunExecutionInput,
@@ -70,24 +71,24 @@ export async function executeSession(
     revisionParentId,
     emit,
   } = options;
-  const fallback = ctx.get('harnessModelPreference')?.recent() ?? undefined;
-  const models = ctx.get('harnessModels');
-  const agent = ctx.get('harnessAgent');
-  const executeTools = ctx.get('harnessToolExecutor');
+  const { harnessModels: models, harnessAgent: agent, harnessToolExecutor: executeTools } = ctx;
   const protocol = ctx.get('harnessToolProtocol');
-  if (!models || !agent || !executeTools)
-    throw new DomainError('unavailable', 'Conversation execution requires Models, Agent and a Tool Executor');
   signal.throwIfAborted();
   const log = sessions.log(id);
   if (revisionParentId === undefined) closeUnfinishedTools(log);
   const selection = (item: PreparedInput, mode?: MessageMode, leafId = log.leafId) => {
-    const inherit = record.parentId !== null || mode === 'steer' || item.origin.source !== 'user';
-    const selected = selectInputModel(models, item, transcriptSelection(log, leafId), fallback, inherit);
-    assertImageInput(selected.capabilities, item.images.length);
-    return selected;
+    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId), {
+      source: item.origin.source,
+      mode,
+      parentId: record.parentId,
+    });
+    const { capabilities } = selectModel(models, [selected.model]);
+    resolveThinking(capabilities, selected.thinkingLevel);
+    assertImageInput(capabilities, item.images.length);
+    return { selected, capabilities };
   };
 
-  const prepare = async (item: PreparedInput, selected: ReturnType<typeof selection>) => {
+  const prepare = async (item: PreparedInput, { selected, capabilities }: ReturnType<typeof selection>) => {
     const { origin } = item;
     const context: InputContext = {
       sessionId: id,
@@ -109,13 +110,10 @@ export async function executeSession(
     );
     validateNativeMessage({ role: 'user', content, timestamp: 0 });
     const preparedImages = content.filter((part) => part.type === 'image');
-    assertImageInput(selected.capabilities, preparedImages.length);
+    assertImageInput(capabilities, preparedImages.length);
     signal.throwIfAborted();
     sessions.assertAvailable(id);
-    return {
-      selection: { model: selected.model, thinkingLevel: selected.thinkingLevel },
-      content,
-    };
+    return { selection: selected, content };
   };
 
   const prepareInput = (item: PreparedInput, mode?: MessageMode) => prepare(item, selection(item, mode));
@@ -129,7 +127,7 @@ export async function executeSession(
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
   const audit = ctx.get('harnessModelAudit');
-  const publisher = recordPublisher(emit);
+  const publisher = ctx.harnessRunRecords;
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
   const prepareTurn = async (turn: number): Promise<AgentTurn> => {
@@ -150,7 +148,7 @@ export async function executeSession(
     };
     const policy = ctx.get('harnessToolPolicy');
     const tools = (ctx.get('harnessTools')?.list({ resourceId: id }) ?? []).filter(
-      (tool) => policy?.(id, tool) ?? true,
+      (tool) => policy?.(id, tool) !== false,
     );
     const metadata = tools.map(({ name, description, parameters, label, metadata }) => ({
       name,
@@ -162,10 +160,8 @@ export async function executeSession(
     const systemPrompt =
       (await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
     const messages = await projectMessages(modelMessages(log), signal);
-    const advertisedTools = new Map(tools.filter(toolAvailable).map((tool) => [tool.name, tool]));
-    const schemas = metadata
-      .filter(({ name }) => advertisedTools.has(name))
-      .map(({ name, description, parameters }) => ({ name, description, parameters }));
+    const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
+    const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));
     const preparation: RequestPreparation = {
       ...step,
       context: ctx,
@@ -184,6 +180,17 @@ export async function executeSession(
       preparation,
     );
     resolveThinking(capabilities, request.thinkingLevel);
+    const observers = ctx.events.listeners('runs/tool-activity', target);
+    const source = Object.freeze({ sessionId: id, runId });
+    const publishTool = (activity: ToolActivity) => {
+      for (const { context, callback } of observers) {
+        try {
+          callback.call(target, source, structuredClone(activity), publisher);
+        } catch (error) {
+          context.logger.warn('Tool presentation failed: %s', String(error));
+        }
+      }
+    };
     return {
       binding,
       request,
@@ -209,64 +216,46 @@ export async function executeSession(
           const tool = advertisedTools.get(call.name);
           if (tool && ctx.get('harnessToolPolicy')?.(id, tool) === false)
             return { state: 'denied', reason: 'Tool denied by conversation policy: ' + call.name };
-          emit({
-            type: 'tool',
-            id: call.id,
-            name: call.name,
-            arguments: call.arguments,
-          });
+          publishTool({ type: 'progress', call });
           return undefined;
         },
-        update(call, value) {
-          if (toolTransforms().length) return;
-          emit({
-            type: 'tool',
-            id: call.id,
-            name: call.name,
-            arguments: call.arguments,
-            content: value.content,
-          });
+        update: (call, update) => {
+          if (!toolTransforms().length) publishTool({ type: 'progress', call, content: update.content });
         },
-        write(call, text, channel) {
-          emit({ type: 'tool-output', id: call.id, channel, text });
-        },
+        write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
         async deliver(output, toolSignal) {
           const hooks = toolTransforms();
-          let executionId: string | undefined;
-          let transformError: Error | undefined;
-          if (output.state === 'finished' && hooks.length) {
-            executionId = recordToolExecution(log, runId, output).id;
-            try {
-              const resultContext = {
-                ...step,
-                signal: toolSignal,
-                tool: output.toolName,
-                callId: output.toolCallId,
-              };
-              const content = await applyTransforms(hooks, output.content, resultContext);
-              if (!isTextImageContent(content)) throw new Error('Invalid tool result content');
-              output = { ...output, content };
-            } catch (error) {
-              if (!toolSignal.aborted) {
-                output = {
-                  ...toolFailure(
-                    { name: output.toolName, id: output.toolCallId },
-                    'Tool execution completed, but the model-visible result transformation failed.',
-                  ),
-                  elapsedMs: output.elapsedMs,
-                  details: output.details,
-                  detailKeys: output.detailKeys,
-                };
-                transformError = new Error('Could not transform the result of ' + output.toolName, {
-                  cause: error,
-                });
-              }
-            }
+          if (output.state !== 'finished' || !hooks.length) {
+            options.toolResult(output);
+            return;
           }
-          options.toolResult(
-            executionId && !transformError ? { executionId, content: output.content } : output,
-          );
-          if (transformError) throw transformError;
+          const { id: executionId } = recordToolExecution(log, runId, output);
+          let content: NativeUserMessage['content'];
+          try {
+            content = await applyTransforms(hooks, output.content, {
+              ...step,
+              signal: toolSignal,
+              tool: output.toolName,
+              callId: output.toolCallId,
+            });
+            if (!isTextImageContent(content)) throw new Error('Invalid tool result content');
+          } catch (error) {
+            const state = toolSignal.aborted ? 'cancelled' : 'error';
+            options.toolResult({
+              executionId,
+              state,
+              content: [
+                {
+                  type: 'text',
+                  text: 'Tool execution completed, but the model-visible result transformation failed.',
+                },
+              ],
+            });
+            if (!toolSignal.aborted)
+              throw new Error('Could not transform the result of ' + output.toolName, { cause: error });
+            return;
+          }
+          options.toolResult({ executionId, content });
         },
       },
     };
@@ -277,14 +266,14 @@ export async function executeSession(
       retry: modelRetry(ctx, id),
       onEvent: (event) => {
         const displays: RecordPresentation[] = [];
-        for (const { callback } of ctx.events.listeners('runs/records', target)) {
+        for (const { callback } of ctx.events.listeners('runs/agent-event', target)) {
           const contribution = callback(event, publisher);
           if (!contribution?.length) continue;
           if (event.type !== 'assistant')
             throw new Error('Record presentations require a committed assistant message');
           displays.push(...contribution);
         }
-        if (event.type === 'thinking' || event.type === 'phase') return;
+        if (event.type === 'thinking') return;
         if (event.type !== 'assistant') {
           emit(event);
           return;
@@ -293,9 +282,7 @@ export async function executeSession(
         if (diagnostic) audit?.diagnostic(log, diagnostic);
         options.assistant(result, displays.length ? displays : undefined);
       },
-      afterTurn: async () => {
-        if (await options.deliver({ mode: 'steer', prepare: prepareInput })) return 'continue';
-      },
+      afterTurn: async () => (await options.deliver({ mode: 'steer', prepare: prepareInput })) !== undefined,
       prepare: prepareTurn,
     })
     .catch((error) => {

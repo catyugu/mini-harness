@@ -4,30 +4,26 @@ import type { Context } from 'mini-harness/cordis';
 import { fileCard, imageMime } from './attachment-card.ts';
 
 export function attachmentView(ctx: Context, file: ViewAttachment, resource?: PreviewResource) {
-  const preview = ctx.get('miniFilePreview');
-  const open =
-    preview && resource
-      ? () => preview.open(resource, attachmentPlacement(file.name, file.mimeType))
-      : undefined;
+  const preview = resource && ctx.get('miniFilePreview');
   let node: HTMLElement;
   if (file.data && imageMime.test(file.mimeType)) {
     const image = document.createElement('img');
     image.alt = file.name;
     image.src = 'data:' + file.mimeType + ';base64,' + file.data;
-    if (!open) return image;
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.className = 'message-image-trigger';
-    trigger.title = file.name;
-    trigger.append(image);
-    node = trigger;
-  } else node = fileCard(file, Boolean(open));
+    if (!preview) return image;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'message-image-trigger';
+    button.title = file.name;
+    button.append(image);
+    node = button;
+  } else node = fileCard(file, Boolean(preview));
 
-  if (node instanceof HTMLButtonElement && open) {
+  if (node instanceof HTMLButtonElement && preview && resource) {
+    const placement = attachmentPlacement(file.name, file.mimeType);
     node.setAttribute('aria-label', 'Preview ' + file.name);
-    if (attachmentPlacement(file.name, file.mimeType) === 'dialog')
-      node.setAttribute('aria-haspopup', 'dialog');
-    node.onclick = open;
+    if (placement === 'dialog') node.setAttribute('aria-haspopup', 'dialog');
+    node.onclick = () => ctx.get('miniFilePreview')?.open(resource, placement);
   }
   return node;
 }

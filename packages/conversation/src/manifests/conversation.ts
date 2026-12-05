@@ -38,14 +38,20 @@ export const state: Plugin.Object = {
 
 export const composerMetadata: PluginInfo = {
   title: 'Composer',
-  description: 'Conversation input, drafts and default editor',
+  description: 'Conversation input and drafts',
   browser: 'packages/conversation/src/browser/conversation/composer-setup.js',
+};
+
+export const composerViewMetadata: PluginInfo = {
+  title: 'Composer view',
+  description: 'Default conversation editor',
+  browser: 'packages/conversation/src/browser/conversation/composer-view.js',
 };
 
 export const historyMetadata: PluginInfo = {
   title: 'History',
-  description: 'Conversation messages and record contributions',
-  browser: 'packages/conversation/src/browser/conversation/message-extensions.js',
+  description: 'Default conversation history view',
+  browser: 'packages/conversation/src/browser/conversation/history.js',
 };
 
 export const sendingModeMetadata: PluginInfo = {

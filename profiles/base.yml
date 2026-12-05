@@ -28,12 +28,16 @@ plugins:
     name: '@mini-harness/llm'
   - id: pi-adapter
     name: '@mini-harness/pi-adapter'
+  - id: model-selection
+    name: '@mini-harness/model-selection'
   - id: conversation-execution
     name: '@mini-harness/conversation-execution'
   - id: run-execution
     name: '@mini-harness/run-execution'
   - id: model-audit
     name: '@mini-harness/model-audit'
+  - id: tool-presentation
+    name: '@mini-harness/tool-presentation'
   - id: agent-reasoning
     name: '@mini-harness/agent-reasoning'
   - id: default-conversation-title

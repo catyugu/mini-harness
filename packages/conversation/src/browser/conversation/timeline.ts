@@ -1,6 +1,6 @@
 import type { RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
-import type { LiveRecord, ToolProgress } from '@mini-harness/conversation-execution/stream';
+import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { MessageActionTarget } from '../history-api.ts';
 
 export const textOf = (content: MessageContent = []) =>
@@ -10,16 +10,12 @@ export const textOf = (content: MessageContent = []) =>
     .join('\n');
 
 export function hasContent(entry: RunHistoryEntry) {
-  if (entry.type !== 'message' || entry.role === 'toolResult') return true;
+  if (entry.type !== 'message') return true;
   if (entry.role === 'user' && entry.attachments.length) return true;
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 
-type TurnPart =
-  | { type: 'text'; id: string; text: string }
-  | { type: 'partial' }
-  | Extract<RunHistoryEntry, { type: 'record' } | { role: 'toolResult' }>
-  | ToolProgress;
+type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
 
 interface Turn {
   type: 'turn';
@@ -29,13 +25,12 @@ interface Turn {
   target?: Extract<MessageActionTarget, { type: 'assistant-turn' }>;
 }
 
-type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' | 'toolResult' }> | Turn;
+type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' }> | Turn;
 
 export function groupHistory(
   entries: readonly RunHistoryEntry[],
   runId: string | undefined,
   partial: string,
-  tools: readonly ToolProgress[],
   records: readonly LiveRecord[],
 ): HistoryRow[] {
   const rows: HistoryRow[] = [];
@@ -75,10 +70,6 @@ export function groupHistory(
       continue;
     }
     const { parts } = response(entry.id, entry.runId);
-    if (entry.role === 'toolResult') {
-      parts.push(entry);
-      continue;
-    }
     assistant.push(entry);
     const blocks = entry.content;
     let adjacent = true;
@@ -97,11 +88,7 @@ export function groupHistory(
   for (const entry of records) {
     response(entry.id, runId).parts.push(entry);
   }
-  if (partial || tools.length) {
-    const { parts } = response('pending', runId);
-    if (partial) parts.push({ type: 'partial' });
-    parts.push(...tools);
-  }
+  if (partial) response('pending', runId).parts.push({ type: 'partial' });
   finish();
   return rows;
 }

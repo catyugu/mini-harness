@@ -16,46 +16,48 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     const sessions = ctx.harnessSessions;
     const scopes = ctx.harnessProfileScopes;
-    ctx.on('harness/observe', async (event, signal) => {
-      if (event.type !== 'input-accepted' || event.source !== 'user' || !event.model) return;
-      const { sessionId, inputEntryId, model } = event;
-      const text = firstInputText(sessions, sessionId, inputEntryId);
-      if (!text) return;
+    ctx.on('runs/input-accepted', (event) =>
+      ctx.fiber.run(async (signal) => {
+        if (event.source !== 'user' || !event.model) return;
+        const { sessionId, inputEntryId, model } = event;
+        const text = firstInputText(sessions, sessionId, inputEntryId);
+        if (!text) return;
 
-      const scope = scopes.context(`session:${sessionId}`);
-      const models = scope.get('harnessModels');
-      if (!models) throw new Error('AI titles require the model runtime');
-      const binding = selectModel(models, [model]);
-      const { capabilities } = binding;
-      const thinkingLevel =
-        thinkingLevels.find((level) => capabilities.thinkingLevels?.includes(level)) ?? 'off';
-      let answer: NativeAssistantMessage | undefined;
-      await binding.stream(
-        {
-          model,
-          systemPrompt: 'Write a short title in the language of the input. Return only the title.',
-          messages: [
-            { role: 'user', content: [{ type: 'text', text: text.slice(0, 2000) }], timestamp: Date.now() },
-          ],
-          thinkingLevel,
-          maxTokens: Math.min(64, capabilities.maxTokens),
-          signal,
-        },
-        (event) => {
-          if (event.type === 'done') answer = event.message;
-        },
-      );
-      signal.throwIfAborted();
-      if (!answer || assistantFailed(answer))
-        throw new Error(answer?.errorMessage || 'Could not generate a conversation title');
-      const title = answer.content
-        .map((part) => (part.type === 'text' ? part.text : ''))
-        .join('')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (!title) throw new Error('The model returned an empty conversation title');
-      sessions.rename(sessionId, title, 'auto');
-    });
+        const scope = scopes.context(`session:${sessionId}`);
+        const models = scope.get('harnessModels');
+        if (!models) throw new Error('AI titles require the model runtime');
+        const binding = selectModel(models, [model]);
+        const { capabilities } = binding;
+        const thinkingLevel =
+          thinkingLevels.find((level) => capabilities.thinkingLevels?.includes(level)) ?? 'off';
+        let answer: NativeAssistantMessage | undefined;
+        await binding.stream(
+          {
+            model,
+            systemPrompt: 'Write a short title in the language of the input. Return only the title.',
+            messages: [
+              { role: 'user', content: [{ type: 'text', text: text.slice(0, 2000) }], timestamp: Date.now() },
+            ],
+            thinkingLevel,
+            maxTokens: Math.min(64, capabilities.maxTokens),
+            signal,
+          },
+          (event) => {
+            if (event.type === 'done') answer = event.message;
+          },
+        );
+        signal.throwIfAborted();
+        if (!answer || assistantFailed(answer))
+          throw new Error(answer?.errorMessage || 'Could not generate a conversation title');
+        const title = answer.content
+          .map((part) => (part.type === 'text' ? part.text : ''))
+          .join('')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!title) throw new Error('The model returned an empty conversation title');
+        sessions.rename(sessionId, title, 'auto');
+      }),
+    );
   },
 };
 

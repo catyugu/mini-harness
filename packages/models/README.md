@@ -40,6 +40,8 @@ Saved keys belong to the `auth.json` credential store and are never returned to 
 
 [`mini-harness/models/selection`](src/server/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
 
+Conversation input model selection is part of [Conversation Execution](../conversation-execution/README.md#execution-strategy).
+
 The optional `harnessModelPreference` tracks the recent application choice. Accepted user input from a root user run updates it; child and plugin runs do not overwrite it. The browser sees the selection immediately while persistence writes are ordered and drained. The catalog observes source and adapter changes and publishes availability against a settled Profile graph, including after a successful rollback. The preference owner subscribes only to catalog changes. Observation failures are logged without failing the committed operation. Persistence failure is reported by that owner without failing an accepted run or provider edit.
 
 The `recent-model` [configuration schema](src/manifests/models.ts) contains the recent `model`, initially empty. Its entry is live in the base Profile. Profile configuration owns persistence; the Settings UI presents it. Provider endpoint and credential administration is a separate surface.

@@ -6,9 +6,8 @@ import type { SessionEntry } from '@mini-harness/sessions/log-api';
 
 export function displayMessage(
   entry: SessionEntry,
-  message: NativeMessage,
+  message: Exclude<NativeMessage, { role: 'toolResult' }>,
   runId: string,
-  toolArguments?: unknown,
 ): ViewMessage {
   const fields = {
     type: 'message' as const,
@@ -35,25 +34,5 @@ export function displayMessage(
         runId,
         content: message.content,
       };
-    case 'toolResult': {
-      const { details, detailKeys } = message;
-      return {
-        ...fields,
-        role: 'toolResult',
-        runId,
-        content: message.content,
-        toolName: message.toolName,
-        toolCallId: message.toolCallId,
-        toolState: message.state,
-        arguments: toolArguments,
-        elapsedMs: message.elapsedMs,
-        details:
-          details && detailKeys
-            ? Object.fromEntries(
-                detailKeys.filter((key) => Object.hasOwn(details, key)).map((key) => [key, details[key]]),
-              )
-            : undefined,
-      };
-    }
   }
 }

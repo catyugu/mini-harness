@@ -17,7 +17,7 @@ import { applyContentDelta, contentDelta, type ContentDelta } from './content-de
 
 type ToolRecord =
   | { type: 'execution'; runId: string; result: NativeToolMessage }
-  | { type: 'accepted'; executionId: string; delta?: ContentDelta };
+  | { type: 'accepted'; executionId: string; delta?: ContentDelta; state?: 'error' | 'cancelled' };
 
 const namespace = 'tools/journal';
 
@@ -49,6 +49,7 @@ export function acceptToolResult(
   runId: string,
   executionId: string,
   content: NativeToolMessage['content'],
+  state?: 'error' | 'cancelled',
 ) {
   const { result, parentId, runId: owner } = execution(log, executionId);
   if (owner !== runId) throw new Error('Tool result does not belong to this run');
@@ -58,6 +59,7 @@ export function acceptToolResult(
   const data: ToolRecord = {
     type: 'accepted',
     executionId,
+    state,
     delta: contentDelta(JSON.stringify(result.content), JSON.stringify(content)),
   };
   return log.append({ type: 'plugin-record', namespace, data });
@@ -73,12 +75,14 @@ export function storedMessage(
   const accepted = toolRecord(entry);
   if (accepted?.type !== 'accepted') return;
   const { result, runId } = execution(log, accepted.executionId);
-  if (raw || !accepted.delta) return { message: result, runId };
-  const content = JSON.parse(
-    applyContentDelta(JSON.stringify(result.content), accepted.delta),
-  ) as NativeToolMessage['content'];
+  if (raw || (!accepted.delta && !accepted.state)) return { message: result, runId };
+  const content = accepted.delta
+    ? (JSON.parse(
+        applyContentDelta(JSON.stringify(result.content), accepted.delta),
+      ) as NativeToolMessage['content'])
+    : result.content;
   freezeJson(content);
-  return { message: Object.freeze({ ...result, content }), runId };
+  return { message: Object.freeze({ ...result, content, state: accepted.state ?? result.state }), runId };
 }
 
 /** Never retry an unknown tool outcome after restart or provider failure. */
@@ -107,7 +111,19 @@ export function closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
   );
   for (const [key, { call, runId }] of pending) {
     const execution = executed.get(key);
-    if (execution) acceptToolResult(log, runId, execution.id, execution.result.content);
+    if (execution)
+      acceptToolResult(
+        log,
+        runId,
+        execution.id,
+        [
+          {
+            type: 'text',
+            text: 'Tool execution completed before its model-visible result could be saved.',
+          },
+        ],
+        'cancelled',
+      );
     else
       log.append(
         messageRecord({

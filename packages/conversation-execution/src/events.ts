@@ -13,7 +13,7 @@ export class ActiveRun {
   private events: { event: RunEvent; bytes: number }[] = [];
   private bytes = 0;
   private listeners = new Map<(event: RunEvent) => void, () => void>();
-  private live: RunActivity = { partial: '', tools: Object.freeze([]), records: Object.freeze([]) };
+  private live: RunActivity = { partial: '', records: Object.freeze([]) };
 
   sequence = 0;
   inputEntryId: string | null = null;
@@ -41,8 +41,7 @@ export class ActiveRun {
   publish(event: StreamEvent) {
     let item: RunEvent = { ...event, sequence: this.sequence + 1 };
     const json = JSON.stringify(item);
-    if (event.type === 'tool' || (event.type === 'record-update' && event.operation === 'set'))
-      item = JSON.parse(json) as RunEvent;
+    if (event.type === 'record-update' && event.operation === 'set') item = JSON.parse(json) as RunEvent;
     const bytes = Buffer.byteLength(json);
     freezeJson(item);
     const activity = applyActivity(this.live, item);

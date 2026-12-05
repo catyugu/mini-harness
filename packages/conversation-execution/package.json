@@ -13,6 +13,7 @@
     "./model-context": "./src/model-context.ts",
     "./tool-journal": "./src/tool-journal.ts",
     "./message": "./src/shared/message.ts",
+    "./tool-record": "./src/shared/tool-record.ts",
     "./transcript": "./src/transcript.ts",
     "./model-requests": "./src/model-requests.ts"
   },
@@ -20,6 +21,8 @@
     "profileModules": {
       "@mini-harness/tool-policy": "./src/permission-policy.ts",
       "@mini-harness/run-execution": "./src/session-run.ts",
+      "@mini-harness/model-selection": "./src/input-model.ts",
+      "@mini-harness/tool-presentation": "./src/tool-presentation.ts",
       "@mini-harness/agent-reasoning": "./src/reasoning.ts#plugin",
       "@mini-harness/conversation-execution": "./src/conversation-manifest.ts",
       "@mini-harness/model-audit": "./src/model-audit.ts"

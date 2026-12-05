@@ -1,5 +1,5 @@
 import { messageRecord } from '@mini-harness/conversation-execution/transcript';
-import { conversationHistory, sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
+import { toolRecords, conversationHistory, sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
@@ -222,19 +222,15 @@ test(
     assert.equal(executions, 0);
     assert.equal(inputIdentities.length, 1);
     assert.equal(inputIdentities[0].inputEntryId, inputIdentities[0].leafId);
-    const messages = events.flatMap((event) =>
-      event.type === 'branch' ? event.entries.filter(isViewMessage) : [],
-    );
+    const entries = events.flatMap((event) => (event.type === 'branch' ? event.entries : []));
     assert.deepEqual(
-      messages.map(({ role }) => role),
-      ['toolResult', 'user'],
+      entries.map((entry) => (entry.type === 'record' ? entry.kind : entry.role)),
+      ['write_once', 'user'],
     );
-    const [recovered] = messages;
-    assert.ok(recovered.role === 'toolResult');
-    assert.equal(recovered.toolCallId, 'interrupted-call');
+    const [recovered] = toolRecords(entries);
     assert.equal(recovered.runId, 'earlier-run');
-    assert.equal(recovered.toolState, 'cancelled');
-    assert.deepEqual(recovered.arguments, { path: 'fixture.txt' });
+    assert.equal(recovered.content.state, 'cancelled');
+    assert.deepEqual(recovered.content.arguments, { path: 'fixture.txt' });
     assert.deepEqual(
       recovered,
       execution.history(id)?.timeline.find(({ id }) => id === recovered.id),
@@ -400,41 +396,22 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
 });
 
 test('late observers receive a saved snapshot and stale cursors cannot attach to a newer run', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const app = await createMiniHarnessServer(paths);
-  t.after(async () => {
-    await app.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  const item = app.runtime.plugins.ctx.harnessSessions.create();
-  await sendRun(app.runtime.plugins.ctx, item.id, 'First');
-  const first = app.runtime.plugins.ctx.harnessConversationExecution.info(item.id);
+  const { app } = await fixture(t);
+  const ctx = app.runtime.plugins.ctx;
+  const execution = ctx.harnessConversationExecution;
+  const { id } = ctx.harnessSessions.create();
+  await sendRun(ctx, id, 'First');
+  const first = expectPresent(execution.info(id), 'completed run');
   const events: RunEvent[] = [];
-  assert.ok(first);
-  app.runtime.plugins.ctx.harnessConversationExecution.watch(item.id, first.id, 0, (event) =>
-    events.push(event),
-  );
+  execution.watch(id, first.id, 0, (event) => events.push(event));
   assert.equal(events.length, 1);
-  assert.ok(events[0]);
-  assert.equal(events[0].type, 'snapshot');
-  assert.ok(
-    events[0].type === 'snapshot' &&
-      events[0].timeline.filter(isViewMessage).some(({ role }) => role === 'assistant'),
-  );
-  await sendRun(app.runtime.plugins.ctx, item.id, 'Second');
-  assert.throws(
-    () => app.runtime.plugins.ctx.harnessConversationExecution.watch(item.id, first.id, 0, () => {}),
-    /Run not found/,
-  );
-  const latest = app.runtime.plugins.ctx.harnessConversationExecution.info(item.id);
-  assert.ok(latest);
-  assert.throws(
-    () =>
-      app.runtime.plugins.ctx.harnessConversationExecution.watch(item.id, latest.id, Number.NaN, () => {}),
-    /Invalid event cursor/,
-  );
+  const snapshot = events[0];
+  assert.ok(snapshot?.type === 'snapshot');
+  assert.ok(snapshot.timeline.filter(isViewMessage).some(({ role }) => role === 'assistant'));
+  await sendRun(ctx, id, 'Second');
+  assert.throws(() => execution.watch(id, first.id, 0, () => {}), /Run not found/);
+  const latest = expectPresent(execution.info(id), 'latest run');
+  assert.throws(() => execution.watch(id, latest.id, Number.NaN, () => {}), /Invalid event cursor/);
 });
 
 test('append, torn write and fsync failures evict the writer without acknowledging a queued run', async (t) => {
@@ -746,10 +723,13 @@ test(
     assert.equal(execution.result(id, replacement.id)?.answer, 'Resumed');
     assert.equal(calls, 1);
     assert.equal(mock.requests.length, 2);
-    const timeline = conversationHistory(app.runtime.plugins.ctx, id).timeline.filter(isViewMessage);
-    assert.equal(timeline.find((entry) => entry.role === 'toolResult')?.toolState, 'cancelled');
+    const { timeline } = conversationHistory(app.runtime.plugins.ctx, id);
+    assert.equal(toolRecords(timeline)[0]?.content.state, 'cancelled');
     assert.deepEqual(
-      timeline.filter((entry) => entry.role === 'user').map(({ content }) => content[0]?.text),
+      timeline
+        .filter(isViewMessage)
+        .filter((entry) => entry.role === 'user')
+        .map(({ content }) => content[0]?.text),
       ['Hold tool', 'Interrupt one', 'Interrupt two'],
     );
   },

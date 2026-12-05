@@ -14,7 +14,7 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 });
 ```
 
-`send` synchronously accepts an Inbox input and returns its stable message ID. An explicit message ID makes retries idempotent within the Session, including after delivery. Query the queue or Run separately. Programmatic senders supply an origin when they can identify the sender and related Task.
+`send` synchronously accepts an Inbox input and returns its stable message ID. An explicit message ID makes retries idempotent within the Session, including after delivery. The Inbox limits pending user and plugin messages to sixteen. Its default mode interrupts for user input and queues programmatic input. Query the queue or Run separately. Programmatic senders supply an origin when they can identify the sender and related Task.
 
 | Mode      | Delivery                                                                                                  |
 | --------- | --------------------------------------------------------------------------------------------------------- |
@@ -30,13 +30,15 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 
 Conversation Execution saves Run admission and settlement as session-scoped records. `info` reads live status from Tasks and otherwise returns the latest settled status if available. If a settlement write fails, existing replay subscribers still receive the terminal Task state, the Run result rejects, and Sessions reports the write through its log diagnostics. `settlements(id)` lists terminal metadata for recovery. `result(id, runId)` also reads that Run's saved answer from its assistant message. Startup marks unfinished Runs interrupted and resumes pending input in unpaused sessions.
 
-`input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. Strategies that select a model include it in the observation.
+`runs/input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. Strategies that select a model include it. `runs/ended` publishes the durable settlement. Both Cordis events reach observers in the conversation scope.
 
 Conversation Execution owns visible transcript projection and revision preparation. Its HTTP routes expose those capabilities alongside submission, status, cancellation and the queue. A revision changes the selected branch, so replay emits a current branch snapshot when a cursor crosses a committed revision.
 
 ## Execution strategy
 
-The `run-execution` Profile entry provides the default orchestration through [`mini-harness/conversation-execution/strategy`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution invokes the strategy under its provider Fiber and supplies a Task context whose signal follows that lifetime. It also supplies durable input and output operations. `deliver()` opens the Run with its revision or the next inbox input in Interrupt, Steer, then Queue order. At later boundaries, pass `mode: 'interrupt'` or `mode: 'steer'` to deliver only that mode. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Conversation Execution binds submissions to the current Task. To accept a journaled tool result, pass its `executionId` and transformed `content` to `toolResult`. The journal supplies the tool identity. The durable branch commit drives replay for all visible messages, including tool results recovered from an unfinished execution. A strategy can submit final assistant and tool messages during cancellation cleanup. Once its execution settles, its retained submission and replay operations reject further calls. The last assistant message it committed supplies the answer. The strategy submission API assigns input and answer identities. Log notifications drive presentation views, which can recover through a fresh snapshot.
+The `run-execution` Profile entry provides the default orchestration through [`mini-harness/conversation-execution/strategy`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution invokes the strategy under its provider Fiber and supplies a Task context whose signal follows that lifetime. The default strategy injects Models, Model Selection, Agent and the Tool Executor inside the Run scope. It also supplies durable input and output operations. `deliver()` opens the Run with its revision or the next inbox input in Interrupt, Steer, then Queue order. At later boundaries, pass `mode: 'interrupt'` or `mode: 'steer'` to deliver only that mode. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Conversation Execution binds submissions to the current Task. To accept a journaled tool result, pass its `executionId` and transformed `content` to `toolResult`. The journal supplies the tool identity. A failed or interrupted transformation keeps the raw execution in the journal and commits a model-visible failure. The durable branch commit drives replay for all visible messages, including tool results recovered from an unfinished execution. A strategy can submit final assistant and tool messages during cancellation cleanup. Once its execution settles, its retained submission and replay operations reject further calls. The last assistant message it committed supplies the answer. The strategy submission API assigns input and answer identities. Log notifications drive presentation views, which can recover through a fresh snapshot.
+
+The `model-selection` Profile entry provides `harnessModelSelection` for input acceptance. The policy receives the requested options, previous effective selection, source, delivery mode and parent conversation ID. It returns the effective model identity and thinking level. The strategy records that selection on the accepted input and resolves its binding from the scoped catalog when preparing a model turn.
 
 ## Default Agent strategy hooks
 
@@ -45,7 +47,7 @@ The `run-execution` Profile entry provides the default orchestration through [`m
 | Hook                    | Purpose                                                                       |
 | ----------------------- | ----------------------------------------------------------------------------- |
 | `runs/setup`            | Register scoped capabilities before execution.                                |
-| `runs/records`          | Observe native events and contribute assistant record presentations.          |
+| `runs/agent-event`      | Observe native events and contribute assistant record presentations.          |
 | `runs/prepare-input`    | Transform prepared user content before acceptance.                            |
 | `runs/project-messages` | Repeatable model-visible message projection.                                  |
 | `runs/prepare-request`  | Prepare the final request once per turn.                                      |
@@ -59,9 +61,11 @@ Preparation and recovery hooks transform `ModelRequestSnapshot` data. The hook c
 
 ## Record publication
 
-The default Agent strategy gives `runs/records` observers a publisher tied to the current run. A committed display record replaces a live record with the same ID. Replacement strategies can emit live record updates through their execution input. Publication takes a JSON snapshot of producer-held payloads once. Replay and live readers share immutable values.
+Within a Run, `harnessRunRecords` supplies the same publisher to the strategy and to the target context supplied by `runs/setup`. Plugins may open, update and remove live records, then commit their own display through Sessions. A committed display replaces a live record with the same ID. Agent event observers can attach displays to an assistant commit when they require atomicity. Publication snapshots payloads and retains the last 1 Mi characters per stream channel.
 
-Uncommitted text and foreground tool output stream separately from branch commits. Conversation Execution owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. The Files plugin exposes its successful writes in tool result details and derives its run summary from the conversation history.
+Uncommitted text streams separately from branch commits. The `tool-presentation` Profile entry listens to `runs/tool-activity` and publishes foreground progress through the Run record publisher. Each model turn selects synchronous listeners in its scope. Cordis revokes their callbacks on unload while the Run continues. Final records are derived from the saved branch, share the live record ID and expose only the detail keys selected by the tool. The Files plugin derives its run summary from those records.
+
+The [execution events](src/execution-events.ts) also expose `conversation/tool-projection` through `mini-harness/conversation-execution/events`. Active scoped listeners can transform tool text and images for presentation. A failed or invalid transformation preserves the previous content. History and replay use the saved result when no listener is active. The native transcript, execution journal and model context retain their own data.
 
 See [execution](../../docs/subsystems/execution.md) and [the Session Log format](../../docs/session-log.md).
 

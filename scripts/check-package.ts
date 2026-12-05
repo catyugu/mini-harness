@@ -137,7 +137,7 @@ async function checkPackage() {
       import type {} from 'mini-harness/transport';
       import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
       import type { InputContext } from 'mini-harness/conversation-execution/events';
-      import type { CapabilityObservation } from 'mini-harness/observations';
+      import type { ModelSelectionPolicy } from 'mini-harness/conversation-execution/strategy';
       import type { SlotRenderer } from 'mini-harness/ui-slots';
       import type {} from 'mini-harness/conversation/composer';
       import type {} from 'mini-harness/ui-layout';
@@ -179,9 +179,15 @@ async function checkPackage() {
         step.signal.throwIfAborted();
         return { ...request, systemPrompt: request.systemPrompt.trim(), inputMeasurement: undefined };
       });
-      ctx.on('harness/observe', (event: CapabilityObservation) => {
-        if (event.type === 'run-ended') void event.run.id;
-      });
+      ctx.on('runs/ended', (run) => { void run.id; });
+      const select: ModelSelectionPolicy = (scope, requested) => {
+        if (!requested.model) throw new Error('Choose a model');
+        const binding = scope.harnessModels.resolve(requested.model);
+        if (!binding) throw new Error('Model unavailable');
+        return { model: binding.model };
+      };
+      ctx.provide('harnessModelSelection', select);
+      ctx.get('harnessRunRecords')?.remove('note');
       // @ts-expect-error Input listeners return native user content.
       ctx.on('runs/prepare-input', () => ({ arbitrary: true }));
       ctx.effect(() => ctx.harnessUpgrades.register('/api/example/updates', (_request, socket, _head, signal) => {
@@ -328,11 +334,15 @@ async function checkPackage() {
     };
     const { id: sessionId } = await (await write('/api/sessions', 'POST', {})).json();
     assert.match(await runIn(sessionId, { message: 'Pack smoke test' }), /Mock response/);
-    const conversation = await (await get('/api/sessions/' + sessionId + '/history')).json();
+    const conversation: {
+      timeline: import('@mini-harness/conversation-execution/stream').RunHistoryEntry[];
+    } = await (await get('/api/sessions/' + sessionId + '/history')).json();
     assert.deepEqual(
-      conversation.timeline
-        .filter(({ type }: { type: string }) => type === 'record')
-        .map(({ title, content }: { title: string; content: string }) => ({ title, content })),
+      conversation.timeline.flatMap((entry) =>
+        entry.type === 'record' && entry.plugin === 'task-notes'
+          ? [{ title: entry.title, content: entry.content }]
+          : [],
+      ),
       [{ title: 'Progress update', content: 'Installed SDK recorded progress' }],
     );
     const followUp = await write('/api/extensions/task-notes/follow-up', 'POST', {
@@ -358,10 +368,9 @@ async function checkPackage() {
         },
       },
     });
-    assert.match(
-      await runIn(scopedId, { message: 'Installed run strategy' }),
-      /Scoped echo: Installed run strategy/,
-    );
+    const scopedRun = await runIn(scopedId, { message: 'Installed run strategy' });
+    assert.match(scopedRun, /Scoped echo: Installed run strategy/);
+    assert.match(scopedRun, /Echo complete/);
     await configure({
       entries: { 'model-provider': { disabled: false } },
       scopes: {

@@ -18,7 +18,8 @@ export interface ToolTurn {
   readonly signal: AbortSignal;
 }
 
-export interface ToolCallbacks {
+export interface ToolExecution {
+  readonly signal: AbortSignal;
   readonly executionId?: string;
   waitFor?: ToolInvocation['waitFor'];
   /** Decides whether to start the call. A rejection still produces a model-visible result. */
@@ -26,10 +27,6 @@ export interface ToolCallbacks {
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
   deliver(result: NativeToolMessage, signal: AbortSignal): Promise<void>;
-}
-
-export interface ToolExecution extends ToolCallbacks {
-  readonly signal: AbortSignal;
 }
 
 export interface ToolProtocol {

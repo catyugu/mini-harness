@@ -1,3 +1,4 @@
+import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { SessionChange } from '@mini-harness/sessions/records';
 import type { Context } from 'mini-harness/cordis';
 import { searchSessions } from './search.ts';
@@ -5,7 +6,6 @@ import type { RunSnapshot, SessionSummary } from '../shared/api.ts';
 import { eventStream } from '@mini-harness/transport/http';
 import { HttpError } from '@mini-harness/transport/routes';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
-import { projectHistory, projectToolEvent } from './display-events.ts';
 
 export function setupSessionData(ctx: Context) {
   const { harnessSessions: sessions, harnessConversationExecution: execution, harnessChanges: changes } = ctx;
@@ -46,7 +46,9 @@ export function setupSessionData(ctx: Context) {
         return {
           ...record,
           updatedAt: lastRun && lastRun > modified ? lastRun : modified,
-          waitingForUser: sessions.waitingForUser(record.id),
+          waitingForUser: ctx.events
+            .listeners('conversation/waiting-for-user', scopeTarget(ctx, sessions.runScope(record.id)))
+            .some(({ callback }) => callback(record.id) === true),
           logError: sessions.logError(record.id),
           run,
         };
@@ -71,13 +73,7 @@ export function setup(ctx: Context) {
   });
 
   add('/api/sessions/:id/history', ({ params: { id } }): RunSnapshot => {
-    const snapshot = execution.snapshot(id);
-    return {
-      ...snapshot,
-      timeline: projectHistory(ctx, id, snapshot.timeline),
-      queue: execution.queue(id),
-      tools: snapshot.tools.map((tool) => projectToolEvent(ctx, id, tool)),
-    };
+    return { ...execution.snapshot(id), queue: execution.queue(id) };
   });
 
   add('/api/sessions/:id/events', ({ params: { id }, url, response }) => {
@@ -90,15 +86,7 @@ export function setup(ctx: Context) {
       runId,
       Number(url.searchParams.get('after') ?? 0),
       (event) => {
-        if (event.type === 'snapshot')
-          stream.send({
-            ...event,
-            timeline: projectHistory(ctx, id, event.timeline),
-            tools: event.tools.map((tool) => projectToolEvent(ctx, id, tool)),
-          });
-        else if (event.type === 'branch')
-          stream.send({ ...event, entries: projectHistory(ctx, id, event.entries) });
-        else stream.send(event.type === 'tool' ? projectToolEvent(ctx, id, event) : event);
+        stream.send(event);
         if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run)) response.end();
       },
       () => response.end(),

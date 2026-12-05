@@ -1,11 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
-import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
+import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { TaskContext } from '@mini-harness/tasks/api';
-import type { MessageMode, RunStreamEvent } from './shared/stream.ts';
+import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm/api';
-import type { RecordPresentation } from '@mini-harness/sessions/display-record';
+import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 
 export interface PreparedInput extends ModelOptions {
   text: string;
@@ -13,6 +13,13 @@ export interface PreparedInput extends ModelOptions {
   original: PreparedMessage;
   origin: MessageOrigin;
 }
+
+export type ModelSelectionPolicy = (
+  scope: Context,
+  requested: ModelOptions,
+  previous: ResolvedModelOptions | undefined,
+  input: { source: InputSource; mode?: MessageMode; parentId: string | null },
+) => ResolvedModelOptions;
 
 type PendingMode = Exclude<MessageMode, 'queue'>;
 
@@ -34,10 +41,12 @@ export interface RunExecutionInput {
   deliver(options?: { mode?: PendingMode; prepare?: PrepareDelivery }): Promise<PreparedInput | undefined>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
   toolResult(
-    result: NativeToolMessage | { executionId: string; content: NativeToolMessage['content'] },
+    result:
+      | NativeToolMessage
+      | { executionId: string; content: NativeToolMessage['content']; state?: 'error' | 'cancelled' },
   ): void;
-  /** Publish a JSON snapshot. Replay readers share immutable events. */
-  emit(event: RunStreamEvent): void;
+  /** Stream an assistant draft. Publish plugin records through the scope. */
+  emit(event: AssistantStreamEvent): void;
 }
 
 export interface RunExecution {
@@ -48,5 +57,8 @@ export interface RunExecution {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessRunExecution: RunExecution;
+    harnessModelSelection: ModelSelectionPolicy;
+    /** Available only inside a live conversation Run. */
+    harnessRunRecords: RecordPublisher;
   }
 }

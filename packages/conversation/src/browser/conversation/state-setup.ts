@@ -1,5 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { createRunProjection } from './run-projection.ts';
+import { MessageExtensions } from './message-extensions.ts';
 
 const setup = (ctx: Context) => {
   const signal = ctx.fiber.signal;
@@ -21,6 +22,7 @@ const setup = (ctx: Context) => {
   }
   ctx.provide('miniConversation', { activate });
   ctx.provide('miniRunProjection', projection);
+  ctx.provide('miniMessages', new MessageExtensions());
   state.addEventListener(
     'open',
     (event) => {
@@ -38,6 +40,6 @@ const setup = (ctx: Context) => {
 
 export default {
   inject: ['miniSelection', 'harnessBrowser', 'miniSessions', 'miniWorkspaces', 'miniProjections'],
-  provide: ['miniConversation', 'miniRunProjection'],
+  provide: ['miniConversation', 'miniRunProjection', 'miniMessages'],
   apply: setup,
 };

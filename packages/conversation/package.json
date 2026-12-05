@@ -6,14 +6,16 @@
   "exports": {
     "./browser/composer-api": "./src/browser/composer-api.ts",
     "./browser/run-projection-api": "./src/browser/run-projection-api.ts",
+    "./browser/tool-record": "./src/browser/tool-record.ts",
     "./browser/history-api": "./src/browser/history-api.ts",
     "./browser/navigation-api": "./src/browser/navigation-api.ts",
-    "./display-events": "./src/server/display-events.ts"
+    "./session-data": "./src/shared/api.ts"
   },
   "miniHarness": {
     "profileModules": {
       "@mini-harness/conversation": "./src/manifests/conversation.ts",
       "@mini-harness/conversation-composer": "./src/manifests/conversation.ts#composer",
+      "@mini-harness/conversation-composer-view": "./src/manifests/conversation.ts#composerView",
       "@mini-harness/conversation-history": "./src/manifests/conversation.ts#history",
       "@mini-harness/conversation-navigation": "./src/manifests/navigation.ts",
       "@mini-harness/sessions-data": "./src/manifests/session-data.ts",

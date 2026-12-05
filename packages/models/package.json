@@ -7,8 +7,7 @@
     "./api": "./src/server/api.ts",
     "./browser/api": "./src/browser/api.ts",
     "./catalog": "./src/shared/catalog.ts",
-    "./selection": "./src/server/selection.ts",
-    "./model-preference": "./src/shared/selection.ts"
+    "./selection": "./src/server/selection.ts"
   },
   "miniHarness": {
     "profileModules": {

@@ -88,7 +88,8 @@ export async function withExecutionInput(
     },
     toolResult(result) {
       assertActive();
-      if ('executionId' in result) acceptToolResult(log, task.id, result.executionId, result.content);
+      if ('executionId' in result)
+        acceptToolResult(log, task.id, result.executionId, result.content, result.state);
       else log.append(messageRecord({ message: result, runId: task.id }));
     },
     emit(event) {

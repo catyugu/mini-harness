@@ -61,3 +61,5 @@ export function prepareModelMessages(
     };
   });
 }
+
+export { modelCandidates } from '../shared/selection.ts';

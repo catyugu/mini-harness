@@ -38,8 +38,6 @@ export interface SessionStore {
   depth(id: string): number;
   descendants(ids: string[]): string[];
   modifiedAt(record: SessionRecord): string;
-  /** Whether any live operation is waiting for user interaction. */
-  waitingForUser(id: string): boolean;
   /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T;
   entry(id: string, entryId: string): SessionEntry | undefined;
@@ -50,8 +48,6 @@ export interface SessionStore {
   create(input?: { parentId?: string | null; title?: string; workspaceId?: string | null }): SessionRecord;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
-  /** Mark a conversation as waiting until the returned release is called or the signal aborts. */
-  waitForUser(id: string, signal: AbortSignal): () => void;
   beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;
   export(ids: string[]): (SessionRecord & { log: string; attachments: Record<string, string> })[];
   delete(ids: string[]): Promise<string[]>;

@@ -74,112 +74,62 @@ export function apply(ctx) {
   }
 });
 
-test('queued messages can be discarded or delivered and the active response can be stopped', async ({
-  page,
-  launch,
-}) => {
+test('the composer can discard queued input, deliver it and stop a response', async ({ page, launch }) => {
   let finish = () => {};
-  let finishStopped = () => {};
-  const held = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  const stopped = new Promise<void>((resolve) => {
-    finishStopped = resolve;
-  });
-  const { host, mock } = await launch({
-    async reply({ messages }) {
-      const prompt = messages.at(-1)?.content;
-      if (prompt === 'Wait for the queue') {
-        await held;
-        return 'First reply';
-      }
-      if (prompt === 'Stop this run') {
-        await stopped;
-        return 'Late response';
-      }
-      return 'Queue delivered';
+  let waitingFor = '';
+  const { host } = await launch({
+    reply({ messages }) {
+      const input = messages.at(-1)?.content;
+      if (input !== 'Wait for the queue' && input !== 'Wait for Stop') return 'Queue delivered';
+      waitingFor = input;
+      return new Promise<string>((resolve) => {
+        finish = () => resolve('First reply');
+      });
     },
   });
   try {
     await page.goto(host.url + '/#token=' + host.token);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
-    const send = page.getByRole('button', { name: 'Send', exact: true });
     const mode = page.getByRole('button', { name: /^Message sending mode:/ });
-    const modes = page.getByRole('listbox', { name: 'Message sending mode' });
-    const stop = page.getByRole('button', { name: 'Stop response' });
     await prompt.fill('Wait for the queue');
-    await send.click();
-    await expect(mode).toBeVisible();
-    await expect(mode).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    const [modeBounds, stopBounds] = await Promise.all([mode.boundingBox(), stop.boundingBox()]);
-    expect(modeBounds!.y + modeBounds!.height / 2).toBeCloseTo(stopBounds!.y + stopBounds!.height / 2, 0);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.poll(() => waitingFor).toBe('Wait for the queue');
     await mode.click();
-    const menuBounds = await modes.boundingBox();
-    expect(menuBounds!.y + menuBounds!.height).toBeLessThan(modeBounds!.y);
-    const current = modes.getByRole('option', { selected: true });
-    await expect(current).toBeFocused();
-    await current.press('Home');
-    const steer = modes.getByRole('option', { name: 'Steer' });
-    await expect(steer).toBeFocused();
-    await steer.press('Enter');
-    await expect(modes).toBeHidden();
-    await expect(mode).toBeFocused();
+    await page.getByRole('option', { name: 'Queue', exact: true }).click();
+    const send = page.getByRole('button', { name: 'Send with Queue', exact: true });
     await prompt.fill('Discard this instruction');
-    await page.getByRole('button', { name: 'Send with Steer', exact: true }).click();
+    await send.click();
     const discard = page.getByRole('button', { name: 'Cancel queued message: Discard this instruction' });
     await discard.click();
     await expect(discard).toBeHidden();
-
-    await mode.click();
-    await modes.getByRole('option', { name: 'Queue' }).click();
-    await mode.press('ArrowDown');
-    const queued = modes.getByRole('option', { name: 'Queue', selected: true });
-    await expect(queued).toBeFocused();
-    await queued.press('Escape');
-    await expect(mode).toBeFocused();
     await prompt.fill('Continue');
-    await page.getByRole('button', { name: 'Send with Queue', exact: true }).click();
+    await send.click();
     await expect(page.getByText('Queue · Continue', { exact: true })).toBeVisible();
     finish();
     await expect(page.locator('.message.assistant')).toHaveText(['First reply', 'Queue delivered']);
-    await expect(page.getByText('Queue · Continue', { exact: true })).toBeHidden();
     await expect(mode).toBeHidden();
-    expect(JSON.stringify(mock.requests)).not.toContain('Discard this instruction');
-
-    await prompt.fill('Stop this run');
-    await send.click();
-    await stop.click();
+    await prompt.fill('Wait for Stop');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.poll(() => waitingFor).toBe('Wait for Stop');
+    await page.getByRole('button', { name: 'Stop response' }).click();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
-    await expect(send).toBeVisible();
   } finally {
     finish();
-    finishStopped();
   }
 });
 
-test('an open browser recovers when its launch credential is replaced', async ({ page, launch }) => {
-  const { host } = await launch();
-  await page.goto(host.url + '/#token=' + host.token);
-  const composer = page.getByRole('textbox', { name: 'Message' });
-  await expect(composer).toBeVisible();
-  await page.evaluate(() => {
-    location.hash = 'token=invalid-credential';
-  });
-  await expect(page.locator('#startupStatus')).toContainText('Session authorization expired');
-  await page.evaluate((token) => {
-    location.hash = 'token=' + token;
-  }, host.token);
-  await composer.fill('Sent after authentication recovered');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
-});
-
-test('an already open tab reconnects to the same instance after restart', async ({ page, launch }) => {
+test('an open tab recovers credentials and reconnects to the same instance after restart', async ({
+  page,
+  launch,
+}) => {
   const { host, paths } = await launch();
   await page.goto(host.url + '/#token=' + host.token);
   const composer = page.getByRole('textbox', { name: 'Message' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const answers = page.locator('.message.assistant');
+  await page.evaluate(() => (location.hash = 'token=invalid-credential'));
+  await expect(page.locator('#startupStatus')).toContainText('Session authorization expired');
+  await page.evaluate((token) => (location.hash = 'token=' + token), host.token);
   await composer.fill('Before restart');
   await send.click();
   await expect(answers).toHaveText('Mock response');

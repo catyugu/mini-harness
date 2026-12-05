@@ -165,9 +165,7 @@ export function setup(ctx: Context) {
         ctx.logger.error('Could not deliver child run notification ' + run.id, error);
     }
   };
-  ctx.on('harness/observe', (event) => {
-    if (event.type === 'run-ended') notify(event.run);
-  });
+  ctx.on('runs/ended', notify);
   ctx.on('harness/start', () => {
     for (const { id, parentId } of sessions.list()) {
       if (!parentId || sessions.logError(id)) continue;

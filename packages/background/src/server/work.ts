@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/conversation-execution/api';
 import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions/records';
@@ -72,15 +71,9 @@ export class Background {
       throw new Error('Tool does not support background execution: ' + name);
     const policy = () => provider.get('harnessToolPolicy')?.(sessionId, tool) !== false;
     if (!policy()) throw new Error('Tool denied by conversation policy: ' + name);
-    const prepared = prepareTool(tool, args);
+    const argumentsSnapshot = structuredClone(args);
+    const prepared = prepareTool(tool, argumentsSnapshot);
     const log = sessions.log(sessionId);
-    const input = {
-      id: randomUUID(),
-      tool: name,
-      name: tool.label ?? name,
-      arguments: structuredClone(args),
-    };
-    const saveWork = (work: Work) => save(log, namespace, input.id, work);
     const output = new WorkOutputRing();
     let reports = 0;
     let progress: ToolUpdate | undefined;
@@ -90,7 +83,7 @@ export class Background {
         provider: tool.binding.provider,
         signal: AbortSignal.any([tool.binding.signal, this.ctx.fiber.signal]),
         onEvent: ({ task }) => {
-          if (!terminal(task.state) && this.active.has(input.id)) this.change(sessionId);
+          if (!terminal(task.state) && this.active.has(task.id)) this.change(sessionId);
         },
       },
       (task) => {
@@ -106,13 +99,20 @@ export class Background {
             output.write(text, channel);
             this.change(sessionId);
           },
-          report: (message) => this.notice(sessionId, input.id, name, message, 'report:' + ++reports),
+          report: (message) => this.notice(sessionId, task.id, name, message, 'report:' + ++reports),
           waitFor: async (id, signal) => {
             await task.waitFor(id, signal);
           },
         });
       },
     );
+    const input = {
+      id: handle.id,
+      tool: name,
+      name: tool.label ?? name,
+      arguments: argumentsSnapshot,
+    };
+    const saveWork = (work: Work) => save(log, namespace, input.id, work);
     const snapshot = (): Work => {
       const { id: _, owner: _owner, lane: _lane, ...state } = handle.snapshot();
       return { ...input, ...state, outputCursor: output.cursor, progress };

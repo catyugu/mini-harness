@@ -63,9 +63,8 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
     if (browser.session()?.waitingForUser) return 'Waiting for user…';
     if (state.status === 'reconnecting') return 'Reconnecting…';
     if (state.run?.state === 'queued') return 'Queued…';
-    const tool = state.tools.at(-1);
-    if (tool) return 'Running ' + tool.name + '…';
-    return isRunning(state.run) ? 'Thinking…' : '';
+    const activity = [...state.records].reverse().find((record) => record.activity)?.activity;
+    return activity ?? (isRunning(state.run) ? 'Thinking…' : '');
   }
 
   function render() {
@@ -101,7 +100,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
   }
   browser.onConversationChange(renderSelection, signal);
   runs.subscribe(
-    ['history', 'run', 'queue', 'status', 'tools', 'loadError', 'connectionError'],
+    ['history', 'run', 'queue', 'status', 'records', 'loadError', 'connectionError'],
     render,
     signal,
   );

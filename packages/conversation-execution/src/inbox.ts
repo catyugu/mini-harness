@@ -1,7 +1,9 @@
 import { transcriptMessage } from './transcript.ts';
 import { recordIn, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
-import { messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
+import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
 
+import { DomainError } from '@mini-harness/platform/errors';
+import type { MessageOrigin } from '@mini-harness/input/message';
 import type { PreparedInput } from './execution-api.ts';
 
 export interface InboxItem extends PreparedInput {
@@ -115,7 +117,6 @@ export class Inbox {
   }
 
   enqueue(item: InboxItem) {
-    if (this.has(item.id)) throw new Error('Inbox delivery ID already exists');
     this.append({ type: 'enqueue', item });
   }
 
@@ -129,6 +130,12 @@ export class Inbox {
 
   pause() {
     if (!this.paused) this.append({ type: 'pause' });
+  }
+
+  admit(origin: MessageOrigin, requested?: MessageMode): MessageMode {
+    if ((origin.source === 'user' || origin.source === 'plugin') && this.state.pending.size >= 16)
+      throw new DomainError('conflict', 'Queue is full');
+    return requested ?? (origin.source === 'user' ? defaultMessageMode : 'queue');
   }
 
   pending() {

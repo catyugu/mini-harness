@@ -1,4 +1,3 @@
-import { observe } from '@mini-harness/plugin-api/observations';
 import type { Context } from 'mini-harness/cordis';
 import { applicationResources } from '@mini-harness/plugin-api/scopes';
 import { registerRoutes } from './routes.ts';
@@ -24,7 +23,6 @@ export function setup(ctx: Context) {
     const registry = new SessionRegistry(
       ctx.harnessState.paths,
       () => ctx.get('harnessWorkspaces'),
-      (event, key) => observe(ctx, event, undefined, key),
       (keys) => ctx.harnessProfileConfig.forgetScopes(keys, lifetime),
     );
     yield owner.provide('harnessSessions', registry);

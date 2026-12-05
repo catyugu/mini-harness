@@ -20,10 +20,7 @@ export function registerRoutes(ctx: Context) {
     return new HttpReply(201, sessions.create({ workspaceId }));
   }
   add('GET', '/api/sessions', () => sessions.list());
-  add('GET', '/api/sessions/:id', ({ params: { id } }) => ({
-    ...sessions.assertAvailable(id),
-    waitingForUser: sessions.waitingForUser(id),
-  }));
+  add('GET', '/api/sessions/:id', ({ params: { id } }) => sessions.assertAvailable(id));
   add('GET', '/api/sessions/diagnostics', () => sessions.diagnostics());
   add('POST', '/api/sessions', ({ body }) => create(body));
   add('GET', '/api/sessions/:id/attachments/:attachment', ({ params }) => {

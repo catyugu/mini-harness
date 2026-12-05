@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { Inbox, type InboxItem } from '../src/inbox.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
 import type { Attachment } from '@mini-harness/input/message';
-import type { RunStreamEvent } from '../src/shared/stream.ts';
+import { recordPublisher, type RunStreamEvent } from '../src/shared/stream.ts';
 import { executeSession } from '../src/session-run.ts';
 import { executeTools, type ToolExecutor, type ToolProtocol } from '@mini-harness/tools/execution';
 import type { SessionChange, SessionStore } from '@mini-harness/sessions/records';
@@ -62,6 +62,7 @@ async function fixture(
     { name: '@mini-harness/tasks' },
     { name: '@mini-harness/tools' },
     { name: '@mini-harness/llm' },
+    { name: '@mini-harness/model-selection' },
     { name: '@mini-harness/model-audit' },
     { name: '@mini-harness/agent', config: { maxTurns: 8 } },
   ]);
@@ -126,10 +127,21 @@ async function fixture(
         model: options.choice,
         thinkingLevel: options.thinkingLevel,
       });
-      while (new Inbox(log).pending().length)
-        await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-          withExecutionInput(log, task, emit, (input) => executeSession(sessions, ctx, record, input)),
-        ).result;
+      const fiber = ctx.isolate('harnessRunRecords').plugin({
+        provide: ['harnessRunRecords'],
+        apply(scope) {
+          scope.provide('harnessRunRecords', recordPublisher(emit));
+        },
+      });
+      try {
+        const { ctx: scope } = await fiber;
+        while (new Inbox(log).pending().length)
+          await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
+            withExecutionInput(log, task, emit, (input) => executeSession(sessions, scope, record, input)),
+          ).result;
+      } finally {
+        await fiber.dispose();
+      }
       const last = modelMessages(log).at(-1);
       return last?.role === 'assistant'
         ? last.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
@@ -298,9 +310,7 @@ test('tool execution uses the advertised registration and does not execute a hot
   });
   assert.equal(executions, 0);
   assert.equal(
-    projectTimeline(sessions.log(record.id))
-      .timeline.filter(isViewMessage)
-      .find((message) => message.role === 'toolResult')?.toolState,
+    modelMessages(sessions.log(record.id)).find((message) => message.role === 'toolResult')?.state,
     'error',
   );
 });
@@ -340,9 +350,7 @@ test('malformed tool arguments become durable error results without invoking the
   );
   assert.equal(executions, 0);
   assert.equal(
-    projectTimeline(sessions.log(record.id))
-      .timeline.filter(isViewMessage)
-      .filter((message) => message.role === 'toolResult').length,
+    modelMessages(sessions.log(record.id)).filter((message) => message.role === 'toolResult').length,
     1,
   );
 });
@@ -384,13 +392,11 @@ test('cancellation closes the whole tool batch durably and never executes later 
     agent.prompt(ctx, record, 'Run tools', () => {}, { signal: controller.signal }),
     /Stopped by test/,
   );
-  const results = projectTimeline(sessions.log(record.id))
-    .timeline.filter(isViewMessage)
-    .filter((message) => message.role === 'toolResult');
+  const results = modelMessages(sessions.log(record.id)).filter((message) => message.role === 'toolResult');
   assert.equal(ranFirst, 1);
   assert.equal(ranSecond, 0);
   assert.deepEqual(
-    results.map(({ toolCallId, toolState }) => [toolCallId, toolState]),
+    results.map(({ toolCallId, state }) => [toolCallId, state]),
     [
       ['one', 'cancelled'],
       ['two', 'skipped'],
@@ -540,10 +546,9 @@ test('steered and queued inputs apply the selected model and thinking level at d
   ]);
   assert.deepEqual(projectTimeline(log).model, { ...model, id: 'new-model' });
   assert.equal(
-    projectTimeline(log)
-      .timeline.filter(isViewMessage)
+    modelMessages(log)
       .filter((message) => message.role === 'toolResult')
-      .find(({ toolCallId }) => toolCallId === 'steered-call')?.toolState,
+      .find(({ toolCallId }) => toolCallId === 'steered-call')?.state,
     'skipped',
   );
   assert.deepEqual(new Inbox(log).pending(), []);

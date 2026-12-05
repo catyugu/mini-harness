@@ -182,6 +182,7 @@ export function apply(ctx) {
       });
       writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
         plugins: [
+          { id: 'composer-view', disabled: true },
           { id: 'replace-new', name: '../../plugins/replace-new', client: true },
           {
             id: 'browser-panel',
@@ -221,7 +222,11 @@ export function apply(ctx) {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      entries: { 'replace-new': { disabled: true }, 'browser-panel': { disabled: true } },
+      entries: {
+        'replace-new': { disabled: true },
+        'browser-panel': { disabled: true },
+        'composer-view': { disabled: false },
+      },
     }),
   });
   expect(settings.status).toBe(200);

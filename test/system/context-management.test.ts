@@ -260,9 +260,10 @@ test('context overflow repairs the current request and leaves raw tool results r
   assert.equal(calls, 2);
   assert.equal(overflowed, true);
   const log = ctx.harnessSessions.log(session.id);
-  const latest = conversationHistory(app.runtime.plugins.ctx, session.id).timeline.find(
-    (entry) => entry.type === 'message' && entry.role === 'toolResult' && entry.toolCallId === 'second-probe',
-  );
+  const latest = log.branch().find((entry) => {
+    const message = storedMessage(log, entry)?.message;
+    return message?.role === 'toolResult' && message.toolCallId === 'second-probe';
+  });
   assert.ok(latest);
   entryId = latest.id;
   assert.deepEqual(storedMessage(log, log.entry(entryId))?.message.content, [

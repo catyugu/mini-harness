@@ -4,7 +4,7 @@ import { promptEditor } from './prompt-editor.ts';
 import { createComposer, createSendButton } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 
-export function mountComposer(ctx: Context, signal: AbortSignal) {
+function mountComposer(ctx: Context, signal: AbortSignal) {
   const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: model } = ctx;
   const composer = fromMarkup(`<form id="composer" class="composer">
           <div id="draftMode" class="draft-mode" hidden><span></span><button type="button" aria-label="Cancel editing">Cancel</button></div>
@@ -42,32 +42,15 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     'More composer controls',
     signal,
   );
-  const removePolicy = ctx.miniSlots.define(
-    'conversation.composer-policy',
-    element('composerPolicy'),
-    'single',
-  );
-  signal.addEventListener('abort', removePolicy, { once: true });
-  const removeDelivery = ctx.miniSlots.define(
-    'conversation.composer-delivery',
-    element('composerDelivery'),
-    'single',
-  );
-  signal.addEventListener('abort', removeDelivery, { once: true });
-  const removeActions = ctx.miniSlots.define('conversation.composer', tools);
-  signal.addEventListener('abort', removeActions, { once: true });
-  const removePrimary = ctx.miniSlots.define(
-    'conversation.composer-primary',
-    element('composerPrimary'),
-    'single',
-  );
-  signal.addEventListener('abort', removePrimary, { once: true });
-  const removeSubmit = ctx.miniSlots.define(
-    'conversation.composer-submit',
-    element('composerSubmit'),
-    'single',
-  );
-  signal.addEventListener('abort', removeSubmit, { once: true });
+  for (const [slot, outlet] of [
+    ['conversation.composer-policy', 'composerPolicy'],
+    ['conversation.composer-delivery', 'composerDelivery'],
+    ['conversation.composer-primary', 'composerPrimary'],
+    ['conversation.composer-submit', 'composerSubmit'],
+  ] as const) {
+    signal.addEventListener('abort', ctx.miniSlots.define(slot, element(outlet), 'single'), { once: true });
+  }
+  signal.addEventListener('abort', ctx.miniSlots.define('conversation.composer', tools), { once: true });
   const removeDefaultSubmit = ctx.miniSlots.register(
     'conversation.composer-submit',
     (signal) => createSendButton(ctx, signal).node,
@@ -133,3 +116,21 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
   render();
   return composer;
 }
+
+export default {
+  inject: [
+    'harnessBrowser',
+    'miniComposer',
+    'miniRunProjection',
+    'miniSelection',
+    'miniSlots',
+    'miniPrimitives',
+  ],
+  apply(ctx: Context) {
+    ctx.effect(() =>
+      ctx.miniSlots.register('conversation.composer-view', (signal) => mountComposer(ctx, signal), {
+        key: 'composer',
+      }),
+    );
+  },
+};

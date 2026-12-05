@@ -35,3 +35,5 @@ Shell decodes stdout and stderr as UTF-8 streams, retaining up to the configured
 Foreground calls follow their caller's signal. Independent tasks stream output through their task channels and retain compact process status and overflow paths in the task result. Timeout, cancellation or plugin unload terminates the process through the Process Execution provider. Shell invalidates the workspace file projection after execution.
 
 [Shell integration tests](../../test/system/shell.test.ts) cover tool permissions, native execution and independent calls. [Command tests](tests/command.test.ts) cover cancellation, timeouts, Unicode and overflow files. [Process tests](../process-execution/tests/execution.test.ts) cover concurrent streams.
+
+The pending Shell approvals are the source of the conversation’s waiting-for-user indicator.

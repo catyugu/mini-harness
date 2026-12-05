@@ -1,5 +1,5 @@
 import { runTool } from '@mini-harness/tools/execution';
-import { seedInboxPause, sendRun } from '../support/runs.ts';
+import { seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,14 +23,9 @@ test('enabled Shell runs consecutive commands without approval and respects read
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   assert.deepEqual((await request('/shell/approvals')).body, []);
   const history = (await request('/sessions/' + session.id + '/history')).body.timeline;
-  const results = history.filter((message: { role: string }) => message.role === 'toolResult');
+  const results = toolRecords(history);
   assert.equal(results.length, 2);
-  assert.ok(
-    results.every(
-      (result: { details: { exitCode: number }; toolState: string }) =>
-        result.details.exitCode === 0 && result.toolState === 'finished',
-    ),
-  );
+  assert.ok(results.every(({ content }) => content.details?.exitCode === 0 && content.state === 'finished'));
   assert.equal(
     (await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'readOnly' })).status,
     200,
@@ -140,20 +135,26 @@ test('foreground Shell streams live output and commits one final result', async 
   const release = () => writeFileSync(join(paths.cwd, 'release-shell-test'), '');
   try {
     await waitUntil(
-      () => runs.snapshot(id).tools,
+      () => runs.snapshot(id).records,
       (tools) => tools.some((tool) => tool.streams?.stdout?.includes('live-shell-output')),
     );
     const active = (await request('/sessions/' + id + '/history')).body;
-    assert.match(active.tools[0].streams.stdout, /live-shell-output/);
-    assert.ok(events.some((event) => event.type === 'tool-output' && event.channel === 'stdout'));
+    assert.match(active.records[0].streams.stdout, /live-shell-output/);
+    assert.ok(
+      events.some(
+        (event) =>
+          event.type === 'record-update' && event.operation === 'append' && event.channel === 'stdout',
+      ),
+    );
     release();
     assert.equal(await work, 'Done');
     const completed = (await request('/sessions/' + id + '/history')).body;
-    assert.deepEqual(completed.tools, []);
-    const results = completed.timeline.filter((entry: { role?: string }) => entry.role === 'toolResult');
+    assert.deepEqual(completed.records, []);
+    const results = toolRecords(completed.timeline);
     assert.equal(results.length, 1);
-    assert.deepEqual(results[0].details, { exitCode: 0, timeoutMs: 15000 });
-    assert.match(JSON.stringify(results[0].content), /final-shell-output/);
+    assert.equal(results[0].id, active.records[0].id);
+    assert.deepEqual(results[0].content.details, { exitCode: 0, timeoutMs: 15000 });
+    assert.match(JSON.stringify(results[0].content.content), /final-shell-output/);
   } finally {
     release();
     await work.catch(() => {});
@@ -183,7 +184,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
 
   const denied = runTool(tool, 'risk', { command }, { signal: AbortSignal.timeout(5000) });
   const [first] = await pending();
-  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, true);
+  assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   assert.equal(first.command, command);
   assert.equal(
     (await request('/shell/approvals', 'POST', { id: first.id, choice: 'fullAccess' })).status,
@@ -192,7 +193,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.ok(existsSync(target));
   await request('/shell/approvals', 'POST', { id: first.id, choice: 'deny' });
   assert.equal((await denied).state, 'denied');
-  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, false);
+  assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, false);
   assert.ok(existsSync(target));
 
   const background = expectPresent(
@@ -206,7 +207,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const base = '/sessions/' + session.id + '/background';
   const workId = String(receipt.details?.workId);
   const [backgroundApproval] = await pending();
-  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, true);
+  assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   assert.equal(backgroundApproval.command, command);
   assert.ok(existsSync(target));
   await request('/shell/approvals', 'POST', { id: backgroundApproval.id, choice: 'deny' });
@@ -215,7 +216,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
     (items) => items[0]?.id === workId && items[0]?.state === 'completed',
   );
   assert.equal(retried.result.toolState, 'denied');
-  assert.equal((await request('/sessions/' + session.id)).body.waitingForUser, false);
+  assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, false);
   assert.deepEqual((await request('/shell/approvals')).body, []);
   assert.ok(existsSync(target));
 

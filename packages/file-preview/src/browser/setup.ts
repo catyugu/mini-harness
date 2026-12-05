@@ -4,7 +4,7 @@ import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '../shared/content.ts';
-import type { PreviewPlacement, PreviewResource } from './api.ts';
+import { type PreviewPlacement, type PreviewResource } from './api.ts';
 import { download, fetchContent, nameOf } from './content.ts';
 import { mediaDialog, mediaElement } from './media.ts';
 import { bindNavigation } from './navigation.ts';
@@ -157,76 +157,75 @@ function setup(ctx: Context) {
     create: (resource, workspaceId, signal) => sidebar(ctx, resource, { workspaceId }, signal),
   });
   let active: ReturnType<typeof mediaDialog> | undefined;
-  ctx.provide('miniFilePreview', {
-    open(resource: PreviewResource, placement: PreviewPlacement) {
-      if (lifetime.aborted) return;
-      if (resource.kind === 'workspace') {
-        if (resource.path.endsWith('/')) {
-          const files = ctx.get('miniFileTree');
-          if (files) {
-            files.open(resource.path, { workspaceId: resource.workspaceId });
-            return;
-          }
+  function open(resource: PreviewResource, placement: PreviewPlacement) {
+    if (lifetime.aborted) return;
+    if (resource.kind === 'workspace') {
+      if (resource.path.endsWith('/')) {
+        const files = ctx.get('miniFileTree');
+        if (files) {
+          files.open(resource.path, { workspaceId: resource.workspaceId });
+          return;
         }
-        resource = { ...resource, path: normalizeWorkspacePath(resource.path) };
       }
-      const workspaceId = resource.workspaceId;
-      const sessionId = resource.kind === 'workspace' ? undefined : resource.sessionId;
-      const scope = { workspaceId, sessionId };
-      const signal = resource.kind === 'memory' ? AbortSignal.any([lifetime, resource.signal]) : lifetime;
-      if (signal.aborted) return;
-      if (placement === 'sidebar') {
-        const key =
-          resource.kind === 'workspace'
-            ? resource.path
-            : resource.kind === 'attachment'
-              ? resource.sessionId + ':' + resource.id
-              : resource.key;
-        tab.open({
-          owner: workspaceId,
-          key: resource.kind + ':' + key,
-          data: resource,
-          signal: resource.kind === 'memory' ? signal : undefined,
-        });
-        return;
-      }
+      resource = { ...resource, path: normalizeWorkspacePath(resource.path) };
+    }
+    const workspaceId = resource.workspaceId;
+    const sessionId = resource.kind === 'workspace' ? undefined : resource.sessionId;
+    const scope = { workspaceId, sessionId };
+    const signal = resource.kind === 'memory' ? AbortSignal.any([lifetime, resource.signal]) : lifetime;
+    if (signal.aborted) return;
+    if (placement === 'sidebar') {
+      const key =
+        resource.kind === 'workspace'
+          ? resource.path
+          : resource.kind === 'attachment'
+            ? resource.sessionId + ':' + resource.id
+            : resource.key;
+      tab.open({
+        owner: workspaceId,
+        key: resource.kind + ':' + key,
+        data: resource,
+        signal: resource.kind === 'memory' ? signal : undefined,
+      });
+      return;
+    }
 
-      active?.close();
-      const dialog = (active = mediaDialog(nameOf(resource), signal));
-      dialog.signal.addEventListener(
-        'abort',
-        () => {
-          if (active === dialog) active = undefined;
-        },
-        { once: true },
-      );
-      ctx.miniTabs.onScopeChange(() => dialog.close(), dialog.signal);
-      const status = document.createElement('p');
-      status.setAttribute('role', 'status');
-      const failure = (message: string) => {
-        status.textContent = message;
-        dialog.content.replaceChildren(status, downloadButton(ctx, resource, scope, dialog.signal, status));
-      };
-      void fetchContent(ctx, resource, scope, dialog.signal)
-        .then((preview) => {
-          if (dialog.signal.aborted) return;
-          if (preview.kind !== 'bytes') {
-            failure('This file has no media preview.');
-            return;
-          }
-          const media = mediaElement(preview.data, preview.mimeType, nameOf(resource), dialog.signal);
-          media.addEventListener(
-            'error',
-            () => failure('This media could not be played. You can download the original file.'),
-            { signal: dialog.signal },
-          );
-          dialog.show(media);
-        })
-        .catch((error) => {
-          if (!dialog.signal.aborted) failure(errorText(error));
-        });
-    },
-  });
+    active?.close();
+    const dialog = (active = mediaDialog(nameOf(resource), signal));
+    dialog.signal.addEventListener(
+      'abort',
+      () => {
+        if (active === dialog) active = undefined;
+      },
+      { once: true },
+    );
+    ctx.miniTabs.onScopeChange(() => dialog.close(), dialog.signal);
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    const failure = (message: string) => {
+      status.textContent = message;
+      dialog.content.replaceChildren(status, downloadButton(ctx, resource, scope, dialog.signal, status));
+    };
+    void fetchContent(ctx, resource, scope, dialog.signal)
+      .then((preview) => {
+        if (dialog.signal.aborted) return;
+        if (preview.kind !== 'bytes') {
+          failure('This file has no media preview.');
+          return;
+        }
+        const media = mediaElement(preview.data, preview.mimeType, nameOf(resource), dialog.signal);
+        media.addEventListener(
+          'error',
+          () => failure('This media could not be played. You can download the original file.'),
+          { signal: dialog.signal },
+        );
+        dialog.show(media);
+      })
+      .catch((error) => {
+        if (!dialog.signal.aborted) failure(errorText(error));
+      });
+  }
+  ctx.provide('miniFilePreview', { open });
 }
 
 export default { inject: ['miniTabs', 'miniProjections'], provide: ['miniFilePreview'], apply: setup };

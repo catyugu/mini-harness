@@ -13,7 +13,6 @@ export class AgentLoop implements AgentPort {
     for (let turn = 1; turn <= maxTurns; turn++) {
       signal.throwIfAborted();
       let step = await input.prepare(turn);
-      input.onEvent?.({ type: 'phase', phase: 'model', turn });
       input.onEvent?.({ type: 'assistant-start' });
       const original = await requestModel(
         step.binding,
@@ -65,7 +64,6 @@ export class AgentLoop implements AgentPort {
       }
 
       if (calls.length) {
-        input.onEvent?.({ type: 'phase', phase: 'tools', turn });
         const pending = new Map(calls.map((call) => [call.id, call]));
         await executeTools(calls, step.tools, {
           ...execution,
@@ -83,9 +81,8 @@ export class AgentLoop implements AgentPort {
         if (pending.size) throw new Error('Tool executor omitted results: ' + [...pending.keys()].join(', '));
       }
       signal.throwIfAborted();
-      const next = await input.afterTurn?.(calls);
-      if (next === 'restart') turn = 0;
-      if (!next && !calls.length) return result;
+      const receivedInput = await input.afterTurn?.();
+      if (!receivedInput && !calls.length) return result;
     }
     throw new Error('Agent reached the configured turn limit (' + maxTurns + ')');
   }

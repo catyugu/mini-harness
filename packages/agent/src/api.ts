@@ -1,12 +1,7 @@
 import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
-import type {
-  ModelRequestSnapshot,
-  ModelBinding,
-  ToolCallPart,
-  NativeAssistantMessage,
-} from '@mini-harness/llm/api';
+import type { ModelRequestSnapshot, ModelBinding, NativeAssistantMessage } from '@mini-harness/llm/api';
 import type { ResolvedTool } from '@mini-harness/tools/api';
-import type { ToolCallbacks, ToolExecutor, ToolProtocol } from '@mini-harness/tools/execution';
+import type { ToolExecution, ToolExecutor, ToolProtocol } from '@mini-harness/tools/execution';
 
 export interface AgentTurn {
   binding: ModelBinding;
@@ -14,7 +9,7 @@ export interface AgentTurn {
   executeTools: ToolExecutor;
   protocol?: ToolProtocol;
   tools: ReadonlyMap<string, ResolvedTool>;
-  execution: ToolCallbacks;
+  execution: Omit<ToolExecution, 'signal'>;
   /** Observe each request version and its attempts for this turn. */
   onRequest?: ModelRequestLifecycle;
   /** Repair the actual failed request within this turn, or decline recovery. */
@@ -25,7 +20,6 @@ export interface AgentTurn {
 }
 
 export type AgentEvent =
-  | { type: 'phase'; phase: 'model' | 'tools'; turn: number }
   | { type: 'assistant-start' }
   | { type: 'delta'; text: string }
   | { type: 'thinking'; text: string }
@@ -44,9 +38,8 @@ export type AgentRun = {
   retry?(failure: ModelFailure): number | undefined | Promise<number | undefined>;
   /** The caller owns the context and supplies a complete turn. */
   prepare(turn: number): AgentTurn | Promise<AgentTurn>;
-  afterTurn?(
-    calls: readonly ToolCallPart[],
-  ): 'continue' | 'restart' | void | Promise<'continue' | 'restart' | void>;
+  /** Return true when new input requires another turn. */
+  afterTurn?(): boolean | Promise<boolean>;
 };
 
 export interface AgentPort {

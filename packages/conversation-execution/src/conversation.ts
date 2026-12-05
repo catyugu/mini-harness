@@ -6,16 +6,16 @@ import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
 import { randomUUID } from 'node:crypto';
 import { validateModelOptions } from '@mini-harness/llm/options';
-import { observe, type CapabilityObservation } from '@mini-harness/plugin-api/observations';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, prepareSubmission, recoverInput } from './inputs.ts';
 import { Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
-import { defaultMessageMode, isRunning, messageModes, type RunEvent, type RunInfo } from './shared/stream.ts';
+import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
+import { projectTool, type ToolContentProjection } from './tool-presentation.ts';
 import { recordRun, runAnswer, runRecords, settlement, settledPrefix } from './run-records.ts';
 import { withExecutionInput, type PreparedRevision } from './execution-input.ts';
-import type { ConversationExecutionPort, RevisionInput, RunSubmission } from './api.ts';
+import type { AcceptedInput, ConversationExecutionPort, RevisionInput, RunSubmission } from './api.ts';
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
@@ -163,8 +163,7 @@ export class ConversationExecution implements ConversationExecutionPort {
         if (run) {
           this.activeRuns.delete(id);
           run.close();
-          if (!run.writeError)
-            this.observe(id, { type: 'run-ended', sessionId: id, run: this.projectRun(id, run) });
+          if (!run.writeError) this.runEnded(this.projectRun(id, run));
         }
         const interrupted = run?.handle.signal.reason === interruptReason;
         if (!run?.writeError) queueMicrotask(() => this.wake(id, interrupted ? undefined : run?.pending));
@@ -173,9 +172,15 @@ export class ConversationExecution implements ConversationExecutionPort {
     }
   }
 
-  private observe(id: string, event: CapabilityObservation) {
-    observe(this.ctx, event, undefined, this.registry.runScope(id));
+  private runEnded(run: RunInfo) {
+    const target = scopeTarget(this.ctx, this.registry.runScope(run.sessionId));
+    void this.ctx.parallel(target, 'runs/ended', run).catch(this.reportObserverError);
   }
+
+  private readonly reportObserverError = (error: unknown) =>
+    this.ctx.logger.warn(
+      error instanceof AggregateError ? error.errors.map(String).join('\n') : String(error),
+    );
 
   info(id: string) {
     const run = this.activeRuns.get(id);
@@ -191,14 +196,13 @@ export class ConversationExecution implements ConversationExecutionPort {
       changes?.invalidate('queue', id);
     const run = this.activeRuns.get(id);
     if (!run || entry.id !== leafId) return;
-    let accepted: CapabilityObservation | undefined;
+    let accepted: AcceptedInput | undefined;
     try {
       const message = transcriptMessage(entry);
       if (message?.runId === run.handle.id) {
         if (isUserRecord(message)) {
           run.inputEntryId = entry.id;
           accepted = {
-            type: 'input-accepted',
             sessionId: id,
             inputEntryId: entry.id,
             parentId: run.parentId,
@@ -212,13 +216,16 @@ export class ConversationExecution implements ConversationExecutionPort {
           run.answerEntryId = entry.id;
         }
       }
-      const commit = projectEntry(this.registry.log(id), entry, run.handle.id);
+      const commit = projectEntry(this.registry.log(id), entry, run.handle.id, this.toolContent(id));
       run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
     } catch (error) {
       this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
       run.resetReplay();
     }
-    if (accepted) this.observe(id, accepted);
+    if (accepted) {
+      const target = scopeTarget(this.ctx, this.registry.runScope(id));
+      void this.ctx.parallel(target, 'runs/input-accepted', accepted).catch(this.reportObserverError);
+    }
   }
 
   settlements(id: string) {
@@ -233,21 +240,22 @@ export class ConversationExecution implements ConversationExecutionPort {
     this.assertOpen();
     this.registry.assertAvailable(id);
     const origin = input.origin ?? { source: 'plugin' };
-    const mode = input.mode ?? (origin.source === 'user' ? defaultMessageMode : 'queue');
-    if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
+    if (input.mode !== undefined && !messageModes.includes(input.mode))
+      throw new DomainError('invalid_input', 'Invalid message mode');
     const log = this.registry.log(id);
     const inbox = new Inbox(log);
     const messageId = input.messageId ?? randomUUID();
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
     if (inbox.has(messageId)) return messageId;
-    if ((origin.source === 'user' || origin.source === 'plugin') && inbox.pending().length >= 16)
-      throw new DomainError('conflict', 'Queue is full');
+    const mode = inbox.admit(origin, input.mode);
     validateModelOptions(input.model, input.thinkingLevel);
-    const selection = { mode, origin, model: input.model, thinkingLevel: input.thinkingLevel };
     inbox.enqueue({
       id: messageId,
-      ...selection,
+      mode,
+      origin,
+      model: input.model,
+      thinkingLevel: input.thinkingLevel,
       ...prepareSubmission(this.registry, id, input.message, input.attachments),
     });
     const active = this.laneTask(id);
@@ -266,7 +274,7 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   private wake(id: string, previous?: ReadonlySet<string>) {
-    if (this.laneTask(id)) return;
+    if (this.laneTask(id) || this.activeRuns.has(id)) return;
     try {
       this.assertOpen();
       this.registry.assertAvailable(id);
@@ -296,7 +304,7 @@ export class ConversationExecution implements ConversationExecutionPort {
             error: 'Run interrupted before settlement was recorded',
           };
           recordRun(this.registry, run);
-          this.observe(id, { type: 'run-ended', sessionId: id, run });
+          this.runEnded(run);
         }
         if (
           this.registry.inspectLog(id, (log) => {
@@ -332,14 +340,26 @@ export class ConversationExecution implements ConversationExecutionPort {
     return recoverInput(this.registry, run);
   }
 
+  private toolContent(sessionId: string): ToolContentProjection {
+    let target: Context | undefined;
+    return (tool, content) =>
+      projectTool((target ??= scopeTarget(this.ctx, this.registry.runScope(sessionId))), {
+        sessionId,
+        tool,
+        content,
+      });
+  }
+
   history(id: string, leafId?: string | null) {
-    return this.registry.inspectLog(id, (log) => projectTimeline(log, runRecords(this.registry, id), leafId));
+    return this.registry.inspectLog(id, (log) =>
+      projectTimeline(log, runRecords(this.registry, id), leafId, this.toolContent(id)),
+    );
   }
 
   snapshot(id: string) {
     return {
       ...this.history(id),
-      ...(this.activeRuns.get(id)?.activity() ?? { partial: '', tools: [], records: [] }),
+      ...(this.activeRuns.get(id)?.activity() ?? { partial: '', records: [] }),
       run: this.info(id),
     };
   }
@@ -392,7 +412,21 @@ export class ConversationExecution implements ConversationExecutionPort {
     const scope = scopes.context(key);
     const keyForRun = this.registry.runScope(id);
     if (!keyForRun) throw new DomainError('not_found', 'Conversation not found');
-    const fiber = tagScope(scope.extend(), keyForRun).inject([], () => {});
+    const active = this.activeRuns.get(id);
+    const run = active?.handle.id === task.id ? active : undefined;
+    const fiber = tagScope(scope.isolate('harnessRunRecords'), keyForRun).plugin({
+      provide: run ? ['harnessRunRecords'] : [],
+      apply(ctx) {
+        if (!run) return;
+        ctx.provide(
+          'harnessRunRecords',
+          recordPublisher((event) => {
+            ctx.fiber.signal.throwIfAborted();
+            run.publish(event);
+          }),
+        );
+      },
+    });
     try {
       await fiber;
       return await task.runIn(fiber.ctx, async () => {
