@@ -354,14 +354,18 @@ test('switching to a smaller window uses the configured summary model and segmen
   assert.ok(state.occupancy.total < state.occupancy.budget);
 });
 
-test('image rejection offloads all historical images and an irreducible overflow exits with a reason', async (t) => {
-  let imageRequests = 0;
+test('request recovery offloads historical images and preserves pending input and prepared parameters', async (t) => {
+  const rejectedInputs = new Set<string>();
   const { app, request } = await fixture(
     t,
     ({ messages }) => {
+      assert.ok(!summary(messages.at(-1)?.content), 'Automatic compaction is disabled');
       const text = messages.at(-1)?.content;
-      if (text === 'Latest image' && ++imageRequests === 1) return { overflow: 'image' };
       if (text === 'Always overflow') return { overflow: 'context' };
+      if ((text === 'image' || text === 'context') && !rejectedInputs.has(text)) {
+        rejectedInputs.add(text);
+        return { overflow: text };
+      }
       return 'Done';
     },
     (paths) => {
@@ -372,21 +376,42 @@ test('image rejection offloads all historical images and an irreducible overflow
     },
   );
   const ctx = app.runtime.plugins.ctx;
-  const { body: session } = await request('/sessions', 'POST', {});
+  let preparations = 0;
+  t.after(
+    ctx.on(
+      'runs/prepare-request',
+      (request) => ({
+        ...request,
+        maxTokens: 512,
+        systemPrompt: request.systemPrompt + ` [prepared ${++preparations}]`,
+      }),
+      { prepend: true },
+    ),
+  );
   const attachment = { name: 'sample.png', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  for (const text of ['First image', 'Second image', 'Third image', 'Fourth image'])
-    await sendRun(ctx, session.id, text, undefined, { attachments: [attachment] });
-  await sendRun(ctx, session.id, 'Latest image', undefined, { attachments: [attachment] });
-  assert.equal(imageRequests, 2);
-  const log = ctx.harnessSessions.log(session.id);
-  const images = (content: ReturnType<typeof modelMessages>) =>
-    content.flatMap((message) => message.content.filter((part) => part.type === 'image'));
-  assert.equal(images(modelMessages(log)).length, 1);
-  const requests = modelAuditEntries(log).filter(({ type }) => type === 'model-request');
-  const rejected = requestSnapshot(log, requests.at(-2)!.id);
-  const repaired = requestSnapshot(log, requests.at(-1)!.id);
-  assert.equal(images(rejected.messages).length, 5);
-  assert.deepEqual(repaired.messages.at(-1), rejected.messages.at(-1));
+  const images = (messages: ReturnType<typeof modelMessages>) =>
+    messages.flatMap((message) => message.content.filter((part) => part.type === 'image'));
+  for (const overflow of ['image', 'context']) {
+    const { body: session } = await request('/sessions', 'POST', {});
+    const endpoint = '/sessions/' + session.id + '/context';
+    assert.equal((await request(endpoint, 'PUT', { ...settings, autoCompact: false })).status, 200);
+    for (const text of ['First image', 'Second image', overflow])
+      await sendRun(ctx, session.id, text, undefined, { attachments: [attachment] });
+    const log = ctx.harnessSessions.log(session.id);
+    const requests = modelAuditEntries(log).filter(({ type }) => type === 'model-request');
+    assert.equal(requests.length, 4, overflow);
+    const rejected = requestSnapshot(log, requests[2].id);
+    const repaired = requestSnapshot(log, requests[3].id);
+    assert.equal(images(rejected.messages).length, 3, overflow);
+    assert.equal(images(repaired.messages).length, 1, overflow);
+    assert.equal(images(modelMessages(log)).length, 1, overflow);
+    assert.deepEqual(repaired.messages.at(-1), rejected.messages.at(-1));
+    assert.equal(rejected.maxTokens, 512);
+    assert.equal(repaired.maxTokens, rejected.maxTokens);
+    assert.equal(repaired.systemPrompt, rejected.systemPrompt);
+    assert.ok(totalTokens(repaired.inputMeasurement!) < totalTokens(rejected.inputMeasurement!));
+  }
+  assert.equal(preparations, 6);
   const { body: plain } = await request('/sessions', 'POST', {});
   assert.equal(
     (await request('/sessions/' + plain.id + '/context', 'PUT', { ...settings, autoCompact: false })).status,
@@ -396,53 +421,6 @@ test('image rejection offloads all historical images and an irreducible overflow
   const failed = ctx.harnessSessions.log(plain.id);
   assert.equal(modelMessages(failed).filter(({ role }) => role === 'user').length, 1);
   assert.equal(failed.entries().filter((entry) => modelRecord(entry)?.type === 'model-attempt').length, 1);
-});
-
-test('context overflow offloads images without dropping another plugin’s prepared parameters', async (t) => {
-  let attempts = 0;
-  const { app, request } = await fixture(
-    t,
-    ({ messages }) => {
-      if (summary(messages.at(-1)?.content)) assert.fail('Automatic summary is disabled');
-      if (messages.at(-1)?.content === 'Latest input' && ++attempts === 1) return { overflow: 'context' };
-      return 'Done';
-    },
-    (paths) => {
-      const file = join(paths.home, 'models.json');
-      const models = JSON.parse(readFileSync(file, 'utf8'));
-      models.providers['local-mock'].models[0].input.push('image');
-      writeFileSync(file, JSON.stringify(models));
-    },
-  );
-  const ctx = app.runtime.plugins.ctx;
-  const { body: session } = await request('/sessions', 'POST', {});
-  const endpoint = '/sessions/' + session.id + '/context';
-  assert.equal((await request(endpoint, 'PUT', { ...settings, autoCompact: false })).status, 200);
-  let preparations = 0;
-  ctx.on(
-    'runs/prepare-request',
-    (request) => {
-      preparations++;
-      return { ...request, maxTokens: 512, systemPrompt: request.systemPrompt + ' [prepared]' };
-    },
-    { prepend: true },
-  );
-  const attachment = { name: 'sample.png', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  await sendRun(ctx, session.id, 'Earlier input', undefined, { attachments: [attachment] });
-  await sendRun(ctx, session.id, 'Latest input', undefined, { attachments: [attachment] });
-  assert.equal(attempts, 2);
-  const log = ctx.harnessSessions.log(session.id);
-  const records = modelAuditEntries(log).filter((entry) => entry.type === 'model-request');
-  assert.equal(records.length, 3);
-  assert.equal(preparations, 2);
-  const rejected = requestSnapshot(log, records[1].id);
-  const repaired = requestSnapshot(log, records[2].id);
-  assert.equal(rejected.maxTokens, 512);
-  assert.equal(repaired.maxTokens, rejected.maxTokens);
-  assert.match(rejected.systemPrompt, /\[prepared\]$/);
-  assert.equal(repaired.systemPrompt, rejected.systemPrompt);
-  assert.deepEqual(repaired.messages.at(-1), rejected.messages.at(-1));
-  assert.ok(totalTokens(repaired.inputMeasurement!) < totalTokens(rejected.inputMeasurement!));
 });
 
 test('stopping a manual checkpoint or unloading its plugin releases the lane and preserves the branch', async (t) => {

@@ -8,10 +8,10 @@ Agent executes the native model-and-tool turn loop. The caller supplies a signal
 
 ```ts
 import type { Context } from 'mini-harness/cordis';
-import type { LlmRequest } from 'mini-harness/llm';
+import type { ModelRequestSnapshot } from 'mini-harness/llm';
 import 'mini-harness/agent';
 
-export function respond(ctx: Context, request: Omit<LlmRequest, 'signal'>, signal: AbortSignal) {
+export function respond(ctx: Context, request: ModelRequestSnapshot, signal: AbortSignal) {
   return ctx.harnessAgent.run({
     signal,
     prepare() {
@@ -29,7 +29,7 @@ export function respond(ctx: Context, request: Omit<LlmRequest, 'signal'>, signa
 }
 ```
 
-Await the returned Promise for the assistant message. `prepare(turn)` supplies the request, selected model binding, executor and tool map for each turn. The returned turn may supply a `recover(request, failure)` callback to repair its actual failed request without preparing a new turn. For multi-turn work the caller retains assistant messages from `onEvent` and tool results from `execution.deliver`, then prepares the next request from that context. `afterTurn` can continue or restart the conversation cycle. Use Conversation Execution when the work belongs to a persisted conversation.
+Await the returned Promise for the assistant message. `prepare(turn)` supplies the request, selected model binding, executor and tool map for each turn. The returned turn may supply a `recover(request, failure)` callback to repair the last attempted `ModelRequestSnapshot` without preparing a new turn. The failure context carries the signal. For multi-turn work the caller retains assistant messages from `onEvent` and tool results from `execution.deliver`, then prepares the next request from that context. `afterTurn` can continue or restart the conversation cycle. Use Conversation Execution when the work belongs to a persisted conversation.
 
 The executor presents tool schemas, interprets the assistant response and delivers tool results. Agent rejects duplicate call IDs, unmatched results and omitted results before another model turn. Executor implementations and reusable execution helpers belong to [Tools](../tools/README.md).
 

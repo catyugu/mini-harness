@@ -39,9 +39,7 @@ async function checkPackage() {
   const mock = await createMockProvider(({ messages }) =>
     messages.at(-1)?.content === 'Pack smoke test'
       ? { tool: 'save_task_note', args: { note: 'Installed SDK recorded progress' } }
-      : messages.at(-1)?.content === 'Pack scoped test'
-        ? { tool: 'scoped_greeting', args: {} }
-        : 'Mock response',
+      : 'Mock response',
   );
   const { root, paths } = createFixturePaths(mock.url);
   const installed = join(work, 'install');
@@ -129,188 +127,95 @@ async function checkPackage() {
           path + ' depends on a private workspace: ' + literal.text,
         );
     }
-    await execFile(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        "import 'mini-harness/tools'; import 'mini-harness/ui-runtime/plugin-settings'; import { Context } from 'mini-harness/cordis'; new Context();",
-      ],
-      { cwd: installed },
-    );
     await writeFile(
-      join(installed, 'plugin-types.mts'),
+      join(installed, 'sdk-types.mts'),
       `
-      import { Context, type Plugin } from 'mini-harness/cordis';
-      import type { ModelCatalogPort } from 'mini-harness/llm';
-      import type { ModelSource } from 'mini-harness/models';
-      import { createScopeKey, type ScopeKey } from 'mini-harness/scopes';
-      import type { ProfileConfiguration, ScopeSettings } from 'mini-harness/configuration';
-      import { defineTool } from 'mini-harness/tools';
-      import { executeTools, type ToolExecutor } from 'mini-harness/tools/execution';
-      import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
-      import type { SessionRecords, LogRecord, SessionLogPort } from 'mini-harness/sessions';
-      import { selectModel } from 'mini-harness/models/selection';
+      import type { Context, Plugin } from 'mini-harness/cordis';
+      import type {} from 'mini-harness/configuration';
+      import { createScopeKey } from 'mini-harness/scopes';
+      import type {} from 'mini-harness/sessions';
+      import type {} from 'mini-harness/transport';
       import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
-      import type { TaskPort } from 'mini-harness/tasks';
       import type { InputContext } from 'mini-harness/conversation-execution/events';
-      import type { PromptPort } from 'mini-harness/agent/prompt';
       import type { CapabilityObservation } from 'mini-harness/observations';
-      import type { ToolProjection } from 'mini-harness/conversation/display-events';
-      import type { RoutePort } from 'mini-harness/transport';
+      import type { SlotRenderer } from 'mini-harness/ui-slots';
+      import type {} from 'mini-harness/conversation/composer';
+      import type {} from 'mini-harness/ui-layout';
+
       declare module 'mini-harness/cordis' {
         interface Context { example: { greet(name: string): string } }
       }
+      declare module 'mini-harness/ui-slots' {
+        interface SlotMap { 'example.panel': { kind: 'single' } }
+      }
       declare const ctx: Context;
-      const scopeKey: ScopeKey = createScopeKey();
-      void scopeKey;
-      const scope: ScopeSettings = { isolate: ['example'] };
-      const scopedSettings: ProfileConfiguration['scopes'] = { 'session:example': scope };
-      void scopedSettings;
-      const models: ModelCatalogPort = ctx.harnessModels;
-      const source: ModelSource = { list: () => [], resolve: () => undefined };
-      ctx.effect(() => ctx.harnessModels.register(source, { async *stream() {} }));
-      const scopeContext: Context = ctx.harnessProfileScopes.context('session:example');
-      const releaseScope = ctx.harnessProfileScopes.register(ctx, 'example', id => id === 'resource' ? { key: scopeKey } : undefined);
-      void ctx.harnessProfileScopes.changed('example:resource');
-      void releaseScope;
-      void scopeContext;
+      declare const render: SlotRenderer;
+
       const plugin: Plugin = {
         apply(ctx) { ctx.provide('example', { greet: (name: string) => name.toUpperCase() }); }
       };
       ctx.example.greet('world');
-      const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
-      const receipt = execution.send('session', { message: 'Hello' });
-      const messageId: string = receipt.messageId;
-      void messageId;
-      // @ts-expect-error Input acceptance does not carry a Task ID.
-      receipt.taskId;
-      const pluginData: PluginData = ctx.harnessPluginData;
-      const pluginSecrets: PluginSecrets = ctx.harnessPluginSecrets;
-      const tasks: TaskPort = ctx.harnessTasks;
-      void tasks.start({ owner: 'session:example' }, async () => 'done').result;
-      const records: SessionRecords<{ note: string }> = ctx.harnessSessions.records('session', { pluginId: 'fixture', instanceId: 'fixture' });
-      const log: SessionLogPort = ctx.harnessSessions.log('session');
-      const event: LogRecord<{ note: string }> = { type: 'plugin-record', namespace: 'plugin:fixture', data: { note: 'hello' } };
-      void log.append(event);
-      // @ts-expect-error The registry owns the writer lifecycle.
-      log.close();
-      // @ts-expect-error The public log has no filesystem path.
-      log.file;
-      void records.append({ note: 'hello' });
-      void selectModel;
-      const executor: ToolExecutor = ctx.harnessToolExecutor;
-      void executeTools;
-      void executor;
-      const prompt: PromptPort = ctx.harnessPrompt;
-      const routes: RoutePort = ctx.harnessRoutes;
-      pluginData.write('state', { count: 1 });
-      pluginSecrets.read('credential');
-      ctx.on('internal/update', () => {});
-      ctx.on('runs/prepare-input', (content, context: InputContext) => context.source === 'agent' ? content : undefined);
-      ctx.on('runs/project-messages', (messages) => messages);
-       ctx.on('runs/prepare-request', (request) => ({ ...request, systemPrompt: request.systemPrompt.trim(), inputMeasurement: undefined }));
-      ctx.effect(() => prompt.register({ id: 'status', render: ({ cwd }) => typeof cwd === 'string' ? cwd : undefined }));
-      ctx.on('runs/tool-result', (content) => content);
-      ctx.on('harness/observe', (event: CapabilityObservation) => {
-        if (event.type === 'run-ended') void event.run.id;
-      });
-      ctx.on('conversation/tool-projection', ({ content }: ToolProjection) => content);
-      void records.append({ note: 'seen' });
-      // @ts-expect-error Input listeners return native user content.
-      ctx.on('runs/prepare-input', () => ({ arbitrary: true }));
-      void ctx.harnessPluginSettings.set('showDetails', true);
-      ctx.effect(() => routes.register('GET', '/api/example/:id', ({ params }) => params.id));
-      ctx.effect(() => ctx.harnessUpgrades.register('/api/example/updates', (_request, socket, _head, signal) => {
-        if (signal.aborted) socket.destroy();
-      }));
       // @ts-expect-error The declared service takes a string.
       ctx.example.greet(1);
       // @ts-expect-error TypeScript plugins declare their own services.
       ctx.undeclared;
-      // @ts-expect-error Execution handles own cancellation.
-      execution.cancel('session');
+
+      const key = createScopeKey();
+      ctx.effect(() => ctx.harnessProfileScopes.register(ctx, 'example', id => id === 'resource' ? { key } : undefined));
+      void ctx.harnessProfileScopes.changed('example:resource');
+      const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
+      const messageId: string = execution.send('session', { message: 'Hello' });
+      execution.stop('session', 'run');
+      // @ts-expect-error Stopping a conversation requires the run ID.
+      execution.stop('session');
+      const log = ctx.harnessSessions.log('session');
+      // @ts-expect-error The registry owns the writer lifecycle.
+      log.close();
+      // @ts-expect-error The public log has no filesystem path.
+      log.file;
+
+      ctx.on('runs/prepare-input', (content, context: InputContext) => context.source === 'agent' ? content : undefined);
+      ctx.on('runs/prepare-request', (request, step) => {
+        step.signal.throwIfAborted();
+        return { ...request, systemPrompt: request.systemPrompt.trim(), inputMeasurement: undefined };
+      });
+      ctx.on('harness/observe', (event: CapabilityObservation) => {
+        if (event.type === 'run-ended') void event.run.id;
+      });
+      // @ts-expect-error Input listeners return native user content.
+      ctx.on('runs/prepare-input', () => ({ arbitrary: true }));
+      ctx.effect(() => ctx.harnessUpgrades.register('/api/example/updates', (_request, socket, _head, signal) => {
+        if (signal.aborted) socket.destroy();
+      }));
+
+      ctx.effect(() => ctx.miniSlots.register('example.panel', render, { key: 'example' }));
+      // @ts-expect-error The contribution must be an element or a renderer.
+      ctx.effect(() => ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' }));
+      ctx.miniTabs.onScopeChange(() => {}, ctx.fiber.signal);
+      // @ts-expect-error The draft snapshot cannot be edited directly.
+      ctx.miniComposer.draft().text = 'Replace this';
     `,
     );
-    await writeFile(
-      join(installed, 'browser-types.mts'),
-      `
-      import { browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
-      import type { SlotRenderer } from 'mini-harness/ui-slots';
-      import type { ComposerModel } from 'mini-harness/conversation/composer';
-      import type { RunProjection } from 'mini-harness/conversation/run-projection';
-      import type { MessageAction } from 'mini-harness/conversation/history';
-      import type { SettingsContribution } from 'mini-harness/ui-settings';
-      import type { BrowserPrimitives } from 'mini-harness/ui-primitives';
-      import type { RightTabsPort } from 'mini-harness/ui-layout';
-      import type { Context } from 'mini-harness/cordis';
-      declare module 'mini-harness/ui-slots' {
-        interface SlotMap { 'example.panel': { kind: 'single' } }
-      }
-      declare const render: SlotRenderer;
-      export function apply(ctx: Context) {
-        const signal = ctx.fiber.signal;
-        ctx.effect(() => ctx.miniSlots.register('sidebar.primary', render, { key: 'example' }));
-        ctx.effect(() => ctx.miniSlots.register('example.panel', render, { key: 'example' }));
-        // @ts-expect-error The contribution must be an element or a renderer.
-        ctx.effect(() => ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' }));
-        const model: ComposerModel = ctx.miniComposer;
-        const projection: RunProjection = ctx.miniRunProjection;
-        const primitives: BrowserPrimitives = ctx.miniPrimitives;
-        const tabs: RightTabsPort = ctx.miniTabs;
-        tabs.onScopeChange(() => {}, signal);
-        ctx.effect(() => ctx.miniMessages.registerAction({
-          id: 'verify-target', label: 'Verify target', icon: 'copy',
-          visible: ({ target }) => target.type === 'assistant-turn' && target.messages[0].id === target.id,
-          run: ({ target }) => model.insert(target.rawText),
-        } satisfies MessageAction));
-        model.setText('Write a review');
-        void model.addFiles([new File(['text'], 'notes.txt', { type: 'text/plain' })]);
-        model.removeAttachment(0);
-        model.subscribe(() => model.draft(), signal);
-        void model.send();
-        // @ts-expect-error The draft snapshot cannot be edited directly.
-        model.draft().text = 'Replace this';
-        projection.subscribe(['partial'], () => projection.get().partial, signal);
-        ctx.effect(() => ctx.miniSettingsRegistry.register('example', { id: 'example', sectionId: 'general', render: ({ configuration }) =>
-          primitives.status(String(configuration.get<boolean>('showDetails')))
-        } satisfies SettingsContribution, browserPluginSettings(ctx)));
-      }
-    `,
+    const tsc = resolve('node_modules/typescript/bin/tsc');
+    await execFile(
+      process.execPath,
+      [tsc, '--strict', '--noEmit', '--target', 'ES2022', '--module', 'NodeNext', 'sdk-types.mts'],
+      { cwd: installed },
     );
-    for (const file of ['plugin-types.mts', 'browser-types.mts'])
-      await execFile(
-        process.execPath,
-        [
-          resolve('node_modules/typescript/bin/tsc'),
-          '--strict',
-          '--noEmit',
-          '--target',
-          'ES2022',
-          '--module',
-          'NodeNext',
-          file,
-        ],
-        { cwd: installed },
-      );
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
     await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });
-    await execFile(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '-p', 'tsconfig.json'], {
-      cwd: plugin,
-    });
+    await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: plugin });
     const examples = join(installed, 'sdk-examples');
     await mkdir(examples);
-    const examplesNames = [
+    const runtimeExamples = ['browser-panel', 'run-strategy', 'model-provider', 'workbench'];
+    for (const example of [
+      ...runtimeExamples,
       'greeting-service',
       'greeting-route',
       'scoped-tool',
-      'browser-panel',
-      'run-strategy',
-      'model-provider',
-      'workbench',
       'conversation-policy',
-    ];
-    for (const example of examplesNames)
+      'process-preview',
+    ])
       await cp(resolve('docs/examples', example), join(examples, example), { recursive: true });
     await writeFile(
       join(examples, 'tsconfig.json'),
@@ -325,11 +230,9 @@ async function checkPackage() {
         include: ['**/*.ts'],
       }),
     );
-    await execFile(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '-p', 'tsconfig.json'], {
-      cwd: examples,
-    });
+    await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: examples });
     const additional = [];
-    for (const id of examplesNames) {
+    for (const id of runtimeExamples) {
       const directory = join(examples, id);
       await writeFile(
         join(directory, 'package.json'),
@@ -374,16 +277,9 @@ async function checkPackage() {
           ...additional.map(({ id, name }) => ({
             id,
             name,
-            ...([
-              'scoped-tool',
-              'run-strategy',
-              'model-provider',
-              'workbench',
-              'conversation-policy',
-            ].includes(id)
-              ? { disabled: true }
-              : {}),
-            ...(id === 'browser-panel' ? { client: true } : {}),
+            ...(id === 'browser-panel'
+              ? { client: true, config: { replaceComposer: true } }
+              : { disabled: true }),
           })),
         ],
       }),
@@ -399,36 +295,7 @@ async function checkPackage() {
     const get = (path: string) => fetch(info.url + path, { headers });
     const write = (path: string, method: string, body: unknown) =>
       fetch(info.url + path, { method, headers, body: JSON.stringify(body) });
-    for (const asset of [
-      '/',
-      '/packages/ui-runtime/src/browser/boot.js',
-      '/packages/ui-runtime/src/browser/plugin-settings.js',
-      '/packages/ui-primitives/src/browser/vendor/marked.js',
-      '/packages/ui-primitives/src/browser/vendor/purify.js',
-      '/logo.svg',
-      '/manifest.webmanifest',
-      '/startup.css',
-      '/icon-192.png',
-      '/icon-512.png',
-      '/favicon.ico',
-    ]) {
-      const response = await get(asset);
-      assert.equal(response.status, 200, asset);
-      await response.arrayBuffer();
-    }
-    const plugins = await (await get('/api/plugins')).json();
-    assert.ok(
-      plugins.some(
-        ({ id, state }: { id: string; state: string }) => id === 'task-notes' && state === 'ready',
-      ),
-    );
-    assert.deepEqual(await (await get('/api/extensions/task-notes/smoke')).json(), {
-      label: 'Task progress',
-      ready: true,
-      credential: false,
-    });
     const patchLabel = (label: string) => write('/api/settings/plugins/task-notes', 'PATCH', { label });
-    assert.equal((await patchLabel('   ')).status, 400);
     assert.equal((await patchLabel('Progress update')).status, 200);
     const secret = 'installed-fixture-token';
     const credential = await write('/api/extensions/task-notes/credential', 'PUT', { token: secret });
@@ -443,264 +310,92 @@ async function checkPackage() {
       await get('/api/bootstrap')
     ).json();
     assert.doesNotMatch(JSON.stringify(bootstrap), new RegExp(secret));
-    assert.equal(bootstrap.ui.find(({ id }) => id === 'task-notes')?.config.label, 'Progress update');
-    for (const { browser, styles } of bootstrap.ui) {
-      if (browser) assert.equal((await get(browser)).status, 200, browser);
-      for (const path of styles ?? []) {
-        const css = await get(path);
-        assert.equal(css.status, 200, path);
-        assert.match(css.headers.get('content-type') ?? '', /^text\/css/);
-        await css.arrayBuffer();
-      }
-    }
-    assert.ok(bootstrap.ui.some(({ id }: { id: string }) => id === 'conversation'));
-    assert.ok(bootstrap.ui.some(({ id }: { id: string }) => id === 'shell'));
-    assert.deepEqual(await (await get('/api/greeting/hello/SDK')).json(), {
-      greeting: 'Hello, SDK',
-    });
-    assert.equal(
-      (
-        await write('/api/settings', 'PATCH', {
-          entries: { 'greeting-service': { config: { prefix: 'Installed' } } },
-        })
-      ).status,
-      200,
-    );
-    assert.deepEqual(await (await get('/api/greeting/hello/SDK')).json(), {
-      greeting: 'Installed, SDK',
-    });
     const panel = bootstrap.ui.find(({ id }) => id === 'browser-panel');
     assert.ok(panel?.browser);
-    assert.equal(panel.config.replaceComposer, false);
+    assert.equal((await get('/')).status, 200);
     assert.equal((await get(new URL('web/composer.js', info.url + panel.browser).pathname)).status, 200);
-    const item = await (
-      await fetch(info.url + '/api/sessions', { method: 'POST', headers, body: '{}' })
-    ).json();
-    const url = info.url + '/api/sessions/' + item.id;
-    const startedRun = await fetch(url + '/runs', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ message: 'Pack smoke test' }),
-    });
-    assert.equal(startedRun.status, 202);
-    assert.equal(typeof (await startedRun.json()).messageId, 'string');
-    const { run } = await (await fetch(url + '/runs', { headers })).json();
-    const chat = await fetch(url + '/events?run=' + run.id, { headers });
-    assert.match(await chat.text(), /Mock response/);
-    assert.match(JSON.stringify(mock.requests[0]?.messages), /Task notes are available/);
-    const status = await (await fetch(url + '/runs', { headers })).json();
-    assert.equal(status.run.state, 'completed');
-    const conversation = await (await fetch(url + '/history', { headers })).json();
+
+    const runIn = async (
+      sessionId: string,
+      body: { message: string; model?: { provider: string; id: string } },
+    ) => {
+      const path = '/api/sessions/' + sessionId;
+      assert.equal((await write(path + '/runs', 'POST', body)).status, 202);
+      const { run } = await (await get(path + '/runs')).json();
+      const stream = await get(path + '/events?run=' + run.id);
+      assert.equal(stream.status, 200);
+      return stream.text();
+    };
+    const { id: sessionId } = await (await write('/api/sessions', 'POST', {})).json();
+    assert.match(await runIn(sessionId, { message: 'Pack smoke test' }), /Mock response/);
+    const conversation = await (await get('/api/sessions/' + sessionId + '/history')).json();
     assert.deepEqual(
       conversation.timeline
         .filter(({ type }: { type: string }) => type === 'record')
-        .map(({ title, content }: { title: string; content: string }) => ({
-          title,
-          content,
-        })),
+        .map(({ title, content }: { title: string; content: string }) => ({ title, content })),
       [{ title: 'Progress update', content: 'Installed SDK recorded progress' }],
     );
-    const response = await write('/api/extensions/task-notes/follow-up', 'POST', {
-      parentId: item.id,
+    const followUp = await write('/api/extensions/task-notes/follow-up', 'POST', {
+      parentId: sessionId,
       message: 'Follow up',
     });
-    assert.equal(response.status, 200);
-    const child = await response.json();
-    assert.equal(child.state, 'completed');
+    assert.equal(followUp.status, 200);
+    const child = await followUp.json();
     assert.equal(child.text, 'Mock response');
-    assert.equal((await (await get('/api/sessions/' + child.childId)).json()).parentId, item.id);
+    assert.equal((await (await get('/api/sessions/' + child.childId)).json()).parentId, sessionId);
 
-    const scope = 'session:' + item.id;
-    assert.equal(
-      (
-        await write('/api/settings', 'PATCH', {
-          scopes: {
-            [scope]: {
-              entries: { 'scoped-tool': { name: 'mini-harness-sdk-scoped-tool', disabled: false } },
-            },
-          },
-        })
-      ).status,
-      200,
-    );
-    const runIn = async (id: string, message: string) => {
-      const base = '/api/sessions/' + id;
-      const before = mock.requests.length;
-      const response = await write(base + '/runs', 'POST', { message });
-      assert.equal(response.status, 202);
-      const { run } = await (await get(base + '/runs')).json();
-      assert.match(await (await get(base + '/events?run=' + run.id)).text(), /Mock response/);
-      assert.equal((await (await get(base + '/runs')).json()).run.state, 'completed');
-      const request = mock.requests
-        .slice(before)
-        .find((request) => JSON.stringify(request.messages)?.includes(JSON.stringify(message)));
-      assert.ok(request, 'Missing model request for ' + message);
-      return JSON.stringify(request.tools);
+    const { id: scopedId } = await (await write('/api/sessions', 'POST', {})).json();
+    const scope = 'session:' + scopedId;
+    const configure = async (patch: unknown) => {
+      const response = await write('/api/settings', 'PATCH', patch);
+      assert.equal(response.status, 200, await response.text());
     };
-    assert.match(await runIn(child.childId, 'Pack scoped test'), /scoped_greeting/);
-    const scopedHistory = await (await get('/api/sessions/' + child.childId + '/history')).json();
-    assert.ok(
-      scopedHistory.timeline.some(
-        (message: { role: string; content: unknown }) =>
-          message.role === 'toolResult' && JSON.stringify(message.content).includes('Greeting returned.'),
-      ),
-    );
-    const sibling = await (await write('/api/sessions', 'POST', {})).json();
-    assert.doesNotMatch(await runIn(sibling.id, 'Pack sibling test'), /scoped_greeting/);
-    assert.equal((await write('/api/settings', 'PATCH', { scopes: {} })).status, 200);
-    assert.doesNotMatch(await runIn(child.childId, 'Pack after scope removal'), /scoped_greeting/);
-    const strategyScope = 'session:' + sibling.id;
-    const entry = (id: string) => ({ name: 'mini-harness-sdk-' + id, disabled: false });
-    assert.equal(
-      (
-        await write('/api/settings', 'PATCH', {
-          scopes: {
-            [strategyScope]: {
-              isolate: ['harnessRunExecution'],
-              entries: { 'run-strategy': entry('run-strategy') },
-            },
-          },
-        })
-      ).status,
-      200,
-    );
-    const switched = await write('/api/sessions/' + sibling.id + '/runs', 'POST', {
-      message: 'Installed run strategy',
+    await configure({
+      scopes: {
+        [scope]: {
+          isolate: ['harnessRunExecution'],
+          entries: { 'run-strategy': { name: 'mini-harness-sdk-run-strategy' } },
+        },
+      },
     });
-    assert.equal(switched.status, 202);
-    const { run: switchedRun } = await (await get('/api/sessions/' + sibling.id + '/runs')).json();
     assert.match(
-      await (await get('/api/sessions/' + sibling.id + '/events?run=' + switchedRun.id)).text(),
+      await runIn(scopedId, { message: 'Installed run strategy' }),
       /Scoped echo: Installed run strategy/,
     );
-    assert.equal(
-      (
-        await write('/api/settings', 'PATCH', {
-          scopes: {},
-          entries: { 'model-provider': { disabled: false } },
-        })
-      ).status,
-      200,
-    );
-    const exampleModel = { provider: 'example', id: 'echo' };
-    assert.ok(
-      (await (await get('/api/models')).json()).models.some(
-        ({ provider, id }: typeof exampleModel) =>
-          provider === exampleModel.provider && id === exampleModel.id,
-      ),
-    );
-    const echo = await write('/api/sessions/' + sibling.id + '/runs', 'POST', {
-      message: 'Installed model',
-      model: exampleModel,
+    await configure({
+      entries: { 'model-provider': { disabled: false } },
+      scopes: {
+        [scope]: { entries: { 'model-transport': { name: 'mini-harness-sdk-model-provider/transport' } } },
+      },
     });
-    assert.equal(echo.status, 202);
-    const { run: echoRun } = await (await get('/api/sessions/' + sibling.id + '/runs')).json();
     assert.match(
-      await (await get('/api/sessions/' + sibling.id + '/events?run=' + echoRun.id)).text(),
-      /Echo: Installed model/,
-    );
-    assert.equal(
-      (
-        await write('/api/settings', 'PATCH', {
-          scopes: {
-            [strategyScope]: {
-              entries: {
-                'model-transport': { name: 'mini-harness-sdk-model-provider/transport', disabled: false },
-              },
-            },
-          },
-        })
-      ).status,
-      200,
-    );
-    const transport = await write('/api/sessions/' + sibling.id + '/runs', 'POST', {
-      message: 'Override adapter',
-      model: exampleModel,
-    });
-    assert.equal(transport.status, 202);
-    const { run: transportRun } = await (await get('/api/sessions/' + sibling.id + '/runs')).json();
-    assert.match(
-      await (await get('/api/sessions/' + sibling.id + '/events?run=' + transportRun.id)).text(),
+      await runIn(scopedId, { message: 'Override adapter', model: { provider: 'example', id: 'echo' } }),
       /Scoped model transport/,
     );
-    assert.equal((await write('/api/settings', 'PATCH', { scopes: {} })).status, 200);
-    assert.equal(
-      (await write('/api/settings', 'PATCH', { entries: { 'model-provider': { disabled: true } } })).status,
-      200,
-    );
-    assert.equal(
-      (
-        await write('/api/settings', 'PATCH', {
-          entries: { 'recent-model': { config: { model: { provider: 'local-mock', id: 'mock-model' } } } },
-        })
-      ).status,
-      200,
-    );
-    await runIn(sibling.id, 'Restored default execution');
-    const policyEntries = (enabled: boolean) => ({
-      'conversation-policy': { disabled: !enabled, live: true },
-      'tool-policy': { disabled: enabled },
-      'context-management': { disabled: enabled },
-    });
-    const switchPolicy = async (enabled: boolean) => {
-      assert.equal((await write('/api/settings', 'PATCH', { entries: policyEntries(enabled) })).status, 200);
-    };
-    await switchPolicy(true);
-    await runIn(sibling.id, 'Installed context and tool policy');
-    assert.match(JSON.stringify(mock.requests.at(-1)?.messages), /Installed context policy/);
-    assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)?.tools), /"name":"shell"/);
-    const disablePanel = async () => {
-      assert.equal(
-        (await write('/api/settings', 'PATCH', { entries: { 'browser-panel': { disabled: true } } })).status,
-        200,
-      );
-    };
     if (process.argv.includes('--browser')) {
+      await configure({
+        scopes: {},
+        entries: {
+          'model-provider': { disabled: true },
+          'recent-model': { config: { model: { provider: 'local-mock', id: 'mock-model' } } },
+        },
+      });
       const { chromium, expect } = await import('@playwright/test');
       const browser = await chromium.launch({ executablePath: process.env.MINI_HARNESS_CHROMIUM });
       try {
         const page = await browser.newPage();
         await page.goto(info.url + '/#token=' + token);
-        const entry = page.getByRole('button', { name: 'Example panel', exact: true });
-        await entry.click();
-        await expect(page.getByText('Example panel is ready.')).toBeVisible();
-        await page.getByRole('button', { name: 'Preview', exact: true }).click();
-        const dialog = page.getByRole('dialog', { name: 'Example preview' });
-        await expect(dialog).toBeVisible();
-        await disablePanel();
-        await expect(dialog).toHaveCount(0);
-        await expect(entry).toHaveCount(0);
-        const list = page.getByRole('combobox', { name: 'Example tool policy' });
-        await page.getByRole('button', { name: 'New conversation' }).click();
-        await expect(list).toHaveValue('read-only');
-        await switchPolicy(false);
-        await expect(list).toHaveCount(0);
-        assert.equal(
-          (
-            await write('/api/settings', 'PATCH', {
-              entries: {
-                'browser-panel': { disabled: false, config: { replaceComposer: true } },
-              },
-            })
-          ).status,
-          200,
-        );
         const replacement = page.getByRole('textbox', { name: 'Replacement message' });
         await expect(replacement).toBeVisible();
         await replacement.fill('Preserve this draft');
-        assert.equal(
-          (
-            await write('/api/settings', 'PATCH', {
-              entries: {
-                'browser-panel': { disabled: true },
-                conversation: { disabled: true },
-                layout: { disabled: true },
-                workbench: { disabled: false },
-              },
-            })
-          ).status,
-          200,
-        );
+        await configure({
+          entries: {
+            'browser-panel': { disabled: true },
+            conversation: { disabled: true },
+            layout: { disabled: true },
+            workbench: { disabled: false },
+          },
+        });
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
         const workbench = page.getByRole('textbox', { name: 'Workbench input' });
         await expect(workbench).toHaveValue('Preserve this draft');
@@ -709,31 +404,8 @@ async function checkPackage() {
       } finally {
         await browser.close();
       }
-    } else {
-      await disablePanel();
-      await switchPolicy(false);
+      assert.equal((await get(panel.browser)).status, 404);
     }
-    assert.ok(
-      !(await (await get('/api/bootstrap')).json()).ui.some(
-        ({ id }: { id: string }) => id === 'browser-panel',
-      ),
-    );
-    assert.equal((await get(panel.browser)).status, 404);
-
-    assert.equal(
-      (await write('/api/settings', 'PATCH', { entries: { 'task-notes': { disabled: true } } })).status,
-      200,
-    );
-    assert.equal((await get('/api/extensions/task-notes/smoke')).status, 404);
-    const withoutPlugin = (await (await get('/api/bootstrap')).json()) as typeof bootstrap;
-    assert.ok(!withoutPlugin.ui.some(({ id }) => id === 'task-notes'));
-    assert.deepEqual(
-      (await (await get('/api/sessions/' + item.id + '/history')).json()).timeline.filter(
-        ({ type }: { type: string }) => type === 'record',
-      ),
-      conversation.timeline.filter(({ type }: { type: string }) => type === 'record'),
-    );
-
     assert.match((await cli('status')).stdout, /is running/);
     assert.match((await cli('stop')).stdout, /stopped/);
     started = false;

@@ -58,40 +58,6 @@ test('cancellation records metrics only for stream invocations that started', as
   assert.equal(attempts[0].usage, undefined);
 });
 
-test('a retry reports both attempts under one request version', async () => {
-  let requests = 0;
-  let streams = 0;
-  const attempts: ModelAttemptMetrics[] = [];
-  const binding: Pick<ModelBinding, 'stream'> = {
-    async stream(_request, emit) {
-      const message: NativeAssistantMessage =
-        ++streams === 1
-          ? {
-              ...answer,
-              stopReason: 'error',
-              errorKind: 'transient',
-              errorMessage: 'Temporarily unavailable',
-            }
-          : answer;
-      emit({ type: 'done', message });
-    },
-  };
-  const result = await requestModel(binding, request(new AbortController().signal), {
-    onRequest() {
-      requests++;
-      return (metrics) => attempts.push(metrics);
-    },
-    retry: () => 0,
-  });
-  assert.equal(result.stopReason, 'stop');
-  assert.equal(requests, 1);
-  assert.equal(streams, 2);
-  assert.deepEqual(
-    attempts.map(({ usage }) => usage),
-    [answer.usage, answer.usage],
-  );
-});
-
 test('recovery opens a separate request version that owns its retries', async () => {
   const versions: { systemPrompt: string; attempts: ModelAttemptMetrics[] }[] = [];
   const prompts: string[] = [];
@@ -105,7 +71,7 @@ test('recovery opens a separate request version that owns its retries', async ()
               ...answer,
               stopReason: 'error',
               errorKind: systemPrompt === 'original' ? 'context-overflow' : 'transient',
-              usage: undefined,
+              usage: systemPrompt === 'original' ? undefined : answer.usage,
             };
       emit({ type: 'done', message });
     },
@@ -137,7 +103,7 @@ test('recovery opens a separate request version that owns its retries', async ()
     })),
     [
       { systemPrompt: 'original', usage: [undefined] },
-      { systemPrompt: 'recovered', usage: [undefined, answer.usage] },
+      { systemPrompt: 'recovered', usage: [answer.usage, answer.usage] },
     ],
   );
 });

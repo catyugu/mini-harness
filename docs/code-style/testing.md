@@ -10,12 +10,16 @@ Tests protect observable contracts and meaningful failure modes. Prefer a small 
 - `test/system/`: behavior involving multiple packages, the application, HTTP, persistence across restarts, or distribution boundaries.
 - `test/browser/`: user-observable workflows, rendering, and responsive interaction.
 
-Keep each contract at the lowest layer that can exercise it, in the suite of its owner. Cover the assembled workflow in integration tests. Concentrate browser layout, focus and responsive checks on the shared UI mechanism, with a focused integration case for each distinct user workflow.
+## Test economy
+
+- Give each contract one primary test owner at the lowest layer that can exercise it. Add cross-layer coverage for a distinct observable contract, such as wiring the assembled workflow.
+- Prefer strengthening, replacing, or deleting an existing case to adding another. Keep unrelated contracts in separate tests. Remove obsolete tests and assertions in the same change as the refactor.
+- Browser tests own rendering and interaction. Test shared layout, focus, and responsive behavior centrally, and use feature tests for distinct user workflows.
+- Package validation owns distribution and external consumer contracts. Install the tarball, type-check consumers against the installed SDK, and exercise a real external plugin and the installed runtime.
 
 ## Test design
 
-- Assert results, state transitions, errors, and externally significant side effects; avoid matching source text, class names, incidental ordering, and private call counts.
-- Group assertions around one observable contract. Replace or strengthen an existing regression case when it already covers the workflow. Remove obsolete tests in the same change as the implementation they cover.
+- Assert results, state transitions, errors, and externally significant side effects. Avoid matching source text, class names, incidental ordering, and private call counts.
 - Use explicit expected values or independently derived invariants, not the implementation under test as the oracle.
 - Reuse the harness and mock provider in `test/support/`. Keep setup local when it serves one scenario. Launch independent state for each test.
 - Synchronize on events, observable conditions, or awaited work. Avoid arbitrary sleeps and duplicated teardown. Test cancellation and cleanup when they are part of the contract.

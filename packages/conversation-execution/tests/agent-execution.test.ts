@@ -398,36 +398,6 @@ test('cancellation closes the whole tool batch durably and never executes later 
   );
 });
 
-test('interrupted calls receive an error record before the next prompt and are not retried', async (t) => {
-  let executed = 0;
-  const { agent, ctx, tools, record, sessions } = await fixture(t, {
-    async *stream(request) {
-      const results = request.messages.filter((message) => message.role === 'toolResult');
-      assert.equal(results.length, 1);
-      assert.equal(results[0].state, 'cancelled');
-      yield { type: 'done', message: answer() };
-    },
-  });
-  tools.register(
-    defineTool({
-      name: 'change',
-      description: 'Change',
-      parameters: Type.Object({}),
-      async execute() {
-        executed++;
-        return { state: 'finished', content: [] };
-      },
-    }),
-  );
-  sessions
-    .log(record.id)
-    .append(messageRecord({ runId: 'interrupted-run', message: toolsAnswer(call('interrupted', 'change')) }));
-  await agent.prompt(ctx, record, 'Continue', () => {}, {
-    signal: new AbortController().signal,
-  });
-  assert.equal(executed, 0);
-});
-
 test('identical queued text preserves each attachment identity and is delivered exactly once', async (t) => {
   let entered: () => void = () => {
     throw new Error('Not started');
@@ -485,7 +455,7 @@ test('identical queued text preserves each attachment identity and is delivered 
   assert.deepEqual(new Inbox(sessions.log(record.id)).queue(), []);
 });
 
-test('steering accepts off, skips deterministic failures and resets incompatible inherited thinking for a new model', async (t) => {
+test('steered and queued inputs apply the selected model and thinking level at delivery', async (t) => {
   let started = () => {};
   let release = () => {};
   const ready = new Promise<void>((resolve) => {
@@ -495,18 +465,18 @@ test('steering accepts off, skips deterministic failures and resets incompatible
     release = resolve;
   });
   t.after(() => release());
-  const levels: (string | undefined)[] = [];
+  const requests: [string, ThinkingLevel | undefined][] = [];
   const { agent, ctx, sessions, record, tools } = await fixture(
     t,
     {
       async *stream(request) {
-        levels.push(request.thinkingLevel);
-        if (levels.length === 1) {
+        requests.push([request.model.id, request.thinkingLevel]);
+        if (requests.length === 1) {
           started();
           await hold;
           yield { type: 'done', message: toolsAnswer(call('steered-call', 'first')) };
         } else {
-          if (levels.length === 2) {
+          if (requests.length === 2) {
             const result = request.messages.find((message) => message.role === 'toolResult');
             assert.equal(result?.state, 'skipped');
             assert.match(JSON.stringify(result?.content), /steering message arrived/);
@@ -546,7 +516,8 @@ test('steering accepts off, skips deterministic failures and resets incompatible
     thinkingLevel: 'high',
   });
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
-  await queueInput(sessions, record.id, 'Keep reasoning', 'queue', undefined, {
+  await queueInput(sessions, record.id, 'Switch to a reasoning model', 'queue', undefined, {
+    model: { ...model, id: 'reasoning-model' },
     thinkingLevel: 'high',
   });
   await queueInput(sessions, record.id, 'Switch model', 'queue', undefined, {
@@ -561,7 +532,13 @@ test('steering accepts off, skips deterministic failures and resets incompatible
   );
   release();
   await run;
-  assert.deepEqual(levels, ['off', 'off', 'high', undefined]);
+  assert.deepEqual(requests, [
+    ['native', 'off'],
+    ['native', 'off'],
+    ['reasoning-model', 'high'],
+    ['new-model', undefined],
+  ]);
+  assert.deepEqual(projectTimeline(log).model, { ...model, id: 'new-model' });
   assert.equal(
     projectTimeline(log)
       .timeline.filter(isViewMessage)

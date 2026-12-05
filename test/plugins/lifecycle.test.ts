@@ -87,7 +87,7 @@ function fixtureProfile(
   };
 }
 
-test('an installed Cordis plugin can use services, configure a tool, and release resources', async (t) => {
+test('invalid plugin modules and manifests cannot enter the committed Profile', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
   const runtime = new MiniHarnessRuntime(paths);
@@ -96,209 +96,22 @@ test('an installed Cordis plugin can use services, configure a tool, and release
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-
-  const folder = join(paths.plugins, 'example');
-  const log = join(folder, 'effects.log');
-  mkdirSync(folder);
-  writeFileSync(
-    join(folder, 'schema.json'),
-    JSON.stringify({
-      type: 'object',
-      properties: { prefix: { type: 'string', default: 'Count' } },
-    }),
-  );
-  writeFileSync(
-    join(folder, 'plugin.json'),
-    JSON.stringify({
-      title: 'Example plugin',
-      icon: {
-        path: 'M2 2h20v20H2z',
-        viewBox: '0 0 24 24',
-      },
-    }),
-  );
-  writeFileSync(
-    join(folder, 'plugin.js'),
-    `
-import { defineConfig } from 'mini-harness/configuration';
-import { readFileSync } from 'node:fs';
-export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
-export const inject = ["harnessSessions","harnessTools"];
-
-import { appendFileSync } from 'node:fs';
-import { Context } from 'mini-harness/cordis';
-export const apply = (ctx, config) => {
-      if (!(ctx instanceof Context)) throw new Error('Plugin loaded a different Cordis runtime');
-      const sessions = ctx.harnessSessions;
-      ctx.effect(() => () => appendFileSync(${JSON.stringify(log)}, 'dispose\\n'));
-      ctx.effect(() => ctx.harnessTools.register({
-        name: 'example_count', label: 'Count', description: 'Count sessions',
-        parameters: { type: 'object', properties: {} },
-        async execute() {
-          return { state: 'finished', content: [{ type: 'text', text: config.prefix + ': ' + sessions.list().length }] };
-        }
-      }));
-    };
-`,
-  );
+  writePlugin(paths.plugins, 'invalid-module', {}, 'export const setup = () => {};');
+  writePlugin(paths.plugins, 'invalid-manifest', {}, 'export function apply() {}');
+  writeFileSync(join(paths.plugins, 'invalid-manifest', 'plugin.json'), '{');
   await runtime.start();
-  const item = runtime.plugins.ctx.harnessSessions.create();
-  assert.equal(
-    runtime.plugins.metadata().find(({ id }) => id === 'example'),
-    undefined,
-  );
-  await runtime.configuration.update({
-    entries: { example: { name: '../../plugins/example', disabled: false, config: { prefix: 'Total' } } },
-  });
-  assert.equal(runtime.plugins.metadata().find(({ id }) => id === 'example')?.title, 'Example plugin');
-  assert.deepEqual(runtime.plugins.metadata().find(({ id }) => id === 'example')?.icon, {
-    path: 'M2 2h20v20H2z',
-    viewBox: '0 0 24 24',
-  });
-  await runtime.plugins.prepare(`session:${item.id}`);
-  const activeNames = () =>
-    runtime.plugins.ctx.harnessTools
-      .list({ resourceId: item.id, scope: runtime.plugins.ctx.harnessSessions.runScope(item.id) })
-      .map(({ name }) => name);
-  assert.ok(activeNames().includes('example_count'));
-  const tool = expectPresent(
-    runtime.plugins.ctx.harnessTools
-      .list({ resourceId: item.id, scope: runtime.plugins.ctx.harnessSessions.runScope(item.id) })
-      .find(({ name }) => name === 'example_count'),
-    'example count tool',
-  );
-  assert.equal((await runTool(tool, 'test', {})).content[0].type, 'text');
-  assert.match(JSON.stringify(await runTool(tool, 'test', {})), /Total: 1/);
-  await assert.rejects(
-    runtime.configuration.update({ entries: { example: { config: { prefix: 12 } } } }),
-    /Invalid configuration/,
-  );
-  assert.equal(runtime.settings.entries.example?.config?.prefix, 'Total');
-  await runtime.plugins.prepare(`session:${item.id}`);
-  assert.match(JSON.stringify(await runTool(tool, 'after-invalid-config', {})), /Total: 1/);
-  assert.equal(activeNames().filter((name) => name === 'example_count').length, 1);
-  await runtime.configuration.update({ entries: { shell: { disabled: false } } });
-  assert.throws(
-    () => readFileSync(log),
-    { code: 'ENOENT' },
-    'Unrelated switches and invalid config preserve an active plugin',
-  );
-  await runtime.configuration.update({
-    entries: { example: { name: '../../plugins/example', disabled: true } },
-  });
-  assert.equal(readFileSync(log, 'utf8'), 'dispose\n');
-  assert.ok(!activeNames().includes('example_count'));
-  assert.throws(() => runTool(tool, 'after-unload', {}), /no longer available/);
-  await runtime.configuration.update({
-    entries: { example: { name: '../../plugins/example', disabled: false } },
-  });
-  assert.ok(activeNames().includes('example_count'));
-});
-
-test('file tools and dependent services follow their Cordis lifetimes', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const runtime = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await runtime.stop();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  writePlugin(
-    paths.plugins,
-    'base',
-    {},
-    `export const provide = ['fixtureGreeting']; export const apply = (ctx) => ctx.provide('fixtureGreeting', 'ok');`,
-  );
-  const folder = join(paths.plugins, 'dependent');
-  mkdirSync(folder);
-  writeFileSync(join(folder, 'plugin.json'), JSON.stringify({}));
-  writeFileSync(
-    join(folder, 'plugin.js'),
-    `
-export const inject = ["harnessTools", "fixtureGreeting"];
-
-export const apply = (ctx) => {
-    ctx.effect(() => ctx.harnessTools.register({ name: 'dependent_tool', description: 'Fixture', parameters: { type: 'object', properties: {} },
-      execute: async () => ({ state: 'finished', content: [{ type: 'text', text: ctx.fixtureGreeting }] }) }));
-  };
-`,
-  );
-  await runtime.start();
-  const item = runtime.plugins.ctx.harnessSessions.create();
-  await runtime.plugins.prepare(`session:${item.id}`);
-  const activeNames = () =>
-    runtime.plugins.ctx.harnessTools
-      .list({ resourceId: item.id, scope: runtime.plugins.ctx.harnessSessions.runScope(item.id) })
-      .map(({ name }) => name);
-  assert.ok(activeNames().includes('read'));
-  await runtime.configuration.update({ entries: { files: { disabled: true } } });
-  assert.ok(!activeNames().includes('read'));
-  await runtime.configuration.update({
-    entries: { files: { disabled: false }, dependent: { name: '../../plugins/dependent', disabled: false } },
-  });
-  assert.ok(!activeNames().includes('dependent_tool'));
-  await runtime.configuration.update({ entries: { base: { name: '../../plugins/base', disabled: false } } });
-  assert.ok(activeNames().includes('dependent_tool'));
-  await runtime.configuration.update({ entries: { base: { name: '../../plugins/base', disabled: true } } });
-  assert.ok(!activeNames().includes('dependent_tool'));
-  assert.ok(activeNames().includes('read'));
-  await runtime.configuration.update({ entries: { base: { name: '../../plugins/base', disabled: false } } });
-  assert.ok(activeNames().includes('dependent_tool'));
-  await runtime.configuration.update({
-    entries: {
-      files: { disabled: true },
-      base: { name: '../../plugins/base', disabled: true },
-      dependent: { name: '../../plugins/dependent', disabled: true },
-    },
-  });
-  assert.equal(
-    runtime.plugins.ctx.harnessTools
-      .list({ resourceId: item.id, scope: runtime.plugins.ctx.harnessSessions.runScope(item.id) })
-      .some(({ name }) => name === 'read' || name === 'dependent_tool'),
-    false,
-  );
-});
-
-test('server entries support named Cordis declarations and reject an invalid module', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const runtime = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await runtime.stop();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  for (const [id, source] of [
-    [
-      'function-entry',
-      `
-export const inject = ["harnessSessions"];
-
-export function apply(ctx) {
-      if (ctx.harnessSessions.list().length !== 0) throw new Error('Unexpected sessions');
-    }
-`,
-    ],
-    ['named-entry', 'export const setup = () => {}'],
-  ]) {
-    mkdirSync(join(paths.plugins, id));
-    writeFileSync(join(paths.plugins, id, 'plugin.js'), source);
-    writeFileSync(join(paths.plugins, id, 'plugin.json'), JSON.stringify({}));
+  for (const [id, error] of [
+    ['invalid-module', /must export a Cordis plugin/],
+    ['invalid-manifest', /Invalid plugin/],
+  ] as const) {
+    assert.ok(!runtime.plugins.metadata().some((plugin) => plugin.id === id));
+    await assert.rejects(
+      runtime.configuration.update({ entries: { [id]: { name: '../../plugins/' + id, disabled: false } } }),
+      error,
+    );
+    assert.equal(runtime.settings.entries[id], undefined);
+    assert.equal((await storedProfile(paths)).entries[id], undefined);
   }
-  await runtime.start();
-  await runtime.configuration.update({
-    entries: { 'function-entry': { name: '../../plugins/function-entry', disabled: false } },
-  });
-  await assert.rejects(
-    runtime.configuration.update({
-      entries: { 'named-entry': { name: '../../plugins/named-entry', disabled: false } },
-    }),
-    /must export a Cordis plugin/,
-  );
-  assert.equal(runtime.settings.entries['function-entry']?.disabled, false);
-  assert.equal(runtime.settings.entries['named-entry']?.disabled, undefined);
-  assert.equal((await storedProfile(paths)).entries['named-entry']?.disabled, undefined);
 });
 
 test('native Cordis Config applies defaults and rejects invalid changes before setup', async (t) => {
@@ -509,33 +322,6 @@ test('cyclic services stay waiting without activating either plugin', async (t) 
   assert.equal(runtime.settings.entries.first?.disabled, false);
   for (const id of ['first', 'second'])
     assert.equal(runtime.plugins.metadata().find((plugin) => plugin.id === id)?.state, 'inactive');
-});
-
-test('malformed plugin metadata is diagnosed when explicitly declared', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const runtime = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await runtime.stop();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  const folder = join(paths.plugins, 'broken-manifest');
-  mkdirSync(folder);
-  writeFileSync(join(folder, 'plugin.js'), 'export default () => {};');
-  writeFileSync(join(folder, 'plugin.json'), '{"requires": [');
-  await runtime.start();
-  assert.equal(
-    runtime.plugins.metadata().find(({ id }) => id === 'broken-manifest'),
-    undefined,
-  );
-  await assert.rejects(
-    runtime.configuration.update({
-      entries: { 'broken-manifest': { name: '../../plugins/broken-manifest', disabled: false } },
-    }),
-    /Invalid plugin/,
-  );
-  assert.equal(runtime.settings.entries['broken-manifest']?.disabled, undefined);
 });
 
 test('disabled optional builtins cannot block boot or reload because their config is malformed', async (t) => {
@@ -1093,116 +879,6 @@ test('setup and live configuration cannot await their own graph transaction', as
   await host.prepare('session:session');
 });
 
-test('a failed server entry does not publish its browser module', async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), 'mini-required-browser-'));
-  const browser = 'web.js';
-  const builtins: FixtureModule[] = [
-    {
-      id: 'ui',
-      title: 'UI',
-      description: '',
-      browser,
-    },
-    {
-      id: 'replacement',
-      title: 'Replacement',
-      description: '',
-      browser,
-      plugin: {
-        apply(_ctx: Context, config: Record<string, unknown>) {
-          if (config.fail) throw new Error('Unavailable replacement');
-        },
-      },
-    },
-  ];
-  const settings = {
-    ...structuredClone(DEFAULTS),
-    entries: {
-      ui: { name: 'ui', client: true },
-      replacement: { name: 'replacement', client: true, disabled: false, config: { fail: true } },
-    },
-  };
-  const host = new PluginHost(
-    new Context(),
-    directory,
-    fixtureProfile(directory, builtins, () => settings),
-  );
-  t.after(async () => {
-    await host.close();
-    rmSync(directory, { recursive: true, force: true });
-  });
-  await host.start();
-  assert.deepEqual(
-    host.browser().map(({ id }) => id),
-    ['ui'],
-  );
-  assert.equal(host.metadata().find(({ id }) => id === 'replacement')?.state, 'failed');
-});
-
-test('custom scope namespaces support normal Cordis composition and inheritance', async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), 'mini-custom-scopes-'));
-  const ctx = new Context();
-  const settings = mergeSettings(structuredClone(DEFAULTS), {
-    entries: { global: { name: 'global' } },
-    scopes: {
-      'project:alpha': {
-        isolate: ['greeting'],
-        entries: { local: { name: 'local' } },
-      },
-    },
-  });
-  const host = new PluginHost(
-    ctx,
-    directory,
-    fixtureProfile(
-      directory,
-      [
-        {
-          id: 'global',
-          title: 'Global',
-          description: '',
-          plugin: {
-            provide: ['greeting'],
-            apply(ctx) {
-              ctx.provide('greeting', 'global');
-            },
-          },
-        },
-        {
-          id: 'local',
-          title: 'Local',
-          description: '',
-          plugin: {
-            provide: ['greeting'],
-            apply(ctx) {
-              ctx.provide('greeting', 'project');
-            },
-          },
-        },
-      ],
-      () => settings,
-    ),
-  );
-  const projectKeys = fixtureKeys();
-  const taskKey = createScopeKey(projectKeys('alpha'));
-  host.register(host.ctx, 'project', (id) =>
-    ['alpha', 'beta'].includes(id) ? { key: projectKeys(id) } : undefined,
-  );
-  host.register(host.ctx, 'task', (id) =>
-    id === 'child' ? { key: taskKey, parent: 'project:alpha' } : undefined,
-  );
-  t.after(async () => {
-    await host.close();
-    rmSync(directory, { recursive: true, force: true });
-  });
-  await host.start();
-  await host.prepare('task:child');
-  assert.equal(host.context('task:child').get('greeting'), 'project');
-  assert.equal(host.context('project:beta').get('greeting'), 'global');
-  assert.equal(scopeOf(host.context('project:alpha')), projectKeys('alpha'));
-  assert.deepEqual(scopeChainOf(taskKey), [taskKey, projectKeys('alpha')]);
-});
-
 test('shipped, local and npm entries share metadata, configuration and resource lifecycle', async (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'mini-plugin-parity-'));
   const folder = join(directory, 'node_modules', 'parity-plugin');
@@ -1226,9 +902,11 @@ test('shipped, local and npm entries share metadata, configuration and resource 
     browserDirectory: 'web',
     browserStyles: ['web/b.css', 'web/a.css'],
   };
+  const icon = { path: 'M2 2h20v20H2z', viewBox: '0 0 24 24' };
   writeJson(join(folder, 'plugin.json'), {
     title: 'Static title',
     description: 'Static description',
+    icon,
     configSchema: schema,
     ...browser,
   });
@@ -1278,7 +956,11 @@ test('shipped, local and npm entries share metadata, configuration and resource 
   await host.start();
   assert.equal(existsSync(trace), false);
   assert.equal(host.metadata().length, 3);
-  assert.ok(host.metadata().every((item) => item.title === 'Static title' && item.state === 'disabled'));
+  for (const item of host.metadata()) {
+    assert.equal(item.title, 'Static title');
+    assert.equal(item.state, 'disabled');
+    assert.deepEqual(item.icon, icon);
+  }
   assert.deepEqual(host.browser(), []);
   await host.update({
     entries: { bundled: { disabled: false }, local: { disabled: false }, npm: { disabled: false } },

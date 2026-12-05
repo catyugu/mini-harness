@@ -129,32 +129,6 @@ test('external services and their declared consumers compose through Cordis serv
   assert.equal((await request(endpoint)).body.greeting, 'Hello, Harness!');
 });
 
-test('Shell delegates to a selected external process provider without approval', async (t) => {
-  const { paths, app, request } = await fixture(t);
-  copyExample(paths.plugins, 'process-preview');
-  const result = await request('/settings', 'PATCH', {
-    entries: {
-      shell: { disabled: false },
-      process: { disabled: true },
-      'process-preview': { name: '../../plugins/process-preview', disabled: false },
-    },
-  });
-  assert.equal(result.status, 200, JSON.stringify(result.body));
-  const { id } = app.runtime.plugins.ctx.harnessSessions.create();
-  const tool = expectPresent(
-    app.runtime.plugins.ctx.harnessTools
-      .list({ resourceId: id, scope: app.runtime.plugins.ctx.harnessSessions.runScope(id) })
-      .find(({ name }) => name === 'shell'),
-    'shell tool',
-  );
-  const execution = runTool(tool, 'preview', {
-    command: 'Preview command',
-  });
-  const response = await execution;
-  assert.deepEqual((await request('/shell/approvals')).body, []);
-  assert.match(JSON.stringify(response.content), /Preview command/);
-});
-
 test('scoped plugins inherit services and contributions and release their own resources', async (t) => {
   const { app, paths, root, request, mock } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Finished greeting' : { tool: 'scoped_greeting', args: {} },

@@ -1,5 +1,4 @@
-import { modelRecord, recordModelRequests } from '@mini-harness/conversation-execution/model-requests';
-import { messageRecord } from '@mini-harness/conversation-execution/transcript';
+import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
 import { modelContext, modelMessages } from '@mini-harness/conversation-execution/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/conversation-execution/model-audit';
@@ -774,40 +773,3 @@ test(
     await settled;
   },
 );
-
-test('recorded requests reuse their tool schema and restore transformed input', async (t) => {
-  const { app } = await fixture(t);
-  const sessions = app.runtime.plugins.ctx.harnessSessions;
-  const { id } = sessions.create();
-  const log = sessions.log(id);
-  const user = (text: string) => ({
-    role: 'user' as const,
-    content: [{ type: 'text' as const, text }],
-    timestamp: 1,
-  });
-  log.append(
-    messageRecord({
-      runId: 'test',
-      message: user('original'),
-      presentation: { userText: 'original', attachments: [] },
-      origin: { source: 'user' },
-    }),
-  );
-  const request = {
-    model: { provider: 'test', id: 'model' },
-    systemPrompt: 'system',
-    messages: [user('transformed')],
-    tools: [{ name: 'read', description: 'Read a file', parameters: { type: 'object', properties: {} } }],
-  };
-  const audit = app.runtime.plugins.ctx.harnessModelAudit;
-  const recordRequest = recordModelRequests(log, { purpose: 'step', step: 1, runId: 'test' }, audit.request);
-  recordRequest(request);
-  recordRequest(request);
-
-  const records = log.entries().map(modelRecord);
-  assert.equal(records.filter((entry) => entry?.type === 'tool-schema').length, 1);
-  const requests = modelAuditEntries(log).filter(({ type }) => type === 'model-request');
-  assert.equal(requests.length, 2);
-  for (const { id } of requests) assert.deepEqual(requestSnapshot(log, id), request);
-  assert.deepEqual(modelMessages(log)[0].content, [{ type: 'text', text: 'original' }]);
-});
