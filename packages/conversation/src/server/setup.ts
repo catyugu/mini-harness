@@ -1,3 +1,4 @@
+import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { SessionChange } from '@mini-harness/sessions/records';
 import type { Context } from 'mini-harness/cordis';
 import { searchSessions } from './search.ts';
@@ -46,7 +47,9 @@ export function setupSessionData(ctx: Context) {
         return {
           ...record,
           updatedAt: lastRun && lastRun > modified ? lastRun : modified,
-          waitingForUser: sessions.waitingForUser(record.id),
+          waitingForUser: ctx.events
+            .listeners('conversation/waiting-for-user', scopeTarget(ctx, sessions.runScope(record.id)))
+            .some(({ callback }) => callback(record.id) === true),
           logError: sessions.logError(record.id),
           run,
         };

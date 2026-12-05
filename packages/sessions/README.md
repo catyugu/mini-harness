@@ -46,8 +46,6 @@ The shipped `sessions` entry requires Profile scopes, Profile configuration and 
 
 `scope(id)` identifies the resource's standing composition; `runScope(id)` is its child identity used for execution contributions and observations. Callers should obtain these keys from Sessions rather than constructing an independent identity for the same conversation.
 
-`waitForUser(id, signal)` marks a conversation as waiting for user interaction and returns an idempotent release function. Release it when the interaction settles (for example, in a `finally` block). Aborting the operation's signal also releases the wait. Concurrent waits are independent; `waitingForUser(id)` remains true until the last wait ends. This is transient conversation state, independent of Run execution, and is cleared on conversation deletion or Sessions disposal. Plugins still own their interactions and cancellation. The existing session change notification publishes transitions; the state is not persisted.
-
 Providers register `beforeDelete` participants to quiesce their work before removal. Workspace removal uses the same recursive conversation-deletion path.
 
 Deletion first blocks affected conversations and descendants, then drains participants. It commits catalog removal and a cleanup journal before removing scoped Profile configuration and managed files. Startup completes a committed cleanup journal. Export refuses busy conversations and includes all branches and original uploads. Neither export nor deletion changes project directories.

@@ -19,6 +19,7 @@ type ToolProjectionHandler = (projection: ToolProjection) => NativeToolMessage['
 declare module 'mini-harness/cordis' {
   interface Events {
     'conversation/tool-projection': ToolProjectionHandler;
+    'conversation/waiting-for-user'(sessionId: string): true | void;
   }
 }
 

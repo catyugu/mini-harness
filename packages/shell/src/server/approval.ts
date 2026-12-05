@@ -1,3 +1,4 @@
+import type {} from '@mini-harness/conversation/display-events';
 import type {} from '@mini-harness/conversation-execution/permissions';
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -15,6 +16,15 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
   const changes = ctx.harnessChanges;
   const pending = new Map<string, { info: ShellApproval; settle: (decision: Decision) => void }>();
   const approvedCommands = new Map<string, Set<string>>();
+
+  function approvalChanged(sessionId: string) {
+    changes.invalidate('shell-approvals', sessionId);
+    changes.invalidate('sessions', sessionId);
+  }
+
+  ctx.on('conversation/waiting-for-user', (sessionId) => {
+    for (const { info } of pending.values()) if (info.sessionId === sessionId) return true;
+  });
 
   async function authorize(
     sessionId: string,
@@ -36,14 +46,13 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     const key = JSON.stringify([cwd, command]);
     if (approvedCommands.get(sessionId)?.has(key)) return;
 
-    const release = sessions.waitForUser(sessionId, signal);
     const grant = await new Promise<Grant>((resolve, reject) => {
       const info = { id: randomUUID(), sessionId, cwd, command, reason };
       const settle = (decision: Decision) => {
         pending.delete(info.id);
         clearTimeout(timer);
         signal.removeEventListener('abort', abort);
-        changes.invalidate('shell-approvals', sessionId);
+        approvalChanged(sessionId);
         switch (decision) {
           case 'once':
           case 'session':
@@ -64,8 +73,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       timer.unref();
       signal.addEventListener('abort', abort, { once: true });
       pending.set(info.id, { info, settle });
-      changes.invalidate('shell-approvals', sessionId);
-    }).finally(release);
+      approvalChanged(sessionId);
+    });
     checkPermission();
     if (grant === 'session') {
       const commands = approvedCommands.get(sessionId) ?? new Set<string>();

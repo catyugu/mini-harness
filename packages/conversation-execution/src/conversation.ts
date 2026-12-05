@@ -53,8 +53,7 @@ export class ConversationExecution implements ConversationExecutionPort {
   private assertIdle(id: string) {
     this.registry.assertAvailable(id);
     this.assertOpen();
-    if (this.laneTask(id) || this.activeRuns.has(id))
-      throw new DomainError('conflict', 'Conversation is already running');
+    if (this.laneTask(id)) throw new DomainError('conflict', 'Conversation is already running');
   }
 
   private startTask<T>(
