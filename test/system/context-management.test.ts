@@ -1,3 +1,4 @@
+import { messageRecord, transcriptMessage } from '@mini-harness/runs/transcript';
 import { contextSplice, modelContext } from '@mini-harness/runs/model-context';
 import { originalMessage } from '@mini-harness/runs/tool-journal';
 import { projectTimeline } from '@mini-harness/runs/history';
@@ -13,7 +14,7 @@ import { checkpointFixture } from '../support/mock-provider.ts';
 import { fixture } from '../support/api-fixture.ts';
 import { sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
-import { isViewMessage } from '@mini-harness/sessions/message';
+import { isViewMessage } from '@mini-harness/runs/message';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { InputTokenCounts } from '@mini-harness/llm/api';
 
@@ -191,9 +192,10 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   const log = ctx.harnessSessions.log(session.id);
   const submitted = log
     .branch()
-    .filter((entry) => entry.type === 'message' && entry.message.role === 'user')
+    .map((entry) => ({ id: entry.id, message: transcriptMessage(entry)?.message }))
+    .filter(({ message }) => message?.role === 'user')
     .at(-1);
-  assert.ok(submitted?.type === 'message');
+  assert.ok(submitted?.message?.role === 'user');
   const normal = modelAuditEntries(log).filter(
     (entry) => entry.type === 'model-request' && !entry.request.purpose,
   );
@@ -509,7 +511,7 @@ test('native compaction reduces context and preserves message identities and his
   assert.match(small.body.error, /Nothing to compact/);
   const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  log.append({ type: 'message', message: { role: 'user', content: [image], timestamp: 1 } });
+  log.append(messageRecord({ message: { role: 'user', content: [image], timestamp: 1 } }));
   for (let turn = 0; turn < 6; turn++)
     await sendRun(
       app.runtime.plugins.ctx.harnessRuns,

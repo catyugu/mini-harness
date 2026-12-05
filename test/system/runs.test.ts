@@ -1,6 +1,6 @@
 import { projectTimeline } from '@mini-harness/runs/history';
 import { sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/sessions/message';
+import { isViewMessage } from '@mini-harness/runs/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';

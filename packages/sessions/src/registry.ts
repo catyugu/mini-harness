@@ -34,8 +34,6 @@ import {
   readAttachmentFile,
   storeAttachments,
 } from './storage.ts';
-import { prepareInput } from '@mini-harness/input/prepare';
-import type { Attachment } from '@mini-harness/input/message';
 
 type Participant = Parameters<SessionStore['beforeDelete']>[0];
 
@@ -82,7 +80,7 @@ export class SessionRegistry implements SessionStore {
 
   private notify(id: string, deleted = false, entry?: SessionEntry) {
     const record =
-      entry && advancesBranch(entry) && (entry.displays?.length || entry.type !== 'message')
+      entry && advancesBranch(entry)
         ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
         : undefined;
     this.events.dispatchEvent(
@@ -92,9 +90,7 @@ export class SessionRegistry implements SessionStore {
           deleted,
           record,
           entryId: entry?.id,
-          entryType: entry?.type,
           namespace: entry?.type === 'plugin-record' ? entry.namespace : undefined,
-          acknowledges: entry?.type === 'message' ? entry.inboxId : undefined,
         },
       }),
     );
@@ -261,9 +257,8 @@ export class SessionRegistry implements SessionStore {
     return nativeFile(this.paths, record);
   }
 
-  prepareInput(id: string, text: unknown, attachments?: Attachment[]) {
+  storeAttachments(id: string, files: readonly { id: string; bytes: Buffer }[]) {
     const record = this.assertAvailable(id);
-    const { files, ...prepared } = prepareInput(text, attachments);
     if (files.length) {
       const directory = attachmentDirectory(this.nativeFile(record), true)!;
       storeAttachments(directory, files);
@@ -271,7 +266,6 @@ export class SessionRegistry implements SessionStore {
       syncDirectory(dirname(directory));
       syncDirectory(dirname(dirname(directory)));
     }
-    return prepared;
   }
 
   attachmentDirectory(id: string) {
@@ -344,13 +338,10 @@ export class SessionRegistry implements SessionStore {
     );
   }
 
-  messageEntry(id: string, entryId: string) {
+  entry(id: string, entryId: string) {
     const index = this.indexes.get(id);
-    const address = index?.projection.messages.get(entryId);
-    if (!index || !address) return;
-    const entry = this.readIndexed(index.record, address);
-    if (entry.type !== 'message') throw new Error('Invalid indexed message');
-    return entry;
+    const address = index?.projection.entries.get(entryId);
+    if (index && address) return this.readIndexed(index.record, address);
   }
 
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[] {
@@ -493,13 +484,8 @@ export class SessionRegistry implements SessionStore {
       const log = this.log(id);
       const attachments: Record<string, string> = {};
       for (const entry of log.entries()) {
-        const ids =
-          entry.type === 'message'
-            ? entry.presentation?.attachments.flatMap(({ id }) => id ?? [])
-            : entry.type === 'plugin-record'
-              ? entry.attachments
-              : undefined;
-        for (const attachmentId of ids ?? []) {
+        if (entry.type !== 'plugin-record') continue;
+        for (const attachmentId of entry.attachments ?? []) {
           if (Object.hasOwn(attachments, attachmentId)) continue;
           const bytes = this.readAttachment(id, attachmentId);
           if (!bytes) throw new Error('Missing uploaded attachment: ' + attachmentId);

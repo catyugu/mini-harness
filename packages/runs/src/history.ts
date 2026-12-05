@@ -1,5 +1,7 @@
 import { originalMessage } from './tool-journal.ts';
-import { displayMessage, displayRecords } from '@mini-harness/sessions/projection';
+import { displayMessage } from './message-view.ts';
+import { transcriptMessage } from './transcript.ts';
+import { displayRecords } from '@mini-harness/sessions/projection';
 import type { SessionContext } from './model-context.ts';
 import type { PluginRecordQuery, SessionStore } from '@mini-harness/sessions/records';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
@@ -49,9 +51,8 @@ export function projectTimeline(
   }
   for (const entry of branch) {
     advance(entry.seq);
-    if (entry.type === 'message' && entry.selection) {
-      ({ model, thinkingLevel } = entry.selection);
-    }
+    const selection = transcriptMessage(entry)?.selection;
+    if (selection) ({ model, thinkingLevel } = selection);
     timeline.push(...displayRecords(entry, runId));
     const message = originalMessage(log, entry);
     if (!message) continue;

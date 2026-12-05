@@ -1,3 +1,4 @@
+import { messageRecord } from '@mini-harness/runs/transcript';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { NativeAssistantMessage } from '@mini-harness/llm/api';
@@ -12,8 +13,9 @@ import { fixture } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 
 const user = (content: string) => ({
-  type: 'message' as const,
-  message: { role: 'user' as const, content: [{ type: 'text' as const, text: content }], timestamp: 1 },
+  role: 'user' as const,
+  content: [{ type: 'text' as const, text: content }],
+  timestamp: 1,
 });
 
 test('compaction and context edits change model context without deleting conversation history', async (t) => {
@@ -21,14 +23,14 @@ test('compaction and context edits change model context without deleting convers
   const sessions = app.runtime.plugins.ctx.harnessSessions;
   const { id } = sessions.create();
   const log = sessions.log(id);
-  log.append(user('old context'));
-  const keep = log.append(user('recent context'));
+  log.append(messageRecord({ message: user('old context') }));
+  const keep = log.append(messageRecord({ message: user('recent context') }));
   replaceContext(
     log,
     {
       replacements: [
-        { start: 1, deleteCount: 1, insert: [user('redacted recent context').message], preserveSource: true },
-        { start: 0, deleteCount: 1, insert: [user('Summary of earlier conversation:\nSummary').message] },
+        { start: 1, deleteCount: 1, insert: [user('redacted recent context')], preserveSource: true },
+        { start: 0, deleteCount: 1, insert: [user('Summary of earlier conversation:\nSummary')] },
       ],
     },
     log.leafId,
@@ -36,9 +38,12 @@ test('compaction and context edits change model context without deleting convers
   assert.deepEqual(originalMessage(log, log.entry(keep.id))?.content, [
     { type: 'text', text: 'recent context' },
   ]);
-  log.append(user('new question'));
+  log.append(messageRecord({ message: user('new question') }));
   assert.deepEqual(
-    log.branch().flatMap((entry) => (entry.type === 'message' ? [entry.message.content] : [])),
+    log
+      .branch()
+      .map((entry) => originalMessage(log, entry)?.content)
+      .filter(Boolean),
     ['old context', 'recent context', 'new question'].map((text) => [{ type: 'text', text }]),
   );
   assert.deepEqual(
@@ -50,7 +55,7 @@ test('compaction and context edits change model context without deleting convers
   assert.equal(modelContext(log).contextEntryIds[1], keep.id);
   assert.equal(modelContext(log).contextEntryIds.length, modelContext(log).contextMessages.length);
   const compacted = modelContext(log);
-  log.revise(user('new branch'), keep.id, compacted.leafId);
+  log.fork(messageRecord({ message: user('new branch') }), keep.id, compacted.leafId);
   assert.deepEqual(
     modelContext(log).contextMessages.map(({ content }) => content),
     ['old context', 'recent context', 'new branch'].map((text) => [{ type: 'text', text }]),
@@ -79,9 +84,9 @@ test('context replacement resets request validation to the effective messages', 
     state: 'finished' as const,
     timestamp: 3,
   };
-  log.append({ type: 'message', message: call });
-  log.append({ type: 'message', message: result });
-  const summary = user('summary').message;
+  log.append(messageRecord({ message: call }));
+  log.append(messageRecord({ message: result }));
+  const summary = user('summary');
   replaceContext(
     log,
     {
@@ -89,8 +94,8 @@ test('context replacement resets request validation to the effective messages', 
     },
     log.leafId,
   );
-  log.append({ type: 'message', message: call });
-  log.append({ type: 'message', message: result });
+  log.append(messageRecord({ message: call }));
+  log.append(messageRecord({ message: result }));
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {

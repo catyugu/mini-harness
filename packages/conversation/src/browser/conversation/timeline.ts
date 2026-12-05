@@ -1,5 +1,5 @@
 import type { RunHistoryEntry } from '@mini-harness/runs/run-state';
-import type { MessageContent, ViewMessage } from '@mini-harness/sessions/message';
+import type { MessageContent, ViewMessage } from '@mini-harness/runs/message';
 import type { LiveRecord, ToolProgress } from '@mini-harness/runs/stream';
 import type { MessageActionTarget } from '../history-api.ts';
 

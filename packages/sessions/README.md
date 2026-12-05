@@ -29,12 +29,12 @@ The [public contract](src/records.ts) groups four kinds of operation:
 
 - Catalog and identity: create, list, rename, ancestry, workspace association and stable runtime scope keys. A conversation can exist without a workspace.
 - History storage: selected leaf, read-only inspection and diagnostics.
-- Persistence: append through the log port, prepare and retain original input attachments, read stored attachments, and create owner-specific record access.
+- Persistence: append through the log port, retain original uploads by content identity, read stored attachments, and create owner-specific record access.
 - Lifetime: availability checks, deletion participants, export and recursive deletion.
 
 `log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` provides the read-only type of the same record interface.
 
-`pluginRecords(id, namespace, query?)` reads committed records in a stable domain or private plugin namespace across all branches. A plugin can query a single key or filter by key prefix before applying a limit. `messageEntry(id, entryId)` reads a stored message by its record address. For a key reused across records, queries return the latest value at its original position. Plugins can append session-scoped records using `scope: 'session'` to keep the branch leaf unchanged. The owning plugin interprets the payload and handles recovery.
+`pluginRecords(id, namespace, query?)` reads committed records in a stable domain or private plugin namespace across all branches. A plugin can query a single key or filter by key prefix before applying a limit. `entry(id, entryId)` reads any committed record by ID. `log.fork(event, parentId, expectedLeafId)` atomically commits a branch record to a selected parent. For a key reused across records, queries return the latest value at its original position. Plugins can append session-scoped records using `scope: 'session'` to keep the branch leaf unchanged. The owning plugin interprets the payload and handles recovery.
 
 `rename` defaults to a manual title. An automatic rename can replace an automatic title and applies the same length limit. Sessions preserves manual titles and rejects renames for conversations being deleted or already removed.
 
@@ -56,6 +56,6 @@ Malformed logs are reported through diagnostics and isolated to their conversati
 
 ## Implementation and testing
 
-[registry.ts](src/registry.ts) owns access, writer caching and deletion. [record-log.ts](src/record-log.ts) owns durable framing; [log.ts](src/log.ts) and [projection.ts](src/projection.ts) validate native messages and generic plugin records; [storage.ts](src/storage.ts) owns managed log and attachment paths.
+[registry.ts](src/registry.ts) owns access, writer caching and deletion. [log.ts](src/log.ts) owns durable framing and validates record envelopes; [storage.ts](src/storage.ts) owns managed log and attachment paths.
 
 [Log tests](tests/log.test.ts) cover branches, durable input and corruption. [Registry tests](tests/registry.test.ts) cover deletion recovery, catalog validation and exports. See [session coordination](../../docs/subsystems/sessions.md) for how Runs and the browser consume this owner.

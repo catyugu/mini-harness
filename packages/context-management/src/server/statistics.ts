@@ -1,3 +1,4 @@
+import { transcriptMessage } from '@mini-harness/runs/transcript';
 import { contextSplice } from '@mini-harness/runs/model-context';
 import { toolRecord } from '@mini-harness/runs/tool-journal';
 import { modelAudit, type ModelAttempt } from '@mini-harness/runs/model-audit';
@@ -60,8 +61,8 @@ function observe(entry: SessionEntry): Observation | undefined {
       type: 'context-replace',
       occupancy: occupancy(splice.measurement, splice.measurement.model),
     };
-  if (entry.type !== 'message') return;
-  const { message } = entry;
+  const message = transcriptMessage(entry)?.message;
+  if (!message) return;
   switch (message.role) {
     case 'user':
       return { id, parentId, type: 'user' };

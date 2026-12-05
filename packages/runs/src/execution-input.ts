@@ -1,6 +1,7 @@
 import type { MessageOrigin } from '@mini-harness/input/message';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
-import { displayMessage } from '@mini-harness/sessions/projection';
+import { displayMessage } from './message-view.ts';
+import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks/api';
 import type { PreparedRunInput, RevisionInput, RunExecutionInput } from './execution-api.ts';
 import { Inbox } from './inbox.ts';
@@ -19,21 +20,21 @@ export function executionInput(
   function commit(prepared: PreparedRunInput, origin: MessageOrigin, inboxId?: string) {
     signal.throwIfAborted();
     const edit = inboxId === undefined ? revision : undefined;
-    const event = {
-      type: 'message',
-      message: { role: 'user', content: prepared.content, timestamp: Date.now() },
+    const message = { role: 'user', content: prepared.content, timestamp: Date.now() } as const;
+    const event = messageRecord({
+      message,
       presentation: prepared.presentation,
       selection: prepared.selection,
       inboxId,
       origin,
-    } as const;
-    const entry = edit ? log.revise(event, edit.parentId, edit.expectedLeafId) : log.append(event);
+    });
+    const entry = edit ? log.fork(event, edit.parentId, edit.expectedLeafId) : log.append(event);
     emit({
       type: 'user',
       source: origin.source,
       ...prepared.selection,
       revised: Boolean(edit),
-      message: displayMessage(entry, event.message, task.id),
+      message: displayMessage(entry, message, task.id),
     });
   }
   return {
@@ -55,13 +56,13 @@ export function executionInput(
       commit: (prepared) => commit(prepared, { source: 'user' }),
     },
     assistant(message, displays) {
-      const entry = log.append({ type: 'message', message, displays });
+      const entry = log.append({ ...messageRecord({ message }), displays });
       emit({ type: 'assistant-end', message: displayMessage(entry, message, task.id) });
     },
     toolResult(message, args, executionId) {
       const entry = executionId
         ? acceptToolResult(log, executionId, message.content)
-        : log.append({ type: 'message', message });
+        : log.append(messageRecord({ message }));
       emit({ type: 'tool-end', message: displayMessage(entry, message, task.id, args) });
     },
     emit,

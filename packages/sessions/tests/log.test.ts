@@ -1,5 +1,4 @@
-import { displayMessage, displayRecords } from '../src/projection.ts';
-import { expectPresent } from '../../../test/support/required.ts';
+import { displayRecords } from '../src/projection.ts';
 import assert from 'node:assert/strict';
 import {
   appendFileSync,
@@ -15,7 +14,6 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import type { NativeAssistantMessage } from '@mini-harness/llm/api';
 import { SessionLog } from '../src/log.ts';
 
 function fixture(t: test.TestContext) {
@@ -33,57 +31,30 @@ function fixture(t: test.TestContext) {
   });
   return { root, file, open };
 }
-const user = (content: string) => ({
-  type: 'message' as const,
-  message: { role: 'user' as const, content: [{ type: 'text' as const, text: content }], timestamp: 1 },
-});
+const note = (data: string) => ({ type: 'plugin-record' as const, namespace: 'notes', data });
+const notes = (log: SessionLog, leafId = log.leafId) =>
+  log
+    .branch(leafId)
+    .flatMap((entry) => (entry.type === 'plugin-record' && entry.namespace === 'notes' ? [entry.data] : []));
 
-test('native log retains model semantics and gives defensive read projections', (t) => {
+test('native records survive reopen and reads cannot mutate the log', (t) => {
   const { open, file } = fixture(t);
   const log = open();
-  const message: NativeAssistantMessage = {
-    role: 'assistant',
-    content: [
-      { type: 'thinking', thinking: 'reasoning', thinkingSignature: 'signed' },
-      { type: 'text', text: 'answer', textSignature: 'text-signature' },
-      {
-        type: 'toolCall',
-        id: 'tool-1',
-        name: 'test',
-        arguments: { value: 1 },
-        thoughtSignature: 'tool-signature',
-      },
-    ],
-    timestamp: 2,
-    provider: 'test',
-    model: 'model',
-    stopReason: 'toolUse',
-    usage: { input: 2, output: 3, totalTokens: 5, cacheRead: 0, cacheWrite: 0 },
-    providerData: { api: 'test-api', responseId: 'continuation' },
-  };
-  log.append(user('question'));
-  log.append({ type: 'message', message });
-  assert.ok(readFileSync(file, 'utf8').endsWith('\n'));
-  const snapshot = log.branch();
-  snapshot.length = 0;
-  const entries = log.entries();
-  entries.length = 0;
-  assert.equal(log.entries().length, 2);
+  log.append(note('question'));
+  const payload = { nested: { value: 'answer' } };
+  log.append({ ...note('answer'), data: payload });
+  const snapshot = log.branch()[1];
+  assert.ok(snapshot.type === 'plugin-record');
+  (snapshot.data as typeof payload).nested.value = 'mutated';
   log.close();
-  assert.deepEqual(
-    open()
-      .branch()
-      .flatMap((entry) => (entry.type === 'message' ? [entry.message] : []))
-      .at(-1),
-    message,
-  );
+  assert.deepEqual(notes(open()), ['question', payload]);
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
 });
 
 test('operational entries keep the transcript leaf stable and revision uses compare-and-swap', (t) => {
   const { open } = fixture(t);
   const log = open();
-  const first = log.append(user('original'));
+  const first = log.append(note('original'));
   log.append({
     type: 'plugin-record',
     namespace: 'plugin:fixture',
@@ -92,55 +63,34 @@ test('operational entries keep the transcript leaf stable and revision uses comp
   });
   assert.equal(log.leafId, first.id);
   assert.equal(log.entries().length, 2);
-  const second = log.revise(user('revised'), null, first.id);
-  assert.deepEqual(
-    log
-      .branch()
-      .flatMap((entry) => (entry.type === 'message' ? [entry.message] : []))
-      .map(({ content }) => content),
-    ['revised'].map((text) => [{ type: 'text', text }]),
-  );
-  assert.throws(() => log.revise(user('stale revision'), null, first.id), /Conversation changed/);
+  const second = log.fork(note('revised'), null, first.id);
+  assert.deepEqual(notes(log), ['revised']);
+  assert.throws(() => log.fork(note('stale revision'), null, first.id), /Conversation changed/);
   assert.equal(log.leafId, second.id);
   assert.equal(log.branch(first.id)[0].id, first.id);
-  assert.deepEqual(
-    log
-      .branch(first.id)
-      .flatMap((entry) => (entry.type === 'message' ? [entry.message] : []))
-      .map(({ content }) => content),
-    ['original'].map((text) => [{ type: 'text', text }]),
-  );
-  assert.deepEqual(
-    log.branch(null).flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
-    [],
-  );
+  assert.deepEqual(notes(log, first.id), ['original']);
+  assert.deepEqual(log.branch(null), []);
   assert.equal(log.leafId, second.id);
 });
 
 test('recovery discards only a torn final record and preserves every acknowledged record', (t) => {
   const { open, file } = fixture(t);
   let log = open();
-  log.append(user('durable'));
+  log.append(note('durable'));
   log.close();
   const original = readFileSync(file, 'utf8');
   appendFileSync(file, '{"version":1,"seq":2,"type":"mess');
   log = open();
   assert.equal(readFileSync(file, 'utf8'), original);
-  log.append(user('after recovery'));
+  log.append(note('after recovery'));
   log.close();
-  assert.deepEqual(
-    open()
-      .branch()
-      .flatMap((entry) => (entry.type === 'message' ? [entry.message] : []))
-      .map(({ content }) => content),
-    ['durable', 'after recovery'].map((text) => [{ type: 'text', text }]),
-  );
+  assert.deepEqual(notes(open()), ['durable', 'after recovery']);
 });
 
 test('complete corrupt records fail closed without truncating history', (t) => {
   const { open, file } = fixture(t);
   const log = open();
-  log.append(user('durable'));
+  log.append(note('durable'));
   log.close();
   appendFileSync(file, '{"invalid":true}\n');
   const bytes = readFileSync(file);
@@ -151,7 +101,7 @@ test('complete corrupt records fail closed without truncating history', (t) => {
 test('checksum changes fail closed even when the record remains valid JSON', (t) => {
   const { open, file } = fixture(t);
   const log = open();
-  log.append(user('original'));
+  log.append(note('original'));
   log.close();
   writeFileSync(file, readFileSync(file, 'utf8').replace('original', 'tampered'));
   assert.throws(() => open(), /checksum/);
@@ -160,11 +110,11 @@ test('checksum changes fail closed even when the record remains valid JSON', (t)
 test('a writer refuses an externally changed file size without overwriting any bytes', (t) => {
   const { open, file } = fixture(t);
   const log = open();
-  log.append(user('acknowledged'));
+  log.append(note('acknowledged'));
   appendFileSync(file, 'external write\n');
   const bytes = readFileSync(file);
   assert.throws(() => log.serialize(), /size changed/);
-  assert.throws(() => log.append(user('must not overwrite')), /size changed/);
+  assert.throws(() => log.append(note('must not overwrite')), /size changed/);
   assert.throws(() => log.serialize(), /closed/);
   assert.deepEqual(readFileSync(file), bytes);
 });
@@ -172,10 +122,10 @@ test('a writer refuses an externally changed file size without overwriting any b
 test('log writers reject symlinks, hardlinks, and replaced paths', (t) => {
   const { open, file, root } = fixture(t);
   const log = open();
-  log.append(user('safe'));
+  log.append(note('safe'));
   renameSync(file, join(root, 'old.jsonl'));
   writeFileSync(file, 'unrelated');
-  assert.throws(() => log.append(user('late')), /replaced/);
+  assert.throws(() => log.append(note('late')), /replaced/);
   assert.throws(() => log.serialize(), /closed/);
   rmSync(file);
   symlinkSync(join(root, 'old.jsonl'), file);
@@ -185,25 +135,10 @@ test('log writers reject symlinks, hardlinks, and replaced paths', (t) => {
   assert.throws(() => open(), /outside managed storage/);
 });
 
-test('attachments retain full model input while display keeps the submitted text and labels', (t) => {
-  const { open } = fixture(t);
-  const log = open();
-  log.append({
-    ...user('read this\n\nAttached file: "secret.txt"\ncontents'),
-    presentation: { userText: 'read this', attachments: [{ name: 'secret.txt', mimeType: 'text/plain' }] },
-  });
-  const entry = log.branch()[0];
-  assert.ok(entry.type === 'message' && entry.message.role === 'user');
-  const displayed = displayMessage(entry, entry.message);
-  assert.deepEqual(displayed.content, [{ type: 'text', text: 'read this' }]);
-  assert.equal(expectPresent(displayed.attachments[0], 'session attachment').name, 'secret.txt');
-  assert.match(JSON.stringify(entry.message.content), /contents/);
-});
-
 test('display records resolve explicitly selected content on the committed branch', (t) => {
   const { open } = fixture(t);
   let log = open();
-  const first = log.append(user('before'));
+  const first = log.append(note('before'));
   const owner = { pluginId: 'notes', instanceId: 'notes' };
   const record = log.append({
     type: 'plugin-record',
@@ -228,11 +163,5 @@ test('display records resolve explicitly selected content on the committed branc
     ],
   );
   assert.equal(log.branch(first.id).flatMap((entry) => displayRecords(entry)).length, 0);
-  assert.deepEqual(
-    log
-      .branch()
-      .flatMap((entry) => (entry.type === 'message' ? [entry.message] : []))
-      .map(({ content }) => content),
-    ['before'].map((text) => [{ type: 'text', text }]),
-  );
+  assert.deepEqual(notes(log), ['before']);
 });

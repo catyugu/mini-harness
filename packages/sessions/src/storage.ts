@@ -127,8 +127,10 @@ export function readAttachmentFile(directory: string, id: string): Buffer | unde
   }
 }
 
-export function storeAttachments(directory: string, files: { id: string; bytes: Buffer }[]) {
+export function storeAttachments(directory: string, files: readonly { id: string; bytes: Buffer }[]) {
   for (const { id, bytes } of files) {
+    if (!/^[a-f0-9]{64}$/.test(id) || createHash('sha256').update(bytes).digest('hex') !== id)
+      throw new Error('Invalid attachment content identity');
     if (readAttachmentFile(directory, id)) continue;
     const temporary = join(directory, randomUUID() + '.tmp');
     try {

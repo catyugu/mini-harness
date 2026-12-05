@@ -15,7 +15,9 @@
     "./history": "./src/history.ts",
     "./model-audit": "./src/model-audit.ts",
     "./model-context": "./src/model-context.ts",
-    "./tool-journal": "./src/tool-journal.ts"
+    "./tool-journal": "./src/tool-journal.ts",
+    "./message": "./src/shared/message.ts",
+    "./transcript": "./src/transcript.ts"
   },
   "miniHarness": {
     "profileModules": {

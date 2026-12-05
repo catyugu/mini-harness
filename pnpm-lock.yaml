@@ -449,12 +449,6 @@ importers:
 
   packages/sessions:
     dependencies:
-      '@mini-harness/input':
-        specifier: workspace:*
-        version: link:../input
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../llm
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform

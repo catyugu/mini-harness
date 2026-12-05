@@ -85,14 +85,7 @@ export const apply = (ctx) => {
     false,
   );
   const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
-  log.revise(
-    {
-      type: 'message',
-      message: { role: 'user', content: [{ type: 'text', text: 'New branch' }], timestamp: Date.now() },
-    },
-    beforePluginRecords,
-    projectTimeline(log).leafId,
-  );
+  log.fork({ type: 'branch' }, beforePluginRecords, projectTimeline(log).leafId);
   assert.deepEqual((await request(notes)).body, []);
   assert.deepEqual(
     (await request('/sessions/' + session.id + '/history')).body.timeline.filter(

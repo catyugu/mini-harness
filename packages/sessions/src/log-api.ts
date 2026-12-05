@@ -1,23 +1,6 @@
 import type { PluginRecord } from './records.ts';
 import type { RecordPresentation } from './shared/display-record.ts';
-import type { ThinkingLevel, ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
-import type { NativeMessage } from '@mini-harness/llm/api';
-
-/** The durable session protocol is independent of any model SDK. */
-type SessionOperation<Data = unknown> =
-  | {
-      type: 'message';
-      message: NativeMessage;
-      presentation?: PreparedMessage;
-      inboxId?: string;
-      origin?: MessageOrigin;
-      selection?: { model: ModelChoice; thinkingLevel?: ThinkingLevel };
-    }
-  | PluginRecord<Data>
-  | { type: 'branch' };
-
-export type SessionEvent<Data = unknown> = SessionOperation<Data> & {
+export type SessionEvent<Data = unknown> = (PluginRecord<Data> | { type: 'branch' }) & {
   displays?: readonly RecordPresentation[];
 };
 
@@ -45,12 +28,8 @@ export interface SessionLogPort {
   branch(leafId?: string | null): SessionEntry[];
   /** Returns only after the complete record has been flushed to durable storage. */
   append(event: SessionEvent, expectedLeafId?: string | null): SessionEntry;
-  /** Commits a replacement message and makes its branch active in one record. */
-  revise(
-    event: Extract<SessionEvent, { type: 'message' }>,
-    parentId: string | null,
-    expectedLeafId: string | null,
-  ): SessionEntry;
+  /** Commits a branch record and makes its branch active in one record. */
+  fork(event: SessionEvent, parentId: string | null, expectedLeafId: string | null): SessionEntry;
   entry(id: string): SessionEntry | undefined;
   latest(namespace: string, key: string): PluginEntry<unknown> | undefined;
 }

@@ -1,3 +1,4 @@
+import { transcriptMessage } from '@mini-harness/runs/transcript';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
@@ -135,9 +136,10 @@ test(
     await sendRun(runs, session.id, 'Follow-up', undefined, { model });
     const log = sessions.log(session.id);
     const sourceEntryId = expectPresent(
-      log
-        .entries()
-        .find((entry) => entry.type === 'message' && entry.origin?.source === 'user' && entry.inboxId)?.id,
+      log.entries().find((entry) => {
+        const message = transcriptMessage(entry);
+        return message?.origin?.source === 'user' && message.inboxId;
+      })?.id,
       'first input',
     );
     await runs.reviseAndStart(session.id, {

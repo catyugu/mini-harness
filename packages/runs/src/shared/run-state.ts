@@ -1,5 +1,5 @@
 import type { TaskState } from '@mini-harness/tasks/api';
-import type { HistoryEntry } from '@mini-harness/sessions/message';
+import type { HistoryEntry } from './message.ts';
 
 export interface RunInfo {
   inputEntryId: string | null;

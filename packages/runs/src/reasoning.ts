@@ -30,7 +30,7 @@ function reasoningRecords() {
     if (event.type !== 'assistant') return;
     live.delete(sink);
     if (event.message.content.some((part) => part.type === 'thinking' && part.thinking && !part.redacted))
-      return [{ owner, kind, title, id: id ?? randomUUID(), source: ['message', 'content'] }];
+      return [{ owner, kind, title, id: id ?? randomUUID(), source: ['data', 'message', 'content'] }];
     if (id) sink.remove(id);
   };
 }

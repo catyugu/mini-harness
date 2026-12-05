@@ -1,6 +1,6 @@
 import { projectTimeline } from '@mini-harness/runs/history';
 import { sendRun } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/sessions/message';
+import { isViewMessage } from '@mini-harness/runs/message';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';

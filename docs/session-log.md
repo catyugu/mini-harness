@@ -52,7 +52,7 @@ hide a partial record. Creating or atomically replacing a log also synchronizes
 its containing directory on platforms that support directory synchronization.
 
 On open, the reader verifies the header, checksums, sequence, unique entry IDs,
-event payloads and ancestry. A final record without its terminating newline is
+record envelopes and ancestry. A final record without its terminating newline is
 an unacknowledged partial write. Writable recovery truncates it after the complete prefix has
 been verified; read-only inspection validates and ignores the incomplete tail without modifying the file. Invalid complete lines, invalid checksums, unknown events and
 invalid ancestry stop loading without rewriting the history.
@@ -64,7 +64,7 @@ it never retries an unknown tool outcome automatically.
 
 ## Conversation branches and projections
 
-User, assistant and tool messages carry typed content-block arrays. Tool results carry a single terminal state. Assistant messages carry a required stop reason; optional error diagnostics never determine that reason.
+Transcript stores user, assistant and tool messages as records in the `conversation/message` namespace. Its payload carries typed content-block arrays. Tool results carry a single terminal state. Assistant messages carry a required stop reason; optional error diagnostics never determine that reason.
 
 The event stream has one append sequence and a selected conversation branch.
 Messages, branch-scoped plugin records, context replacements and branch selections advance the conversation leaf. Session-scoped plugin records

@@ -1,7 +1,7 @@
 import type { RunHistoryEntry } from '@mini-harness/runs/run-state';
 import type { Context } from 'mini-harness/cordis';
 import type { LiveRecord } from '@mini-harness/runs/stream';
-import type { ViewMessage } from '@mini-harness/sessions/message';
+import type { ViewMessage } from '@mini-harness/runs/message';
 import type { RunInfo, RunTermination } from '@mini-harness/runs/run-state';
 import type {
   MessageAction,

@@ -1,3 +1,4 @@
+import { messageRecord, transcriptMessage } from './transcript.ts';
 import { RequestMessages, type InputMeasurement, type NativeMessage } from '@mini-harness/llm/api';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import {
@@ -97,10 +98,8 @@ export function modelContext(log: SessionLogReader, leafId = log.leafId): Sessio
         }
       : { leafId: null, contextMessages: [], contextEntryIds: [] };
   for (const entry of records.reverse()) {
-    if (entry.type === 'message' && entry.selection) {
-      state.model = entry.selection.model;
-      state.thinkingLevel = entry.selection.thinkingLevel;
-    }
+    const selection = transcriptMessage(entry)?.selection;
+    if (selection) ({ model: state.model, thinkingLevel: state.thinkingLevel } = selection);
     const splice = contextSplice(entry);
     if (splice) applyReplacements(state, splice.replacements, entry.id);
     else {
@@ -153,13 +152,14 @@ export function closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
     const execution = executed.get(call.id);
     if (execution) acceptToolResult(log, execution.id, execution.result.content);
     else
-      log.append({
-        type: 'message',
-        message: toolFailure(
-          call,
-          cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
-          'cancelled',
-        ),
-      });
+      log.append(
+        messageRecord({
+          message: toolFailure(
+            call,
+            cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
+            'cancelled',
+          ),
+        }),
+      );
   }
 }

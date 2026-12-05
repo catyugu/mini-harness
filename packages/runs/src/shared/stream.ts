@@ -1,5 +1,5 @@
 import type { NativeToolMessage } from '@mini-harness/llm/api';
-import type { ViewMessage } from '@mini-harness/sessions/message';
+import type { ViewMessage } from './message.ts';
 import type {
   RecordAppend,
   RecordPublisher,

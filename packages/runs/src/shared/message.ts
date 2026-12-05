@@ -1,4 +1,4 @@
-import type { SessionDisplayRecord } from './display-record.ts';
+import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 import type { MessageOrigin } from '@mini-harness/input/message';
 import type {
   NativeAssistantMessage,

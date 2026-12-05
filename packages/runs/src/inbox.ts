@@ -1,3 +1,4 @@
+import { transcriptMessage } from './transcript.ts';
 import { recordIn, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import { messageModes, type MessageMode, type QueueEntry } from './shared/queue.ts';
 
@@ -63,8 +64,9 @@ class InboxProjection {
           break;
         }
       }
-      if (entry.type === 'message' && entry.inboxId) {
-        if (entry.message.role !== 'user' || !this.pending.delete(entry.inboxId))
+      const message = transcriptMessage(entry);
+      if (message?.inboxId) {
+        if (message.message.role !== 'user' || !this.pending.delete(message.inboxId))
           throw new Error('Inbox input is not pending');
       }
       this.seq = entry.seq;

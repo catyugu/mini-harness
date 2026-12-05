@@ -160,7 +160,7 @@ test(
     assert.equal(exported.status, 200);
     const document = await exported.json();
     assert.equal(document.sessions[0].id, session.id);
-    assert.ok(document.sessions[0].log.includes('\"type\":\"message\"'));
+    assert.ok(document.sessions[0].log.includes('"namespace":"conversation/message"'));
 
     const deleted = await fetch(newBase + '/api/sessions/delete', {
       method: 'POST',

@@ -2,7 +2,7 @@ import type { RunHistoryEntry } from '@mini-harness/runs/run-state';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm/api';
 import type { Context } from 'mini-harness/cordis';
-import type { ViewMessage } from '@mini-harness/sessions/message';
+import type { ViewMessage } from '@mini-harness/runs/message';
 
 export interface ToolProjection {
   sessionId: string;

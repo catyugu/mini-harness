@@ -13,15 +13,13 @@ import {
   writeSync,
 } from 'node:fs';
 import { dirname } from 'node:path';
-import { isThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/plugin-api/selection';
-import { validateNativeMessage } from '@mini-harness/llm/api';
 import { recordIn, type SessionEntry, type SessionEvent, type SessionLogPort } from './log-api.ts';
 import { displayContent } from './projection.ts';
 
 export interface LogIndex {
   records: Map<string, Map<string, RecordAddress>>;
-  messages: Map<string, RecordAddress>;
+  entries: Map<string, RecordAddress>;
 }
 
 interface LogHeader {
@@ -86,7 +84,7 @@ export function readRecordAt(file: string, address: RecordAddress): SessionEntry
 
 /** Owns the durable session protocol, its writer and record indexes. */
 export class SessionLog implements SessionLogPort {
-  readonly index: LogIndex = { records: new Map(), messages: new Map() };
+  readonly index: LogIndex = { records: new Map(), entries: new Map() };
   private handle!: number;
   private readonly records: SessionEntry[] = [];
   private readonly byId = new Map<string, SessionEntry>();
@@ -172,7 +170,7 @@ export class SessionLog implements SessionLogPort {
     this.byId.set(entry.id, entry);
     if (advancesBranch(entry)) this.currentLeafId = entry.id;
     const address = { id: entry.id, offset, length };
-    if (entry.type === 'message') this.index.messages.set(entry.id, address);
+    this.index.entries.set(entry.id, address);
     if (entry.type === 'plugin-record') {
       const key = entry.namespace;
       const addresses = this.index.records.get(key) ?? new Map();
@@ -254,11 +252,8 @@ export class SessionLog implements SessionLogPort {
     return this.persist(event, this.leafId, expectedLeafId);
   }
 
-  revise(
-    event: Extract<SessionEvent, { type: 'message' }>,
-    parentId: string | null,
-    expectedLeafId: string | null,
-  ) {
+  fork(event: SessionEvent, parentId: string | null, expectedLeafId: string | null) {
+    if (!advancesBranch(event)) throw new Error('Cannot fork with a session-scoped record');
     return this.persist(event, parentId, expectedLeafId);
   }
 
@@ -325,19 +320,6 @@ function validateEvent(event: SessionEvent) {
     displayContent(event, display);
   }
   switch (event.type) {
-    case 'message':
-      validateNativeMessage(event.message);
-      if (event.selection) {
-        const { model, thinkingLevel } = event.selection;
-        if (
-          event.message.role !== 'user' ||
-          typeof model?.provider !== 'string' ||
-          typeof model.id !== 'string' ||
-          (thinkingLevel !== undefined && !isThinkingLevel(thinkingLevel))
-        )
-          throw new Error('Invalid user model selection');
-      }
-      return;
     case 'plugin-record': {
       if (typeof event.namespace !== 'string' || !event.namespace.trim())
         throw new Error('Invalid record namespace');

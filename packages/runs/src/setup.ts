@@ -1,3 +1,4 @@
+import { transcriptMessage, transcriptNamespace } from './transcript.ts';
 import { inboxNamespace } from './inbox.ts';
 import { observe } from '@mini-harness/plugin-api/observations';
 import type { Context } from 'mini-harness/cordis';
@@ -21,7 +22,11 @@ export function setup(ctx: Context) {
   ctx.on('harness/start', () => runs.recover());
   ctx.effect(() => {
     const changed = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail.record)
+      if (
+        event instanceof CustomEvent &&
+        event.detail.record &&
+        (event.detail.namespace !== transcriptNamespace || event.detail.record.records.length)
+      )
         runs.branchChanged(event.detail.id, event.detail.record);
     };
     catalog.events.addEventListener('change', changed);
@@ -33,8 +38,12 @@ export function setup(ctx: Context) {
     transport.effect(() => {
       const changed = (event: Event) => {
         if (!(event instanceof CustomEvent)) return;
-        const { id, namespace, acknowledges } = event.detail;
-        if (acknowledges || namespace === inboxNamespace) changes.invalidate('queue', id);
+        const { id, namespace, entryId } = event.detail;
+        if (
+          namespace === inboxNamespace ||
+          (namespace === transcriptNamespace && transcriptMessage(catalog.entry(id, entryId))?.inboxId)
+        )
+          changes.invalidate('queue', id);
       };
       catalog.events.addEventListener('change', changed);
       return () => catalog.events.removeEventListener('change', changed);

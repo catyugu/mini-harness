@@ -1,5 +1,7 @@
+import { transcriptMessage } from './transcript.ts';
+import { prepareInput } from '@mini-harness/input/prepare';
 import type { RecordAppend } from '@mini-harness/sessions/display-record';
-import { userContent } from '@mini-harness/sessions/user-content';
+import { userContent } from './user-content.ts';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
@@ -133,7 +135,7 @@ export class Runs implements RunPort {
   private launch(id: string, revision?: Revision, accepted?: (info: RunInfo) => void) {
     const record = this.assertIdle(id);
     const prepared = revision && {
-      ...this.registry.prepareInput(id, revision.message, revision.attachments),
+      ...this.prepareInput(id, revision.message, revision.attachments),
       model: revision.model,
       thinkingLevel: revision.thinkingLevel,
       parentId: revision.parentId,
@@ -226,6 +228,12 @@ export class Runs implements RunPort {
     return { info, task: events.handle };
   }
 
+  private prepareInput(id: string, text: string, attachments?: Attachment[]) {
+    const { files, ...prepared } = prepareInput(text, attachments);
+    this.registry.storeAttachments(id, files);
+    return prepared;
+  }
+
   send(id: string, input: RunSubmission) {
     this.assertOpen();
     this.registry.assertAvailable(id);
@@ -246,7 +254,7 @@ export class Runs implements RunPort {
     inbox.enqueue({
       id: messageId,
       ...selection,
-      ...this.registry.prepareInput(id, input.message, input.attachments),
+      ...this.prepareInput(id, input.message, input.attachments),
       ...(origin.source === 'user' && { resume: true }),
     });
     const active = this.current(id);
@@ -326,8 +334,10 @@ export class Runs implements RunPort {
         if (log.leafId !== expectedLeafId)
           throw new DomainError('conflict', 'Conversation changed; refresh before editing');
         const source = log.branch().find((entry) => entry.id === sourceEntryId);
-        if (source?.type !== 'message' || source.message.role !== 'user') return;
-        const { attachments } = userContent(source.message.content, source.presentation);
+        if (!source) return;
+        const data = transcriptMessage(source);
+        if (data?.message.role !== 'user') return;
+        const { attachments } = userContent(data.message.content, data.presentation);
         return {
           parentId: source.parentId,
           images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
@@ -391,7 +401,7 @@ export class Runs implements RunPort {
     const run = this.info(id);
     if (run?.id !== runId || run.state !== 'failed')
       throw new DomainError('conflict', 'This run is no longer the failed conversation run');
-    const input = run.inputEntryId && this.registry.messageEntry(id, run.inputEntryId);
+    const input = run.inputEntryId && transcriptMessage(this.registry.entry(id, run.inputEntryId));
     if (!input || input.message.role !== 'user') return;
     const { message, presentation, selection } = input;
     const attachments: Attachment[] = [],
@@ -432,7 +442,7 @@ export class Runs implements RunPort {
     const run = record.data;
     const answer =
       run.state === 'completed' && run.answerEntryId
-        ? this.registry.messageEntry(id, run.answerEntryId)?.message
+        ? transcriptMessage(this.registry.entry(id, run.answerEntryId))?.message
         : undefined;
     return {
       run,

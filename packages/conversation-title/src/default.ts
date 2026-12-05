@@ -11,19 +11,12 @@ const plugin: Plugin.Object = {
   inject: ['harnessSessions'],
   apply(ctx) {
     const sessions = ctx.harnessSessions;
-    const listener = (event: Event) => {
-      const { id, entryId, acknowledges } = (event as CustomEvent).detail;
-      if (!acknowledges || sessions.get(id)?.title !== 'New conversation') return;
-      try {
-        const title = firstInputText(sessions, id, entryId);
-        if (title) sessions.rename(id, title, 'auto');
-      } catch (error) {
-        ctx.logger.warn('Could not name conversation: %s', String(error));
-      }
-    };
-    ctx.effect(() => {
-      sessions.events.addEventListener('change', listener);
-      return () => sessions.events.removeEventListener('change', listener);
+    ctx.on('harness/observe', (event) => {
+      if (event.type !== 'input-accepted' || event.source !== 'user') return;
+      const { sessionId, inputEntryId } = event;
+      if (sessions.get(sessionId)?.title !== 'New conversation') return;
+      const title = firstInputText(sessions, sessionId, inputEntryId);
+      if (title) sessions.rename(sessionId, title, 'auto');
     });
   },
 };

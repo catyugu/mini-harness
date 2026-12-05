@@ -1,3 +1,4 @@
+import { transcriptMessage } from './transcript.ts';
 import { validateNativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
 import {
   recordIn,
@@ -50,7 +51,8 @@ export function acceptToolResult(
 }
 
 export function originalMessage(log: SessionLogReader, entry: SessionEntry | undefined, raw = false) {
-  if (entry?.type === 'message') return entry.message;
+  const message = transcriptMessage(entry);
+  if (message) return message.message;
   const accepted = toolRecord(entry);
   if (accepted?.type !== 'accepted') return;
   const { result } = execution(log, accepted.executionId);

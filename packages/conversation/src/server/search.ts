@@ -1,3 +1,4 @@
+import { transcriptMessage } from '@mini-harness/runs/transcript';
 import { scheduler } from 'node:timers/promises';
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import type { SessionStore } from '@mini-harness/sessions/records';
@@ -37,14 +38,15 @@ export async function searchSessions(sessions: SessionStore, query: string, sign
         sessions.inspectLog(id, (log) =>
           log
             .branch()
-            .filter((entry) => entry.type === 'message' && entry.message.role !== 'toolResult')
+            .flatMap((entry) => {
+              const data = transcriptMessage(entry);
+              return data && data.message.role !== 'toolResult' ? [data] : [];
+            })
             .slice(-500),
         ) ?? [];
-      for (const entry of messages.reverse()) {
-        if (entry.type !== 'message') continue;
-        const message = entry.message;
+      for (const { message, presentation } of messages.reverse()) {
         const content =
-          entry.presentation?.userText ??
+          presentation?.userText ??
           message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ');
         hit = find(id, 'message', content.slice(0, 32768));
         if (hit) break;

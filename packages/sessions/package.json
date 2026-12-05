@@ -7,8 +7,6 @@
     "./identity": "./src/shared/identity.ts",
     "./log-api": "./src/log-api.ts",
     "./projection": "./src/projection.ts",
-    "./message": "./src/shared/message.ts",
-    "./user-content": "./src/user-content.ts",
     "./records": "./src/records.ts",
     "./display-record": "./src/shared/display-record.ts"
   },
@@ -18,8 +16,6 @@
     }
   },
   "dependencies": {
-    "@mini-harness/input": "workspace:*",
-    "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",

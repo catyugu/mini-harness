@@ -1,3 +1,4 @@
+import { transcriptMessage } from '@mini-harness/runs/transcript';
 import { recordModelRequest, recordModelAttempt } from '@mini-harness/runs/model-audit';
 import {
   assistantFailed,
@@ -36,8 +37,8 @@ type ProjectMessages = RequestPreparation['projectMessages'];
 function pendingInputStart(log: SessionLogPort, projection: SessionContext) {
   const pending = new Set<string>();
   for (const entry of log.branch().reverse()) {
-    if (entry.type !== 'message') continue;
-    const message = entry.message;
+    const message = transcriptMessage(entry)?.message;
+    if (!message) continue;
     if (message.role === 'assistant' && !assistantFailed(message)) break;
     if (message.role === 'user') pending.add(entry.id);
   }

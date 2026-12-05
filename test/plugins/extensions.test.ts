@@ -1,9 +1,10 @@
+import { messageRecord } from '@mini-harness/runs/transcript';
 import { toolRecord } from '@mini-harness/runs/tool-journal';
 import { projectTimeline } from '@mini-harness/runs/history';
 import { modelContext } from '@mini-harness/runs/model-context';
 import { modelAuditEntries, requestSnapshot, recordModelRequest } from '@mini-harness/runs/model-audit';
 import { sendRun, seedInbox } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/sessions/message';
+import { isViewMessage } from '@mini-harness/runs/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -779,7 +780,7 @@ test('recorded requests reuse their tool schema and restore transformed input', 
     content: [{ type: 'text' as const, text }],
     timestamp: 1,
   });
-  log.append({ type: 'message', message: user('original') });
+  log.append(messageRecord({ message: user('original') }));
   const request = {
     model: { provider: 'test', id: 'model' },
     systemPrompt: 'system',

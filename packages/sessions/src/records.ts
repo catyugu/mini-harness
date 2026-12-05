@@ -2,7 +2,6 @@ import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { SessionRecord } from './shared/identity.ts';
 import type { PluginEntry, SessionEntry, SessionLogPort, SessionLogReader } from './log-api.ts';
 export type { SessionLogPort, SessionEntry, SessionEvent } from './log-api.ts';
-import type { Attachment, ImageInput, PreparedMessage } from '@mini-harness/input/message';
 
 import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 export type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
@@ -42,8 +41,7 @@ export interface SessionStore {
   /** Whether any live operation is waiting for user interaction. */
   waitingForUser(id: string): boolean;
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T, strict?: boolean): T | undefined;
-  /** Read one stored message by entry ID, without opening a history projection. */
-  messageEntry(id: string, entryId: string): Extract<SessionEntry, { type: 'message' }> | undefined;
+  entry(id: string, entryId: string): SessionEntry | undefined;
   /** Select records by key or prefix before reading their payloads. */
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
   logError(id: string): string | undefined;
@@ -58,11 +56,7 @@ export interface SessionStore {
   delete(ids: string[]): Promise<string[]>;
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
   log(id: string): SessionLogPort;
-  prepareInput(
-    id: string,
-    text: unknown,
-    attachments?: Attachment[],
-  ): { text: string; images: ImageInput[]; input: PreparedMessage };
+  storeAttachments(id: string, files: readonly { id: string; bytes: Buffer }[]): void;
   readAttachment(id: string, attachmentId: string): Buffer | undefined;
   attachmentDirectory(id: string): string | undefined;
 }

@@ -1,7 +1,9 @@
+import { messageRecord, transcriptMessage } from '../src/transcript.ts';
+import { prepareInput } from '@mini-harness/input/prepare';
 import { projectTimeline } from '../src/history.ts';
 import { modelContext } from '../src/model-context.ts';
 import { modelAuditEntries, requestSnapshot } from '../src/model-audit.ts';
-import { isViewMessage } from '@mini-harness/sessions/message';
+import { isViewMessage } from '../src/shared/message.ts';
 import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { expectPresent } from '../../../test/support/required.ts';
 import test, { type TestContext } from 'node:test';
@@ -140,10 +142,12 @@ function queueInput(
 ) {
   const log = sessions.log(id);
   const model = options?.model ?? projectTimeline(log).model;
+  const { files, ...prepared } = prepareInput(text, attachments);
+  sessions.storeAttachments(id, files);
   new Inbox(log).enqueue({
     id: randomUUID(),
     mode,
-    ...sessions.prepareInput(id, text, attachments),
+    ...prepared,
     ...options,
     model,
   });
@@ -421,7 +425,7 @@ test('interrupted calls receive an error record before the next prompt and are n
       },
     }),
   );
-  sessions.log(record.id).append({ type: 'message', message: toolsAnswer(call('interrupted', 'change')) });
+  sessions.log(record.id).append(messageRecord({ message: toolsAnswer(call('interrupted', 'change')) }));
   await agent.prompt(ctx, record, 'Continue', () => {}, {
     signal: new AbortController().signal,
   });
@@ -586,7 +590,7 @@ test('steering accepts off, skips deterministic failures and resets incompatible
     new Inbox(log).queue().map(({ id, state }) => [id, state]),
     [['stale-level', 'failed']],
   );
-  assert.equal(log.entries().filter((entry) => entry.type === 'message' && entry.inboxId).length, 4);
+  assert.equal(log.entries().filter((entry) => transcriptMessage(entry)?.inboxId).length, 4);
 });
 
 test(
@@ -848,7 +852,7 @@ test('text models see historical placeholders in the request and audit snapshot,
     },
   });
   const log = sessions.log(record.id);
-  log.append({ type: 'message', message: { role: 'user', content: [image], timestamp: 1 } });
+  log.append(messageRecord({ message: { role: 'user', content: [image], timestamp: 1 } }));
   const choice = { ...model, id: 'text-only' },
     signal = new AbortController().signal;
   await agent.prompt(ctx, record, 'Continue with text', () => {}, { signal, choice });
