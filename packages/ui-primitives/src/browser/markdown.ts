@@ -1,6 +1,6 @@
 import { icon } from './icons.ts';
 import katex from './vendor/katex.ts';
-import { Marked } from './vendor/marked.ts';
+import { Marked, type Token } from './vendor/marked.ts';
 import purify from './vendor/purify.ts';
 
 // Stop display math at paragraph and fence boundaries when its closer is still missing.
@@ -9,15 +9,10 @@ const blockMath =
 const inlineMath =
   /^(?:\$(?![\s$])((?:\\[^\n]|[^\\$`\n])+)(?<!\s)\$(?![\d$])|\\\(((?:\\(?!\))[^\n]|[^\\`\n])+)\\\))/;
 
-export const markdownSource = new WeakMap<HTMLElement, string>();
+type LinkIcon = (href: string) => Parameters<typeof icon>[0] | undefined;
 
-export function renderMarkdown(
-  target: HTMLElement,
-  text: string,
-  linkIcon?: (href: string) => Parameters<typeof icon>[0] | undefined,
-) {
+export function renderMarkdown(target: HTMLElement, text: string, linkIcon?: LinkIcon) {
   target.classList.add('markdown');
-  markdownSource.set(target, text);
   // Only placeholders emitted by this parse can select formulas for rendering.
   const marker = 'math-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
   const formulas = new Map<string, { text: string; displayMode: boolean }>();
@@ -62,7 +57,130 @@ export function renderMarkdown(
       },
     ],
   });
-  const fragment = purify.sanitize(parser.parse(text, { async: false }), {
+  const fragment = markdownFragment(parser.parser(parser.lexer(text)), linkIcon);
+  for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
+    const formula = formulas.get(placeholder.getAttribute('title') ?? '');
+    if (!formula) continue;
+    const { text, displayMode } = formula;
+    const math = document.createElement(displayMode ? 'div' : 'span');
+    if (displayMode) math.className = 'markdown-math';
+    try {
+      katex.render(text, math, {
+        displayMode,
+        trust: false,
+        throwOnError: false,
+        maxSize: 20,
+        maxExpand: 200,
+      });
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      math.classList.add('katex-error');
+      math.textContent = text;
+    }
+    placeholder.replaceWith(math);
+  }
+  target.replaceChildren(fragment);
+}
+
+const gfm = new Marked({ gfm: true });
+const mutableBlocks = 2;
+
+interface RenderedBlock {
+  html: string;
+  nodes: ChildNode[];
+}
+
+function isContent(token: Token) {
+  return token.type !== 'space' && token.type !== 'def';
+}
+
+function containsHtml(token: Token) {
+  if (!token.raw.includes('<')) return false;
+  let found = false;
+  gfm.walkTokens([token], ({ type }) => {
+    if (type === 'html') found = true;
+  });
+  return found;
+}
+
+export function createStreamingMarkdown(target: HTMLElement, linkIcon?: LinkIcon) {
+  target.classList.add('markdown');
+  let tail = '';
+  let trailingCR = false;
+  let blocks: RenderedBlock[] = [];
+
+  return {
+    append(text: string) {
+      if (!text) return;
+      const start = trailingCR && text.startsWith('\n') ? 1 : 0;
+      trailingCR = text.endsWith('\r');
+      const added = text.slice(start).replace(/\r\n?/g, '\n');
+      if (!added) return;
+      tail += added;
+      const tokens = gfm.lexer(tail, { ...gfm.defaults });
+      let keepFrom = tokens.length;
+      for (let remaining = mutableBlocks; keepFrom > 0 && remaining > 0; ) {
+        keepFrom--;
+        if (isContent(tokens[keepFrom])) remaining--;
+      }
+
+      const next: RenderedBlock[] = [];
+      const fragment = document.createDocumentFragment();
+      let matched = 0;
+      function renderBlock(html: string) {
+        const previous = blocks[next.length];
+        if (next.length === matched && previous?.html === html) {
+          next.push(previous);
+          matched++;
+          return;
+        }
+        const block = markdownFragment(html, linkIcon);
+        next.push({ html, nodes: [...block.childNodes] });
+        fragment.append(block);
+      }
+
+      let offset = 0;
+      let frozenEnd = 0;
+      let frozenBlocks = 0;
+      for (const [index, token] of tokens.entries()) {
+        if (containsHtml(token)) {
+          // Raw tags can span tokens when the browser builds the DOM.
+          renderBlock(gfm.parser(tokens.slice(index)));
+          break;
+        }
+        if (isContent(token)) renderBlock(gfm.parser([token]));
+        if (index >= keepFrom || offset === -1) continue;
+
+        // Marked can rewrite raw text while combining tokens. Verify each source span.
+        if (!tail.startsWith(token.raw, offset)) {
+          offset = -1;
+          continue;
+        }
+        offset += token.raw.length;
+        if (tail[offset - 1] === '\n') {
+          frozenEnd = offset;
+          frozenBlocks = next.length;
+        }
+      }
+
+      for (const block of blocks.slice(matched)) {
+        for (const node of block.nodes) node.remove();
+      }
+      target.append(fragment);
+      tail = tail.slice(frozenEnd);
+      blocks = next.slice(frozenBlocks);
+    },
+    reset() {
+      tail = '';
+      trailingCR = false;
+      blocks = [];
+      target.replaceChildren();
+    },
+  };
+}
+
+function markdownFragment(html: string, linkIcon?: LinkIcon) {
+  const fragment = purify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: [
       'a',
@@ -162,26 +280,5 @@ export function renderMarkdown(
     pre.replaceWith(box);
     box.append(header, pre);
   }
-  for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
-    const formula = formulas.get(placeholder.getAttribute('title') ?? '');
-    if (!formula) continue;
-    const { text, displayMode } = formula;
-    const math = document.createElement(displayMode ? 'div' : 'span');
-    if (displayMode) math.className = 'markdown-math';
-    try {
-      katex.render(text, math, {
-        displayMode,
-        trust: false,
-        throwOnError: false,
-        maxSize: 20,
-        maxExpand: 200,
-      });
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error;
-      math.classList.add('katex-error');
-      math.textContent = text;
-    }
-    placeholder.replaceWith(math);
-  }
-  target.replaceChildren(fragment);
+  return fragment;
 }

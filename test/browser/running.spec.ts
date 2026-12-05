@@ -4,21 +4,36 @@ import { join } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
 import { browserTest as test, startIsolatedHost } from '../support/browser.ts';
 
-test('live history remounts and follows the run after navigating away and back', async ({ page, launch }) => {
+test('live Markdown survives reconnection and history remounting, then finalizes from source', async ({
+  page,
+  launch,
+}) => {
+  const code = 'const status = "streaming";';
+  const opening = [
+    '## Beginning of the response',
+    'A [reference][details] and inline math $x^2$.',
+    ...Array.from({ length: 20 }, (_, index) => 'Streaming paragraph ' + (index + 1)),
+    '```js\n' + code + '\n```',
+    '[Live file](stream.txt)',
+  ].join('\r\n\r\n');
+  const ending = '\r\n\r\nFinal paragraph\r\n\r\n[details]: https://example.test/details';
   let finish = () => {};
   const held = new Promise<void>((resolve) => {
     finish = resolve;
   });
   const { host } = await launch({
     reply: ({ messages }) => {
-      if (messages.at(-1)?.content !== 'Keep working') return 'Independent reply';
+      const input = messages.at(-1)?.content;
+      if (input === 'Repeat Markdown') return opening + ending;
+      if (input !== 'Keep working') return 'Independent reply';
       return (async function* () {
-        yield 'Beginning of the response';
+        yield opening;
         await held;
-        yield '\n\nFinal paragraph';
+        yield ending;
       })();
     },
-    prepare({ home, plugins }) {
+    prepare({ cwd, home, plugins }) {
+      writeFileSync(join(cwd, 'stream.txt'), 'Preview during generation');
       const folder = join(plugins, 'stream-observer');
       mkdirSync(folder);
       writeJson(join(folder, 'plugin.json'), {});
@@ -52,37 +67,84 @@ export function apply(ctx) {
     await prompt.fill('Keep working');
     await send.click();
     const replacement = page.getByLabel('Replacement history');
-    await expect(replacement).toHaveText('Beginning of the response');
+    await expect(replacement).toHaveText(opening);
+    let connections = 0;
+    await page.route(/\/api\/sessions\/[^/]+\/events\?/, (route) =>
+      ++connections === 1 ? route.abort('connectionreset') : route.continue(),
+    );
     await page.reload();
-    await expect(replacement).toHaveText('Beginning of the response');
+    await expect(replacement).toHaveText(opening);
+    await expect.poll(() => connections).toBeGreaterThan(1);
     await page.evaluate(() => window.dispatchEvent(new Event('restore-history')));
-    await expect(history.getByText('Beginning of the response', { exact: true })).toBeVisible();
+    const heading = history.getByRole('heading', { name: 'Beginning of the response' });
+    const answers = history.locator('.message.assistant');
+    const formula = answers.locator('.katex');
+    const reference = history.getByRole('link', { name: 'reference', exact: true });
+    await expect(heading).toBeVisible();
+    await expect(answers).toContainText('$x^2$');
+    await expect(formula).toHaveCount(0);
+    await expect
+      .poll(() =>
+        history.evaluate(
+          (node) => node.scrollTop > 0 && node.scrollHeight - node.clientHeight - node.scrollTop < 2,
+        ),
+      )
+      .toBe(true);
+    await expect(reference).toHaveCount(0);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await answers.getByRole('button', { name: 'Copy', exact: true }).click();
+    await expect(answers.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+    expect(await page.evaluate(async () => (await navigator.clipboard.readText()).trimEnd())).toBe(code);
+    await history.getByRole('link', { name: 'Live file' }).click();
+    await expect(
+      page.getByRole('complementary', { name: 'Workspace panel' }).getByText('Preview during generation'),
+    ).toBeVisible();
 
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await prompt.fill('Second conversation');
     await send.click();
-    await expect(history.locator('.message.assistant')).toHaveText('Independent reply');
+    await expect(answers).toHaveText('Independent reply');
     await page.getByRole('button', { name: 'Keep working', exact: true }).click();
-    await expect(history.getByText('Beginning of the response', { exact: true })).toBeVisible();
+    await expect(heading).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
     finish();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
-    await expect(history.locator('.message.assistant')).toHaveCount(1);
+    await expect(answers).toHaveCount(1);
     await expect(history.getByText('Final paragraph', { exact: true })).toBeVisible();
+    await expect(formula).toHaveCount(1);
+    await expect(reference).toHaveAttribute('href', 'https://example.test/details');
+
+    const finalHtml = await answers.innerHTML();
+    await prompt.fill('Repeat Markdown');
+    await send.click();
+    await expect(formula).toHaveCount(2);
+    expect(await answers.last().innerHTML()).toBe(finalHtml);
   } finally {
     finish();
   }
 });
 
-test('the composer can discard queued input, deliver it and stop a response', async ({ page, launch }) => {
+test('the composer can queue, stop and interrupt responses without mixing their Markdown', async ({
+  page,
+  launch,
+}) => {
   let finish = () => {};
-  let waitingFor = '';
+  let waitingForQueue = false;
   const { host } = await launch({
     reply({ messages }) {
       const input = messages.at(-1)?.content;
-      if (input !== 'Wait for the queue' && input !== 'Wait for Stop') return 'Queue delivered';
-      waitingFor = input;
+      if (input === 'Wait for Stop' || input === 'Wait to interrupt')
+        return (async function* () {
+          const heading = input === 'Wait for Stop' ? 'Stoppable response' : 'Interrupted response';
+          yield '### ' + heading + '\n\n**Visible during generation** and $x^2$.';
+          await new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+        })();
+      if (input === 'New reply') return 'New reply after interruption';
+      if (input !== 'Wait for the queue') return 'Queue delivered';
       return new Promise<string>((resolve) => {
+        waitingForQueue = true;
         finish = () => resolve('First reply');
       });
     },
@@ -91,9 +153,10 @@ test('the composer can discard queued input, deliver it and stop a response', as
     await page.goto(host.url + '/#token=' + host.token);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const mode = page.getByRole('button', { name: /^Message sending mode:/ });
+    const answers = page.locator('.message.assistant');
     await prompt.fill('Wait for the queue');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect.poll(() => waitingFor).toBe('Wait for the queue');
+    await expect.poll(() => waitingForQueue).toBe(true);
     await mode.click();
     await page.getByRole('option', { name: 'Queue', exact: true }).click();
     const send = page.getByRole('button', { name: 'Send with Queue', exact: true });
@@ -106,13 +169,31 @@ test('the composer can discard queued input, deliver it and stop a response', as
     await send.click();
     await expect(page.getByText('Queue · Continue', { exact: true })).toBeVisible();
     finish();
-    await expect(page.locator('.message.assistant')).toHaveText(['First reply', 'Queue delivered']);
+    await expect(answers).toHaveText(['First reply', 'Queue delivered']);
     await expect(mode).toBeHidden();
     await prompt.fill('Wait for Stop');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect.poll(() => waitingFor).toBe('Wait for Stop');
+    const stopped = page.getByRole('heading', { name: 'Stoppable response' });
+    await expect(stopped).toBeVisible();
+    await expect(answers.locator('.katex')).toHaveCount(0);
     await page.getByRole('button', { name: 'Stop response' }).click();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+    await expect(answers.locator('.katex')).toHaveCount(1);
+    await expect(stopped).toHaveCount(1);
+    finish();
+    await prompt.fill('Wait to interrupt');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    const interrupted = page.getByRole('heading', { name: 'Interrupted response' });
+    await expect(interrupted).toBeVisible();
+    await mode.click();
+    await page.getByRole('option', { name: 'Interrupt', exact: true }).click();
+    await prompt.fill('New reply');
+    await page.getByRole('button', { name: 'Send with Interrupt' }).click();
+    await expect(page.getByText('Run interrupted', { exact: true })).toBeVisible();
+    await expect(answers).toHaveCount(5);
+    await expect(answers.last()).toHaveText('New reply after interruption');
+    await expect(interrupted).toHaveCount(1);
+    await expect(stopped).toHaveCount(1);
   } finally {
     finish();
   }

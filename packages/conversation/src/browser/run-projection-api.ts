@@ -6,6 +6,8 @@ import type {
 } from '@mini-harness/conversation-execution/stream';
 
 export interface RunProjectionState extends RunActivity {
+  /** While this identity is unchanged, partial only grows by appending text. */
+  partialId: symbol;
   history?: Readonly<RunHistory>;
   run?: RunInfo;
   queue: readonly QueueEntry[];

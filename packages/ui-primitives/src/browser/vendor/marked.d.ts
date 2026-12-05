@@ -1,1 +1,1 @@
-export { Marked } from 'marked';
+export { Marked, type Token } from 'marked';

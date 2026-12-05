@@ -68,12 +68,6 @@
   padding: 6px 11px;
   white-space: pre-wrap;
 }
-.message.assistant {
-  white-space: pre-wrap;
-}
-.message.assistant:has(> *) {
-  white-space: normal;
-}
 .message.assistant > :first-child {
   margin-top: 0;
 }
