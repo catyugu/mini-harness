@@ -12,6 +12,16 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
         join(cwd, 'docs', 'guide.md'),
         [
           '# Guide',
+          '',
+          '- [x] Completed task',
+          '- [ ] Open task',
+          '',
+          'Inline math: $x^2$.',
+          '',
+          '$$',
+          'x^2 + y^2 = z^2',
+          '$$',
+          '',
           '[Sibling](./detail%20file.txt)',
           '[Parent](../other.txt)',
           '[Alias](../docs/../other.txt#section)',
@@ -29,6 +39,11 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await panel.getByText('docs', { exact: true }).click();
   await panel.getByRole('button', { name: 'guide.md', exact: true }).click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
+  const preview = panel.getByRole('tabpanel', { name: 'guide.md' });
+  await expect(preview.locator('input:checked')).toHaveCount(1);
+  await expect(preview.getByRole('checkbox')).toHaveCount(2);
+  await expect(preview.getByRole('checkbox', { checked: false })).toBeDisabled();
+  await expect(preview.locator('.katex')).toHaveCount(2);
   await panel.getByRole('button', { name: 'Source', exact: true }).click();
   await expect(panel.locator('.file-preview')).toContainText('[Sibling](./detail%20file.txt)');
   await panel.getByRole('button', { name: 'Source', exact: true }).click();

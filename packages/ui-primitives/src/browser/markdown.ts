@@ -1,12 +1,64 @@
-import { marked } from './vendor/marked.ts';
+import katex from './vendor/katex.ts';
+import { Marked } from './vendor/marked.ts';
 import purify from './vendor/purify.ts';
+
+// Stop display math at paragraph and fence boundaries when its closer is still missing.
+const blockMath =
+  /^ {0,3}(?:\$\$(?!\$)((?:\\[^\n]|[^\\$\n]|\$(?!\$)|\n(?![ \t]*\n| {0,3}(?:`{3,}|~{3,})))+)\$\$|\\\[((?:\\(?!\])[^\n]|[^\\\n]|\n(?![ \t]*\n| {0,3}(?:`{3,}|~{3,})))+)\\\])[ \t]*(?:\n|$)/;
+const inlineMath =
+  /^(?:\$(?![\s$])((?:\\[^\n]|[^\\$`\n])+)(?<!\s)\$(?![\d$])|\\\(((?:\\(?!\))[^\n]|[^\\`\n])+)\\\))/;
+const inlineOpener = /\$+|\\[(\[]/;
 
 export const markdownSource = new WeakMap<HTMLElement, string>();
 
 export function renderMarkdown(target: HTMLElement, text: string, interactive = true) {
   target.classList.add('markdown');
   markdownSource.set(target, text);
-  const fragment = purify.sanitize(marked.parse(text, { async: false, gfm: true }), {
+  // Only placeholders emitted by this parse can select formulas for rendering.
+  const marker = 'math-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
+  const formulas = new Map<string, { text: string; displayMode: boolean }>();
+  const parser = new Marked({
+    gfm: true,
+    extensions: [
+      {
+        name: 'blockMath',
+        level: 'block',
+        start(src) {
+          for (const opener of src.matchAll(/\n(?= {0,3}(?:\$\$|\\\[))/g)) {
+            const index = opener.index + 1;
+            if (blockMath.test(src.slice(index))) return index;
+          }
+        },
+        tokenizer(src) {
+          const match = blockMath.exec(src);
+          if (match) return { type: 'blockMath', raw: match[0], text: (match[1] ?? match[2]).trim() };
+        },
+        renderer(token) {
+          const title = `${marker}-${formulas.size}`;
+          formulas.set(title, { text: token.text, displayMode: true });
+          return `<p title="${title}"></p>`;
+        },
+      },
+      {
+        name: 'inlineMath',
+        level: 'inline',
+        start: (src) => src.search(inlineOpener),
+        tokenizer(src) {
+          if (this.lexer.state.inRawBlock) return;
+          const match = inlineMath.exec(src);
+          if (match) return { type: 'inlineMath', raw: match[0], text: match[1] ?? match[2] };
+          const opener = inlineOpener.exec(src);
+          if (opener?.index === 0) return { type: 'text', raw: opener[0], text: opener[0] };
+        },
+        renderer(token) {
+          const title = `${marker}-${formulas.size}`;
+          formulas.set(title, { text: token.text, displayMode: false });
+          return `<em title="${title}"></em>`;
+        },
+      },
+    ],
+  });
+  const fragment = purify.sanitize(parser.parse(text, { async: false }), {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: [
       'a',
@@ -100,6 +152,27 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
     header.append(label, copy);
     pre.replaceWith(box);
     box.append(header, pre);
+  }
+  for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
+    const formula = formulas.get(placeholder.getAttribute('title') ?? '');
+    if (!formula) continue;
+    const { text, displayMode } = formula;
+    const math = document.createElement(displayMode ? 'div' : 'span');
+    if (displayMode) math.className = 'markdown-math';
+    try {
+      katex.render(text, math, {
+        displayMode,
+        trust: false,
+        throwOnError: false,
+        maxSize: 20,
+        maxExpand: 200,
+      });
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      math.classList.add('katex-error');
+      math.textContent = text;
+    }
+    placeholder.replaceWith(math);
   }
   target.replaceChildren(fragment);
 }

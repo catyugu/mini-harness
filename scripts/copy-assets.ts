@@ -1,6 +1,14 @@
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
@@ -43,23 +51,28 @@ writeFileSync(
   JSON.stringify(Object.fromEntries(profileModules), null, 2) + '\n',
 );
 
-mkdirSync('dist/packages/ui-primitives/src/browser/vendor', { recursive: true });
-copyFileSync(
-  join(dirname(require.resolve('marked')), 'marked.esm.js'),
-  'dist/packages/ui-primitives/src/browser/vendor/marked.js',
-);
+const primitivesVendor = 'dist/packages/ui-primitives/src/browser/vendor';
+mkdirSync(primitivesVendor, { recursive: true });
+copyFileSync(join(dirname(require.resolve('marked')), 'marked.esm.js'), join(primitivesVendor, 'marked.js'));
 copyFileSync(
   join(dirname(require.resolve('dompurify')), 'purify.es.mjs'),
-  'dist/packages/ui-primitives/src/browser/vendor/purify.js',
+  join(primitivesVendor, 'purify.js'),
 );
 copyFileSync(
   join(dirname(require.resolve('marked')), '..', 'LICENSE'),
-  'dist/packages/ui-primitives/src/browser/vendor/marked.LICENSE',
+  join(primitivesVendor, 'marked.LICENSE'),
 );
 copyFileSync(
   join(dirname(require.resolve('dompurify')), '..', 'LICENSE'),
-  'dist/packages/ui-primitives/src/browser/vendor/purify.LICENSE',
+  join(primitivesVendor, 'purify.LICENSE'),
 );
+
+const katex = dirname(require.resolve('katex'));
+copyFileSync(join(katex, 'katex.mjs'), join(primitivesVendor, 'katex.js'));
+copyFileSync(join(katex, 'katex.min.css'), join(primitivesVendor, 'katex.min.css'));
+copyFileSync(join(katex, '..', 'LICENSE'), join(primitivesVendor, 'katex.LICENSE'));
+// Keep the relative font URLs and fallback formats from the upstream stylesheet.
+cpSync(join(katex, 'fonts'), join(primitivesVendor, 'fonts'), { recursive: true });
 
 for (const owner of readdirSync('vendor', { withFileTypes: true })) {
   if (!owner.isDirectory()) continue;

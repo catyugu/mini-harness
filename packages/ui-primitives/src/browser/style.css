@@ -551,10 +551,18 @@
     padding-inline-start: 12px;
     border-inline-start: 3px solid var(--border);
   }
-  .markdown-table {
+  .markdown-table,
+  .markdown .markdown-math {
     max-width: 100%;
     overflow-x: auto;
     overflow-wrap: normal;
+  }
+  .markdown .katex-display > .katex {
+    min-width: max-content;
+  }
+  .markdown .katex-error {
+    color: var(--danger);
+    white-space: normal;
   }
   .markdown-table table {
     border-collapse: collapse;
