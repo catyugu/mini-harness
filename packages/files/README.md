@@ -17,7 +17,7 @@ The shipped Profile enables the `files` entry. Users can disable it in Plugins. 
 
 The [tool definitions](src/server/tools.ts) own the argument schemas and limits. For example, `read` accepts `{ "path": "README.md", "offset": 1, "limit": 80 }`, and `edit` accepts `{ "path": "notes.txt", "edits": [{ "oldText": "draft", "newText": "reviewed" }] }`. Read and search tools carry the `readOnly` tag; `write` and `edit` do not.
 
-The browser entry registers a workspace-owned directory tab and composer path completion. Open tabs and their lifetime are handled by [UI Layout](../ui-layout/README.md). Files does not own the selected conversation or a second workspace catalog.
+The browser entry registers a workspace-owned directory tab, composer path completion, and conversation cards for `write` and `edit`. Successful cards show the submitted text or ordered replacements from the recorded arguments, including on history replay. Open tabs and their lifetime are handled by [UI Layout](../ui-layout/README.md). Files does not own the selected conversation or a second workspace catalog.
 
 ## Policy and extension points
 

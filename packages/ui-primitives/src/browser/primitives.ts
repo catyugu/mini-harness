@@ -372,6 +372,23 @@ export function scopedElements(root: HTMLElement) {
 }
 
 /** A compact, neutral timeline row. Its content and actions belong to the caller. */
+export interface DiffLine {
+  text: string;
+  tone?: 'added' | 'removed' | 'muted';
+}
+
+export function diffBlock(lines: Iterable<DiffLine>) {
+  const block = document.createElement('pre');
+  block.className = 'code-block ui-diff';
+  for (const { text, tone } of lines) {
+    const line = document.createElement('span');
+    if (tone) line.dataset.tone = tone;
+    line.textContent = text;
+    block.append(line);
+  }
+  return block;
+}
+
 export function recordRow(title: string | HTMLElement, body: HTMLElement, trailing: HTMLElement[] = []) {
   const details = document.createElement('details');
   details.className = 'ui-record ui-disclosure';

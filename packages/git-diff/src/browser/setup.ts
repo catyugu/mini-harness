@@ -1,6 +1,6 @@
 import { fileRoute, refreshOnFileChange } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
+import { button, diffBlock, iconButton, type DiffLine } from '@mini-harness/ui-primitives/primitives';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 
@@ -71,25 +71,15 @@ function setup(ctx: Context) {
         path,
         (signal) => browserRequest(ctx, fileRoute(scope, '/files/diff', { path }), { signal }),
         ({ content, truncated }, body) => {
-          const pre = document.createElement('pre');
-          pre.className = 'diff';
           const lines = content.trimEnd().split('\n');
-          for (const line of lines.slice(0, 5000)) {
-            const span = document.createElement('span');
-            span.className = line.startsWith('@@')
-              ? 'diff-hunk'
-              : /^(?:diff |index |--- |\+\+\+ )/.test(line)
-                ? 'diff-header'
-                : line.startsWith('+')
-                  ? 'added'
-                  : line.startsWith('-')
-                    ? 'removed'
-                    : '';
-            span.textContent = line + '\n';
-            pre.append(span);
-          }
-          if (truncated || lines.length > 5000) pre.append('… Diff is truncated.');
-          body.append(pre);
+          const rows = lines.slice(0, 5000).map((text): DiffLine => {
+            if (/^(?:@@|diff |index |--- |\+\+\+ )/.test(text)) return { text, tone: 'muted' };
+            if (text.startsWith('+')) return { text, tone: 'added' };
+            if (text.startsWith('-')) return { text, tone: 'removed' };
+            return { text };
+          });
+          if (truncated || lines.length > 5000) rows.push({ text: '… Diff is truncated.', tone: 'muted' });
+          body.append(diffBlock(rows));
         },
       );
       refreshOnFileChange(ctx, scope, root, signal, load);

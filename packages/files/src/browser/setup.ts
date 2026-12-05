@@ -3,6 +3,7 @@ import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/
 import type { Context } from 'mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import { fileTree } from './tree.ts';
+import { registerMutationRecords } from './mutation-records.ts';
 
 function setup(ctx: Context) {
   type Directory = { path: string; expanded: Set<string> };
@@ -29,6 +30,7 @@ function setup(ctx: Context) {
     open: (workspaceId) => open('.', { workspaceId }),
   });
   ctx.effect(() => fileCompletion(ctx));
+  ctx.inject(['miniMessages'], registerMutationRecords);
 }
 
 export default {
