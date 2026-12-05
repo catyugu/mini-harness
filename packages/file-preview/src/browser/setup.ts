@@ -4,7 +4,7 @@ import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '../shared/content.ts';
-import { attachmentPlacement, type PreviewPlacement, type PreviewResource } from './api.ts';
+import { type PreviewPlacement, type PreviewResource } from './api.ts';
 import { download, fetchContent, nameOf } from './content.ts';
 import { mediaDialog, mediaElement } from './media.ts';
 import { bindNavigation } from './navigation.ts';
@@ -226,13 +226,6 @@ function setup(ctx: Context) {
       });
   }
   ctx.provide('miniFilePreview', { open });
-  const placement = (resource: PreviewResource) =>
-    resource.kind === 'workspace' ? 'sidebar' : attachmentPlacement(resource.name, resource.mimeType);
-  ctx.on('file-preview/open', (resource) => open(resource, placement(resource)));
-  ctx.on('file-preview/trigger', (resource) => {
-    const target = placement(resource);
-    return { placement: target, open: () => open(resource, target) };
-  });
 }
 
 export default { inject: ['miniTabs', 'miniProjections'], provide: ['miniFilePreview'], apply: setup };

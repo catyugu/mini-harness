@@ -26,10 +26,6 @@ declare module 'mini-harness/cordis' {
       open(resource: PreviewResource, placement: PreviewPlacement): void;
     };
   }
-  interface Events {
-    'file-preview/open'(resource: PreviewResource): void;
-    'file-preview/trigger'(resource: PreviewResource): { placement: PreviewPlacement; open(): void } | void;
-  }
 }
 
 export function attachmentPlacement(name: string, mimeType: string): PreviewPlacement {

@@ -247,9 +247,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
     if (inbox.has(messageId)) return messageId;
-    const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).get('harnessInboxPolicy');
-    if (!policy) throw new DomainError('unavailable', 'No inbox policy is available');
-    const mode = policy(origin, input.mode, inbox.size);
+    const mode = inbox.admit(origin, input.mode);
     validateModelOptions(input.model, input.thinkingLevel);
     inbox.enqueue({
       id: messageId,

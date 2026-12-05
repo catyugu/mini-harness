@@ -3,8 +3,7 @@ import { recordIn, type SessionLogPort, type SessionLogReader } from '@mini-harn
 import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
 
 import { DomainError } from '@mini-harness/platform/errors';
-import type { Context } from 'mini-harness/cordis';
-import type { InboxPolicy } from './api.ts';
+import type { MessageOrigin } from '@mini-harness/input/message';
 import type { PreparedInput } from './execution-api.ts';
 
 export interface InboxItem extends PreparedInput {
@@ -133,8 +132,10 @@ export class Inbox {
     if (!this.paused) this.append({ type: 'pause' });
   }
 
-  get size() {
-    return this.state.pending.size;
+  admit(origin: MessageOrigin, requested?: MessageMode): MessageMode {
+    if ((origin.source === 'user' || origin.source === 'plugin') && this.state.pending.size >= 16)
+      throw new DomainError('conflict', 'Queue is full');
+    return requested ?? (origin.source === 'user' ? defaultMessageMode : 'queue');
   }
 
   pending() {
@@ -209,21 +210,3 @@ export class Inbox {
     return this.queue();
   }
 }
-
-const admit: InboxPolicy = (origin, mode, pending) => {
-  if ((origin.source === 'user' || origin.source === 'plugin') && pending >= 16)
-    throw new DomainError('conflict', 'Queue is full');
-  return mode ?? (origin.source === 'user' ? defaultMessageMode : 'queue');
-};
-
-export const metadata = {
-  title: 'Inbox policy',
-  description: 'Choose the input mode and enforce the default queue capacity.',
-};
-
-export const deliveryPolicy = {
-  provide: ['harnessInboxPolicy'],
-  apply(ctx: Context) {
-    ctx.provide('harnessInboxPolicy', admit);
-  },
-};
