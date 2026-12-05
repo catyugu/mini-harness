@@ -66,7 +66,28 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   const detail = panel.getByRole('tabpanel', { name: 'detail file.txt' });
   await expect(detail.getByText('Preview shows the first 512 KiB.')).toBeVisible();
   await expect(detail.getByRole('button', { name: 'View source' })).toBeHidden();
-  await detail.getByRole('button', { name: 'Copy file' }).click();
+  let releaseCopy!: () => void;
+  const copyGate = new Promise<void>((resolve) => {
+    releaseCopy = resolve;
+  });
+  await page.route(
+    '**/files/download?*',
+    async (route) => {
+      await copyGate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const copy = detail.getByRole('button', { name: 'Copy file' });
+  try {
+    await copy.click();
+    await expect(copy).toBeDisabled();
+    await detail.getByRole('button', { name: 'Refresh file' }).click();
+    await expect(detail.getByText('Preview shows the first 512 KiB.')).toBeVisible();
+    await expect(copy).toBeDisabled();
+  } finally {
+    releaseCopy();
+  }
   await expect(detail.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
   expect((await clipboardText()) === largeText).toBe(true);
   await guide.click();

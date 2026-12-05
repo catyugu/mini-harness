@@ -20,7 +20,7 @@ Inside a browser plugin with a workspace ID, a text file can be opened with:
 ctx.miniFilePreview.open({ kind: 'workspace', workspaceId, path: 'README.md' }, 'sidebar');
 ```
 
-Use `attachmentPlacement(name, mimeType)` to choose the default placement: supported image and video media use a dialog, and other content uses the sidebar. Passing `dialog` for content without a media preview displays a status message and a download icon.
+Use `attachmentPlacement(name, mimeType)` to choose the default placement: supported image and video media use a dialog, and other content uses the sidebar. The dialog toolbar includes Download. Content without a media preview displays a status message.
 
 ## Reads and presentation
 
@@ -36,7 +36,7 @@ Rendered document links use the preview container's navigation. Relative paths r
 
 A sidebar resource is keyed within its workspace. Workspace file previews use the [canonical workspace path](../workspaces/README.md#file-views) for both identity and resource data. Reopening an equivalent path selects the existing tab. Canonical workspace paths and stored attachment identities restore across reloads; preview contents are fetched when displayed. Memory resources last for the caller’s browser lifetime. Workspace previews refresh on the shared file invalidation projection, tab activation, window focus and explicit refresh; external processes do not provide a continuous filesystem-watch guarantee.
 
-Only one media dialog is active per preview plugin. Opening another or changing workspaces closes it. Closing a view cancels its requests and revokes media object URLs. Aborting a `memory` resource's caller signal also closes its tab or dialog; persistent attachments remain Sessions-owned and are not deleted by closing their preview.
+Only one media dialog is active per preview plugin. Opening another or changing workspaces closes it. Copy and Download follow the view lifetime and continue during a preview refresh. Closing a view cancels its requests and revokes media object URLs. Aborting a `memory` resource's caller signal also closes its tab or dialog; persistent attachments remain Sessions-owned and are not deleted by closing their preview.
 
 Read failures and unsupported media are presented in the view. Source content is rendered as text, and Markdown uses the shared sanitized renderer. This package provides read-only inspection, not a file editor.
 

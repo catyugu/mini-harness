@@ -14,6 +14,13 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
+function fileActionStatus() {
+  const status = document.createElement('p');
+  status.className = 'form-error';
+  status.setAttribute('role', 'status');
+  return status;
+}
+
 function downloadButton(
   ctx: Context,
   resource: PreviewResource,
@@ -24,6 +31,7 @@ function downloadButton(
   const download = iconButton('Download file', 'download');
   download.onclick = async () => {
     download.disabled = true;
+    status.textContent = '';
     try {
       await downloadFile(ctx, resource, scope, signal);
     } catch (error) {
@@ -49,13 +57,14 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
   const status = document.createElement('p');
   status.className = 'hint';
   status.setAttribute('role', 'status');
-  const download = downloadButton(ctx, resource, scope, signal, status);
+  const actionStatus = fileActionStatus();
+  const download = downloadButton(ctx, resource, scope, signal, actionStatus);
   download.hidden = true;
   const copy = iconButton('Copy file', 'copy');
   copy.hidden = true;
   toolbar.append(label, mode, download, refresh, copy);
   const content = document.createElement('div');
-  root.append(toolbar, status, content);
+  root.append(toolbar, actionStatus, status, content);
   bindMarkdownNavigation(content, signal, {
     open(path) {
       if (resource.kind !== 'workspace') {
@@ -75,11 +84,25 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
   let showSource = false;
   let copyFeedback: ReturnType<typeof setTimeout> | undefined;
   signal.addEventListener('abort', () => clearTimeout(copyFeedback), { once: true });
+  copy.onclick = async () => {
+    clearTimeout(copyFeedback);
+    setIconButtonContent(copy, 'Copy file', 'copy');
+    copy.disabled = true;
+    actionStatus.textContent = '';
+    try {
+      await copyFileText(ctx, resource, scope, signal);
+      if (signal.aborted) return;
+      setIconButtonContent(copy, 'Copied', 'check');
+      copyFeedback = setTimeout(() => setIconButtonContent(copy, 'Copy file', 'copy'), 1500);
+    } catch (error) {
+      if (!signal.aborted) actionStatus.textContent = errorText(error);
+    } finally {
+      if (!signal.aborted) copy.disabled = false;
+    }
+  };
 
   async function load() {
     request?.abort();
-    clearTimeout(copyFeedback);
-    copy.disabled = true;
     request = new AbortController();
     const lifetime = AbortSignal.any([signal, request.signal]);
     status.textContent = 'Loading file…';
@@ -90,8 +113,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
       content.replaceChildren();
       mode.hidden = true;
       download.hidden = preview.kind === 'directory';
-      copy.hidden = true;
-      copy.onclick = null;
+      copy.hidden = preview.kind !== 'text';
       if (preview.kind === 'directory') {
         const files = ctx.get('miniFileTree');
         if (resource.kind === 'workspace' && files) {
@@ -115,26 +137,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
         const ext = extension(name);
         const code = source(preview.text, codeExtensions.has(ext));
         content.append(code);
-        const previewNotice = preview.truncated ? 'Preview shows the first 512 KiB.' : '';
-        status.textContent = previewNotice;
-        setIconButtonContent(copy, 'Copy file', 'copy');
-        copy.hidden = copy.disabled = false;
-        copy.onclick = async () => {
-          clearTimeout(copyFeedback);
-          setIconButtonContent(copy, 'Copy file', 'copy');
-          copy.disabled = true;
-          try {
-            await copyFileText(ctx, resource, scope, lifetime);
-            if (lifetime.aborted) return;
-            status.textContent = previewNotice;
-            setIconButtonContent(copy, 'Copied', 'check');
-            copyFeedback = setTimeout(() => setIconButtonContent(copy, 'Copy file', 'copy'), 1500);
-          } catch (error) {
-            if (!lifetime.aborted) status.textContent = errorText(error);
-          } finally {
-            if (!lifetime.aborted) copy.disabled = false;
-          }
-        };
+        if (preview.truncated) status.textContent = 'Preview shows the first 512 KiB.';
         if (ext === 'md' || ext === 'markdown') {
           const markdown = document.createElement('div');
           renderMarkdown(
@@ -248,10 +251,12 @@ function setup(ctx: Context) {
     ctx.miniTabs.onScopeChange(() => dialog.close(), dialog.signal);
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
-    const download = downloadButton(ctx, resource, scope, dialog.signal, status);
+    const actionStatus = fileActionStatus();
+    dialog.content.before(actionStatus);
+    dialog.controls.prepend(downloadButton(ctx, resource, scope, dialog.signal, actionStatus));
     const failure = (message: string) => {
       status.textContent = message;
-      dialog.content.replaceChildren(status, download);
+      dialog.content.replaceChildren(status);
     };
     void fetchContent(ctx, resource, scope, dialog.signal)
       .then((preview) => {

@@ -168,6 +168,11 @@ test('video attachments play in a dialog and workspace references play in the pa
   const playback = media.locator('video[controls]');
   await expect(playback).toBeVisible();
   await expect.poll(() => playback.evaluate((node: HTMLVideoElement) => node.readyState)).toBeGreaterThan(1);
+  const download = page.waitForEvent('download');
+  await media.getByRole('button', { name: 'Download file' }).click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe('upload.webm');
+  expect(readFileSync(await saved.path()).equals(video)).toBe(true);
   await media.getByRole('button', { name: 'Close preview' }).click();
   await expect(card).toBeFocused();
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Watch @"clip.webm"');
