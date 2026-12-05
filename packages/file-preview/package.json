@@ -8,6 +8,7 @@
     "./browser/navigation": "./src/browser/navigation.ts"
   },
   "dependencies": {
+    "@mini-harness/agent": "workspace:*",
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",

@@ -35,6 +35,8 @@ The independently mounted `composer-view` entry occupies key `composer` in `conv
 
 Plugins contribute above the composer through `conversation.composer-header`. The composer groups auxiliary controls from `conversation.composer` in an overflow menu when space is limited. `conversation.composer-primary` reserves an inline space for a primary control. Plugins own their controls and size them to fit the space provided. See the [composer replacement example](../../docs/examples/browser-panel/web/composer.ts).
 
+Assistant replies can link to workspace files with standard Markdown, for example `[README.md](README.md)` or `[My File.md](<docs/My File.md>)`. The paths are relative to the conversation’s workspace. [File Preview](../file-preview/README.md) opens the destination in the workspace panel and reuses an existing tab for the same path. In user messages, `@"README.md"` remains the file reference syntax.
+
 ## Message and record extensions
 
 Message actions target either one original user message or an entire assistant turn. The context supplies the original `rawText`, session ID, current branch leaf and an action lifetime signal. Use the target discriminant instead of reconstructing content from rendered DOM. Action IDs are unique and `order` controls their display.

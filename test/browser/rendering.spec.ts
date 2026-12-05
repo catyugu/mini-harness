@@ -1,6 +1,6 @@
 import { expectPresent } from '../support/required.ts';
 import { expect } from '@playwright/test';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
@@ -13,7 +13,7 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
   });
-  const { host } = await launch({
+  const { host, mock } = await launch({
     reply: async ({ messages }) => {
       const last = expectPresent(messages.at(-1), 'model message');
       if (last.content.startsWith('Add latest notes')) return 'Added notes';
@@ -32,6 +32,8 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
       }
       return [
         '### Workspace',
+        '[Sample file](<docs/Sample File.txt>) and [Same file](./docs/../docs/Sample%20File.txt).',
+        '[External](https://example.test/).',
         '```text\n$code$ and \\(code\\)\n$$code$$\n\\[code\\]\n```',
         String.raw`Inline $x^2$ and \(\frac{1}{2}\).`,
         String.raw`Above display math
@@ -55,6 +57,8 @@ Below display math`,
     prepare(paths) {
       writeFileSync(join(paths.cwd, 'x'.repeat(160) + '.txt'), 'Wide listing');
       writeFileSync(join(paths.cwd, 'sample.txt'), 'A second tool result');
+      mkdirSync(join(paths.cwd, 'docs'));
+      writeFileSync(join(paths.cwd, 'docs', 'Sample File.txt'), 'Assistant link preview');
       const folder = writePlugin(
         paths.plugins,
         'bad-renderer',
@@ -213,6 +217,15 @@ Below display math`,
   expect(failures.length).toBeGreaterThan(0);
   expect(unhandled).toEqual([]);
   await expect(page.locator('body')).toHaveAttribute('data-active-failed-renderers', '0');
+  expect(JSON.stringify(mock.requests[0])).toContain('Markdown links with workspace-relative paths');
+  await expect(markdown.getByRole('link', { name: 'External' })).toHaveAttribute('target', '_blank');
+  const panel = page.getByRole('complementary', { name: 'Workspace panel' });
+  const sampleTab = panel.getByRole('tab', { name: 'Sample File.txt', exact: true });
+  await markdown.getByRole('link', { name: 'Sample file', exact: true }).click();
+  await expect(panel.getByText('Assistant link preview', { exact: true })).toBeVisible();
+  await markdown.getByRole('link', { name: 'Same file', exact: true }).click();
+  await expect(sampleTab).toHaveCount(1);
+  await expect(sampleTab).toHaveAttribute('aria-selected', 'true');
 
   const prompt = page.getByRole('textbox', { name: 'Message' });
   await prompt.fill('Add latest notes. ' + 'More workspace details. '.repeat(300));
