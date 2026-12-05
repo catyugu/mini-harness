@@ -1,10 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import {
-  assistantFailed,
-  validateNativeMessage,
-  validateRequestSnapshot,
-  type ToolCallPart,
-} from '@mini-harness/llm/api';
+import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm/api';
 import type { AgentEvent, AgentPort, AgentRun } from './api.ts';
 import { requestModel } from '@mini-harness/llm/request';
 
@@ -24,14 +19,12 @@ export class AgentLoop implements AgentPort {
         step.binding,
         { ...step.request, signal },
         {
-          request(request) {
-            for (const id of validateRequestSnapshot(request)) knownCalls.add(id);
-            const { signal: _signal, ...snapshot } = request;
-            input.onEvent?.({ type: 'request', request: snapshot });
+          onRequest(snapshot, toolCallIds) {
+            for (const id of toolCallIds) knownCalls.add(id);
+            return step.onRequest?.(snapshot, toolCallIds);
           },
           delta: (text) => input.onEvent?.({ type: 'delta', text }),
           thinking: (text) => input.onEvent?.({ type: 'thinking', text }),
-          attempt: (metrics) => input.onEvent?.({ type: 'model-attempt', metrics }),
           retry: input.retry,
           async recover(request, failure) {
             const next = await step.recover?.(request, failure);

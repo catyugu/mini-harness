@@ -1,6 +1,6 @@
 import { transcriptMessage } from '@mini-harness/runs/transcript';
 import type { audit as modelAudit } from '@mini-harness/runs/model-audit';
-import { recordModelAttempt, recordRequest } from '@mini-harness/runs/model-requests';
+import { recordModelRequests } from '@mini-harness/runs/model-requests';
 import {
   assistantFailed,
   validateRequestSnapshot,
@@ -131,24 +131,12 @@ export class ContextManagement {
       maxTokens: capabilities.maxTokens,
       signal: request.signal,
     };
+    const onRequest = recordModelRequests(log, { purpose: 'summary', runId: taskId }, this.audit?.request);
     const summary = await checkpoint(
       summaryRequest,
       binding,
       projection.entries.slice(0, cut).map(({ message, entryId }) => offloadMessage(message, entryId)),
-      (outgoing) => {
-        let requestId: string | undefined;
-        return requestModel(binding, outgoing, {
-          retry: this.retry,
-          request: ({ signal: _signal, ...snapshot }) => {
-            requestId = recordRequest(log, snapshot, 'summary').id;
-            this.audit?.request(log, requestId, snapshot);
-          },
-          attempt(metrics) {
-            if (!requestId) throw new Error('Missing model request for attempt');
-            recordModelAttempt(log, { requestId, runId: taskId, summary: true, ...metrics });
-          },
-        });
-      },
+      (outgoing) => requestModel(binding, outgoing, { retry: this.retry, onRequest }),
       () => (scale ??= calibration(log, model)),
     );
     const next = await this.measureContext(log, request, [summary, ...kept], projectMessages);

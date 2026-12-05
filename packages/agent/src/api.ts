@@ -1,9 +1,8 @@
-import type { ModelFailure } from '@mini-harness/llm/request';
+import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
 import type {
   LlmRequest,
   ModelRequestSnapshot,
   ModelBinding,
-  ModelAttemptMetrics,
   ToolCallPart,
   NativeAssistantMessage,
 } from '@mini-harness/llm/api';
@@ -17,6 +16,8 @@ export interface AgentTurn {
   protocol?: ToolProtocol;
   tools: ReadonlyMap<string, ResolvedTool>;
   execution: ToolCallbacks;
+  /** Observe each request version and its attempts for this turn. */
+  onRequest?: ModelRequestLifecycle;
   /** Repair the actual failed request within this turn, or decline recovery. */
   recover?(
     request: LlmRequest,
@@ -26,8 +27,6 @@ export interface AgentTurn {
 
 export type AgentEvent =
   | { type: 'phase'; phase: 'model' | 'tools'; turn: number }
-  | { type: 'request'; request: ModelRequestSnapshot }
-  | { type: 'model-attempt'; metrics: ModelAttemptMetrics }
   | { type: 'assistant-start' }
   | { type: 'delta'; text: string }
   | { type: 'thinking'; text: string }

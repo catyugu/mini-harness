@@ -26,8 +26,10 @@ test('cancellation records metrics only for stream invocations that started', as
     },
   };
   const options = {
-    request: () => requests++,
-    attempt: (metrics: ModelAttemptMetrics) => attempts.push(metrics),
+    onRequest() {
+      requests++;
+      return (metrics: ModelAttemptMetrics) => attempts.push(metrics);
+    },
   };
 
   assert.equal((await requestModel(binding, request(AbortSignal.abort()), options)).stopReason, 'aborted');
@@ -58,8 +60,10 @@ test('a retry reports both attempts under one request version', async () => {
     },
   };
   const result = await requestModel(binding, request(new AbortController().signal), {
-    request: () => requests++,
-    attempt: (metrics) => attempts.push(metrics),
+    onRequest() {
+      requests++;
+      return (metrics) => attempts.push(metrics);
+    },
     retry: () => 0,
   });
   assert.equal(result.stopReason, 'stop');

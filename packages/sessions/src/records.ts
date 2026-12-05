@@ -6,6 +6,7 @@ import type {
   SessionEntry,
   SessionLogPort,
   SessionLogReader,
+  StoredData,
 } from './log-api.ts';
 export type { SessionLogPort, SessionEntry, LogRecord, SessionCommit, PluginRecord } from './log-api.ts';
 
@@ -13,7 +14,7 @@ import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 export type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 
 export interface SessionRecords<Data = unknown> {
-  list(): { id: string; timestamp: string; data: Data }[];
+  list(): { id: string; timestamp: string; data: StoredData<Data> }[];
   append(data: Data, display?: RecordDisplay): Promise<string>;
 }
 

@@ -2,59 +2,59 @@ import type { ImagePart, ModelChoice, ThinkingLevel, ToolSchema } from './vocabu
 
 /** Harness-owned transcript. Provider details stay opaque outside the adapter. */
 export interface TextPart {
-  type: 'text';
-  text: string;
-  textSignature?: string;
+  readonly type: 'text';
+  readonly text: string;
+  readonly textSignature?: string;
 }
 export interface ThinkingPart {
-  type: 'thinking';
-  thinking: string;
-  thinkingSignature?: string;
-  redacted?: boolean;
+  readonly type: 'thinking';
+  readonly thinking: string;
+  readonly thinkingSignature?: string;
+  readonly redacted?: boolean;
 }
 export interface ToolCallPart {
-  type: 'toolCall';
-  id: string;
-  name: string;
-  arguments: Record<string, unknown>;
-  thoughtSignature?: string;
-  namespace?: string;
-  argumentsError?: string;
+  readonly type: 'toolCall';
+  readonly id: string;
+  readonly name: string;
+  readonly arguments: Readonly<Record<string, unknown>>;
+  readonly thoughtSignature?: string;
+  readonly namespace?: string;
+  readonly argumentsError?: string;
 }
 export type NativeContent = TextPart | ImagePart | ThinkingPart | ToolCallPart;
 
 export function isTextImageContent(value: unknown): value is (TextPart | ImagePart)[] {
-  return (
-    Array.isArray(value) &&
-    value.every((part) =>
-      part?.type === 'text'
-        ? typeof part.text === 'string'
-        : part?.type === 'image' && typeof part.data === 'string' && typeof part.mimeType === 'string',
-    )
-  );
+  if (!Array.isArray(value)) return false;
+  for (const part of value) {
+    if (part?.type === 'text' && typeof part.text === 'string') continue;
+    if (part?.type === 'image' && typeof part.data === 'string' && typeof part.mimeType === 'string')
+      continue;
+    return false;
+  }
+  return true;
 }
 export interface NativeUsage {
-  input: number;
-  output: number;
-  cacheRead: number;
-  cacheWrite: number;
-  totalTokens: number;
-  cacheWriteSupported?: true;
-  cacheWrite1h?: number;
-  reasoning?: number;
-  cost?: {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-    total: number;
-    totalFromProvider?: boolean;
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+  readonly totalTokens: number;
+  readonly cacheWriteSupported?: true;
+  readonly cacheWrite1h?: number;
+  readonly reasoning?: number;
+  readonly cost?: {
+    readonly input: number;
+    readonly output: number;
+    readonly cacheRead: number;
+    readonly cacheWrite: number;
+    readonly total: number;
+    readonly totalFromProvider?: boolean;
   };
 }
 export interface NativeUserMessage {
-  role: 'user';
-  content: (TextPart | ImagePart)[];
-  timestamp: number;
+  readonly role: 'user';
+  readonly content: readonly (TextPart | ImagePart)[];
+  readonly timestamp: number;
 }
 export type ModelErrorKind = 'context-overflow' | 'image-limit' | 'transient' | 'permanent';
 
@@ -91,19 +91,19 @@ export interface ModelAttemptMetrics {
 const assistantStopReasons = ['stop', 'length', 'toolUse', 'error', 'aborted'] as const;
 
 export interface NativeAssistantMessage {
-  role: 'assistant';
-  content: (TextPart | ThinkingPart | ToolCallPart)[];
-  timestamp: number;
-  provider?: string;
-  model?: string;
-  usage?: NativeUsage;
-  stopReason: (typeof assistantStopReasons)[number];
+  readonly role: 'assistant';
+  readonly content: readonly (TextPart | ThinkingPart | ToolCallPart)[];
+  readonly timestamp: number;
+  readonly provider?: string;
+  readonly model?: string;
+  readonly usage?: NativeUsage;
+  readonly stopReason: (typeof assistantStopReasons)[number];
   /** Optional diagnostic for error or aborted responses; never determines the terminal state. */
-  errorMessage?: string;
+  readonly errorMessage?: string;
   /** Classification of an error response, when the adapter knows it. */
-  errorKind?: ModelErrorKind;
+  readonly errorKind?: ModelErrorKind;
   /** JSON-only continuation/signature metadata interpreted exclusively by the LLM adapter. */
-  providerData?: Record<string, unknown>;
+  readonly providerData?: Readonly<Record<string, unknown>>;
 }
 export function assistantFailed(message: NativeAssistantMessage) {
   return message.stopReason === 'error' || message.stopReason === 'aborted';
@@ -113,16 +113,16 @@ export const toolResultStates = ['finished', 'error', 'skipped', 'denied', 'canc
 export type ToolResultState = (typeof toolResultStates)[number];
 
 export interface NativeToolMessage {
-  role: 'toolResult';
-  toolCallId: string;
-  toolName: string;
-  content: (TextPart | ImagePart)[];
-  timestamp: number;
-  state: ToolResultState;
-  details?: Record<string, unknown>;
+  readonly role: 'toolResult';
+  readonly toolCallId: string;
+  readonly toolName: string;
+  readonly content: readonly (TextPart | ImagePart)[];
+  readonly timestamp: number;
+  readonly state: ToolResultState;
+  readonly details?: Readonly<Record<string, unknown>>;
   /** Fields of details selected by the producing tool for its consumers' presentation. */
-  detailKeys?: readonly string[];
-  elapsedMs?: number;
+  readonly detailKeys?: readonly string[];
+  readonly elapsedMs?: number;
 }
 export type NativeMessage = NativeUserMessage | NativeAssistantMessage | NativeToolMessage;
 export interface LlmRequest {

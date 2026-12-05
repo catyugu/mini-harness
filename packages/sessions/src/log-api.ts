@@ -1,4 +1,8 @@
 import type { RecordPresentation } from './shared/display-record.ts';
+
+/** Read-only view of a committed JSON payload, including nested arrays and objects. */
+export type StoredData<Data> = { readonly [Field in keyof Data]: StoredData<Data[Field]> };
+
 /** Plugin-contributed payloads use the same durable branch record contract as native events. */
 export interface PluginRecord<Data = unknown> {
   type: 'plugin-record';
@@ -10,20 +14,21 @@ export interface PluginRecord<Data = unknown> {
   /** Records with the same key share a latest-record index entry. */
   key?: string;
   /** Attachments referenced by this record and included in a session export. */
-  attachments?: string[];
+  attachments?: readonly string[];
 }
 
 export type LogRecord<Data = unknown> = (PluginRecord<Data> | { type: 'branch' }) & {
   displays?: readonly RecordPresentation[];
 };
 
-export type SessionEntry<Data = unknown> = LogRecord<Data> & {
-  version: 1;
-  seq: number;
-  id: string;
-  parentId: string | null;
-  timestamp: string;
-};
+export type SessionEntry<Data = unknown> = StoredData<
+  LogRecord<Data> & {
+    seq: number;
+    id: string;
+    parentId: string | null;
+    timestamp: string;
+  }
+>;
 
 export interface SessionCommit {
   entry: SessionEntry;

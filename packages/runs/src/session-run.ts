@@ -26,7 +26,7 @@ import {
 import { recordPublisher } from './shared/stream.ts';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type {} from './model-audit.ts';
-import { recordModelAttempt, recordRequest } from './model-requests.ts';
+import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
 import { type PreparedInput, type RunExecutionInput } from './execution-api.ts';
@@ -142,8 +142,6 @@ export async function executeSession(
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
   const audit = ctx.get('harnessModelAudit');
-  let requestId: string | undefined;
-  let modelStep = 0;
   const publisher = recordPublisher(emit);
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
@@ -200,6 +198,7 @@ export async function executeSession(
     return {
       binding,
       request,
+      onRequest: recordModelRequests(log, { purpose: 'step', runId, step: turn }, audit?.request),
       recover: (request, failure) =>
         recoverRequest(ctx.events.listeners('runs/recover-request', target), request, {
           ...preparation,
@@ -293,26 +292,7 @@ export async function executeSession(
             throw new Error('Record presentations require a committed assistant message');
           displays.push(...contribution);
         }
-        if (event.type === 'thinking') return;
-        if (event.type === 'phase') {
-          if (event.phase === 'model') modelStep = event.turn;
-          return;
-        }
-        if (event.type === 'request') {
-          requestId = recordRequest(log, event.request).id;
-          audit?.request(log, requestId, event.request);
-          return;
-        }
-        if (event.type === 'model-attempt') {
-          if (!requestId) throw new Error('Missing model request for attempt');
-          recordModelAttempt(log, {
-            requestId,
-            runId,
-            step: modelStep,
-            ...event.metrics,
-          });
-          return;
-        }
+        if (event.type === 'thinking' || event.type === 'phase') return;
         if (event.type !== 'assistant') {
           emit(event);
           return;

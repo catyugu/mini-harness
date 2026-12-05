@@ -1,4 +1,5 @@
 import { DomainError } from '@mini-harness/platform/errors';
+import { freezeJson } from '@mini-harness/platform/json';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   closeSync,
@@ -20,6 +21,7 @@ import {
   type SessionEntry,
   type LogRecord,
   type SessionLogPort,
+  type StoredData,
 } from './log-api.ts';
 import { displayContent } from './projection.ts';
 
@@ -70,16 +72,6 @@ function parseRecord(line: string) {
   return entry;
 }
 
-function freezeEntry(entry: SessionEntry): SessionEntry {
-  function freeze(value: unknown) {
-    if (!value || typeof value !== 'object') return;
-    for (const child of Object.values(value)) freeze(child);
-    Object.freeze(value);
-  }
-  freeze(entry);
-  return entry;
-}
-
 export function readRecordAt(file: string, address: RecordAddress): SessionEntry {
   const handle = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
@@ -92,7 +84,8 @@ export function readRecordAt(file: string, address: RecordAddress): SessionEntry
     }
     const entry = parseRecord(bytes.toString('utf8'));
     if (entry.id !== address.id) throw new Error('Indexed session record has changed');
-    return freezeEntry(entry as SessionEntry);
+    freezeJson(entry);
+    return entry as SessionEntry;
   } finally {
     closeSync(handle);
   }
@@ -169,7 +162,6 @@ export class SessionLog implements SessionLogPort {
 
   private validateEntry(entry: SessionEntry) {
     if (
-      entry.version !== 1 ||
       entry.seq !== this.records.length + 1 ||
       !entryId.test(entry.id) ||
       this.byId.has(entry.id) ||
@@ -182,7 +174,7 @@ export class SessionLog implements SessionLogPort {
   }
 
   private remember(entry: SessionEntry, offset: number, length: number) {
-    freezeEntry(entry);
+    freezeJson(entry);
     this.records.push(entry);
     this.byId.set(entry.id, entry);
     if (advancesBranch(entry)) this.currentLeafId = entry.id;
@@ -237,7 +229,6 @@ export class SessionLog implements SessionLogPort {
     const value = JSON.parse(JSON.stringify(event)) as LogRecord;
     const entry = {
       ...value,
-      version: 1,
       seq: this.records.length + 1,
       id: randomBytes(16).toString('hex'),
       parentId,
@@ -313,7 +304,7 @@ export function syncDirectory(path: string) {
   }
 }
 
-function validateEvent(event: LogRecord) {
+function validateEvent(event: StoredData<LogRecord>) {
   if (event.displays !== undefined && !Array.isArray(event.displays))
     throw new Error('Invalid record presentations');
   for (const display of event.displays ?? []) {

@@ -31,7 +31,7 @@ function setup(ctx: Context) {
   const key = 'settings';
   const settings = (id: string) => sessions.pluginRecords(id, namespace, { key })[0]?.data;
   const compacting = new Set<string>();
-  const statistics = new WeakMap<Pick<SessionLogPort, 'entries'>, Statistics>();
+  const statistics = new WeakMap<Pick<SessionLogPort, 'entries' | 'entry'>, Statistics>();
   const prepare = (
     request: LlmRequest,
     step: RequestPreparation,

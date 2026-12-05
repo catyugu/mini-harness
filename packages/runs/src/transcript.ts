@@ -8,7 +8,7 @@ import {
 } from '@mini-harness/llm/api';
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
-import { recordIn, type SessionEntry } from '@mini-harness/sessions/log-api';
+import { recordIn, type SessionEntry, type StoredData } from '@mini-harness/sessions/log-api';
 import type { PluginRecord } from '@mini-harness/sessions/records';
 
 const namespace = 'conversation/message';
@@ -32,7 +32,9 @@ type MessageRecord = { runId?: string } & (
     }
 );
 
-export function isUserRecord(record: MessageRecord | undefined): record is UserMessageRecord {
+export function isUserRecord(
+  record: StoredData<MessageRecord> | undefined,
+): record is StoredData<UserMessageRecord> {
   return record?.message.role === 'user';
 }
 
@@ -40,7 +42,7 @@ function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-function validate(data: unknown): asserts data is MessageRecord {
+function validate(data: unknown): asserts data is StoredData<MessageRecord> {
   if (!object(data) || !object(data.message)) throw new Error('Invalid transcript message');
   const { message, presentation, origin, inboxId, selection, runId } = data;
   if (runId !== undefined && (typeof runId !== 'string' || !runId))
@@ -60,14 +62,16 @@ function validate(data: unknown): asserts data is MessageRecord {
     !object(presentation) ||
     typeof presentation.userText !== 'string' ||
     !Array.isArray(presentation.attachments) ||
-    presentation.attachments.some(
+    Array.from(presentation.attachments).some(
       (item: unknown) =>
         !object(item) ||
         typeof item.name !== 'string' ||
         typeof item.mimeType !== 'string' ||
-        (item.id !== undefined && (typeof item.id !== 'string' || !/^[a-f0-9]{64}$/i.test(item.id))) ||
-        (item.size !== undefined &&
-          (typeof item.size !== 'number' || !Number.isSafeInteger(item.size) || item.size < 0)),
+        typeof item.id !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(item.id) ||
+        typeof item.size !== 'number' ||
+        !Number.isSafeInteger(item.size) ||
+        item.size < 0,
     ) ||
     (presentation.images !== undefined &&
       (!isTextImageContent(presentation.images) || presentation.images.some((part) => part.type !== 'image')))
@@ -97,9 +101,9 @@ function validate(data: unknown): asserts data is MessageRecord {
 
 export class InvalidTranscript extends Error {}
 
-const decoded = new WeakMap<SessionEntry, MessageRecord>();
+const decoded = new WeakMap<SessionEntry, StoredData<MessageRecord>>();
 
-export function transcriptMessage(entry: SessionEntry | undefined): MessageRecord | undefined {
+export function transcriptMessage(entry: SessionEntry | undefined): StoredData<MessageRecord> | undefined {
   if (!entry) return;
   const cached = decoded.get(entry);
   if (cached) return cached;
@@ -116,13 +120,13 @@ export function transcriptMessage(entry: SessionEntry | undefined): MessageRecor
   return data;
 }
 
+/** Build an append input. The log takes ownership of its immutable snapshot on commit. */
 export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord> {
-  const data: unknown = JSON.parse(JSON.stringify(input));
-  validate(data);
+  validate(input);
   return {
     type: 'plugin-record',
     namespace,
-    data,
-    attachments: data.presentation?.attachments.flatMap(({ id }) => id ?? []),
+    data: input,
+    attachments: input.presentation?.attachments.map(({ id }) => id),
   };
 }

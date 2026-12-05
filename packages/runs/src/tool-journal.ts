@@ -1,4 +1,5 @@
 import { toolFailure } from '@mini-harness/tools/execution';
+import { freezeJson } from '@mini-harness/platform/json';
 import type { NativeMessage, ToolCallPart } from '@mini-harness/llm/api';
 import { messageRecord, transcriptMessage } from './transcript.ts';
 import { validateNativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
@@ -62,7 +63,8 @@ export function originalMessage(log: SessionLogReader, entry: SessionEntry | und
   const content = JSON.parse(
     applyContentDelta(JSON.stringify(result.content), accepted.delta),
   ) as NativeToolMessage['content'];
-  return { ...result, content };
+  freezeJson(content);
+  return Object.freeze({ ...result, content });
 }
 
 /** Never retry an unknown tool outcome after restart or provider failure. */

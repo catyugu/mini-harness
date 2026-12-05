@@ -7,7 +7,7 @@ export type RecordDisplay = {
   kind: string;
   title: string;
   id?: string;
-} & ({ content?: unknown; source?: never } | { source: (string | number)[]; content?: never });
+} & ({ content?: unknown; source?: never } | { source: readonly (string | number)[]; content?: never });
 
 export type RecordPresentation = RecordDisplay & { owner: RecordOwner };
 

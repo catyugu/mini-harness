@@ -7,10 +7,9 @@ Input defines user-message and attachment contracts and validates submitted cont
 The browser-safe `mini-harness/input` export exposes the types in [message.ts](src/message.ts):
 
 - `Attachment`: a name, MIME type and canonical base64 payload submitted by a client.
-- `ImageInput`: a model-facing image block.
-- `InputAttachment`: the presentation metadata and optional stored content identity.
-- `PreparedMessage`: original user text and attachment metadata, with original images when preparation changed the model-facing images.
-- `InputSource`: `user`, `agent` or `plugin`, allowing preparation hooks to distinguish the source.
+- `StoredAttachment`: the original name, MIME type, SHA-256 identity and byte count of a stored upload.
+- `PreparedMessage`: original user text and stored upload metadata, with original images when preparation changed the model-facing images.
+- `InputSource`: identifies user, agent, plugin and task input for preparation hooks.
 
 For example, a caller can supply a UTF-8 attachment through a Runs input:
 

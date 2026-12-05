@@ -176,11 +176,13 @@ export class PiLlm implements LlmAdapter {
         finished = true;
         const result = event.type === 'done' ? event.message : event.error;
         const message = fromProviderMessage(result);
-        if (message.stopReason === 'error')
-          message.errorKind = isContextOverflow(result, model.contextWindow)
-            ? 'context-overflow'
-            : this.classifyError(result.errorMessage);
-        yield { type: 'done', message };
+        const errorKind =
+          message.stopReason === 'error'
+            ? isContextOverflow(result, model.contextWindow)
+              ? 'context-overflow'
+              : this.classifyError(result.errorMessage)
+            : undefined;
+        yield { type: 'done', message: errorKind ? { ...message, errorKind } : message };
       }
     }
     if (!finished) throw new Error('Model stream ended without a final response');
@@ -198,10 +200,17 @@ const emptyUsage = () => ({
 
 function toProviderMessage(message: NativeMessage, selected: Model<Api>): Message {
   if (message.role === 'toolResult') {
-    const { role, toolCallId, toolName, content, timestamp, state } = structuredClone(message);
-    return { role, toolCallId, toolName, content, timestamp, isError: state !== 'finished' };
+    const { role, toolCallId, toolName, content, timestamp, state } = message;
+    return {
+      role,
+      toolCallId,
+      toolName,
+      content: structuredClone([...content]),
+      timestamp,
+      isError: state !== 'finished',
+    };
   }
-  if (message.role === 'user') return structuredClone(message);
+  if (message.role === 'user') return { ...message, content: structuredClone([...message.content]) };
   const { providerData, ...native } = structuredClone(message);
   return {
     ...providerData,

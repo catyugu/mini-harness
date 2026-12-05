@@ -1,4 +1,4 @@
-import { messageRecord } from '@mini-harness/runs/transcript';
+import { messageRecord, transcriptMessage } from '@mini-harness/runs/transcript';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { NativeAssistantMessage } from '@mini-harness/llm/api';
@@ -16,6 +16,62 @@ const user = (content: string) => ({
   role: 'user' as const,
   content: [{ type: 'text' as const, text: content }],
   timestamp: 1,
+});
+
+test('transcript commits normalize once and model context shares the immutable message', async (t) => {
+  const { app } = await fixture(t);
+  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const log = sessions.log(sessions.create().id);
+  let normalizations = 0;
+  const content = [{ type: 'text' as const, text: 'saved' }];
+  const record = messageRecord({
+    message: {
+      role: 'assistant',
+      content,
+      timestamp: 1,
+      stopReason: 'stop',
+      providerData: { toJSON: () => ({ normalization: ++normalizations }) },
+    },
+  });
+  assert.equal(normalizations, 0);
+  const entry = log.append(record);
+  assert.equal(normalizations, 1);
+  const committed = transcriptMessage(entry)?.message;
+  assert.ok(committed?.role === 'assistant');
+  assert.deepEqual(committed.providerData, { normalization: 1 });
+  content[0].text = 'caller edit';
+  const context = modelContext(log);
+  assert.strictEqual(modelContext(log), context);
+  assert.strictEqual(context.entries[0].message, committed);
+  assert.ok(Object.isFrozen(context.entries));
+  assert.ok(Object.isFrozen(committed.content[0]));
+  assert.deepEqual(committed.content, [{ type: 'text', text: 'saved' }]);
+  const workingMessages = modelMessages(log);
+  assert.strictEqual(workingMessages[0], committed);
+  workingMessages.pop();
+  assert.equal(modelContext(log).entries.length, 1);
+});
+
+test('transcript rejects attachment labels without stored upload metadata', async (t) => {
+  const { app } = await fixture(t);
+  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const log = sessions.log(sessions.create().id);
+  for (const field of ['id', 'size']) {
+    const upload = { id: 'a'.repeat(64), size: 0, name: 'note.txt', mimeType: 'text/plain' };
+    Reflect.deleteProperty(upload, field);
+    assert.throws(
+      () =>
+        log.append(
+          messageRecord({
+            message: user('upload'),
+            presentation: { userText: 'upload', attachments: [upload] },
+            origin: { source: 'user' },
+          }),
+        ),
+      /Invalid transcript input presentation/,
+    );
+  }
+  assert.deepEqual(log.entries(), []);
 });
 
 test('compaction and context edits change model context without deleting conversation history', async (t) => {
@@ -150,6 +206,8 @@ test('tool execution stays auditable while accepted content is stored as a compa
   assert.equal(modelContext(log).leafId, accepted.id);
   const before = modelMessages(log)[0];
   assert.equal(before.role, 'toolResult');
+  assert.ok(Object.isFrozen(before.content[0]));
+  assert.strictEqual(modelMessages(log)[0], before);
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {

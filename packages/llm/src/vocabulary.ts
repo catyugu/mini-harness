@@ -15,9 +15,9 @@ export interface ResolvedModelOptions {
 }
 
 export interface ImagePart {
-  type: 'image';
-  mimeType: string;
-  data: string;
+  readonly type: 'image';
+  readonly mimeType: string;
+  readonly data: string;
 }
 
 export interface ModelChoice {

@@ -1,4 +1,4 @@
-import { modelAttemptRecord, modelRequestRecord } from '@mini-harness/runs/model-requests';
+import { modelRecord } from '@mini-harness/runs/model-requests';
 import type {
   InputMeasurement,
   InputTokenCounts,
@@ -67,12 +67,12 @@ export function estimate(request: Pick<LlmRequest, 'systemPrompt' | 'tools' | 'm
 /** Use the newest same-model provider usage with an uncalibrated input estimate. */
 export function calibration(log: SessionLogReader, model: LlmRequest['model']) {
   for (const entry of log.entries().reverse()) {
-    const attempt = modelAttemptRecord(entry);
-    if (!attempt?.usage) continue;
+    const attempt = modelRecord(entry);
+    if (attempt?.type !== 'model-attempt' || !attempt.usage) continue;
     const { input, cacheRead, cacheWrite } = attempt.usage;
     const actual = input + cacheRead + cacheWrite;
     if (!Number.isFinite(actual) || actual <= 0) continue;
-    const request = modelRequestRecord(log.entry(attempt.requestId));
+    const request = modelRecord(log.entry(attempt.requestId));
     if (
       request?.type !== 'model-request' ||
       !request.request.inputMeasurement?.estimated ||

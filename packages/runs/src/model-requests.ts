@@ -1,10 +1,5 @@
 import { createHash } from 'node:crypto';
-import {
-  validateRequestSnapshot,
-  type ModelAttemptMetrics,
-  type ModelRequestMetadata,
-  type ModelRequestSnapshot,
-} from '@mini-harness/llm/api';
+import type { ModelAttemptMetrics, ModelRequestMetadata, ModelRequestSnapshot } from '@mini-harness/llm/api';
 import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 import {
   recordIn,
@@ -13,94 +8,65 @@ import {
   type SessionLogReader,
 } from '@mini-harness/sessions/log-api';
 
-export interface RecordedModelRequest extends Omit<ModelRequestMetadata, 'tools'> {
-  toolSchema?: string;
-  purpose?: 'summary';
-}
+type RequestOrigin = { runId: string } & ({ purpose: 'step'; step: number } | { purpose: 'summary' });
+type RecordedSettings = Omit<ModelRequestMetadata, 'tools'> & { toolSchema?: string };
+type ModelRecord =
+  | ({ type: 'model-request'; request: RecordedSettings } & RequestOrigin)
+  | { type: 'tool-schema'; tools: ToolSchema[] }
+  | ({ type: 'model-attempt'; requestId: string } & ModelAttemptMetrics);
 
-export interface ModelAttempt extends ModelAttemptMetrics {
-  requestId: string;
-  runId: string;
-  summary?: true;
-  step?: number;
-}
+const namespace = 'runs/model-requests';
 
-type RequestRecord =
-  | { type: 'model-request'; request: RecordedModelRequest }
-  | { type: 'tool-schema'; tools: ToolSchema[] };
-
-type AttemptRecord = { type: 'model-attempt' } & ModelAttempt;
-
-const namespace = 'llm/request';
-// Attempts retain their on-disk address. Audit diagnostics share the namespace.
-const attemptNamespace = 'runs/model-audit';
-
-export function modelAttemptRecord(entry: SessionEntry | undefined) {
-  const record = recordIn<AttemptRecord>(entry, attemptNamespace);
-  if (record?.data.type !== 'model-attempt') return;
-  const { id, seq, parentId, data } = record;
-  return { ...data, id, seq, parentId };
-}
-
-export function recordModelAttempt(log: SessionLogPort, attempt: ModelAttempt) {
-  if (
-    modelRequestRecord(log.entry(attempt.requestId))?.type !== 'model-request' ||
-    !Number.isFinite(attempt.elapsedMs) ||
-    attempt.elapsedMs < 0
-  )
-    throw new Error('Invalid recorded model attempt');
-  const data: AttemptRecord = { type: 'model-attempt', ...attempt };
-  log.append({ type: 'plugin-record', namespace: attemptNamespace, scope: 'session', data });
-}
-
-export function modelRequestRecord(entry: SessionEntry | undefined) {
-  const record = recordIn<RequestRecord>(entry, namespace);
+export function modelRecord(entry: SessionEntry | undefined) {
+  const record = recordIn<ModelRecord>(entry, namespace);
   if (!record) return;
   const { id, seq, parentId, data } = record;
   return { ...data, id, seq, parentId };
 }
 
-export function recordRequest(log: SessionLogPort, snapshot: ModelRequestSnapshot, purpose?: 'summary') {
-  const { messages: _messages, tools, ...metadata } = snapshot;
-  validateRequestSnapshot(snapshot);
-  const leaf = log.leafId;
-  const toolSchema = tools && createHash('sha256').update(JSON.stringify(tools)).digest('hex');
-  if (toolSchema && tools && !log.latest(namespace, toolSchema))
-    log.append(
-      {
-        type: 'plugin-record',
-        namespace,
-        scope: 'session',
-        key: toolSchema,
-        data: { type: 'tool-schema', tools },
-      },
-      leaf,
-    );
-  return log.append(
-    {
-      type: 'plugin-record',
-      namespace,
-      scope: 'session',
-      data: { type: 'model-request', request: { ...metadata, toolSchema, purpose } },
-    },
-    leaf,
-  );
+export function recordModelRequests(
+  log: SessionLogPort,
+  origin: RequestOrigin,
+  audit?: (
+    log: SessionLogPort,
+    entry: Pick<SessionEntry, 'id' | 'parentId'>,
+    snapshot: ModelRequestSnapshot,
+  ) => void,
+): (snapshot: ModelRequestSnapshot) => (metrics: ModelAttemptMetrics) => void {
+  if (origin.purpose === 'step' && (!Number.isSafeInteger(origin.step) || origin.step < 1))
+    throw new Error('Invalid model step');
+  return (snapshot) => {
+    const { messages: _messages, tools, ...metadata } = snapshot;
+    const leaf = log.leafId;
+    const toolSchema = tools && createHash('sha256').update(JSON.stringify(tools)).digest('hex');
+    if (toolSchema && tools && !log.latest(namespace, toolSchema)) {
+      const data: ModelRecord = { type: 'tool-schema', tools };
+      log.append({ type: 'plugin-record', namespace, scope: 'session', key: toolSchema, data }, leaf);
+    }
+    const data: ModelRecord = { type: 'model-request', ...origin, request: { ...metadata, toolSchema } };
+    const entry = log.append({ type: 'plugin-record', namespace, scope: 'session', data }, leaf);
+    audit?.(log, entry, snapshot);
+    return (metrics) => {
+      const data: ModelRecord = { type: 'model-attempt', requestId: entry.id, ...metrics };
+      log.append({ type: 'plugin-record', namespace, scope: 'session', data });
+    };
+  };
 }
 
-export function requestSettings(log: SessionLogReader, request: RecordedModelRequest): ModelRequestMetadata {
-  const { toolSchema, purpose: _purpose, ...metadata } = request;
+export function requestSettings(log: SessionLogReader, request: RecordedSettings): ModelRequestMetadata {
+  const { toolSchema, ...metadata } = request;
   if (!toolSchema) return metadata;
-  const schema = modelRequestRecord(log.latest(namespace, toolSchema));
+  const schema = modelRecord(log.latest(namespace, toolSchema));
   if (schema?.type !== 'tool-schema') throw new Error('Missing recorded tool schema');
-  return { ...metadata, tools: schema.tools };
+  return { ...metadata, tools: [...schema.tools] };
 }
 
 export function latestRequestSettings(log: SessionLogReader) {
   const ancestors = new Set(log.branch().map(({ id }) => id));
   for (const entry of log.entries().reverse()) {
     if (!entry.parentId || !ancestors.has(entry.parentId)) continue;
-    const record = modelRequestRecord(entry);
-    if (record?.type === 'model-request' && !record.request.purpose)
+    const record = modelRecord(entry);
+    if (record?.type === 'model-request' && record.purpose === 'step')
       return requestSettings(log, record.request);
   }
 }

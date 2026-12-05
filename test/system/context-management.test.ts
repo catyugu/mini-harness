@@ -2,7 +2,7 @@ import { messageRecord, transcriptMessage } from '@mini-harness/runs/transcript'
 import { contextSplice, modelContext, modelMessages } from '@mini-harness/runs/model-context';
 import { originalMessage } from '@mini-harness/runs/tool-journal';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
-import { modelAttemptRecord, modelRequestRecord } from '@mini-harness/runs/model-requests';
+import { modelRecord } from '@mini-harness/runs/model-requests';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -56,7 +56,7 @@ test('provider input usage calibrates requests without audit or compounding prev
   const log = ctx.harnessSessions.log(session.id);
   const recorded = log
     .entries()
-    .map(modelRequestRecord)
+    .map(modelRecord)
     .filter((entry) => entry?.type === 'model-request');
   assert.equal(recorded.length, 3);
   for (const entry of recorded.slice(1)) {
@@ -201,7 +201,7 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
     .at(-1);
   assert.ok(submitted?.message?.role === 'user');
   const normal = modelAuditEntries(log).filter(
-    (entry) => entry.type === 'model-request' && !entry.request.purpose,
+    (entry) => entry.type === 'model-request' && entry.purpose === 'step',
   );
   assert.equal(normal.length, 2);
   const prepared = requestSnapshot(log, normal[1].id);
@@ -292,12 +292,12 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
   assert.ok(modelMessages(sessionLog).length < before.entries.length);
   const checkpoint = modelAuditEntries(sessionLog).find(
-    (entry) => entry.type === 'model-request' && entry.request.purpose === 'summary',
+    (entry) => entry.type === 'model-request' && entry.purpose === 'summary',
   );
   assert.ok(checkpoint);
   assert.equal(requestSnapshot(sessionLog, checkpoint.id).maxTokens, 1024);
   const compactedContext = modelContext(sessionLog);
-  assert.ok(sessionLog.entries().some(modelAttemptRecord));
+  assert.ok(sessionLog.entries().some((entry) => modelRecord(entry)?.type === 'model-attempt'));
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {
@@ -389,7 +389,7 @@ test('image rejection offloads all historical images and an irreducible overflow
   await assert.rejects(sendRun(ctx, plain.id, 'Always overflow'), /Automatic compaction is off/);
   const failed = ctx.harnessSessions.log(plain.id);
   assert.equal(modelMessages(failed).filter(({ role }) => role === 'user').length, 1);
-  assert.equal(failed.entries().filter(modelAttemptRecord).length, 1);
+  assert.equal(failed.entries().filter((entry) => modelRecord(entry)?.type === 'model-attempt').length, 1);
 });
 
 test('context overflow offloads images without dropping another plugin’s prepared parameters', async (t) => {
@@ -551,15 +551,19 @@ test('manual compaction preserves message identities and reports usage without m
   assert.ok(afterStats.occupancy.total < beforeStats.occupancy.total);
   assert.deepEqual(afterStats.assistantUsage, beforeStats.assistantUsage);
 
-  const entries = log.entries();
-  const attempts = entries.flatMap((entry) => modelAttemptRecord(entry) ?? []);
-  const requests = entries.map(modelRequestRecord).filter((entry) => entry?.type === 'model-request');
+  const ledger = log.entries().map(modelRecord);
+  const attempts = ledger.filter((entry) => entry?.type === 'model-attempt');
+  const requests = ledger.filter((entry) => entry?.type === 'model-request');
   assert.deepEqual(
     attempts.map(({ requestId }) => requestId),
     requests.map(({ id }) => id),
   );
-  assert.equal(attempts.at(-1)?.summary, true);
-  assert.equal(requests.at(-1)?.request.purpose, 'summary');
+  assert.equal(requests.at(-1)?.purpose, 'summary');
+  const summaryAttempt = log.entry(attempts.at(-1)!.id);
+  assert.ok(summaryAttempt?.type === 'plugin-record');
+  assert.equal(summaryAttempt.namespace, 'runs/model-requests');
+  assert.ok(summaryAttempt.data && typeof summaryAttempt.data === 'object');
+  assert.equal('summary' in summaryAttempt.data, false);
   assert.deepEqual(modelAuditEntries(log), []);
   assert.throws(() => requestSnapshot(log, requests.at(-1)!.id), /Model request not found/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /Image 1 offloaded/);

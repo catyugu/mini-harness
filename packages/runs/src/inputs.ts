@@ -1,6 +1,6 @@
 import type { SessionStore } from '@mini-harness/sessions/records';
 import type { Attachment } from '@mini-harness/input/message';
-import { imageMimeType, prepareInput } from '@mini-harness/input/prepare';
+import { prepareInput } from '@mini-harness/input/prepare';
 import { validateModelOptions } from '@mini-harness/llm/options';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RevisionInput } from './api.ts';
@@ -46,9 +46,6 @@ function revisionTarget(
       return {
         parentId: source.parentId,
         images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
-        textFiles: attachments
-          .filter((file) => !file.id && !imageMimeType.test(file.mimeType))
-          .map(({ name }) => name),
       };
     },
     true,
@@ -67,15 +64,6 @@ export function prepareRevision(registry: SessionStore, id: string, input: Revis
     throw new DomainError('invalid_input', 'Invalid original image selection');
   const attached = input.attachments ?? [];
   if (!Array.isArray(attached)) throw new DomainError('invalid_input', 'Invalid attachments');
-  const missing = target.textFiles.filter(
-    (name) =>
-      !attached.some(
-        (file) =>
-          file?.name === name && typeof file.mimeType === 'string' && !imageMimeType.test(file.mimeType),
-      ),
-  );
-  if (missing.length)
-    throw new DomainError('invalid_input', 'Reattach the original text files: ' + missing.join(', '));
   const attachments = [...target.images.filter((_, index) => !removed.includes(index)), ...attached];
   validateModelOptions(input.model, input.thinkingLevel);
   return {
@@ -95,14 +83,12 @@ export function recoverInput(registry: SessionStore, run: RunInfo) {
   const id = run.sessionId;
   const input = run.inputEntryId && transcriptMessage(registry.entry(id, run.inputEntryId));
   if (!input || !isUserRecord(input)) return;
-  const { message, presentation, selection } = input;
+  const { presentation, selection } = input;
   const attachments: Attachment[] = [],
     missing: string[] = [];
-  for (const { name, mimeType, id: attachmentId, data } of userContent(message.content, presentation)
-    .attachments) {
-    const bytes = attachmentId && registry.readAttachment(id, attachmentId);
+  for (const { name, mimeType, id: attachmentId } of presentation.attachments) {
+    const bytes = registry.readAttachment(id, attachmentId);
     if (bytes) attachments.push({ name, mimeType, data: bytes.toString('base64') });
-    else if (data) attachments.push({ name, mimeType, data });
     else missing.push(name);
   }
   return {

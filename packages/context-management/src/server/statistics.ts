@@ -1,16 +1,16 @@
-import { modelAttemptRecord, modelRequestRecord, type ModelAttempt } from '@mini-harness/runs/model-requests';
+import { modelRecord } from '@mini-harness/runs/model-requests';
 import { transcriptMessage } from '@mini-harness/runs/transcript';
 import { contextSplice } from '@mini-harness/runs/model-context';
 import { toolRecord } from '@mini-harness/runs/tool-journal';
-import type { NativeUsage } from '@mini-harness/llm/api';
+import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm/api';
 import type { SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { ContextOccupancy, ContextState, TokenTotals } from '../shared/state.ts';
 
 type Observation = { id: string; parentId: string | null } & (
   | { type: 'model-request' | 'context-replace'; occupancy?: ContextOccupancy }
-  | ({ type: 'model-attempt' } & ModelAttempt)
+  | ({ type: 'model-attempt'; runId: string; step?: number } & ModelAttemptMetrics)
   | { type: 'user' }
-  | { type: 'assistant' }
+  | { type: 'assistant'; runId: string }
   | { type: 'tool'; elapsedMs: number }
 );
 
@@ -42,20 +42,28 @@ function occupancy(
   return { ...measured, model, total: measured.system + measured.tools + measured.messages };
 }
 
-function observe(entry: SessionEntry): Observation | undefined {
+function observe(log: StatisticsLog, entry: SessionEntry): Observation | undefined {
   const { id, parentId } = entry;
-  const attempt = modelAttemptRecord(entry);
-  if (attempt) return attempt;
-  const request = modelRequestRecord(entry);
-  if (request?.type === 'model-request' && !request.request.purpose)
+  const record = modelRecord(entry);
+  if (record?.type === 'model-attempt') {
+    const request = modelRecord(log.entry(record.requestId));
+    if (request?.type !== 'model-request') throw new Error('Missing request for recorded model attempt');
+    return {
+      ...record,
+      parentId: request.parentId,
+      runId: request.runId,
+      step: request.purpose === 'step' ? request.step : undefined,
+    };
+  }
+  if (record?.type === 'model-request' && record.purpose === 'step') {
+    const { inputMeasurement, model } = record.request;
     return {
       id,
       parentId,
-      type: request.type,
-      occupancy:
-        request.request.inputMeasurement &&
-        occupancy(request.request.inputMeasurement, request.request.model),
+      type: record.type,
+      occupancy: inputMeasurement && occupancy(inputMeasurement, model),
     };
+  }
   const splice = contextSplice(entry);
   if (splice?.measurement)
     return {
@@ -64,17 +72,14 @@ function observe(entry: SessionEntry): Observation | undefined {
       type: 'context-replace',
       occupancy: occupancy(splice.measurement, splice.measurement.model),
     };
-  const message = transcriptMessage(entry)?.message;
-  if (!message) return;
+  const transcript = transcriptMessage(entry);
+  if (!transcript) return;
+  const { message, runId } = transcript;
   switch (message.role) {
     case 'user':
       return { id, parentId, type: 'user' };
     case 'assistant':
-      return {
-        id,
-        parentId,
-        type: 'assistant',
-      };
+      return runId ? { id, parentId, type: 'assistant', runId } : undefined;
     case 'toolResult': {
       const elapsedMs = message.elapsedMs;
       if (elapsedMs !== undefined) return { id, parentId, type: 'tool', elapsedMs };
@@ -94,11 +99,8 @@ class BranchStatistics {
   private generationTokens = 0;
   private lastStep?: string;
 
-  private assistantId?: string;
-  private assistantRun?: string;
-  private assistantUsage?: TokenTotals;
-  private pendingRun?: string;
-  private pendingUsage?: TokenTotals;
+  private assistant?: { id: string; runId: string; usage?: TokenTotals };
+  private pending?: { runId: string; usage?: TokenTotals };
 
   append(entry: Observation) {
     const stats = this.totals;
@@ -108,7 +110,7 @@ class BranchStatistics {
         stats.occupancy = entry.occupancy;
         break;
       case 'model-attempt': {
-        if (!entry.summary && entry.step !== undefined) {
+        if (entry.step !== undefined) {
           const key = entry.runId + ':' + entry.step;
           if (key !== this.lastStep) stats.steps++;
           this.lastStep = key;
@@ -116,11 +118,8 @@ class BranchStatistics {
         stats.modelMs = (stats.modelMs ?? 0) + entry.elapsedMs;
         const usage = knownUsage(entry.usage);
         stats.usage = addUsage(stats.usage, usage);
-        if (entry.runId) {
-          if (this.pendingRun !== entry.runId) this.pendingUsage = undefined;
-          this.pendingRun = entry.runId;
-          this.pendingUsage = addUsage(this.pendingUsage, usage);
-        }
+        if (this.pending?.runId !== entry.runId) this.pending = { runId: entry.runId };
+        this.pending.usage = addUsage(this.pending.usage, usage);
         if (entry.firstTokenMs !== undefined) {
           this.latency += entry.firstTokenMs;
           this.latencySamples++;
@@ -137,22 +136,16 @@ class BranchStatistics {
         break;
       case 'user':
         stats.turns++;
-        this.assistantId = undefined;
-        this.assistantRun = undefined;
-        this.assistantUsage = undefined;
-        this.pendingRun = undefined;
-        this.pendingUsage = undefined;
+        this.assistant = undefined;
+        this.pending = undefined;
         break;
       case 'assistant': {
-        if (this.pendingRun && this.pendingRun !== this.assistantRun) {
-          this.assistantId = undefined;
-          this.assistantUsage = undefined;
-          this.assistantRun = this.pendingRun;
+        if (this.assistant?.runId !== entry.runId) this.assistant = { id: entry.id, runId: entry.runId };
+        if (this.pending?.runId === entry.runId) {
+          const usage = addUsage(this.assistant.usage, this.pending.usage);
+          if (usage) this.assistant.usage = stats.assistantUsage[this.assistant.id] = usage;
+          this.pending = undefined;
         }
-        this.assistantId ??= entry.id;
-        this.assistantUsage = addUsage(this.assistantUsage, this.pendingUsage);
-        if (this.assistantUsage) stats.assistantUsage[this.assistantId] = this.assistantUsage;
-        this.pendingUsage = undefined;
         break;
       }
     }
@@ -165,15 +158,15 @@ class BranchStatistics {
       ttftMs: this.latencySamples ? this.latency / this.latencySamples : undefined,
       tokensPerSecond: this.generationMs ? (this.generationTokens * 1000) / this.generationMs : undefined,
     };
-    if (this.assistantId && this.pendingRun === this.assistantRun && this.pendingUsage) {
-      const usage = addUsage(this.assistantUsage, this.pendingUsage);
-      if (usage) stats.assistantUsage[this.assistantId] = usage;
+    if (this.assistant && this.pending?.runId === this.assistant.runId) {
+      const usage = addUsage(this.assistant.usage, this.pending.usage);
+      if (usage) stats.assistantUsage[this.assistant.id] = usage;
     }
     return stats;
   }
 }
 
-type StatisticsLog = Pick<SessionLogPort, 'entries'>;
+type StatisticsLog = Pick<SessionLogPort, 'entries' | 'entry'>;
 
 export class Statistics {
   private cursor = 0;
@@ -192,7 +185,7 @@ export class Statistics {
       const { id, seq, parentId } = entry;
       this.links.set(id, { seq, parentId });
       this.cursor = seq;
-      const observation = observe(entry);
+      const observation = observe(this.log, entry);
       if (observation) this.observations.push(observation);
       const tool = toolRecord(entry);
       if (tool?.type === 'execution' && tool.result.elapsedMs !== undefined)

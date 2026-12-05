@@ -1,4 +1,4 @@
-import { modelRequestRecord, recordRequest } from '@mini-harness/runs/model-requests';
+import { modelRecord, recordModelRequests } from '@mini-harness/runs/model-requests';
 import { messageRecord } from '@mini-harness/runs/transcript';
 import { toolRecord } from '@mini-harness/runs/tool-journal';
 import { modelContext, modelMessages } from '@mini-harness/runs/model-context';
@@ -290,6 +290,14 @@ export const apply = (ctx) => {
     [{ type: 'text', text: 'Temporary context' }],
   );
   assert.equal(requests[1].messagesPatch, undefined);
+  const attempts = sessionLog
+    .entries()
+    .map(modelRecord)
+    .filter((entry) => entry?.type === 'model-attempt');
+  assert.deepEqual(
+    attempts.map(({ requestId }) => requestId),
+    [requests[0].id, requests[0].id, requests[1].id],
+  );
   assert.deepEqual(
     expectPresent(requestSnapshot(sessionLog, requests[0].id).messages.at(-1), 'model input message').content,
     [{ type: 'text', text: 'Temporary context' }],
@@ -298,10 +306,7 @@ export const apply = (ctx) => {
     expectPresent(requestSnapshot(sessionLog, requests[1].id).messages.at(-1), 'model tool result').role,
     'toolResult',
   );
-  assert.equal(
-    sessionLog.entries().filter((entry) => modelRequestRecord(entry)?.type === 'tool-schema').length,
-    1,
-  );
+  assert.equal(sessionLog.entries().filter((entry) => modelRecord(entry)?.type === 'tool-schema').length, 1);
   assert.equal(
     expectPresent(modelMessages(sessionLog, requests[1].parentId).at(-1), 'projection tool result').role,
     'toolResult',
@@ -794,11 +799,14 @@ test('recorded requests reuse their tool schema and restore transformed input', 
     tools: [{ name: 'read', description: 'Read a file', parameters: { type: 'object', properties: {} } }],
   };
   const audit = app.runtime.plugins.ctx.harnessModelAudit;
-  const first = recordRequest(log, request);
-  const second = recordRequest(log, request);
-  for (const { id } of [first, second]) audit.request(log, id, request);
+  const recordRequest = recordModelRequests(log, { purpose: 'step', step: 1, runId: 'test' }, audit.request);
+  recordRequest(request);
+  recordRequest(request);
 
-  assert.equal(log.entries().filter((entry) => modelRequestRecord(entry)?.type === 'tool-schema').length, 1);
-  for (const { id } of [first, second]) assert.deepEqual(requestSnapshot(log, id), request);
+  const records = log.entries().map(modelRecord);
+  assert.equal(records.filter((entry) => entry?.type === 'tool-schema').length, 1);
+  const requests = modelAuditEntries(log).filter(({ type }) => type === 'model-request');
+  assert.equal(requests.length, 2);
+  for (const { id } of requests) assert.deepEqual(requestSnapshot(log, id), request);
   assert.deepEqual(modelMessages(log)[0].content, [{ type: 'text', text: 'original' }]);
 });

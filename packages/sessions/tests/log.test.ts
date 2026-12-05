@@ -42,13 +42,20 @@ test('native records survive reopen and reads cannot mutate the log', (t) => {
   const log = open();
   log.append(note('question'));
   const payload = { nested: { value: 'answer' } };
-  log.append({ ...note('answer'), data: payload });
-  const snapshot = log.branch()[1];
+  const snapshot = log.append({ ...note('answer'), data: payload });
+  payload.nested.value = 'caller edit';
   assert.ok(snapshot.type === 'plugin-record');
-  assert.throws(() => ((snapshot.data as typeof payload).nested.value = 'mutated'), TypeError);
+  assert.throws(() => ((snapshot.data as typeof payload).nested.value = 'reader edit'), TypeError);
   assert.strictEqual(log.entry(snapshot.id), snapshot);
+  assert.strictEqual(log.branch()[1], snapshot);
+  const [header, ...records] = readFileSync(file, 'utf8')
+    .trimEnd()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  assert.equal(header.version, 1);
+  assert.ok(records.every((record) => !Object.hasOwn(record, 'version')));
   log.close();
-  assert.deepEqual(notes(open()), ['question', payload]);
+  assert.deepEqual(notes(open()), ['question', { nested: { value: 'answer' } }]);
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
 });
 
@@ -80,7 +87,7 @@ test('recovery discards only a torn final record and preserves every acknowledge
   log.append(note('durable'));
   log.close();
   const original = readFileSync(file, 'utf8');
-  appendFileSync(file, '{"version":1,"seq":2,"type":"mess');
+  appendFileSync(file, '{"seq":2,"type":"plug');
   log = open();
   assert.equal(readFileSync(file, 'utf8'), original);
   log.append(note('after recovery'));

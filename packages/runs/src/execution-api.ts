@@ -10,7 +10,7 @@ import type { RunStreamEvent } from './shared/stream.ts';
 
 export interface PreparedInput extends ModelOptions {
   text: string;
-  images: ImagePart[];
+  images: readonly ImagePart[];
   original: PreparedMessage;
   origin: MessageOrigin;
   mode: MessageMode;

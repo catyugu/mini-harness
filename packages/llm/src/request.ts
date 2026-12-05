@@ -1,12 +1,20 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ModelStreamError, validateNativeMessage } from './api.ts';
+import { ModelStreamError, validateNativeMessage, validateRequestSnapshot } from './api.ts';
 import type {
   ModelBinding,
   LlmRequest,
   ModelAttemptMetrics,
   ModelErrorKind,
+  ModelRequestSnapshot,
   NativeAssistantMessage,
 } from './api.ts';
+
+/** Open a request version and optionally observe each settled stream attempt of that version. */
+export type ModelRequestLifecycle = (
+  snapshot: ModelRequestSnapshot,
+  toolCallIds: ReadonlySet<string>,
+) => ((metrics: ModelAttemptMetrics) => void) | undefined;
+
 export interface ModelFailure {
   readonly model: Readonly<LlmRequest['model']>;
   readonly attempt: number;
@@ -37,21 +45,23 @@ export async function requestModel(
   llm: Pick<ModelBinding, 'stream'>,
   request: LlmRequest,
   options: {
-    request?(request: LlmRequest): void;
+    onRequest?: ModelRequestLifecycle;
     recover?(request: LlmRequest, failure: ModelFailure): Promise<LlmRequest | undefined>;
     delta?(text: string): void;
     thinking?(text: string): void;
-    attempt?(metrics: ModelAttemptMetrics): void;
     retry?(failure: ModelFailure): number | undefined | Promise<number | undefined>;
   },
 ): Promise<NativeAssistantMessage> {
   const { signal } = request;
-  let announceRequest = true;
+  let openRequest = true;
+  let recordAttempt: ((metrics: ModelAttemptMetrics) => void) | undefined;
   for (let attempt = 1; ; attempt++) {
     if (signal.aborted) return failedMessage(request, signal.reason);
-    if (announceRequest) {
-      options.request?.(request);
-      announceRequest = false;
+    if (openRequest) {
+      const { signal: _signal, ...snapshot } = request;
+      const toolCallIds = validateRequestSnapshot(snapshot);
+      recordAttempt = options.onRequest?.(snapshot, toolCallIds);
+      openRequest = false;
       if (signal.aborted) return failedMessage(request, signal.reason);
     }
     const { model } = request;
@@ -91,7 +101,7 @@ export async function requestModel(
         usage: message?.usage,
       };
     }
-    options.attempt?.({ elapsedMs: performance.now() - started, firstTokenMs, usage: message.usage });
+    recordAttempt?.({ elapsedMs: performance.now() - started, firstTokenMs, usage: message.usage });
     if (message.stopReason !== 'error' || streamed || message.content.length || signal.aborted)
       return message;
     if (attempt >= 3) return message;
@@ -106,7 +116,7 @@ export async function requestModel(
       const next = await options.recover?.(request, failure);
       if (!next) return message;
       request = next;
-      announceRequest = true;
+      openRequest = true;
       continue;
     }
     try {

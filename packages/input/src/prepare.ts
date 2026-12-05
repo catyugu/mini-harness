@@ -1,7 +1,7 @@
 import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import { createHash } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { Attachment } from './message.ts';
+import type { Attachment, StoredAttachment } from './message.ts';
 
 export const imageMimeType = /^image\/(png|jpeg|gif|webp)$/;
 
@@ -14,7 +14,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
   let modelText = text;
   const images: ImagePart[] = [];
   const files: { id: string; bytes: Buffer }[] = [];
-  const metadata: { name: string; mimeType: string; id: string; size: number }[] = [];
+  const metadata: StoredAttachment[] = [];
   let total = 0;
   for (const file of attachments) {
     if (

@@ -4,7 +4,7 @@ Agent executes the native model-and-tool turn loop. The caller supplies a signal
 
 ## Public API and usage
 
-[`mini-harness/agent`](src/api.ts) exposes `AgentPort`, `AgentRun`, turn and model-attempt events. The caller owns the model-visible context. Inject `harnessAgent`, `harnessModels` and `harnessToolExecutor` to execute a single model turn without tools:
+[`mini-harness/agent`](src/api.ts) exposes `AgentPort`, `AgentRun`, turn events and request observation. The caller owns the model-visible context. Inject `harnessAgent`, `harnessModels` and `harnessToolExecutor` to execute a single model turn without tools:
 
 ```ts
 import type { Context } from 'mini-harness/cordis';
@@ -41,7 +41,7 @@ The executor presents tool schemas, interprets the assistant response and delive
 
 The base Profile mounts separate `agent`, `prompt` and `prompt-defaults` entries. [Agent configuration](src/manifests/agent.ts) bounds a run's model steps. [Context Management](../context-management/README.md) prepares and repairs persistent conversation requests.
 
-The caller's signal owns cancellation. Agent reports phase, request, attempt metrics, assistant-start, text and thinking deltas, and assistant events through `onEvent`. The loop does not construct session or display records. The optional Agent Reasoning plugin publishes reasoning for conversation-bound runs. Model errors, invalid tool protocol and exhausting the turn limit reject the run. Transient retry applies before streamed output. A normalized context-limit error can invoke the caller’s recovery callback to replace the request for the same step.
+The caller's signal owns cancellation. `AgentTurn.onRequest` observes request versions and their attempts through the [LLM request lifecycle](../llm/README.md#native-protocol). `onEvent` reports phases, assistant starts, text and thinking deltas, and assistant messages. Persistence and display belong to the caller. The optional Agent Reasoning plugin publishes reasoning for conversation-bound runs. Model errors, invalid tool protocol and exhausting the turn limit reject the run. Transient retry applies before streamed output. A normalized context-limit error can invoke the caller’s recovery callback to replace the request for the same step.
 
 ## Verification
 

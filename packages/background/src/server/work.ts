@@ -14,7 +14,7 @@ const namespace = 'background/work';
 const outputNamespace = 'background/output';
 const emptyOutput: WorkOutput = { cursor: 0, truncated: false, chunks: [] };
 
-const save = (log: SessionLogPort, namespace: string, key: string, data: Work | WorkOutput) =>
+const save = (log: SessionLogPort, namespace: string, key: string, data: unknown) =>
   log.append({ type: 'plugin-record', namespace, scope: 'session', key, data });
 
 interface ActiveWork {
@@ -56,7 +56,7 @@ export class Background {
     }
   }
 
-  private notify(id: string, work: Work) {
+  private notify(id: string, work: Pick<Work, 'id' | 'name' | 'state' | 'error'> & { result?: unknown }) {
     const description = JSON.stringify(work.result ?? work.error ?? null).slice(0, 4200);
     this.notice(id, work.id, work.name, work.state + ' ' + description, 'settled');
   }

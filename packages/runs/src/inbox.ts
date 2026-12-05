@@ -105,8 +105,7 @@ export class Inbox {
       namespace: inboxNamespace,
       scope: 'session',
       data: event,
-      attachments:
-        event.type === 'enqueue' ? event.item.original.attachments.flatMap(({ id }) => id ?? []) : undefined,
+      attachments: event.type === 'enqueue' ? event.item.original.attachments.map(({ id }) => id) : undefined,
     });
   }
 

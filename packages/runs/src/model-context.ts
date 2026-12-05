@@ -14,7 +14,7 @@ import { originalMessage } from './tool-journal.ts';
 export interface MessagePatch<Message = NativeMessage> {
   start: number;
   deleteCount: number;
-  insert: Message[];
+  insert: readonly Message[];
 }
 
 export function applyMessagePatch<Message>(
@@ -42,17 +42,17 @@ export interface ContextReplacement extends MessagePatch {
 }
 
 interface SourcedMessage {
-  entryId: string;
-  message: NativeMessage;
+  readonly entryId: string;
+  readonly message: NativeMessage;
 }
 
 export interface SessionContext {
-  leafId: string | null;
-  entries: SourcedMessage[];
+  readonly leafId: string | null;
+  readonly entries: readonly SourcedMessage[];
 }
 
 interface ContextSplice {
-  replacements: ContextReplacement[];
+  replacements: readonly ContextReplacement[];
   measurement?: InputMeasurement & { model: ModelChoice };
 }
 
@@ -64,7 +64,7 @@ export function contextSplice(entry: SessionEntry): ContextSplice | undefined {
 
 function applyReplacements(
   entries: SourcedMessage[],
-  replacements: ContextReplacement[],
+  replacements: readonly ContextReplacement[],
   replacementId: string,
 ) {
   let end = entries.length;
@@ -77,10 +77,12 @@ function applyReplacements(
       {
         start,
         deleteCount,
-        insert: insert.map((message, index) => ({
-          entryId: preserveSource ? entries[start + index]?.entryId : replacementId,
-          message,
-        })),
+        insert: insert.map((message, index) =>
+          Object.freeze({
+            entryId: preserveSource ? entries[start + index]?.entryId : replacementId,
+            message,
+          }),
+        ),
       },
       end,
     );
@@ -92,7 +94,7 @@ const contexts = new WeakMap<SessionLogReader, SessionContext>();
 
 export function modelContext(log: SessionLogReader, leafId = log.leafId): SessionContext {
   const cached = contexts.get(log);
-  if (cached?.leafId === leafId) return structuredClone(cached);
+  if (cached?.leafId === leafId) return cached;
   const records: SessionEntry[] = [];
   let ancestor = leafId;
   while (ancestor !== null && ancestor !== cached?.leafId) {
@@ -101,21 +103,18 @@ export function modelContext(log: SessionLogReader, leafId = log.leafId): Sessio
     records.push(entry);
     ancestor = entry.parentId;
   }
-  const state: SessionContext =
-    cached && cached.leafId === ancestor
-      ? { leafId: cached.leafId, entries: [...cached.entries] }
-      : { leafId: null, entries: [] };
+  const entries = cached && cached.leafId === ancestor ? [...cached.entries] : [];
   for (const entry of records.reverse()) {
     const splice = contextSplice(entry);
-    if (splice) applyReplacements(state.entries, splice.replacements, entry.id);
+    if (splice) applyReplacements(entries, splice.replacements, entry.id);
     else {
       const message = originalMessage(log, entry);
-      if (message) state.entries.push({ entryId: entry.id, message });
+      if (message) entries.push(Object.freeze({ entryId: entry.id, message }));
     }
   }
-  state.leafId = leafId;
+  const state: SessionContext = Object.freeze({ leafId, entries: Object.freeze(entries) });
   if (leafId === log.leafId) contexts.set(log, state);
-  return structuredClone(state);
+  return state;
 }
 
 export function modelMessages(log: SessionLogReader, leafId = log.leafId) {
@@ -143,10 +142,10 @@ export function replaceContext(
   displays?: readonly RecordPresentation[],
 ) {
   if (!data.replacements.length) throw new Error('Invalid context replacement');
-  const context = modelContext(log, leafId);
-  applyReplacements(context.entries, data.replacements, '');
+  const entries = [...modelContext(log, leafId).entries];
+  applyReplacements(entries, data.replacements, '');
   const checker = new RequestMessages();
-  checker.append(context.entries.map(({ message }) => message));
+  checker.append(entries.map(({ message }) => message));
   checker.complete();
   return log.append({ type: 'plugin-record', namespace, data, displays }, leafId);
 }

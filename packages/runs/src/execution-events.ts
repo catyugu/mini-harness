@@ -5,10 +5,15 @@ import type { ModelFailure } from '@mini-harness/llm/request';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { InputSource, PreparedMessage } from '@mini-harness/input/message';
-import type { NativeUserMessage, NativeMessage, LlmRequest, ModelBinding } from '@mini-harness/llm/api';
+import type {
+  NativeUserMessage,
+  NativeToolMessage,
+  NativeMessage,
+  LlmRequest,
+  ModelBinding,
+} from '@mini-harness/llm/api';
 
 import type { ToolTurn } from '@mini-harness/tools/execution';
-import type { ToolResult } from '@mini-harness/tools/api';
 
 export interface StepContext extends ToolTurn {
   readonly sessionId: string;
@@ -42,7 +47,7 @@ export interface InputContext {
   readonly cwd?: string;
   readonly model: Readonly<ModelChoice>;
   readonly source: InputSource;
-  readonly original: Readonly<PreparedMessage>;
+  readonly original: PreparedMessage;
   readonly signal: AbortSignal;
 }
 
@@ -53,7 +58,7 @@ export interface ToolResultContext extends StepContext {
   readonly tool: string;
 }
 
-export type ToolResultTransform = Transform<ToolResult['content'], ToolResultContext>;
+export type ToolResultTransform = Transform<NativeToolMessage['content'], ToolResultContext>;
 
 declare module 'mini-harness/cordis' {
   interface Events {

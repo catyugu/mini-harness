@@ -12,6 +12,13 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 
+/** Freeze JSON objects and arrays owned by the caller. */
+export function freezeJson(value: unknown): void {
+  if (!value || typeof value !== 'object') return;
+  for (const child of Object.values(value)) freezeJson(child);
+  Object.freeze(value);
+}
+
 export function readJson<T>(file: string, fallback: T): T {
   if (!existsSync(file)) return structuredClone(fallback);
   return JSON.parse(readFileSync(file, 'utf8'));

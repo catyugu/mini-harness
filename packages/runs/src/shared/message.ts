@@ -7,12 +7,15 @@ import type {
   TextPart,
   ToolResultState,
 } from '@mini-harness/llm/api';
-import type { InputAttachment } from '@mini-harness/input/message';
 
-export type MessageContent = NativeContent[];
+export type MessageContent = readonly NativeContent[];
 
-export interface ViewAttachment extends InputAttachment {
-  data?: string;
+export interface ViewAttachment {
+  readonly name: string;
+  readonly mimeType: string;
+  readonly id?: string;
+  readonly size?: number;
+  readonly data?: string;
 }
 
 interface MessageFields {
