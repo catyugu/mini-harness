@@ -24,7 +24,6 @@ import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type {} from './model-audit.ts';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
-import { toolFailure } from '@mini-harness/tools/execution';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
 import type { MessageMode } from './shared/stream.ts';
 import {
@@ -144,7 +143,7 @@ async function runAgent(
     };
     const policy = ctx.get('harnessToolPolicy');
     const tools = (ctx.get('harnessTools')?.list({ resourceId: id }) ?? []).filter(
-      (tool) => policy?.(id, tool) ?? true,
+      (tool) => toolAvailable(tool) && policy?.(id, tool) !== false,
     );
     const metadata = tools.map(({ name, description, parameters, label, metadata }) => ({
       name,
@@ -156,10 +155,8 @@ async function runAgent(
     const systemPrompt =
       (await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
     const messages = await projectMessages(modelMessages(log), signal);
-    const advertisedTools = new Map(tools.filter(toolAvailable).map((tool) => [tool.name, tool]));
-    const schemas = metadata
-      .filter(({ name }) => advertisedTools.has(name))
-      .map(({ name, description, parameters }) => ({ name, description, parameters }));
+    const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
+    const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));
     const preparation: RequestPreparation = {
       ...step,
       context: ctx,
@@ -226,41 +223,37 @@ async function runAgent(
         },
         async deliver(output, toolSignal) {
           const hooks = toolTransforms();
-          let executionId: string | undefined;
-          let transformError: Error | undefined;
-          if (output.state === 'finished' && hooks.length) {
-            executionId = recordToolExecution(log, runId, output).id;
-            try {
-              const resultContext = {
-                ...step,
-                signal: toolSignal,
-                tool: output.toolName,
-                callId: output.toolCallId,
-              };
-              const content = await applyTransforms(hooks, output.content, resultContext);
-              if (!isTextImageContent(content)) throw new Error('Invalid tool result content');
-              output = { ...output, content };
-            } catch (error) {
-              if (!toolSignal.aborted) {
-                output = {
-                  ...toolFailure(
-                    { name: output.toolName, id: output.toolCallId },
-                    'Tool execution completed, but the model-visible result transformation failed.',
-                  ),
-                  elapsedMs: output.elapsedMs,
-                  details: output.details,
-                  detailKeys: output.detailKeys,
-                };
-                transformError = new Error('Could not transform the result of ' + output.toolName, {
-                  cause: error,
-                });
-              }
-            }
+          if (output.state !== 'finished' || !hooks.length) {
+            options.toolResult(output);
+            return;
           }
-          options.toolResult(
-            executionId && !transformError ? { executionId, content: output.content } : output,
-          );
-          if (transformError) throw transformError;
+          const { id: executionId } = recordToolExecution(log, runId, output);
+          let content: NativeUserMessage['content'];
+          try {
+            content = await applyTransforms(hooks, output.content, {
+              ...step,
+              signal: toolSignal,
+              tool: output.toolName,
+              callId: output.toolCallId,
+            });
+            if (!isTextImageContent(content)) throw new Error('Invalid tool result content');
+          } catch (error) {
+            const state = toolSignal.aborted ? 'cancelled' : 'error';
+            options.toolResult({
+              executionId,
+              state,
+              content: [
+                {
+                  type: 'text',
+                  text: 'Tool execution completed, but the model-visible result transformation failed.',
+                },
+              ],
+            });
+            if (!toolSignal.aborted)
+              throw new Error('Could not transform the result of ' + output.toolName, { cause: error });
+            return;
+          }
+          options.toolResult({ executionId, content });
         },
       },
     };

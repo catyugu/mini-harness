@@ -17,7 +17,7 @@ Tool execution uses the providing Cordis Fiber. Registration uses the caller’s
 
 An executor presents the system prompt and tool schemas once per turn. It does not transform conversation messages; a plugin can contribute message projection through the scoped Agent hook.
 
-`ToolExecution` combines a cancellation signal with `ToolCallbacks`, including result delivery. The default executor runs concurrency-safe calls in bounded groups, with serial calls acting as barriers. It drains started calls before returning. Tool failures and skipped calls close the model protocol through tool results.
+`ToolExecution` supplies cancellation, admission and result delivery. The default executor runs concurrency-safe calls in bounded groups, with serial calls acting as barriers. It drains started calls before returning. Tool failures and skipped calls close the model protocol through tool results.
 
 Tool results may select presentation metadata using `detailKeys` from their `details`. The execution layer transports `ToolContext.write(text, channel)` for both foreground and background work; consumers own the output buffers.
 

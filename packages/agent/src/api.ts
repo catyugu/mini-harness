@@ -1,7 +1,7 @@
 import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
 import type { ModelRequestSnapshot, ModelBinding, NativeAssistantMessage } from '@mini-harness/llm/api';
 import type { ResolvedTool } from '@mini-harness/tools/api';
-import type { ToolCallbacks, ToolExecutor, ToolProtocol } from '@mini-harness/tools/execution';
+import type { ToolExecution, ToolExecutor, ToolProtocol } from '@mini-harness/tools/execution';
 
 export interface AgentTurn {
   binding: ModelBinding;
@@ -9,7 +9,7 @@ export interface AgentTurn {
   executeTools: ToolExecutor;
   protocol?: ToolProtocol;
   tools: ReadonlyMap<string, ResolvedTool>;
-  execution: ToolCallbacks;
+  execution: Omit<ToolExecution, 'signal'>;
   /** Observe each request version and its attempts for this turn. */
   onRequest?: ModelRequestLifecycle;
   /** Repair the actual failed request within this turn, or decline recovery. */
