@@ -40,12 +40,8 @@ const plugin: Plugin.Object = {
       transport.effect(() => {
         const changed = (event: Event) => {
           if (!(event instanceof CustomEvent)) return;
-          const { id, namespace, entryId } = event.detail;
-          if (
-            namespace === inboxNamespace ||
-            (namespace === transcriptNamespace && transcriptMessage(catalog.entry(id, entryId))?.inboxId)
-          )
-            changes.invalidate('queue', id);
+          const { id, namespace } = event.detail;
+          if (namespace === inboxNamespace) changes.invalidate('queue', id);
         };
         catalog.events.addEventListener('change', changed);
         return () => catalog.events.removeEventListener('change', changed);
