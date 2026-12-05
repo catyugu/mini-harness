@@ -1,10 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type {
-  LiveRecord,
-  RunHistoryEntry,
-  RunInfo,
-  RunTermination,
-} from '@mini-harness/conversation-execution/stream';
+import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 import type {
   MessageAction,
@@ -340,12 +335,12 @@ export function createMessageView(
     scrollToEnd();
   }
 
-  function history(
-    entries: readonly RunHistoryEntry[],
-    run: RunInfo | undefined,
-    partial: string,
-    records: readonly LiveRecord[],
-  ) {
+  function render() {
+    const { history, run, partial, records } = ctx.miniRunProjection.get();
+    if (!history) {
+      reset();
+      return;
+    }
     const pending = new Set(nodes.keys());
     function retain<T extends HTMLElement>(key: string, source: unknown, render: (prior?: T) => T) {
       pending.delete(key);
@@ -415,7 +410,7 @@ export function createMessageView(
       }
     }
 
-    const desired = groupHistory(entries, run?.id, partial, records).map((row) => {
+    const desired = groupHistory(history.timeline, run?.id, Boolean(partial), records).map((row) => {
       switch (row.type) {
         case 'record':
           return record(row);
@@ -473,8 +468,7 @@ export function createMessageView(
   }
 
   return {
-    history,
-    reset,
+    render,
     follow,
     updatePartial,
   };

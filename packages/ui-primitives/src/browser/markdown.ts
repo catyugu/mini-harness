@@ -9,13 +9,10 @@ const blockMath =
 const inlineMath =
   /^(?:\$(?![\s$])((?:\\[^\n]|[^\\$`\n])+)(?<!\s)\$(?![\d$])|\\\(((?:\\(?!\))[^\n]|[^\\`\n])+)\\\))/;
 
-export const markdownSource = new WeakMap<HTMLElement, string>();
-
 type LinkIcon = (href: string) => Parameters<typeof icon>[0] | undefined;
 
 export function renderMarkdown(target: HTMLElement, text: string, linkIcon?: LinkIcon) {
   target.classList.add('markdown');
-  markdownSource.set(target, text);
   // Only placeholders emitted by this parse can select formulas for rendering.
   const marker = 'math-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
   const formulas = new Map<string, { text: string; displayMode: boolean }>();
@@ -123,7 +120,8 @@ export function createStreamingMarkdown(target: HTMLElement, linkIcon?: LinkIcon
       const tokens = gfm.lexer(tail, { ...gfm.defaults });
       let keepFrom = tokens.length;
       for (let remaining = mutableBlocks; keepFrom > 0 && remaining > 0; ) {
-        if (isContent(tokens[--keepFrom])) remaining--;
+        keepFrom--;
+        if (isContent(tokens[keepFrom])) remaining--;
       }
 
       const next: RenderedBlock[] = [];
@@ -165,7 +163,9 @@ export function createStreamingMarkdown(target: HTMLElement, linkIcon?: LinkIcon
         }
       }
 
-      for (const block of blocks.slice(matched)) for (const node of block.nodes) node.remove();
+      for (const block of blocks.slice(matched)) {
+        for (const node of block.nodes) node.remove();
+      }
       target.append(fragment);
       tail = tail.slice(frozenEnd);
       blocks = next.slice(frozenBlocks);

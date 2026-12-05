@@ -46,7 +46,8 @@ export function createRunProjection(ctx: Context): RunProjection {
     listener: () => void;
   }>();
   let visit = selectedVisit();
-  let state: RunProjectionState = { ...emptyProjection(), status: visit ? 'loading' : 'idle' };
+  const initial = emptyProjection();
+  let state: RunProjectionState = { ...initial, status: status(visit, initial) };
 
   function selectedVisit(): Visit | undefined {
     const id = selection.activeConversation;
@@ -102,7 +103,7 @@ export function createRunProjection(ctx: Context): RunProjection {
         else if (state.partial) update(resetPartial());
         break;
       case 'assistant-start':
-        update(resetPartial());
+        update({ ...applyActivity(state, event), partialId: Symbol() });
         break;
       default:
         update(applyActivity(state, event));
