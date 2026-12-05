@@ -7,7 +7,6 @@ const blockMath =
   /^ {0,3}(?:\$\$(?!\$)((?:\\[^\n]|[^\\$\n]|\$(?!\$)|\n(?![ \t]*\n| {0,3}(?:`{3,}|~{3,})))+)\$\$|\\\[((?:\\(?!\])[^\n]|[^\\\n]|\n(?![ \t]*\n| {0,3}(?:`{3,}|~{3,})))+)\\\])[ \t]*(?:\n|$)/;
 const inlineMath =
   /^(?:\$(?![\s$])((?:\\[^\n]|[^\\$`\n])+)(?<!\s)\$(?![\d$])|\\\(((?:\\(?!\))[^\n]|[^\\`\n])+)\\\))/;
-const inlineOpener = /\$+|\\[(\[]/;
 
 export const markdownSource = new WeakMap<HTMLElement, string>();
 
@@ -17,6 +16,13 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
   // Only placeholders emitted by this parse can select formulas for rendering.
   const marker = 'math-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
   const formulas = new Map<string, { text: string; displayMode: boolean }>();
+  function placeholder(text: string, displayMode: boolean) {
+    const title = `${marker}-${formulas.size}`;
+    formulas.set(title, { text, displayMode });
+    const tag = displayMode ? 'p' : 'em';
+    return `<${tag} title="${title}"></${tag}>`;
+  }
+
   const parser = new Marked({
     gfm: true,
     extensions: [
@@ -33,28 +39,21 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
           const match = blockMath.exec(src);
           if (match) return { type: 'blockMath', raw: match[0], text: (match[1] ?? match[2]).trim() };
         },
-        renderer(token) {
-          const title = `${marker}-${formulas.size}`;
-          formulas.set(title, { text: token.text, displayMode: true });
-          return `<p title="${title}"></p>`;
-        },
+        renderer: (token) => placeholder(token.text, true),
       },
       {
         name: 'inlineMath',
         level: 'inline',
-        start: (src) => src.search(inlineOpener),
+        start: (src) => src.search(/\$|\\\(/),
         tokenizer(src) {
           if (this.lexer.state.inRawBlock) return;
           const match = inlineMath.exec(src);
           if (match) return { type: 'inlineMath', raw: match[0], text: match[1] ?? match[2] };
-          const opener = inlineOpener.exec(src);
-          if (opener?.index === 0) return { type: 'text', raw: opener[0], text: opener[0] };
+          // Keep dollar runs intact so a display opener is not split into inline math.
+          const dollars = /^\$+/.exec(src);
+          if (dollars) return { type: 'text', raw: dollars[0], text: dollars[0] };
         },
-        renderer(token) {
-          const title = `${marker}-${formulas.size}`;
-          formulas.set(title, { text: token.text, displayMode: false });
-          return `<em title="${title}"></em>`;
-        },
+        renderer: (token) => placeholder(token.text, false),
       },
     ],
   });
