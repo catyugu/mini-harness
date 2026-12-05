@@ -62,7 +62,7 @@ export function mediaType(name: string, mimeType = '') {
 export function decodeText(bytes: Uint8Array, truncated = false) {
   if (bytes.includes(0)) return undefined;
   try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes, { stream: truncated });
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: truncated });
   } catch {
     return undefined;
   }

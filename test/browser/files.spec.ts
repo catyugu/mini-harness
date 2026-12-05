@@ -27,7 +27,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   const { host } = await launch({
     prepare({ cwd }) {
       mkdirSync(join(cwd, 'docs'));
-      writeFileSync(join(cwd, 'docs', 'guide.md'), guideText);
+      writeFileSync(join(cwd, 'docs', 'guide.md'), '\uFEFF' + guideText);
       writeFileSync(join(cwd, 'docs', 'detail file.txt'), largeText);
       writeFileSync(join(cwd, 'other.txt'), 'Parent content');
     },
@@ -40,6 +40,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await panel.getByRole('button', { name: 'guide.md', exact: true }).click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
   const preview = panel.getByRole('tabpanel', { name: 'guide.md' });
+  await expect(preview.getByRole('heading', { name: 'Guide' })).toBeVisible();
   await expect(preview.getByRole('checkbox', { checked: true })).toBeDisabled();
   await expect(preview.getByRole('checkbox')).toHaveCount(2);
   await expect(preview.getByRole('checkbox', { checked: false })).toBeDisabled();
