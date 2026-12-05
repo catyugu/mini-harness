@@ -2,7 +2,7 @@ import { modelCandidates } from '@mini-harness/models/model-preference';
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { closeUnfinishedTools, recordToolExecution } from './tool-journal.ts';
 import { toolAvailable } from '@mini-harness/tools/execution';
-import type { Context, Plugin } from 'mini-harness/cordis';
+import { FiberState, type Context, type Plugin } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { AgentTurn } from '@mini-harness/agent/api';
 import {
@@ -59,7 +59,27 @@ function selectInputModel(
 }
 
 export async function executeSession(
-  sessions: Pick<SessionStore, 'workspacePath' | 'assertAvailable' | 'log'>,
+  sessions: SessionStore,
+  scope: Context,
+  record: SessionRecord,
+  input: RunExecutionInput,
+) {
+  const dependencies = scope.inject(['harnessModels', 'harnessAgent', 'harnessToolExecutor'], () => {});
+  try {
+    const fiber = await dependencies;
+    if (fiber.state !== FiberState.ACTIVE)
+      throw new DomainError(
+        'unavailable',
+        'Conversation execution requires Models, Agent and a Tool Executor',
+      );
+    await input.task.runIn(fiber.ctx, () => runAgent(sessions, fiber.ctx, record, input));
+  } finally {
+    await dependencies.dispose();
+  }
+}
+
+async function runAgent(
+  sessions: SessionStore,
   ctx: Context,
   record: SessionRecord,
   options: RunExecutionInput,
@@ -71,12 +91,8 @@ export async function executeSession(
     emit,
   } = options;
   const fallback = ctx.get('harnessModelPreference')?.recent() ?? undefined;
-  const models = ctx.get('harnessModels');
-  const agent = ctx.get('harnessAgent');
-  const executeTools = ctx.get('harnessToolExecutor');
+  const { harnessModels: models, harnessAgent: agent, harnessToolExecutor: executeTools } = ctx;
   const protocol = ctx.get('harnessToolProtocol');
-  if (!models || !agent || !executeTools)
-    throw new DomainError('unavailable', 'Conversation execution requires Models, Agent and a Tool Executor');
   signal.throwIfAborted();
   const log = sessions.log(id);
   if (revisionParentId === undefined) closeUnfinishedTools(log);
@@ -293,9 +309,7 @@ export async function executeSession(
         if (diagnostic) audit?.diagnostic(log, diagnostic);
         options.assistant(result, displays.length ? displays : undefined);
       },
-      afterTurn: async () => {
-        if (await options.deliver({ mode: 'steer', prepare: prepareInput })) return 'continue';
-      },
+      afterTurn: async () => (await options.deliver({ mode: 'steer', prepare: prepareInput })) !== undefined,
       prepare: prepareTurn,
     })
     .catch((error) => {

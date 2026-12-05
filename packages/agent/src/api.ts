@@ -1,10 +1,5 @@
 import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
-import type {
-  ModelRequestSnapshot,
-  ModelBinding,
-  ToolCallPart,
-  NativeAssistantMessage,
-} from '@mini-harness/llm/api';
+import type { ModelRequestSnapshot, ModelBinding, NativeAssistantMessage } from '@mini-harness/llm/api';
 import type { ResolvedTool } from '@mini-harness/tools/api';
 import type { ToolCallbacks, ToolExecutor, ToolProtocol } from '@mini-harness/tools/execution';
 
@@ -44,9 +39,8 @@ export type AgentRun = {
   retry?(failure: ModelFailure): number | undefined | Promise<number | undefined>;
   /** The caller owns the context and supplies a complete turn. */
   prepare(turn: number): AgentTurn | Promise<AgentTurn>;
-  afterTurn?(
-    calls: readonly ToolCallPart[],
-  ): 'continue' | 'restart' | void | Promise<'continue' | 'restart' | void>;
+  /** Return true when new input requires another turn. */
+  afterTurn?(): boolean | Promise<boolean>;
 };
 
 export interface AgentPort {
