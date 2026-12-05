@@ -38,7 +38,6 @@ export interface ContextState {
   settings: ContextSettings;
   customized: boolean;
   occupancy?: ContextOccupancy;
-  compacting?: string;
   turns: number;
   steps: number;
   modelMs?: number;

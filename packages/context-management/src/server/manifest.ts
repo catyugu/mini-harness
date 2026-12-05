@@ -30,7 +30,6 @@ function setup(ctx: Context) {
   const namespace = 'context-management/settings';
   const key = 'settings';
   const settings = (id: string) => sessions.pluginRecords(id, namespace, { key })[0]?.data;
-  const compactions = new Map<string, ReturnType<Context['harnessConversationExecution']['runTask']>>();
   const statistics = new WeakMap<Pick<SessionLogPort, 'entries' | 'entry'>, Statistics>();
   const prepare = async (
     request: ModelRequestSnapshot,
@@ -111,45 +110,29 @@ function setup(ctx: Context) {
                 },
                 projectMessages,
               );
-              const compacted = await manager.compact(
+              return manager.compact(
                 log,
                 request,
                 projectMessages,
                 configuration(settings(id), defaults()).settings,
                 taskId,
               );
-              return Boolean(compacted);
             },
           );
-          compactions.set(id, task);
-          notify(id);
           try {
-            return { ok: true, compacted: await task.result };
+            return { compacted: Boolean(await task.result) };
           } catch (error) {
-            if (error instanceof Error && error.name === 'AbortError') return { cancelled: true };
+            if (task.signal.aborted && error === task.signal.reason)
+              throw new HttpError('unavailable', 'Compaction interrupted', { cause: error });
             throw error;
-          } finally {
-            if (compactions.get(id) === task) {
-              compactions.delete(id);
-              notify(id);
-            }
           }
         }),
       );
     });
     web.effect(() =>
-      routes.register('POST', '/api/sessions/:id/compact/:task/cancel', ({ params }) => {
-        const task = compactions.get(params.id);
-        return {
-          cancelled:
-            task?.id === params.task && task.cancel(new DOMException('Compaction cancelled', 'AbortError')),
-        };
-      }),
-    );
-    web.effect(() =>
       routes.register('GET', '/api/sessions/:id/context', async ({ params }) => {
         const id = params.id;
-        const result = sessions.inspectLog(id, (log) => {
+        return sessions.inspectLog(id, (log): ContextState => {
           let entry = statistics.get(log);
           if (!entry) {
             entry = new Statistics(log);
@@ -160,10 +143,6 @@ function setup(ctx: Context) {
             ...entry.read(log.leafId),
           };
         });
-        return {
-          ...result,
-          compacting: compactions.get(id)?.id,
-        } satisfies ContextState;
       }),
     );
     web.effect(() =>

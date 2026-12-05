@@ -237,23 +237,10 @@ function mountStats(ctx: Context) {
       run.panel.append(runList);
       usage.panel.append(usageList);
       context.panel.append(bar, contextList);
-      const stop = button('Cancel compaction');
-      stop.onclick = async () => {
-        if (!id || !state?.compacting) return;
-        const sessionId = id;
-        try {
-          await browserRequest(ctx, '/sessions/' + sessionId + '/compact/' + state.compacting + '/cancel', {
-            method: 'POST',
-          });
-        } catch (error) {
-          if (id === sessionId) browser.report(error instanceof Error ? error : String(error));
-        }
-      };
-      row.append(run.node, usage.node, context.node, stop);
+      row.append(run.node, usage.node, context.node);
 
       function render() {
         row.hidden = !state;
-        stop.hidden = !state?.compacting;
         if (!state) {
           for (const item of [run, usage, context])
             if (item.panel.matches(':popover-open')) item.panel.hidePopover();
@@ -295,15 +282,12 @@ function mountStats(ctx: Context) {
   const compactConversation = async () => {
     if (!id) throw new Error('Open a conversation to compact it.');
     const sessionId = id;
-    const result = await browserRequest<{ cancelled?: boolean; compacted?: boolean }>(
+    const { compacted } = await browserRequest<{ compacted: boolean }>(
       ctx,
       '/sessions/' + encodeURIComponent(sessionId) + '/compact',
-      payload('POST', {}),
+      { method: 'POST' },
     );
-    if (id === sessionId && (await runs.refresh())) {
-      if (result.cancelled) browser.report('Compaction cancelled.');
-      else if (!result.compacted) browser.report('Nothing to compact.');
-    }
+    if (!compacted && id === sessionId) browser.report('Nothing to compact.');
   };
 
   ctx.effect(() =>

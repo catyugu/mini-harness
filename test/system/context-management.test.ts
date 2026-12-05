@@ -423,13 +423,12 @@ test('request recovery offloads historical images and preserves pending input an
   assert.equal(failed.entries().filter((entry) => modelRecord(entry)?.type === 'model-attempt').length, 1);
 });
 
-test('stopping a manual checkpoint or unloading its plugin releases the lane and preserves the branch', async (t) => {
-  let started!: () => void;
-  let release!: () => void;
-  const nextSummary = () =>
-    new Promise<void>((resolve) => {
-      started = resolve;
-    });
+test('unloading Context Management during a manual checkpoint releases the lane and preserves the branch', async (t) => {
+  let started = () => {};
+  let release = () => {};
+  const entered = new Promise<void>((resolve) => {
+    started = resolve;
+  });
   const hold = new Promise<void>((resolve) => {
     release = resolve;
   });
@@ -448,40 +447,23 @@ test('stopping a manual checkpoint or unloading its plugin releases the lane and
   const log = ctx.harnessSessions.log(session.id);
   const before = modelContext(log);
   const endpoint = '/sessions/' + session.id;
-  const entered = nextSummary();
-  const compact = request(endpoint + '/compact', 'POST');
+  const compact = () => request(endpoint + '/compact', 'POST');
+  const running = compact();
   try {
     await Promise.race([
       entered,
-      compact.then((result) => {
-        throw new Error('Compaction settled before cancellation: ' + JSON.stringify(result));
-      }),
+      running.then((result) => assert.fail('Compaction ended before unload: ' + JSON.stringify(result))),
     ]);
-    const { compacting: taskId } = (await request(endpoint + '/context')).body;
-    assert.equal(typeof taskId, 'string');
-    const cancel = (id: string) => request(endpoint + '/compact/' + id + '/cancel', 'POST');
-    assert.deepEqual((await cancel(taskId)).body, { cancelled: true });
-    assert.deepEqual((await compact).body, { cancelled: true });
-    assert.deepEqual(modelContext(log), before);
-    assert.equal((await request(endpoint + '/context')).body.compacting, undefined);
-    const enteredAgain = nextSummary();
-    const running = request(endpoint + '/compact', 'POST');
-    await Promise.race([
-      enteredAgain,
-      running.then(() => assert.fail('Second compaction ended before unload')),
-    ]);
-    const { compacting: nextTaskId } = (await request(endpoint + '/context')).body;
-    assert.equal(typeof nextTaskId, 'string');
-    assert.notEqual(nextTaskId, taskId);
-    assert.deepEqual((await cancel(taskId)).body, { cancelled: false });
-    assert.equal((await request(endpoint + '/context')).body.compacting, nextTaskId);
+    assert.equal((await compact()).status, 409);
     assert.equal(ctx.harnessConversationExecution.currentRun(session.id), undefined);
     const disabled = await request('/settings', 'PATCH', {
       entries: { 'context-management': { disabled: true } },
     });
     assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
-    assert.deepEqual((await running).body, { cancelled: true });
-    assert.equal(ctx.harnessConversationExecution.currentRun(session.id), undefined);
+    assert.deepEqual(await running, {
+      status: 503,
+      body: { code: 'unavailable', error: 'Compaction interrupted' },
+    });
     assert.deepEqual(modelContext(log), before);
     assert.equal(await sendRun(ctx, session.id, 'Continue'), 'Finished');
   } finally {
