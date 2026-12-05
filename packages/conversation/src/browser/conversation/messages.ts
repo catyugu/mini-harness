@@ -15,6 +15,7 @@ import type {
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { recordRow } from '@mini-harness/ui-primitives/primitives';
 import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
+import { bindMarkdownNavigation } from '@mini-harness/file-preview/browser/navigation';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
 import type { MessageContributions } from '../history-api.ts';
@@ -46,6 +47,22 @@ export function createMessageView(
   const recordUpdates = new WeakMap<HTMLElement, (record: LiveRecord) => void>();
   const preview = document.createElement('div');
   preview.className = 'message assistant';
+  bindMarkdownNavigation(messages, signal, {
+    selector: '.assistant-turn > .message.assistant.markdown a[href]',
+    open(path) {
+      if (path.startsWith('/')) {
+        ctx.harnessBrowser.report('Use a workspace-relative file link.');
+        return;
+      }
+      const { workspaceId } = current();
+      const preview = ctx.get('miniFilePreview');
+      if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+      else ctx.harnessBrowser.report('Workspace file preview is unavailable.');
+    },
+    report(message) {
+      ctx.harnessBrowser.report(message);
+    },
+  });
   let following = true;
   let followedOffset: number | undefined;
 

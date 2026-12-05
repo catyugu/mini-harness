@@ -7,7 +7,7 @@ import { codeExtensions, extension } from '../shared/content.ts';
 import { type PreviewPlacement, type PreviewResource } from './api.ts';
 import { download, fetchContent, nameOf } from './content.ts';
 import { mediaDialog, mediaElement } from './media.ts';
-import { bindNavigation } from './navigation.ts';
+import { bindMarkdownNavigation } from './navigation.ts';
 import { source } from './source.ts';
 
 function errorText(error: unknown) {
@@ -53,7 +53,21 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
   toolbar.append(label, raw, save, refresh);
   const content = document.createElement('div');
   root.append(toolbar, status, content);
-  bindNavigation(ctx, content, resource, status, signal);
+  bindMarkdownNavigation(content, signal, {
+    open(path) {
+      if (resource.kind !== 'workspace') {
+        status.textContent = 'Relative links require a workspace file.';
+        return;
+      }
+      const target = path.startsWith('/')
+        ? '.' + path
+        : resource.path.slice(0, resource.path.lastIndexOf('/') + 1) + path;
+      ctx.miniFilePreview.open({ ...resource, path: target }, 'sidebar');
+    },
+    report(message) {
+      status.textContent = message;
+    },
+  });
   let request: AbortController;
   let showSource = false;
 

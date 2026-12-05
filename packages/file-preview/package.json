@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser/api": "./src/browser/api.ts"
+    "./browser/api": "./src/browser/api.ts",
+    "./browser/navigation": "./src/browser/navigation.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
