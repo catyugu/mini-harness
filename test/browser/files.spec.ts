@@ -1,6 +1,6 @@
 import { expect, type Locator } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { browserTest as test } from '../support/browser.ts';
 
@@ -20,11 +20,13 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
     '[Sibling](./detail%20file.txt)',
     '[Parent](../other.txt)',
     '[Alias](../docs/../other.txt#section)',
-    '[Directory](./)',
+    '[Directory](.%2F)',
   ].join('\n');
   const largeText = ('x'.repeat(255) + '\n').repeat(2047) + 'x'.repeat(255) + 'é after preview\n';
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  const { host } = await launch({
+  const clipboardText = () =>
+    page.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n'));
+  const { host, paths } = await launch({
     prepare({ cwd }) {
       mkdirSync(join(cwd, 'docs'));
       writeFileSync(join(cwd, 'docs', 'guide.md'), '\uFEFF' + guideText);
@@ -45,9 +47,16 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect(preview.getByRole('checkbox')).toHaveCount(2);
   await expect(preview.getByRole('checkbox', { checked: false })).toBeDisabled();
   await expect(preview.locator('.katex')).toHaveCount(2);
+  const updatedText = guideText + '\n\nUpdated after opening.';
+  writeFileSync(join(paths.cwd, 'docs', 'guide.md'), '\uFEFF' + updatedText);
   await preview.getByRole('button', { name: 'Copy file' }).click();
   await expect(preview.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(guideText);
+  expect(await clipboardText()).toBe(updatedText);
+  const download = page.waitForEvent('download');
+  await preview.getByRole('button', { name: 'Download file' }).click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe('guide.md');
+  expect(readFileSync(await saved.path(), 'utf8')).toBe('\uFEFF' + updatedText);
   await preview.getByRole('button', { name: 'View source', exact: true }).click();
   await expect(preview.locator('.file-preview')).toContainText('[Sibling](./detail%20file.txt)');
   await preview.getByRole('button', { name: 'View rendered', exact: true }).click();
@@ -59,7 +68,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect(detail.getByRole('button', { name: 'View source' })).toBeHidden();
   await detail.getByRole('button', { name: 'Copy file' }).click();
   await expect(detail.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
-  expect((await page.evaluate(() => navigator.clipboard.readText())) === largeText).toBe(true);
+  expect((await clipboardText()) === largeText).toBe(true);
   await guide.click();
   await panel.getByRole('link', { name: 'Directory', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'detail file.txt', exact: true })).toBeVisible();

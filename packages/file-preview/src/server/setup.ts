@@ -1,7 +1,7 @@
 import type {} from '@mini-harness/agent/prompt-api';
 import { workspaceFiles } from '@mini-harness/workspaces/file-request';
 import type { Context } from 'mini-harness/cordis';
-import { workspacePreview, workspaceText } from './preview.ts';
+import { workspaceOriginal, workspacePreview } from './preview.ts';
 
 export function setup(ctx: Context) {
   const { harnessRoutes: routes } = ctx;
@@ -23,9 +23,9 @@ export function setup(ctx: Context) {
     }),
   );
   ctx.effect(() =>
-    routes.register('GET', '/api/workspaces/:id/files/text', async (req) => {
+    routes.register('GET', '/api/workspaces/:id/files/download', async (req) => {
       const { files, path } = await workspaceFiles(ctx, req);
-      return workspaceText(files, path, req.signal);
+      return workspaceOriginal(files, path, req.signal);
     }),
   );
 }

@@ -42,10 +42,8 @@ export async function workspacePreview(
   return text === undefined ? { kind: 'binary' } : { kind: 'text', text, truncated };
 }
 
-export async function workspaceText(files: RootedFileAccess, path: string, signal: AbortSignal) {
+export async function workspaceOriginal(files: RootedFileAccess, path: string, signal: AbortSignal) {
   const { bytes, truncated } = await readPrefix(files, path, workspaceReadLimit, signal);
-  if (truncated) throw new DomainError('invalid_input', 'File exceeds the 16 MiB copy limit.');
-  const text = decodeText(bytes);
-  if (text === undefined) throw new DomainError('invalid_input', 'File is not UTF-8 text.');
-  return { text };
+  if (truncated) throw new DomainError('invalid_input', 'File exceeds the 16 MiB read limit.');
+  return { data: bytes.toString('base64') };
 }

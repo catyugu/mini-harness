@@ -20,64 +20,67 @@ export function blobUrl(data: string, mimeType: string, signal: AbortSignal) {
   return url;
 }
 
-type TextPreview = Extract<PreviewContent, { kind: 'text' }>;
-type BrowserTextPreview = TextPreview & { readText(): Promise<string> };
-type BrowserPreview = Exclude<PreviewContent, TextPreview> | BrowserTextPreview;
+async function readOriginal(
+  ctx: Context,
+  resource: PreviewResource,
+  scope: WorkspaceView,
+  signal: AbortSignal,
+) {
+  if (resource.kind === 'memory') return resource.data;
+  const path =
+    resource.kind === 'workspace'
+      ? fileRoute(scope, '/files/download', { path: resource.path })
+      : `/sessions/${encodeURIComponent(resource.sessionId)}/attachments/${encodeURIComponent(resource.id)}`;
+  return (await browserRequest<{ data: string }>(ctx, path, { signal })).data;
+}
 
 export async function fetchContent(
   ctx: Context,
   resource: PreviewResource,
   scope: WorkspaceView,
   signal: AbortSignal,
-): Promise<BrowserPreview> {
-  if (resource.kind === 'workspace') {
-    const query = { path: resource.path };
-    const preview = await browserRequest<PreviewContent>(ctx, fileRoute(scope, '/files/preview', query), {
-      signal,
-    });
-    if (preview.kind !== 'text') return preview;
-    return {
-      ...preview,
-      async readText() {
-        return (
-          await browserRequest<{ text: string }>(ctx, fileRoute(scope, '/files/text', query), { signal })
-        ).text;
-      },
-    };
-  }
-  const data =
-    resource.kind === 'memory'
-      ? resource.data
-      : (
-          await browserRequest<{ data: string }>(
-            ctx,
-            `/sessions/${encodeURIComponent(resource.sessionId)}/attachments/${encodeURIComponent(resource.id)}`,
-            { signal },
-          )
-        ).data;
+): Promise<PreviewContent> {
+  if (resource.kind === 'workspace')
+    return browserRequest(ctx, fileRoute(scope, '/files/preview', { path: resource.path }), { signal });
+  const data = await readOriginal(ctx, resource, scope, signal);
   const mimeType = mediaType(resource.name, resource.mimeType);
   if (mimeType) return { kind: 'bytes', data, mimeType };
   const raw = bytes(data);
   const truncated = raw.length > textLimit;
   const text = decodeText(raw.subarray(0, textLimit), truncated);
-  if (text === undefined) return { kind: 'binary' };
-  return {
-    kind: 'text',
-    text,
-    truncated,
-    async readText() {
-      const full = decodeText(raw);
-      if (full === undefined) throw new Error('File is not UTF-8 text.');
-      return full;
-    },
-  };
+  return text === undefined ? { kind: 'binary' } : { kind: 'text', text, truncated };
 }
 
-export async function copyFileText(preview: BrowserTextPreview) {
+export async function copyFileText(
+  ctx: Context,
+  resource: PreviewResource,
+  scope: WorkspaceView,
+  signal: AbortSignal,
+) {
   const clipboard = navigator.clipboard;
-  if (!clipboard) throw new Error('Clipboard is unavailable.');
-  if (!preview.truncated) return clipboard.writeText(preview.text);
+  if (!clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('Clipboard is unavailable.');
   // Start the write in the click handler while the browser still has user activation.
-  const data = preview.readText().then((text) => new Blob([text], { type: 'text/plain' }));
-  await Promise.all([data, clipboard.write([new ClipboardItem({ 'text/plain': data })])]);
+  const payload = readOriginal(ctx, resource, scope, signal).then((data) => {
+    signal.throwIfAborted();
+    const text = decodeText(bytes(data));
+    if (text === undefined) throw new Error('File is not UTF-8 text.');
+    return new Blob([text], { type: 'text/plain' });
+  });
+  await Promise.all([payload, clipboard.write([new ClipboardItem({ 'text/plain': payload })])]);
+}
+
+export async function downloadFile(
+  ctx: Context,
+  resource: PreviewResource,
+  scope: WorkspaceView,
+  signal: AbortSignal,
+) {
+  const data = await readOriginal(ctx, resource, scope, signal);
+  signal.throwIfAborted();
+  const url = URL.createObjectURL(new Blob([bytes(data)], { type: 'application/octet-stream' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nameOf(resource);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

@@ -44,9 +44,13 @@ test('workspace references and uploaded files stay with their conversation draft
   await draft.fill('Read this /skill:review /file');
   const chooser = page.waitForEvent('filechooser');
   await draft.press('Enter');
+  const archive = Buffer.from([0x50, 0x4b, 3, 4, 0, 0xff]);
   await (
     await chooser
-  ).setFiles({ name: 'task.txt', mimeType: 'text/plain', buffer: Buffer.from('ATTACHED TASK') });
+  ).setFiles([
+    { name: 'task.txt', mimeType: 'text/plain', buffer: Buffer.from('ATTACHED TASK') },
+    { name: 'upload.zip', mimeType: 'application/zip', buffer: archive },
+  ]);
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.message.assistant')).toHaveText('Mock response');
   await expect(page.getByRole('button', { name: 'Preview task.txt' })).toBeVisible();
@@ -60,6 +64,18 @@ test('workspace references and uploaded files stay with their conversation draft
     .getByRole('button', { name: /^Read this \/skill:review$/, exact: true })
     .click();
   await expect(draft).toHaveText('Keep this draft');
+  const downloadArchive = async (name: string) => {
+    await page.getByRole('button', { name: 'Preview ' + name }).click();
+    const preview = panel.getByRole('tabpanel', { name, exact: true });
+    await expect(preview.getByText('Preview unavailable for this file.')).toBeVisible();
+    await expect(preview.getByRole('button', { name: 'Copy file' })).toBeHidden();
+    const download = page.waitForEvent('download');
+    await preview.getByRole('button', { name: 'Download file' }).click();
+    const saved = await download;
+    expect(saved.suggestedFilename()).toBe(name);
+    expect(readFileSync(await saved.path())).toEqual(archive);
+  };
+  await downloadArchive('upload.zip');
   await page.getByRole('button', { name: 'Preview task.txt' }).click();
   await expect(panel.getByText('ATTACHED TASK', { exact: true })).toBeVisible();
   const memoryPicker = page.waitForEvent('filechooser');
@@ -67,14 +83,13 @@ test('workspace references and uploaded files stay with their conversation draft
   await (
     await memoryPicker
   ).setFiles({
-    name: 'draft.txt',
-    mimeType: 'text/plain',
-    buffer: Buffer.from('DRAFT CONTENT'),
+    name: 'draft.zip',
+    mimeType: 'application/zip',
+    buffer: archive,
   });
-  await page.getByRole('button', { name: 'Preview draft.txt' }).click();
-  await expect(panel.getByText('DRAFT CONTENT', { exact: true })).toBeVisible();
+  await downloadArchive('draft.zip');
   await page.reload();
-  await expect(panel.getByRole('tab', { name: 'draft.txt' })).toHaveCount(0);
+  await expect(panel.getByRole('tab', { name: 'draft.zip' })).toHaveCount(0);
   await expect(panel.getByRole('tab', { name: 'task.txt' })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByText('ATTACHED TASK', { exact: true })).toBeVisible();
 });

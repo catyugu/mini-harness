@@ -50,6 +50,6 @@ These private source packages are built into a single npm package. Locate the ow
 - [conversation](../packages/conversation/README.md): Conversation views, browser projections, composer and navigation.
 - [conversation-title](../packages/conversation-title/README.md): Optional model-generated titles.
 - [input](../packages/input/README.md): Message and attachment preparation.
-- [file-preview](../packages/file-preview/README.md): Typed resource preview.
+- [file-preview](../packages/file-preview/README.md): Typed resource preview and downloads.
 - [git-diff](../packages/git-diff/README.md): Workspace Git status and diffs.
 - [session-helper](../packages/session-helper/README.md): Copy and revision actions.

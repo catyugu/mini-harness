@@ -5,13 +5,34 @@ import { button, iconButton, setIconButtonContent } from '@mini-harness/ui-primi
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '../shared/content.ts';
 import { type PreviewPlacement, type PreviewResource } from './api.ts';
-import { copyFileText, fetchContent, nameOf } from './content.ts';
+import { copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { mediaDialog, mediaElement } from './media.ts';
 import { bindMarkdownNavigation, workspaceLinkIcon } from './navigation.ts';
 import { source } from './source.ts';
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+
+function downloadButton(
+  ctx: Context,
+  resource: PreviewResource,
+  scope: WorkspaceView,
+  signal: AbortSignal,
+  status: HTMLElement,
+) {
+  const download = iconButton('Download file', 'download');
+  download.onclick = async () => {
+    download.disabled = true;
+    try {
+      await downloadFile(ctx, resource, scope, signal);
+    } catch (error) {
+      if (!signal.aborted) status.textContent = errorText(error);
+    } finally {
+      if (!signal.aborted) download.disabled = false;
+    }
+  };
+  return download;
 }
 
 function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, signal: AbortSignal) {
@@ -28,9 +49,11 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
   const status = document.createElement('p');
   status.className = 'hint';
   status.setAttribute('role', 'status');
+  const download = downloadButton(ctx, resource, scope, signal, status);
+  download.hidden = true;
   const copy = iconButton('Copy file', 'copy');
   copy.hidden = true;
-  toolbar.append(label, mode, refresh, copy);
+  toolbar.append(label, mode, download, refresh, copy);
   const content = document.createElement('div');
   root.append(toolbar, status, content);
   bindMarkdownNavigation(content, signal, {
@@ -66,6 +89,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
       status.textContent = '';
       content.replaceChildren();
       mode.hidden = true;
+      download.hidden = preview.kind === 'directory';
       copy.hidden = true;
       copy.onclick = null;
       if (preview.kind === 'directory') {
@@ -100,7 +124,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
           setIconButtonContent(copy, 'Copy file', 'copy');
           copy.disabled = true;
           try {
-            await copyFileText(preview);
+            await copyFileText(ctx, resource, scope, lifetime);
             if (lifetime.aborted) return;
             status.textContent = previewNotice;
             setIconButtonContent(copy, 'Copied', 'check');
@@ -136,7 +160,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
     } catch (error) {
       if (!lifetime.aborted) {
         content.replaceChildren();
-        mode.hidden = copy.hidden = true;
+        mode.hidden = download.hidden = copy.hidden = true;
         status.textContent = errorText(error);
       }
     }
@@ -224,9 +248,10 @@ function setup(ctx: Context) {
     ctx.miniTabs.onScopeChange(() => dialog.close(), dialog.signal);
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
+    const download = downloadButton(ctx, resource, scope, dialog.signal, status);
     const failure = (message: string) => {
       status.textContent = message;
-      dialog.content.replaceChildren(status);
+      dialog.content.replaceChildren(status, download);
     };
     void fetchContent(ctx, resource, scope, dialog.signal)
       .then((preview) => {
