@@ -43,6 +43,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
+.process-group > .ui-record-body {
+  padding-block: 0;
+}
 .run-termination .hint {
   margin: 0;
 }

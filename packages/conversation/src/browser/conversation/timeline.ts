@@ -15,7 +15,10 @@ export function hasContent(entry: RunHistoryEntry) {
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 
-type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
+type TurnPart =
+  | { type: 'text'; id: string; text: string }
+  | { type: 'partial' }
+  | { type: 'process'; id: string; records: LiveRecord[] };
 
 interface Turn {
   type: 'turn';
@@ -58,6 +61,12 @@ export function groupHistory(
     return (turn ??= { type: 'turn', id, runId, parts: [] });
   }
 
+  function addRecord({ parts }: Turn, record: LiveRecord) {
+    const previous = parts.at(-1);
+    if (previous?.type === 'process') previous.records.push(record);
+    else parts.push({ type: 'process', id: record.id, records: [record] });
+  }
+
   for (const entry of entries) {
     if (entry.type === 'termination' || (entry.type === 'message' && entry.role === 'user')) {
       finish();
@@ -65,8 +74,11 @@ export function groupHistory(
       continue;
     }
     if (entry.type === 'record') {
-      if (entry.runId) response(entry.id, entry.runId).parts.push(entry);
-      else (turn?.parts ?? rows).push(entry);
+      if (entry.runId) addRecord(response(entry.id, entry.runId), entry);
+      else {
+        finish();
+        rows.push(entry);
+      }
       continue;
     }
     const { parts } = response(entry.id, entry.runId);
@@ -85,9 +97,7 @@ export function groupHistory(
       }
     }
   }
-  for (const entry of records) {
-    response(entry.id, runId).parts.push(entry);
-  }
+  for (const entry of records) addRecord(response(entry.id, runId), entry);
   if (partial) response('pending', runId).parts.push({ type: 'partial' });
   finish();
   return rows;

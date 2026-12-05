@@ -9,6 +9,10 @@ import { writePlugin } from '../support/plugin-fixture.ts';
 
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
   const longLine = 'x'.repeat(1200);
+  let continueTools!: () => void;
+  const toolsReady = new Promise<void>((resolve) => {
+    continueTools = resolve;
+  });
   const { host } = await launch({
     reply: async ({ messages }) => {
       const last = expectPresent(messages.at(-1), 'model message');
@@ -22,8 +26,10 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
           thinking: last.content.startsWith('Show a result') ? 'Inspect the workspace first.' : undefined,
           callId: 'reused-tool',
         };
-      if (last.content.includes('sample.txt'))
+      if (last.content.includes('sample.txt')) {
+        await toolsReady;
         return { tool: 'shell', args: { command: 'echo ' + longLine } };
+      }
       return [
         '### Workspace',
         '```text\n$code$ and \\(code\\)\n$$code$$\n\\[code\\]\n```',
@@ -100,7 +106,39 @@ Below display math`,
     .getByRole('textbox', { name: 'Message' })
     .fill('Show a result ' + 'Workspace notes. '.repeat(300));
   await page.getByRole('button', { name: 'Send' }).click();
+  const history = page.getByRole('region', { name: 'Messages' });
+  const toolHeading = (name: string) =>
+    page.locator('.tool-card summary').filter({ has: page.getByText(name, { exact: true }) });
+  const list = toolHeading('ls');
+  const shell = toolHeading('shell');
+  const processes = history.locator('.process-group');
+  const toolGroup = processes.filter({ has: list });
+  const toolGroupHeader = toolGroup.locator(':scope > summary');
+  const reasoning = page.locator('.assistant-reasoning');
+  const reasonHeader = reasoning.locator('summary');
+  const reasoningGroup = processes.filter({ has: reasonHeader });
+  try {
+    await expect(history.locator('.assistant-turn > :is(.process-group, .message)')).toHaveText([
+      /1 process step.*Reasoning/,
+      'Checking the workspace',
+      /2 process steps/,
+    ]);
+    await expect(list).toBeHidden();
+    await expect(reasonHeader).toBeHidden();
+    await toolGroupHeader.click();
+    await list.click();
+  } finally {
+    continueTools();
+  }
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
+  await expect(toolGroupHeader).toHaveText('3 process steps');
+  await expect(list.locator('..')).toHaveJSProperty('open', true);
+  await toolGroupHeader.click();
+  await expect(list).toBeHidden();
+  await expect(shell).toBeHidden();
+  await toolGroupHeader.click();
+  await expect(list.locator('..')).toHaveJSProperty('open', true);
+  await list.click();
   const markdown = page.locator('.message.markdown').filter({
     has: page.getByRole('heading', { name: 'Workspace', exact: true }),
   });
@@ -128,11 +166,6 @@ Below display math`,
       }),
     )
     .toBe(true);
-  const history = page.getByRole('region', { name: 'Messages' });
-  const toolHeading = (name: string) =>
-    history.locator('.tool-card summary').filter({ has: page.getByText(name, { exact: true }) });
-  const list = toolHeading('ls');
-  const shell = toolHeading('shell');
   const horizontalLayout = () =>
     markdown.evaluate((node) => {
       const { x, width } = node.getBoundingClientRect();
@@ -169,8 +202,7 @@ Below display math`,
   await expect(tasks.last()).toBeDisabled();
   await expect(page.locator('.message input')).toHaveCount(2);
   await expect(list).toContainText('Done');
-  const reasoning = page.locator('.assistant-reasoning');
-  const reasonHeader = reasoning.locator('summary');
+  await reasoningGroup.locator(':scope > summary').click();
   await expect(reasonHeader).toHaveText('Reasoning');
   await expect(reasoning.locator('p')).toBeHidden();
   await reasonHeader.click();

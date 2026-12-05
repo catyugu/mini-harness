@@ -13,6 +13,7 @@ import type {
   TurnFooterRenderer,
 } from '../history-api.ts';
 import { icon } from '@mini-harness/ui-primitives/icons';
+import { recordRow } from '@mini-harness/ui-primitives/primitives';
 import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
@@ -340,8 +341,18 @@ export function createMessageView(
       part: Extract<ReturnType<typeof groupHistory>[number], { type: 'turn' }>['parts'][number],
     ) {
       switch (part.type) {
-        case 'record':
-          return record(part);
+        case 'process': {
+          const group = retain('process:' + part.id, undefined, () => {
+            const node = recordRow(document.createElement('span'), document.createElement('div'));
+            node.classList.add('process-group');
+            return node;
+          });
+          const label = group.querySelector('.ui-record-label')!;
+          const count = part.records.length;
+          label.textContent = count === 1 ? '1 process step' : count + ' process steps';
+          reconcile(group.querySelector('.ui-record-body')!, part.records.map(record));
+          return group;
+        }
         case 'partial':
           preview.textContent = partial;
           return preview;
