@@ -108,7 +108,7 @@ test('the model picker filters providers and restores an accepted choice after r
   await modelSearch(page).press('Escape');
   await chooseModel(page, 'local-mock second-model');
   await expect(modelButton(page)).toHaveText('Second Model');
-  const thinking = page.locator('#thinkingLevel');
+  const thinking = page.getByRole('button', { name: /^Thinking level:/ });
   await expect(thinking).toHaveAttribute('aria-label', 'Thinking level: Default');
   const modelBounds = await modelButton(page).boundingBox();
   const thinkingBounds = await thinking.boundingBox();
@@ -116,7 +116,7 @@ test('the model picker filters providers and restores an accepted choice after r
   expect(thinkingBounds!.x - modelBounds!.x - modelBounds!.width).toBeLessThan(16);
   expect(sendBounds!.x - thinkingBounds!.x - thinkingBounds!.width).toBeLessThan(16);
   await thinking.click();
-  const levels = page.getByRole('listbox', { name: 'Thinking levels' });
+  const levels = page.getByRole('listbox', { name: 'Thinking level', exact: true });
   await expect(levels).toBeVisible();
   await levels.getByRole('option', { name: 'High', exact: true }).click();
   await expect(thinking).toHaveAttribute('aria-label', 'Thinking level: High');

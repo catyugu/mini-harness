@@ -489,11 +489,6 @@ button.file-card:hover {
   color: var(--muted);
   padding: 6px 10px;
 }
-#messageMode {
-  flex: none;
-  margin: 0;
-  max-width: 105px;
-}
 .composer-wrap {
   flex-shrink: 0;
 }

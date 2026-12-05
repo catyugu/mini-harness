@@ -5,7 +5,7 @@ import {
   isRunning,
   type MessageMode,
 } from '@mini-harness/conversation-execution/stream';
-import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
+import { choicePicker, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 import type { Context } from 'mini-harness/cordis';
 import { modeLabel } from './queue-view.ts';
 import { createSendButton } from './composer.ts';
@@ -73,24 +73,22 @@ const setup = (ctx: Context) => {
     ctx.miniSlots.register(
       'conversation.composer-delivery',
       (signal) => {
-        const control = document.createElement('select');
-        control.className = 'small-button';
-        control.setAttribute('aria-label', 'Message sending mode');
-        for (const mode of messageModes) control.add(new Option(modeLabel[mode], mode));
-        const render = () => {
-          control.hidden = !isRunning(runs.get().run);
-          control.value = getMode();
-        };
-        control.onchange = () => {
-          const id = selection.activeConversation;
-          if (id) choices.set(id, control.value as MessageMode);
-          notify();
-        };
+        const modes = messageModes.map((value) => ({ value, label: modeLabel[value] }));
+        const picker = choicePicker<MessageMode>(
+          'Message sending mode',
+          (value) => {
+            const id = selection.activeConversation;
+            if (id) choices.set(id, value);
+            notify();
+          },
+          signal,
+        );
+        const render = () => picker.update(isRunning(runs.get().run) ? modes : [], getMode());
         selection.subscribe(render, signal);
         changes.addEventListener('change', render, { signal });
         runs.subscribe(['run'], render, signal);
         render();
-        return control;
+        return picker.node;
       },
       { key: 'send-mode' },
     ),

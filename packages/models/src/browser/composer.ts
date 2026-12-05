@@ -1,9 +1,17 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
-import { fromMarkup } from '@mini-harness/ui-primitives/primitives';
-import { createThinkingPicker } from './thinking-picker.ts';
-
+import { choicePicker } from '@mini-harness/ui-primitives/primitives';
 import { modelCandidates, thinkingPreference } from '../shared/selection.ts';
+
+const thinkingLabels: Record<ThinkingLevel, string> = {
+  off: 'Off',
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Extra high',
+  max: 'Max',
+};
 
 export function previewModel(ctx: Context, options: ModelOptions, mode: string | undefined) {
   const { history } = ctx.miniRunProjection.get();
@@ -27,10 +35,8 @@ export function previewModel(ctx: Context, options: ModelOptions, mode: string |
 
 export function mountModelControls(ctx: Context, signal: AbortSignal) {
   const { miniComposer: model, miniRunProjection: runs } = ctx;
-  const root = fromMarkup(`<div class="model-controls ui-row">
-            <button id="thinkingLevel" class="ui-button ui-fixed model-select" data-variant="quiet" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="thinkingResults" hidden>Default</button>
-            <div id="thinkingPicker" class="ui-popover model-picker thinking-picker" popover="auto"><div id="thinkingResults" role="listbox" aria-label="Thinking levels"></div></div>
-  </div>`);
+  const root = document.createElement('div');
+  root.className = 'model-controls ui-row';
   const modelPicker = ctx.miniModels.createPicker(
     (choice) => {
       const old = model.draft().options.model;
@@ -40,15 +46,15 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
     signal,
     { variant: 'quiet' },
   );
-  root.prepend(modelPicker.node);
-  const thinkingPicker = createThinkingPicker(
-    root,
+  const thinkingPicker = choicePicker<ThinkingLevel | null>(
+    'Thinking level',
     (thinkingLevel) => {
       const options = model.draft().options;
       if (options.thinkingLevel !== thinkingLevel) model.setOptions({ ...options, thinkingLevel });
     },
     signal,
   );
+  root.append(modelPicker.node, thinkingPicker.node);
   const removeCommand = model.command({
     name: 'model',
     group: 'Conversation',
@@ -67,9 +73,15 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
     previousThinking = thinking;
     modelPicker.update(selected ?? null);
     const advertised = selected?.thinkingLevels ?? [];
+    const levels: ThinkingLevel[] = ['off', ...advertised.filter((level) => level !== 'off')];
     thinkingPicker.update(
-      advertised.length ? ['off', ...advertised.filter((level) => level !== 'off')] : [],
-      thinking,
+      levels.length > 1
+        ? [
+            { value: null, label: 'Default' },
+            ...levels.map((value) => ({ value, label: thinkingLabels[value] })),
+          ]
+        : [],
+      thinking && levels.includes(thinking) ? thinking : null,
     );
   }
   const stop = ctx.on('composer/delivery-changed', render);
