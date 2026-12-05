@@ -334,11 +334,15 @@ async function checkPackage() {
     };
     const { id: sessionId } = await (await write('/api/sessions', 'POST', {})).json();
     assert.match(await runIn(sessionId, { message: 'Pack smoke test' }), /Mock response/);
-    const conversation = await (await get('/api/sessions/' + sessionId + '/history')).json();
+    const conversation: {
+      timeline: import('@mini-harness/conversation-execution/stream').RunHistoryEntry[];
+    } = await (await get('/api/sessions/' + sessionId + '/history')).json();
     assert.deepEqual(
-      conversation.timeline
-        .filter(({ type }: { type: string }) => type === 'record')
-        .map(({ title, content }: { title: string; content: string }) => ({ title, content })),
+      conversation.timeline.flatMap((entry) =>
+        entry.type === 'record' && entry.plugin === 'task-notes'
+          ? [{ title: entry.title, content: entry.content }]
+          : [],
+      ),
       [{ title: 'Progress update', content: 'Installed SDK recorded progress' }],
     );
     const followUp = await write('/api/extensions/task-notes/follow-up', 'POST', {
