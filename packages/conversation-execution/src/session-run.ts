@@ -17,10 +17,11 @@ import {
   validateNativeMessage,
   type NativeMessage,
   type NativeUserMessage,
+  type ToolCallPart,
 } from '@mini-harness/llm/api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import type {} from './model-audit.ts';
-import type {} from './tool-presentation.ts';
+import type { ToolActivity } from './tool-presentation.ts';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
@@ -45,7 +46,6 @@ export async function executeSession(
     'harnessToolExecutor',
     'harnessRunRecords',
   ];
-  if (scope.get('harnessToolPresentation')) required.push('harnessToolPresentation');
   const dependencies = scope.inject(required, () => {});
   try {
     const fiber = await dependencies;
@@ -74,7 +74,6 @@ async function runAgent(
   } = options;
   const { harnessModels: models, harnessAgent: agent, harnessToolExecutor: executeTools } = ctx;
   const protocol = ctx.get('harnessToolProtocol');
-  const presentation = ctx.get('harnessToolPresentation');
   signal.throwIfAborted();
   const log = sessions.log(id);
   if (revisionParentId === undefined) closeUnfinishedTools(log);
@@ -182,6 +181,17 @@ async function runAgent(
       preparation,
     );
     resolveThinking(capabilities, request.thinkingLevel);
+    const observers = ctx.events.listeners('runs/tool-activity', target);
+    const source = { sessionId: id, runId };
+    const publishTool = (call: ToolCallPart, activity: ToolActivity) => {
+      for (const { context, callback } of observers) {
+        try {
+          callback.call(target, source, call, activity, publisher);
+        } catch (error) {
+          context.logger.warn('Tool presentation failed: %s', String(error));
+        }
+      }
+    };
     return {
       binding,
       request,
@@ -207,14 +217,13 @@ async function runAgent(
           const tool = advertisedTools.get(call.name);
           if (tool && ctx.get('harnessToolPolicy')?.(id, tool) === false)
             return { state: 'denied', reason: 'Tool denied by conversation policy: ' + call.name };
-          presentation?.show(target, id, publisher, runId, call);
+          publishTool(call, { type: 'progress' });
           return undefined;
         },
         update: (call, update) => {
-          if (!toolTransforms().length)
-            presentation?.show(target, id, publisher, runId, call, update.content);
+          if (!toolTransforms().length) publishTool(call, { type: 'progress', content: update.content });
         },
-        write: (call, text, channel) => presentation?.write(publisher, runId, call.id, text, channel),
+        write: (call, text, channel) => publishTool(call, { type: 'output', text, channel }),
         async deliver(output, toolSignal) {
           const hooks = toolTransforms();
           if (output.state !== 'finished' || !hooks.length) {

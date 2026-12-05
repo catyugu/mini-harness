@@ -11,11 +11,22 @@ export interface ToolProjection {
   content: NativeToolMessage['content'];
 }
 
+export type ToolActivity =
+  | { type: 'progress'; content?: NativeToolMessage['content'] }
+  | { type: 'output'; text: string; channel: string };
+
 type ToolProjectionHandler = (projection: ToolProjection) => NativeToolMessage['content'] | undefined;
 
 declare module 'mini-harness/cordis' {
   interface Events {
     'conversation/tool-projection': ToolProjectionHandler;
+    'runs/tool-activity'(
+      this: Context,
+      source: Readonly<{ sessionId: string; runId: string }>,
+      call: ToolCallPart,
+      activity: ToolActivity,
+      records: RecordPublisher,
+    ): void;
   }
 }
 
@@ -35,15 +46,6 @@ function projectTool(target: Context, projection: ToolProjection) {
 }
 
 export interface ToolPresentation {
-  show(
-    target: Context,
-    sessionId: string,
-    records: RecordPublisher,
-    runId: string,
-    call: ToolCallPart,
-    content?: NativeToolMessage['content'],
-  ): void;
-  write(records: RecordPublisher, runId: string, callId: string, text: string, channel: string): void;
   result(
     target: Context,
     sessionId: string,
@@ -90,18 +92,6 @@ function toolArguments(log: SessionLogReader, entry: SessionEntry, runId: string
 }
 
 const presentation: ToolPresentation = {
-  show(target, sessionId, records, runId, call, content) {
-    const record = toolRecord(runId, call.id, {
-      name: call.name,
-      arguments: call.arguments,
-      state: 'running',
-      content: content && projectTool(target, { sessionId, tool: call.name, content }),
-    });
-    records.set({ ...record, activity: 'Running ' + record.title + '…' });
-  },
-  write(records, runId, callId, text, channel) {
-    records.append(toolRecordId(runId, callId), channel, text);
-  },
   result(target, sessionId, log, entry, runId, message) {
     const { details, detailKeys, toolName, toolCallId, state, content, elapsedMs } = message;
     return toolRecord(runId, toolCallId, {
@@ -130,5 +120,19 @@ export default {
   provide: ['harnessToolPresentation'],
   apply(ctx: Context) {
     ctx.provide('harnessToolPresentation', presentation);
+    ctx.on('runs/tool-activity', function ({ sessionId, runId }, call, activity, records) {
+      if (activity.type === 'output') {
+        records.append(toolRecordId(runId, call.id), activity.channel, activity.text);
+        return;
+      }
+      const { content } = activity;
+      const record = toolRecord(runId, call.id, {
+        name: call.name,
+        arguments: call.arguments,
+        state: 'running',
+        content: content && projectTool(this, { sessionId, tool: call.name, content }),
+      });
+      records.set({ ...record, activity: 'Running ' + record.title + '…' });
+    });
   },
 };
