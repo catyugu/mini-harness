@@ -25,7 +25,7 @@ Server activation requires File Access, application paths, Workspaces, Sessions,
 
 Agent `read` and `ls` use the selected provider's native filesystem access. Absolute paths are accepted, and relative paths resolve from the workspace. Writes, edits, search, the browser tree and path completion use a workspace view that excludes the application's private state directory. Search respects `.gitignore`, skips link traversal and uses bounded traversal and output. [File Access](../file-access/README.md) defines link behavior. UTF-8 text validation, supported image detection, truncation and search budgets live in [tools.ts](src/server/tools.ts) and [search.ts](src/server/search.ts).
 
-Optional HTTP registrations expose `/api/workspaces/:id/files/tree` and `/api/workspaces/:id/files/search`. They use the same prepared workspace/session scope and File Access provider as other workspace views. Successful writes invalidate the `files` projection and return a workspace-relative `changedPath` for consumers.
+Optional HTTP registrations expose `/api/workspaces/:id/files/tree` and `/api/workspaces/:id/files/search`. They use the same prepared workspace/session scope and File Access provider as other workspace views. Successful mutations invalidate the `files` projection.
 
 There is no public `mini-harness/files` SDK constructor or Files Config schema. Extensions register their own tools through [Tools](../tools/README.md), provide a File Access implementation, or contribute a view through [UI Layout](../ui-layout/README.md). They should not import this package's private tool factory.
 

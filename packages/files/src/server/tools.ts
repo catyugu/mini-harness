@@ -10,7 +10,7 @@ export const fileToolNames = ['read', 'write', 'edit', 'ls', 'find', 'grep'] as 
 const outputLimit = 48 * 1024;
 const pathSchema = Type.String({ minLength: 1, maxLength: 4096 });
 const limitSchema = Type.Optional(Type.Integer({ minimum: 1, maximum: 2000 }));
-const textResult = (text: string, details?: Record<string, unknown>): ToolResult => ({
+const textResult = (text: string): ToolResult => ({
   state: 'finished',
   content: [
     {
@@ -18,7 +18,6 @@ const textResult = (text: string, details?: Record<string, unknown>): ToolResult
       text: text.length > outputLimit ? text.slice(0, outputLimit) + '\n[Output truncated]' : text,
     },
   ],
-  details,
 });
 function textFile(bytes: Buffer) {
   if (bytes.includes(0)) throw new Error('Binary files cannot be read or edited as text');
@@ -102,7 +101,7 @@ export function fileTools(
         await files.mkdir(dirname(resolve(cwd, path)));
         signal.throwIfAborted();
         await files.writeFile(path, content, true, signal);
-        return textResult(`Wrote ${Buffer.byteLength(content)} bytes to ${path}`, { changedPath: path });
+        return textResult(`Wrote ${Buffer.byteLength(content)} bytes to ${path}`);
       },
     }),
     defineTool({
@@ -140,9 +139,7 @@ export function fileTools(
         }
         signal.throwIfAborted();
         await files.writeFile(path, text, false, signal);
-        return textResult(`Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} to ${path}`, {
-          changedPath: path,
-        });
+        return textResult(`Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} to ${path}`);
       },
     }),
     defineTool({
