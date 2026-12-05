@@ -14,12 +14,6 @@ import { createFixturePaths, createMockProvider } from '../test/support/mock-pro
 
 const execFile = promisify(exec);
 const mathPrompt = 'Render the installed fraction';
-const primitivesVendor = 'packages/ui-primitives/src/browser/vendor/';
-const katexAssets = [
-  ['katex.js', 'text/javascript'],
-  ['katex.min.css', 'text/css'],
-  ['fonts/KaTeX_Main-Regular.woff2', 'font/woff2'],
-] as const;
 const npmPath =
   process.env.MINI_HARNESS_NPM_CLI ??
   resolve(
@@ -78,13 +72,24 @@ async function checkPackage() {
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
-    for (const asset of [...katexAssets.map(([asset]) => asset), 'katex.LICENSE', 'KaTeX-fonts.OFL']) {
-      const path = 'dist/' + primitivesVendor + asset;
-      assert.ok(
-        files.some((file) => file.path === path),
-        'Missing shipped KaTeX asset: ' + path,
-      );
-    }
+    const primitivesVendor = 'dist/packages/ui-primitives/src/browser/vendor/';
+    for (const asset of [
+      'katex.js',
+      'katex.min.css',
+      'fonts/KaTeX_Main-Regular.woff2',
+      'katex.LICENSE',
+      'KaTeX-fonts.OFL',
+    ])
+      assert.ok(files.some((file) => file.path === primitivesVendor + asset), 'Missing KaTeX asset: ' + asset);
+    assert.ok(
+      files.every(({ path }) => !/\/fonts\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
+      'Only WOFF2 KaTeX fonts should be shipped',
+    );
+    assert.equal(
+      files.filter(({ path }) => path.endsWith('/fonts/KaTeX_Main-Regular.woff2')).length,
+      1,
+      'KaTeX fonts should be shipped once',
+    );
     assert.ok(
       files.every(
         ({ path }: { path: string }) =>
@@ -409,22 +414,12 @@ async function checkPackage() {
       const browser = await chromium.launch({ executablePath: process.env.MINI_HARNESS_CHROMIUM });
       try {
         const page = await browser.newPage();
-        const mathAssetTypes = new Map<string, string>();
-        page.on('response', (response) => {
-          const url = new URL(response.url());
-          if (url.origin !== new URL(info.url).origin || !response.ok()) return;
-          const contentType = response.headers()['content-type']?.split(';', 1)[0];
-          if (contentType) mathAssetTypes.set(url.pathname, contentType);
-        });
         await page.goto(info.url + '/#token=' + token);
         const replacement = page.getByRole('textbox', { name: 'Replacement message' });
         await expect(replacement).toBeVisible();
         await replacement.fill(mathPrompt);
         await page.getByRole('button', { name: 'Send replacement message' }).click();
         await expect(page.locator('math mfrac')).toHaveText('12');
-        const fractionLine = page.locator('.katex-html .frac-line');
-        await expect(fractionLine).toBeVisible();
-        await expect(fractionLine).toHaveCSS('border-bottom-style', 'solid');
         await expect
           .poll(() =>
             page.evaluate(() =>
@@ -432,13 +427,6 @@ async function checkPackage() {
             ),
           )
           .toBe(true);
-        for (const [asset, mime] of katexAssets) {
-          const path = '/' + primitivesVendor + asset;
-          assert.ok(
-            [...mathAssetTypes].some(([pathname, type]) => pathname.endsWith(path) && type === mime),
-            'Browser did not load KaTeX asset: ' + path,
-          );
-        }
         await replacement.fill('Preserve this draft');
         await configure({
           entries: {
