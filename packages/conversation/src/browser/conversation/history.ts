@@ -41,10 +41,9 @@ function mountHistory(ctx: Context, signal: AbortSignal) {
   extensions.subscribe(render, signal);
   runs.subscribe(['history', 'run', 'records'], render, signal);
   runs.subscribe(
-    ['partial'],
+    ['partial', 'partialId'],
     () => {
-      const { partial } = runs.get();
-      if (!view.partial(partial)) render();
+      if (!view.updatePartial()) render();
     },
     signal,
   );

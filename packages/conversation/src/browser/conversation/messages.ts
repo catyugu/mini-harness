@@ -14,7 +14,7 @@ import type {
 } from '../history-api.ts';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { recordRow } from '@mini-harness/ui-primitives/primitives';
-import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
+import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
@@ -37,6 +37,7 @@ export function createMessageView(
     () => {
       for (const resource of resources.values()) resource.abort();
       resources.clear();
+      resetPreview();
     },
     { once: true },
   );
@@ -47,6 +48,10 @@ export function createMessageView(
   const recordUpdates = new WeakMap<HTMLElement, (record: LiveRecord) => void>();
   const preview = document.createElement('div');
   preview.className = 'message assistant';
+  const streamingMarkdown = createStreamingMarkdown(preview, workspaceLinkIcon);
+  let previewId: symbol | undefined;
+  let consumed = 0;
+  let frame: number | undefined;
   bindMarkdownNavigation(messages, signal, {
     selector: '.assistant-turn > .message.assistant.markdown a[href]',
     open(path) {
@@ -295,7 +300,35 @@ export function createMessageView(
     return node;
   }
 
+  function resetPreview() {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+    previewId = undefined;
+    consumed = 0;
+    streamingMarkdown.reset();
+  }
+
+  function updatePartial() {
+    const { partial, partialId } = ctx.miniRunProjection.get();
+    if (Boolean(partial) !== messages.contains(preview)) return false;
+    if (previewId !== partialId) {
+      resetPreview();
+      previewId = partialId;
+    }
+    if (frame === undefined && consumed < partial.length) {
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        const { partial } = ctx.miniRunProjection.get();
+        streamingMarkdown.append(partial.slice(consumed));
+        consumed = partial.length;
+        scrollToEnd();
+      });
+    }
+    return true;
+  }
+
   function reset() {
+    resetPreview();
     for (const node of resources.keys()) remove(node);
     messages.replaceChildren();
     nodes.clear();
@@ -371,7 +404,6 @@ export function createMessageView(
           return group;
         }
         case 'partial':
-          preview.textContent = partial;
           return preview;
         case 'text':
           return retain('text:' + part.id, part.text, (previous) => {
@@ -434,6 +466,7 @@ export function createMessageView(
 
     for (const key of pending) nodes.delete(key);
     reconcile(messages, desired);
+    updatePartial();
     for (const node of resources.keys()) if (!messages.contains(node)) remove(node);
     refreshActions();
     scrollToEnd();
@@ -443,11 +476,6 @@ export function createMessageView(
     history,
     reset,
     follow,
-    partial(text: string) {
-      if (!text || !messages.contains(preview)) return false;
-      preview.textContent = text;
-      scrollToEnd();
-      return true;
-    },
+    updatePartial,
   };
 }
