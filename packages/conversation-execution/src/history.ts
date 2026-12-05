@@ -5,29 +5,27 @@ import { transcriptMessage } from './transcript.ts';
 import { displayRecords } from '@mini-harness/sessions/projection';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { NativeToolMessage } from '@mini-harness/llm/api';
-import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+import { projectToolResult, type ToolContentProjection } from './tool-presentation.ts';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isRunning, type RunHistoryEntry } from './shared/stream.ts';
 
 import type { runRecords } from './run-records.ts';
 
-type PresentToolResult = (
-  log: SessionLogReader,
-  entry: SessionEntry,
-  runId: string,
-  message: NativeToolMessage,
-) => SessionDisplayRecord;
+const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
 
 /** Project visible messages and run attribution without constructing model context. */
 export function projectTimeline(
   log: SessionLogReader,
   records: ReturnType<typeof runRecords> = [],
   leafId = log.leafId,
-  presentToolResult?: PresentToolResult,
+  projectContent?: ToolContentProjection,
 ) {
   const branch = log.branch(leafId);
   const branchIds = new Set(branch.map(({ id }) => id));
   const timeline: RunHistoryEntry[] = [];
+  const calls = new Map<string, unknown>();
+  const toolArguments = ({ toolCallId }: NativeToolMessage, owner: string) =>
+    calls.get(callKey(owner, toolCallId));
   let model: ModelChoice | undefined, thinkingLevel: ThinkingLevel | undefined;
   let index = 0;
   let runId: string | undefined;
@@ -45,9 +43,14 @@ export function projectTimeline(
   }
   for (const entry of branch) {
     advance(entry.seq);
-    const commit = projectEntry(log, entry, runId, presentToolResult);
+    const commit = projectEntry(log, entry, runId, projectContent, toolArguments);
     if (commit.selection) ({ model, thinkingLevel } = commit.selection);
-    timeline.push(...commit.entries);
+    for (const item of commit.entries) {
+      if (item.type === 'message' && item.role === 'assistant')
+        for (const part of item.content)
+          if (part.type === 'toolCall') calls.set(callKey(item.runId, part.id), part.arguments);
+      timeline.push(item);
+    }
   }
   advance(Infinity);
   return { timeline, leafId, model, thinkingLevel };
@@ -58,7 +61,21 @@ export function projectEntry(
   log: SessionLogReader,
   entry: SessionEntry,
   runId: string | undefined,
-  presentToolResult?: PresentToolResult,
+  projectContent?: ToolContentProjection,
+  toolArguments = (message: NativeToolMessage, owner: string): unknown => {
+    for (let id = entry.parentId; id !== null; ) {
+      const parent = log.entry(id);
+      if (!parent) break;
+      const data = transcriptMessage(parent);
+      if (data?.runId === owner && data.message.role === 'assistant') {
+        const call = data.message.content.find(
+          (part) => part.type === 'toolCall' && part.id === message.toolCallId,
+        );
+        if (call?.type === 'toolCall') return call.arguments;
+      }
+      id = parent.parentId;
+    }
+  },
 ) {
   const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
     runId ? { ...record, runId } : record,
@@ -68,7 +85,11 @@ export function projectEntry(
   if (stored) {
     const { message, runId } = stored;
     if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));
-    else if (presentToolResult) entries.push({ ...presentToolResult(log, entry, runId, message), runId });
+    else
+      entries.push({
+        ...projectToolResult(runId, message, toolArguments(message, runId), projectContent),
+        runId,
+      });
   }
   return { entries, selection: data?.selection };
 }

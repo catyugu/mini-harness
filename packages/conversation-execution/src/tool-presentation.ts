@@ -1,9 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { isTextImageContent, type NativeToolMessage, type ToolCallPart } from '@mini-harness/llm/api';
 import type { RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
-import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { toolRecordOwner, type ToolDisplay } from './shared/tool-record.ts';
-import { transcriptMessage } from './transcript.ts';
 
 export interface ToolProjection {
   sessionId: string;
@@ -30,7 +28,7 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-function projectTool(target: Context, projection: ToolProjection) {
+export function projectTool(target: Context, projection: ToolProjection) {
   let { content } = projection;
   for (const { context, callback } of target.events.listeners('conversation/tool-projection', target)) {
     try {
@@ -43,23 +41,6 @@ function projectTool(target: Context, projection: ToolProjection) {
     }
   }
   return content;
-}
-
-export interface ToolPresentation {
-  result(
-    target: Context,
-    sessionId: string,
-    log: SessionLogReader,
-    entry: SessionEntry,
-    runId: string,
-    message: NativeToolMessage,
-  ): SessionDisplayRecord;
-}
-
-declare module 'mini-harness/cordis' {
-  interface Context {
-    harnessToolPresentation: ToolPresentation;
-  }
 }
 
 function toolRecordId(runId: string, callId: string) {
@@ -78,48 +59,41 @@ function toolRecord(runId: string, callId: string, content: ToolDisplay): Sessio
   };
 }
 
-function toolArguments(log: SessionLogReader, entry: SessionEntry, runId: string, callId: string) {
-  for (let id = entry.parentId; id !== null; ) {
-    const parent = log.entry(id);
-    if (!parent) break;
-    const data = transcriptMessage(parent);
-    if (data?.runId === runId && data.message.role === 'assistant') {
-      const call = data.message.content.find((part) => part.type === 'toolCall' && part.id === callId);
-      if (call?.type === 'toolCall') return call.arguments;
-    }
-    id = parent.parentId;
-  }
-}
+export type ToolContentProjection = (
+  tool: string,
+  content: NativeToolMessage['content'],
+) => NativeToolMessage['content'];
 
-const presentation: ToolPresentation = {
-  result(target, sessionId, log, entry, runId, message) {
-    const { details, detailKeys, toolName, toolCallId, state, content, elapsedMs } = message;
-    return toolRecord(runId, toolCallId, {
-      name: toolName,
-      state,
-      content: projectTool(target, { sessionId, tool: toolName, content }),
-      arguments: toolArguments(log, entry, runId, toolCallId),
-      elapsedMs,
-      details:
-        details && detailKeys
-          ? Object.fromEntries(
-              detailKeys.filter((key) => Object.hasOwn(details, key)).map((key) => [key, details[key]]),
-            )
-          : undefined,
-    });
-  },
-};
+export function projectToolResult(
+  runId: string,
+  message: NativeToolMessage,
+  args: unknown,
+  projectContent?: ToolContentProjection,
+) {
+  const { details, detailKeys, toolName, toolCallId, state, content, elapsedMs } = message;
+  return toolRecord(runId, toolCallId, {
+    name: toolName,
+    state,
+    content: projectContent ? projectContent(toolName, content) : content,
+    arguments: args,
+    elapsedMs,
+    details:
+      details && detailKeys
+        ? Object.fromEntries(
+            detailKeys.filter((key) => Object.hasOwn(details, key)).map((key) => [key, details[key]]),
+          )
+        : undefined,
+  });
+}
 
 export const metadata = {
   title: 'Tool presentation',
-  description: 'Publish foreground tool results and output as conversation records.',
+  description: 'Show live foreground tool progress and render tool records.',
   browser: 'packages/conversation/src/browser/tool-record.js',
 };
 
 export default {
-  provide: ['harnessToolPresentation'],
   apply(ctx: Context) {
-    ctx.provide('harnessToolPresentation', presentation);
     ctx.on('runs/tool-activity', function ({ sessionId, runId }, call, activity, records) {
       if (activity.type === 'output') {
         records.append(toolRecordId(runId, call.id), activity.channel, activity.text);

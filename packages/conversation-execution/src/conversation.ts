@@ -12,6 +12,7 @@ import { Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
 import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
+import { projectTool, type ToolContentProjection } from './tool-presentation.ts';
 import { recordRun, runAnswer, runRecords, settlement, settledPrefix } from './run-records.ts';
 import { withExecutionInput, type PreparedRevision } from './execution-input.ts';
 import type { AcceptedInput, ConversationExecutionPort, RevisionInput, RunSubmission } from './api.ts';
@@ -215,7 +216,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           run.answerEntryId = entry.id;
         }
       }
-      const commit = projectEntry(this.registry.log(id), entry, run.handle.id, this.toolPresenter(id));
+      const commit = projectEntry(this.registry.log(id), entry, run.handle.id, this.toolContent(id));
       run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
     } catch (error) {
       this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
@@ -339,15 +340,19 @@ export class ConversationExecution implements ConversationExecutionPort {
     return recoverInput(this.registry, run);
   }
 
-  private toolPresenter(id: string) {
-    const scope = this.ctx.harnessProfileScopes.context(`session:${id}`);
-    const presentation = scope.get('harnessToolPresentation');
-    return presentation?.result.bind(presentation, scopeTarget(scope, this.registry.runScope(id)), id);
+  private toolContent(sessionId: string): ToolContentProjection {
+    let target: Context | undefined;
+    return (tool, content) =>
+      projectTool((target ??= scopeTarget(this.ctx, this.registry.runScope(sessionId))), {
+        sessionId,
+        tool,
+        content,
+      });
   }
 
   history(id: string, leafId?: string | null) {
     return this.registry.inspectLog(id, (log) =>
-      projectTimeline(log, runRecords(this.registry, id), leafId, this.toolPresenter(id)),
+      projectTimeline(log, runRecords(this.registry, id), leafId, this.toolContent(id)),
     );
   }
 
