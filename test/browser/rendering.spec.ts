@@ -21,7 +21,14 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
           thinking: last.content.startsWith('Show a result') ? 'Inspect the workspace first.' : undefined,
           callId: 'reused-tool',
         };
-      return '### Workspace\n\n```text\nExample\n```\n\n<img src=x onerror="alert(1)">\n\n<p class="overlay">A tool note</p>';
+      return [
+        '### Workspace',
+        '```text\nExample\n```',
+        '- [x] Complete\n  - Plain nested item\n- [ ] Pending\n\n  A second paragraph\n- Plain item',
+        '<img src=x onerror="alert(1)">',
+        '<p class="overlay">A tool note</p><input type="checkbox" checked>',
+        '<ul><li><input type="text" value="Removed">Another item</li></ul>',
+      ].join('\n\n');
     },
     prepare(paths) {
       writeFileSync(join(paths.cwd, 'sample.txt'), 'A second tool result');
@@ -80,6 +87,22 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
   await expect(page.locator('.code-block code')).toHaveText('Example');
   await expect(page.locator('.message img, .message .overlay')).toHaveCount(0);
   await expect(page.getByText('A tool note')).toBeVisible();
+  const tasks = page.locator('.message').getByRole('checkbox');
+  await expect(tasks).toHaveCount(2);
+  await expect(tasks.first()).toBeChecked();
+  await expect(tasks.last()).not.toBeChecked();
+  await expect(tasks.first()).toBeDisabled();
+  await expect(tasks.last()).toBeDisabled();
+  const withoutMarker = page.locator('.message li').filter({
+    has: page.locator(':scope > input, :scope > p > input'),
+  });
+  await expect(withoutMarker.first()).toHaveCSS('list-style-type', 'none');
+  await expect(page.getByText('Plain nested item', { exact: true })).not.toHaveCSS('list-style-type', 'none');
+  await expect(page.getByText('Plain item', { exact: true }).locator('..')).toHaveCSS(
+    'list-style-type',
+    'disc',
+  );
+  await expect(page.locator('.message input')).toHaveCount(2);
   await expect(page.locator('.tool-card summary')).toContainText('ls');
   await expect(page.locator('.tool-card summary')).toContainText('Done');
   const reasoning = page.locator('.assistant-reasoning');

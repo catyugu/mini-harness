@@ -22,6 +22,7 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
       'h5',
       'h6',
       'hr',
+      'input',
       'li',
       'ol',
       'p',
@@ -36,8 +37,22 @@ export function renderMarkdown(target: HTMLElement, text: string, interactive = 
       'ul',
     ],
     ALLOWED_ATTR: ['href', 'title', 'class', 'start'],
+    ADD_ATTR: (attribute, tag) => tag === 'input' && ['type', 'checked', 'disabled'].includes(attribute),
     ALLOW_DATA_ATTR: false,
   });
+  for (const input of fragment.querySelectorAll('input')) {
+    if (
+      input.type !== 'checkbox' ||
+      !input.matches('li > input:first-child, li > p:first-child > input:first-child')
+    ) {
+      input.remove();
+      continue;
+    }
+    for (const { name } of [...input.attributes]) {
+      if (name !== 'type' && name !== 'checked' && name !== 'disabled') input.removeAttribute(name);
+    }
+    input.disabled = true;
+  }
   for (const element of fragment.querySelectorAll('[class]')) {
     const language = element.matches('pre > code')
       ? [...element.classList].find((name) => /^language-[\w+-]{1,40}$/.test(name))
