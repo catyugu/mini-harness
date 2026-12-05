@@ -223,8 +223,7 @@ export function createMessageView(
       else {
         body.className = 'user-text';
         renderReferences(body, text, (path) => {
-          if (workspaceId)
-            ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+          if (workspaceId) ctx.emit('file-preview/open', { kind: 'workspace', workspaceId, path });
         });
       }
       bubble.append(body);
