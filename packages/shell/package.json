@@ -11,7 +11,7 @@
     "@mini-harness/process-execution": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/runs": "workspace:*"
+    "@mini-harness/conversation-execution": "workspace:*"
   },
   "miniHarness": {
     "profileModules": {

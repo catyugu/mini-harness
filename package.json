@@ -62,7 +62,7 @@
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/plugins": "workspace:*",
-    "@mini-harness/runs": "workspace:*",
+    "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*",
@@ -236,21 +236,21 @@
       "types": "./dist/types/packages/tasks/src/api.d.ts",
       "default": "./dist/packages/tasks/src/api.js"
     },
-    "./runs": {
-      "types": "./dist/types/packages/runs/src/api.d.ts",
-      "default": "./dist/packages/runs/src/api.js"
+    "./conversation-execution": {
+      "types": "./dist/types/packages/conversation-execution/src/api.d.ts",
+      "default": "./dist/packages/conversation-execution/src/api.js"
     },
-    "./runs/events": {
-      "types": "./dist/types/packages/runs/src/execution-events.d.ts",
-      "default": "./dist/packages/runs/src/execution-events.js"
+    "./conversation-execution/events": {
+      "types": "./dist/types/packages/conversation-execution/src/execution-events.d.ts",
+      "default": "./dist/packages/conversation-execution/src/execution-events.js"
     },
-    "./runs/execution": {
-      "types": "./dist/types/packages/runs/src/execution-api.d.ts",
-      "default": "./dist/packages/runs/src/execution-api.js"
+    "./conversation-execution/strategy": {
+      "types": "./dist/types/packages/conversation-execution/src/execution-api.d.ts",
+      "default": "./dist/packages/conversation-execution/src/execution-api.js"
     },
-    "./runs/model-audit": {
-      "types": "./dist/types/packages/runs/src/model-audit.d.ts",
-      "default": "./dist/packages/runs/src/model-audit.js"
+    "./conversation-execution/model-audit": {
+      "types": "./dist/types/packages/conversation-execution/src/model-audit.d.ts",
+      "default": "./dist/packages/conversation-execution/src/model-audit.js"
     }
   },
   "packageManager": "pnpm@10.34.9"

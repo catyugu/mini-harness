@@ -1,8 +1,12 @@
-import { messageRecord, transcriptMessage } from '@mini-harness/runs/transcript';
-import { contextSplice, modelContext, modelMessages } from '@mini-harness/runs/model-context';
-import { storedMessage } from '@mini-harness/runs/tool-journal';
-import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
-import { modelRecord } from '@mini-harness/runs/model-requests';
+import { messageRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
+import {
+  contextSplice,
+  modelContext,
+  modelMessages,
+} from '@mini-harness/conversation-execution/model-context';
+import { storedMessage } from '@mini-harness/conversation-execution/tool-journal';
+import { modelAuditEntries, requestSnapshot } from '@mini-harness/conversation-execution/model-audit';
+import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +18,7 @@ import { checkpointFixture } from '../support/mock-provider.ts';
 import { fixture } from '../support/api-fixture.ts';
 import { conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
-import { isViewMessage } from '@mini-harness/runs/message';
+import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { InputTokenCounts } from '@mini-harness/llm/api';
 

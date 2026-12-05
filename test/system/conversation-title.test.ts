@@ -1,4 +1,4 @@
-import { transcriptMessage } from '@mini-harness/runs/transcript';
+import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';

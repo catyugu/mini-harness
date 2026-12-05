@@ -1,6 +1,6 @@
 # Sessions
 
-Sessions owns durable conversation identity, titles, ancestry, branch history, original uploads and deletion. It provides the persistence contract used by [Runs](../runs/README.md), [Tools](../tools/README.md) and external plugins.
+Sessions owns durable conversation identity, titles, ancestry, branch history, original uploads and deletion. It provides the persistence contract used by [Conversation Execution](../conversation-execution/README.md), [Tools](../tools/README.md) and external plugins.
 
 ## Public API and usage
 
@@ -21,7 +21,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 }
 ```
 
-The display-record contract describes committed records and their projection. Multiple producers may attach independent presentations to the same durable event. The shared RecordPublisher port allows live updates without a dependency on the Runs implementation. Volatile channels and record updates are owned by Runs and never persisted as a second copy of a transcript. The owner pair identifies the display contributor. `records().list()` uses the plugin instance's private namespace on the selected branch. The [Task notes example](../../docs/examples/task-notes/README.md) shows a complete tool, saved record and browser renderer.
+The display-record contract describes committed records and their projection. Multiple producers may attach independent presentations to the same durable event. The shared RecordPublisher port allows live updates without a dependency on Conversation Execution. Volatile channels and record updates are owned by Conversation Execution and never persisted as a second copy of a transcript. The owner pair identifies the display contributor. `records().list()` uses the plugin instance's private namespace on the selected branch. The [Task notes example](../../docs/examples/task-notes/README.md) shows a complete tool, saved record and browser renderer.
 
 ## Responsibilities and contracts
 
@@ -46,7 +46,7 @@ The shipped `sessions` entry requires Profile scopes, Profile configuration and 
 
 `scope(id)` identifies the resource's standing composition; `runScope(id)` is its child identity used for execution contributions and observations. Callers should obtain these keys from Sessions rather than constructing an independent identity for the same conversation.
 
-`waitForUser(id, signal)` marks a conversation as waiting for user interaction and returns an idempotent release function. Release it when the interaction settles (for example, in a `finally` block). Aborting the operation's signal also releases the wait. Concurrent waits are independent; `waitingForUser(id)` remains true until the last wait ends. This is transient conversation state, independent of Runs, and is cleared on conversation deletion or Sessions disposal. Plugins still own their interactions and cancellation. The existing session change notification publishes transitions; the state is not persisted.
+`waitForUser(id, signal)` marks a conversation as waiting for user interaction and returns an idempotent release function. Release it when the interaction settles (for example, in a `finally` block). Aborting the operation's signal also releases the wait. Concurrent waits are independent; `waitingForUser(id)` remains true until the last wait ends. This is transient conversation state, independent of Run execution, and is cleared on conversation deletion or Sessions disposal. Plugins still own their interactions and cancellation. The existing session change notification publishes transitions; the state is not persisted.
 
 Providers register `beforeDelete` participants to quiesce their work before removal. Workspace removal uses the same recursive conversation-deletion path.
 
@@ -58,4 +58,4 @@ Malformed logs are reported through diagnostics and isolated to their conversati
 
 [registry.ts](src/registry.ts) owns access, writer caching and deletion. [log.ts](src/log.ts) owns durable framing and validates record envelopes; [storage.ts](src/storage.ts) owns managed log and attachment paths.
 
-[Log tests](tests/log.test.ts) cover branches, durable input and corruption. [Registry tests](tests/registry.test.ts) cover deletion recovery, catalog validation and exports. See [session coordination](../../docs/subsystems/sessions.md) for how Runs and the browser consume this owner.
+[Log tests](tests/log.test.ts) cover branches, durable input and corruption. [Registry tests](tests/registry.test.ts) cover deletion recovery, catalog validation and exports. See [session coordination](../../docs/subsystems/sessions.md) for how Conversation Execution and the browser consume this owner.

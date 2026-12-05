@@ -1,6 +1,6 @@
 import { conversationHistory, sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
-import { isViewMessage } from '@mini-harness/runs/message';
+import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';

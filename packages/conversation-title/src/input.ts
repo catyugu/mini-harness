@@ -1,5 +1,5 @@
 import type { SessionStore } from '@mini-harness/sessions/records';
-import { isUserRecord, transcriptMessage } from '@mini-harness/runs/transcript';
+import { isUserRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 
 export function firstInputText(sessions: SessionStore, id: string, entryId: string) {
   if (sessions.get(id)?.titleSource !== 'auto') return;

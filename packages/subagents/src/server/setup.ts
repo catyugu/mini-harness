@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { TaskPool } from '@mini-harness/tasks/api';
 import type { Context } from 'mini-harness/cordis';
-import { isRunning, type RunInfo } from '@mini-harness/runs/run-state';
+import { isRunning, type RunInfo } from '@mini-harness/conversation-execution/run-state';
 import { defineTool } from '@mini-harness/tools/api';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';

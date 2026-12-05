@@ -2,7 +2,7 @@ import type { Context } from 'mini-harness/cordis';
 import { fromMarkup, required, scopedElements } from '@mini-harness/ui-primitives/primitives';
 import { promptEditor } from './prompt-editor.ts';
 import { createComposer, createSendButton } from './composer.ts';
-import { isRunning } from '@mini-harness/runs/run-state';
+import { isRunning } from '@mini-harness/conversation-execution/run-state';
 
 export function mountComposer(ctx: Context, signal: AbortSignal) {
   const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: model } = ctx;

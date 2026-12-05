@@ -1,14 +1,18 @@
-import { messageRecord, transcriptMessage } from '@mini-harness/runs/transcript';
+import { messageRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { NativeAssistantMessage } from '@mini-harness/llm/api';
-import { modelContext, replaceContext, modelMessages } from '@mini-harness/runs/model-context';
+import {
+  modelContext,
+  replaceContext,
+  modelMessages,
+} from '@mini-harness/conversation-execution/model-context';
 import {
   acceptToolResult,
   storedMessage,
   recordToolExecution,
   toolRecord,
-} from '@mini-harness/runs/tool-journal';
+} from '@mini-harness/conversation-execution/tool-journal';
 import { fixture } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 

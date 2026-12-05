@@ -1,11 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
-import { isRunning, type RunInfo } from '@mini-harness/runs/run-state';
+import type { QueueEntry } from '@mini-harness/conversation-execution/queue';
+import { isRunning, type RunInfo } from '@mini-harness/conversation-execution/run-state';
 import {
   applyActivity,
-  type QueueEntry,
   type RunEvent,
   type RunProjection as ReplaySnapshot,
-} from '@mini-harness/runs/stream';
+} from '@mini-harness/conversation-execution/stream';
 import { discardQueuedInput, readQueue, stopRun } from '../inbox-client.ts';
 import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { observeRun, readProjection } from '../run-client.ts';

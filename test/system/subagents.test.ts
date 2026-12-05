@@ -1,6 +1,6 @@
 import { conversationHistory, sendRun, activeRunCount } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
-import { isViewMessage } from '@mini-harness/runs/message';
+import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync, writeFileSync } from 'node:fs';
@@ -55,8 +55,10 @@ test(
       },
     });
     const parent = app.runtime.plugins.ctx.harnessSessions.create();
-    const toolResults: Extract<import('@mini-harness/runs/message').ViewMessage, { role: 'toolResult' }>[] =
-      [];
+    const toolResults: Extract<
+      import('@mini-harness/conversation-execution/message').ViewMessage,
+      { role: 'toolResult' }
+    >[] = [];
     await sendRun(app.runtime.plugins.ctx, parent.id, 'root task', (event) => {
       if (event.type === 'branch')
         toolResults.push(

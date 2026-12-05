@@ -1,5 +1,5 @@
 import { attachmentPlacement, type PreviewResource } from '@mini-harness/file-preview/browser/api';
-import type { ViewAttachment } from '@mini-harness/runs/message';
+import type { ViewAttachment } from '@mini-harness/conversation-execution/message';
 import type { Context } from 'mini-harness/cordis';
 import { fileCard, imageMime } from './attachment-card.ts';
 

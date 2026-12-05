@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type { RunExecution } from 'mini-harness/runs/execution';
+import type { RunExecution } from 'mini-harness/conversation-execution/strategy';
 
 export const provide = ['harnessRunExecution'];
 

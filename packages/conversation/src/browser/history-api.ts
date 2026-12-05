@@ -1,7 +1,7 @@
 import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
-import type { LiveRecord } from '@mini-harness/runs/stream';
+import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
-import type { ViewMessage } from '@mini-harness/runs/message';
+import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 
 export type ToolPlacement = 'body' | 'action' | 'summary' | 'status' | 'input' | 'diagnostics';
 export type ToolRenderer = (tool: ToolView, signal: AbortSignal) => HTMLElement | undefined;

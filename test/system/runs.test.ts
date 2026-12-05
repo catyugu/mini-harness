@@ -1,6 +1,6 @@
-import { messageRecord } from '@mini-harness/runs/transcript';
+import { messageRecord } from '@mini-harness/conversation-execution/transcript';
 import { conversationHistory, sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/runs/message';
+import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import fs, { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { createMiniHarnessServer } from '../support/profile.ts';
-import type { RunEvent } from '@mini-harness/runs/stream';
+import type { RunEvent } from '@mini-harness/conversation-execution/stream';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 function sessionLogFile(home: string, id: string) {

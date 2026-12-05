@@ -1,10 +1,10 @@
-import { modelRecord, recordModelRequests } from '@mini-harness/runs/model-requests';
-import { messageRecord } from '@mini-harness/runs/transcript';
-import { toolRecord } from '@mini-harness/runs/tool-journal';
-import { modelContext, modelMessages } from '@mini-harness/runs/model-context';
-import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
+import { modelRecord, recordModelRequests } from '@mini-harness/conversation-execution/model-requests';
+import { messageRecord } from '@mini-harness/conversation-execution/transcript';
+import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
+import { modelContext, modelMessages } from '@mini-harness/conversation-execution/model-context';
+import { modelAuditEntries, requestSnapshot } from '@mini-harness/conversation-execution/model-audit';
 import { conversationHistory, sendRun, seedInbox } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/runs/message';
+import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';

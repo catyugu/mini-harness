@@ -1,6 +1,6 @@
-import { transcriptMessage } from '@mini-harness/runs/transcript';
-import type { audit as modelAudit } from '@mini-harness/runs/model-audit';
-import { recordModelRequests } from '@mini-harness/runs/model-requests';
+import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
+import type { audit as modelAudit } from '@mini-harness/conversation-execution/model-audit';
+import { recordModelRequests } from '@mini-harness/conversation-execution/model-requests';
 import {
   assistantFailed,
   validateRequestSnapshot,
@@ -9,7 +9,7 @@ import {
   type NativeMessage,
 } from '@mini-harness/llm/api';
 import type { ModelCatalogPort } from '@mini-harness/models/api';
-import type { RequestPreparation } from '@mini-harness/runs/execution-events';
+import type { RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
 import { requestModel, type ModelFailure } from '@mini-harness/llm/request';
 import { selectModel } from '@mini-harness/models/selection';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -19,7 +19,7 @@ import {
   replaceContext,
   type ContextReplacement,
   type SessionContext,
-} from '@mini-harness/runs/model-context';
+} from '@mini-harness/conversation-execution/model-context';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { ContextSettings } from '../shared/state.ts';
 import { checkpoint, splitPoint } from './compaction.ts';

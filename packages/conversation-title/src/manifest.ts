@@ -1,4 +1,4 @@
-import type {} from '@mini-harness/runs/api';
+import type {} from '@mini-harness/conversation-execution/api';
 import type { Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm/api';

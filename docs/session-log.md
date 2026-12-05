@@ -25,10 +25,10 @@ native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 `parentId`, an ISO timestamp and a SHA-256 checksum. Native IDs contain 32
 hexadecimal characters.
 
-The [model request ledger](../packages/runs/README.md) uses the `runs/model-requests` namespace. A `model-request` entry stores request settings and purpose before streaming. Its parent identifies the active branch snapshot. Each `model-attempt` entry references its request ID and stores timing and provider usage when available. The optional Model Audit plugin stores replay data separately in `runs/model-audit`. Its `messagesPatch` splices only changed messages into the request's branch snapshot, including transforms and compaction inputs.
+The [model request ledger](../packages/conversation-execution/README.md) uses the `runs/model-requests` namespace. A `model-request` entry stores request settings and purpose before streaming. Its parent identifies the active branch snapshot. Each `model-attempt` entry references its request ID and stores timing and provider usage when available. The optional Model Audit plugin stores replay data separately in `runs/model-audit`. Its `messagesPatch` splices only changed messages into the request's branch snapshot, including transforms and compaction inputs.
 A content-addressed `tool-schema` record stores each distinct advertised tool list once
 per conversation. Model requests refer to its SHA-256 hash via `toolSchema`.
-`requestSnapshot(log, id)` from `mini-harness/runs/model-audit` reconstructs the validated exact model-visible
+`requestSnapshot(log, id)` from `mini-harness/conversation-execution/model-audit` reconstructs the validated exact model-visible
 input for audit and retry. The session ID comes from the log header.
 
 An `executor-response` diagnostic preserves the original model response when an executor translates it into the native protocol.
@@ -57,7 +57,7 @@ invalid ancestry stop loading without rewriting the history.
 
 Each plugin recovers unfinished executions recorded under its own record identity.
 It does not resume model requests or execute tools. Before a later agent turn,
-Runs closes any unfinished tool calls with explicit interrupted results;
+Conversation Execution closes any unfinished tool calls with explicit interrupted results;
 it never retries an unknown tool outcome automatically.
 
 ## Conversation branches and projections

@@ -1,7 +1,7 @@
-import { modelRecord } from '@mini-harness/runs/model-requests';
-import { transcriptMessage } from '@mini-harness/runs/transcript';
-import { contextSplice } from '@mini-harness/runs/model-context';
-import { toolRecord } from '@mini-harness/runs/tool-journal';
+import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
+import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
+import { contextSplice } from '@mini-harness/conversation-execution/model-context';
+import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
 import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm/api';
 import type { SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { ContextOccupancy, ContextState, TokenTotals } from '../shared/state.ts';

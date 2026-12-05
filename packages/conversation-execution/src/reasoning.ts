@@ -38,8 +38,8 @@ function reasoningRecords() {
 export const pluginMetadata = {
   title: 'Agent reasoning',
   description: 'Show the reasoning returned by the model in conversation history',
-  browser: 'packages/runs/src/browser/reasoning.js',
-  browserStyles: ['packages/runs/src/browser/reasoning.css'],
+  browser: 'packages/conversation-execution/src/browser/reasoning.js',
+  browserStyles: ['packages/conversation-execution/src/browser/reasoning.css'],
 };
 
 export const plugin: Plugin.Object = {

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { StreamEvent } from '@mini-harness/runs/stream';
+import type { StreamEvent } from '@mini-harness/conversation-execution/stream';
 import { realpath } from 'node:fs/promises';
 
 test('enabled Shell runs consecutive commands without approval and respects read-only ancestry', async (t) => {

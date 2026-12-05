@@ -1,4 +1,4 @@
-import type { ConversationExecutionPort } from '@mini-harness/runs/api';
+import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
 import type { SessionStore } from '@mini-harness/sessions/records';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 

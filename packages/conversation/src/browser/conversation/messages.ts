@@ -1,8 +1,8 @@
-import type { RunHistoryEntry } from '@mini-harness/runs/run-state';
+import type { RunHistoryEntry } from '@mini-harness/conversation-execution/run-state';
 import type { Context } from 'mini-harness/cordis';
-import type { LiveRecord } from '@mini-harness/runs/stream';
-import type { ViewMessage } from '@mini-harness/runs/message';
-import type { RunInfo, RunTermination } from '@mini-harness/runs/run-state';
+import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
+import type { ViewMessage } from '@mini-harness/conversation-execution/message';
+import type { RunInfo, RunTermination } from '@mini-harness/conversation-execution/run-state';
 import type {
   MessageAction,
   MessageActionContext,

@@ -16,7 +16,7 @@ export const inject = [
 ];
 import { HttpError } from 'mini-harness/transport';
 import type { SessionStore, SessionRecords } from 'mini-harness/sessions';
-import type { ConversationExecutionPort } from 'mini-harness/runs';
+import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
 import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
 import type { PromptPort } from 'mini-harness/agent/prompt';
 import type { ToolDefinition } from 'mini-harness/tools';

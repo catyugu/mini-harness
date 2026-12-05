@@ -7,7 +7,7 @@
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/models": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/runs": "workspace:*",
+    "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sessions": "workspace:*"
   },
   "miniHarness": {

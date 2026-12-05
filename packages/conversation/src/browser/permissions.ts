@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ConversationPermission } from '@mini-harness/runs/permissions';
+import type { ConversationPermission } from '@mini-harness/conversation-execution/permissions';
 import { bindPopover, fromMarkup, scopedElements } from '@mini-harness/ui-primitives/primitives';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';

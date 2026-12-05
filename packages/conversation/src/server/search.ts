@@ -1,4 +1,4 @@
-import { transcriptMessage } from '@mini-harness/runs/transcript';
+import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 import { scheduler } from 'node:timers/promises';
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import type { SessionStore } from '@mini-harness/sessions/records';

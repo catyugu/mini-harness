@@ -1,4 +1,4 @@
-import type {} from '@mini-harness/runs/permissions';
+import type {} from '@mini-harness/conversation-execution/permissions';
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';

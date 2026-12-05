@@ -151,9 +151,9 @@ async function checkPackage() {
       import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
       import type { SessionRecords, LogRecord, SessionLogPort } from 'mini-harness/sessions';
       import { selectModel } from 'mini-harness/models/selection';
-      import type { ConversationExecutionPort } from 'mini-harness/runs';
+      import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
       import type { TaskPort } from 'mini-harness/tasks';
-      import type { InputContext } from 'mini-harness/runs/events';
+      import type { InputContext } from 'mini-harness/conversation-execution/events';
       import type { PromptPort } from 'mini-harness/agent/prompt';
       import type { CapabilityObservation } from 'mini-harness/observations';
       import type { ToolProjection } from 'mini-harness/conversation/display-events';
@@ -179,8 +179,12 @@ async function checkPackage() {
         apply(ctx) { ctx.provide('example', { greet: (name: string) => name.toUpperCase() }); }
       };
       ctx.example.greet('world');
-      const runs: ConversationExecutionPort = ctx.harnessConversationExecution;
-      void runs;
+      const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
+      const receipt = execution.send('session', { message: 'Hello' });
+      const messageId: string = receipt.messageId;
+      void messageId;
+      // @ts-expect-error Input acceptance does not carry a Task ID.
+      receipt.taskId;
       const pluginData: PluginData = ctx.harnessPluginData;
       const pluginSecrets: PluginSecrets = ctx.harnessPluginSecrets;
       const tasks: TaskPort = ctx.harnessTasks;

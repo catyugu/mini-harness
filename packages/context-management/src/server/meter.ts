@@ -1,4 +1,4 @@
-import { modelRecord } from '@mini-harness/runs/model-requests';
+import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import type {
   InputMeasurement,
   InputTokenCounts,

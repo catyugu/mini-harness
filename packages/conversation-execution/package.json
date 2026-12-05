@@ -1,11 +1,12 @@
 {
-  "name": "@mini-harness/runs",
+  "name": "@mini-harness/conversation-execution",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
     "./api": "./src/api.ts",
     "./run-state": "./src/shared/run-state.ts",
+    "./queue": "./src/shared/queue.ts",
     "./stream": "./src/shared/stream.ts",
     "./permissions": "./src/shared/permissions.ts",
     "./execution-api": "./src/execution-api.ts",

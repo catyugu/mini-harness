@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
-import type {} from '@mini-harness/runs/api';
+import type {} from '@mini-harness/conversation-execution/api';
 import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions/records';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';

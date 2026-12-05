@@ -1,6 +1,6 @@
-import type { RunHistoryEntry } from '@mini-harness/runs/run-state';
-import type { MessageContent, ViewMessage } from '@mini-harness/runs/message';
-import type { LiveRecord, ToolProgress } from '@mini-harness/runs/stream';
+import type { RunHistoryEntry } from '@mini-harness/conversation-execution/run-state';
+import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
+import type { LiveRecord, ToolProgress } from '@mini-harness/conversation-execution/stream';
 import type { MessageActionTarget } from '../history-api.ts';
 
 export const textOf = (content: MessageContent = []) =>

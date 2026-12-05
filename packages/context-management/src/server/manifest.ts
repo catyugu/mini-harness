@@ -1,11 +1,11 @@
-import { modelMessages } from '@mini-harness/runs/model-context';
-import { closeUnfinishedTools, storedMessage } from '@mini-harness/runs/tool-journal';
-import { latestRequestSettings } from '@mini-harness/runs/model-requests';
+import { modelMessages } from '@mini-harness/conversation-execution/model-context';
+import { closeUnfinishedTools, storedMessage } from '@mini-harness/conversation-execution/tool-journal';
+import { latestRequestSettings } from '@mini-harness/conversation-execution/model-requests';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import { modelRetry, type RequestPreparation } from '@mini-harness/runs/execution-events';
+import { modelRetry, type RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
 import type { LlmRequest } from '@mini-harness/llm/api';
-import type {} from '@mini-harness/runs/api';
+import type {} from '@mini-harness/conversation-execution/api';
 import { prepareModelMessages, selectModel } from '@mini-harness/models/selection';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { defineTool } from '@mini-harness/tools/api';

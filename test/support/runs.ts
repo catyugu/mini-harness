@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
-import type { RunSubmission } from '@mini-harness/runs/api';
-import type { StreamEvent } from '@mini-harness/runs/stream';
+import type { RunSubmission } from '@mini-harness/conversation-execution/api';
+import type { StreamEvent } from '@mini-harness/conversation-execution/stream';
 import type { SessionLogPort } from '@mini-harness/sessions/records';
 import type { InputSource } from '@mini-harness/input/message';
 

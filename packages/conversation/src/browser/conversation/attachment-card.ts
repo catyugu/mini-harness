@@ -1,4 +1,4 @@
-import type { ViewAttachment } from '@mini-harness/runs/message';
+import type { ViewAttachment } from '@mini-harness/conversation-execution/message';
 import { icon } from '@mini-harness/ui-primitives/icons';
 
 export const imageMime = /^image\/(?:png|jpeg|gif|webp)$/;

@@ -1,4 +1,4 @@
-import type { MessageMode, QueueEntry } from '@mini-harness/runs/stream';
+import type { MessageMode, QueueEntry } from '@mini-harness/conversation-execution/queue';
 import { notificationLabel } from './notification.ts';
 
 export const modeLabel: Record<MessageMode, string> = {

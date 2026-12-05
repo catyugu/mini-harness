@@ -1,5 +1,3 @@
-export { defaultMessageMode, messageModes } from './queue.ts';
-export type { MessageMode, QueueEntry } from './queue.ts';
 import type { NativeToolMessage } from '@mini-harness/llm/api';
 import type { HistoryEntry } from './message.ts';
 import type { RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';

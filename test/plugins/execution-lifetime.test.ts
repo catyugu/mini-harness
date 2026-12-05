@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { test } from 'node:test';
-import type { RunExecutionInput } from '@mini-harness/runs/execution-api';
+import type { RunExecutionInput } from '@mini-harness/conversation-execution/execution-api';
 import { createFixturePaths } from '../support/mock-provider.ts';
 import { startTestProfile } from '../support/profile.ts';
 import { expectPresent } from '../support/required.ts';

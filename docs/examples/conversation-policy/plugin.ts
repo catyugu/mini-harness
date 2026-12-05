@@ -1,6 +1,6 @@
 import { defineConfig } from 'mini-harness/configuration';
 import type { Context } from 'mini-harness/cordis';
-import type {} from 'mini-harness/runs/events';
+import type {} from 'mini-harness/conversation-execution/events';
 import type {} from 'mini-harness/tools';
 
 export const Config = defineConfig({
