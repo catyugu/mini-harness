@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { discardQueuedInput, readQueue, stopRun } from '@mini-harness/runs/browser/client';
+import { discardQueuedInput, readQueue, stopRun } from '../inbox-client.ts';
 import { isRunning, type RunInfo } from '@mini-harness/runs/run-state';
 import { commitActivity, updateRecords, updateTools, type RunEvent } from '@mini-harness/runs/stream';
 import type { RunSnapshot } from '../../shared/api.ts';
@@ -72,11 +72,7 @@ export function createRunProjection(ctx: Context) {
       case 'delta':
         update({ partial: state.partial + event.text });
         break;
-      case 'tool': {
-        const { runId: _runId, runSessionId: _sessionId, sequence: _sequence, ...tool } = event;
-        update({ tools: updateTools(state.tools, tool) });
-        break;
-      }
+      case 'tool':
       case 'tool-output':
         update({ tools: updateTools(state.tools, event) });
         break;

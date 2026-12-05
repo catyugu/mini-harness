@@ -1,7 +1,6 @@
 import type { ModelChoice, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
 import type { RunEvent, RunHistory, RunProjection } from './shared/stream.ts';
-import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 export { defaultMessageMode, messageModes } from './shared/queue.ts';
 export type { MessageMode, QueueEntry } from './shared/queue.ts';
 export { isRunning } from './shared/run-state.ts';
@@ -48,8 +47,6 @@ type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
 export interface ConversationExecutionPort {
   readonly events: EventTarget;
   currentRun(id: string): TaskHandle<void> | undefined;
-  /** Publish live records to this exact run, never a newer run of the same session. */
-  liveRecords(id: string, runId: string): RecordPublisher;
   snapshot(id: string): RunProjection;
   info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */

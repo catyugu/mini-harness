@@ -83,11 +83,6 @@ test(
       raw,
     );
     assert.equal(events.at(-1)?.run.state, 'completed');
-    assert.equal(
-      events.some((event) => event.type === 'error'),
-      false,
-      raw,
-    );
     assert.ok(mock.requests.length > 0);
 
     const sessionPath = '/api/sessions/' + session.id;

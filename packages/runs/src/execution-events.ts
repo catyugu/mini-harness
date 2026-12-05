@@ -20,11 +20,9 @@ export interface StepContext extends ToolTurn {
   readonly cwd?: string;
 }
 
-export type Transform<Value, Input> = (
-  value: Value,
-  context: Input,
-) => Value | undefined | Promise<Value | undefined>;
-export type MessageProjection = Transform<NativeMessage[], StepContext>;
+import type { Transform } from './transforms.ts';
+
+type MessageProjection = Transform<NativeMessage[], StepContext>;
 
 export interface RequestPreparation extends StepContext {
   readonly runId: string;
@@ -34,11 +32,11 @@ export interface RequestPreparation extends StepContext {
   projectMessages(messages: NativeMessage[], signal: AbortSignal): Promise<NativeMessage[]>;
 }
 
-export interface RequestRecovery extends RequestPreparation {
+interface RequestRecovery extends RequestPreparation {
   readonly failure: ModelFailure;
 }
 
-export type ModelRetryHandler = (
+type ModelRetryHandler = (
   failure: ModelFailure & { readonly sessionId: string },
 ) => number | undefined | Promise<number | undefined>;
 
@@ -51,14 +49,14 @@ export interface InputContext {
   readonly signal: AbortSignal;
 }
 
-export type InputPreparation = Transform<NativeUserMessage['content'], InputContext>;
+type InputPreparation = Transform<NativeUserMessage['content'], InputContext>;
 
-export interface ToolResultContext extends StepContext {
+interface ToolResultContext extends StepContext {
   readonly callId: string;
   readonly tool: string;
 }
 
-export type ToolResultTransform = Transform<NativeToolMessage['content'], ToolResultContext>;
+type ToolResultTransform = Transform<NativeToolMessage['content'], ToolResultContext>;
 
 declare module 'mini-harness/cordis' {
   interface Events {

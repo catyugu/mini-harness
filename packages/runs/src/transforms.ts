@@ -1,6 +1,10 @@
 import type { Context } from 'mini-harness/cordis';
-import type { Transform } from './execution-events.ts';
 import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
+
+export type Transform<Value, Input> = (
+  value: Value,
+  context: Input,
+) => Value | undefined | Promise<Value | undefined>;
 
 type Listener<Value, Input> = { context: Context; callback: Transform<Value, Input> };
 

@@ -495,7 +495,6 @@ test('steering accepts off, skips deterministic failures and resets incompatible
   });
   t.after(() => release());
   const levels: (string | undefined)[] = [];
-  const events: RunStreamEvent[] = [];
   const { agent, ctx, sessions, record, tools } = await fixture(
     t,
     {
@@ -524,23 +523,15 @@ test('steering accepts off, skips deterministic failures and resets incompatible
       description: 'Should be skipped',
       parameters: Type.Object({}),
       async execute() {
-        events.push({ type: 'error', error: 'The skipped tool was executed' });
+        assert.fail('The skipped tool was executed');
         return { state: 'finished', content: [] };
       },
     }),
   );
-  const run = agent.prompt(
-    ctx,
-    record,
-    'Initial',
-    (event) => {
-      events.push(event);
-    },
-    {
-      signal: new AbortController().signal,
-      thinkingLevel: 'off',
-    },
-  );
+  const run = agent.prompt(ctx, record, 'Initial', () => {}, {
+    signal: new AbortController().signal,
+    thinkingLevel: 'off',
+  });
   await ready;
   const log = sessions.log(record.id);
   new Inbox(log).enqueue({
@@ -570,7 +561,6 @@ test('steering accepts off, skips deterministic failures and resets incompatible
   release();
   await run;
   assert.deepEqual(levels, ['off', 'off', 'high', undefined]);
-  assert.ok(!events.some(({ type }) => type === 'error'));
   assert.equal(
     projectTimeline(log)
       .timeline.filter(isViewMessage)

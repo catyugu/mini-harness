@@ -2,7 +2,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/runs/api';
-import { readFailedInput, reviseInput, sendInput } from '@mini-harness/runs/browser/client';
+import { readFailedInput, reviseInput, sendInput } from '../inbox-client.ts';
 import { isRunning } from '@mini-harness/runs/run-state';
 import type { Completer, ComposerDraft, ComposerModel } from '../composer-api.ts';
 import { CommandRegistry } from './commands.ts';

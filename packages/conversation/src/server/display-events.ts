@@ -10,7 +10,7 @@ export interface ToolProjection {
   content: NativeToolMessage['content'];
 }
 
-export type ToolProjectionHandler = (projection: ToolProjection) => NativeToolMessage['content'] | undefined;
+type ToolProjectionHandler = (projection: ToolProjection) => NativeToolMessage['content'] | undefined;
 
 declare module 'mini-harness/cordis' {
   interface Events {
@@ -18,7 +18,7 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-export function projectTool(ctx: Context, projection: ToolProjection) {
+function projectTool(ctx: Context, projection: ToolProjection) {
   let { content } = projection;
   for (const { context, callback } of ctx.events.listeners(
     'conversation/tool-projection',
@@ -48,7 +48,7 @@ export function projectHistory(
   );
 }
 
-export function projectToolResult(
+function projectToolResult(
   ctx: Context,
   sessionId: string,
   message: Extract<ViewMessage, { role: 'toolResult' }>,

@@ -11,7 +11,7 @@ import { InvalidTranscript, isUserRecord, transcriptMessage } from './transcript
 import { prepareRevision, prepareSubmission, recoverInput } from './inputs.ts';
 import { Inbox, inboxProjection } from './inbox.ts';
 import { defaultMessageMode, messageModes } from './shared/queue.ts';
-import { recordPublisher, type RunEvent } from './shared/stream.ts';
+import type { RunEvent } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { recordRun, runAnswer, runRecords, settlement, settledPrefix } from './run-records.ts';
@@ -43,9 +43,7 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   private laneTask(id: string) {
-    const task = this.ctx.harnessTasks.active(lanePrefix + id);
-    const run = this.activeRuns.get(id)?.handle;
-    return run?.id === task?.id ? run : task;
+    return this.ctx.harnessTasks.active(lanePrefix + id);
   }
 
   private assertOpen() {
@@ -118,17 +116,16 @@ export class ConversationExecution implements ConversationExecutionPort {
     const result = task.result.finally(() => {
       if (run.writeError) throw run.writeError;
     });
-    run = new ActiveRun(id, { ...task, result }, pending, accepted);
+    run = new ActiveRun({ ...task, result }, pending, accepted);
+    void result.catch(() => {});
     try {
       recordRun(this.registry, this.projectRun(id, run));
     } catch (error) {
       task.cancel(error);
-      void result.catch(() => {});
       throw error;
     }
     this.activeRuns.set(id, run);
     this.changed(id);
-    void result.catch(() => {});
     return run.handle;
   }
 
@@ -165,7 +162,6 @@ export class ConversationExecution implements ConversationExecutionPort {
       if (run) {
         this.ctx.logger.error('Could not record run ' + task.id, error);
         run.writeError = new Error('Run settlement could not be saved', { cause: error });
-        run.publish({ type: 'error', error: run.writeError.message });
       }
     } finally {
       if (ended) {
@@ -182,8 +178,8 @@ export class ConversationExecution implements ConversationExecutionPort {
     }
   }
 
-  private observe(id: string, event: CapabilityObservation, signal?: AbortSignal) {
-    observe(this.ctx, event, signal, this.registry.runScope(id));
+  private observe(id: string, event: CapabilityObservation) {
+    observe(this.ctx, event, undefined, this.registry.runScope(id));
   }
 
   info(id: string) {
@@ -197,15 +193,6 @@ export class ConversationExecution implements ConversationExecutionPort {
       ...(this.activeRuns.get(id)?.activity() ?? { partial: '', tools: [], records: [] }),
       run: this.info(id),
     };
-  }
-
-  liveRecords(id: string, runId: string) {
-    return recordPublisher((event) => {
-      const run = this.activeRuns.get(id);
-      if (!run || run.handle.id !== runId || terminal(run.handle.snapshot().state))
-        throw new DomainError('not_found', 'Run not found');
-      run.publish(event);
-    });
   }
 
   replayCommit(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
@@ -271,7 +258,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       ...prepareSubmission(this.registry, id, input.message, input.attachments),
     });
     const active = this.laneTask(id);
-    if (active && this.activeRuns.get(id)?.handle === active && mode === 'interrupt' && !inbox.paused)
+    if (active && this.currentRun(id)?.id === active.id && mode === 'interrupt' && !inbox.paused)
       active.cancel(interruptReason);
     const task = active ?? this.wake(id);
     return { messageId, taskId: task?.id, run: this.info(id), queue: inbox.queue() };
@@ -281,7 +268,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     this.assertOpen();
     this.registry.assertAvailable(id);
     const current = this.laneTask(id);
-    if (!current || this.activeRuns.get(id)?.handle === current) {
+    if (!current || this.currentRun(id)?.id === current.id) {
       new Inbox(this.registry.log(id)).pause();
     }
     return current?.cancel(new DOMException('Stopped by the user', 'AbortError')) ?? false;
@@ -372,16 +359,9 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (!Number.isSafeInteger(after) || after < 0 || (after > run.sequence && run.state !== 'interrupted'))
       throw new DomainError('invalid_input', 'Invalid event cursor');
     const snapshot = () => {
-      const active = this.activeRuns.get(id);
-      const info = active ? this.projectRun(id, active) : run;
-      emit({
-        type: 'snapshot',
-        ...this.snapshot(id),
-        run: info,
-        sequence: info.sequence,
-        runId,
-        runSessionId: id,
-      });
+      const projection = this.snapshot(id);
+      const info = projection.run?.id === runId ? projection.run : run;
+      emit({ ...projection, type: 'snapshot', run: info, sequence: info.sequence });
     };
     const active = this.activeRuns.get(id);
     if (active) return active.watch(after, emit, snapshot, end);
@@ -415,7 +395,8 @@ export class ConversationExecution implements ConversationExecutionPort {
     await scopes.prepare(key, signal);
     signal.throwIfAborted();
     const scope = scopes.context(key);
-    const keyForRun = this.registry.runScope(id)!;
+    const keyForRun = this.registry.runScope(id);
+    if (!keyForRun) throw new DomainError('not_found', 'Conversation not found');
     const fiber = tagScope(scope.extend(), keyForRun).inject([], () => {});
     try {
       await fiber;

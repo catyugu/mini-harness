@@ -13,11 +13,12 @@ export interface PreparedInput extends ModelOptions {
   images: readonly ImagePart[];
   original: PreparedMessage;
   origin: MessageOrigin;
-  mode: MessageMode;
+  mode?: MessageMode;
 }
 
 export interface InboxItem extends PreparedInput {
   id: string;
+  mode: MessageMode;
 }
 
 type PrepareDelivery = (item: PreparedInput) => Promise<{

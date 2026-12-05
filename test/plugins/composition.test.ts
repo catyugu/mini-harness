@@ -770,7 +770,9 @@ export function apply(ctx) {
       const text = content[0].text;
       appendFileSync(${JSON.stringify(file)}, text + '\\n');
       if (text === 'fail') throw new Error('Expected custom agent failure');
-      return { role: 'assistant', content: [{ type: 'text', text: 'Custom answer' }], timestamp: Date.now(), stopReason: 'stop' };
+      const message = { role: 'assistant', content: [{ type: 'text', text: 'Custom answer' }], timestamp: Date.now(), stopReason: 'stop' };
+      input.onEvent?.({ type: 'assistant', message });
+      return message;
     },
   });
 }

@@ -70,7 +70,6 @@ export function prepareRevision(registry: SessionStore, id: string, input: Revis
     input: {
       ...prepareSubmission(registry, id, input.message, attachments),
       origin: { source: 'user' },
-      mode: 'queue',
       model: input.model,
       thinkingLevel: input.thinkingLevel,
     },

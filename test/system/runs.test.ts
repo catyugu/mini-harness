@@ -94,23 +94,6 @@ test(
     assert.equal(branch?.leafId, record.id);
     assert.deepEqual(branch?.entries, []);
     const owner = { pluginId: 'fixture', instanceId: 'fixture' };
-    const publisher = execution.liveRecords(item.id, runId);
-    for (const id of ['live-a', 'live-b']) {
-      publisher.set({
-        type: 'record',
-        id,
-        plugin: owner.pluginId,
-        instanceId: owner.instanceId,
-        kind: 'note',
-        title: id,
-      });
-      publisher.append(id, 'text', 'First ');
-      publisher.append(id, 'text', 'chunk');
-    }
-    assert.deepEqual(
-      execution.snapshot(item.id).records.map(({ streams }) => streams?.text),
-      ['First chunk', 'First chunk'],
-    );
     const committed = app.runtime.plugins.ctx.harnessSessions.log(item.id).append({
       type: 'plugin-record',
       namespace: 'plugin:fixture',
@@ -123,7 +106,6 @@ test(
         source: ['data', 'text'],
       })),
     });
-    assert.deepEqual(execution.snapshot(item.id).records, []);
     const published = observed.find((event) => event.type === 'branch' && event.leafId === committed.id);
     assert.ok(published?.type === 'branch');
     assert.deepEqual(

@@ -1,8 +1,8 @@
 import type { Context } from 'mini-harness/cordis';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
-import type { RevisionInput, RunSubmission, RetryInput, SendReceipt } from '../api.ts';
-import type { RunInfo } from '../shared/run-state.ts';
-import type { QueueEntry } from '../shared/queue.ts';
+import type { RevisionInput, RunSubmission, RetryInput, SendReceipt } from '@mini-harness/runs/api';
+import type { RunInfo } from '@mini-harness/runs/run-state';
+import type { QueueEntry } from '@mini-harness/runs/stream';
 
 const path = (id: string) => '/sessions/' + encodeURIComponent(id);
 

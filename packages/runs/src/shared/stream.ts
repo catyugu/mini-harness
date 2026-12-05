@@ -26,7 +26,7 @@ export type StreamEvent =
   | BranchCommit
   | (RunProjection & { type: 'snapshot'; run: RunInfo });
 
-export interface BranchCommit {
+interface BranchCommit {
   type: 'branch';
   leafId: string;
   entries: HistoryEntry[];
@@ -43,28 +43,27 @@ export interface ToolProgress {
   streams?: Readonly<Record<string, string>>;
 }
 
-export interface ToolOutput {
+interface ToolOutput {
   type: 'tool-output';
   id: string;
   channel: string;
   text: string;
 }
 
-export type RunEvent = StreamEvent & { runId: string; runSessionId: string; sequence: number };
+export type RunEvent = StreamEvent & { sequence: number };
 
 export type RunStreamEvent =
   | RecordUpdate
   | { type: 'assistant-start' }
   | { type: 'delta'; text: string }
   | ToolProgress
-  | ToolOutput
-  | { type: 'error'; error: string };
+  | ToolOutput;
 
 /** Runtime-only record channels are never part of the durable history projection. */
 export type LiveRecord = SessionDisplayRecord & { streams?: Readonly<Record<string, string>> };
 
 /** Volatile presentation updates. Only the producer interprets its data and channel names. */
-export type RecordUpdate =
+type RecordUpdate =
   | { type: 'record-update'; operation: 'set'; record: LiveRecord }
   | { type: 'record-update'; operation: 'append'; id: string; channel: string; text: string }
   | { type: 'record-update'; operation: 'remove'; id: string };
