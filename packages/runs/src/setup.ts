@@ -1,8 +1,5 @@
-import { transcriptMessage, transcriptNamespace } from './transcript.ts';
-import { inboxNamespace } from './inbox.ts';
 import { observe } from '@mini-harness/plugin-api/observations';
 import type { Context } from 'mini-harness/cordis';
-import { registerRoutes } from './routes.ts';
 import { Runs } from './runs.ts';
 
 export function setup(ctx: Context) {
@@ -20,34 +17,4 @@ export function setup(ctx: Context) {
     }),
   );
   ctx.on('harness/start', () => runs.recover());
-  ctx.effect(() => {
-    const changed = (event: Event) => {
-      if (
-        event instanceof CustomEvent &&
-        event.detail.record &&
-        (event.detail.namespace !== transcriptNamespace || event.detail.record.records.length)
-      )
-        runs.branchChanged(event.detail.id, event.detail.record);
-    };
-    catalog.events.addEventListener('change', changed);
-    return () => catalog.events.removeEventListener('change', changed);
-  });
-  ctx.inject(['harnessChanges'], (transport) => {
-    const changes = transport.harnessChanges;
-    transport.effect(() => changes.register('queue'));
-    transport.effect(() => {
-      const changed = (event: Event) => {
-        if (!(event instanceof CustomEvent)) return;
-        const { id, namespace, entryId } = event.detail;
-        if (
-          namespace === inboxNamespace ||
-          (namespace === transcriptNamespace && transcriptMessage(catalog.entry(id, entryId))?.inboxId)
-        )
-          changes.invalidate('queue', id);
-      };
-      catalog.events.addEventListener('change', changed);
-      return () => catalog.events.removeEventListener('change', changed);
-    });
-  });
-  ctx.inject(['harnessRoutes'], registerRoutes);
 }

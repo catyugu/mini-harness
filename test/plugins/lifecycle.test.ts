@@ -572,7 +572,7 @@ test('disabled optional builtins cannot block boot or reload because their confi
   await restored.configuration.update({ entries: { theme: { config: { appearance: 'dark' } } } });
   const conversation = restored.plugins.ctx.harnessSessions.create();
   assert.equal(
-    await sendRun(restored.plugins.ctx.harnessRuns, conversation.id, 'Main agent still works'),
+    await sendRun(restored.plugins.ctx, conversation.id, 'Main agent still works'),
     'Mock response',
   );
   await restored.configuration.update({

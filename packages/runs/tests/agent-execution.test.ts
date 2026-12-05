@@ -126,7 +126,7 @@ async function fixture(
       let answer = '';
       while (new Inbox(log).pending().length)
         answer = await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-          executeSession(sessions, ctx, record, executionInput(log, task, task.signal, emit)),
+          executeSession(sessions, ctx, record, executionInput(log, task, emit)),
         ).result;
       return answer;
     },

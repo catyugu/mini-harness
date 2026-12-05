@@ -1,27 +1,15 @@
-import { transcriptMessage } from './transcript.ts';
-import { prepareInput } from '@mini-harness/input/prepare';
-import type { RecordAppend } from '@mini-harness/sessions/display-record';
-import { userContent } from './user-content.ts';
-import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
+import { DomainError } from '@mini-harness/platform/errors';
+import type { SessionStore } from '@mini-harness/sessions/records';
+import { isRunning, type RunInfo } from './shared/run-state.ts';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { ProfileScopes } from '@mini-harness/plugin-api/configuration';
-import { DomainError } from '@mini-harness/platform/errors';
 import { terminal, type TaskEvent, type TaskPort, type TaskSnapshot } from '@mini-harness/tasks/api';
-import { imageMimeType } from '@mini-harness/input/prepare';
-import { validateModelOptions } from '@mini-harness/llm/options';
-import { defaultMessageMode, messageModes } from './shared/queue.ts';
-import type { Attachment, InputSource } from '@mini-harness/input/message';
 import type { CapabilityObservation } from '@mini-harness/plugin-api/observations';
-import { Inbox, inboxProjection } from './inbox.ts';
-import { recordPublisher, type RunEvent } from './shared/stream.ts';
-import { isRunning, type RunInfo } from './shared/run-state.ts';
-import { projectTimeline, recordRun, runRecords, settledPrefix } from './history.ts';
+import { recordPublisher, type RunEvent, type RunHistory } from './shared/stream.ts';
+import { recordRun, runRecords, settledPrefix } from './run-records.ts';
 import { RunEvents, runSnapshot } from './events.ts';
-import type { RunPolicy, RunPort, RunSubmission } from './api.ts';
-import type {} from './execution-api.ts';
-import { executionInput, type PreparedRevision } from './execution-input.ts';
-import type { SessionStore } from '@mini-harness/sessions/records';
+import type { RunPolicy, RunPort, RunWork } from './api.ts';
 
 function projectRun(
   sessionId: string,
@@ -65,7 +53,7 @@ export class Runs implements RunPort {
     return 'conversation:' + id;
   }
 
-  private assertOpen() {
+  assertOpen() {
     if (this.tasks.sealed) throw new DomainError('unavailable', 'Runs are closing');
   }
 
@@ -82,13 +70,11 @@ export class Runs implements RunPort {
     });
   }
 
-  branchChanged(id: string, record: RecordAppend) {
-    const events = this.streams.get(id);
-    if (!events || !isRunning(events.info)) return;
-    events.publish({ type: 'branch', ...record });
+  publishBranch(id: string, event: import('@mini-harness/sessions/display-record').RecordAppend) {
+    this.streams.get(id)?.publish({ type: 'branch', ...event });
   }
 
-  private assertIdle(id: string) {
+  assertIdle(id: string) {
     const record = this.registry.assertAvailable(id);
     this.assertOpen();
     if (this.current(id)) throw new DomainError('conflict', 'Conversation is already running');
@@ -127,62 +113,31 @@ export class Runs implements RunPort {
     }
   }
 
-  private launch(id: string, revision?: PreparedRevision, accepted?: (info: RunInfo) => void) {
-    const record = this.assertIdle(id);
-    const owner = this.lane(id);
+  start<T>(id: string, work: (ctx: Context, task: RunWork) => Promise<T>) {
+    this.assertIdle(id);
+    const lane = this.lane(id);
     const context = this.scopes.context(`session:${id}`);
     const policy: RunPolicy | undefined = context.bail('runs/policy', id);
-    const inbox = new Inbox(this.registry.log(id));
-    const pending = new Set(inbox.pending().map(({ id }) => id));
-    let runSource: InputSource | undefined;
     let events: RunEvents;
-    const task = this.tasks.start<string>(
+    const task = this.tasks.start<T>(
       {
-        owner,
+        owner: lane,
+        lane,
         onEvent: (event) => this.taskChanged(id, event),
-        lane: this.lane(id),
         provider: policy?.provider ?? this.ctx,
         signal: this.ctx.fiber.signal,
         pool: policy?.pool,
       },
-      (task) => {
-        return this.withRunContext(id, task.signal, async (ctx, signal) => {
-          const strategy = ctx.get('harnessRunExecution');
-          if (!strategy)
-            throw new DomainError('unavailable', 'No conversation execution strategy is available');
-          const answer = await strategy.execute(
-            ctx,
-            record,
-            executionInput(
-              this.registry.log(id),
-              task,
-              signal,
-              (event) => {
-                if (event.type !== 'user') {
-                  events.publish(event);
-                  return;
-                }
-                events.info.inputEntryId = event.message.id;
-                runSource ??= event.source;
-                events.publish(event);
-                accepted?.(structuredClone(events.info));
-                this.observe({
-                  type: 'input-accepted',
-                  sessionId: id,
-                  inputEntryId: event.message.id,
-                  parentId: record.parentId,
-                  source: event.source,
-                  runSource,
-                  model: event.model,
-                });
-              },
-              revision,
-            ),
-          );
-          events.publish({ type: 'complete', text: answer });
-          return answer;
-        });
-      },
+      (task) =>
+        this.withRunContext(id, task.signal, (ctx, signal) =>
+          work(ctx, {
+            ...task,
+            signal,
+            publish: (event) => {
+              events.publish(event);
+            },
+          }),
+        ),
     );
     const info = projectRun(id, task.snapshot(), { sequence: 0, inputEntryId: null });
     try {
@@ -191,96 +146,20 @@ export class Runs implements RunPort {
       task.cancel(error);
       throw error;
     }
-    events = new RunEvents(info, task);
-    this.streams.set(id, events);
-    const settled = (answer?: string) => {
-      if (!events.writeError)
-        this.observe({ type: 'run-ended', sessionId: id, run: structuredClone(info), answer });
-    };
-    void events.handle.result.then(
-      (answer) => {
-        settled(answer);
-        this.wake(id, pending);
-      },
-      () => {
-        settled(info.error);
-        this.wake(
-          id,
-          pending,
-          task.signal.reason instanceof DOMException &&
-            task.signal.reason.message === 'Interrupted by a new message',
-        );
-      },
-    );
-    this.changed(id);
-    return { info, task: events.handle };
-  }
-
-  private prepareInput(id: string, text: string, attachments?: Attachment[]) {
-    const { files, ...prepared } = prepareInput(text, attachments);
-    this.registry.storeAttachments(id, files);
-    return prepared;
-  }
-
-  send(id: string, input: RunSubmission) {
-    this.assertOpen();
-    this.registry.assertAvailable(id);
-    const origin = input.origin ?? { source: 'plugin' };
-    const mode = input.mode ?? (origin.source === 'user' ? defaultMessageMode : 'queue');
-    if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
-    const log = this.registry.log(id);
-    const inbox = new Inbox(log);
-    const messageId = input.messageId ?? randomUUID();
-    if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
-      throw new DomainError('invalid_input', 'Invalid message ID');
-    if (inbox.has(messageId))
-      return { messageId, taskId: this.current(id)?.id, run: this.info(id), queue: inbox.queue() };
-    if ((origin.source === 'user' || origin.source === 'plugin') && inbox.pending().length >= 16)
-      throw new DomainError('conflict', 'Queue is full');
-    validateModelOptions(input.model, input.thinkingLevel);
-    const selection = { mode, origin, model: input.model, thinkingLevel: input.thinkingLevel };
-    inbox.enqueue({
-      id: messageId,
-      ...selection,
-      ...this.prepareInput(id, input.message, input.attachments),
+    const result = task.result.finally(() => {
+      if (events.writeError) throw events.writeError;
+      this.observe({ type: 'run-ended', sessionId: id, run: structuredClone(info) });
     });
-    const active = this.current(id);
-    if (active && this.streams.has(id) && mode === 'interrupt' && !inbox.paused)
-      active.cancel(new DOMException('Interrupted by a new message', 'AbortError'));
-    const task = active ?? this.wake(id);
-    return { messageId, taskId: task?.id, run: this.info(id), queue: inbox.queue() };
+    const handle = { ...task, result };
+    void result.catch(() => {});
+    events = new RunEvents(info, handle);
+    this.streams.set(id, events);
+    this.changed(id);
+    return handle;
   }
 
-  stop(id: string) {
-    this.assertOpen();
-    this.registry.assertAvailable(id);
-    const current = this.current(id);
-    if (!current || this.streams.has(id)) {
-      new Inbox(this.registry.log(id)).pause();
-    }
-    return current?.cancel(new DOMException('Stopped by the user', 'AbortError')) ?? false;
-  }
-
-  private wake(id: string, previous?: ReadonlySet<string>, interrupted = false) {
-    if (this.tasks.sealed || this.current(id)) return;
-    try {
-      this.registry.assertAvailable(id);
-      const inbox = new Inbox(this.registry.log(id));
-      const pending = inbox.pending();
-      if (inbox.paused || !pending.length) return;
-      // Retry only when the previous executor advanced the inbox or new work arrived.
-      if (
-        !interrupted &&
-        previous &&
-        pending.length === previous.size &&
-        pending.every(({ id }) => previous.has(id))
-      )
-        return;
-      return this.launch(id).task;
-    } catch (error) {
-      if (error instanceof DomainError && (error.code === 'not_found' || error.code === 'conflict')) return;
-      this.ctx.logger.error('Could not wake conversation ' + id, error);
-    }
+  tracked(id: string) {
+    return this.streams.has(id);
   }
 
   recover() {
@@ -295,123 +174,9 @@ export class Runs implements RunPort {
           error: 'Run interrupted before settlement was recorded',
         };
         recordRun(this.registry, ended);
-        this.observe({ type: 'run-ended', sessionId: id, run: ended, answer: ended.error });
+        this.observe({ type: 'run-ended', sessionId: id, run: ended });
       }
-      if (
-        this.registry.inspectLog(id, (log) => {
-          const state = inboxProjection(log);
-          return state.pending.size !== 0 && !state.paused;
-        })
-      )
-        this.wake(id);
     }
-  }
-
-  private revisionTarget(id: string, sourceEntryId: string, expectedLeafId: string | null) {
-    if (
-      typeof sourceEntryId !== 'string' ||
-      !/^[a-f0-9]{8,64}$/i.test(sourceEntryId) ||
-      (expectedLeafId !== null &&
-        (typeof expectedLeafId !== 'string' || !/^[a-f0-9]{8,64}$/i.test(expectedLeafId)))
-    )
-      throw new DomainError('invalid_input', 'Invalid revision target');
-    const target = this.registry.inspectLog(
-      id,
-      (log) => {
-        if (log.leafId !== expectedLeafId)
-          throw new DomainError('conflict', 'Conversation changed; refresh before editing');
-        const source = log.branch().find((entry) => entry.id === sourceEntryId);
-        if (!source) return;
-        const data = transcriptMessage(source);
-        if (data?.message.role !== 'user') return;
-        const { attachments } = userContent(data.message.content, data.presentation);
-        return {
-          parentId: source.parentId,
-          images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
-          textFiles: attachments
-            .filter((file) => !file.id && !imageMimeType.test(file.mimeType))
-            .map(({ name }) => name),
-        };
-      },
-      true,
-    );
-    if (!target) throw new DomainError('invalid_input', 'User message not found on active branch');
-    return target;
-  }
-
-  /** Revision preparation and task admission happen in one synchronous turn. */
-  async reviseAndStart(id: string, input: Parameters<RunPort['reviseAndStart']>[1]) {
-    this.assertIdle(id);
-    const target = this.revisionTarget(id, input.sourceEntryId, input.expectedLeafId);
-    const removed = input.removedImages ?? [];
-    if (
-      !Array.isArray(removed) ||
-      removed.some((index) => !Number.isInteger(index) || index < 0 || index >= target.images.length)
-    )
-      throw new DomainError('invalid_input', 'Invalid original image selection');
-    const attached = input.attachments ?? [];
-    if (!Array.isArray(attached)) throw new DomainError('invalid_input', 'Invalid attachments');
-    const missing = target.textFiles.filter(
-      (name) =>
-        !attached.some(
-          (file) =>
-            file?.name === name && typeof file.mimeType === 'string' && !imageMimeType.test(file.mimeType),
-        ),
-    );
-    if (missing.length)
-      throw new DomainError('invalid_input', 'Reattach the original text files: ' + missing.join(', '));
-    const attachments = [...target.images.filter((_, index) => !removed.includes(index)), ...attached];
-    validateModelOptions(input.model, input.thinkingLevel);
-    return new Promise<RunInfo>((resolve, reject) => {
-      const { info, task } = this.launch(
-        id,
-        {
-          input: {
-            ...this.prepareInput(id, input.message, attachments),
-            origin: { source: 'user' },
-            mode: 'queue',
-            model: input.model,
-            thinkingLevel: input.thinkingLevel,
-          },
-          parentId: target.parentId,
-          expectedLeafId: input.expectedLeafId,
-        },
-        resolve,
-      );
-      void task.result.then(
-        () => resolve(structuredClone(info)),
-        () =>
-          isRunning(info)
-            ? reject(new Error('Revision settlement could not be saved'))
-            : resolve(structuredClone(info)),
-      );
-    });
-  }
-
-  retryInput(id: string, runId: string) {
-    const run = this.info(id);
-    if (run?.id !== runId || run.state !== 'failed')
-      throw new DomainError('conflict', 'This run is no longer the failed conversation run');
-    const input = run.inputEntryId && transcriptMessage(this.registry.entry(id, run.inputEntryId));
-    if (!input || input.message.role !== 'user') return;
-    const { message, presentation, selection } = input;
-    const attachments: Attachment[] = [],
-      missing: string[] = [];
-    for (const { name, mimeType, id: attachmentId, data } of userContent(message.content, presentation)
-      .attachments) {
-      const bytes = attachmentId && this.registry.readAttachment(id, attachmentId);
-      if (bytes) attachments.push({ name, mimeType, data: bytes.toString('base64') });
-      else if (data) attachments.push({ name, mimeType, data });
-      else missing.push(name);
-    }
-    const text = message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
-    return {
-      message: presentation?.userText ?? text,
-      attachments,
-      missing,
-      model: selection?.model,
-      thinkingLevel: selection?.thinkingLevel,
-    };
   }
 
   info(id: string): RunInfo | undefined {
@@ -419,29 +184,12 @@ export class Runs implements RunPort {
     return info && structuredClone(info);
   }
 
-  history(id: string, leafId?: string | null) {
-    return this.registry.inspectLog(id, (log) => projectTimeline(log, runRecords(this.registry, id), leafId));
-  }
-
   settlements(id: string) {
     return runRecords(this.registry, id, { keyPrefix: settledPrefix }).map(({ data }) => data);
   }
 
-  result(id: string, runId: string) {
-    const [record] = runRecords(this.registry, id, { key: settledPrefix + runId });
-    if (!record) return;
-    const run = record.data;
-    const answer =
-      run.state === 'completed' && run.answerEntryId
-        ? transcriptMessage(this.registry.entry(id, run.answerEntryId))?.message
-        : undefined;
-    return {
-      run,
-      answer:
-        answer?.role === 'assistant'
-          ? answer.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
-          : undefined,
-    };
+  settlement(id: string, runId: string) {
+    return runRecords(this.registry, id, { key: settledPrefix + runId })[0]?.data;
   }
 
   async wait(id: string, waitFor: ((taskId: string) => Promise<void>) | undefined, signal: AbortSignal) {
@@ -458,33 +206,23 @@ export class Runs implements RunPort {
     await this.tasks.removeOwner(this.lane(id));
   }
 
-  watch(id: string, runId: string, after: number, emit: (event: RunEvent) => void, end?: () => void) {
+  watch(
+    id: string,
+    runId: string,
+    after: number,
+    history: () => RunHistory,
+    emit: (event: RunEvent) => void,
+    end?: () => void,
+  ) {
     const events = this.streams.get(id);
     const info = this.info(id);
     if (!info || info.id !== runId) throw new DomainError('not_found', 'Run not found');
     // A restarted run has no volatile delta cursor; its durable interrupted snapshot is authoritative.
     if (!Number.isSafeInteger(after) || after < 0 || (after > info.sequence && info.state !== 'interrupted'))
       throw new DomainError('invalid_input', 'Invalid event cursor');
-    const history = () => this.history(id) ?? { timeline: [], leafId: null };
     if (events) return events.watch(after, emit, history, end);
     emit(runSnapshot(info, history()));
     return () => {};
-  }
-
-  hasInbox(id: string, messageId: string) {
-    return this.registry.inspectLog(id, (log) => inboxProjection(log).seen.has(messageId)) ?? false;
-  }
-
-  queue(id: string, strict = true) {
-    this.registry.assertAvailable(id);
-    return this.registry.inspectLog(id, (log) => inboxProjection(log).queue(), strict) ?? [];
-  }
-
-  async cancelQueue(id: string, itemId?: string, signal?: AbortSignal) {
-    signal?.throwIfAborted();
-    this.assertOpen();
-    this.registry.assertAvailable(id);
-    return new Inbox(this.registry.log(id)).cancel(itemId);
   }
 
   async runTask<T>(
@@ -502,7 +240,7 @@ export class Runs implements RunPort {
       return await task.result;
     } finally {
       this.changed(id);
-      this.wake(id);
+      this.events.dispatchEvent(new CustomEvent('idle', { detail: { id } }));
     }
   }
 

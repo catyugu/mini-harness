@@ -4,6 +4,7 @@ export const provide = ['taskNotes'];
 export const inject = [
   'harnessSessions',
   'harnessRuns',
+  'harnessConversationExecution',
   'harnessPluginSettings',
   'harnessPluginData',
   'harnessPluginSecrets',
@@ -43,6 +44,7 @@ export const Config = defineConfig(
 export function apply(ctx: Context) {
   const sessions: SessionStore = ctx.harnessSessions;
   const runs: RunPort = ctx.harnessRuns;
+  const execution = ctx.harnessConversationExecution;
   const followUps = new Map<string, () => boolean>();
   const data: PluginData = ctx.harnessPluginData;
   const secrets: PluginSecrets = ctx.harnessPluginSecrets;
@@ -115,11 +117,11 @@ export function apply(ctx: Context) {
       const scope = `session:${parentId}` as const;
       await ctx.harnessProfileScopes.prepare(scope, signal);
       const models: ModelCatalogPort = ctx.harnessProfileScopes.context(scope).harnessModels;
-      const model = runs.history(parentId)?.model;
+      const model = execution.history(parentId)?.model;
       if (!model || !models.resolve(model))
         throw new HttpError('invalid_input', 'Send a message to the parent conversation first');
       const child = sessions.create({ parentId, title: 'Task follow-up' });
-      const { taskId } = runs.send(child.id, {
+      const { taskId } = execution.send(child.id, {
         message,
         model,
         origin: { source: 'plugin', senderSessionId: parentId },

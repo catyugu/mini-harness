@@ -3,26 +3,10 @@ import { displayMessage } from './message-view.ts';
 import { transcriptMessage } from './transcript.ts';
 import { displayRecords } from '@mini-harness/sessions/projection';
 import type { SessionContext } from './model-context.ts';
-import type { PluginRecordQuery, SessionStore } from '@mini-harness/sessions/records';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
-import { isRunning, type RunHistoryEntry, type RunInfo } from './shared/run-state.ts';
+import { isRunning, type RunHistoryEntry } from './shared/run-state.ts';
 
-export const settledPrefix = 'settled:';
-const namespace = 'runs/history';
-
-export function runRecords(sessions: SessionStore, id: string, query?: PluginRecordQuery) {
-  return sessions.pluginRecords<RunInfo>(id, namespace, query);
-}
-
-export function recordRun(sessions: SessionStore, run: RunInfo) {
-  sessions.log(run.sessionId).append({
-    type: 'plugin-record',
-    namespace,
-    scope: 'session',
-    key: (isRunning(run) ? 'active:' : settledPrefix) + run.id,
-    data: run,
-  });
-}
+import type { runRecords } from './run-records.ts';
 
 /** Project visible messages and run attribution without constructing model context. */
 export function projectTimeline(

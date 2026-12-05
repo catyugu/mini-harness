@@ -1,11 +1,14 @@
 import type { Context } from 'mini-harness/cordis';
-import type { RunPort, RunSubmission } from '@mini-harness/runs/api';
+import type { RunSubmission } from '@mini-harness/runs/api';
 import type { StreamEvent } from '@mini-harness/runs/stream';
 import type { SessionLogPort } from '@mini-harness/sessions/records';
 import type { InputSource } from '@mini-harness/input/message';
 
 export async function sendRun(
-  runs: RunPort,
+  {
+    harnessRuns: runs,
+    harnessConversationExecution: execution,
+  }: Pick<Context, 'harnessRuns' | 'harnessConversationExecution'>,
   id: string,
   message: string,
   emit?: (event: StreamEvent) => void,
@@ -13,10 +16,10 @@ export async function sendRun(
 ) {
   for (let current = runs.current(id); current; current = runs.current(id))
     await current.result.catch(() => {});
-  const receipt = runs.send(id, { message, origin: { source }, ...options });
+  const receipt = execution.send(id, { message, origin: { source }, ...options });
   const task = runs.current(id);
   if (!task || task.id !== receipt.taskId) throw new Error('No active run for accepted input');
-  const stop = emit && runs.watch(id, task.id, 0, emit);
+  const stop = emit && execution.watch(id, task.id, 0, emit);
   try {
     return (await task.result) as string;
   } finally {

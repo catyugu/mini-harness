@@ -25,10 +25,10 @@ const inputContent = ({ text, images }: PreparedInput): NativeUserMessage['conte
 export function executionInput(
   log: SessionLogPort,
   task: TaskContext,
-  signal: AbortSignal,
   emit: (event: RunStreamEvent) => void,
   revision?: PreparedRevision,
 ): RunExecutionInput {
+  const { id, signal, waitFor } = task;
   const inbox = new Inbox(log);
   function commit(
     { origin, original, images }: PreparedInput,
@@ -62,7 +62,8 @@ export function executionInput(
   }
   return {
     signal,
-    task,
+    id,
+    waitFor,
     inbox: {
       hasValid: (mode, validate) => inbox.hasValid(mode, validate),
       deliver: (modes, signal, prepare, requireInput) =>

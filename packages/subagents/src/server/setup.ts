@@ -14,7 +14,7 @@ const response = (value: unknown) => ({
 
 /** Optional plugin: delegation, scheduling and child-model rules exist only while mounted. */
 export function setup(ctx: Context) {
-  const { harnessSessions: sessions, harnessRuns: runs } = ctx;
+  const { harnessSessions: sessions, harnessRuns: runs, harnessConversationExecution: execution } = ctx;
   const policy = () => ctx.fiber.effectiveConfig as unknown as SubagentPolicy;
   const validate = ({ model }: SubagentPolicy) => {
     if (model && !ctx.harnessModels.resolve(model))
@@ -22,7 +22,7 @@ export function setup(ctx: Context) {
   };
   validate(policy());
   const pool = new TaskPool(policy().maxParallel);
-  const delegation = new Delegation(ctx.harnessSessions, ctx.harnessRuns, policy);
+  const delegation = new Delegation(sessions, execution, policy);
   ctx.on('runs/policy', (id) =>
     ctx.harnessSessions.get(id)?.parentId ? { pool, provider: ctx } : undefined,
   );
@@ -81,7 +81,7 @@ export function setup(ctx: Context) {
             const deliveryId = createHash('sha256')
               .update(JSON.stringify([id, executionId, callId]))
               .digest('hex');
-            const { messageId, taskId } = ctx.harnessRuns.send(sessionId, {
+            const { messageId, taskId } = execution.send(sessionId, {
               message,
               mode,
               messageId: 'agent:' + deliveryId,
@@ -123,17 +123,17 @@ export function setup(ctx: Context) {
               );
             const child = sessionId && sessions.get(sessionId);
             if (!child || child.parentId !== id) throw new DomainError('not_found', 'Subagent not found');
-            if (action === 'stop') runs.stop(child.id);
+            if (action === 'stop') execution.stop(child.id);
             const run = action === 'wait' ? await runs.wait(child.id, waitFor, signal) : runs.info(child.id);
             const details = { sessionId: child.id, title: child.title, run };
             const requested = action === 'status' ? runId : undefined;
             if (requested && requested !== run?.id) {
-              const result = runs.result(child.id, requested);
+              const result = execution.result(child.id, requested);
               if (!result) throw new DomainError('not_found', 'Subagent run not found');
               return response({ ...details, ...result });
             }
             if ((action === 'wait' || action === 'status') && run && !isRunning(run))
-              return response({ ...details, answer: runs.result(child.id, run.id)?.answer });
+              return response({ ...details, answer: execution.result(child.id, run.id)?.answer });
             return response(details);
           },
         }),
@@ -142,10 +142,10 @@ export function setup(ctx: Context) {
 
   const notify = ({ run, answer }: { run: RunInfo; answer?: string }) => {
     const child = sessions.get(run.sessionId);
-    if (!child?.parentId || runs.hasInbox(child.parentId, run.id + ':settled')) return;
+    if (!child?.parentId || execution.hasInbox(child.parentId, run.id + ':settled')) return;
     try {
       sessions.assertAvailable(child.id);
-      runs.send(child.parentId, {
+      execution.send(child.parentId, {
         message: 'Child run ' + run.state + (answer ? ': ' + answer.slice(0, 4000) : '.'),
         messageId: run.id + ':settled',
         mode: 'queue',
@@ -157,14 +157,18 @@ export function setup(ctx: Context) {
     }
   };
   ctx.on('harness/observe', (event) => {
-    if (event.type === 'run-ended') notify(event);
+    if (event.type === 'run-ended')
+      notify({
+        run: event.run,
+        answer: event.run.error ?? execution.result(event.sessionId, event.run.id)?.answer,
+      });
   });
   ctx.on('harness/start', () => {
     for (const { id, parentId } of sessions.list()) {
       if (!parentId) continue;
       for (const run of runs.settlements(id))
-        if (!runs.hasInbox(parentId, run.id + ':settled'))
-          notify({ run, answer: run.error ?? runs.result(id, run.id)?.answer });
+        if (!execution.hasInbox(parentId, run.id + ':settled'))
+          notify({ run, answer: run.error ?? execution.result(id, run.id)?.answer });
     }
   });
 }

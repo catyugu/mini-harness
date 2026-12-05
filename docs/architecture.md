@@ -11,7 +11,8 @@ flowchart TD
   Agent --> LLM
   Agent --> Tools
   Runs --> Sessions
-  DefaultExecution --> Runs
+  ConversationExecution --> Runs
+  DefaultExecution --> ConversationExecution
   DefaultExecution --> Agent
   Runs --> Tasks
   Subagents --> Runs
@@ -49,7 +50,8 @@ The launcher supplies paths, process controls and the Profile. Native declaratio
 
 ```mermaid
 flowchart TD
-  UI[Client input] --> Runs[Runs commits Inbox input]
+  UI[Client input] --> Execution[Conversation Execution commits Inbox input]
+  Execution --> Runs
   Runs --> Tasks[Task Runtime]
   Tasks --> Strategy[Scoped run strategy]
   Strategy --> Agent[Agent turn loop]
@@ -62,33 +64,34 @@ flowchart TD
   Replay --> UI
 ```
 
-A Run is a Task with a conversation-specific lane and durable projection. Runs resolves the scoped execution strategy from Cordis. The default strategy prepares inputs and orchestrates Agent turns. Agent executes native model turns; the LLM adapter translates the protocol and Tools invokes the selected tool provider through its Cordis Fiber. Subagents submit independent child conversation runs through the same contracts. The client reads durable history and transient replay without owning execution. See [execution](subsystems/execution.md) and [sessions](subsystems/sessions.md).
+A Run is a Task with a conversation-specific lane and durable projection. Conversation Execution resolves the scoped execution strategy from Cordis. The default strategy prepares inputs and orchestrates Agent turns. Agent executes native model turns; the LLM adapter translates the protocol and Tools invokes the selected tool provider through its Cordis Fiber. Subagents submit independent child conversation runs through the same contracts. The client reads durable history and transient replay without owning execution. See [execution](subsystems/execution.md) and [sessions](subsystems/sessions.md).
 
 ## State ownership
 
-| State or resource                                                                  | Owner              |
-| ---------------------------------------------------------------------------------- | ------------------ |
-| Profile layer loading and accepted YAML persistence                                | Host               |
-| Service activation, injection, effects and Entry lifecycle                         | Cordis             |
-| Configuration reconciliation, plugin resolution, scope bindings and browser assets | Plugins            |
-| Workspace identity and canonical roots                                             | Workspaces         |
-| Conversation identity, titles, ancestry, branch history and attachments            | Sessions           |
-| Live task state, exclusive lanes, capacity and settlement                          | Tasks              |
-| Run admission, inbox delivery, replay and Run history                              | Runs               |
-| Independent tool work, output and completion delivery                              | Background         |
-| Child delegation, concurrency policy and completion delivery                       | Subagents          |
-| Context preparation policy, token meter and derived usage statistics               | Context Management |
-| Tool registrations and invocation contract                                         | Tools              |
-| Provider credentials/catalog, recent application model                             | Models             |
-| Shell command approvals and session grants                                         | Shell              |
-| HTTP registrations and projection revisions                                        | Transport          |
-| Selected workspace and conversation IDs                                            | Selection          |
-| Browser Session metadata and list summaries                                        | Sessions Data      |
-| Current Run history, live replay and queue projection                              | Run Projection     |
-| Drafts, sending mode and input submission                                          | Composer           |
-| Workspace-owned open tabs and page/dialog contributions                            | UI Layout          |
-| Slot registry, contributions and renderer lifetime                                 | UI Slots           |
-| Theme configuration and visual tokens                                              | UI Theme           |
+| State or resource                                                                  | Owner                  |
+| ---------------------------------------------------------------------------------- | ---------------------- |
+| Profile layer loading and accepted YAML persistence                                | Host                   |
+| Service activation, injection, effects and Entry lifecycle                         | Cordis                 |
+| Configuration reconciliation, plugin resolution, scope bindings and browser assets | Plugins                |
+| Workspace identity and canonical roots                                             | Workspaces             |
+| Conversation identity, titles, ancestry, branch history and attachments            | Sessions               |
+| Live task state, exclusive lanes, capacity and settlement                          | Tasks                  |
+| Run admission, settlement and replay                                               | Runs                   |
+| Inbox delivery, revisions and transcript projection                                | Conversation Execution |
+| Independent tool work, output and completion delivery                              | Background             |
+| Child delegation, concurrency policy and completion delivery                       | Subagents              |
+| Context preparation policy, token meter and derived usage statistics               | Context Management     |
+| Tool registrations and invocation contract                                         | Tools                  |
+| Provider credentials/catalog, recent application model                             | Models                 |
+| Shell command approvals and session grants                                         | Shell                  |
+| HTTP registrations and projection revisions                                        | Transport              |
+| Selected workspace and conversation IDs                                            | Selection              |
+| Browser Session metadata and list summaries                                        | Sessions Data          |
+| Current Run history, live replay and queue projection                              | Run Projection         |
+| Drafts, sending mode and input submission                                          | Composer               |
+| Workspace-owned open tabs and page/dialog contributions                            | UI Layout              |
+| Slot registry, contributions and renderer lifetime                                 | UI Slots               |
+| Theme configuration and visual tokens                                              | UI Theme               |
 
 The owner exposes the authoritative contract; a derived view, historical record or transport projection is not another mutable owner.
 

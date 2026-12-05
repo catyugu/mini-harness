@@ -56,12 +56,6 @@ export type ToolResultTransform = Transform<ToolResult['content'], ToolResultCon
 
 declare module 'mini-harness/cordis' {
   interface Events {
-    /** Configure capabilities before the first step. Cleanup is owned by both the Run and contributor. */
-    'runs/setup'(
-      target: Context,
-      sessionId: string,
-      signal: AbortSignal,
-    ): void | (() => void | Promise<void>) | Promise<void | (() => void | Promise<void>)>;
     /** Synchronous observer; presentations belong to the committed assistant message. */
     'runs/records'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;
     'runs/tool-result': ToolResultTransform;

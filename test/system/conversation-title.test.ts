@@ -14,7 +14,12 @@ test(
   async (t) => {
     const { app } = await fixture(t);
     const ctx = app.runtime.plugins.ctx;
-    const { harnessModels: models, harnessRuns: runs, harnessSessions: sessions } = ctx;
+    const {
+      harnessModels: models,
+      harnessRuns: runs,
+      harnessConversationExecution: execution,
+      harnessSessions: sessions,
+    } = ctx;
     const model = { provider: 'title-fixture', id: 'fixture' };
     const capabilities = {
       id: model.id,
@@ -94,18 +99,18 @@ test(
 
     const historical = sessions.create();
     const original = 'First user input '.repeat(5).trim();
-    assert.equal(await sendRun(runs, historical.id, original, undefined, { model }), 'Main reply');
+    assert.equal(await sendRun(ctx, historical.id, original, undefined, { model }), 'Main reply');
     assert.equal(titleOf(historical.id), original.slice(0, 72));
     assert.equal(observedTitles.get(historical.id), original.slice(0, 72));
     assert.equal(requests.length, 0);
 
     await toggle(false);
-    await sendRun(runs, historical.id, 'After enabling', undefined, { model });
+    await sendRun(ctx, historical.id, 'After enabling', undefined, { model });
     assert.equal(titleOf(historical.id), original.slice(0, 72));
     assert.equal(requests.length, 0);
 
     const session = sessions.create();
-    await sendRun(runs, session.id, 'Notification', undefined, { model, source: 'plugin' });
+    await sendRun(ctx, session.id, 'Notification', undefined, { model, source: 'plugin' });
     assert.equal(titleOf(session.id), 'New conversation');
     const title = holdTitle('report.txt');
     const attachment = {
@@ -114,7 +119,7 @@ test(
       data: Buffer.from('Uploaded contents').toString('base64'),
     };
     assert.equal(
-      await sendRun(runs, session.id, '', undefined, { model, attachments: [attachment] }),
+      await sendRun(ctx, session.id, '', undefined, { model, attachments: [attachment] }),
       'Main reply',
     );
     assert.equal(titleOf(session.id), 'report.txt');
@@ -133,7 +138,7 @@ test(
       (value) => value === 'Report summary',
     );
 
-    await sendRun(runs, session.id, 'Follow-up', undefined, { model });
+    await sendRun(ctx, session.id, 'Follow-up', undefined, { model });
     const log = sessions.log(session.id);
     const sourceEntryId = expectPresent(
       log.entries().find((entry) => {
@@ -142,7 +147,7 @@ test(
       })?.id,
       'first input',
     );
-    await runs.reviseAndStart(session.id, {
+    await execution.reviseAndStart(session.id, {
       sourceEntryId,
       expectedLeafId: log.leafId,
       message: 'Revised',
@@ -154,20 +159,20 @@ test(
 
     const manual = sessions.create();
     const late = holdTitle('Name manually');
-    await sendRun(runs, manual.id, 'Name manually', undefined, { model });
+    await sendRun(ctx, manual.id, 'Name manually', undefined, { model });
     sessions.rename(manual.id, 'New conversation');
     late('Late model title');
     await setImmediate();
     assert.equal(titleOf(manual.id), 'New conversation');
-    await sendRun(runs, manual.id, 'Later input', undefined, { model });
+    await sendRun(ctx, manual.id, 'Later input', undefined, { model });
     const alreadyNamed = sessions.create({ title: 'Manual from creation' });
-    await sendRun(runs, alreadyNamed.id, 'Leave the title', undefined, { model });
+    await sendRun(ctx, alreadyNamed.id, 'Leave the title', undefined, { model });
     assert.equal(titleOf(alreadyNamed.id), 'Manual from creation');
     assert.equal(requests.length, 2);
 
     replies.set('Title fails', Promise.resolve(''));
     const failed = sessions.create();
-    assert.equal(await sendRun(runs, failed.id, 'Title fails', undefined, { model }), 'Main reply');
+    assert.equal(await sendRun(ctx, failed.id, 'Title fails', undefined, { model }), 'Main reply');
     await waitUntil(
       () => warnings,
       (items) => items.some((item) => item.includes('Title provider failed')),
@@ -176,7 +181,7 @@ test(
 
     const removed = sessions.create();
     const removedTitle = holdTitle('Delete session');
-    await sendRun(runs, removed.id, 'Delete session', undefined, { model });
+    await sendRun(ctx, removed.id, 'Delete session', undefined, { model });
     await sessions.delete([removed.id]);
     removedTitle('Deleted title');
     await waitUntil(
@@ -188,14 +193,14 @@ test(
     const stopped = sessions.create();
     const stoppedTitle = holdTitle('Stop current run');
     const stop = assert.rejects(
-      sendRun(runs, stopped.id, 'Stop current run', undefined, { model }),
+      sendRun(ctx, stopped.id, 'Stop current run', undefined, { model }),
       /Stopped by the user/,
     );
     await waitUntil(
       () => requests.length,
       (count) => count === 5,
     );
-    assert.ok(runs.stop(stopped.id));
+    assert.ok(execution.stop(stopped.id));
     await stop;
     stoppedTitle('Stopped run title');
     await waitUntil(
@@ -205,12 +210,12 @@ test(
 
     const disabled = sessions.create();
     holdTitle('Disable title plugin');
-    await sendRun(runs, disabled.id, 'Disable title plugin', undefined, { model });
+    await sendRun(ctx, disabled.id, 'Disable title plugin', undefined, { model });
     assert.equal(requests.length, 6);
     await toggle(true);
     assert.ok(requests[5].signal.aborted);
     assert.equal(titleOf(disabled.id), 'Disable title plugin');
-    await sendRun(runs, disabled.id, 'Continue after disabling', undefined, { model });
+    await sendRun(ctx, disabled.id, 'Continue after disabling', undefined, { model });
     assert.equal(requests.length, 6);
   },
 );

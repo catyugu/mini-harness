@@ -18,9 +18,9 @@ test('Background recovers unfinished work and delivers only missed durable repor
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const { harnessSessions: sessions, harnessRuns: runs } = app.runtime.plugins.ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.plugins.ctx;
   const { id } = sessions.create();
-  runs.stop(id);
+  execution.stop(id);
   const text = 'x'.repeat(1024 * 1024);
   sessions.log(id).append({
     type: 'plugin-record',
@@ -54,12 +54,12 @@ test('Background recovers unfinished work and delivers only missed durable repor
       },
     });
   }
-  runs.send(id, { message: 'Original delivery', messageId: 'already-delivered:settled' });
+  execution.send(id, { message: 'Original delivery', messageId: 'already-delivered:settled' });
 
   for (let restart = 0; restart < 2; restart++) {
     await app.close();
     app = await createMiniHarnessServer(paths);
-    const { harnessSessions, harnessTasks, harnessRuns } = app.runtime.plugins.ctx;
+    const { harnessSessions, harnessTasks, harnessConversationExecution } = app.runtime.plugins.ctx;
     assert.deepEqual(harnessTasks.list(), []);
     if (restart === 1) {
       const control = expectPresent(
@@ -94,7 +94,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
       }
     }
     assert.deepEqual(
-      harnessRuns.queue(id).map(({ id }) => id),
+      harnessConversationExecution.queue(id).map(({ id }) => id),
       ['already-delivered:settled', 'lost:settled'],
     );
     const records = harnessSessions.pluginRecords<{ id: string; state: string }>(id, 'background/work');
@@ -134,8 +134,8 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     },
   });
   const { id } = ctx.harnessSessions.create();
-  const runs = ctx.harnessRuns;
-  const stopped = assert.rejects(sendRun(runs, id, 'Start work'), /Stopped by the user/);
+  const { harnessConversationExecution: execution } = ctx;
+  const stopped = assert.rejects(sendRun(ctx, id, 'Start work'), /Stopped by the user/);
   const route = '/sessions/' + id + '/background';
   let workId: string;
   try {
@@ -144,7 +144,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
       (items) => items[0]?.outputCursor > 0,
     );
     workId = work.id;
-    assert.equal(runs.stop(id), true);
+    assert.equal(execution.stop(id), true);
     await stopped;
   } finally {
     release();
@@ -163,5 +163,5 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     JSON.parse(result.content[0].type === 'text' ? result.content[0].text : '').state,
     'cancelled',
   );
-  assert.equal(ctx.harnessRuns.hasInbox(id, workId + ':settled'), true);
+  assert.equal(ctx.harnessConversationExecution.hasInbox(id, workId + ':settled'), true);
 });

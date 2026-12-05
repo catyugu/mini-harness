@@ -34,20 +34,12 @@ export class RunEvents {
   partial = '';
   private records: LiveRecord[] = [];
 
-  readonly handle: TaskHandle<string>;
   writeError?: Error;
 
   constructor(
     readonly info: RunInfo,
-    task: TaskHandle<string>,
-  ) {
-    this.handle = {
-      ...task,
-      result: task.result.finally(() => {
-        if (this.writeError) throw this.writeError;
-      }),
-    };
-  }
+    readonly handle: TaskHandle,
+  ) {}
 
   activity() {
     return { partial: this.partial, tools: this.tools, records: this.records };
@@ -65,6 +57,7 @@ export class RunEvents {
       this.records = this.records.filter(({ id }) => !ids.has(id));
     }
     if (event.type === 'assistant-start' || event.type === 'assistant-end') this.partial = '';
+    if (event.type === 'user') this.info.inputEntryId = event.message.id;
     if (event.type === 'assistant-end') this.info.answerEntryId = event.message.id;
     if (event.type === 'delta') this.partial += event.text;
     if (event.type === 'tool' || event.type === 'tool-output' || event.type === 'tool-end')

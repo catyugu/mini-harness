@@ -30,6 +30,8 @@ plugins:
     name: '@mini-harness/pi-adapter'
   - id: runs
     name: '@mini-harness/runs'
+  - id: conversation-execution
+    name: '@mini-harness/conversation-execution'
   - id: run-execution
     name: '@mini-harness/run-execution'
   - id: agent-reasoning

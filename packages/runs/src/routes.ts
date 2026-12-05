@@ -9,7 +9,7 @@ export function registerRoutes(ctx: Context) {
     return id;
   };
   add('GET', '/api/sessions/:id/queue', ({ params }) => {
-    return ctx.harnessRuns.queue(session(params.id));
+    return ctx.harnessConversationExecution.queue(session(params.id));
   });
   add('POST', '/api/sessions/:id/revise', async ({ params, body }) => {
     const id = session(params.id);
@@ -21,21 +21,21 @@ export function registerRoutes(ctx: Context) {
       typeof input.message !== 'string'
     )
       throw new HttpError('invalid_input', 'Invalid revision request');
-    return ctx.harnessRuns.reviseAndStart(id, input);
+    return ctx.harnessConversationExecution.reviseAndStart(id, input);
   });
   add('DELETE', '/api/sessions/:id/queue', async ({ params, signal }) => {
-    return ctx.harnessRuns.cancelQueue(session(params.id), undefined, signal);
+    return ctx.harnessConversationExecution.cancelQueue(session(params.id), undefined, signal);
   });
   add('DELETE', '/api/sessions/:id/queue/:item', async ({ params, signal }) => {
-    return ctx.harnessRuns.cancelQueue(session(params.id), params.item, signal);
+    return ctx.harnessConversationExecution.cancelQueue(session(params.id), params.item, signal);
   });
   add('POST', '/api/sessions/:id/cancel', ({ params }) => ({
-    cancelled: ctx.harnessRuns.stop(session(params.id)),
+    cancelled: ctx.harnessConversationExecution.stop(session(params.id)),
   }));
   add(
     'GET',
     '/api/sessions/:id/runs/:run/input',
-    ({ params }) => ctx.harnessRuns.retryInput(session(params.id), params.run) ?? null,
+    ({ params }) => ctx.harnessConversationExecution.retryInput(session(params.id), params.run) ?? null,
   );
   add('GET', '/api/sessions/:id/runs', ({ params }) => ({
     run: ctx.harnessRuns.info(session(params.id)) ?? null,
@@ -48,7 +48,7 @@ export function registerRoutes(ctx: Context) {
     const { message, model, attachments, thinkingLevel, mode } = input;
     return new HttpReply(
       202,
-      ctx.harnessRuns.send(id, {
+      ctx.harnessConversationExecution.send(id, {
         message,
         model,
         attachments,

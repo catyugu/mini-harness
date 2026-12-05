@@ -32,7 +32,13 @@ export const stateMetadata: PluginInfo = {
 };
 
 export const state: Plugin.Object = {
-  inject: ['harnessChanges', 'harnessSessions', 'harnessRuns', 'harnessRoutes'],
+  inject: [
+    'harnessChanges',
+    'harnessSessions',
+    'harnessRuns',
+    'harnessConversationExecution',
+    'harnessRoutes',
+  ],
   apply: setup,
 };
 

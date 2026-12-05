@@ -62,7 +62,7 @@ export const apply = (ctx) => {
   const sibling = app.runtime.plugins.ctx.harnessSessions.create();
   async function prompt(id: string) {
     const input = 'Inspect prompt for ' + id;
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, id, input);
+    await sendRun(app.runtime.plugins.ctx, id, input);
     return expectPresent(prompts.get(input), 'system message');
   }
   const configured = await request('/settings', 'PATCH', {
@@ -146,7 +146,7 @@ export const apply = (ctx) => {
   const log = registry.log(session.id);
   seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] });
   seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] });
-  await sendRun(plugins.ctx.harnessRuns, session.id, 'Manual', undefined, { mode: 'queue' });
+  await sendRun(plugins.ctx, session.id, 'Manual', undefined, { mode: 'queue' });
   await plugins.ctx.harnessRuns.current(session.id)?.result;
   assert.deepEqual(readFileSync(trace, 'utf8').trimEnd().split('\n'), [
     'prepare Blocked',
@@ -155,10 +155,12 @@ export const apply = (ctx) => {
     'prepare Manual',
     'model Manual[z][a]',
   ]);
-  assert.ok(plugins.ctx.harnessRuns.queue(session.id).every(({ state }) => state === 'failed'));
+  assert.ok(
+    plugins.ctx.harnessConversationExecution.queue(session.id).every(({ state }) => state === 'failed'),
+  );
   assert.match(
     expectPresent(
-      plugins.ctx.harnessRuns.queue(session.id).find(({ id }) => id === 'blocked'),
+      plugins.ctx.harnessConversationExecution.queue(session.id).find(({ id }) => id === 'blocked'),
       'rejected queue item',
     ).reason ?? '',
     /fixture input denied/,
@@ -171,7 +173,7 @@ export const apply = (ctx) => {
     ['Recovered', 'Manual'].map((text) => [{ type: 'text', text }]),
   );
 
-  const edit = await plugins.ctx.harnessRuns.reviseAndStart(session.id, {
+  const edit = await plugins.ctx.harnessConversationExecution.reviseAndStart(session.id, {
     sourceEntryId: expectPresent(messages.at(-1)?.id, 'edited message'),
     expectedLeafId: projectTimeline(log).leafId,
     message: 'Edited',
@@ -179,7 +181,7 @@ export const apply = (ctx) => {
   await plugins.ctx.harnessRuns.current(edit.sessionId)?.result;
   assert.match(readFileSync(trace, 'utf8'), /prepare Edited\nmodel Edited\[z\]\[a\]\n$/);
   const before = mock.requests.length;
-  await assert.rejects(sendRun(plugins.ctx.harnessRuns, session.id, 'Blocked'), /fixture input denied/);
+  await assert.rejects(sendRun(plugins.ctx, session.id, 'Blocked'), /fixture input denied/);
   assert.equal(mock.requests.length, before);
   assert.doesNotMatch(
     JSON.stringify(projectTimeline(log).timeline.filter(isViewMessage)),
@@ -262,7 +264,7 @@ export const apply = (ctx) => {
   assert.equal(app.runtime.plugins.ctx.harnessModelStore, store);
   const session = app.runtime.plugins.ctx.harnessSessions.create();
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Use the alternate LLM'),
+    await sendRun(app.runtime.plugins.ctx, session.id, 'Use the alternate LLM'),
     'Alternate response',
   );
   const log = modelContext(app.runtime.plugins.ctx.harnessSessions.log(session.id));
@@ -330,7 +332,7 @@ export const apply = (ctx) => {
   });
   assert.equal(removed.status, 200);
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Restore the built-in LLM'),
+    await sendRun(app.runtime.plugins.ctx, session.id, 'Restore the built-in LLM'),
     'Mock response',
   );
 });
@@ -368,7 +370,7 @@ export const apply = (ctx) => {
   const session = app.runtime.plugins.ctx.harnessSessions.create();
   const events: unknown[] = [];
   await assert.rejects(
-    sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Use the tool', (event) => events.push(event)),
+    sendRun(app.runtime.plugins.ctx, session.id, 'Use the tool', (event) => events.push(event)),
     /Could not transform/,
   );
   const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
@@ -413,7 +415,7 @@ export const apply = (ctx) => {
   );
   const session = app.runtime.plugins.ctx.harnessSessions.create();
   await assert.rejects(
-    sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Use this request'),
+    sendRun(app.runtime.plugins.ctx, session.id, 'Use this request'),
     /Unmatched model request tool result/,
   );
   assert.equal(mock.requests.length, 0);
@@ -479,7 +481,7 @@ export const apply = (ctx) => {
   );
   const session = app.runtime.plugins.ctx.harnessSessions.create();
   const run = assert.rejects(
-    sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Unload the active hook'),
+    sendRun(app.runtime.plugins.ctx, session.id, 'Unload the active hook'),
     /slow-transform could not prepare transformed data/,
   );
   await started;
@@ -546,7 +548,7 @@ export function apply(ctx) {
   assert.ok(models.body.models.some((model: { provider: string }) => model.provider === 'local-fixture'));
   const session = app.runtime.plugins.ctx.harnessSessions.create({ workspaceId: null });
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Use a dynamic model', undefined, {
+    await sendRun(app.runtime.plugins.ctx, session.id, 'Use a dynamic model', undefined, {
       model: { provider: 'local-fixture', id: 'dynamic' },
     }),
     'Independent response',
@@ -602,19 +604,16 @@ export function apply(ctx) {
   assert.equal(catalogChanges, 1);
   assert.equal(list()[0]?.name, 'model-low');
   assert.deepEqual(ctx.harnessModels.resolve(model)?.capabilities.input, ['text']);
-  assert.equal(await sendRun(ctx.harnessRuns, session.id, 'Low priority', undefined, { model }), 'model-low');
+  assert.equal(await sendRun(ctx, session.id, 'Low priority', undefined, { model }), 'model-low');
   await toggle('model-high', false);
   assert.equal(list()[0]?.name, 'model-high');
   assert.deepEqual(ctx.harnessModels.resolve(model)?.capabilities.input, ['text', 'image']);
-  assert.equal(
-    await sendRun(ctx.harnessRuns, session.id, 'High priority', undefined, { model }),
-    'model-high',
-  );
+  assert.equal(await sendRun(ctx, session.id, 'High priority', undefined, { model }), 'model-high');
   await toggle('model-tie', false);
   assert.deepEqual(list(), []);
   assert.equal(ctx.harnessModels.resolve(model), undefined);
   await assert.rejects(
-    sendRun(ctx.harnessRuns, session.id, 'Ambiguous model', undefined, { model }),
+    sendRun(ctx, session.id, 'Ambiguous model', undefined, { model }),
     /Unknown model|Configure a model/,
   );
   await toggle('model-tie', true);
@@ -622,10 +621,7 @@ export function apply(ctx) {
   await toggle('model-high', true);
   assert.equal(list()[0]?.name, 'model-low');
   await toggle('model-low', true);
-  assert.equal(
-    await sendRun(ctx.harnessRuns, session.id, 'Restore Pi', undefined, { model }),
-    'Mock response',
-  );
+  assert.equal(await sendRun(ctx, session.id, 'Restore Pi', undefined, { model }), 'Mock response');
   const adapter = {
     accepts: (choice: typeof model) => choice.provider === model.provider,
     async *stream() {

@@ -58,7 +58,7 @@ function setup(ctx: Context) {
   ctx.effect(() => ctx.harnessProfileConfig.subscribe(() => notify()));
   ctx.effect(() => {
     const change = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail.entryType) notify(event.detail.id);
+      if (event instanceof CustomEvent && event.detail.entryId) notify(event.detail.id);
     };
     sessions.events.addEventListener('change', change);
     return () => sessions.events.removeEventListener('change', change);

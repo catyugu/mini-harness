@@ -38,7 +38,7 @@ test('enabled Shell runs consecutive commands without approval and respects read
   const child = ctx.harnessSessions.create({ parentId: session.id });
   ctx.harnessConversationPermissions.set(child.id, 'fullAccess');
   const advertised = async (id: string) => {
-    await sendRun(ctx.harnessRuns, id, 'Inspect available tools');
+    await sendRun(ctx, id, 'Inspect available tools');
     return JSON.stringify(mock.requests.at(-1)?.tools ?? []);
   };
   for (const id of [session.id, child.id]) {
@@ -95,7 +95,7 @@ test('independent shell calls use one task, retain output channels and do not du
   });
   const session = ctx.harnessSessions.create();
   ctx.harnessConversationPermissions.set(session.id, 'fullAccess');
-  ctx.harnessRuns.stop(session.id);
+  ctx.harnessConversationExecution.stop(session.id);
   const tool = ctx.harnessTools
     .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
     .find(({ name }) => name === 'start_background');
@@ -136,7 +136,7 @@ test('foreground Shell streams live output and commits one final result', async 
   const { harnessRuns: runs, harnessSessions: sessions } = app.runtime.plugins.ctx;
   const { id } = sessions.create();
   const events: StreamEvent[] = [];
-  const work = sendRun(runs, id, 'Stream shell output', (event) => events.push(event));
+  const work = sendRun(app.runtime.plugins.ctx, id, 'Stream shell output', (event) => events.push(event));
   const release = () => writeFileSync(join(paths.cwd, 'release-shell-test'), '');
   try {
     await waitUntil(
@@ -201,7 +201,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
       .find(({ name }) => name === 'start_background'),
     'background tool',
   );
-  ctx.harnessRuns.stop(session.id);
+  ctx.harnessConversationExecution.stop(session.id);
   const receipt = await runTool(background, 'background-approval', { tool: 'shell', arguments: { command } });
   const base = '/sessions/' + session.id + '/background';
   const workId = String(receipt.details?.workId);

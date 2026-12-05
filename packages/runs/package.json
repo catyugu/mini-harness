@@ -24,7 +24,8 @@
       "@mini-harness/runs": "./src/manifest.ts",
       "@mini-harness/tool-policy": "./src/permission-policy.ts",
       "@mini-harness/run-execution": "./src/default-execution.ts",
-      "@mini-harness/agent-reasoning": "./src/reasoning.ts#plugin"
+      "@mini-harness/agent-reasoning": "./src/reasoning.ts#plugin",
+      "@mini-harness/conversation-execution": "./src/conversation-manifest.ts"
     }
   },
   "dependencies": {

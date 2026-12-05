@@ -35,7 +35,7 @@ test('appearance, parallelism and child defaults update without interrupting a r
   });
   await runtime.start();
   const item = runtime.plugins.ctx.harnessSessions.create();
-  const pending = sendRun(runtime.plugins.ctx.harnessRuns, item.id, 'Hold');
+  const pending = sendRun(runtime.plugins.ctx, item.id, 'Hold');
   await waiting;
   const original = runtime.plugins.ctx.harnessSessions.log(item.id);
   await runtime.configuration.update({
@@ -70,7 +70,7 @@ test('appearance, parallelism and child defaults update without interrupting a r
   await runtime.configuration.update({
     entries: { files: { disabled: true }, 'session-helper': { disabled: true } },
   });
-  await sendRun(runtime.plugins.ctx.harnessRuns, item.id, 'After the policy changes');
+  await sendRun(runtime.plugins.ctx, item.id, 'After the policy changes');
   assert.equal(
     projectTimeline(runtime.plugins.ctx.harnessSessions.log(item.id)).timeline.filter(isViewMessage)[0].id,
     firstMessage,
@@ -146,9 +146,9 @@ test(
     let deletion: Promise<string[]>;
     try {
       await entered;
-      targetRun = sendRun(runtime.plugins.ctx.harnessRuns, target.id, 'Wait for the new composition');
+      targetRun = sendRun(runtime.plugins.ctx, target.id, 'Wait for the new composition');
       assert.equal(runtime.plugins.ctx.harnessRuns.info(target.id)?.state, 'queued');
-      sibling = sendRun(runtime.plugins.ctx.harnessRuns, other.id, 'Unaffected workspace');
+      sibling = sendRun(runtime.plugins.ctx, other.id, 'Unaffected workspace');
       deletion = runtime.plugins.ctx.harnessSessions.delete([obsolete.id]);
     } finally {
       release();

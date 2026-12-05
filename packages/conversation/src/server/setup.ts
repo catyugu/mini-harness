@@ -55,7 +55,12 @@ export function setupSessionData(ctx: Context) {
 }
 
 export function setup(ctx: Context) {
-  const { harnessSessions: sessions, harnessRuns: runs, harnessChanges: changes } = ctx;
+  const {
+    harnessSessions: sessions,
+    harnessRuns: runs,
+    harnessConversationExecution: execution,
+    harnessChanges: changes,
+  } = ctx;
   const add = (path: string, handler: Parameters<typeof ctx.harnessRoutes.register>[2]) =>
     ctx.effect(() => ctx.harnessRoutes.register('GET', path, handler));
   ctx.effect(() => changes.register('conversation-records'));
@@ -70,14 +75,14 @@ export function setup(ctx: Context) {
 
   add('/api/sessions/:id/history', ({ params: { id } }): RunSnapshot => {
     sessions.assertAvailable(id);
-    const history = runs.history(id);
+    const history = execution.history(id);
     const { partial, tools, records } = runs.activity(id);
     return {
       ...history,
       leafId: history?.leafId ?? null,
       timeline: projectHistory(ctx, id, history?.timeline ?? []),
       run: runs.info(id),
-      queue: runs.queue(id, false),
+      queue: execution.queue(id, false),
       partial: partial ?? '',
       records,
       tools: tools.map((tool) => projectToolEvent(ctx, id, tool)),
@@ -89,7 +94,7 @@ export function setup(ctx: Context) {
     const runId = url.searchParams.get('run');
     if (!runId) throw new HttpError('invalid_input', 'Run ID is required');
     const stream = eventStream(response);
-    const detach = runs.watch(
+    const detach = execution.watch(
       id,
       runId,
       Number(url.searchParams.get('after') ?? 0),

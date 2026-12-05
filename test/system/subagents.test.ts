@@ -57,7 +57,7 @@ test(
     });
     const parent = app.runtime.plugins.ctx.harnessSessions.create();
     const toolEvents: Extract<import('@mini-harness/runs/stream').StreamEvent, { type: 'tool-end' }>[] = [];
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, parent.id, 'root task', (event) => {
+    await sendRun(app.runtime.plugins.ctx, parent.id, 'root task', (event) => {
       if (event.type === 'tool-end') toolEvents.push(event);
     });
     await waitUntil(
@@ -101,7 +101,7 @@ test(
       ),
     );
     const check = app.runtime.plugins.ctx.harnessSessions.create();
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, check.id, 'read policy');
+    await sendRun(app.runtime.plugins.ctx, check.id, 'read policy');
     const result = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(check.id))
       .timeline.filter(isViewMessage)
       .find((message) => message.role === 'toolResult');
@@ -119,8 +119,8 @@ test(
       (count) => count === 0,
     );
     const ctx = app.runtime.plugins.ctx;
-    ctx.harnessRuns.stop(childRecord.id);
-    await sendRun(ctx.harnessRuns, leafRecord.id, 'Follow-up');
+    ctx.harnessConversationExecution.stop(childRecord.id);
+    await sendRun(ctx, leafRecord.id, 'Follow-up');
     const control = expectPresent(
       ctx.harnessTools.list({ resourceId: childRecord.id }).find(({ name }) => name === 'subagent_control'),
       'child status tool',
@@ -165,12 +165,12 @@ test('stopping a root leaves its delegated child running', { timeout: 15000 }, a
   });
   const ctx = app.runtime.plugins.ctx;
   const parent = ctx.harnessSessions.create();
-  const pending = sendRun(ctx.harnessRuns, parent.id, 'start child');
+  const pending = sendRun(ctx, parent.id, 'start child');
   const aborted = assert.rejects(pending, /Stopped by the user/);
   await Promise.all([parentEntered.promise, childEntered.promise]);
   const child = ctx.harnessSessions.list().find(({ parentId }) => parentId === parent.id);
   assert.ok(child);
-  assert.equal(ctx.harnessRuns.stop(parent.id), true);
+  assert.equal(ctx.harnessConversationExecution.stop(parent.id), true);
   await aborted;
   assert.equal(ctx.harnessRuns.info(child.id)?.state, 'running');
   held.release();
@@ -209,7 +209,7 @@ test(
     });
     await app.runtime.configuration.update({ entries: { subagents: { config: { maxParallel: 1 } } } });
     const parent = app.runtime.plugins.ctx.harnessSessions.create();
-    app.runtime.plugins.ctx.harnessRuns.stop(parent.id);
+    app.runtime.plugins.ctx.harnessConversationExecution.stop(parent.id);
     const tools = app.runtime.plugins.ctx.harnessTools;
     const delegate = expectPresent(
       tools
@@ -238,7 +238,7 @@ test(
     );
     assert.ok(queued);
     assert.equal(app.runtime.plugins.ctx.harnessRuns.info(queued.id)?.state, 'queued');
-    app.runtime.plugins.ctx.harnessRuns.stop(queued.id);
+    app.runtime.plugins.ctx.harnessConversationExecution.stop(queued.id);
     await app.runtime.plugins.ctx.harnessRuns.current(queued.id)?.result?.catch(() => {});
     assert.equal(app.runtime.plugins.ctx.harnessRuns.info(queued.id)?.state, 'cancelled');
     assert.equal(requests, 1);
@@ -285,7 +285,12 @@ test(
       }
       return 'Acknowledged';
     });
-    const { harnessRuns: runs, harnessSessions: sessions, harnessTools: tools } = app.runtime.plugins.ctx;
+    const {
+      harnessRuns: runs,
+      harnessConversationExecution: execution,
+      harnessSessions: sessions,
+      harnessTools: tools,
+    } = app.runtime.plugins.ctx;
     const parent = sessions.create();
     const tool = (id: string, name: string) =>
       expectPresent(
@@ -319,9 +324,9 @@ test(
     assert.equal(runs.current(childId)?.id, childRun.id);
     held.release();
     await childRun.result;
-    await waitUntil(() => runs.hasInbox(parent.id, childRun.id + ':settled'), Boolean);
+    await waitUntil(() => execution.hasInbox(parent.id, childRun.id + ':settled'), Boolean);
     await runs.current(parent.id)?.result;
-    const childInputs = runs
+    const childInputs = execution
       .history(childId)!
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user');

@@ -40,7 +40,7 @@ export class Background {
   private notice(sessionId: string, id: string, name: string, message: string, key: string) {
     if (this.ctx.fiber.signal.aborted || this.ctx.harnessTasks.sealed) return;
     try {
-      this.ctx.harnessRuns.send(sessionId, {
+      this.ctx.harnessConversationExecution.send(sessionId, {
         message: name + ': ' + message,
         messageId: id + ':' + key,
         mode: 'queue',
@@ -220,7 +220,7 @@ export class Background {
           };
           save(sessions.log(id), namespace, work.id, work);
         }
-        if (!this.ctx.harnessRuns.hasInbox(id, work.id + ':settled')) this.notify(id, work);
+        if (!this.ctx.harnessConversationExecution.hasInbox(id, work.id + ':settled')) this.notify(id, work);
       }
     }
   }

@@ -75,14 +75,13 @@ export async function executeSession(
   options: RunExecutionInput,
 ): Promise<string> {
   const { id } = record;
-  const { signal, task, revision, inbox, emit } = options;
+  const { signal, id: runId, waitFor, revision, inbox, emit } = options;
   const fallback = ctx.get('harnessModelPreference')?.recent() ?? undefined;
   const models = ctx.get('harnessModels');
   const agent = ctx.get('harnessAgent');
   const executor = ctx.get('harnessToolExecutor');
   if (!models || !agent || !executor)
     throw new DomainError('unavailable', 'Conversation execution requires Models, Agent and a Tool Executor');
-  const runId = task.id;
   signal.throwIfAborted();
   const log = sessions.log(id);
   if (!revision) closeUnfinishedTools(log);
@@ -205,9 +204,9 @@ export async function executeSession(
       executor,
       tools: advertisedTools,
       execution: {
-        executionId: task.id,
+        executionId: runId,
         async waitFor(id, signal) {
-          await task.waitFor(id, signal);
+          await waitFor(id, signal);
         },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };

@@ -51,7 +51,7 @@ test('provider input usage calibrates the next request without compounding previ
   const { app, request } = await fixture(t, () => withUsage('Done', 1600));
   const ctx = app.runtime.plugins.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
-  for (const text of ['First', 'Second', 'Third']) await sendRun(ctx.harnessRuns, session.id, text);
+  for (const text of ['First', 'Second', 'Third']) await sendRun(ctx, session.id, text);
   const log = ctx.harnessSessions.log(session.id);
   const recorded = modelAuditEntries(log).filter((entry) => entry.type === 'model-request');
   assert.equal(recorded.length, 3);
@@ -116,7 +116,7 @@ test('a single user turn supports repeated token-budget compaction while tools e
     triggerRatio: 0.45,
   });
   assert.equal(reply.status, 200, JSON.stringify(reply.body));
-  await sendRun(ctx.harnessRuns, session.id, 'Complete the task and preserve the constraints');
+  await sendRun(ctx, session.id, 'Complete the task and preserve the constraints');
   assert.equal(calls, 7);
   assert.ok(checkpoints >= 2);
   const log = ctx.harnessSessions.log(session.id);
@@ -184,10 +184,10 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
     ).status,
     200,
   );
-  await sendRun(ctx.harnessRuns, session.id, 'Earlier analysis. '.repeat(1800));
+  await sendRun(ctx, session.id, 'Earlier analysis. '.repeat(1800));
   assert.equal(checkpoints, 0, 'The first user message must reach the model before being compressed');
   const attachment = { name: 'sample.png', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  await sendRun(ctx.harnessRuns, session.id, fresh, undefined, { attachments: [attachment] });
+  await sendRun(ctx, session.id, fresh, undefined, { attachments: [attachment] });
   assert.equal(checkpoints, 1);
   const log = ctx.harnessSessions.log(session.id);
   const submitted = log
@@ -247,8 +247,8 @@ test('context overflow repairs the current request and leaves raw tool results r
     ),
   );
   const { body: session } = await request('/sessions', 'POST', {});
-  await sendRun(ctx.harnessRuns, session.id, 'Trigger a probe');
-  await sendRun(ctx.harnessRuns, session.id, 'Repeat the probe');
+  await sendRun(ctx, session.id, 'Trigger a probe');
+  await sendRun(ctx, session.id, 'Repeat the probe');
   assert.equal(calls, 2);
   assert.equal(overflowed, true);
   const log = ctx.harnessSessions.log(session.id);
@@ -260,7 +260,7 @@ test('context overflow repairs the current request and leaves raw tool results r
   assert.deepEqual(originalMessage(log, log.entry(entryId))?.content, [{ type: 'text', text: payload }]);
   for (const entry of modelAuditEntries(log).filter(({ type }) => type === 'model-request'))
     validateRequestSnapshot(requestSnapshot(log, entry.id));
-  await sendRun(ctx.harnessRuns, session.id, 'Read back the full diagnostic');
+  await sendRun(ctx, session.id, 'Read back the full diagnostic');
   assert.equal(restored, true);
 });
 
@@ -280,8 +280,8 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   const { body: configured } = await request(path + '/context');
   assert.equal(configured.customized, true);
   assert.deepEqual(configured.settings, { ...settings, autoCompact: false });
-  await sendRun(ctx.harnessRuns, session.id, 'First request. '.repeat(60));
-  await sendRun(ctx.harnessRuns, session.id, 'Second request. '.repeat(60));
+  await sendRun(ctx, session.id, 'First request. '.repeat(60));
+  await sendRun(ctx, session.id, 'Second request. '.repeat(60));
   const sessionLog = ctx.harnessSessions.log(session.id);
   const before = modelContext(sessionLog);
   const compacted = await request(path + '/compact', 'POST');
@@ -333,9 +333,9 @@ test('switching to a smaller window uses the configured summary model and segmen
   const summaryModel = { provider: 'local-mock', id: 'summary' };
   assert.equal((await request(endpoint, 'PUT', { ...settings, summaryModel })).status, 200);
   for (let index = 0; index < 3; index++)
-    await sendRun(ctx.harnessRuns, session.id, 'Document ' + index + '\n' + 'Prior context. '.repeat(1000));
+    await sendRun(ctx, session.id, 'Document ' + index + '\n' + 'Prior context. '.repeat(1000));
   const model = { provider: 'local-mock', id: 'smaller' };
-  await sendRun(ctx.harnessRuns, session.id, 'Continue under the original constraints', undefined, { model });
+  await sendRun(ctx, session.id, 'Continue under the original constraints', undefined, { model });
   assert.equal(mock.requests.at(-1)?.model, model.id);
   assert.ok(mock.requests.filter((request) => request.model === summaryModel.id).length >= 2);
   const { body: state } = await request(endpoint);
@@ -365,8 +365,8 @@ test('image rejection offloads all historical images and an irreducible overflow
   const { body: session } = await request('/sessions', 'POST', {});
   const attachment = { name: 'sample.png', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
   for (const text of ['First image', 'Second image', 'Third image', 'Fourth image'])
-    await sendRun(ctx.harnessRuns, session.id, text, undefined, { attachments: [attachment] });
-  await sendRun(ctx.harnessRuns, session.id, 'Latest image', undefined, { attachments: [attachment] });
+    await sendRun(ctx, session.id, text, undefined, { attachments: [attachment] });
+  await sendRun(ctx, session.id, 'Latest image', undefined, { attachments: [attachment] });
   assert.equal(imageRequests, 2);
   const log = ctx.harnessSessions.log(session.id);
   const images = (content: ReturnType<typeof modelContext>['contextMessages']) =>
@@ -382,7 +382,7 @@ test('image rejection offloads all historical images and an irreducible overflow
     (await request('/sessions/' + plain.id + '/context', 'PUT', { ...settings, autoCompact: false })).status,
     200,
   );
-  await assert.rejects(sendRun(ctx.harnessRuns, plain.id, 'Always overflow'), /Automatic compaction is off/);
+  await assert.rejects(sendRun(ctx, plain.id, 'Always overflow'), /Automatic compaction is off/);
   const failed = ctx.harnessSessions.log(plain.id);
   assert.equal(modelContext(failed).contextMessages.filter(({ role }) => role === 'user').length, 1);
   assert.equal(modelAuditEntries(failed).filter(({ type }) => type === 'model-attempt').length, 1);
@@ -418,8 +418,8 @@ test('context overflow offloads images without dropping another plugin’s prepa
     { prepend: true },
   );
   const attachment = { name: 'sample.png', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  await sendRun(ctx.harnessRuns, session.id, 'Earlier input', undefined, { attachments: [attachment] });
-  await sendRun(ctx.harnessRuns, session.id, 'Latest input', undefined, { attachments: [attachment] });
+  await sendRun(ctx, session.id, 'Earlier input', undefined, { attachments: [attachment] });
+  await sendRun(ctx, session.id, 'Latest input', undefined, { attachments: [attachment] });
   assert.equal(attempts, 2);
   const log = ctx.harnessSessions.log(session.id);
   const records = modelAuditEntries(log).filter((entry) => entry.type === 'model-request');
@@ -455,8 +455,8 @@ test('stopping a manual checkpoint or unloading its plugin releases the lane and
   });
   const ctx = app.runtime.plugins.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
-  await sendRun(ctx.harnessRuns, session.id, 'First analysis. '.repeat(150));
-  await sendRun(ctx.harnessRuns, session.id, 'Next request. '.repeat(100));
+  await sendRun(ctx, session.id, 'First analysis. '.repeat(150));
+  await sendRun(ctx, session.id, 'Next request. '.repeat(100));
   const log = ctx.harnessSessions.log(session.id);
   const before = modelContext(log);
   const endpoint = '/sessions/' + session.id;
@@ -491,7 +491,7 @@ test('stopping a manual checkpoint or unloading its plugin releases the lane and
     assert.equal(task.snapshot().state, 'cancelled');
     assert.equal(ctx.harnessRuns.current(session.id), undefined);
     assert.deepEqual(modelContext(log), before);
-    assert.equal(await sendRun(ctx.harnessRuns, session.id, 'Continue'), 'Finished');
+    assert.equal(await sendRun(ctx, session.id, 'Continue'), 'Finished');
   } finally {
     release();
   }
@@ -513,11 +513,7 @@ test('native compaction reduces context and preserves message identities and his
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
   log.append(messageRecord({ message: { role: 'user', content: [image], timestamp: 1 } }));
   for (let turn = 0; turn < 6; turn++)
-    await sendRun(
-      app.runtime.plugins.ctx.harnessRuns,
-      session.id,
-      'Turn ' + turn + ' ' + 'more context '.repeat(100),
-    );
+    await sendRun(app.runtime.plugins.ctx, session.id, 'Turn ' + turn + ' ' + 'more context '.repeat(100));
   const before = projectTimeline(app.runtime.plugins.ctx.harnessSessions.log(session.id)).timeline.filter(
     isViewMessage,
   );

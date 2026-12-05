@@ -1,4 +1,4 @@
-import type { RunPort } from '@mini-harness/runs/api';
+import type { ConversationExecutionPort } from '@mini-harness/runs/api';
 import type { SessionStore } from '@mini-harness/sessions/records';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 
@@ -38,7 +38,7 @@ export function requireChildDepth(parentDepth: number, maxDepth = 1): void {
 export class Delegation {
   constructor(
     private readonly sessions: SessionStore,
-    private readonly runs: RunPort,
+    private readonly runs: ConversationExecutionPort,
     private readonly settings: () => SubagentPolicy,
   ) {}
 

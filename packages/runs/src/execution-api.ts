@@ -38,7 +38,8 @@ export interface RunInbox {
 
 export interface RunExecutionInput {
   signal: AbortSignal;
-  task: TaskContext;
+  id: string;
+  waitFor: TaskContext['waitFor'];
   inbox: RunInbox;
   revision?: {
     input: PreparedInput;

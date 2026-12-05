@@ -2,7 +2,7 @@ import type { Plugin } from 'mini-harness/cordis';
 import { executeSession } from './session-run.ts';
 
 export const metadata = {
-  title: 'Conversation execution',
+  title: 'Agent execution strategy',
   description: 'Compose agent turns, models and tools for conversation runs',
 };
 
