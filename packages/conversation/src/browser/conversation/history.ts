@@ -47,9 +47,9 @@ export function mountHistory(ctx: Context, extensions: MessageContributions, sig
     },
     signal,
   );
-  let sending = composer.sending();
+  let sending = composer.draft().awaitingAcceptance;
   composer.subscribe(() => {
-    const next = composer.sending();
+    const next = composer.draft().awaitingAcceptance;
     if (!sending && next) view.follow();
     sending = next;
   }, signal);

@@ -37,7 +37,10 @@ const setup = (ctx: Context) => {
   );
   const { miniRunProjection: runs, miniSelection: selection } = ctx;
   const changes = new EventTarget();
-  const notify = () => changes.dispatchEvent(new Event('change'));
+  const notify = () => {
+    changes.dispatchEvent(new Event('change'));
+    ctx.emit('composer/delivery-changed');
+  };
   settings.subscribe('messageMode', notify);
   const choices = new Map<string, MessageMode>();
   const getMode = () => {

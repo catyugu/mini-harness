@@ -1,7 +1,30 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { fromMarkup } from '@mini-harness/ui-primitives/primitives';
 import { createThinkingPicker } from './thinking-picker.ts';
+
+import { modelCandidates, thinkingPreference } from '../shared/selection.ts';
+
+export function draftModel(ctx: Context, options: ModelOptions, mode: string | undefined) {
+  const { history } = ctx.miniRunProjection.get();
+  const { models, recent } = ctx.miniModels.get();
+  const choices = modelCandidates(
+    options.model,
+    history?.model,
+    recent,
+    Boolean(ctx.harnessBrowser.session()?.parentId) || mode === 'steer',
+  );
+  for (const choice of choices) {
+    if (!choice) continue;
+    const model = models.find(
+      (model) =>
+        model.configured &&
+        model.provider === choice.provider &&
+        (choice.id === undefined || model.id === choice.id),
+    );
+    if (model) return model;
+  }
+}
 
 export function mountModelControls(ctx: Context, signal: AbortSignal) {
   const { miniComposer: model, miniRunProjection: runs } = ctx;
@@ -34,39 +57,24 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
     run: modelPicker.open,
   });
   signal.addEventListener('abort', removeCommand, { once: true });
-  let previousCatalog: ReturnType<typeof ctx.miniModels.get> | undefined;
-  let previousModel: ReturnType<typeof ctx.miniModels.get>['recent'] | undefined,
-    previousThinking: ThinkingLevel | null | undefined;
+  let previousModel: ReturnType<typeof draftModel>;
+  let previousThinking: ThinkingLevel | undefined;
   function render() {
-    const current = model.draft().options,
-      { history } = runs.get();
-    const sending = runs.running() || model.sending();
-    const catalog = ctx.miniModels.get();
-    const choice = current?.model ?? (sending ? history?.model : undefined) ?? catalog.recent;
-    const same = choice && choice.provider === history?.model?.provider && choice.id === history.model.id;
-    const thinking =
-      current?.thinkingLevel === undefined
-        ? same
-          ? history?.thinkingLevel
-          : undefined
-        : current?.thinkingLevel;
-    if (
-      previousCatalog !== catalog ||
-      previousModel?.provider !== choice?.provider ||
-      previousModel?.id !== choice?.id ||
-      previousThinking !== thinking
-    ) {
-      previousCatalog = catalog;
-      previousModel = choice;
-      previousThinking = thinking;
-      const selected = modelPicker.update(choice);
-      const advertised = selected?.thinkingLevels ?? [];
-      const levels: ThinkingLevel[] = advertised.length
-        ? ['off', ...advertised.filter((level) => level !== 'off')]
-        : [];
-      thinkingPicker.update(levels, thinking);
-    }
+    const options = model.draft().options;
+    const selected = draftModel(ctx, options, ctx.bail('composer/delivery'));
+    const thinking = thinkingPreference(options.thinkingLevel, runs.get().history?.thinkingLevel);
+    if (previousModel === selected && previousThinking === thinking) return;
+    previousModel = selected;
+    previousThinking = thinking;
+    modelPicker.update(selected ?? null);
+    const advertised = selected?.thinkingLevels ?? [];
+    thinkingPicker.update(
+      advertised.length ? ['off', ...advertised.filter((level) => level !== 'off')] : [],
+      thinking,
+    );
   }
+  const stop = ctx.on('composer/delivery-changed', render);
+  signal.addEventListener('abort', stop, { once: true });
   model.subscribe(render, signal);
   runs.subscribe(['history', 'run'], render, signal);
   ctx.miniModels.subscribe(render, signal);

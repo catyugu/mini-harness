@@ -1,5 +1,6 @@
 import type { Attachment } from '@mini-harness/input/message';
-import type { MessageMode, RetryInput, RunInput, RunRevision } from '@mini-harness/runs/api';
+import type { ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { MessageMode, RunSubmission, RunRevision } from '@mini-harness/runs/api';
 
 export interface ComposerCommand {
   name: string;
@@ -28,20 +29,18 @@ export interface Completion {
 }
 export type Completer = (request: Completion) => void | Promise<void>;
 
-export interface DraftMode {
+export interface EditInput {
   title: string;
   text: string;
-  images?: Attachment[];
-  attachments?: Attachment[];
+  images: Attachment[];
+  attachments: Attachment[];
   revision: RunRevision;
 }
-
-export type DraftOptions = Pick<RetryInput, 'model' | 'thinkingLevel'>;
 
 export interface ComposerDraft {
   readonly text: string;
   readonly attachments: readonly Readonly<Attachment>[];
-  readonly options: Readonly<DraftOptions>;
+  readonly options: Readonly<ModelOptions>;
   readonly editTitle?: string;
   readonly loading: boolean;
   readonly awaitingAcceptance: boolean;
@@ -51,15 +50,14 @@ export interface ComposerDraft {
 
 export interface ComposerModel {
   draft(): ComposerDraft;
-  sending(): boolean;
   subscribe(listener: (focus: boolean) => void, signal: AbortSignal): void;
   insert(text: string): void;
   setText(text: string, start?: number, end?: number): void;
   cursor(): number;
   addFiles(files: readonly File[]): Promise<void>;
   removeAttachment(index: number): void;
-  setOptions(options: DraftOptions): void;
-  beginDraftMode(mode: DraftMode): () => void;
+  setOptions(options: ModelOptions): void;
+  beginEdit(input: EditInput): () => void;
   cancelEdit(): void;
   /** Submission and attachment failures are published on the originating draft. */
   send(): Promise<void>;
@@ -79,7 +77,8 @@ declare module 'mini-harness/cordis' {
     /** Select a delivery policy without modifying the input. */
     'composer/delivery'(): MessageMode | undefined;
     /** Return a reason to reject input before it is submitted. */
-    'composer/before-send'(input: Readonly<RunInput>): string | undefined;
+    'composer/before-send'(input: Readonly<RunSubmission>): string | undefined;
+    'composer/delivery-changed'(): void;
   }
 }
 

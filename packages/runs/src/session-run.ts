@@ -1,3 +1,4 @@
+import { modelCandidates } from '@mini-harness/models/model-preference';
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { closeUnfinishedTools, recordToolExecution } from './tool-journal.ts';
 import { toolAvailable } from '@mini-harness/tools/execution';
@@ -51,11 +52,12 @@ function selectInputModel(
   fallback: ModelChoice | undefined,
   parentId: string | null,
 ) {
-  const choices = item.model
-    ? [item.model]
-    : parentId || item.mode === 'steer' || item.origin.source !== 'user'
-      ? [previous?.model, fallback]
-      : [fallback, previous?.model];
+  const choices = modelCandidates(
+    item.model,
+    previous?.model,
+    fallback,
+    parentId !== null || item.mode === 'steer' || item.origin.source !== 'user',
+  );
   const selected = selectModel(
     models,
     choices,

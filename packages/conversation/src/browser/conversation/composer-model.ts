@@ -1,16 +1,17 @@
 import type { Context } from 'mini-harness/cordis';
+import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RunRevision } from '@mini-harness/runs/api';
 import { readFailedInput, reviseInput, sendInput } from '@mini-harness/runs/browser/client';
 import { isRunning } from '@mini-harness/runs/run-state';
-import type { Completer, ComposerDraft, ComposerModel, DraftMode, DraftOptions } from '../composer-api.ts';
+import type { Completer, ComposerDraft, ComposerModel } from '../composer-api.ts';
 import { CommandRegistry } from './commands.ts';
 
 interface Draft {
   text: string;
   attachments: (Attachment & { originalIndex?: number })[];
-  options: DraftOptions;
-  revision?: DraftMode;
+  options: ModelOptions;
+  revision?: { title: string; target: RunRevision; imageCount: number };
   cursor?: { start: number; end: number };
   version: number;
   loading: number;
@@ -19,7 +20,7 @@ interface Draft {
   submissionError?: string;
 }
 
-interface DraftOwner {
+interface Drafts {
   input: Draft;
   edit?: Draft;
   submitting?: true;
@@ -37,7 +38,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const commands = new CommandRegistry(),
     completions = new Map<string, Completer>();
   const blank = (): Draft => ({ options: {}, text: '', attachments: [], version: 0, loading: 0 });
-  const drafts = new Map<string, DraftOwner>();
+  const drafts = new Map<string, Drafts>();
   const key = () => selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
   function entryFor(key: string) {
     let entry = drafts.get(key);
@@ -49,8 +50,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
   const entry = () => entryFor(key());
   const draft = () => entry().edit ?? entry().input;
-  const sending = () => Boolean(entry().submitting);
-  const busy = () => runs.get().status === 'loading' || sending();
+  const busy = () => runs.get().status === 'loading' || entry().submitting;
   let snapshot: { owner: Draft; value: ComposerDraft } | undefined;
   function change(focus = false) {
     snapshot = undefined;
@@ -73,7 +73,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       change();
     }
   }, signal);
-  function clearAccepted(owner: DraftOwner, current: Draft, version: number) {
+  function clearAccepted(owner: Drafts, current: Draft, version: number) {
     if (current.version === version) {
       if (owner.edit === current) delete owner.edit;
       else if (owner.input === current) owner.input = blank();
@@ -90,7 +90,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   };
   async function submit(
     input: RunSubmission,
-    options: DraftOptions,
+    options: ModelOptions,
     revision?: RunRevision & { removedImages: number[] },
   ) {
     let id = selection.activeConversation;
@@ -123,7 +123,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (!visit.aborted) void runs.refresh();
   }
 
-  async function withSubmission(owner: DraftOwner, current: Draft, work: () => Promise<void>) {
+  async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
     const version = current.version;
     delete current.submissionError;
     owner.submitting = true;
@@ -150,13 +150,15 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const originalImages = current.attachments.flatMap(({ originalIndex }) =>
       originalIndex === undefined ? [] : [originalIndex],
     );
-    const removedImages =
-      revision?.images?.flatMap((_, index) => (originalImages.includes(index) ? [] : [index])) ?? [];
-    if (!text.trim() && !attachments.length && (revision?.images?.length ?? 0) === removedImages.length)
-      return;
+    const removedImages = revision
+      ? Array.from({ length: revision.imageCount }, (_, index) => index).filter(
+          (index) => !originalImages.includes(index),
+        )
+      : [];
+    if (!text.trim() && !attachments.length && (revision?.imageCount ?? 0) === removedImages.length) return;
     const input = { message: text, attachments };
     await withSubmission(owner, current, async () => {
-      const run = await submit(input, current.options, revision && { ...revision.revision, removedImages });
+      const run = await submit(input, current.options, revision && { ...revision.target, removedImages });
       if (!run || run.inputEntryId !== null) clearAccepted(owner, current, version);
       else if (version === current.version && run.state === 'failed') current.failedRun = run.id;
     });
@@ -164,14 +166,13 @@ export function createComposerModel(ctx: Context): ComposerModel {
 
   return {
     draft(): ComposerDraft {
-      const current = draft(),
-        awaitingAcceptance = sending();
+      const current = draft();
       if (snapshot?.owner === current) return snapshot.value;
       const value = Object.freeze({
         text: current.text,
         editTitle: current.revision?.title,
         loading: current.loading > 0,
-        awaitingAcceptance,
+        awaitingAcceptance: Boolean(entry().submitting),
         attachmentError: current.attachmentError,
         submissionError: current.submissionError,
         options: Object.freeze({ ...current.options }),
@@ -191,7 +192,6 @@ export function createComposerModel(ctx: Context): ComposerModel {
         { signal },
       );
     },
-    sending,
     setOptions(options) {
       const current = draft();
       current.options = structuredClone(options);
@@ -272,16 +272,17 @@ export function createComposerModel(ctx: Context): ComposerModel {
       delete entry().edit;
       change(true);
     },
-    beginDraftMode(mode) {
-      if (isRunning(runs.get().run) || busy() || !selection.activeConversation) return () => {};
+    beginEdit({ title, text, images, attachments, revision }) {
+      if (!selection.activeConversation) throw new Error('Open a conversation before editing a message.');
+      if (isRunning(runs.get().run) || busy()) throw new Error('Wait for the current operation to finish.');
       const owner = entry();
       const edit: Draft = {
         ...blank(),
-        text: mode.text,
-        revision: structuredClone(mode),
+        text,
+        revision: { title, target: structuredClone(revision), imageCount: images.length },
         attachments: [
-          ...(mode.images ?? []).map((file, originalIndex) => ({ ...file, originalIndex })),
-          ...(mode.attachments ?? []),
+          ...structuredClone(images).map((file, originalIndex) => ({ ...file, originalIndex })),
+          ...structuredClone(attachments),
         ],
       };
       owner.edit = edit;

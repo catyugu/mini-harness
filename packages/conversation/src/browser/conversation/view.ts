@@ -79,7 +79,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
       );
     const composer = ctx.get('miniComposer');
     const draft = composer?.draft();
-    const busy = state.status === 'loading' || composer?.sending();
+    const busy = state.status === 'loading' || draft?.awaitingAcceptance;
     const showWelcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
     welcome.hidden = !showWelcome;
     history.hidden = showWelcome;

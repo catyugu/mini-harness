@@ -50,7 +50,7 @@ const setup = (ctx: Context) => {
           data ? [{ name, mimeType, data }] : [],
         );
         ctx.effect(() =>
-          ctx.miniComposer.beginDraftMode({
+          ctx.miniComposer.beginEdit({
             title: missing.length
               ? 'Editing a new branch. Reattach: ' + missing.map(({ name }) => name).join(', ')
               : 'Editing message · creates a new conversation branch',

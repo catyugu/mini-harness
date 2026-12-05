@@ -330,7 +330,7 @@ function mountStats(ctx: Context) {
           trigger.disabled =
             Boolean(id && !state) ||
             runs.get().status === 'loading' ||
-            Boolean(ctx.get('miniComposer')?.sending());
+            Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance);
           if (shownId !== id || shownWorkspace !== key) {
             shownId = id;
             shownWorkspace = key;
