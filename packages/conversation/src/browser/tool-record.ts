@@ -7,12 +7,12 @@ import type { RecordRenderer } from './history-api.ts';
 import { textOf } from './conversation/timeline.ts';
 
 export type ToolView = ToolDisplay & { streams?: Readonly<Record<string, string>> };
-type Renderer = (tool: ToolView, signal: AbortSignal) => HTMLElement | undefined;
+type Renderer = (tool: ToolView, signal: AbortSignal) => HTMLElement | null | undefined;
 
 export { toolRecordOwner };
 
 export function toolCard(
-  parts: Partial<Record<'status' | 'summary' | 'body' | 'action', Renderer>> = {},
+  parts: Partial<Record<'status' | 'summary' | 'input' | 'output' | 'action', Renderer>> = {},
 ): RecordRenderer {
   return (record, { signal, subscribe }) => {
     const item = fromMarkup(`<details class="tool-card ui-record ui-disclosure">
@@ -36,7 +36,8 @@ export function toolCard(
         const child = new AbortController();
         try {
           const node = renderer(data, AbortSignal.any([lifetime, child.signal]));
-          if (node) return node;
+          if (!node) child.abort();
+          return node;
         } catch (error) {
           console.error('Conversation extension failed', error);
         }
@@ -56,6 +57,8 @@ export function toolCard(
       };
       const customStatus = render(parts.status);
       status.replaceChildren(customStatus ?? labels[data.state]);
+      const annotation = render(parts.summary);
+      if (annotation) heading.push(annotation);
       const elapsed = data.elapsedMs;
       if (elapsed !== undefined && Number.isFinite(elapsed)) {
         const duration = document.createElement('span');
@@ -64,32 +67,34 @@ export function toolCard(
           elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s';
         heading.push(duration);
       }
-      const annotation = render(parts.summary);
-      if (annotation) heading.push(annotation);
       summary.replaceChildren(...heading, status);
       body.replaceChildren();
-      if (data.arguments !== undefined) {
+      const input = render(parts.input);
+      if (input) body.append(input);
+      else if (input === undefined && data.arguments !== undefined) {
         const args = document.createElement('pre');
         args.className = 'tool-arguments code-block';
         args.textContent = JSON.stringify(data.arguments, null, 2);
         body.append(args);
       }
-      const custom = render(parts.body);
-      if (custom) body.append(custom);
-      const output = custom ? '' : textOf(data.content) || Object.values(data.streams ?? {}).join('');
-      if (output) {
-        const result = document.createElement('pre');
-        result.className = 'code-block';
-        result.textContent = output;
-        body.append(result);
-      }
-      for (const block of data.content ?? []) {
-        if (block.type !== 'image' || !imageMime.test(block.mimeType) || !block.data) continue;
-        const img = document.createElement('img');
-        img.alt = 'Tool output';
-        img.loading = 'lazy';
-        img.src = 'data:' + block.mimeType + ';base64,' + block.data;
-        body.append(img);
+      const output = render(parts.output);
+      if (output) body.append(output);
+      else if (output === undefined) {
+        const text = textOf(data.content) || Object.values(data.streams ?? {}).join('');
+        if (text) {
+          const result = document.createElement('pre');
+          result.className = 'code-block';
+          result.textContent = text;
+          body.append(result);
+        }
+        for (const block of data.content ?? []) {
+          if (block.type !== 'image' || !imageMime.test(block.mimeType) || !block.data) continue;
+          const img = document.createElement('img');
+          img.alt = 'Tool output';
+          img.loading = 'lazy';
+          img.src = 'data:' + block.mimeType + ';base64,' + block.data;
+          body.append(img);
+        }
       }
       const action = render(parts.action);
       if (action) body.append(action);

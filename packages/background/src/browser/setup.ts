@@ -421,7 +421,7 @@ function setup(ctx: Context) {
       toolRecordOwner,
       'start_background',
       toolCard({
-        body: receipt,
+        output: receipt,
         status: ({ details }) => {
           if (details?.state !== 'accepted') return;
           const node = document.createElement('span');

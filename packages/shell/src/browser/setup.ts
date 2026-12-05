@@ -124,7 +124,7 @@ const setup = async (ctx: Context) => {
       toolRecordOwner,
       'shell',
       toolCard({
-        body: renderResult,
+        output: renderResult,
         summary: renderExitCode,
       }),
     ),

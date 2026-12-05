@@ -41,7 +41,7 @@ Message actions target either one original user message or an entire assistant t
 
 Tool and record renderers use keyed priority selection. A higher priority wins; equal priorities for the same key conflict. Each mounted renderer receives a view signal. Returning `undefined` or throwing releases the attempted renderer's lifetime and lets the native fallback render. Plugin display records come from the selected SessionLog branch; a missing or failed record renderer falls back to the saved title. Private record changes still advance the projected branch leaf, preventing revision actions from using a stale leaf.
 
-Tool renderers select a placement (`body`, `summary`, `status` or `action`). Tools explicitly select exposed metadata with `detailKeys`; renderers read those values from `ToolView.details`. The generic history renderer does not interpret tool-specific details. Live output is available through `ToolView.streams`.
+Tool renderers select a placement (`input`, `output`, `summary`, `status` or `action`). Input and output use their default rendering when the renderer is missing, returns `undefined`, or fails. Return `null` to omit that section. Tools explicitly select exposed metadata with `detailKeys`; renderers read those values from `ToolView.details`. The generic history renderer does not interpret tool-specific details. Live output is available through `ToolView.streams`.
 
 The [Tool Presentation plugin](../conversation-execution/README.md#record-publication) produces foreground tool records. Use `mini-harness/conversation/tool-record` to customize a named tool's card.
 

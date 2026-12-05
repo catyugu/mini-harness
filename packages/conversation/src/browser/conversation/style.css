@@ -27,6 +27,7 @@
   min-height: 0;
   flex-direction: column;
   overflow: auto;
+  scrollbar-gutter: stable both-edges;
   overscroll-behavior: contain;
 }
 .message-list {
@@ -39,6 +40,7 @@
 }
 .assistant-turn {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .run-termination .hint {
@@ -540,6 +542,8 @@ button.file-card:hover {
   flex-direction: column;
 }
 .conversation-record {
+  min-width: 0;
+  overflow-x: auto;
   overflow-wrap: anywhere;
 }
 

@@ -135,7 +135,7 @@ const setup = (ctx: Context) => {
       toolRecordOwner,
       'delegate',
       toolCard({
-        body: ({ details }, lifetime) => {
+        output: ({ details }, lifetime) => {
           const sessionId = details?.sessionId;
           if (typeof sessionId !== 'string') return;
           const text = document.createElement('span');

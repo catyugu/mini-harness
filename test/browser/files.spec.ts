@@ -65,16 +65,35 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect(panel.getByText('Parent content', { exact: true })).toBeVisible();
 });
 
-test('workspace preview and diff refresh after an agent write', async ({ page, launch }) => {
+test('file tool cards replay mutations and refresh workspace views', async ({ page, launch }) => {
   const files = [
     'workspace-panel-overview-with-a-long-filename.md',
     'deployment-configuration-reference.txt',
   ];
+  const written = 'const updated = 2;\n';
+  const longPath = './'.repeat(230) + 'update.js';
   const { host } = await launch({
-    reply: ({ messages }) =>
-      messages.at(-1)?.role === 'tool'
-        ? 'Done'
-        : { tool: 'write', args: { path: 'update.js', content: 'const updated = 2;\n' } },
+    reply: ({ messages }) => {
+      const last = messages.at(-1);
+      if (last?.role === 'tool') return 'Done';
+      if (last?.content === 'Edit twice')
+        return {
+          tool: 'edit',
+          args: {
+            path: 'update.js',
+            edits: [
+              { oldText: written, newText: 'const updated = 3;\nconst following = 4;\n' },
+              { oldText: 'const following = 4;', newText: 'const following = 5;' },
+            ],
+          },
+        };
+      if (last?.content === 'Fail to edit')
+        return {
+          tool: 'edit',
+          args: { path: longPath, edits: [{ oldText: 'missing', newText: 'Never applied' }] },
+        };
+      return { tool: 'write', args: { path: 'update.js', content: written } };
+    },
     prepare({ cwd }) {
       writeFileSync(join(cwd, 'update.js'), 'const updated = 1;\n');
       for (const file of files) writeFileSync(join(cwd, file), `Content of ${file}\n`);
@@ -107,7 +126,9 @@ test('workspace preview and diff refresh after an agent write', async ({ page, l
   await tab('Git changes').click();
   await changes.getByRole('button', { name: 'update.js' }).click();
   await activeTab('Diff: update.js');
-  const diff = panel.getByRole('tabpanel', { name: 'Diff: update.js', exact: true }).locator('.diff .added');
+  const diff = panel
+    .getByRole('tabpanel', { name: 'Diff: update.js', exact: true })
+    .locator('.ui-diff [data-tone=added]');
   await expect(diff).toHaveText(['+const updated = 1;']);
 
   await tab('Files').click();
@@ -117,12 +138,25 @@ test('workspace preview and diff refresh after an agent write', async ({ page, l
     .getByRole('tabpanel', { name: 'update.js', exact: true })
     .locator('.file-accessible-source');
   await expect(source).toHaveText('const updated = 1;');
-  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Update the file @"update.js"');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const send = async (text: string) => {
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+  };
+  const card = (operation: string, path: string) =>
+    page
+      .getByRole('region', { name: 'Messages' })
+      .locator('.tool-card')
+      .filter({ has: page.locator('summary').getByText(operation, { exact: true }) })
+      .filter({ has: page.locator('summary').getByText(path, { exact: true }) });
+  const write = card('write', 'update.js');
+  await send('Update the file @"update.js"');
   await expect(source).toHaveText('const updated = 2;');
   await tab('Diff: update.js').click();
   await activeTab('Diff: update.js');
   await expect(diff).toHaveText(['+const updated = 1;', '+const updated = 2;']);
+  await expect(write.locator('summary')).toContainText('Done');
+  await write.locator('summary').click();
+  await expect(write.locator('pre').first()).toHaveJSProperty('textContent', written);
 
   await tab('Diff: update.js').press('Home');
   await activeTab('Files');
@@ -142,9 +176,35 @@ test('workspace preview and diff refresh after an agent write', async ({ page, l
   await open.click();
   await activeTab('update.js');
 
+  await send('Edit twice');
+  const edit = card('edit', 'update.js');
+  const editRows = edit.locator('.ui-diff [data-tone]');
+  const replacements = [
+    '-const updated = 2;',
+    '+const updated = 3;',
+    '+const following = 4;',
+    '-const following = 4;',
+    '+const following = 5;',
+  ];
+  await expect(edit.locator('summary')).toContainText('+3 −2');
+  await edit.locator('summary').click();
+  await expect(editRows).toHaveText(replacements);
+  await expect(source).toHaveText('const updated = 3; const following = 5;');
+
+  await send('Fail to edit');
+  const failed = card('edit', longPath);
+  await expect(failed.locator('summary')).toContainText('Failed');
+  await failed.locator('summary').click();
+  await expect(failed.getByText('Text to replace was not found in ' + longPath)).toBeVisible();
+  await expect(failed.locator('.ui-diff')).toHaveCount(0);
+
   await page.reload();
   await activeTab('update.js');
-  await expect(source).toHaveText('const updated = 2;');
+  await expect(source).toHaveText('const updated = 3; const following = 5;');
+  await write.locator('summary').click();
+  await expect(write.locator('pre').first()).toHaveJSProperty('textContent', written);
+  await edit.locator('summary').click();
+  await expect(editRows).toHaveText(replacements);
 });
 
 async function expectActiveTab(tabs: Locator, name: string) {

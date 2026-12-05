@@ -1,6 +1,6 @@
 import { explicitFileReader, rootedFileAccess } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
-import { relative, resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
 import type { Context } from 'mini-harness/cordis';
 import { workspaceFiles } from '@mini-harness/workspaces/file-request';
 import { fileTools, fileToolNames } from './tools.ts';
@@ -22,9 +22,8 @@ export function setup(ctx: Context) {
         visible: (id) => Boolean(sessions.get(id)?.workspaceId),
         resolve(id, caller = ctx) {
           const root = sessions.workspacePath(id);
-          const session = sessions.get(id);
-          if (!session || !root || !session.workspaceId)
-            throw new DomainError('not_found', 'Conversation workspace not found');
+          const workspaceId = sessions.get(id)?.workspaceId;
+          if (!root || !workspaceId) throw new DomainError('not_found', 'Conversation workspace not found');
           const access = () => {
             const files = caller.get('harnessFileAccess');
             if (!files) throw new DomainError('unavailable', 'File access is unavailable');
@@ -40,18 +39,8 @@ export function setup(ctx: Context) {
             tags: writes ? undefined : ['readOnly'],
             async execute(...args: Parameters<typeof tool.execute>) {
               const result = await tool.execute(...args);
-              if (!writes) return result;
-              const path = (args[0] as { path?: unknown })?.path;
-              if (typeof path !== 'string') return result;
-              changes.invalidate('files', session.workspaceId ?? undefined);
-              const changedPath = relative(root, resolve(root, path)).split(sep).join('/');
-              return result.state === 'finished'
-                ? {
-                    ...result,
-                    details: { ...result.details, changedPath },
-                    detailKeys: [...(result.detailKeys ?? []), 'changedPath'],
-                  }
-                : result;
+              if (writes && result.state === 'finished') changes.invalidate('files', workspaceId);
+              return result;
             },
           };
         },

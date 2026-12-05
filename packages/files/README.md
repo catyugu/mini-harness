@@ -17,7 +17,7 @@ The shipped Profile enables the `files` entry. Users can disable it in Plugins. 
 
 The [tool definitions](src/server/tools.ts) own the argument schemas and limits. For example, `read` accepts `{ "path": "README.md", "offset": 1, "limit": 80 }`, and `edit` accepts `{ "path": "notes.txt", "edits": [{ "oldText": "draft", "newText": "reviewed" }] }`. Read and search tools carry the `readOnly` tag; `write` and `edit` do not.
 
-The browser entry registers a workspace-owned directory tab and composer path completion. Open tabs and their lifetime are handled by [UI Layout](../ui-layout/README.md). Files does not own the selected conversation or a second workspace catalog.
+The browser entry registers a workspace-owned directory tab, composer path completion, and conversation cards for `write` and `edit`. Successful cards show the submitted text or ordered replacements from the recorded arguments, including on history replay. Open tabs and their lifetime are handled by [UI Layout](../ui-layout/README.md). Files does not own the selected conversation or a second workspace catalog.
 
 ## Policy and extension points
 
@@ -25,7 +25,7 @@ Server activation requires File Access, application paths, Workspaces, Sessions,
 
 Agent `read` and `ls` use the selected provider's native filesystem access. Absolute paths are accepted, and relative paths resolve from the workspace. Writes, edits, search, the browser tree and path completion use a workspace view that excludes the application's private state directory. Search respects `.gitignore`, skips link traversal and uses bounded traversal and output. [File Access](../file-access/README.md) defines link behavior. UTF-8 text validation, supported image detection, truncation and search budgets live in [tools.ts](src/server/tools.ts) and [search.ts](src/server/search.ts).
 
-Optional HTTP registrations expose `/api/workspaces/:id/files/tree` and `/api/workspaces/:id/files/search`. They use the same prepared workspace/session scope and File Access provider as other workspace views. Successful writes invalidate the `files` projection and return a workspace-relative `changedPath` for consumers.
+Optional HTTP registrations expose `/api/workspaces/:id/files/tree` and `/api/workspaces/:id/files/search`. They use the same prepared workspace/session scope and File Access provider as other workspace views. Successful mutations invalidate the `files` projection.
 
 There is no public `mini-harness/files` SDK constructor or Files Config schema. Extensions register their own tools through [Tools](../tools/README.md), provide a File Access implementation, or contribute a view through [UI Layout](../ui-layout/README.md). They should not import this package's private tool factory.
 

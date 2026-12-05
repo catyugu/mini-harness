@@ -8,6 +8,7 @@ import { browserTest as test } from '../support/browser.ts';
 import { writePlugin } from '../support/plugin-fixture.ts';
 
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
+  const longLine = 'x'.repeat(1200);
   const { host } = await launch({
     reply: async ({ messages }) => {
       const last = expectPresent(messages.at(-1), 'model message');
@@ -21,6 +22,8 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
           thinking: last.content.startsWith('Show a result') ? 'Inspect the workspace first.' : undefined,
           callId: 'reused-tool',
         };
+      if (last.content.includes('sample.txt'))
+        return { tool: 'shell', args: { command: 'echo ' + longLine } };
       return [
         '### Workspace',
         '```text\n$code$ and \\(code\\)\n$$code$$\n\\[code\\]\n```',
@@ -44,6 +47,7 @@ Below display math`,
       ].join('\n\n');
     },
     prepare(paths) {
+      writeFileSync(join(paths.cwd, 'x'.repeat(160) + '.txt'), 'Wide listing');
       writeFileSync(join(paths.cwd, 'sample.txt'), 'A second tool result');
       const folder = writePlugin(
         paths.plugins,
@@ -67,7 +71,7 @@ Below display math`,
     export const inject = ["miniMessages"];
 
     export const apply = (ctx) => {
-          ctx.effect(() => ctx.miniMessages.registerRecord(toolRecordOwner, 'ls', toolCard({ body: (_tool, signal) => {
+          ctx.effect(() => ctx.miniMessages.registerRecord(toolRecordOwner, 'ls', toolCard({ output: (_tool, signal) => {
             document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers ?? 0) + 1);
             signal.addEventListener('abort', () => {
               document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers) - 1);
@@ -97,7 +101,9 @@ Below display math`,
     .fill('Show a result ' + 'Workspace notes. '.repeat(300));
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
-  const markdown = page.locator('.message.markdown');
+  const markdown = page.locator('.message.markdown').filter({
+    has: page.getByRole('heading', { name: 'Workspace', exact: true }),
+  });
   await expect(markdown.locator('p .katex math')).toHaveCount(3);
   await expect(markdown.locator('.katex-display math')).toHaveCount(2);
   await expect(markdown.locator('.katex-error')).toHaveText(String.raw`\frac{1}`);
@@ -122,7 +128,37 @@ Below display math`,
       }),
     )
     .toBe(true);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  const history = page.getByRole('region', { name: 'Messages' });
+  const toolHeading = (name: string) =>
+    history.locator('.tool-card summary').filter({ has: page.getByText(name, { exact: true }) });
+  const list = toolHeading('ls');
+  const shell = toolHeading('shell');
+  const horizontalLayout = () =>
+    markdown.evaluate((node) => {
+      const { x, width } = node.getBoundingClientRect();
+      const viewport = node.closest('#messages')!;
+      return { x, width, overflow: viewport.scrollWidth - viewport.clientWidth, scroll: viewport.scrollLeft };
+    });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 780 });
+    if (width === 1440) {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.getByRole('button', { name: 'Open workspace panel' }).click();
+      await expect(page.getByRole('navigation', { name: 'Conversation tree' })).toBeVisible();
+    }
+    const before = await horizontalLayout();
+    expect(before.overflow).toBe(0);
+    await list.click();
+    await shell.click();
+    await expect.poll(horizontalLayout).toEqual(before);
+    const output = shell.locator('..').locator('pre').last();
+    await expect(output).toContainText(longLine);
+    await expect
+      .poll(() => output.evaluate((node) => node.scrollWidth - node.clientWidth))
+      .toBeGreaterThan(0);
+    await shell.click();
+    await list.click();
+  }
   await expect(page.locator('.message img, .message .overlay')).toHaveCount(0);
   await expect(page.getByText('A tool note')).toBeVisible();
   const tasks = page.locator('.message').getByRole('checkbox');
@@ -132,8 +168,7 @@ Below display math`,
   await expect(tasks.first()).toBeDisabled();
   await expect(tasks.last()).toBeDisabled();
   await expect(page.locator('.message input')).toHaveCount(2);
-  await expect(page.locator('.tool-card summary')).toContainText('ls');
-  await expect(page.locator('.tool-card summary')).toContainText('Done');
+  await expect(list).toContainText('Done');
   const reasoning = page.locator('.assistant-reasoning');
   const reasonHeader = reasoning.locator('summary');
   await expect(reasonHeader).toHaveText('Reasoning');

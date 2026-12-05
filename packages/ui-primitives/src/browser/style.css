@@ -485,6 +485,23 @@
   pre.code-block > code {
     font: inherit;
   }
+  .ui-diff > span {
+    display: block;
+    min-height: 1lh;
+    width: max-content;
+    min-width: 100%;
+  }
+  .ui-diff > [data-tone='added'] {
+    color: light-dark(#176638, #91e0ac);
+    background: #16834b0d;
+  }
+  .ui-diff > [data-tone='removed'] {
+    color: var(--danger);
+    background: #b22c3910;
+  }
+  .ui-diff > [data-tone='muted'] {
+    color: var(--muted);
+  }
   .syntax-string {
     color: light-dark(#14683d, #90d7a6);
   }

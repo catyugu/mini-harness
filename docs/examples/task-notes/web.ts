@@ -18,7 +18,7 @@ export function apply(ctx: Context) {
       toolRecordOwner,
       'save_task_note',
       toolCard({
-        body: ({ state }) =>
+        output: ({ state }) =>
           state === 'finished' ? miniPrimitives.status('Saved to task notes') : undefined,
       }),
     ),

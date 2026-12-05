@@ -17,7 +17,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
         <div id="workspaceWelcome"></div>
       </section>
       <div id="conversationHistory" hidden></div>
-      <div id="runSummary" class="run-summary ui-content-width" aria-label="Latest run" hidden><span></span><time></time><div id="runSummaryExtensions" style="display: contents"></div></div>
+      <div id="runSummary" class="run-summary ui-content-width" aria-label="Latest run" hidden><span></span><time></time></div>
       <div class="composer-wrap ui-content-width">
         <div id="composerHeader"></div>
         <div id="queuedMessages" class="queued-messages" hidden></div>
@@ -38,7 +38,6 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
   ctx.effect(() => ctx.miniSlots.define('conversation.history', element('conversationHistory'), 'single'));
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-header', element('composerHeader')));
   ctx.effect(() => ctx.miniSlots.define('workspace.welcome', element('workspaceWelcome'), 'single'));
-  ctx.effect(() => ctx.miniSlots.define('conversation.run-summary', element('runSummaryExtensions')));
   const showRun = createRunSummary(element('runSummary'), (dispose) => ctx.effect(() => dispose));
   let previous: ReturnType<typeof runs.get> | undefined;
   const welcome = element('welcome');
