@@ -69,6 +69,7 @@ function createAppFrame(
     <div id="panelResize" class="panel-resize" role="separator" aria-label="Resize workspace panel" aria-orientation="vertical" aria-controls="inspector" tabindex="0"></div>
     <header>
       <div id="rightTabList" class="right-tab-list" role="tablist" aria-label="Workspace tabs"></div>
+      <button id="inspectorHome" class="icon-button" type="button" aria-label="Workspace panel home" title="Workspace panel home" data-icon="plus" hidden></button>
       <button id="inspectorClose" class="icon-button" type="button" aria-label="Close workspace panel" data-icon="close"></button>
     </header>
     <div id="inspectorContent" class="right-content"></div>
@@ -95,6 +96,7 @@ function createAppFrame(
     {
       root: element('inspector'),
       bar: element('rightTabList'),
+      start: element<'button'>('inspectorHome'),
       body: element('inspectorContent'),
       toggle: element<'button'>('inspectorOpen'),
     },

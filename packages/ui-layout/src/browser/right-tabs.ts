@@ -66,6 +66,7 @@ export function createRightTabs(
   view: {
     root: HTMLElement;
     bar: HTMLElement;
+    start: HTMLButtonElement;
     body: HTMLElement;
     toggle: HTMLButtonElement;
   },
@@ -135,8 +136,36 @@ export function createRightTabs(
   const homeTitle = document.createElement('span');
   homeTitle.className = 'right-start-title';
   homeTitle.textContent = 'Start';
-  view.bar.before(homeTitle);
+  const { bar, start } = view;
+  bar.before(homeTitle);
   view.body.append(home);
+
+  let activeItem: HTMLElement | undefined;
+  function revealActiveTab() {
+    if (!activeItem || !panelOpen() || !bar.clientWidth) return;
+    const bounds = bar.getBoundingClientRect();
+    const tab = activeItem.getBoundingClientRect();
+    if (tab.left < bounds.left) bar.scrollLeft += Math.floor(tab.left - bounds.left);
+    else if (tab.right > bounds.right) bar.scrollLeft += Math.ceil(tab.right - bounds.right);
+  }
+
+  let barWidth = bar.clientWidth;
+  const resize = new ResizeObserver(() => {
+    const width = bar.clientWidth;
+    if (width === barWidth) return;
+    barWidth = width;
+    revealActiveTab();
+  });
+  resize.observe(bar);
+  signal.addEventListener('abort', () => resize.disconnect(), { once: true });
+
+  start.onclick = () => {
+    const panel = current();
+    if (!scope || !panel?.active) return;
+    panel.active = undefined;
+    persist(scope, panel);
+    render(true);
+  };
 
   function visible(panel: PanelTabs) {
     return panel.tabs.filter((tab) => types.has(tab.type) && resources.has(tab));
@@ -167,15 +196,11 @@ export function createRightTabs(
     const tabs = owner && panel ? visible(panel) : [];
     const selected = panel?.active;
     const active = selected && (tabs.includes(selected) ? selected : tabs.at(-1));
-    const start = iconButton('Workspace panel home', 'plus');
-    start.onclick = () => {
-      if (owner && panel?.active) {
-        panel.active = undefined;
-        persist(owner, panel);
-        render(true);
-      }
-    };
-    view.bar.replaceChildren(
+    const scrollLeft = bar.scrollLeft;
+    const focused = document.activeElement;
+    const restoreFocusId = focused && bar.contains(focused) ? focused.id : undefined;
+    activeItem = undefined;
+    bar.replaceChildren(
       ...tabs.map((tab) => {
         const definition = types.get(tab.type)!;
         const title = definition.title(resources.get(tab)!.data);
@@ -190,17 +215,19 @@ export function createRightTabs(
         select.tabIndex = tab === active || (!active && tab === tabs[0]) ? 0 : -1;
         select.onclick = () => activate(tab);
         const close = iconButton('Close tab ' + title, 'close');
+        close.id = tab.id + '-close';
         close.onclick = () => {
           if (!panel || !owner) return;
           remove(panel, tab);
           persist(owner, panel);
           render(true);
         };
+        if (tab === active) activeItem = item;
         item.append(select, close);
         return item;
       }),
     );
-    if (tabs.length) view.bar.append(start);
+    start.hidden = tabs.length === 0;
     home.hidden = Boolean(active);
     homeTitle.hidden = Boolean(active);
     menu.replaceChildren(
@@ -228,15 +255,19 @@ export function createRightTabs(
         if (resource.view) resource.view.node.hidden = tab !== active;
       }
     const revealed = panelOpen() && active ? resources.get(active)?.view?.node : undefined;
-    if (revealed !== shown) {
+    const changed = revealed !== shown;
+    if (changed) {
       shown = revealed;
       revealed?.dispatchEvent(new Event('tab-activate'));
     }
+    bar.scrollLeft = scrollLeft;
+    if (changed || focus) revealActiveTab();
     if (focus)
       (active
         ? document.getElementById(active.id + '-select')
         : (home.querySelector('button') ?? view.root.querySelector<HTMLElement>('#inspectorClose'))
-      )?.focus();
+      )?.focus({ preventScroll: true });
+    else if (restoreFocusId) document.getElementById(restoreFocusId)?.focus({ preventScroll: true });
   }
 
   function activate(tab: Tab) {

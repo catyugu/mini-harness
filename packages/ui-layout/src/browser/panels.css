@@ -6,7 +6,7 @@
     flex: 0 0 0;
     width: 0;
     min-width: 0;
-    overflow: hidden;
+    overflow: clip;
     visibility: hidden;
     background: var(--bg);
     transition:
@@ -59,11 +59,18 @@
   .right-panel > header:has(.right-start-title:not([hidden])) {
     border-bottom-color: transparent;
   }
+  .right-panel > header > .icon-button {
+    flex: none;
+    outline-offset: -2px;
+  }
   .right-tab-list {
     display: flex;
     flex: 1;
     min-width: 0;
-    overflow: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    /* Leave room for the browser to round scroll offsets at either end. */
+    padding-inline: 1px;
   }
   .right-tab {
     display: flex;
@@ -91,8 +98,9 @@
     font-size: var(--font-meta);
   }
   .right-tab .icon-button {
+    flex: none;
     width: 22px;
-    min-width: 22px;
+    min-width: 0;
     padding: 3px;
   }
   .right-tab .icon-button svg {
