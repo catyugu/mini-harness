@@ -56,6 +56,8 @@ export interface TaskHandle<T = unknown> {
 export interface TaskContext {
   readonly id: string;
   readonly signal: AbortSignal;
+  /** Run under a Fiber whose disposal cancels the task and drains this work. */
+  runIn<T>(context: Context, work: () => Promise<T>): Promise<T>;
   /** Wait at a whole-task boundary, releasing pool capacity. */
   waitFor(id: string, signal?: AbortSignal): Promise<TaskSnapshot>;
 }

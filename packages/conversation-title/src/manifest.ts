@@ -1,9 +1,10 @@
+import type {} from '@mini-harness/conversation-execution/api';
 import type { Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm/api';
 import { thinkingLevels } from '@mini-harness/llm/vocabulary';
 import { selectModel } from '@mini-harness/models/selection';
-import type { SessionStore } from '@mini-harness/sessions/records';
+import { firstInputText } from './input.ts';
 
 export const metadata: PluginInfo = {
   title: 'AI Conversation Titles',
@@ -13,23 +14,23 @@ export const metadata: PluginInfo = {
 const plugin: Plugin.Object = {
   inject: ['harnessSessions', 'harnessProfileScopes'],
   apply(ctx) {
-    const sessions: SessionStore = ctx.harnessSessions;
+    const sessions = ctx.harnessSessions;
     const scopes = ctx.harnessProfileScopes;
     ctx.on('harness/observe', async (event, signal) => {
-      if (event.type !== 'input-accepted' || event.source !== 'user') return;
+      if (event.type !== 'input-accepted' || event.source !== 'user' || !event.model) return;
       const { sessionId, inputEntryId, model } = event;
-      if (sessions.get(sessionId)?.titleSource === 'manual') return;
-      if (sessions.inspectLog(sessionId, (log) => log.firstUserInputId()) !== inputEntryId) return;
-      const input = sessions.messageEntry(sessionId, inputEntryId)?.presentation;
-      const text = input?.userText || input?.attachments[0]?.name;
+      const text = firstInputText(sessions, sessionId, inputEntryId);
       if (!text) return;
 
       const scope = scopes.context(`session:${sessionId}`);
-      const { capabilities } = selectModel(scope.harnessModels, [model]);
+      const models = scope.get('harnessModels');
+      if (!models) throw new Error('AI titles require the model runtime');
+      const binding = selectModel(models, [model]);
+      const { capabilities } = binding;
       const thinkingLevel =
         thinkingLevels.find((level) => capabilities.thinkingLevels?.includes(level)) ?? 'off';
       let answer: NativeAssistantMessage | undefined;
-      await scope.harnessLlm.stream(
+      await binding.stream(
         {
           model,
           systemPrompt: 'Write a short title in the language of the input. Return only the title.',

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
-import type {} from '@mini-harness/runs/api';
+import type {} from '@mini-harness/conversation-execution/api';
 import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions/records';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
@@ -10,13 +10,12 @@ import type { ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools/ap
 import type { Work, WorkOutput } from '../shared/work.ts';
 import { WorkOutputRing, readWorkOutput } from './output.ts';
 
-const owner = { pluginId: 'background', instanceId: 'background' };
+const namespace = 'background/work';
+const outputNamespace = 'background/output';
 const emptyOutput: WorkOutput = { cursor: 0, truncated: false, chunks: [] };
 
-const workPrefix = 'work:';
-const outputPrefix = 'output:';
-const save = (log: SessionLogPort, key: string, data: Work | WorkOutput) =>
-  log.append({ type: 'plugin-record', owner, scope: 'session', key, data });
+const save = (log: SessionLogPort, namespace: string, key: string, data: unknown) =>
+  log.append({ type: 'plugin-record', namespace, scope: 'session', key, data });
 
 interface ActiveWork {
   sessionId: string;
@@ -34,14 +33,14 @@ export class Background {
     private readonly change: (id: string) => void,
   ) {}
 
-  private history(id: string, query: PluginRecordQuery) {
-    return this.ctx.harnessSessions.pluginRecords<Work>(id, owner, query).map(({ data }) => data);
+  private history(id: string, query?: PluginRecordQuery) {
+    return this.ctx.harnessSessions.pluginRecords<Work>(id, namespace, query).map(({ data }) => data);
   }
 
   private notice(sessionId: string, id: string, name: string, message: string, key: string) {
     if (this.ctx.fiber.signal.aborted || this.ctx.harnessTasks.sealed) return;
     try {
-      this.ctx.harnessRuns.send(sessionId, {
+      this.ctx.harnessConversationExecution.send(sessionId, {
         message: name + ': ' + message,
         messageId: id + ':' + key,
         mode: 'queue',
@@ -57,7 +56,7 @@ export class Background {
     }
   }
 
-  private notify(id: string, work: Work) {
+  private notify(id: string, work: Pick<Work, 'id' | 'name' | 'state' | 'error'> & { result?: unknown }) {
     const description = JSON.stringify(work.result ?? work.error ?? null).slice(0, 4200);
     this.notice(id, work.id, work.name, work.state + ' ' + description, 'settled');
   }
@@ -69,7 +68,8 @@ export class Background {
     const tool = provider.harnessTools
       .list({ resourceId: sessionId, scope: sessions.scope(sessionId) })
       .find((candidate) => candidate.name === name);
-    if (!tool?.background) throw new Error('Tool does not support background execution: ' + name);
+    if (!tool?.tags?.includes('background'))
+      throw new Error('Tool does not support background execution: ' + name);
     const policy = () => provider.get('harnessToolPolicy')?.(sessionId, tool) !== false;
     if (!policy()) throw new Error('Tool denied by conversation policy: ' + name);
     const prepared = prepareTool(tool, args);
@@ -80,7 +80,7 @@ export class Background {
       name: tool.label ?? name,
       arguments: structuredClone(args),
     };
-    const saveWork = (work: Work) => save(log, workPrefix + input.id, work);
+    const saveWork = (work: Work) => save(log, namespace, input.id, work);
     const output = new WorkOutputRing();
     let reports = 0;
     let progress: ToolUpdate | undefined;
@@ -98,7 +98,7 @@ export class Background {
         if (!policy()) throw new Error('Tool denied by conversation policy: ' + name);
         return executePreparedTool(prepared, callId, {
           signal: task.signal,
-          onUpdate: (update) => {
+          update: (update) => {
             progress = update;
             this.change(sessionId);
           },
@@ -120,7 +120,7 @@ export class Background {
     const settle = (result?: ToolResult) => {
       const { progress: _, ...work } = snapshot();
       if (result) work.result = projectResult(result);
-      if (output.cursor) save(log, outputPrefix + input.id, output.read());
+      if (output.cursor) save(log, outputNamespace, input.id, output.read());
       saveWork(work);
       this.notify(sessionId, work);
       return work;
@@ -152,9 +152,7 @@ export class Background {
       .map((entry) => entry.snapshot())
       .filter(({ state }) => !terminal(state));
     const active = new Set(live.map(({ id }) => id));
-    const history = this.history(sessionId, { keyPrefix: workPrefix, limit: 50 + live.length }).filter(
-      ({ id }) => !active.has(id),
-    );
+    const history = this.history(sessionId, { limit: 50 + live.length }).filter(({ id }) => !active.has(id));
     return [...live.reverse(), ...history.slice(-50).reverse()];
   }
 
@@ -164,7 +162,7 @@ export class Background {
     const live = candidate?.sessionId === sessionId ? candidate : undefined;
     const snapshot = live?.snapshot();
     if (snapshot && !terminal(snapshot.state)) return { live, work: snapshot };
-    const [work] = this.history(sessionId, { key: workPrefix + id });
+    const [work] = this.history(sessionId, { key: id });
     if (!work) throw new DomainError('not_found', 'Background work not found');
     return { work, live };
   }
@@ -177,8 +175,8 @@ export class Background {
     const { live, work } = this.find(sessionId, id);
     if (live) return live.output.read(cursor);
     if (!work.outputCursor) return readWorkOutput(emptyOutput, cursor);
-    const [entry] = this.ctx.harnessSessions.pluginRecords<WorkOutput>(sessionId, owner, {
-      key: outputPrefix + id,
+    const [entry] = this.ctx.harnessSessions.pluginRecords<WorkOutput>(sessionId, outputNamespace, {
+      key: id,
     });
     if (!entry) throw new Error('Missing stored background output');
     return readWorkOutput(entry.data, cursor);
@@ -211,7 +209,8 @@ export class Background {
   recover() {
     const sessions = this.ctx.harnessSessions;
     for (const { id } of sessions.list()) {
-      for (let work of this.history(id, { keyPrefix: workPrefix })) {
+      if (sessions.logError(id)) continue;
+      for (let work of this.history(id)) {
         if (this.active.has(work.id)) continue;
         if (!terminal(work.state)) {
           work = {
@@ -220,9 +219,9 @@ export class Background {
             finishedAt: new Date().toISOString(),
             error: 'Background work interrupted before settlement was recorded',
           };
-          save(sessions.log(id), workPrefix + work.id, work);
+          save(sessions.log(id), namespace, work.id, work);
         }
-        if (!sessions.hasInbox(id, work.id + ':settled')) this.notify(id, work);
+        if (!this.ctx.harnessConversationExecution.hasInbox(id, work.id + ':settled')) this.notify(id, work);
       }
     }
   }

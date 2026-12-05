@@ -1,4 +1,5 @@
-import type { RunPort } from '@mini-harness/runs/api';
+import { transcriptSelection } from '@mini-harness/conversation-execution/model-context';
+import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
 import type { SessionStore } from '@mini-harness/sessions/records';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 
@@ -38,7 +39,7 @@ export function requireChildDepth(parentDepth: number, maxDepth = 1): void {
 export class Delegation {
   constructor(
     private readonly sessions: SessionStore,
-    private readonly runs: RunPort,
+    private readonly runs: ConversationExecutionPort,
     private readonly settings: () => SubagentPolicy,
   ) {}
 
@@ -56,19 +57,24 @@ export class Delegation {
     const parent = this.sessions.get(parentId);
     if (!parent) throw new Error('Parent conversation not found');
     requireChildDepth(this.sessions.depth(parentId), this.settings().maxDepth);
-    const model = selectChildModel(request, this.settings().model, this.sessions.history(parentId).model);
+    const model = selectChildModel(
+      request,
+      this.settings().model,
+      this.sessions.inspectLog(parentId, (log) => transcriptSelection(log)?.model),
+    );
     const record = this.sessions.create({
       parentId,
       workspaceId: parent.workspaceId,
       title: childTitle(request.task),
     });
-    const { taskId } = this.runs.send(record.id, {
+    this.runs.send(record.id, {
       message: request.task,
       model,
       origin: { source: 'agent', senderSessionId: parentId, taskId: creator, label: 'Agent message' },
       mode: 'queue',
     });
-    if (!taskId) throw new Error('Child conversation accepted the task but could not start: ' + record.id);
-    return { sessionId: record.id, taskId, state: 'accepted' as const };
+    const run = this.runs.currentRun(record.id);
+    if (!run) throw new Error('Child conversation accepted the task but could not start: ' + record.id);
+    return { sessionId: record.id, taskId: run.id, state: 'accepted' as const };
   }
 }

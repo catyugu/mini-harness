@@ -1,345 +1,310 @@
-import { isThinkingLevel, type ToolSchema } from '@mini-harness/llm/vocabulary';
+import { DomainError } from '@mini-harness/platform/errors';
+import { freezeJson } from '@mini-harness/platform/json';
+import { createHash, randomBytes } from 'node:crypto';
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  fsyncSync,
+  ftruncateSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  readSync,
+  writeSync,
+} from 'node:fs';
+import { dirname } from 'node:path';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/plugin-api/selection';
-import { isDeepStrictEqual } from 'node:util';
 import {
-  RequestMessages,
-  validateNativeMessage,
-  validateRequestSnapshot,
-  validateRequestMetadata,
-  validateToolSchemas,
-  type LlmRequest,
-  type NativeMessage,
-  type NativeToolMessage,
-} from '@mini-harness/llm/api';
-import type {
-  InboxItem,
-  MessagePatch,
-  SessionContext,
-  SessionEntry,
-  SessionEvent,
-  SessionLogPort,
-  SessionProjection,
+  recordIn,
+  type SessionCommit,
+  type SessionEntry,
+  type LogRecord,
+  type SessionLogPort,
+  type StoredData,
 } from './log-api.ts';
-import { messageModes, type QueueEntry } from './shared/queue.ts';
-import {
-  applyReplacements,
-  displayContent,
-  newContext,
-  projectContextEntry,
-  projectLog,
-  projectMessage,
-} from './projection.ts';
-import { applyContentDelta, contentDelta } from './content-delta.ts';
-import { RecordLog, digest, entryId, type RecordAddress } from './record-log.ts';
-
-/** Store only the divergent interval of a transformed model context. */
-function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePatch | undefined {
-  let start = 0;
-  while (start < base.length && start < actual.length && isDeepStrictEqual(base[start], actual[start]))
-    start++;
-  if (start === base.length && start === actual.length) return;
-  let endBase = base.length,
-    endActual = actual.length;
-  while (
-    endBase > start &&
-    endActual > start &&
-    isDeepStrictEqual(base[endBase - 1], actual[endActual - 1])
-  ) {
-    endBase--;
-    endActual--;
-  }
-  return { start, deleteCount: endBase - start, insert: actual.slice(start, endActual) };
-}
+import { displayContent } from './projection.ts';
 
 export interface LogIndex {
   records: Map<string, Map<string, RecordAddress>>;
-  messages: Map<string, RecordAddress>;
-  inboxIds: Set<string>;
-  wake: boolean;
+  entries: Map<string, RecordAddress>;
 }
 
-/** Session semantics layered over the generic durable record log. */
-export class SessionLog extends RecordLog<SessionEvent> implements SessionLogPort {
-  readonly index: LogIndex = { records: new Map(), messages: new Map(), inboxIds: new Set(), wake: false };
-  private readonly schemas = new Map<string, ToolSchema[]>();
-  private readonly settings = new Map<string, unknown>();
-  private paused = false;
-  private readonly pendingInbox = new Map<string, InboxItem>();
-  private readonly inboxFailures: QueueEntry[] = [];
-  private cachedContext?: { state: SessionContext; checker: RequestMessages; checked: number };
-  private cachedProjection?: SessionProjection;
+interface LogHeader {
+  type: 'session';
+  version: 1;
+  id: string;
+  createdAt: string;
+}
+export const entryId = /^[a-f0-9]{8,64}$/i;
+export const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+export interface RecordAddress {
+  id: string;
+  offset: number;
+  length: number;
+}
+
+function checkFile(handle: number, file: string, expectedLength?: number) {
+  const descriptor = fstatSync(handle),
+    path = lstatSync(file);
+  if (
+    !descriptor.isFile() ||
+    descriptor.nlink !== 1 ||
+    path.isSymbolicLink() ||
+    descriptor.dev !== path.dev ||
+    descriptor.ino !== path.ino
+  )
+    throw new Error('Session file outside managed storage or replaced while open');
+  if (expectedLength !== undefined && descriptor.size !== expectedLength)
+    throw new Error('Session file size changed outside its writer');
+}
+
+function parseRecord(line: string) {
+  let record: Record<string, unknown>;
+  try {
+    record = JSON.parse(line);
+  } catch {
+    throw new Error('Corrupt session log record');
+  }
+  const { checksum, ...entry } = record;
+  if (checksum !== digest(entry)) throw new Error('Corrupt session log checksum');
+  return entry;
+}
+
+export function readRecordAt(file: string, address: RecordAddress): SessionEntry {
+  const handle = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    checkFile(handle, file);
+    const bytes = Buffer.alloc(address.length);
+    for (let offset = 0; offset < bytes.length; ) {
+      const read = readSync(handle, bytes, offset, bytes.length - offset, address.offset + offset);
+      if (read === 0) throw new Error('Indexed session record is incomplete');
+      offset += read;
+    }
+    const entry = parseRecord(bytes.toString('utf8'));
+    if (entry.id !== address.id) throw new Error('Indexed session record has changed');
+    freezeJson(entry);
+    return entry as SessionEntry;
+  } finally {
+    closeSync(handle);
+  }
+}
+
+/** Owns the durable session protocol, its writer and record indexes. */
+export class SessionLog implements SessionLogPort {
+  readonly index: LogIndex = { records: new Map(), entries: new Map() };
+  private handle!: number;
+  private readonly records: SessionEntry[] = [];
+  private readonly byId = new Map<string, SessionEntry>();
+  private currentLeafId: string | null = null;
+  private header!: LogHeader;
+  private closed = false;
+  private length = 0;
 
   constructor(
-    file: string,
-    sessionId: string,
+    readonly file: string,
+    readonly sessionId: string,
     createdAt = new Date().toISOString(),
-    changed?: (entry: SessionEntry, log: SessionLog) => void,
-    readOnly = false,
-    writeFailed?: (error: unknown) => void,
+    private readonly changed?: (commit: SessionCommit) => void,
+    private readonly readOnly = false,
+    private readonly writeFailed?: (error: unknown) => void,
   ) {
-    super(file, sessionId, (entry) => changed?.(entry, this), readOnly, writeFailed);
-    this.open(createdAt);
+    // Windows append handles lack FILE_WRITE_DATA and cannot truncate a torn tail.
+    // A single validated writer uses explicit positions at its verified end instead.
+    this.header = { type: 'session', version: 1, id: this.sessionId, createdAt };
+    const flags = this.readOnly ? constants.O_RDONLY : constants.O_RDWR | constants.O_CREAT;
+    this.handle = openSync(this.file, flags | (constants.O_NOFOLLOW ?? 0), 0o600);
+    try {
+      checkFile(this.handle, this.file);
+      const bytes = readFileSync(this.handle);
+      this.length = bytes.length;
+      checkFile(this.handle, this.file, this.length);
+      if (!bytes.length && !this.readOnly) {
+        this.write(this.header);
+        syncDirectory(dirname(this.file));
+      } else this.load(bytes);
+    } catch (error) {
+      closeSync(this.handle);
+      this.closed = true;
+      throw error;
+    }
   }
 
-  protected advancesBranch(entry: SessionEntry) {
-    return advancesBranch(entry);
-  }
-
-  protected validateRecord(entry: SessionEntry) {
-    validateEvent(entry);
-    if (entry.type === 'tool-schema' && digest(entry.tools) !== entry.hash)
-      throw new Error('Tool schema digest does not match its content');
-    if (entry.type === 'model-request') {
-      if (entry.request.messagesPatch !== undefined) validateRequestSnapshot(this.materializeRequest(entry));
-      else {
-        validateRequestMetadata(this.requestMetadata(entry));
-        const view = this.contextAt(entry.parentId);
-        try {
-          view.checker.append(view.state.contextMessages.slice(view.checked));
-        } catch (error) {
-          this.cachedContext = undefined;
-          throw error;
-        }
-        view.checked = view.state.contextMessages.length;
-        view.checker.complete();
-      }
-    }
-    if (entry.type === 'tool-accepted') {
-      const raw = this.byId.get(entry.executionId);
-      if (raw?.type !== 'tool-execution') throw new Error('Tool acceptance references a missing execution');
-      const content = JSON.parse(applyContentDelta(JSON.stringify(raw.result.content), entry.contentDelta));
-      validateNativeMessage({ ...raw.result, content });
-      if (
-        entry.parentId !== raw.parentId &&
-        !this.branchEntries(entry.parentId).some((item) => item.id === raw.parentId)
-      )
-        throw new Error('Tool acceptance does not belong to the execution branch');
-    }
-    if (entry.type === 'inbox-enqueued' && this.index.inboxIds.has(entry.item.id))
-      throw new Error('Inbox delivery ID already exists');
-    if (entry.type === 'inbox-failed' && !this.pendingInbox.has(entry.inboxId))
-      throw new Error('Inbox input is not pending');
+  private load(bytes: Buffer) {
+    const end = bytes.lastIndexOf(10) + 1;
+    if (!end) throw new Error('Invalid session log header');
+    const first = bytes.indexOf(10);
+    const header = JSON.parse(bytes.toString('utf8', 0, first));
     if (
-      entry.type === 'message' &&
-      entry.inboxId &&
-      (entry.message.role !== 'user' || !this.pendingInbox.has(entry.inboxId))
+      header?.type !== 'session' ||
+      header.version !== 1 ||
+      header.id !== this.sessionId ||
+      typeof header.createdAt !== 'string'
     )
-      throw new Error('Inbox input is not pending');
-    if (entry.type === 'context-replace') {
-      const state = this.context(entry.parentId);
-      applyReplacements(state, entry.replacements, entry.id);
-      const checker = new RequestMessages();
-      checker.append(state.contextMessages);
-      checker.complete();
+      throw new Error('Invalid session log header');
+    this.header = header;
+    for (let offset = first + 1; offset < end; ) {
+      const newline = bytes.indexOf(10, offset);
+      const entry = parseRecord(bytes.toString('utf8', offset, newline)) as SessionEntry;
+      this.validateEntry(entry);
+      this.remember(entry, offset, newline - offset);
+      offset = newline + 1;
     }
-    if (entry.type === 'model-attempt' && this.byId.get(entry.requestId)?.type !== 'model-request')
-      throw new Error('Model attempt references a missing request');
+    // An incomplete, unacknowledged final write can be discarded; complete corrupt records cannot.
+    if (!this.readOnly && end < bytes.length) {
+      checkFile(this.handle, this.file, bytes.length);
+      ftruncateSync(this.handle, end);
+      fsyncSync(this.handle);
+      this.length = end;
+    }
   }
 
-  protected recordAdded(entry: SessionEntry, address: RecordAddress) {
-    if (entry.type === 'message') this.index.messages.set(entry.id, address);
+  private validateEntry(entry: SessionEntry) {
+    if (
+      entry.seq !== this.records.length + 1 ||
+      !entryId.test(entry.id) ||
+      this.byId.has(entry.id) ||
+      (entry.parentId !== null && !this.byId.has(entry.parentId)) ||
+      typeof entry.timestamp !== 'string' ||
+      !Number.isFinite(Date.parse(entry.timestamp))
+    )
+      throw new Error('Invalid session log sequence or ancestry');
+    validateEvent(entry);
+  }
+
+  private remember(entry: SessionEntry, offset: number, length: number) {
+    freezeJson(entry);
+    this.records.push(entry);
+    this.byId.set(entry.id, entry);
+    if (advancesBranch(entry)) this.currentLeafId = entry.id;
+    const address = { id: entry.id, offset, length };
+    this.index.entries.set(entry.id, address);
     if (entry.type === 'plugin-record') {
-      const key = entry.owner.instanceId;
+      const key = entry.namespace;
       const addresses = this.index.records.get(key) ?? new Map();
       addresses.set(entry.key ?? entry.id, address);
       this.index.records.set(key, addresses);
     }
-    if (advancesBranch(entry)) {
-      const view = this.cachedContext;
-      if (view?.state.leafId === entry.parentId) {
-        projectContextEntry(view.state, entry, projectMessage(entry, this.execution));
-        if (entry.type === 'context-replace') {
-          view.checker = new RequestMessages();
-          view.checked = 0;
-        }
-      } else this.cachedContext = undefined;
+  }
+
+  private write(value: unknown) {
+    checkFile(this.handle, this.file, this.length);
+    const bytes = Buffer.from(JSON.stringify(value) + '\n');
+    for (let offset = 0; offset < bytes.length; ) {
+      const written = writeSync(this.handle, bytes, offset, bytes.length - offset, this.length + offset);
+      if (written <= 0) throw new Error('Session log write made no progress');
+      offset += written;
     }
-    if (advancesBranch(entry)) this.cachedProjection = undefined;
-    if (entry.type === 'session-setting') {
-      if (entry.value == null) this.settings.delete(entry.owner);
-      else this.settings.set(entry.owner, entry.value);
-    }
-    if (entry.type === 'tool-schema') this.schemas.set(entry.hash, entry.tools);
-    if (entry.type === 'inbox-paused') this.paused = true;
-    if (entry.type === 'inbox-enqueued') {
-      if (entry.item.resume) this.paused = false;
-      this.index.inboxIds.add(entry.item.id);
-      this.pendingInbox.set(entry.item.id, entry.item);
-    }
-    if (entry.type === 'inbox-consumed' || entry.type === 'inbox-cancelled')
-      for (const id of entry.ids) this.pendingInbox.delete(id);
-    if (entry.type === 'inbox-failed') {
-      const item = this.pendingInbox.get(entry.inboxId);
-      if (item) {
-        if (this.inboxFailures.length === 5) this.inboxFailures.shift();
-        this.inboxFailures.push({ ...queueEntry(item), state: 'failed', reason: entry.reason });
-        this.pendingInbox.delete(entry.inboxId);
+    fsyncSync(this.handle);
+    this.length += bytes.length;
+    return bytes.length - 1;
+  }
+
+  get leafId() {
+    return this.currentLeafId;
+  }
+
+  entries(after = 0) {
+    return this.records.slice(after);
+  }
+
+  branch(leafId: string | null = this.leafId) {
+    if (leafId !== null && !this.byId.has(leafId)) throw new Error('Unknown session branch');
+    const entries: SessionEntry[] = [];
+    for (
+      let entry = leafId && this.byId.get(leafId);
+      entry;
+      entry = entry.parentId && this.byId.get(entry.parentId)
+    )
+      entries.push(entry);
+    return entries.reverse();
+  }
+
+  private persist(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
+    if (this.closed) throw new Error('Session log is closed');
+    if (this.readOnly) throw new Error('Session log is read-only');
+    if (expectedLeafId !== undefined && expectedLeafId !== this.leafId)
+      throw new DomainError('conflict', 'Conversation changed; refresh before editing');
+    const value = JSON.parse(JSON.stringify(event)) as LogRecord;
+    const entry = {
+      ...value,
+      seq: this.records.length + 1,
+      id: randomBytes(16).toString('hex'),
+      parentId,
+      timestamp: new Date().toISOString(),
+    } as SessionEntry;
+    this.validateEntry(entry);
+    const offset = this.length;
+    let length: number;
+    try {
+      length = this.write({ ...entry, checksum: digest(entry) });
+    } catch (error) {
+      // The disk may contain a partial record. Prevent a later append from masking the damage.
+      try {
+        this.close();
+      } finally {
+        this.writeFailed?.(error);
       }
+      if (!this.writeFailed) throw error;
+      throw new DomainError('unavailable', 'Could not write conversation log. See session diagnostics.', {
+        cause: error,
+      });
     }
-    if (entry.type === 'message' && entry.inboxId) this.pendingInbox.delete(entry.inboxId);
-    this.index.wake = !this.paused && this.pendingInbox.size > 0;
-  }
-
-  setting(owner: string) {
-    return structuredClone(this.settings.get(owner));
-  }
-
-  firstUserInputId() {
-    return this.records.find(
-      (entry) => entry.type === 'message' && entry.inboxId && (entry.origin?.source ?? 'user') === 'user',
-    )?.id;
-  }
-
-  hasInbox(id: string) {
-    return this.index.inboxIds.has(id);
-  }
-
-  inboxPaused() {
-    return this.paused;
-  }
-
-  inbox() {
-    return structuredClone([...this.pendingInbox.values()]);
-  }
-
-  queue() {
-    return [...Array.from(this.pendingInbox.values(), queueEntry), ...structuredClone(this.inboxFailures)];
-  }
-
-  private execution = (id: string) => {
-    const raw = this.byId.get(id);
-    return raw?.type === 'tool-execution' ? raw.result : undefined;
-  };
-
-  originalMessage(id: string, raw = false) {
-    const entry = this.byId.get(id);
-    if (!entry) return;
-    return structuredClone(
-      raw && entry.type === 'tool-accepted'
-        ? this.execution(entry.executionId)
-        : projectMessage(entry, this.execution),
-    );
-  }
-
-  private contextAt(leafId = this.leafId) {
-    if (this.cachedContext?.state.leafId === leafId) return this.cachedContext;
-    const state = newContext();
-    for (const entry of this.branchEntries(leafId))
-      projectContextEntry(state, entry, projectMessage(entry, this.execution));
-    const view = { state, checker: new RequestMessages(), checked: 0 };
-    if (leafId === this.leafId) this.cachedContext = view;
-    return view;
-  }
-
-  context(leafId?: string | null) {
-    return structuredClone(this.contextAt(leafId).state);
-  }
-
-  projection(leafId?: string | null) {
-    // A display projection owns its timeline. Effective context is maintained on demand.
-    const project = () =>
-      projectLog(this.branchEntries(leafId), this.execution, this.contextAt(leafId).state);
-    if (leafId !== undefined) return structuredClone(project());
-    this.cachedProjection ??= project();
-    return structuredClone(this.cachedProjection);
-  }
-
-  recordRequest(snapshot: Omit<LlmRequest, 'signal'>, purpose?: 'summary') {
-    const projected = this.contextAt().state;
-    const { messages, tools, model, systemPrompt, thinkingLevel, maxTokens, inputMeasurement } = snapshot;
-    const patch = messagePatch(projected.contextMessages, messages);
-    const toolSchema = tools === undefined ? undefined : digest(tools);
-    if (toolSchema && tools && !this.schemas.has(toolSchema))
-      this.append({ type: 'tool-schema', hash: toolSchema, tools });
-    return this.append(
-      {
-        type: 'model-request',
-        request: {
-          model,
-          systemPrompt,
-          thinkingLevel,
-          maxTokens,
-          inputMeasurement,
-          toolSchema,
-          purpose,
-          ...(patch && { messagesPatch: patch }),
-        },
-      },
-      projected.leafId,
-    );
-  }
-
-  acceptToolResult(executionId: string, content: NativeToolMessage['content']) {
-    const raw = this.byId.get(executionId);
-    if (raw?.type !== 'tool-execution') throw new Error('Tool acceptance references a missing execution');
-    return this.append({
-      type: 'tool-accepted',
-      executionId,
-      contentDelta: contentDelta(JSON.stringify(raw.result.content), JSON.stringify(content)),
-    });
-  }
-
-  private requestMetadata(entry: Extract<SessionEntry, { type: 'model-request' }>) {
-    const { toolSchema, messagesPatch: _, purpose: _purpose, ...request } = entry.request;
-    const tools = toolSchema ? this.schemas.get(toolSchema) : undefined;
-    if (toolSchema && !tools) throw new Error('Missing recorded tool schema');
-    return tools ? { ...request, tools } : request;
-  }
-
-  private materializeRequest(entry: Extract<SessionEntry, { type: 'model-request' }>) {
-    const { messagesPatch } = entry.request;
-    const context = this.contextAt(entry.parentId).state.contextMessages;
-    let messages = context;
-    if (messagesPatch) {
-      const { start, deleteCount, insert } = messagesPatch;
-      if (
-        !Number.isSafeInteger(start) ||
-        start < 0 ||
-        start > context.length ||
-        !Number.isSafeInteger(deleteCount) ||
-        deleteCount < 0 ||
-        start + deleteCount > context.length ||
-        !Array.isArray(insert)
-      )
-        throw new Error('Invalid model request message splice');
-      messages = [...context.slice(0, start), ...insert, ...context.slice(start + deleteCount)];
-    }
-    const metadata = this.requestMetadata(entry);
-    return { ...metadata, messages };
-  }
-
-  private recordedRequest(id: string) {
-    const entry = this.byId.get(id);
-    if (entry?.type !== 'model-request') throw new Error('Model request not found');
+    const previousLeafId = this.leafId;
+    this.remember(entry, offset, length);
+    this.changed?.({ entry, previousLeafId, leafId: this.leafId });
     return entry;
   }
 
-  requestDefinition(id: string) {
-    return structuredClone(this.requestMetadata(this.recordedRequest(id)));
+  append(event: LogRecord, expectedLeafId?: string | null) {
+    return this.persist(event, this.leafId, expectedLeafId);
   }
 
-  requestSnapshot(id: string) {
-    return structuredClone(this.materializeRequest(this.recordedRequest(id)));
+  fork(event: LogRecord, parentId: string | null, expectedLeafId: string | null) {
+    if (!advancesBranch(event)) throw new Error('Cannot fork with a session-scoped record');
+    return this.persist(event, parentId, expectedLeafId);
   }
 
-  indexedEntry(id: string) {
-    const entry = this.byId.get(id);
-    if (!entry) throw new Error('Missing indexed session record');
-    return structuredClone(entry);
+  entry(id: string) {
+    return this.byId.get(id);
+  }
+
+  latest(namespace: string, key: string) {
+    const address = this.index.records.get(namespace)?.get(key);
+    if (address) return recordIn(this.entry(address.id), namespace);
+  }
+
+  serialize() {
+    if (this.closed) throw new Error('Session log is closed');
+    checkFile(this.handle, this.file, this.length);
+    return (
+      [
+        JSON.stringify(this.header),
+        ...this.records.map((entry) => JSON.stringify({ ...entry, checksum: digest(entry) })),
+      ].join('\n') + '\n'
+    );
+  }
+
+  close() {
+    if (!this.closed) {
+      this.closed = true;
+      closeSync(this.handle);
+    }
   }
 }
 
-function queueEntry(item: InboxItem): QueueEntry {
-  return {
-    id: item.id,
-    mode: item.mode,
-    origin: item.origin,
-    state: 'pending',
-    summary: (item.input?.userText || item.input?.attachments[0]?.name || item.text).slice(0, 180),
-  };
+export function syncDirectory(path: string) {
+  if (process.platform === 'win32') return;
+  const handle = openSync(path, constants.O_RDONLY);
+  try {
+    fsyncSync(handle);
+  } finally {
+    closeSync(handle);
+  }
 }
 
-function validateEvent(event: SessionEvent) {
+function validateEvent(event: StoredData<LogRecord>) {
   if (event.displays !== undefined && !Array.isArray(event.displays))
     throw new Error('Invalid record presentations');
   for (const display of event.displays ?? []) {
@@ -364,98 +329,21 @@ function validateEvent(event: SessionEvent) {
     displayContent(event, display);
   }
   switch (event.type) {
-    case 'message':
-      validateNativeMessage(event.message);
-      if (event.selection) {
-        if (event.message.role !== 'user') throw new Error('Invalid user model selection');
-        validateEvent({ type: 'model', model: event.selection.model });
-        if (event.selection.thinkingLevel !== undefined)
-          validateEvent({ type: 'thinking', level: event.selection.thinkingLevel });
-      }
-      return;
-    case 'model-request':
-      if (
-        !event.request ||
-        (event.request.toolSchema !== undefined && !/^[a-f0-9]{64}$/.test(event.request.toolSchema))
-      )
-        throw new Error('Invalid recorded model request');
-      return;
-    case 'tool-schema':
-      validateToolSchemas(event.tools);
-      if (!/^[a-f0-9]{64}$/.test(event.hash)) throw new Error('Invalid tool schema hash');
-      return;
-    case 'tool-execution':
-      validateNativeMessage(event.result);
-      if (event.result.role !== 'toolResult' || event.result.state !== 'finished')
-        throw new Error('Invalid completed tool execution');
-      return;
-    case 'tool-accepted':
-      if (!entryId.test(event.executionId)) throw new Error('Invalid tool execution reference');
-      return;
-    case 'model':
-      if (typeof event.model?.provider !== 'string' || typeof event.model.id !== 'string')
-        throw new Error('Invalid session model');
-      return;
-    case 'thinking':
-      if (event.level !== null && !isThinkingLevel(event.level)) throw new Error('Invalid thinking level');
-      return;
     case 'plugin-record': {
-      const { owner } = event;
-      if (
-        !owner ||
-        typeof owner.pluginId !== 'string' ||
-        typeof owner.instanceId !== 'string' ||
-        !pluginIdPattern.test(owner.pluginId) ||
-        !ownsRecord(owner.pluginId, owner.instanceId)
-      )
-        throw new Error('Invalid plugin record');
+      if (typeof event.namespace !== 'string' || !event.namespace.trim())
+        throw new Error('Invalid record namespace');
       if (event.scope !== undefined && (event.scope !== 'session' || event.displays?.length))
         throw new Error('Invalid plugin record scope');
+      if (
+        event.attachments !== undefined &&
+        (!Array.isArray(event.attachments) ||
+          event.attachments.some((id) => typeof id !== 'string' || !entryId.test(id)))
+      )
+        throw new Error('Invalid record attachment references');
       if (event.key !== undefined && (typeof event.key !== 'string' || !event.key))
         throw new Error('Invalid plugin record key');
       return;
     }
-    case 'diagnostic':
-      if (event.code !== 'invalid-tool-calls' && event.code !== 'executor-response')
-        throw new Error('Invalid session diagnostic');
-      return;
-    case 'context-replace':
-      if (!Array.isArray(event.replacements) || !event.replacements.length)
-        throw new Error('Invalid context replacement');
-      return;
-    case 'model-attempt':
-      if (!entryId.test(event.requestId) || !Number.isFinite(event.elapsedMs) || event.elapsedMs < 0)
-        throw new Error('Invalid model attempt');
-      return;
-    case 'session-setting':
-      if (!pluginIdPattern.test(event.owner)) throw new Error('Invalid session setting owner');
-      return;
-    case 'inbox-enqueued':
-      if (
-        typeof event.item?.id !== 'string' ||
-        !event.item.id ||
-        !messageModes.includes(event.item.mode) ||
-        typeof event.item.text !== 'string' ||
-        !Array.isArray(event.item.images)
-      )
-        throw new Error('Invalid session inbox item');
-      return;
-    case 'inbox-paused':
-      return;
-    case 'inbox-consumed':
-    case 'inbox-cancelled':
-      if (!Array.isArray(event.ids) || event.ids.some((id) => typeof id !== 'string'))
-        throw new Error('Invalid session inbox acknowledgement');
-      return;
-    case 'inbox-failed':
-      if (
-        typeof event.inboxId !== 'string' ||
-        !event.inboxId ||
-        typeof event.reason !== 'string' ||
-        !event.reason
-      )
-        throw new Error('Invalid inbox failure');
-      return;
     case 'branch':
       return;
     default:
@@ -469,14 +357,6 @@ function ownsRecord(pluginId: string, instanceId: string) {
   return slash > 0 && isScopeAddress(instanceId.slice(0, slash)) && instanceId.slice(slash + 1) === pluginId;
 }
 
-export function advancesBranch(entry: SessionEvent) {
-  return !(
-    (entry.type === 'plugin-record' && entry.scope === 'session') ||
-    entry.type === 'model-request' ||
-    entry.type === 'model-attempt' ||
-    entry.type === 'session-setting' ||
-    entry.type === 'tool-schema' ||
-    entry.type === 'tool-execution' ||
-    entry.type.startsWith('inbox-')
-  );
+export function advancesBranch(entry: LogRecord) {
+  return entry.type !== 'plugin-record' || entry.scope !== 'session';
 }

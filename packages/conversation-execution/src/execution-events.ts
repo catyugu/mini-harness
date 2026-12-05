@@ -1,0 +1,86 @@
+import type { Context } from 'mini-harness/cordis';
+import { scopeTarget } from '@mini-harness/plugin-api/scopes';
+import type { AgentEvent } from '@mini-harness/agent/api';
+import type { ModelFailure } from '@mini-harness/llm/request';
+import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { ModelChoice } from '@mini-harness/llm/vocabulary';
+import type { InputSource, PreparedMessage } from '@mini-harness/input/message';
+import type {
+  NativeUserMessage,
+  NativeToolMessage,
+  NativeMessage,
+  ModelRequestSnapshot,
+  ModelBinding,
+} from '@mini-harness/llm/api';
+
+import type { ToolTurn } from '@mini-harness/tools/execution';
+
+export interface StepContext extends ToolTurn {
+  readonly sessionId: string;
+  readonly cwd?: string;
+}
+
+import type { Transform } from './transforms.ts';
+
+type MessageProjection = Transform<NativeMessage[], StepContext>;
+
+export interface RequestPreparation extends StepContext {
+  readonly taskId: string;
+  readonly context: Context;
+  readonly binding: ModelBinding;
+  /** Project conversation messages for this turn's selected model. */
+  projectMessages(messages: NativeMessage[], signal: AbortSignal): Promise<NativeMessage[]>;
+}
+
+interface RequestRecovery extends RequestPreparation {
+  readonly failure: ModelFailure;
+}
+
+type ModelRetryHandler = (
+  failure: ModelFailure & { readonly sessionId: string },
+) => number | undefined | Promise<number | undefined>;
+
+export interface InputContext {
+  readonly sessionId: string;
+  readonly cwd?: string;
+  readonly model: Readonly<ModelChoice>;
+  readonly source: InputSource;
+  readonly original: PreparedMessage;
+  readonly signal: AbortSignal;
+}
+
+type InputPreparation = Transform<NativeUserMessage['content'], InputContext>;
+
+interface ToolResultContext extends StepContext {
+  readonly callId: string;
+  readonly tool: string;
+}
+
+type ToolResultTransform = Transform<NativeToolMessage['content'], ToolResultContext>;
+
+declare module 'mini-harness/cordis' {
+  interface Events {
+    /** Synchronous observer; presentations belong to the committed assistant message. */
+    'runs/records'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;
+    'runs/tool-result': ToolResultTransform;
+    'runs/prepare-input': InputPreparation;
+    /** Repeatable message projection, including ephemeral message contributions. */
+    'runs/project-messages': MessageProjection;
+    /** Prepare the final request once per logical turn. */
+    'runs/prepare-request': Transform<ModelRequestSnapshot, RequestPreparation>;
+    /** Repair the actual last attempt's prepared request, or return undefined to decline. */
+    'runs/recover-request': Transform<ModelRequestSnapshot, RequestRecovery>;
+    'runs/model-retry': ModelRetryHandler;
+  }
+}
+
+/** Dispatch the same scoped retry policy for every model execution. */
+export function modelRetry(ctx: Context, sessionId: string) {
+  return async (failure: ModelFailure) => {
+    const { signal, ...input } = failure;
+    for (const { context, callback } of ctx.events.listeners('runs/model-retry', scopeTarget(ctx))) {
+      const retry = await context.fiber.run((signal) => callback({ ...input, sessionId, signal }), signal);
+      if (retry !== undefined) return retry;
+    }
+  };
+}

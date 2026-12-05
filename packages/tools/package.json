@@ -9,10 +9,6 @@
     "./invocation": "./src/invocation.ts"
   },
   "miniHarness": {
-    "api": [
-      "./api",
-      "./execution"
-    ],
     "profileModules": {
       "@mini-harness/tools": "./src/manifest.ts",
       "@mini-harness/tool-executor": "./src/execution.ts#executor"

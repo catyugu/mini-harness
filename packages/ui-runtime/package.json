@@ -12,17 +12,6 @@
     "./plugin-settings": "./src/browser/plugin-settings.ts",
     "./keyed-registry": "./src/browser/keyed-registry.ts"
   },
-  "miniHarness": {
-    "api": [
-      "./bootstrap",
-      "./graph-api",
-      "./http",
-      "./projection-api",
-      "./remote-store",
-      "./plugin-settings",
-      "./keyed-registry"
-    ]
-  },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/transport": "workspace:*"

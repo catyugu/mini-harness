@@ -1,12 +1,12 @@
 import { runTool } from '@mini-harness/tools/execution';
-import { sendRun } from '../support/runs.ts';
+import { seedInboxPause, sendRun } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { StreamEvent } from '@mini-harness/runs/stream';
+import type { StreamEvent } from '@mini-harness/conversation-execution/stream';
 import { realpath } from 'node:fs/promises';
 
 test('enabled Shell runs consecutive commands without approval and respects read-only ancestry', async (t) => {
@@ -35,9 +35,10 @@ test('enabled Shell runs consecutive commands without approval and respects read
     (await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'readOnly' })).status,
     200,
   );
-  const child = ctx.harnessSessions.create({ parentId: session.id, permission: 'fullAccess' });
+  const child = ctx.harnessSessions.create({ parentId: session.id });
+  ctx.harnessConversationPermissions.set(child.id, 'fullAccess');
   const advertised = async (id: string) => {
-    await sendRun(ctx.harnessRuns, id, 'Inspect available tools');
+    await sendRun(ctx, id, 'Inspect available tools');
     return JSON.stringify(mock.requests.at(-1)?.tools ?? []);
   };
   for (const id of [session.id, child.id]) {
@@ -92,8 +93,9 @@ test('independent shell calls use one task, retain output channels and do not du
   await app.runtime.configuration.update({
     entries: { shell: { disabled: false, config: { timeoutMs: 1000 } } },
   });
-  const session = ctx.harnessSessions.create({ permission: 'fullAccess' });
-  ctx.harnessRuns.stop(session.id);
+  const session = ctx.harnessSessions.create();
+  ctx.harnessConversationPermissions.set(session.id, 'fullAccess');
+  seedInboxPause(ctx.harnessSessions.log(session.id));
   const tool = ctx.harnessTools
     .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
     .find(({ name }) => name === 'start_background');
@@ -131,14 +133,14 @@ test('foreground Shell streams live output and commits one final result', async 
     messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'shell', args: { command, timeoutMs: 15000 } },
   );
   await app.runtime.configuration.update({ entries: { shell: { disabled: false } } });
-  const { harnessRuns: runs, harnessSessions: sessions } = app.runtime.plugins.ctx;
+  const { harnessConversationExecution: runs, harnessSessions: sessions } = app.runtime.plugins.ctx;
   const { id } = sessions.create();
   const events: StreamEvent[] = [];
-  const work = sendRun(runs, id, 'Stream shell output', (event) => events.push(event));
+  const work = sendRun(app.runtime.plugins.ctx, id, 'Stream shell output', (event) => events.push(event));
   const release = () => writeFileSync(join(paths.cwd, 'release-shell-test'), '');
   try {
     await waitUntil(
-      () => runs.activity(id).tools,
+      () => runs.snapshot(id).tools,
       (tools) => tools.some((tool) => tool.streams?.stdout?.includes('live-shell-output')),
     );
     const active = (await request('/sessions/' + id + '/history')).body;
@@ -199,7 +201,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
       .find(({ name }) => name === 'start_background'),
     'background tool',
   );
-  ctx.harnessRuns.stop(session.id);
+  seedInboxPause(ctx.harnessSessions.log(session.id));
   const receipt = await runTool(background, 'background-approval', { tool: 'shell', arguments: { command } });
   const base = '/sessions/' + session.id + '/background';
   const workId = String(receipt.details?.workId);

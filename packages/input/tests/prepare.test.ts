@@ -9,9 +9,9 @@ test('attachments enforce encoding, format and byte limits without creating file
     { name: 'one.png', mimeType: 'image/png', data: png },
     { name: 'notes.md', mimeType: 'text/plain', data: Buffer.from('An attached note').toString('base64') },
   ]);
-  assert.equal(prepared.input.userText, '');
+  assert.equal(prepared.original.userText, '');
   assert.deepEqual(
-    prepared.input.attachments.map(({ name, mimeType }) => ({ name, mimeType })),
+    prepared.original.attachments.map(({ name, mimeType }) => ({ name, mimeType })),
     [
       { name: 'one.png', mimeType: 'image/png' },
       { name: 'notes.md', mimeType: 'text/plain' },
@@ -19,7 +19,7 @@ test('attachments enforce encoding, format and byte limits without creating file
   );
   assert.deepEqual(
     prepared.files.map(({ id }) => id),
-    prepared.input.attachments.map(({ id }) => id),
+    prepared.original.attachments.map(({ id }) => id),
   );
   assert.equal(prepared.images.length, 1);
   assert.match(prepared.text, /An attached note/);

@@ -42,6 +42,9 @@ importers:
       '@mini-harness/agent':
         specifier: workspace:*
         version: link:packages/agent
+      '@mini-harness/conversation-execution':
+        specifier: workspace:*
+        version: link:packages/conversation-execution
       '@mini-harness/host':
         specifier: workspace:*
         version: link:packages/host
@@ -60,9 +63,6 @@ importers:
       '@mini-harness/plugins':
         specifier: workspace:*
         version: link:packages/plugins
-      '@mini-harness/runs':
-        specifier: workspace:*
-        version: link:packages/runs
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:packages/sessions
@@ -102,18 +102,12 @@ importers:
 
   packages/agent:
     dependencies:
-      '@mini-harness/input':
-        specifier: workspace:*
-        version: link:../input
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../sessions
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools
@@ -129,15 +123,15 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@mini-harness/conversation-execution':
+        specifier: workspace:*
+        version: link:../conversation-execution
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
-      '@mini-harness/runs':
-        specifier: workspace:*
-        version: link:../runs
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -156,12 +150,12 @@ importers:
 
   packages/context-management:
     dependencies:
-      '@mini-harness/agent':
-        specifier: workspace:*
-        version: link:../agent
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@mini-harness/conversation-execution':
+        specifier: workspace:*
+        version: link:../conversation-execution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
@@ -174,9 +168,6 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
-      '@mini-harness/runs':
-        specifier: workspace:*
-        version: link:../runs
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -201,6 +192,9 @@ importers:
 
   packages/conversation:
     dependencies:
+      '@mini-harness/conversation-execution':
+        specifier: workspace:*
+        version: link:../conversation-execution
       '@mini-harness/file-preview':
         specifier: workspace:*
         version: link:../file-preview
@@ -213,9 +207,6 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
-      '@mini-harness/runs':
-        specifier: workspace:*
-        version: link:../runs
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -235,8 +226,44 @@ importers:
         specifier: workspace:*
         version: link:../workspaces
 
+  packages/conversation-execution:
+    dependencies:
+      '@mini-harness/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../input
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@mini-harness/models':
+        specifier: workspace:*
+        version: link:../models
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@mini-harness/plugin-api':
+        specifier: workspace:*
+        version: link:../plugin-api
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../sessions
+      '@mini-harness/tasks':
+        specifier: workspace:*
+        version: link:../tasks
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../tools
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../transport
+
   packages/conversation-title:
     dependencies:
+      '@mini-harness/conversation-execution':
+        specifier: workspace:*
+        version: link:../conversation-execution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
@@ -345,6 +372,9 @@ importers:
 
   packages/input:
     dependencies:
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../llm
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
@@ -405,42 +435,6 @@ importers:
         specifier: workspace:*
         version: link:../plugin-api
 
-  packages/runs:
-    dependencies:
-      '@mini-harness/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@mini-harness/input':
-        specifier: workspace:*
-        version: link:../input
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../llm
-      '@mini-harness/models':
-        specifier: workspace:*
-        version: link:../models
-      '@mini-harness/platform':
-        specifier: workspace:*
-        version: link:../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../plugin-api
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../sessions
-      '@mini-harness/tasks':
-        specifier: workspace:*
-        version: link:../tasks
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../tools
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../transport
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../ui-runtime
-
   packages/session-helper:
     dependencies:
       '@mini-harness/plugin-api':
@@ -452,21 +446,12 @@ importers:
 
   packages/sessions:
     dependencies:
-      '@mini-harness/input':
-        specifier: workspace:*
-        version: link:../input
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../llm
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../tools
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
@@ -491,6 +476,9 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@mini-harness/conversation-execution':
+        specifier: workspace:*
+        version: link:../conversation-execution
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
@@ -533,6 +521,9 @@ importers:
 
   packages/subagents:
     dependencies:
+      '@mini-harness/conversation-execution':
+        specifier: workspace:*
+        version: link:../conversation-execution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
@@ -542,9 +533,6 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
-      '@mini-harness/runs':
-        specifier: workspace:*
-        version: link:../runs
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../sessions

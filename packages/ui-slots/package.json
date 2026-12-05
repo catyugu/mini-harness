@@ -7,9 +7,6 @@
     "./browser/api": "./src/browser/api.ts"
   },
   "miniHarness": {
-    "api": [
-      "./browser/api"
-    ],
     "profileModules": {
       "@mini-harness/ui-slots": "./src/manifest.ts"
     }

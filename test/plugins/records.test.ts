@@ -1,4 +1,4 @@
-import { sendRun, activeRunCount } from '../support/runs.ts';
+import { conversationHistory, sendRun, activeRunCount } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -31,10 +31,10 @@ export const apply = (ctx) => {
     });
   assert.equal((await toggle(true)).status, 200);
   const { body: session } = await request('/sessions', 'POST', {});
-  await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Persist this conversation');
+  await sendRun(app.runtime.plugins.ctx, session.id, 'Persist this conversation');
   const route = '/extensions/records/entries';
   const value = { note: 'stored by the plugin' };
-  const beforePluginRecords = app.runtime.plugins.ctx.harnessSessions.log(session.id).projection().leafId;
+  const beforePluginRecords = conversationHistory(app.runtime.plugins.ctx, session.id).leafId;
   const notes = '/extensions/records/notes?id=' + session.id;
   const added = await request(route, 'POST', { id: session.id, value });
   assert.equal(added.status, 200);
@@ -74,7 +74,7 @@ export const apply = (ctx) => {
       .some(
         (entry) =>
           entry.type === 'plugin-record' &&
-          entry.owner.instanceId === 'records' &&
+          entry.namespace === 'plugin:records' &&
           entry.data.note === value.note,
       ),
   );
@@ -84,13 +84,10 @@ export const apply = (ctx) => {
     false,
   );
   const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
-  log.revise(
-    {
-      type: 'message',
-      message: { role: 'user', content: [{ type: 'text', text: 'New branch' }], timestamp: Date.now() },
-    },
+  log.fork(
+    { type: 'branch' },
     beforePluginRecords,
-    log.projection().leafId,
+    conversationHistory(app.runtime.plugins.ctx, session.id).leafId,
   );
   assert.deepEqual((await request(notes)).body, []);
   assert.deepEqual(

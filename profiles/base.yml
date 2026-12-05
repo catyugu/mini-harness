@@ -3,41 +3,47 @@ plugins:
     name: '@mini-harness/transport-runtime'
   - id: core:plugins-runtime
     name: '@mini-harness/plugins-runtime'
-  - id: core:workspace
+  - id: workspace
     name: '@mini-harness/workspaces'
-  - id: core:tool-policy
+  - id: tool-policy
     name: '@mini-harness/tool-policy'
-  - id: core:sessions
+  - id: sessions
     name: '@mini-harness/sessions'
   - id: core:tasks
     name: '@mini-harness/tasks'
-  - id: core:agent
+  - id: agent
     name: '@mini-harness/agent'
-  - id: core:tool-executor
+  - id: tool-executor
     name: '@mini-harness/tool-executor'
   - id: context-management
     name: '@mini-harness/context-management'
     live: true
-  - id: core:prompt
+  - id: prompt
     name: '@mini-harness/agent-prompt'
-  - id: core:prompt-defaults
+  - id: prompt-defaults
     name: '@mini-harness/prompt-defaults'
-  - id: core:model-catalog
-    name: '@mini-harness/model-catalog'
-  - id: core:model-store
+  - id: model-store
     name: '@mini-harness/model-store'
-  - id: core:llm
+  - id: model-runtime
     name: '@mini-harness/llm'
-  - id: core:pi-adapter
+  - id: pi-adapter
     name: '@mini-harness/pi-adapter'
-  - id: core:runs
-    name: '@mini-harness/runs'
+  - id: conversation-execution
+    name: '@mini-harness/conversation-execution'
+  - id: run-execution
+    name: '@mini-harness/run-execution'
+  - id: model-audit
+    name: '@mini-harness/model-audit'
+  - id: agent-reasoning
+    name: '@mini-harness/agent-reasoning'
+  - id: default-conversation-title
+    name: '@mini-harness/default-conversation-title'
   - id: conversation-title
     name: '@mini-harness/conversation-title'
-  - id: core:models
+  - id: recent-model
     name: '@mini-harness/models'
     live: true
-  - id: core:file-access
+  - id: file-access
     name: '@mini-harness/file-access'
   - id: files
     name: '@mini-harness/files'
@@ -52,7 +58,7 @@ plugins:
     name: '@mini-harness/shell'
   - id: session-helper
     name: '@mini-harness/session-helper'
-  - id: core:process
+  - id: process
     name: '@mini-harness/process-execution'
-  - id: core:tools
+  - id: tools
     name: '@mini-harness/tools'

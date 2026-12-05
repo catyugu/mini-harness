@@ -1,6 +1,6 @@
-import { sendRun, activeRunCount } from '../support/runs.ts';
+import { conversationHistory, sendRun, activeRunCount, seedInboxPause } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
-import { isViewMessage } from '@mini-harness/sessions/message';
+import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync, writeFileSync } from 'node:fs';
@@ -55,9 +55,15 @@ test(
       },
     });
     const parent = app.runtime.plugins.ctx.harnessSessions.create();
-    const toolEvents: Extract<import('@mini-harness/runs/stream').StreamEvent, { type: 'tool-end' }>[] = [];
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, parent.id, 'root task', (event) => {
-      if (event.type === 'tool-end') toolEvents.push(event);
+    const toolResults: Extract<
+      import('@mini-harness/conversation-execution/message').ViewMessage,
+      { role: 'toolResult' }
+    >[] = [];
+    await sendRun(app.runtime.plugins.ctx, parent.id, 'root task', (event) => {
+      if (event.type === 'branch')
+        toolResults.push(
+          ...event.entries.filter((entry) => entry.type === 'message' && entry.role === 'toolResult'),
+        );
     });
     await waitUntil(
       () => app.runtime.plugins.ctx.harnessSessions.descendants([parent.id]).length,
@@ -76,10 +82,13 @@ test(
     const childRecord = records[1],
       leafRecord = records[2];
     assert.ok(childRecord && leafRecord);
-    await app.runtime.plugins.ctx.harnessRuns.current(childRecord.id)?.result;
-    await app.runtime.plugins.ctx.harnessRuns.current(leafRecord.id)?.result;
-    const leafRun = expectPresent(app.runtime.plugins.ctx.harnessRuns.info(leafRecord.id), 'leaf run');
-    assert.deepEqual(app.runtime.plugins.ctx.harnessSessions.log(leafRecord.id).projection().model, {
+    await app.runtime.plugins.ctx.harnessConversationExecution.currentRun(childRecord.id)?.result;
+    await app.runtime.plugins.ctx.harnessConversationExecution.currentRun(leafRecord.id)?.result;
+    const leafRun = expectPresent(
+      app.runtime.plugins.ctx.harnessConversationExecution.info(leafRecord.id),
+      'leaf run',
+    );
+    assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, leafRecord.id).model, {
       provider: 'local-mock',
       id: 'mock-model',
     });
@@ -94,16 +103,13 @@ test(
       false,
     );
     assert.ok(
-      toolEvents.some(
-        (event) =>
-          event.message.toolState === 'finished' && event.message.details?.sessionId === childRecord.id,
+      toolResults.some(
+        (event) => event.toolState === 'finished' && event.details?.sessionId === childRecord.id,
       ),
     );
     const check = app.runtime.plugins.ctx.harnessSessions.create();
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, check.id, 'read policy');
-    const result = app.runtime.plugins.ctx.harnessSessions
-      .log(check.id)
-      .projection()
+    await sendRun(app.runtime.plugins.ctx, check.id, 'read policy');
+    const result = conversationHistory(app.runtime.plugins.ctx, check.id)
       .timeline.filter(isViewMessage)
       .find((message) => message.role === 'toolResult');
     assert.ok(result);
@@ -120,8 +126,8 @@ test(
       (count) => count === 0,
     );
     const ctx = app.runtime.plugins.ctx;
-    ctx.harnessRuns.stop(childRecord.id);
-    await sendRun(ctx.harnessRuns, leafRecord.id, 'Follow-up');
+    seedInboxPause(ctx.harnessSessions.log(childRecord.id));
+    await sendRun(ctx, leafRecord.id, 'Follow-up');
     const control = expectPresent(
       ctx.harnessTools.list({ resourceId: childRecord.id }).find(({ name }) => name === 'subagent_control'),
       'child status tool',
@@ -144,10 +150,7 @@ test(
       }),
     );
     assert.ok(exported.every(({ log }) => log?.includes('"type":"session"')));
-    assert.equal(
-      app.runtime.plugins.ctx.harnessSessions.log(leafRecord.id).projection().model?.id,
-      'mock-model',
-    );
+    assert.equal(conversationHistory(app.runtime.plugins.ctx, leafRecord.id).model?.id, 'mock-model');
   },
 );
 
@@ -166,17 +169,19 @@ test('stopping a root leaves its delegated child running', { timeout: 15000 }, a
   });
   const ctx = app.runtime.plugins.ctx;
   const parent = ctx.harnessSessions.create();
-  const pending = sendRun(ctx.harnessRuns, parent.id, 'start child');
+  const pending = sendRun(ctx, parent.id, 'start child');
   const aborted = assert.rejects(pending, /Stopped by the user/);
   await Promise.all([parentEntered.promise, childEntered.promise]);
   const child = ctx.harnessSessions.list().find(({ parentId }) => parentId === parent.id);
   assert.ok(child);
-  assert.equal(ctx.harnessRuns.stop(parent.id), true);
+  const { harnessConversationExecution: execution } = ctx;
+  const active = expectPresent(execution.currentRun(parent.id), 'parent run');
+  assert.equal(execution.stop(parent.id, active.id), true);
   await aborted;
-  assert.equal(ctx.harnessRuns.info(child.id)?.state, 'running');
+  assert.equal(ctx.harnessConversationExecution.info(child.id)?.state, 'running');
   held.release();
-  await ctx.harnessRuns.current(child.id)?.result;
-  assert.equal(ctx.harnessRuns.info(child.id)?.state, 'completed');
+  await ctx.harnessConversationExecution.currentRun(child.id)?.result;
+  assert.equal(ctx.harnessConversationExecution.info(child.id)?.state, 'completed');
   assert.equal(activeRunCount(ctx), 0);
   assert.equal(ctx.harnessSessions.export([parent.id]).length, 2);
 });
@@ -210,7 +215,7 @@ test(
     });
     await app.runtime.configuration.update({ entries: { subagents: { config: { maxParallel: 1 } } } });
     const parent = app.runtime.plugins.ctx.harnessSessions.create();
-    app.runtime.plugins.ctx.harnessRuns.stop(parent.id);
+    seedInboxPause(app.runtime.plugins.ctx.harnessSessions.log(parent.id));
     const tools = app.runtime.plugins.ctx.harnessTools;
     const delegate = expectPresent(
       tools
@@ -238,10 +243,12 @@ test(
       Boolean,
     );
     assert.ok(queued);
-    assert.equal(app.runtime.plugins.ctx.harnessRuns.info(queued.id)?.state, 'queued');
-    app.runtime.plugins.ctx.harnessRuns.stop(queued.id);
-    await app.runtime.plugins.ctx.harnessRuns.current(queued.id)?.result?.catch(() => {});
-    assert.equal(app.runtime.plugins.ctx.harnessRuns.info(queued.id)?.state, 'cancelled');
+    const execution = app.runtime.plugins.ctx.harnessConversationExecution;
+    const active = expectPresent(execution.currentRun(queued.id), 'queued child run');
+    assert.equal(active.snapshot().state, 'queued');
+    execution.stop(queued.id, active.id);
+    await assert.rejects(active.result, /Stopped by the user/);
+    assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(queued.id)?.state, 'cancelled');
     assert.equal(requests, 1);
     await app.runtime.configuration.update({ entries: { subagents: { config: { maxParallel: 2 } } } });
     await entered[1].promise;
@@ -264,7 +271,9 @@ test(
     held[1].release();
     await Promise.all(
       [first, second].map(
-        (result) => app.runtime.plugins.ctx.harnessRuns.current(String(result.details?.sessionId))?.result,
+        (result) =>
+          app.runtime.plugins.ctx.harnessConversationExecution.currentRun(String(result.details?.sessionId))
+            ?.result,
       ),
     );
     assert.equal(activeRunCount(app.runtime.plugins.ctx), 0);
@@ -286,7 +295,11 @@ test(
       }
       return 'Acknowledged';
     });
-    const { harnessRuns: runs, harnessSessions: sessions, harnessTools: tools } = app.runtime.plugins.ctx;
+    const {
+      harnessConversationExecution: execution,
+      harnessSessions: sessions,
+      harnessTools: tools,
+    } = app.runtime.plugins.ctx;
     const parent = sessions.create();
     const tool = (id: string, name: string) =>
       expectPresent(
@@ -299,7 +312,7 @@ test(
       model: 'mock-model',
     });
     const childId = String(child.details?.sessionId);
-    const childRun = expectPresent(runs.current(childId), 'child task');
+    const childRun = expectPresent(execution.currentRun(childId), 'child task');
     await entered.promise;
     await runTool(tool(parent.id, 'send_message'), 'steer-child', {
       sessionId: childId,
@@ -314,27 +327,22 @@ test(
       },
       { executionId: childRun.id },
     );
-    assert.equal(runs.current(childId)?.id, childRun.id);
+    assert.equal(execution.currentRun(childId)?.id, childRun.id);
     assert.equal(childRun.signal.aborted, false);
-    await expectPresent(runs.current(parent.id), 'awakened parent').result;
-    assert.equal(runs.current(childId)?.id, childRun.id);
+    await expectPresent(execution.currentRun(parent.id), 'awakened parent').result;
+    assert.equal(execution.currentRun(childId)?.id, childRun.id);
     held.release();
     await childRun.result;
-    await waitUntil(() => sessions.hasInbox(parent.id, childRun.id + ':settled'), Boolean);
-    await runs.current(parent.id)?.result;
-    const childInputs = runs
+    await waitUntil(() => execution.hasInbox(parent.id, childRun.id + ':settled'), Boolean);
+    await execution.currentRun(parent.id)?.result;
+    const childInputs = execution
       .history(childId)!
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user');
     assert.equal(childInputs.length, 2);
-    assert.ok(
-      childInputs.every(
-        ({ runId, origin }) => runId === childRun.id && origin?.senderSessionId === parent.id,
-      ),
-    );
-    const parentInputs = sessions
-      .log(parent.id)
-      .projection()
+    assert.ok(childInputs.every(({ origin }) => origin.senderSessionId === parent.id));
+    assert.equal(execution.info(childId)?.inputEntryId, childInputs[1].id);
+    const parentInputs = conversationHistory(app.runtime.plugins.ctx, parent.id)
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user');
     assert.equal(parentInputs.length, 2);

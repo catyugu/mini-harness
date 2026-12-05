@@ -196,30 +196,6 @@ fieldset:disabled .model-catalog-drag {
   padding-inline: 8px;
   font-size: var(--font-meta);
 }
-.thinking-picker {
-  max-width: calc(100vw - 16px);
-}
-#thinkingResults {
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-#thinkingResults .model-option {
-  display: flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: var(--font-ui);
-}
-#thinkingResults .model-option[aria-selected='true'] {
-  background: var(--selected);
-}
-#thinkingResults .model-option[aria-selected='true']::after {
-  content: '✓';
-  margin-left: auto;
-  color: var(--focus);
-}
 .model-picker {
   padding: var(--space);
   min-height: 0;

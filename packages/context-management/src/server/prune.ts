@@ -1,5 +1,5 @@
 import type { NativeMessage } from '@mini-harness/llm/api';
-import type { ContextReplacement, SessionContext } from '@mini-harness/sessions/log-api';
+import type { ContextReplacement, SessionContext } from '@mini-harness/conversation-execution/model-context';
 
 const toolLimit = 8000;
 
@@ -15,9 +15,9 @@ function excerpt(text: string, limit: number) {
 }
 
 /** Bound text per tool result, retaining the positions of original image parts. */
-export function prune({ contextMessages, contextEntryIds }: SessionContext): ContextReplacement[] {
-  return contextMessages
-    .flatMap((message, start) => {
+export function prune({ entries }: SessionContext): ContextReplacement[] {
+  return entries
+    .flatMap(({ message, entryId }, start) => {
       if (message.role !== 'toolResult') return [];
       const texts = message.content.filter((part) => part.type === 'text');
       if (texts.reduce((sum, part) => sum + part.text.length, 0) <= toolLimit) return [];
@@ -27,7 +27,7 @@ export function prune({ contextMessages, contextEntryIds }: SessionContext): Con
       const diagnostics = typeof message.details?.diagnostics === 'string' ? message.details.diagnostics : '';
       const note =
         '\n' +
-        reference(contextEntryIds[start], 'Tool output shortened') +
+        reference(entryId, 'Tool output shortened') +
         '\n' +
         [diagnostics, ...paths].join('\n').slice(0, 1500);
       const limit = Math.floor((toolLimit - note.length) / texts.length);
@@ -64,14 +64,11 @@ export function offloadMessage(message: NativeMessage, id: string): NativeMessag
 }
 
 /** Offload historical images before the first unconsumed user input. */
-export function offloadImages(
-  { contextMessages, contextEntryIds }: SessionContext,
-  before: number,
-): ContextReplacement[] {
+export function offloadImages({ entries }: SessionContext, before: number): ContextReplacement[] {
   const result: ContextReplacement[] = [];
-  for (const [start, message] of contextMessages.entries()) {
+  for (const [start, { message, entryId }] of entries.entries()) {
     if (start >= before) break;
-    const replacement = offloadMessage(message, contextEntryIds[start]);
+    const replacement = offloadMessage(message, entryId);
     if (replacement === message) continue;
     result.push({ start, deleteCount: 1, preserveSource: true, insert: [replacement] });
   }

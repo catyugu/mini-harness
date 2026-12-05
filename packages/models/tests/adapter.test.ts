@@ -193,7 +193,7 @@ test('built-in edits retain native routing and credentials, including after rest
 
   await store.saveProvider({ id, baseUrl: mock.url, key: 'groq-local-key', models: [] });
   assert.deepEqual(store.providers().find((provider) => provider.id === id)?.models, []);
-  assert.equal(adapter.accepts({ provider: id, id: defaults[0].id }), false);
+  assert.equal(store.resolve({ provider: id, id: defaults[0].id }), undefined);
   const model = { provider: id, id: 'registered-model' };
   await store.saveProvider({
     id,
@@ -203,7 +203,7 @@ test('built-in edits retain native routing and credentials, including after rest
   await store.refresh();
   assert.deepEqual(store.resolve(model)?.model, model);
   assert.equal(store.resolve(model)?.capabilities.name, defaults[0].name);
-  assert.equal(adapter.accepts({ ...model, id: 'unregistered-model' }), false);
+  assert.equal(store.resolve({ ...model, id: 'unregistered-model' }), undefined);
   const events: LlmEvent[] = [];
   for await (const event of adapter.stream({
     model,
@@ -255,7 +255,7 @@ test('built-in edits retain native routing and credentials, including after rest
   assert.ok(restored && restored.storedCredential && !restored.custom);
   assert.equal(restored.baseUrl, restored.defaultBaseUrl);
   assert.deepEqual(restored.models, defaults);
-  assert.equal(adapter.accepts(model), false);
+  assert.equal(store.resolve(model), undefined);
 });
 
 test('invalid provider refresh leaves the working catalog intact and unsupported images never issue a request', async (t) => {

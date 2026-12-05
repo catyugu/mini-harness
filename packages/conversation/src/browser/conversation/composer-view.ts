@@ -1,12 +1,8 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ConversationPermission } from '@mini-harness/sessions/identity';
-import { bindPopover, fromMarkup, required, scopedElements } from '@mini-harness/ui-primitives/primitives';
-import { messageModes, type MessageMode } from '@mini-harness/sessions/queue';
-import { modeLabel } from './queue-view.ts';
-import { icon } from '@mini-harness/ui-primitives/icons';
+import { fromMarkup, required, scopedElements } from '@mini-harness/ui-primitives/primitives';
 import { promptEditor } from './prompt-editor.ts';
-import { createComposer } from './composer.ts';
-import { isRunning } from '@mini-harness/runs/run-state';
+import { createComposer, createSendButton } from './composer.ts';
+import { isRunning } from '@mini-harness/conversation-execution/stream';
 
 export function mountComposer(ctx: Context, signal: AbortSignal) {
   const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: model } = ctx;
@@ -17,26 +13,20 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
           <div id="promptEditor"></div>
           <div class="composer-footer ui-row">
             <div class="ui-row ui-fill">
-              <button id="permissionSelect" class="permission-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="permissionResults"></button>
-              <div id="permissionPicker" class="ui-popover permission-picker" popover="auto">
-                <div id="permissionResults" role="listbox" aria-label="Conversation permissions"></div>
-              </div>
+              <div id="composerPolicy"></div>
               <div id="composerTools" class="ui-fill"></div>
             </div>
             <div class="composer-secondary ui-row">
               <div id="composerPrimary" class="ui-row"></div>
-              <select id="messageMode" class="small-button" aria-label="Message sending mode" hidden></select>
+              <div id="composerDelivery"></div>
               <div class="ui-row ui-fixed">
                 <button id="stop" type="button" aria-label="Stop response" hidden data-icon="stop"></button>
-                <button id="send" type="submit" aria-label="Send" data-icon="send"></button>
+                <div id="composerSubmit"></div>
               </div>
             </div>
           </div>
         </form>`) as HTMLFormElement;
   const { element } = scopedElements(composer);
-  const modeSelect = element<'select'>('messageMode');
-  for (const mode of messageModes) modeSelect.add(new Option(modeLabel[mode], mode));
-  modeSelect.onchange = () => model.chooseMode(modeSelect.value as MessageMode);
   const editor = promptEditor(
     element('promptEditor'),
     (path) => {
@@ -52,6 +42,18 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     'More composer controls',
     signal,
   );
+  const removePolicy = ctx.miniSlots.define(
+    'conversation.composer-policy',
+    element('composerPolicy'),
+    'single',
+  );
+  signal.addEventListener('abort', removePolicy, { once: true });
+  const removeDelivery = ctx.miniSlots.define(
+    'conversation.composer-delivery',
+    element('composerDelivery'),
+    'single',
+  );
+  signal.addEventListener('abort', removeDelivery, { once: true });
   const removeActions = ctx.miniSlots.define('conversation.composer', tools);
   signal.addEventListener('abort', removeActions, { once: true });
   const removePrimary = ctx.miniSlots.define(
@@ -60,74 +62,18 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     'single',
   );
   signal.addEventListener('abort', removePrimary, { once: true });
-  const permissionButton = element<'button'>('permissionSelect');
-  const permissionPopup = element('permissionPicker');
-  const permissionResults = element('permissionResults');
-  const permissionLabels: Record<ConversationPermission, string> = {
-    standard: 'Standard',
-    readOnly: 'Read-only',
-    fullAccess: 'Full access',
-  };
-  let previousPermission: ConversationPermission | undefined;
-  const permissionOptions: Array<{ value: ConversationPermission; description: string }> = [
-    {
-      value: 'fullAccess',
-      description: 'Run enabled tools without optional policy restrictions',
-    },
-    {
-      value: 'standard',
-      description: 'Run enabled tools with their standard policies',
-    },
-    { value: 'readOnly', description: 'Only tools declared read-only' },
-  ];
-  function renderPermission() {
-    const current = model.permission();
-    if (current === previousPermission) return;
-    previousPermission = current;
-    const label = permissionLabels[current];
-    permissionButton.replaceChildren(
-      icon(current === 'readOnly' ? 'lock' : current === 'fullAccess' ? 'unlock' : 'shield'),
-      document.createTextNode(label),
-      icon('chevron'),
-    );
-    permissionButton.setAttribute('aria-label', 'Permissions: ' + label);
-    permissionButton.title = 'Conversation permissions: ' + label;
-    permissionResults.replaceChildren(
-      ...permissionOptions.map(({ value, description }) => {
-        const option = document.createElement('button');
-        option.type = 'button';
-        option.className = 'permission-option';
-        option.setAttribute('role', 'option');
-        option.setAttribute('aria-selected', String(value === current));
-        const name = document.createElement('strong');
-        name.textContent = permissionLabels[value];
-        const details = document.createElement('small');
-        details.textContent = description;
-        option.append(name, details);
-        option.onclick = async () => {
-          permissionPopup.hidePopover();
-          permissionButton.focus();
-          if (value === model.permission()) return;
-          permissionButton.disabled = true;
-          await model.setPermission(value).catch(browser.report);
-          permissionButton.disabled = false;
-        };
-        return option;
-      }),
-    );
-  }
-  const openPermission = bindPopover(permissionButton, permissionPopup, signal, {
-    width: 290,
-    prefer: 'above',
-  });
-  permissionButton.onclick = () => {
-    if (permissionPopup.matches(':popover-open')) permissionPopup.hidePopover();
-    else {
-      openPermission();
-      permissionResults.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
-    }
-  };
-
+  const removeSubmit = ctx.miniSlots.define(
+    'conversation.composer-submit',
+    element('composerSubmit'),
+    'single',
+  );
+  signal.addEventListener('abort', removeSubmit, { once: true });
+  const removeDefaultSubmit = ctx.miniSlots.register(
+    'conversation.composer-submit',
+    (signal) => createSendButton(ctx, signal).node,
+    { key: 'send' },
+  );
+  signal.addEventListener('abort', removeDefaultSubmit, { once: true });
   let previousDraftScope = '';
   function render(focus = false) {
     const current = model.draft(),
@@ -143,16 +89,9 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     const banner = element('draftMode');
     banner.hidden = !current.editTitle;
     required(banner.querySelector('span')).textContent = current.editTitle ?? '';
-    const sendButton = element<'button'>('send');
-    const sendLabel = running ? 'Send with ' + modeLabel[model.mode()] : 'Send';
-    sendButton.setAttribute('aria-label', sendLabel);
-    sendButton.title = sendLabel;
-    modeSelect.hidden = !running;
-    modeSelect.value = model.mode();
     element<'button'>('stop').hidden = !running;
     element<'button'>('stop').disabled = state.status === 'cancelling';
-    ui.render(state.status === 'loading' || model.sending());
-    renderPermission();
+    ui.render();
     if (focus) {
       editor.focus();
       editor.select(model.cursor());
@@ -190,7 +129,6 @@ export function mountComposer(ctx: Context, signal: AbortSignal) {
     ui.refresh(true);
   }, signal);
   runs.subscribe(['run', 'status'], () => render(), signal);
-  browser.onConversationChange(renderPermission, signal);
   ctx.miniSelection.addEventListener('focus-composer', () => editor.focus(), { signal });
   render();
   return composer;

@@ -14,4 +14,4 @@ The Subagents browser contribution lists direct child conversations beside the w
 
 Use Plugins → Subagents to edit the run limits and select a child model from the configured catalog. Choosing **Inherit parent model** clears the override.
 
-Subagents consumes the Runs settlement event after the terminal record is committed. It sends a stable, deduplicated completion message to the parent Inbox and uses Run records and existing assistant messages to retry delivery on startup.
+Subagents consumes the Conversation Execution settlement event after the terminal record is committed. It sends a stable, deduplicated completion message to the parent Inbox and uses Run records and existing assistant messages to retry delivery on startup.

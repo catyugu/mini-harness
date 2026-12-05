@@ -27,6 +27,8 @@ Use `code-block` on a `pre` or a container of preformatted content to share the 
 
 Use `overflowActions(host, label, signal)` for a constrained row with a native overflow popover. Pass the ordered elements to the returned placement function. An owner with fixed sibling controls can supply a bounding element and the available width. The same elements move between the row and the menu as room changes. The primitive measures each contribution in its own max-content box, with the same viewport cap and inherited typography in both locations. Controls can size their own content inside that box.
 
+The built-in composer uses the same choice picker for sending mode and thinking level. The picker combines a quiet button, a popover and listbox options with a selected indicator and keyboard navigation.
+
 Use `bindPopover(trigger, panel, signal, options)` for native popovers. The returned function opens the panel with the trigger as its source. The binding tracks the trigger's position and the panel's size while open and reflects native visibility in `aria-expanded`.
 
 ## Markdown and lifecycle

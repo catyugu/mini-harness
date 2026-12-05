@@ -1,21 +1,13 @@
-import type { Context } from 'mini-harness/cordis';
 import { isDeepStrictEqual } from 'node:util';
-import {
-  assistantFailed,
-  validateNativeMessage,
-  validateRequestSnapshot,
-  type ToolCallPart,
-} from '@mini-harness/llm/api';
+import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm/api';
 import type { AgentEvent, AgentPort, AgentRun } from './api.ts';
-import { requestModel } from './model-request.ts';
+import { requestModel } from '@mini-harness/llm/request';
 
 export class AgentLoop implements AgentPort {
   constructor(private readonly limit: () => number) {}
 
-  async run(ctx: Context, input: AgentRun) {
+  async run(input: AgentRun) {
     const { signal } = input;
-    const llm = ctx.get('harnessLlm');
-    if (!llm) throw new Error('Required service is unavailable: harnessLlm');
     const maxTurns = this.limit();
     const knownCalls = new Set<string>();
     for (let turn = 1; turn <= maxTurns; turn++) {
@@ -24,31 +16,30 @@ export class AgentLoop implements AgentPort {
       input.onEvent?.({ type: 'phase', phase: 'model', turn });
       input.onEvent?.({ type: 'assistant-start' });
       const original = await requestModel(
-        llm,
+        step.binding,
         { ...step.request, signal },
         {
-          request(request) {
-            for (const id of validateRequestSnapshot(request)) knownCalls.add(id);
-            input.onEvent?.({ type: 'request', request });
+          onRequest(snapshot, toolCallIds) {
+            for (const id of toolCallIds) knownCalls.add(id);
+            return step.onRequest?.(snapshot, toolCallIds);
           },
           delta: (text) => input.onEvent?.({ type: 'delta', text }),
           thinking: (text) => input.onEvent?.({ type: 'thinking', text }),
-          attempt: (metrics) => input.onEvent?.({ type: 'model-attempt', metrics }),
           retry: input.retry,
           async recover(request, failure) {
             const next = await step.recover?.(request, failure);
             if (!next) return;
             step = { ...step, request: next };
             input.onEvent?.({ type: 'assistant-start' });
-            return { ...next, signal };
+            return next;
           },
         },
       );
-      const { request, executor, execution, deliver } = step;
+      const { request, protocol, executeTools, execution } = step;
       let result = original;
       let diagnostic: Extract<AgentEvent, { type: 'assistant' }>['diagnostic'];
-      if (!assistantFailed(original)) {
-        result = executor.interpret(original, { model: request.model, turn, signal });
+      if (protocol && !assistantFailed(original)) {
+        result = protocol.interpret(original, { model: request.model, turn, signal });
         if (!isDeepStrictEqual(result, original))
           diagnostic = { code: 'executor-response', message: original };
       }
@@ -76,7 +67,7 @@ export class AgentLoop implements AgentPort {
       if (calls.length) {
         input.onEvent?.({ type: 'phase', phase: 'tools', turn });
         const pending = new Map(calls.map((call) => [call.id, call]));
-        await executor.execute(calls, step.tools, {
+        await executeTools(calls, step.tools, {
           ...execution,
           signal,
           async deliver(result, workSignal) {
@@ -85,7 +76,7 @@ export class AgentLoop implements AgentPort {
               throw new Error('Unmatched tool executor result: ' + result.toolCallId);
             validateNativeMessage(result);
             pending.delete(call.id);
-            await deliver?.(result, workSignal, call);
+            await execution.deliver(result, workSignal);
           },
         });
         signal.throwIfAborted();

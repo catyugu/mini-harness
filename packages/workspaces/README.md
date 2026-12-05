@@ -21,7 +21,7 @@ The [server API](src/server/api.ts) also exposes listing, renaming, complete-ord
 
 ## Activation and projections
 
-The base Profile's `core:workspace` entry mounts `@mini-harness/workspaces`. It requires application paths, Profile scope/configuration services and `harnessChanges`; HTTP routes are registered when `harnessRoutes` is present. The separate `core:workspaces-data` browser entry provides `miniWorkspaces`, a read projection consumed by browser features.
+The base Profile's `workspace` entry mounts `@mini-harness/workspaces`. It requires application paths, Profile scope/configuration services and `harnessChanges`; HTTP routes are registered when `harnessRoutes` is present. The separate `workspaces-data` browser entry provides `miniWorkspaces`, a read projection consumed by browser features.
 
 The [server setup](src/server/setup.ts) publishes the `workspaces` projection and the `/api/workspaces` routes. Catalog changes invalidate the projection; membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
 

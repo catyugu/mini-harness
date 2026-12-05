@@ -1,10 +1,9 @@
-import { type RunInfo, isRunning } from '@mini-harness/runs/run-state';
+import { type RunInfo, isRunning } from '@mini-harness/conversation-execution/stream';
 import { required } from '@mini-harness/ui-primitives/primitives';
 
 export function createRunSummary(root: HTMLElement, onDispose: (cleanup: () => void) => void) {
   const status = required(root.querySelector('span'));
   const elapsed = required(root.querySelector('time'));
-  const changedFiles = required(root.querySelector<HTMLDetailsElement>('#changedFiles'));
   const states = {
     queued: 'Queued',
     running: 'Running',
@@ -19,7 +18,7 @@ export function createRunSummary(root: HTMLElement, onDispose: (cleanup: () => v
   function renderElapsed() {
     if (!current) return;
     const end = current.finishedAt ? Date.parse(current.finishedAt) : Date.now();
-    const seconds = Math.max(0, Math.floor((end - Date.parse(current.startedAt)) / 1000));
+    const seconds = Math.max(0, Math.floor((end - Date.parse(current.createdAt)) / 1000));
     elapsed.textContent =
       seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
   }
@@ -35,20 +34,6 @@ export function createRunSummary(root: HTMLElement, onDispose: (cleanup: () => v
     if (!run) return;
     root.dataset.state = run.state;
     status.textContent = states[run.state];
-    const paths = run.changedFiles ?? [];
-    changedFiles.hidden = paths.length === 0;
-    if (!paths.length) changedFiles.open = false;
-    else {
-      required(changedFiles.querySelector('summary')).textContent =
-        paths.length + (paths.length === 1 ? ' file changed' : ' files changed');
-      required(changedFiles.querySelector('ul')).replaceChildren(
-        ...paths.map((path) => {
-          const item = document.createElement('li');
-          item.textContent = path;
-          return item;
-        }),
-      );
-    }
     renderElapsed();
   };
 }

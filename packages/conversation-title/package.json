@@ -7,11 +7,13 @@
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/models": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sessions": "workspace:*"
   },
   "miniHarness": {
     "profileModules": {
-      "@mini-harness/conversation-title": "./src/manifest.ts"
+      "@mini-harness/conversation-title": "./src/manifest.ts",
+      "@mini-harness/default-conversation-title": "./src/default.ts"
     }
   }
 }

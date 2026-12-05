@@ -1,43 +1,31 @@
-import type { Context } from 'mini-harness/cordis';
+import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
 import type {
-  LlmRequest,
-  ModelAttemptMetrics,
-  ModelErrorKind,
+  ModelRequestSnapshot,
+  ModelBinding,
   ToolCallPart,
   NativeAssistantMessage,
-  NativeToolMessage,
 } from '@mini-harness/llm/api';
 import type { ResolvedTool } from '@mini-harness/tools/api';
-import type { ToolExecution, ToolExecutorPort } from '@mini-harness/tools/execution';
-
-type Request = Omit<LlmRequest, 'signal'>;
-
-export interface ModelFailure {
-  readonly model: Readonly<LlmRequest['model']>;
-  readonly attempt: number;
-  readonly error: string;
-  readonly kind?: ModelErrorKind;
-  readonly signal: AbortSignal;
-}
-export type ModelRetry = { delayMs?: number };
+import type { ToolCallbacks, ToolExecutor, ToolProtocol } from '@mini-harness/tools/execution';
 
 export interface AgentTurn {
-  request: Request;
-  executor: ToolExecutorPort;
+  binding: ModelBinding;
+  request: ModelRequestSnapshot;
+  executeTools: ToolExecutor;
+  protocol?: ToolProtocol;
   tools: ReadonlyMap<string, ResolvedTool>;
-  execution?: Omit<ToolExecution, 'signal' | 'deliver'>;
+  execution: ToolCallbacks;
+  /** Observe each request version and its attempts for this turn. */
+  onRequest?: ModelRequestLifecycle;
   /** Repair the actual failed request within this turn, or decline recovery. */
   recover?(
-    request: LlmRequest,
+    request: ModelRequestSnapshot,
     failure: ModelFailure,
-  ): LlmRequest | undefined | Promise<LlmRequest | undefined>;
-  deliver?(result: NativeToolMessage, signal: AbortSignal, call: ToolCallPart): Promise<void>;
+  ): ModelRequestSnapshot | undefined | Promise<ModelRequestSnapshot | undefined>;
 }
 
 export type AgentEvent =
   | { type: 'phase'; phase: 'model' | 'tools'; turn: number }
-  | { type: 'request'; request: Request }
-  | { type: 'model-attempt'; metrics: ModelAttemptMetrics }
   | { type: 'assistant-start' }
   | { type: 'delta'; text: string }
   | { type: 'thinking'; text: string }
@@ -53,7 +41,7 @@ export type AgentEvent =
 export type AgentRun = {
   signal: AbortSignal;
   onEvent?(event: AgentEvent): void;
-  retry?(failure: ModelFailure): ModelRetry | undefined | Promise<ModelRetry | undefined>;
+  retry?(failure: ModelFailure): number | undefined | Promise<number | undefined>;
   /** The caller owns the context and supplies a complete turn. */
   prepare(turn: number): AgentTurn | Promise<AgentTurn>;
   afterTurn?(
@@ -62,7 +50,7 @@ export type AgentRun = {
 };
 
 export interface AgentPort {
-  run(ctx: Context, input: AgentRun): Promise<NativeAssistantMessage>;
+  run(input: AgentRun): Promise<NativeAssistantMessage>;
 }
 
 declare module 'mini-harness/cordis' {

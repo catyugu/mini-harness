@@ -4,6 +4,22 @@ export interface ModelSelection {
   id?: string;
 }
 
+export interface ModelOptions {
+  model?: ModelSelection;
+  thinkingLevel?: ThinkingLevel | null;
+}
+
+export interface ResolvedModelOptions {
+  model: ModelChoice;
+  thinkingLevel?: ThinkingLevel;
+}
+
+export interface ImagePart {
+  readonly type: 'image';
+  readonly mimeType: string;
+  readonly data: string;
+}
+
 export interface ModelChoice {
   provider: string;
   id: string;
@@ -21,3 +37,20 @@ export function isThinkingLevel(value: unknown): value is ThinkingLevel {
 }
 
 export const toolNamePattern = /^[a-zA-Z0-9_-]{1,64}$/;
+
+export interface ModelSummary extends ModelChoice {
+  name: string;
+  configured: boolean;
+  thinkingLevels: ThinkingLevel[];
+  input: readonly ('text' | 'image')[];
+}
+
+export interface ProviderModel {
+  id: string;
+  name: string;
+  input: readonly ('text' | 'image')[];
+  contextWindow: number;
+  maxTokens: number;
+  reasoning: boolean;
+  thinkingLevels?: ThinkingLevel[];
+}

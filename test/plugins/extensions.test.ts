@@ -1,5 +1,9 @@
-import { sendRun } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/sessions/message';
+import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
+import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
+import { modelContext, modelMessages } from '@mini-harness/conversation-execution/model-context';
+import { modelAuditEntries, requestSnapshot } from '@mini-harness/conversation-execution/model-audit';
+import { conversationHistory, sendRun, seedInbox } from '../support/runs.ts';
+import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -57,7 +61,7 @@ export const apply = (ctx) => {
   const sibling = app.runtime.plugins.ctx.harnessSessions.create();
   async function prompt(id: string) {
     const input = 'Inspect prompt for ' + id;
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, id, input);
+    await sendRun(app.runtime.plugins.ctx, id, input);
     return expectPresent(prompts.get(input), 'system message');
   }
   const configured = await request('/settings', 'PATCH', {
@@ -105,7 +109,7 @@ import { appendFileSync } from 'node:fs';
 export const provide = ['inputTransform'];
 export const apply = (ctx) => {
       ctx.provide('inputTransform', true);
-      ctx.on("agent/prepare-input", (content, { original }) => {
+      ctx.on("runs/prepare-input", (content, { original }) => {
         appendFileSync(${JSON.stringify(trace)}, 'prepare ' + original.userText + '\\n');
         if (original.userText === 'Blocked') throw new Error('fixture input denied');
         return [...content, { type: 'text', text: '[z]' }];
@@ -120,7 +124,7 @@ export const apply = (ctx) => {
     `
 export const inject = ['inputTransform'];
 export const apply = (ctx) => {
-      ctx.on("agent/prepare-input", (content) => [...content, { type: 'text', text: '[a]' }]);
+      ctx.on("runs/prepare-input", (content) => [...content, { type: 'text', text: '[a]' }]);
     };
 `,
   );
@@ -139,16 +143,10 @@ export const apply = (ctx) => {
   const registry = plugins.ctx.harnessSessions;
   const session = registry.create();
   const log = registry.log(session.id);
-  log.append({
-    type: 'inbox-enqueued',
-    item: { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] },
-  });
-  log.append({
-    type: 'inbox-enqueued',
-    item: { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] },
-  });
-  await sendRun(plugins.ctx.harnessRuns, session.id, 'Manual', undefined, { mode: 'queue' });
-  await plugins.ctx.harnessRuns.current(session.id)?.result;
+  seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] });
+  seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] });
+  await sendRun(plugins.ctx, session.id, 'Manual', undefined, { mode: 'queue' });
+  await plugins.ctx.harnessConversationExecution.currentRun(session.id)?.result;
   assert.deepEqual(readFileSync(trace, 'utf8').trimEnd().split('\n'), [
     'prepare Blocked',
     'prepare Recovered',
@@ -156,16 +154,17 @@ export const apply = (ctx) => {
     'prepare Manual',
     'model Manual[z][a]',
   ]);
-  assert.equal(log.inbox().length, 0);
+  assert.ok(
+    plugins.ctx.harnessConversationExecution.queue(session.id).every(({ state }) => state === 'failed'),
+  );
   assert.match(
     expectPresent(
-      log.queue().find(({ id }) => id === 'blocked'),
+      plugins.ctx.harnessConversationExecution.queue(session.id).find(({ id }) => id === 'blocked'),
       'rejected queue item',
     ).reason ?? '',
     /fixture input denied/,
   );
-  const messages = log
-    .projection()
+  const messages = conversationHistory(app.runtime.plugins.ctx, session.id)
     .timeline.filter(isViewMessage)
     .filter(({ role }) => role === 'user');
   assert.deepEqual(
@@ -173,17 +172,20 @@ export const apply = (ctx) => {
     ['Recovered', 'Manual'].map((text) => [{ type: 'text', text }]),
   );
 
-  const edit = await plugins.ctx.harnessRuns.reviseAndStart(session.id, {
+  const edit = await plugins.ctx.harnessConversationExecution.reviseAndStart(session.id, {
     sourceEntryId: expectPresent(messages.at(-1)?.id, 'edited message'),
-    expectedLeafId: log.projection().leafId,
+    expectedLeafId: conversationHistory(app.runtime.plugins.ctx, session.id).leafId,
     message: 'Edited',
   });
-  await plugins.ctx.harnessRuns.current(edit.sessionId)?.result;
+  await plugins.ctx.harnessConversationExecution.currentRun(edit.sessionId)?.result;
   assert.match(readFileSync(trace, 'utf8'), /prepare Edited\nmodel Edited\[z\]\[a\]\n$/);
   const before = mock.requests.length;
-  await assert.rejects(sendRun(plugins.ctx.harnessRuns, session.id, 'Blocked'), /fixture input denied/);
+  await assert.rejects(sendRun(plugins.ctx, session.id, 'Blocked'), /fixture input denied/);
   assert.equal(mock.requests.length, before);
-  assert.doesNotMatch(JSON.stringify(log.projection().timeline.filter(isViewMessage)), /Blocked|lost|Manual/);
+  assert.doesNotMatch(
+    JSON.stringify(conversationHistory(app.runtime.plugins.ctx, session.id).timeline.filter(isViewMessage)),
+    /Blocked|lost|Manual/,
+  );
 });
 
 test('an application plugin registers an LLM adapter and composes execution hooks without rewriting history', async (t) => {
@@ -193,11 +195,11 @@ test('an application plugin registers an LLM adapter and composes execution hook
     'transport',
     {},
     `
-export const inject = ["harnessLlm", "harnessModels"];
+export const inject = ["harnessModels"];
 export const apply = (ctx) => {
     let attempts = 0;
     const modelCatalog = ctx.harnessModels;
-    ctx.effect(() => ctx.harnessLlm.register({
+    ctx.effect(() => ctx.harnessModels.registerOverride({
     accepts: (choice) => choice.provider === 'local-mock',
     async *stream(request) {
       if (!modelCatalog.resolve(request.model)) throw new Error('missing catalog');
@@ -227,21 +229,21 @@ export const apply = (ctx) => {
     `
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
-    ctx.on("agent/prepare-request", (request) => ({ ...request, systemPrompt: request.systemPrompt + '[second]', inputMeasurement: undefined }));
-    ctx.on("agent/prepare-request", (request, { turn }) => turn === 1 ? ({
+    ctx.on("runs/prepare-request", (request) => ({ ...request, systemPrompt: request.systemPrompt + '[second]', inputMeasurement: undefined }));
+    ctx.on("runs/prepare-request", (request, { turn }) => turn === 1 ? ({
       ...request, systemPrompt: request.systemPrompt + '[first]', inputMeasurement: undefined
     }) : undefined, { prepend: true });
-    ctx.on("agent/project-messages", (messages, { turn }) => turn === 1 ? [
+    ctx.on("runs/project-messages", (messages, { turn }) => turn === 1 ? [
       ...messages, { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() }
     ] : undefined);
-    ctx.on("agent/model-retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? {} : undefined);
+    ctx.on("runs/model-retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? 0 : undefined);
     ctx.effect(() => ctx.harnessTools.register({ name: 'check', description: 'Check mode', parameters: { type: 'object' },
       async execute({ mode }) {
         if (mode !== 'allowed') throw new Error('denied input');
         return { state: 'finished', content: [{ type: 'text', text: 'Value' }] };
       }
     }));
-    ctx.on("agent/tool-result", (content, { tool }) => tool === 'check'
+    ctx.on("runs/tool-result", (content, { tool }) => tool === 'check'
       ? [{ type: 'text', text: content[0].text + ' transformed' }] : undefined);
     ctx.on("conversation/tool-projection", ({ content, tool }) =>
       tool === 'check' && content[0]?.text === 'Value transformed'
@@ -261,47 +263,56 @@ export const apply = (ctx) => {
   assert.equal(app.runtime.plugins.ctx.harnessModelStore, store);
   const session = app.runtime.plugins.ctx.harnessSessions.create();
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Use the alternate LLM'),
+    await sendRun(app.runtime.plugins.ctx, session.id, 'Use the alternate LLM'),
     'Alternate response',
   );
-  const log = app.runtime.plugins.ctx.harnessSessions.log(session.id).projection();
-  assert.equal(log.contextMessages.filter(({ role }) => role === 'user').length, 1);
+  const log = modelContext(app.runtime.plugins.ctx.harnessSessions.log(session.id));
+  assert.equal(log.entries.map(({ message }) => message).filter(({ role }) => role === 'user').length, 1);
   const sessionLog = app.runtime.plugins.ctx.harnessSessions.log(session.id);
   const visible = await request('/sessions/' + session.id + '/history');
   assert.match(JSON.stringify(visible.body.timeline), /Display value/);
   assert.doesNotMatch(JSON.stringify(log), /Display value/);
-  const run = expectPresent(app.runtime.plugins.ctx.harnessRuns.info(session.id), 'completed run');
+  const run = expectPresent(
+    app.runtime.plugins.ctx.harnessConversationExecution.info(session.id),
+    'completed run',
+  );
   const replay = await fetch(base + '/api/sessions/' + session.id + '/events?run=' + run.id, { headers });
   assert.match(await replay.text(), /Display value/);
-  const requests = sessionLog.entries().filter((entry) => entry.type === 'model-request');
+  const requests = modelAuditEntries(sessionLog).filter((entry) => entry.type === 'model-request');
   assert.equal(requests.length, 2);
   assert.match(requests[0].request.systemPrompt, /\[first\]\[second\]$/);
   assert.deepEqual(
     expectPresent(
-      expectPresent(requests[0].request.messagesPatch, 'transformed message patch').insert.at(-1),
+      expectPresent(requests[0].messagesPatch, 'transformed message patch').insert.at(-1),
       'transformed message',
     ).content,
     [{ type: 'text', text: 'Temporary context' }],
   );
-  assert.equal(requests[1].request.messagesPatch, undefined);
+  assert.equal(requests[1].messagesPatch, undefined);
+  const attempts = sessionLog
+    .entries()
+    .map(modelRecord)
+    .filter((entry) => entry?.type === 'model-attempt');
   assert.deepEqual(
-    expectPresent(sessionLog.requestSnapshot(requests[0].id).messages.at(-1), 'model input message').content,
+    attempts.map(({ requestId }) => requestId),
+    [requests[0].id, requests[0].id, requests[1].id],
+  );
+  assert.deepEqual(
+    expectPresent(requestSnapshot(sessionLog, requests[0].id).messages.at(-1), 'model input message').content,
     [{ type: 'text', text: 'Temporary context' }],
   );
   assert.equal(
-    expectPresent(sessionLog.requestSnapshot(requests[1].id).messages.at(-1), 'model tool result').role,
+    expectPresent(requestSnapshot(sessionLog, requests[1].id).messages.at(-1), 'model tool result').role,
     'toolResult',
   );
-  assert.equal(sessionLog.entries().filter((entry) => entry.type === 'tool-schema').length, 1);
+  assert.equal(sessionLog.entries().filter((entry) => modelRecord(entry)?.type === 'tool-schema').length, 1);
   assert.equal(
-    expectPresent(
-      sessionLog.projection(requests[1].parentId).contextMessages.at(-1),
-      'projection tool result',
-    ).role,
+    expectPresent(modelMessages(sessionLog, requests[1].parentId).at(-1), 'projection tool result').role,
     'toolResult',
   );
   assert.deepEqual(
-    log.contextMessages
+    log.entries
+      .map(({ message }) => message)
       .filter((message) => message.role === 'toolResult')
       .map(({ toolCallId, state }) => [toolCallId, state]),
     [
@@ -310,8 +321,14 @@ export const apply = (ctx) => {
     ],
   );
   assert.equal(mock.requests.length, 0);
-  const execution = sessionLog.entries().find((entry) => entry.type === 'tool-execution');
-  const accepted = sessionLog.entries().find((entry) => entry.type === 'tool-accepted');
+  const execution = sessionLog
+    .entries()
+    .map(toolRecord)
+    .find((entry) => entry?.type === 'execution');
+  const accepted = sessionLog
+    .entries()
+    .map(toolRecord)
+    .find((entry) => entry?.type === 'accepted');
   assert.ok(execution && accepted);
   assert.equal(accepted.executionId, execution.id);
   assert.ok(JSON.stringify(accepted).length < JSON.stringify(execution).length);
@@ -323,7 +340,7 @@ export const apply = (ctx) => {
   });
   assert.equal(removed.status, 200);
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Restore the built-in LLM'),
+    await sendRun(app.runtime.plugins.ctx, session.id, 'Restore the built-in LLM'),
     'Mock response',
   );
 });
@@ -343,7 +360,7 @@ export const apply = (ctx) => {
         return { state: 'finished', content: [{ type: 'text', text: 'private value' }] };
       }
     }));
-    ctx.on("agent/tool-result", (content, { tool }) => {
+    ctx.on("runs/tool-result", (content, { tool }) => {
       if (tool === 'sensitive') throw new Error('broken redactor');
       return content;
     });
@@ -361,18 +378,26 @@ export const apply = (ctx) => {
   const session = app.runtime.plugins.ctx.harnessSessions.create();
   const events: unknown[] = [];
   await assert.rejects(
-    sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Use the tool', (event) => events.push(event)),
+    sendRun(app.runtime.plugins.ctx, session.id, 'Use the tool', (event) => events.push(event)),
     /Could not transform/,
   );
   const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
   assert.equal(mock.requests.length, 1);
-  assert.equal(log.entries().filter((entry) => entry.type === 'tool-execution').length, 1);
+  assert.equal(log.entries().filter((entry) => toolRecord(entry)?.type === 'execution').length, 1);
   assert.match(
-    JSON.stringify(log.entries().find((entry) => entry.type === 'tool-execution')),
+    JSON.stringify(
+      log
+        .entries()
+        .map(toolRecord)
+        .find((entry) => entry?.type === 'execution'),
+    ),
     /private value/,
   );
-  assert.doesNotMatch(JSON.stringify({ events, projection: log.projection() }), /private (value|progress)/);
-  assert.match(JSON.stringify(log.projection().contextMessages.at(-1)), /transformation failed/);
+  assert.doesNotMatch(
+    JSON.stringify({ events, projection: conversationHistory(app.runtime.plugins.ctx, session.id) }),
+    /private (value|progress)/,
+  );
+  assert.match(JSON.stringify(modelMessages(log).at(-1)), /transformation failed/);
 });
 
 test('an invalid transformed request fails before the provider is invoked', async (t) => {
@@ -383,7 +408,7 @@ test('an invalid transformed request fails before the provider is invoked', asyn
     {},
     `
 export const apply = (ctx) => {
-    ctx.on("agent/project-messages", () => [{ role: 'toolResult', toolCallId: 'missing',
+    ctx.on("runs/project-messages", () => [{ role: 'toolResult', toolCallId: 'missing',
       toolName: 'example', timestamp: Date.now(), state: 'finished', content: [] }]);
   };
 `,
@@ -398,15 +423,14 @@ export const apply = (ctx) => {
   );
   const session = app.runtime.plugins.ctx.harnessSessions.create();
   await assert.rejects(
-    sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Use this request'),
+    sendRun(app.runtime.plugins.ctx, session.id, 'Use this request'),
     /Unmatched model request tool result/,
   );
   assert.equal(mock.requests.length, 0);
   assert.equal(
-    app.runtime.plugins.ctx.harnessSessions
-      .log(session.id)
-      .entries()
-      .some((entry) => entry.type === 'model-request'),
+    modelAuditEntries(app.runtime.plugins.ctx.harnessSessions.log(session.id)).some(
+      (entry) => entry.type === 'model-request',
+    ),
     false,
   );
 });
@@ -446,7 +470,7 @@ test('unloading a request hook signals cancellation and waits for cleanup', { ti
     `
 export const apply = (ctx) => {
     const state = globalThis[Symbol.for('mini-harness-test-hook-drain')];
-    ctx.on("agent/project-messages", async (_messages, { signal }) => {
+    ctx.on("runs/project-messages", async (_messages, { signal }) => {
       signal.addEventListener('abort', state.cancelled, { once: true });
       state.entered();
       await state.hold;
@@ -465,7 +489,7 @@ export const apply = (ctx) => {
   );
   const session = app.runtime.plugins.ctx.harnessSessions.create();
   const run = assert.rejects(
-    sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Unload the active hook'),
+    sendRun(app.runtime.plugins.ctx, session.id, 'Unload the active hook'),
     /slow-transform could not prepare transformed data/,
   );
   await started;
@@ -490,7 +514,7 @@ test('Web runs with an independent model contribution and no Pi model store', as
     'independent-model',
     {},
     `
-export const inject = ['harnessModels', 'harnessLlm'];
+export const inject = ['harnessModels'];
 export function apply(ctx) {
   const resolve = (choice) => choice.provider === 'local-fixture'
     ? { provider: 'local-fixture', id: choice.id }
@@ -502,7 +526,6 @@ export function apply(ctx) {
       return model && { model, capabilities: { ...model, name: model.id, input: ['text'], contextWindow: 32000, maxTokens: 1024, reasoning: false } };
     },
   }, {
-    accepts: (choice) => choice.provider === 'local-fixture',
     async *stream() {
       yield { type: 'done', message: { role: 'assistant', content: [{ type: 'text', text: 'Independent response' }], timestamp: Date.now(), stopReason: 'stop' } };
     },
@@ -512,8 +535,8 @@ export function apply(ctx) {
   );
   const configured = await request('/settings', 'PATCH', {
     entries: {
-      'core:pi-adapter': { disabled: true },
-      'core:models': { disabled: true },
+      'pi-adapter': { disabled: true },
+      'recent-model': { disabled: true },
       'core:fixture-model': { name: '../../plugins/independent-model', disabled: false },
     },
   });
@@ -526,14 +549,14 @@ export function apply(ctx) {
   assert.deepEqual((await request('/providers')).body, []);
   assert.equal((await request('/providers', 'PUT', {})).status, 503);
   assert.equal(
-    (await request('/settings', 'PATCH', { entries: { 'core:model-store': { disabled: true } } })).status,
+    (await request('/settings', 'PATCH', { entries: { 'model-store': { disabled: true } } })).status,
     200,
   );
   assert.equal(app.runtime.plugins.ctx.get('harnessModelStore'), undefined);
   assert.ok(models.body.models.some((model: { provider: string }) => model.provider === 'local-fixture'));
   const session = app.runtime.plugins.ctx.harnessSessions.create({ workspaceId: null });
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Use a dynamic model', undefined, {
+    await sendRun(app.runtime.plugins.ctx, session.id, 'Use a dynamic model', undefined, {
       model: { provider: 'local-fixture', id: 'dynamic' },
     }),
     'Independent response',
@@ -566,7 +589,6 @@ export function apply(ctx) {
     list: () => [{ ...model, name: ${JSON.stringify(name)}, configured: true, input, thinkingLevels: [] }],
     resolve: (choice) => resolve(choice) && { model, capabilities: { id: model.id, name: ${JSON.stringify(name)}, input, contextWindow: 64000, maxTokens: 4096, reasoning: false } },
   }, {
-    accepts: (choice) => Boolean(resolve(choice)),
     async *stream() {
       yield { type: 'done', message: { role: 'assistant', content: [{ type: 'text', text: ${JSON.stringify(name)} }], timestamp: Date.now(), stopReason: 'stop' } };
     },
@@ -590,47 +612,32 @@ export function apply(ctx) {
   assert.equal(catalogChanges, 1);
   assert.equal(list()[0]?.name, 'model-low');
   assert.deepEqual(ctx.harnessModels.resolve(model)?.capabilities.input, ['text']);
-  assert.equal(await sendRun(ctx.harnessRuns, session.id, 'Low priority', undefined, { model }), 'model-low');
+  assert.equal(await sendRun(ctx, session.id, 'Low priority', undefined, { model }), 'model-low');
   await toggle('model-high', false);
   assert.equal(list()[0]?.name, 'model-high');
   assert.deepEqual(ctx.harnessModels.resolve(model)?.capabilities.input, ['text', 'image']);
-  assert.equal(
-    await sendRun(ctx.harnessRuns, session.id, 'High priority', undefined, { model }),
-    'model-high',
-  );
+  assert.equal(await sendRun(ctx, session.id, 'High priority', undefined, { model }), 'model-high');
   await toggle('model-tie', false);
   assert.deepEqual(list(), []);
   assert.equal(ctx.harnessModels.resolve(model), undefined);
-  assert.equal(ctx.harnessLlm.select(model), null);
   await assert.rejects(
-    ctx.harnessLlm.stream(
-      {
-        model,
-        messages: [],
-        systemPrompt: '',
-        signal: new AbortController().signal,
-      },
-      () => assert.fail('An ambiguous model must not stream'),
-    ),
-    /Multiple model adapters/,
+    sendRun(ctx, session.id, 'Ambiguous model', undefined, { model }),
+    /Unknown model|Configure a model/,
   );
   await toggle('model-tie', true);
   assert.equal(list()[0]?.name, 'model-high');
   await toggle('model-high', true);
   assert.equal(list()[0]?.name, 'model-low');
   await toggle('model-low', true);
-  assert.equal(
-    await sendRun(ctx.harnessRuns, session.id, 'Restore Pi', undefined, { model }),
-    'Mock response',
-  );
+  assert.equal(await sendRun(ctx, session.id, 'Restore Pi', undefined, { model }), 'Mock response');
   const adapter = {
     accepts: (choice: typeof model) => choice.provider === model.provider,
     async *stream() {
       assert.fail('Ambiguous adapter must not stream');
     },
   };
-  const first = ctx.harnessLlm.register(adapter);
-  const second = ctx.harnessLlm.register(adapter);
+  const first = ctx.harnessModels.registerOverride(adapter);
+  const second = ctx.harnessModels.registerOverride(adapter);
   try {
     assert.equal(ctx.harnessModels.resolve(model), undefined);
     assert.deepEqual(ctx.harnessModelPreference.recent(), null);
@@ -649,7 +656,8 @@ export function apply(ctx) {
   const dispose = ctx.harnessModels.register(
     {
       list: () => entries,
-      resolve: (choice) => (adapter.accepts(choice) ? { model, capabilities: metadata } : undefined),
+      resolve: (choice) =>
+        choice.provider === model.provider ? { model, capabilities: metadata } : undefined,
     },
     adapter,
     10,
@@ -698,26 +706,44 @@ test(
     });
     let released = false;
     const model = { provider: 'stream-lifetime', id: 'test' };
-    const fiber = ctx.inject(['harnessLlm'], (plugin) => {
+    const fiber = ctx.inject(['harnessModels'], (plugin) => {
       plugin.effect(() => () => {
         released = true;
       });
       plugin.effect(() =>
-        plugin.harnessLlm.register({
-          accepts: (choice) => choice.provider === model.provider,
-          async *stream({ signal }) {
-            try {
-              yield { type: 'text-delta', text: 'partial' };
-              signal.throwIfAborted();
-              await new Promise<void>((_, reject) => {
-                signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-              });
-            } finally {
-              enterCleanup();
-              await hold;
-            }
+        plugin.harnessModels.register(
+          {
+            list: () => [{ ...model, name: model.id, configured: true, thinkingLevels: [], input: ['text'] }],
+            resolve: (choice) =>
+              choice.provider === model.provider && choice.id === model.id
+                ? {
+                    model,
+                    capabilities: {
+                      id: model.id,
+                      name: model.id,
+                      input: ['text'],
+                      contextWindow: 8192,
+                      maxTokens: 1024,
+                      reasoning: false,
+                    },
+                  }
+                : undefined,
           },
-        }),
+          {
+            async *stream({ signal }) {
+              try {
+                yield { type: 'text-delta', text: 'partial' };
+                signal.throwIfAborted();
+                await new Promise<void>((_, reject) => {
+                  signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+                });
+              } finally {
+                enterCleanup();
+                await hold;
+              }
+            },
+          },
+        ),
       );
     });
     await fiber;
@@ -725,8 +751,10 @@ test(
     const firstEvent = new Promise<unknown>((resolve) => {
       received = resolve;
     });
+    const binding = ctx.harnessModels.resolve(model);
+    assert.ok(binding);
     const settled = assert.rejects(
-      ctx.harnessLlm.stream(
+      binding.stream(
         { model, messages: [], systemPrompt: '', signal: new AbortController().signal },
         received,
       ),

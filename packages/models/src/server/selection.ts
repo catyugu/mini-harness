@@ -1,3 +1,4 @@
+import { thinkingPreference } from '../shared/selection.ts';
 import { isThinkingLevel, type ThinkingLevel, type ModelSelection } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ModelCatalogPort } from './api.ts';
@@ -19,31 +20,19 @@ export function resolveThinking(
   explicit?: ThinkingLevel | null,
   inherited?: ThinkingLevel,
 ) {
-  if (explicit === null) return undefined;
-  if (explicit !== undefined) {
-    if (!supportsThinking(explicit, capabilities))
-      throw new DomainError(
-        'invalid_input',
-        'The selected model does not support thinking level: ' + explicit,
-      );
-    return explicit;
-  }
-  return inherited !== undefined && supportsThinking(inherited, capabilities) ? inherited : undefined;
+  const level = thinkingPreference(explicit, inherited);
+  if (level === undefined || supportsThinking(level, capabilities)) return level;
+  if (explicit !== undefined)
+    throw new DomainError('invalid_input', 'The selected model does not support thinking level: ' + explicit);
 }
 
 export function selectModel(
   catalog: ModelCatalogPort,
-  choices: readonly (ModelSelection | undefined)[],
+  choices: readonly ModelSelection[],
   unavailable = 'Configure a model before sending a message',
 ) {
   for (const choice of choices) {
-    if (!choice) continue;
-    const model =
-      choice.id === undefined
-        ? catalog.list().find(({ provider }) => provider === choice.provider)
-        : { provider: choice.provider, id: choice.id };
-    if (!model) continue;
-    const resolved = catalog.resolve(model);
+    const resolved = catalog.resolve(choice);
     if (resolved) return resolved;
   }
   throw new DomainError('invalid_input', unavailable);

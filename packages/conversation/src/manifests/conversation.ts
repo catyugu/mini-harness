@@ -1,11 +1,11 @@
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
-import { Type } from 'typebox';
-import { defaultMessageMode, messageModes } from '@mini-harness/sessions/queue';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { setup } from '../server/setup.ts';
+import { Type } from 'typebox';
+import { defaultMessageMode, messageModes } from '@mini-harness/conversation-execution/stream';
+import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 
-export const composerConfig = defineConfig(
+export const sendingModeConfig = defineConfig(
   Type.Object(
     {
       messageMode: Type.Union(
@@ -25,21 +25,31 @@ export const metadata: PluginInfo = {
   browser: 'packages/conversation/src/browser/conversation/setup.js',
 };
 
-const plugin: Plugin.Object = {
-  inject: ['harnessChanges', 'harnessSessions', 'harnessRuns', 'harnessRoutes'],
+export const stateMetadata: PluginInfo = {
+  title: 'Conversation state',
+  description: 'Selection and run projection',
+  browser: 'packages/conversation/src/browser/conversation/state-setup.js',
+};
+
+export const state: Plugin.Object = {
+  inject: ['harnessChanges', 'harnessSessions', 'harnessConversationExecution', 'harnessRoutes'],
   apply: setup,
 };
 
-export default plugin;
-
 export const composerMetadata: PluginInfo = {
   title: 'Composer',
-  description: 'Conversation input and draft contributions',
+  description: 'Conversation input, drafts and default editor',
   browser: 'packages/conversation/src/browser/conversation/composer-setup.js',
 };
 
 export const historyMetadata: PluginInfo = {
   title: 'History',
   description: 'Conversation messages and record contributions',
-  browser: 'packages/conversation/src/browser/conversation/history-setup.js',
+  browser: 'packages/conversation/src/browser/conversation/message-extensions.js',
+};
+
+export const sendingModeMetadata: PluginInfo = {
+  title: 'Sending mode',
+  description: 'Choose how input is delivered during a conversation run',
+  browser: 'packages/conversation/src/browser/conversation/sending-mode.js',
 };

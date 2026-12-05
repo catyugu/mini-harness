@@ -10,7 +10,13 @@ export const metadata: PluginInfo = {
 };
 
 const plugin: Plugin.Object = {
-  inject: ['harnessTasks', 'harnessTools', 'harnessSessions', 'harnessRuns', 'harnessProfileScopes'],
+  inject: [
+    'harnessTasks',
+    'harnessTools',
+    'harnessSessions',
+    'harnessConversationExecution',
+    'harnessProfileScopes',
+  ],
   apply: setup,
 };
 

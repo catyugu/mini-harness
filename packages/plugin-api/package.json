@@ -13,18 +13,6 @@
     "./scopes": "./src/scopes.ts",
     "./profile": "./src/profile.ts"
   },
-  "miniHarness": {
-    "api": [
-      "./configuration",
-      "./descriptor",
-      "./selection",
-      "./services",
-      "./plugin-configuration",
-      "./observations",
-      "./scopes",
-      "./profile"
-    ]
-  },
   "dependencies": {
     "@mini-harness/platform": "workspace:*"
   }

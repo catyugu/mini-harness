@@ -1,6 +1,6 @@
 # Run a child agent with a selected provider
 
-Child agents use ordinary sessions, Runs and model providers. The current SDK has no separate subagent-provider registry. To supply another backend, first [register a model provider](adding-a-model-provider.md), then select it for delegation or an explicitly submitted child run.
+Child agents use ordinary sessions, Conversation Execution and model providers. The current SDK has no separate subagent-provider registry. To supply another backend, first [register a model provider](adding-a-model-provider.md), then select it for delegation or an explicitly submitted child run.
 
 ## Configure model-driven delegation
 
@@ -12,13 +12,13 @@ Ask a tool-capable model to delegate a task using the registered choice. For the
 
 The complete [Task notes follow-up endpoint](../examples/task-notes/plugin.ts) demonstrates this sequence:
 
-1. Inject Sessions, Runs, Models and Profile Scopes through Cordis.
+1. Inject Sessions, Conversation Execution, Models and Profile Scopes through Cordis.
 2. Validate the parent and message; prepare `session:<parentId>` before resolving scoped model services.
 3. Read the parent's committed model and verify it resolves in that composition.
-4. Create the child with `harnessSessions.create({ parentId, title })` and send `harnessRuns.send(child.id, { message, model, origin })`.
+4. Create the child with `harnessSessions.create({ parentId, title })` and send `harnessConversationExecution.send(child.id, { message, model, origin })`.
 5. Observe the returned Task Handle and report the child ID, run ID and result.
 
-After enabling Task notes and sending a parent message with a configured model, call its authenticated `POST /api/extensions/task-notes/follow-up` endpoint with `parentId` and `message`. The response waits for the result. Its request signal is passed to the child submission, so disconnecting this particular request cancels that work. This is a deliberate request-bound example, distinct from the independently owned built-in delegation path.
+After enabling Task notes and sending a parent message with a configured model, call its authenticated `POST /api/extensions/task-notes/follow-up` endpoint with `parentId` and `message`. The response waits for the result. Disconnecting ends the wait. The child run continues independently.
 
 For independent work, return the IDs after admission, select a provider Context that outlives the request, and leave request cancellation out of the submission. Observe task failure and settlement through the [Tasks contract](../../packages/tasks/README.md). If several children share a capacity limit, use one task pool owned by the delegating plugin; follow the built-in [delegation implementation](../../packages/subagents/src/server/delegation.ts).
 

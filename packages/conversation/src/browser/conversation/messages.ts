@@ -1,8 +1,11 @@
-import type { RunHistoryEntry } from '@mini-harness/runs/run-state';
 import type { Context } from 'mini-harness/cordis';
-import type { LiveRecord } from '@mini-harness/runs/stream';
-import type { ViewMessage } from '@mini-harness/sessions/message';
-import type { RunInfo, RunTermination } from '@mini-harness/runs/run-state';
+import type {
+  LiveRecord,
+  RunHistoryEntry,
+  RunInfo,
+  RunTermination,
+} from '@mini-harness/conversation-execution/stream';
+import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 import type {
   MessageAction,
   MessageActionContext,
@@ -15,7 +18,7 @@ import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { imageMime } from './attachment-card.ts';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
-import type { MessageExtensions } from './message-extensions.ts';
+import type { MessageContributions } from '../history-api.ts';
 import { groupHistory, textOf } from './timeline.ts';
 import { notificationLabel } from './notification.ts';
 
@@ -24,7 +27,7 @@ export function createMessageView(
   signal: AbortSignal,
   viewport: HTMLElement,
   messages: HTMLElement,
-  extensions: MessageExtensions,
+  extensions: MessageContributions,
   current: () => { workspaceId?: string; sessionId?: string; leafId?: string | null },
   retryLast: () => void,
 ) {
@@ -262,7 +265,7 @@ export function createMessageView(
     bubble.className = notification ? 'async-message-body' : 'message user';
     if (notification) {
       const summary = document.createElement('summary');
-      const sender = origin?.senderSessionId;
+      const sender = origin.senderSessionId;
       const title = sender ? ctx.get('harnessBrowser')?.session(sender)?.title : undefined;
       const label = document.createElement('span');
       label.className = 'ui-record-label';
@@ -341,7 +344,7 @@ export function createMessageView(
     node.dataset.state = run.state;
     const label = document.createElement('div');
     label.className = run.state === 'failed' ? 'message error' : 'hint';
-    const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.startedAt)) / 1000;
+    const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.createdAt)) / 1000;
     label.textContent =
       run.state === 'failed'
         ? 'Run failed' + (run.error ? ': ' + run.error : '')
@@ -448,17 +451,16 @@ export function createMessageView(
           });
         case 'tool':
           return retain(progressKey(run?.id, part.id), part, (node?: HTMLDetailsElement) =>
-            toolCard(part, node),
+            toolCard({ ...part, state: 'running' }, node),
           );
         case 'partial':
           preview.textContent = partial;
           return preview;
-        default:
-          return retain(part.type + ':' + part.id, part.text, (previous) => {
+        case 'text':
+          return retain('text:' + part.id, part.text, (previous) => {
             const node = previous ?? document.createElement('div');
-            node.className = part.type === 'error' ? 'message error' : 'message assistant';
-            if (part.type === 'error') node.textContent = part.text;
-            else renderMarkdown(node, part.text);
+            node.className = 'message assistant';
+            renderMarkdown(node, part.text);
             return node;
           });
       }

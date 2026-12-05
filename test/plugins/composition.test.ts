@@ -1,6 +1,6 @@
-import { sendRun } from '../support/runs.ts';
+import { conversationHistory, sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
-import { isViewMessage } from '@mini-harness/sessions/message';
+import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -129,32 +129,6 @@ test('external services and their declared consumers compose through Cordis serv
   assert.equal((await request(endpoint)).body.greeting, 'Hello, Harness!');
 });
 
-test('Shell delegates to a selected external process provider without approval', async (t) => {
-  const { paths, app, request } = await fixture(t);
-  copyExample(paths.plugins, 'process-preview');
-  const result = await request('/settings', 'PATCH', {
-    entries: {
-      shell: { disabled: false },
-      'core:process': { disabled: true },
-      'process-preview': { name: '../../plugins/process-preview', disabled: false },
-    },
-  });
-  assert.equal(result.status, 200, JSON.stringify(result.body));
-  const { id } = app.runtime.plugins.ctx.harnessSessions.create();
-  const tool = expectPresent(
-    app.runtime.plugins.ctx.harnessTools
-      .list({ resourceId: id, scope: app.runtime.plugins.ctx.harnessSessions.runScope(id) })
-      .find(({ name }) => name === 'shell'),
-    'shell tool',
-  );
-  const execution = runTool(tool, 'preview', {
-    command: 'Preview command',
-  });
-  const response = await execution;
-  assert.deepEqual((await request('/shell/approvals')).body, []);
-  assert.match(JSON.stringify(response.content), /Preview command/);
-});
-
 test('scoped plugins inherit services and contributions and release their own resources', async (t) => {
   const { app, paths, root, request, mock } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Finished greeting' : { tool: 'scoped_greeting', args: {} },
@@ -270,10 +244,7 @@ export const apply = (ctx, config) => {
     'scoped greeting tool',
   );
   assert.match(JSON.stringify(await runTool(tool, 'scope', {})), new RegExp(parent.id));
-  assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, parent.id, 'Run scoped greeting'),
-    'Finished greeting',
-  );
+  assert.equal(await sendRun(app.runtime.plugins.ctx, parent.id, 'Run scoped greeting'), 'Finished greeting');
   const saved = (await request('/sessions/' + parent.id + '/history')).body;
   assert.equal(
     expectPresent(
@@ -332,8 +303,10 @@ export const apply = (ctx) => {
   );
   const { plugins } = app.runtime;
   const registry = plugins.ctx.harnessSessions;
-  const parent = registry.create({ permission: 'readOnly' });
-  const child = registry.create({ parentId: parent.id, permission: 'fullAccess' });
+  const parent = registry.create();
+  const child = registry.create({ parentId: parent.id });
+  plugins.ctx.harnessConversationPermissions.set(parent.id, 'readOnly');
+  plugins.ctx.harnessConversationPermissions.set(child.id, 'fullAccess');
   const list = (id: string) =>
     plugins.ctx.harnessTools.list({ resourceId: id, scope: registry.runScope(id) });
   const original = expectPresent(
@@ -355,7 +328,7 @@ export const apply = (ctx) => {
   );
   await plugins.prepare(`session:${child.id}`);
   assert.throws(() => runTool(original, 'old', { path: 'README.md' }), /no longer available/);
-  await sendRun(app.runtime.plugins.ctx.harnessRuns, child.id, 'Continue');
+  await sendRun(app.runtime.plugins.ctx, child.id, 'Continue');
   const sent = expectPresent(mock.requests.at(-1), 'request with tools');
   assert.equal(JSON.stringify(sent.tools).includes('"name":"read"'), true);
   assert.equal(JSON.stringify(sent.tools).includes('"name":"custom"'), true);
@@ -384,7 +357,7 @@ export function apply(ctx) {
   const root = app.runtime.plugins.ctx;
   const session = root.harnessSessions.create();
   const advertised = async () => {
-    await sendRun(root.harnessRuns, session.id, 'Inspect available tools');
+    await sendRun(root, session.id, 'Inspect available tools');
     return JSON.stringify(mock.requests.at(-1)?.tools ?? []);
   };
   assert.match(await advertised(), /"name":"read"/);
@@ -394,7 +367,7 @@ export function apply(ctx) {
   assert.notEqual(duplicate.status, 200);
   const replacement = await request('/settings', 'PATCH', {
     entries: {
-      'core:tool-policy': { disabled: true },
+      'tool-policy': { disabled: true },
       'deny-tools': { name: '../../plugins/deny-tools', disabled: false },
     },
   });
@@ -416,7 +389,7 @@ export function apply(ctx) {
   assert.match(await advertised(), /"name":"read"/);
   const restored = await request('/settings', 'PATCH', {
     entries: {
-      'core:tool-policy': { disabled: false },
+      'tool-policy': { disabled: false },
       'deny-tools': { name: '../../plugins/deny-tools', disabled: true },
     },
   });
@@ -441,7 +414,7 @@ export function apply(ctx) {
   writeFileSync(join(paths.home, 'provided.txt'), 'Provided file content');
   const selection = {
     entries: {
-      'core:file-access': { disabled: true },
+      'file-access': { disabled: true },
       'virtual-files': { name: '../../plugins/virtual-files', disabled: false },
     },
   };
@@ -468,8 +441,8 @@ test('native runs use the nearest scoped LLM provider while siblings retain the 
     'scoped-llm',
     {},
     `
-export const inject = ["harnessLlm"];
-export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessLlm.register({
+export const inject = ["harnessModels"];
+export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessModels.registerOverride({
       accepts: ({ provider }) => provider === 'local-mock',
       async *stream(request) {
         request.signal.throwIfAborted();
@@ -492,15 +465,9 @@ export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessLlm.register
   };
   const configured = await request('/settings', 'PATCH', { scopes });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
-  assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, parent.id, 'Parent task'),
-    'Parent adapter',
-  );
-  assert.equal(await sendRun(app.runtime.plugins.ctx.harnessRuns, child.id, 'Child task'), 'Child adapter');
-  assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, sibling.id, 'Sibling task'),
-    'Mock response',
-  );
+  assert.equal(await sendRun(app.runtime.plugins.ctx, parent.id, 'Parent task'), 'Parent adapter');
+  assert.equal(await sendRun(app.runtime.plugins.ctx, child.id, 'Child task'), 'Child adapter');
+  assert.equal(await sendRun(app.runtime.plugins.ctx, sibling.id, 'Sibling task'), 'Mock response');
   assert.equal(mock.requests.length, 1);
   assert.deepEqual(
     app.runtime.plugins.context(`session:${child.id}`).harnessModels.list(),
@@ -517,10 +484,7 @@ export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessLlm.register
     ).status,
     200,
   );
-  assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, child.id, 'Use inherited adapter'),
-    'Parent adapter',
-  );
+  assert.equal(await sendRun(app.runtime.plugins.ctx, child.id, 'Use inherited adapter'), 'Parent adapter');
   assert.equal(mock.requests.length, 1);
 });
 
@@ -575,7 +539,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   const configured = await request('/settings', 'PATCH', {
     entries: {
       shell: { disabled: false },
-      'core:process': { disabled: true },
+      process: { disabled: true },
       'application-process': { name: '../../plugins/application-process', disabled: false },
     },
 
@@ -601,24 +565,22 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   assert.equal((await preview(sibling.id)).body.text, 'application file');
   const lastTool = (id: string) =>
     expectPresent(
-      app.runtime.plugins.ctx.harnessSessions
-        .log(id)
-        .projection()
+      conversationHistory(app.runtime.plugins.ctx, id)
         .timeline.filter(isViewMessage)
         .filter((message) => message.role === 'toolResult')
         .at(-1),
       'tool result',
     );
-  await sendRun(app.runtime.plugins.ctx.harnessRuns, child.id, 'read in inherited scope');
+  await sendRun(app.runtime.plugins.ctx, child.id, 'read in inherited scope');
   assert.match(JSON.stringify(lastTool(child.id).content), /scoped file/);
-  await sendRun(app.runtime.plugins.ctx.harnessRuns, sibling.id, 'read in sibling');
+  await sendRun(app.runtime.plugins.ctx, sibling.id, 'read in sibling');
   assert.match(JSON.stringify(lastTool(sibling.id).content), /application file/);
   for (const [id, expected] of [
     [parent.id, 'parent process'],
     [child.id, 'scoped process'],
     [sibling.id, 'application process'],
   ]) {
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, id, 'shell execution');
+    await sendRun(app.runtime.plugins.ctx, id, 'shell execution');
     assert.deepEqual((await request('/shell/approvals')).body, []);
     assert.equal(lastTool(id).toolState, 'finished');
     assert.match(JSON.stringify(lastTool(id).content), new RegExp(expected));
@@ -632,7 +594,7 @@ test('scoped model catalogs govern explicit runs and inherited or model-selected
     'scoped-models',
     {},
     `
-export const provide = ["harnessModels","harnessLlm"];
+export const inject = ["harnessModels"];
 export const apply = (ctx) => {
       const provider = 'scoped-only';
       const ids = ['child-model', 'parent-model'];
@@ -641,16 +603,15 @@ export const apply = (ctx) => {
         if (choice?.provider !== provider || !ids.includes(id)) return undefined;
         return { provider, id };
       };
-      const list = () => ids.map(id => ({ provider, id, name: id, configured: true, thinkingLevels: ['off'] }));
-      ctx.provide('harnessModels', {
+      const list = () => ids.map(id => ({ provider, id, name: id, configured: true, thinkingLevels: ['off'], input: ['text'] }));
+      const source = {
         list, available: async () => list(),
         resolve(choice) {
           const model = resolve(choice);
           return model && { model, capabilities: { id: model.id, name: model.id, input: ['text'], contextWindow: 32000, maxTokens: 1024, reasoning: false } };
         }
-      });
+      };
       const adapter = {
-        accepts: (choice) => Boolean(resolve(choice)),
         async *stream(request) {
           request.signal.throwIfAborted();
           const model = resolve(request.model);
@@ -671,7 +632,7 @@ export const apply = (ctx) => {
           }
         }
       };
-      ctx.provide('harnessLlm', { select: () => adapter, async countInputTokens() {}, async stream(request, emit) { for await (const event of adapter.stream(request)) emit(event); } });
+      ctx.effect(() => ctx.harnessModels.register(source, adapter));
     };
 `,
   );
@@ -683,83 +644,83 @@ export const apply = (ctx) => {
   const configured = await request('/settings', 'PATCH', {
     scopes: {
       ['session:' + parent.id]: {
-        isolate: ['harnessModels', 'harnessLlm'],
-        entries: { 'scoped-models': { name: '../../plugins/scoped-models', disabled: false } },
+        isolate: ['harnessModels'],
+        entries: {
+          'scoped-model-runtime': { name: '@mini-harness/llm', disabled: false },
+          'scoped-models': { name: '../../plugins/scoped-models', disabled: false },
+        },
       },
     },
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
 
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, parent.id, 'Delegate inherited', undefined, {
+    await sendRun(app.runtime.plugins.ctx, parent.id, 'Delegate inherited', undefined, {
       model: scopedChoice,
     }),
     'Scoped parent-model',
   );
   assert.deepEqual(app.runtime.plugins.ctx.harnessModelPreference.recent(), applicationChoice);
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, parent.id, 'Delegate explicit', undefined, {
+    await sendRun(app.runtime.plugins.ctx, parent.id, 'Delegate explicit', undefined, {
       model: scopedChoice,
     }),
     'Scoped parent-model',
   );
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, parent.id, 'Delegate provider', undefined, {
+    await sendRun(app.runtime.plugins.ctx, parent.id, 'Delegate provider', undefined, {
       model: scopedChoice,
     }),
     'Scoped parent-model',
   );
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, parent.id, 'Continue without an explicit model'),
+    await sendRun(app.runtime.plugins.ctx, parent.id, 'Continue without an explicit model'),
     'Scoped parent-model',
   );
   const children = app.runtime.plugins.ctx.harnessSessions
     .list()
     .filter(({ parentId }) => parentId === parent.id);
-  await Promise.all(children.map(({ id }) => app.runtime.plugins.ctx.harnessRuns.current(id)?.result));
+  await Promise.all(
+    children.map(({ id }) => app.runtime.plugins.ctx.harnessConversationExecution.currentRun(id)?.result),
+  );
   assert.equal(children.length, 3);
   const providerChild = children.find(({ title }) => title === 'Provider child task');
   assert.ok(providerChild);
-  assert.deepEqual(app.runtime.plugins.ctx.harnessSessions.log(providerChild.id).projection().model, {
+  assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, providerChild.id).model, {
     provider: 'scoped-only',
     id: 'child-model',
   });
-  assert.equal(app.runtime.plugins.ctx.harnessRuns.info(providerChild.id)?.state, 'completed');
+  assert.equal(
+    app.runtime.plugins.ctx.harnessConversationExecution.info(providerChild.id)?.state,
+    'completed',
+  );
   const inherited = children.find(({ title }) => title === 'Inherited child task');
   const explicit = children.find(({ title }) => title === 'Explicit child task');
   assert.ok(inherited);
   assert.ok(explicit);
-  assert.deepEqual(
-    app.runtime.plugins.ctx.harnessSessions.log(inherited.id).projection().model,
-    scopedChoice,
-  );
-  assert.deepEqual(app.runtime.plugins.ctx.harnessSessions.log(explicit.id).projection().model, {
+  assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, inherited.id).model, scopedChoice);
+  assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, explicit.id).model, {
     provider: 'scoped-only',
     id: 'child-model',
   });
-  assert.equal(app.runtime.plugins.ctx.harnessRuns.info(inherited.id)?.state, 'completed');
-  assert.equal(app.runtime.plugins.ctx.harnessRuns.info(explicit.id)?.state, 'completed');
+  assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(inherited.id)?.state, 'completed');
+  assert.equal(app.runtime.plugins.ctx.harnessConversationExecution.info(explicit.id)?.state, 'completed');
   assert.ok(
-    app.runtime.plugins.ctx.harnessSessions
-      .log(parent.id)
-      .projection()
+    conversationHistory(app.runtime.plugins.ctx, parent.id)
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'toolResult')
       .every(({ toolState }) => toolState === 'finished'),
   );
   assert.deepEqual(app.runtime.plugins.ctx.harnessModelPreference.recent(), applicationChoice);
   assert.equal(
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, sibling.id, 'Use the application model'),
+    await sendRun(app.runtime.plugins.ctx, sibling.id, 'Use the application model'),
     'Mock response',
   );
-  assert.deepEqual(
-    app.runtime.plugins.ctx.harnessSessions.log(sibling.id).projection().model,
-    applicationChoice,
-  );
+  assert.deepEqual(conversationHistory(app.runtime.plugins.ctx, sibling.id).model, applicationChoice);
   assert.equal(mock.requests.length, 1);
 });
 
-test('a replacement Agent receives a scoped run Fiber and releases its resources on success and failure', async (t) => {
+test('a replacement Agent runs within the configured session scope', async (t) => {
   const { app, paths, request } = await fixture(t);
   const file = join(paths.plugins, 'agent-lifetime.log');
   writePlugin(
@@ -771,16 +732,21 @@ import { appendFileSync } from 'node:fs';
 export const provide = ['harnessAgent', 'agentMarker'];
 export function apply(ctx) {
   ctx.provide('agentMarker', 'session service');
+  ctx.on('runs/setup', (run) => {
+    if (run.fiber === ctx.fiber || run.get('agentMarker') !== 'session service')
+      throw new Error('Missing isolated run context');
+    run.effect(() => () => appendFileSync(${JSON.stringify(file)}, 'settled\\n'));
+  });
   ctx.provide('harnessAgent', {
-    async run(run, input) {
-      if (run.fiber === ctx.fiber || run.get('agentMarker') !== 'session service')
-        throw new Error('Missing isolated run context');
+    async run(input) {
       const turn = await input.prepare(1);
       const content = turn.request.messages.at(-1).content;
       const text = content[0].text;
-      run.effect(() => () => appendFileSync(${JSON.stringify(file)}, text + '\\n'));
+      appendFileSync(${JSON.stringify(file)}, text + '\\n');
       if (text === 'fail') throw new Error('Expected custom agent failure');
-      return { role: 'assistant', content: [{ type: 'text', text: 'Custom answer' }], timestamp: Date.now(), stopReason: 'stop' };
+      const message = { role: 'assistant', content: [{ type: 'text', text: 'Custom answer' }], timestamp: Date.now(), stopReason: 'stop' };
+      input.onEvent?.({ type: 'assistant', message });
+      return message;
     },
   });
 }
@@ -798,11 +764,11 @@ export function apply(ctx) {
     },
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
-  assert.equal(await sendRun(root.harnessRuns, session.id, 'success'), 'Custom answer');
-  assert.equal(readFileSync(file, 'utf8'), 'success\n');
-  await assert.rejects(sendRun(root.harnessRuns, session.id, 'fail'), /Expected custom agent failure/);
-  assert.equal(readFileSync(file, 'utf8'), 'success\nfail\n');
-  assert.notEqual(await sendRun(root.harnessRuns, sibling.id, 'Default loop'), 'Custom answer');
+  assert.equal(await sendRun(root, session.id, 'success'), 'Custom answer');
+  assert.equal(readFileSync(file, 'utf8'), 'success\nsettled\n');
+  await assert.rejects(sendRun(root, session.id, 'fail'), /Expected custom agent failure/);
+  assert.equal(readFileSync(file, 'utf8'), 'success\nsettled\nfail\nsettled\n');
+  assert.notEqual(await sendRun(root, sibling.id, 'Default loop'), 'Custom answer');
 });
 
 test('Agent setup contributes to the Run’s resolved Tools and Prompt services', async (t) => {
@@ -813,7 +779,7 @@ test('Agent setup contributes to the Run’s resolved Tools and Prompt services'
     {},
     `
 export function apply(ctx) {
-  ctx.on('agent/setup', (run, id) => ctx.effect(function* () {
+  ctx.on('runs/setup', (run, id) => ctx.effect(function* () {
     const tools = run.get('harnessTools');
     const prompt = run.get('harnessPrompt');
     yield tools.register({
@@ -847,13 +813,13 @@ export function apply(ctx) {
     },
   });
   assert.equal(replaced.status, 200, JSON.stringify(replaced.body));
-  await sendRun(root.harnessRuns, first.id, 'First run');
+  await sendRun(root, first.id, 'First run');
   assert.ok(
     !root.harnessTools
       .list({ resourceId: first.id, scope: root.harnessSessions.runScope(first.id) })
       .some(({ name }) => name === 'run_marker'),
   );
-  await sendRun(root.harnessRuns, second.id, 'Second run');
+  await sendRun(root, second.id, 'Second run');
   assert.match(JSON.stringify(mock.requests[0]), new RegExp('Run marker ' + first.id));
   assert.match(JSON.stringify(mock.requests[1]), new RegExp('Run marker ' + second.id));
   assert.doesNotMatch(JSON.stringify(mock.requests[1]), new RegExp('Run marker ' + first.id));
@@ -895,7 +861,7 @@ export function apply(ctx) {
     ctx.harnessTools.list({ resourceId: child.id, scope: ctx.harnessSessions.runScope(child.id) });
   assert.ok(tools().some(({ name }) => name === 'workspace_contribution'));
   const toggle = (disabled: boolean) =>
-    request('/settings', 'PATCH', { entries: { 'core:workspace': { disabled } } });
+    request('/settings', 'PATCH', { entries: { workspace: { disabled } } });
   const disabled = await toggle(true);
   assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
   assert.equal(ctx.get('harnessWorkspaces'), undefined);
@@ -905,6 +871,6 @@ export function apply(ctx) {
   assert.equal(ctx.harnessWorkspaces.scope(parent.workspaceId!), workspaceKey);
   assert.equal(ctx.harnessSessions.runScope(child.id), childKey);
   assert.ok(tools().some(({ name }) => name === 'workspace_contribution'));
-  await sendRun(ctx.harnessRuns, child.id, 'Continue after reactivation');
+  await sendRun(ctx, child.id, 'Continue after reactivation');
   assert.match(JSON.stringify(mock.requests.at(-1)?.messages), /Workspace contribution/);
 });

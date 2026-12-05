@@ -31,7 +31,7 @@
   .sidebar-collapsed .sidebar-top {
     padding-inline: 6px;
   }
-  #conversationSlot,
+  #bodySlot,
   #navigationSlot {
     display: flex;
     flex: 1;

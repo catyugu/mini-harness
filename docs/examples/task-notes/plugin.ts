@@ -3,7 +3,8 @@ import { defineConfig } from 'mini-harness/configuration';
 export const provide = ['taskNotes'];
 export const inject = [
   'harnessSessions',
-  'harnessRuns',
+  'harnessTasks',
+  'harnessConversationExecution',
   'harnessPluginSettings',
   'harnessPluginData',
   'harnessPluginSecrets',
@@ -15,7 +16,7 @@ export const inject = [
 ];
 import { HttpError } from 'mini-harness/transport';
 import type { SessionStore, SessionRecords } from 'mini-harness/sessions';
-import type { RunPort } from 'mini-harness/runs';
+import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
 import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
 import type { PromptPort } from 'mini-harness/agent/prompt';
 import type { ToolDefinition } from 'mini-harness/tools';
@@ -42,7 +43,7 @@ export const Config = defineConfig(
 );
 export function apply(ctx: Context) {
   const sessions: SessionStore = ctx.harnessSessions;
-  const runs: RunPort = ctx.harnessRuns;
+  const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
   const followUps = new Map<string, () => boolean>();
   const data: PluginData = ctx.harnessPluginData;
   const secrets: PluginSecrets = ctx.harnessPluginSecrets;
@@ -115,26 +116,27 @@ export function apply(ctx: Context) {
       const scope = `session:${parentId}` as const;
       await ctx.harnessProfileScopes.prepare(scope, signal);
       const models: ModelCatalogPort = ctx.harnessProfileScopes.context(scope).harnessModels;
-      const model = sessions.history(parentId).model;
+      const model = execution.history(parentId)?.model;
       if (!model || !models.resolve(model))
         throw new HttpError('invalid_input', 'Send a message to the parent conversation first');
       const child = sessions.create({ parentId, title: 'Task follow-up' });
-      const { taskId } = runs.send(child.id, {
+      execution.send(child.id, {
         message,
         model,
         origin: { source: 'plugin', senderSessionId: parentId },
       });
-      const run = runs.current(child.id);
-      if (!run || run.id !== taskId) throw new Error('The follow-up could not start');
+      const run = execution.currentRun(child.id);
+      if (!run) throw new Error('The follow-up could not start');
       followUps.set(run.id, run.cancel);
       try {
-        const outcome = await runs.wait(child.id, undefined, signal);
+        await ctx.harnessTasks.wait(run.id, signal);
+        const outcome = execution.result(child.id, run.id);
         if (!outcome) throw new Error('Missing follow-up outcome');
         return {
           childId: child.id,
           runId: run.id,
-          state: outcome.state,
-          text: outcome.state === 'completed' ? await run.result : undefined,
+          state: outcome.run.state,
+          text: outcome.answer,
         };
       } finally {
         followUps.delete(run.id);

@@ -5,16 +5,9 @@
   "type": "module",
   "exports": {
     "./api": "./src/api.ts",
-    "./events": "./src/events.ts",
-    "./prompt-api": "./src/prompt-api.ts",
-    "./model-request": "./src/model-request.ts"
+    "./prompt-api": "./src/prompt-api.ts"
   },
   "miniHarness": {
-    "api": [
-      "./api",
-      "./events",
-      "./prompt-api"
-    ],
     "profileModules": {
       "@mini-harness/agent": "./src/manifests/agent.ts",
       "@mini-harness/agent-prompt": "./src/manifests/prompt.ts",
@@ -22,10 +15,8 @@
     }
   },
   "dependencies": {
-    "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*"

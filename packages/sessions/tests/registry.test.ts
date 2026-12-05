@@ -1,4 +1,4 @@
-import { isViewMessage } from '../src/shared/message.ts';
+import { createHash } from 'node:crypto';
 import { nativeFile } from '../src/storage.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,8 +39,9 @@ test('nested sessions cascade permanent deletion through native logs', async (t)
   const second = registry.create({ title: 'unrelated' });
   const log = registry.log(child.id);
   log.append({
-    type: 'message',
-    message: { role: 'user', content: [{ type: 'text', text: 'hello' }], timestamp: Date.now() },
+    type: 'plugin-record',
+    namespace: 'test',
+    data: 'hello',
   });
   const file = nativeFile(paths, child);
   assert.equal(registry.list().length, 3);
@@ -100,17 +101,12 @@ test('restart finishes a journaled deletion after partial cleanup', async (t) =>
   const unrelated = registry.create();
   registry.log(child.id);
   const childFile = nativeFile(paths, child);
-  const upload = {
-    name: 'document.pdf',
-    mimeType: 'application/pdf',
-    data: Buffer.from([0, 1, 2]).toString('base64'),
-  };
-  const prepared = registry.prepareInput(child.id, '', [upload]);
-  const fileId = prepared.input.attachments[0].id;
-  assert.ok(fileId);
+  const bytes = Buffer.from([0, 1, 2]);
+  const fileId = createHash('sha256').update(bytes).digest('hex');
+  registry.storeAttachments(child.id, [{ id: fileId, bytes }]);
   const directory = registry.attachmentDirectory(child.id);
   assert.ok(directory);
-  assert.equal(registry.readAttachment(child.id, fileId)?.toString('base64'), upload.data);
+  assert.deepEqual(registry.readAttachment(child.id, fileId), bytes);
   registry.dispose();
   writeFileSync(
     paths.registry,
@@ -141,26 +137,27 @@ test('export includes all branches and rejects in-flight sessions', (t) => {
   const { registry } = fixture(t);
   const session = registry.create();
   const log = registry.log(session.id);
-  const data = Buffer.from([0, 1, 2]).toString('base64');
-  const prepared = registry.prepareInput(session.id, 'original', [
-    { name: 'document.pdf', mimeType: 'application/pdf', data },
-  ]);
+  const bytes = Buffer.from([0, 1, 2]);
+  const fileId = createHash('sha256').update(bytes).digest('hex');
+  registry.storeAttachments(session.id, [{ id: fileId, bytes }]);
   const first = log.append({
-    type: 'message',
-    message: { role: 'user', content: [{ type: 'text', text: prepared.text }], timestamp: Date.now() },
-    presentation: prepared.input,
+    type: 'plugin-record',
+    namespace: 'test',
+    data: 'original',
+    attachments: [fileId],
   });
-  log.revise(
+  log.fork(
     {
-      type: 'message',
-      message: { role: 'user', content: [{ type: 'text', text: 'revision' }], timestamp: Date.now() },
+      type: 'plugin-record',
+      namespace: 'test',
+      data: 'revision',
     },
     null,
     first.id,
   );
   const [exported] = registry.export([session.id]);
   assert.ok(exported.log.includes(first.id));
-  assert.deepEqual(exported.attachments, { [prepared.input.attachments[0].id]: data });
+  assert.deepEqual(exported.attachments, { [fileId]: bytes.toString('base64') });
   assert.ok(exported.log.includes('original') && exported.log.includes('revision'));
   const release = registry.beforeDelete({ quiesce: async () => {}, busy: () => true });
   assert.throws(() => registry.export([session.id]), /Stop active/);
@@ -174,24 +171,26 @@ test('a corrupt log is isolated, remains deletable and never creates a log for a
   const unopened = registry.create();
   registry.log(damaged.id);
   const invalid = nativeFile(paths, damaged);
-  registry.log(healthy.id).append({
-    type: 'message',
-    message: { role: 'user', content: [{ type: 'text', text: 'intact' }], timestamp: Date.now() },
+  const intact = registry.log(healthy.id).append({
+    type: 'plugin-record',
+    namespace: 'test',
+    data: 'intact',
   });
   registry.dispose();
   appendFileSync(invalid, '{"checksum":"bad"}\n');
   const restored = new SessionRegistry(paths);
   t.after(() => restored.dispose());
   assert.equal(restored.list().length, 3);
-  assert.equal(
+  assert.deepEqual(
     restored.inspectLog(unopened.id, (log) => log.entries()),
-    undefined,
+    [],
   );
   assert.equal(existsSync(nativeFile(paths, unopened, false)), false);
-  assert.deepEqual(restored.log(healthy.id).projection().timeline.filter(isViewMessage)[0].content, [
-    { type: 'text', text: 'intact' },
-  ]);
+  const entry = restored.entry(healthy.id, intact.id);
+  assert.ok(entry?.type === 'plugin-record');
+  assert.equal(entry.data, 'intact');
   assert.throws(() => restored.log(damaged.id), /session diagnostics/);
+  assert.throws(() => restored.inspectLog(damaged.id, (log) => log.entries()), /session diagnostics/);
   assert.deepEqual(restored.diagnostics(), [{ id: damaged.id, message: 'Corrupt session log checksum' }]);
   assert.deepEqual(await restored.delete([damaged.id]), [damaged.id]);
   assert.equal(existsSync(invalid), false);

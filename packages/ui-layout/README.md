@@ -31,14 +31,14 @@ const notes = ctx.miniTabs.register<{ text: string }>('example.notes', {
 });
 
 // workspaceId comes from the workspace being displayed.
-notes.open({ owner: { workspaceId }, key: 'notes', data: { text: 'Ready' } });
+notes.open({ owner: workspaceId, key: 'notes', data: { text: 'Ready' } });
 ```
 
 The fragment assumes a browser plugin injecting `miniTabs` and a valid workspace ID. Use the renderer's `signal` for listeners and requests when the view needs them.
 
 ## Ownership and lifecycle
 
-`core:layout` in the [web Profile](../../profiles/web.yml) injects `miniSlots` and `miniPrimitives` and publishes the frame services. It declares application outlets such as `sidebar.actions`, `header.actions`, `conversation.body` and `dialog.root`; see the [slot declarations](src/browser/api.ts) for names and cardinality. The header reserves two stable rows. `header.context` contains flexible context and navigation content; `header.actions` contains independent action contributions. Both accept arbitrary DOM nodes; contributors own their visibility. Layout gives the header's remaining width to the shared action group. Contributions beyond that width move to a native popover and return inline as space becomes available. The frame derives actual widths and drawer modes from viewport space and user preferences, then projects those values to CSS and ARIA.
+`layout` in the [web Profile](../../profiles/web.yml) injects `miniSlots` and `miniPrimitives` and publishes the frame services. It declares application outlets such as `sidebar.actions`, `header.actions`, `app.body` and `dialog.root`; see the [slot declarations](src/browser/api.ts) for names and cardinality. The header reserves two stable rows. `header.context` contains flexible context and navigation content; `header.actions` contains independent action contributions. Both accept arbitrary DOM nodes; contributors own their visibility. Layout gives the header's remaining width to the shared action group. Contributions beyond that width move to a native popover and return inline as space becomes available. The frame derives actual widths and drawer modes from viewport space and user preferences, then projects those values to CSS and ARIA.
 
 Page IDs are unique. `miniPages.register` and `contribute` return disposers; register them with `ctx.effect`. Removing the selected page returns to the conversation. A dialog is mounted at creation, opened with its element's `showModal()`, and released with its returned disposer.
 

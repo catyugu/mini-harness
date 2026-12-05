@@ -19,6 +19,6 @@ await handle.result;
 
 ## Lifetime and admission
 
-A task can specify its provider Fiber independently of its resource owner. Cancellation requests abort its signal and settlement waits for actual cleanup. A cancelled waiter leaves the independent work it was waiting for running. At a whole-task wait point the executor yields pool capacity, then reacquires capacity before resuming. Exclusive lanes remain occupied during waits. The runtime rejects circular waits.
+A task can specify its provider Fiber independently of its resource owner. `task.runIn(ctx, work)` binds additional work to a Fiber. Disposing that Fiber cancels the whole task and waits for the bound work to finish. Cancellation aborts the same signal used by `task.waitFor`, and task settlement waits for cleanup. A cancelled waiter leaves the independent work it was waiting for running. At a whole-task wait point the executor yields pool capacity, then reacquires capacity before resuming. Exclusive lanes remain occupied during waits. The runtime rejects circular waits.
 
 Owner removal blocks admission while draining that owner's work. Application shutdown seals admission before draining all tasks. After settlement, the runtime releases its references. Consumers own any durable records or output buffers.

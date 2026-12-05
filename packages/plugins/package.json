@@ -12,9 +12,6 @@
     "./browser-assets": "./src/server/browser-assets.ts"
   },
   "miniHarness": {
-    "api": [
-      "./api-types"
-    ],
     "profileModules": {
       "@mini-harness/plugins-runtime": "./src/server/runtime.ts",
       "@mini-harness/ui-plugins": "./src/manifest.ts"

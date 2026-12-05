@@ -1,13 +1,13 @@
+import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import type {
   InputMeasurement,
   InputTokenCounts,
-  LlmPort,
+  ModelBinding,
   LlmRequest,
   NativeContent,
   NativeMessage,
 } from '@mini-harness/llm/api';
-import type { SessionLogPort } from '@mini-harness/sessions/log-api';
-import type { ProviderModel } from '@mini-harness/models/catalog';
+import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { DomainError } from '@mini-harness/platform/errors';
 
 function units(character: string) {
@@ -64,30 +64,24 @@ export function estimate(request: Pick<LlmRequest, 'systemPrompt' | 'tools' | 'm
   };
 }
 
-/** Use the newest usable same-model input observation. The raw estimate is reconstructed
- * once from its exact snapshot so calibration never compounds a previous correction. */
-export function calibration(
-  log: Pick<SessionLogPort, 'entries' | 'requestSnapshot'>,
-  model: LlmRequest['model'],
-) {
-  const inputs = new Map<string, number>();
+/** Use the newest same-model provider usage with an uncalibrated input estimate. */
+export function calibration(log: SessionLogReader, model: LlmRequest['model']) {
   for (const entry of log.entries().reverse()) {
-    if (entry.type === 'model-attempt' && entry.usage && !inputs.has(entry.requestId)) {
-      const { input, cacheRead, cacheWrite } = entry.usage;
-      const actual = input + cacheRead + cacheWrite;
-      if (Number.isFinite(actual) && actual > 0) inputs.set(entry.requestId, actual);
-    }
+    const attempt = modelRecord(entry);
+    if (attempt?.type !== 'model-attempt' || !attempt.usage) continue;
+    const { input, cacheRead, cacheWrite } = attempt.usage;
+    const actual = input + cacheRead + cacheWrite;
+    if (!Number.isFinite(actual) || actual <= 0) continue;
+    const request = modelRecord(log.entry(attempt.requestId));
     if (
-      entry.type !== 'model-request' ||
-      !entry.request.inputMeasurement?.estimated ||
-      entry.request.model.provider !== model.provider ||
-      entry.request.model.id !== model.id
+      request?.type !== 'model-request' ||
+      !request.request.inputMeasurement?.estimated ||
+      request.request.model.provider !== model.provider ||
+      request.request.model.id !== model.id
     )
       continue;
-    const actual = inputs.get(entry.id);
-    if (actual === undefined) continue;
-    const raw = totalTokens(estimate(log.requestSnapshot(entry.id)));
-    if (raw > 0) return actual / raw;
+    const raw = request.request.inputMeasurement.uncalibratedTokens;
+    if (raw && Number.isFinite(raw) && raw > 0) return actual / raw;
   }
   return 1;
 }
@@ -96,10 +90,10 @@ export type MeasuredRequest = LlmRequest & { maxTokens: number; inputMeasurement
 
 export async function measure(
   request: LlmRequest,
-  capability: ProviderModel,
-  llm: Pick<LlmPort, 'countInputTokens'>,
+  binding: Pick<ModelBinding, 'capabilities' | 'countInputTokens'>,
   calibrate: () => number,
 ): Promise<MeasuredRequest> {
+  const capability = binding.capabilities;
   const window = capability.contextWindow;
   const maxTokens = request.maxTokens ?? capability.maxTokens;
   if (
@@ -114,7 +108,7 @@ export async function measure(
       'Configure a valid context window and output limit for ' + request.model.id,
     );
   const prepared = { ...request, maxTokens };
-  const exact = await llm.countInputTokens(prepared);
+  const exact = await binding.countInputTokens(prepared);
   if (
     exact &&
     ![exact.system, exact.tools, exact.messages].every((count) => Number.isSafeInteger(count) && count >= 0)
@@ -129,5 +123,14 @@ export async function measure(
   };
   const budget = window - maxTokens - Math.min(4096, Math.max(16, Math.ceil(window * (exact ? 0.01 : 0.04))));
   if (budget <= 0) throw new DomainError('invalid_input', 'No input capacity after reserving model output');
-  return { ...prepared, inputMeasurement: { ...counts, window, budget, estimated: !exact } };
+  return {
+    ...prepared,
+    inputMeasurement: {
+      ...counts,
+      window,
+      budget,
+      estimated: !exact,
+      uncalibratedTokens: exact ? undefined : totalTokens(raw),
+    },
+  };
 }

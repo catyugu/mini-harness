@@ -1,4 +1,4 @@
-import type { InputAttachment } from '@mini-harness/input/message';
+import type { ViewAttachment } from '@mini-harness/conversation-execution/message';
 import { icon } from '@mini-harness/ui-primitives/icons';
 
 export const imageMime = /^image\/(?:png|jpeg|gif|webp)$/;
@@ -14,7 +14,7 @@ function sizeLabel(size: number) {
   return Number(value.toFixed(value < 10 ? 1 : 0)) + ' ' + unit;
 }
 
-export function fileCard(file: InputAttachment, clickable = false) {
+export function fileCard(file: Pick<ViewAttachment, 'name' | 'mimeType' | 'size'>, clickable = false) {
   const card = document.createElement(clickable ? 'button' : 'div');
   card.className = 'file-card';
   if (card instanceof HTMLButtonElement) card.type = 'button';

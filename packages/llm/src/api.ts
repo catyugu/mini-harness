@@ -1,65 +1,60 @@
-import type { ModelChoice, ThinkingLevel, ToolSchema } from './vocabulary.ts';
+import type { ImagePart, ModelChoice, ThinkingLevel, ToolSchema } from './vocabulary.ts';
 
 /** Harness-owned transcript. Provider details stay opaque outside the adapter. */
 export interface TextPart {
-  type: 'text';
-  text: string;
-  textSignature?: string;
-}
-export interface ImagePart {
-  type: 'image';
-  data: string;
-  mimeType: string;
+  readonly type: 'text';
+  readonly text: string;
+  readonly textSignature?: string;
 }
 export interface ThinkingPart {
-  type: 'thinking';
-  thinking: string;
-  thinkingSignature?: string;
-  redacted?: boolean;
+  readonly type: 'thinking';
+  readonly thinking: string;
+  readonly thinkingSignature?: string;
+  readonly redacted?: boolean;
 }
 export interface ToolCallPart {
-  type: 'toolCall';
-  id: string;
-  name: string;
-  arguments: Record<string, unknown>;
-  thoughtSignature?: string;
-  namespace?: string;
-  argumentsError?: string;
+  readonly type: 'toolCall';
+  readonly id: string;
+  readonly name: string;
+  readonly arguments: Readonly<Record<string, unknown>>;
+  readonly thoughtSignature?: string;
+  readonly namespace?: string;
+  readonly argumentsError?: string;
 }
 export type NativeContent = TextPart | ImagePart | ThinkingPart | ToolCallPart;
 
 export function isTextImageContent(value: unknown): value is (TextPart | ImagePart)[] {
-  return (
-    Array.isArray(value) &&
-    value.every((part) =>
-      part?.type === 'text'
-        ? typeof part.text === 'string'
-        : part?.type === 'image' && typeof part.data === 'string' && typeof part.mimeType === 'string',
-    )
-  );
+  if (!Array.isArray(value)) return false;
+  for (const part of value) {
+    if (part?.type === 'text' && typeof part.text === 'string') continue;
+    if (part?.type === 'image' && typeof part.data === 'string' && typeof part.mimeType === 'string')
+      continue;
+    return false;
+  }
+  return true;
 }
 export interface NativeUsage {
-  input: number;
-  output: number;
-  cacheRead: number;
-  cacheWrite: number;
-  totalTokens: number;
-  cacheWriteSupported?: true;
-  cacheWrite1h?: number;
-  reasoning?: number;
-  cost?: {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-    total: number;
-    totalFromProvider?: boolean;
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+  readonly totalTokens: number;
+  readonly cacheWriteSupported?: true;
+  readonly cacheWrite1h?: number;
+  readonly reasoning?: number;
+  readonly cost?: {
+    readonly input: number;
+    readonly output: number;
+    readonly cacheRead: number;
+    readonly cacheWrite: number;
+    readonly total: number;
+    readonly totalFromProvider?: boolean;
   };
 }
 export interface NativeUserMessage {
-  role: 'user';
-  content: (TextPart | ImagePart)[];
-  timestamp: number;
+  readonly role: 'user';
+  readonly content: readonly (TextPart | ImagePart)[];
+  readonly timestamp: number;
 }
 export type ModelErrorKind = 'context-overflow' | 'image-limit' | 'transient' | 'permanent';
 
@@ -83,6 +78,8 @@ export interface InputMeasurement extends InputTokenCounts {
   window: number;
   budget: number;
   estimated: boolean;
+  /** Total input estimate before applying provider usage calibration. */
+  uncalibratedTokens?: number;
 }
 
 export interface ModelAttemptMetrics {
@@ -94,19 +91,19 @@ export interface ModelAttemptMetrics {
 const assistantStopReasons = ['stop', 'length', 'toolUse', 'error', 'aborted'] as const;
 
 export interface NativeAssistantMessage {
-  role: 'assistant';
-  content: (TextPart | ThinkingPart | ToolCallPart)[];
-  timestamp: number;
-  provider?: string;
-  model?: string;
-  usage?: NativeUsage;
-  stopReason: (typeof assistantStopReasons)[number];
+  readonly role: 'assistant';
+  readonly content: readonly (TextPart | ThinkingPart | ToolCallPart)[];
+  readonly timestamp: number;
+  readonly provider?: string;
+  readonly model?: string;
+  readonly usage?: NativeUsage;
+  readonly stopReason: (typeof assistantStopReasons)[number];
   /** Optional diagnostic for error or aborted responses; never determines the terminal state. */
-  errorMessage?: string;
+  readonly errorMessage?: string;
   /** Classification of an error response, when the adapter knows it. */
-  errorKind?: ModelErrorKind;
+  readonly errorKind?: ModelErrorKind;
   /** JSON-only continuation/signature metadata interpreted exclusively by the LLM adapter. */
-  providerData?: Record<string, unknown>;
+  readonly providerData?: Readonly<Record<string, unknown>>;
 }
 export function assistantFailed(message: NativeAssistantMessage) {
   return message.stopReason === 'error' || message.stopReason === 'aborted';
@@ -116,16 +113,16 @@ export const toolResultStates = ['finished', 'error', 'skipped', 'denied', 'canc
 export type ToolResultState = (typeof toolResultStates)[number];
 
 export interface NativeToolMessage {
-  role: 'toolResult';
-  toolCallId: string;
-  toolName: string;
-  content: (TextPart | ImagePart)[];
-  timestamp: number;
-  state: ToolResultState;
-  details?: Record<string, unknown>;
+  readonly role: 'toolResult';
+  readonly toolCallId: string;
+  readonly toolName: string;
+  readonly content: readonly (TextPart | ImagePart)[];
+  readonly timestamp: number;
+  readonly state: ToolResultState;
+  readonly details?: Readonly<Record<string, unknown>>;
   /** Fields of details selected by the producing tool for its consumers' presentation. */
-  detailKeys?: readonly string[];
-  elapsedMs?: number;
+  readonly detailKeys?: readonly string[];
+  readonly elapsedMs?: number;
 }
 export type NativeMessage = NativeUserMessage | NativeAssistantMessage | NativeToolMessage;
 export interface LlmRequest {
@@ -221,21 +218,44 @@ export type LlmEvent =
   | { type: 'tool-call'; call: ToolCallPart }
   | { type: 'done'; message: NativeAssistantMessage };
 export interface LlmAdapter {
-  /** Pure predicate on the model choice; do not re-enter aggregate catalog or adapter selection. */
-  accepts(model: Readonly<ModelChoice>): boolean;
   stream(request: LlmRequest): AsyncIterable<LlmEvent>;
   /** Optional counters for the provider's actual request representation. */
   countInputTokens?(request: LlmRequest): InputTokenCounts | Promise<InputTokenCounts>;
   classifyError?(error: unknown): ModelErrorKind | undefined;
 }
 
-export interface LlmPort {
-  /** Select the nearest matching scope, then highest priority. A tie is ambiguous. */
-  register(adapter: LlmAdapter, priority?: number): () => void;
-  /** Returns the selected adapter, null for an ambiguous match, or undefined for no match. */
-  select(model: ModelChoice): Omit<LlmAdapter, 'stream' | 'countInputTokens'> | null | undefined;
+import type { ModelSelection, ModelSummary, ProviderModel } from './vocabulary.ts';
+
+export interface ResolvedModel {
+  model: ModelChoice;
+  capabilities: ProviderModel;
+}
+
+/** A provider or adapter contributes its models without exposing connection or credential details. */
+export interface ModelSource {
+  list(): ModelSummary[];
+  available?(): Promise<ModelSummary[]>;
+  /** Returns undefined when the choice is absent from this catalog. */
+  resolve(choice: ModelChoice): ResolvedModel | undefined;
+}
+
+/** One request's selected model definition and transport. Never persist or cache bindings across turns. */
+export interface ModelBinding extends ResolvedModel {
   countInputTokens(request: LlmRequest): Promise<InputTokenCounts | undefined>;
   stream(request: LlmRequest, emit: (event: LlmEvent) => void): Promise<void>;
+}
+
+export interface ModelCatalogPort {
+  list(): ModelSummary[];
+  resolve(choice: ModelSelection): ModelBinding | undefined;
+  available(): Promise<ModelSummary[]>;
+  /** Register model metadata and its adapter together, with one scope, priority and lifetime. */
+  register(source: ModelSource, adapter: LlmAdapter, priority?: number): () => void;
+  /** Override transport at the nearest scope and highest priority, retaining the model definition. */
+  registerOverride(
+    adapter: LlmAdapter & { accepts(model: Readonly<ModelChoice>): boolean },
+    priority?: number,
+  ): () => void;
 }
 
 export function validateNativeMessage(message: NativeMessage) {
@@ -295,9 +315,10 @@ export function validateNativeMessage(message: NativeMessage) {
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    harnessLlm: LlmPort;
+    harnessModels: ModelCatalogPort;
   }
   interface Events {
-    'llm/adapters-changed'(): void | Promise<void>;
+    'models/source-changed'(kind: 'catalog' | 'auth'): void | Promise<void>;
+    'models/catalog-changed'(): void | Promise<void>;
   }
 }

@@ -11,22 +11,22 @@ plugins:
       port: 3837
   - id: core:slots
     name: '@mini-harness/ui-slots'
-  - id: core:theme
+  - id: theme
     name: '@mini-harness/ui-theme'
     live: true
   - id: core:primitives
     name: '@mini-harness/ui-primitives'
-  - id: core:layout
+  - id: layout
     name: '@mini-harness/ui-layout'
-  - id: core:workspaces-data
+  - id: workspaces-data
     name: '@mini-harness/workspaces-data'
-  - id: core:sessions-data
+  - id: sessions-data
     name: '@mini-harness/sessions-data'
-  - id: core:settings
+  - id: settings
     name: '@mini-harness/ui-settings'
-  - id: core:model-admin
+  - id: model-admin
     name: '@mini-harness/ui-models'
-  - id: core:plugins
+  - id: plugins
     name: '@mini-harness/ui-plugins'
   - id: core:ui
     name: '@mini-harness/web-gateway'
@@ -34,17 +34,22 @@ plugins:
     name: '@mini-harness/file-preview'
   - id: git-diff
     name: '@mini-harness/git-diff'
-  - id: core:navigation
+  - id: navigation
     name: '@mini-harness/conversation-navigation'
-  - id: core:workspace-navigation
+  - id: workspace-navigation
     name: '@mini-harness/workspace-navigation'
-  - id: core:conversation
+  - id: conversation-state
+    name: '@mini-harness/conversation-state'
+  - id: conversation
     name: '@mini-harness/conversation'
     live: true
-  - id: core:composer
+  - id: composer
     name: '@mini-harness/conversation-composer'
+    live: true
+  - id: sending-mode
+    name: '@mini-harness/conversation-sending-mode'
     live: true
   - id: attachments
     name: '@mini-harness/attachment-input'
-  - id: core:history
+  - id: history
     name: '@mini-harness/conversation-history'

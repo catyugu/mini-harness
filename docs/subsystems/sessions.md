@@ -1,12 +1,12 @@
 # Sessions and workspaces
 
-[Workspaces](../../packages/workspaces/README.md) owns canonical workspace roots and their identities. [Sessions](../../packages/sessions/README.md) owns persistent conversation identities, ancestry, permissions and the native log. A session may be unbound to a workspace. Child sessions have normal conversation identities; they are not in-memory agent objects owned by the parent run.
+[Workspaces](../../packages/workspaces/README.md) owns canonical workspace roots and their identities. [Sessions](../../packages/sessions/README.md) owns persistent conversation identities, ancestry and the native log. A session may be unbound to a workspace. Child sessions have normal conversation identities; they are not in-memory agent objects owned by the parent run.
 
 ## Durable and live state
 
-The native log has a single append sequence and a selected conversation branch. Runs prepares inputs for the Agent execution loop and commits outputs through the session record contract. Agent receives a caller-owned context and emits native execution events. Sessions owns the durable record contract; Runs owns volatile record state and replay. The model transcript, visible history, and operational run/inbox projections are derived from those records. Runs and Background define and recover their own session-scoped records. Tasks owns live scheduling. The [native session log reference](../session-log.md) owns framing, branch, delivery, recovery and export semantics.
+The native log has a single append sequence and a selected conversation branch. Conversation Execution delivers inputs to the execution strategy and commits outputs through the session record contract. Agent receives a caller-owned context and emits native execution events. Sessions owns the durable record contract; Conversation Execution owns volatile record state and replay. The model transcript, visible history, and operational run/inbox projections are derived from those records. Conversation Execution recovers its inbox and run history through session-scoped records. Background and the conversation tool policy own their records through the same contract. Tasks owns live scheduling. The [native session log reference](../session-log.md) owns framing, branch, delivery, recovery and export semantics.
 
-[Sessions](../../packages/sessions/README.md#responsibilities-and-contracts) assigns the initial title when it commits the first user input. The optional [AI Conversation Titles](../../packages/conversation-title/README.md) plugin may refine it asynchronously after acceptance.
+The [Conversation Titles](../../packages/conversation-title/README.md) plugin assigns the initial title after the first user input is committed. The optional AI Conversation Titles plugin may refine it asynchronously. Sessions only owns the catalog value.
 
 ## Lifecycle across domains
 

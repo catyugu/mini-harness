@@ -282,15 +282,12 @@ function mountStats(ctx: Context) {
   const compactConversation = async () => {
     if (!id) throw new Error('Open a conversation to compact it.');
     const sessionId = id;
-    const result = await browserRequest<{ cancelled?: boolean; compacted?: boolean }>(
+    const { compacted } = await browserRequest<{ compacted: boolean }>(
       ctx,
       '/sessions/' + encodeURIComponent(sessionId) + '/compact',
-      payload('POST', {}),
+      { method: 'POST' },
     );
-    if (id === sessionId && (await runs.refresh())) {
-      if (result.cancelled) browser.report('Compaction cancelled.');
-      else if (!result.compacted) browser.report('Nothing to compact.');
-    }
+    if (!compacted && id === sessionId) browser.report('Nothing to compact.');
   };
 
   ctx.effect(() =>
@@ -330,7 +327,7 @@ function mountStats(ctx: Context) {
           trigger.disabled =
             Boolean(id && !state) ||
             runs.get().status === 'loading' ||
-            Boolean(ctx.get('miniComposer')?.sending());
+            Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance);
           if (shownId !== id || shownWorkspace !== key) {
             shownId = id;
             shownWorkspace = key;

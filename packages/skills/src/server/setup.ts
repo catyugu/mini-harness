@@ -9,20 +9,19 @@ export function setup(ctx: Context) {
   const loader = new SkillLoader(defaultSkillRoots(ctx.harnessState.paths.home), (path, error) =>
     ctx.logger.warn('Could not discover skill at %s: %s', path, String(error)),
   );
-  ctx.on('agent/prepare-input', async (content, { source, original, cwd, signal }) => {
+  ctx.on('runs/prepare-input', async (content, { source, original, cwd, signal }) => {
     if (source !== 'user') return;
     const invocation = await loader.invocation(cwd, original.userText);
     signal.throwIfAborted();
     if (!invocation) return;
-    const parts = content;
-    const first = parts[0];
-    // Remove the invocation from the original text when it is still the first model-visible block.
-    // Keep the suffix intact, including any text attachments added during input normalization.
+    const [first, ...rest] = content;
+    const instruction = { type: 'text' as const, text: invocation.instruction };
+    // Keep text attachments appended to the original text during input preparation.
     if (first?.type === 'text' && first.text.startsWith(original.userText)) {
-      first.text = invocation.task + first.text.slice(original.userText.length);
-      if (!first.text) parts.shift();
+      const text = invocation.task + first.text.slice(original.userText.length);
+      return text ? [{ ...first, text }, ...rest, instruction] : [...rest, instruction];
     }
-    return [...parts, { type: 'text', text: invocation.instruction }];
+    return [...content, instruction];
   });
   ctx.effect(() =>
     ctx.harnessPrompt.register({

@@ -1,6 +1,6 @@
-import type { RunHistoryEntry } from '@mini-harness/runs/run-state';
-import type { MessageContent, ViewMessage } from '@mini-harness/sessions/message';
-import type { LiveRecord, ToolProgress } from '@mini-harness/runs/stream';
+import type { RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
+import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
+import type { LiveRecord, ToolProgress } from '@mini-harness/conversation-execution/stream';
 import type { MessageActionTarget } from '../history-api.ts';
 
 export const textOf = (content: MessageContent = []) =>
@@ -11,12 +11,12 @@ export const textOf = (content: MessageContent = []) =>
 
 export function hasContent(entry: RunHistoryEntry) {
   if (entry.type !== 'message' || entry.role === 'toolResult') return true;
-  if (entry.role === 'user' ? entry.attachments.length : entry.error) return true;
+  if (entry.role === 'user' && entry.attachments.length) return true;
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 
 type TurnPart =
-  | { type: 'text' | 'error'; id: string; text: string }
+  | { type: 'text'; id: string; text: string }
   | { type: 'partial' }
   | Extract<RunHistoryEntry, { type: 'record' } | { role: 'toolResult' }>
   | ToolProgress;
@@ -93,10 +93,9 @@ export function groupHistory(
         adjacent = false;
       }
     }
-    if (entry.error) parts.push({ type: 'error', id: entry.id, text: entry.error });
   }
   for (const entry of records) {
-    response(entry.id, entry.runId ?? runId).parts.push(entry);
+    response(entry.id, runId).parts.push(entry);
   }
   if (partial || tools.length) {
     const { parts } = response('pending', runId);

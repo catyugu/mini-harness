@@ -27,7 +27,7 @@ A `ProcessCommand` invokes an executable directly; it does not interpret shell s
 
 The provider combines the caller's signal with its own Fiber signal. Cancellation terminates the process group on POSIX and uses `taskkill /T /F` on Windows, with a direct-child fallback. The provider tracks completion so unload cancels and drains its processes. Consumers remain responsible for stream handling and their operation's cancellation policy.
 
-The base Profile mounts `core:process`; this provider has no plugin configuration or persistent state. It can be replaced through Cordis. The [Process preview example](../../docs/examples/process-preview/plugin.ts) supplies the same capability without starting an actual process.
+The base Profile mounts `process`; this provider has no plugin configuration or persistent state. It can be replaced through Cordis. The [Process preview example](../../docs/examples/process-preview/plugin.ts) supplies the same capability without starting an actual process.
 
 ## Verification
 

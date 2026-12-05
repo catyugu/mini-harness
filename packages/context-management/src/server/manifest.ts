@@ -1,8 +1,11 @@
+import { modelMessages } from '@mini-harness/conversation-execution/model-context';
+import { closeUnfinishedTools, storedMessage } from '@mini-harness/conversation-execution/tool-journal';
+import { latestRequestSettings } from '@mini-harness/conversation-execution/model-requests';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import { modelRetry, type RequestPreparation } from '@mini-harness/agent/events';
-import type { LlmRequest } from '@mini-harness/llm/api';
-import type {} from '@mini-harness/runs/api';
+import { modelRetry, type RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
+import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
+import type {} from '@mini-harness/conversation-execution/api';
 import { prepareModelMessages, selectModel } from '@mini-harness/models/selection';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { defineTool } from '@mini-harness/tools/api';
@@ -10,7 +13,7 @@ import { HttpError } from '@mini-harness/transport/routes';
 import { Type } from 'typebox';
 import type { ContextState } from '../shared/state.ts';
 import { Config, validateSettings } from './config.ts';
-import { configuration, ContextManagement, owner } from './management.ts';
+import { configuration, ContextManagement } from './management.ts';
 import { Statistics } from './statistics.ts';
 
 export const metadata: PluginInfo = {
@@ -24,27 +27,35 @@ function setup(ctx: Context) {
   const { harnessSessions: sessions, harnessChanges: changes } = ctx;
   const notify = (id?: string) => changes.invalidate('context-management', id);
   const defaults = () => validateSettings(ctx.fiber.effectiveConfig);
-  const compacting = new Set<string>();
-  const statistics = new WeakMap<Pick<SessionLogPort, 'entries'>, Statistics>();
-  const createManager = (scoped: Context, id: string) =>
-    new ContextManagement(scoped.harnessModels, scoped.harnessLlm, modelRetry(scoped, id));
-  const prepare = (
-    request: LlmRequest,
+  const namespace = 'context-management/settings';
+  const key = 'settings';
+  const settings = (id: string) => sessions.pluginRecords(id, namespace, { key })[0]?.data;
+  const statistics = new WeakMap<Pick<SessionLogPort, 'entries' | 'entry'>, Statistics>();
+  const prepare = async (
+    request: ModelRequestSnapshot,
     step: RequestPreparation,
     reason: 'normal' | 'context-overflow' | 'image-limit',
   ) => {
     const log = sessions.log(step.sessionId);
-    return createManager(step.context, step.sessionId).prepare(
+    const models = step.context.get('harnessModels');
+    if (!models) throw new HttpError('unavailable', 'Context management requires the model runtime');
+    const { signal: _, ...prepared } = await new ContextManagement(
+      models,
+      step.binding,
+      modelRetry(step.context, step.sessionId),
+      step.context.get('harnessModelAudit'),
+    ).prepare(
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
-      configuration(log.setting(owner), defaults()).settings,
-      step.runId,
+      configuration(settings(step.sessionId), defaults()).settings,
+      step.taskId,
       reason,
     );
+    return prepared;
   };
-  ctx.on('agent/prepare-request', (request, step) => prepare(request, step, 'normal'));
-  ctx.on('agent/recover-request', (request, step) => {
+  ctx.on('runs/prepare-request', (request, step) => prepare(request, step, 'normal'));
+  ctx.on('runs/recover-request', (request, step) => {
     const { kind } = step.failure;
     if (kind === 'context-overflow' || kind === 'image-limit') return prepare(request, step, kind);
   });
@@ -52,7 +63,7 @@ function setup(ctx: Context) {
   ctx.effect(() => ctx.harnessProfileConfig.subscribe(() => notify()));
   ctx.effect(() => {
     const change = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail.entryType) notify(event.detail.id);
+      if (event instanceof CustomEvent && event.detail.commit) notify(event.detail.id);
     };
     sessions.events.addEventListener('change', change);
     return () => sessions.events.removeEventListener('change', change);
@@ -60,73 +71,59 @@ function setup(ctx: Context) {
 
   ctx.inject(['harnessRoutes'], (web) => {
     const { harnessRoutes: routes } = web;
-    web.inject(['harnessRuns'], (run) => {
+    web.inject(['harnessConversationExecution'], (run) => {
       run.effect(() =>
         routes.register('POST', '/api/sessions/:id/compact', async ({ params }) => {
           const { id } = params;
+          const task = run.harnessConversationExecution.runTask(
+            ctx,
+            id,
+            async (scoped, { signal, id: taskId }) => {
+              const log = sessions.log(id);
+              closeUnfinishedTools(log);
+              const messages = modelMessages(log);
+              if (!messages.length)
+                throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
+              const settingsForRequest = latestRequestSettings(log);
+              if (!settingsForRequest)
+                throw new HttpError('invalid_input', 'No model request has been prepared for this branch');
+              const models = scoped.get('harnessModels');
+              if (!models)
+                throw new HttpError('unavailable', 'Context management requires the model runtime');
+              const binding = selectModel(models, [settingsForRequest.model]);
+              const { model, capabilities } = binding;
+              const manager = new ContextManagement(
+                models,
+                binding,
+                modelRetry(scoped, id),
+                scoped.get('harnessModelAudit'),
+              );
+              const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
+                prepareModelMessages(capabilities, messages);
+              const request = await manager.prune(
+                log,
+                {
+                  ...settingsForRequest,
+                  model,
+                  messages: await projectMessages(messages),
+                  signal,
+                },
+                projectMessages,
+              );
+              return manager.compact(
+                log,
+                request,
+                projectMessages,
+                configuration(settings(id), defaults()).settings,
+                taskId,
+              );
+            },
+          );
           try {
-            const compacted = await run.harnessRuns.runTask(ctx, id, async (scoped, signal, taskId) => {
-              compacting.add(id);
-              notify(id);
-              try {
-                const log = sessions.log(params.id);
-                const projection = log.context();
-                if (!projection.contextMessages.length)
-                  throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
-                const { harnessModels: models } = scoped;
-                const ancestors = new Set(log.branch().map(({ id }) => id));
-                const latest = log
-                  .entries()
-                  .reverse()
-                  .find(
-                    (entry) =>
-                      entry.type === 'model-request' &&
-                      !entry.request.purpose &&
-                      entry.parentId !== null &&
-                      ancestors.has(entry.parentId),
-                  );
-                if (!latest)
-                  throw new HttpError('invalid_input', 'No model request has been prepared for this branch');
-                const {
-                  model: choice,
-                  systemPrompt,
-                  tools,
-                  thinkingLevel,
-                  maxTokens,
-                } = log.requestDefinition(latest.id);
-                const { model, capabilities } = selectModel(models, [choice]);
-                const projectMessages = async (messages: LlmRequest['messages']) =>
-                  prepareModelMessages(capabilities, messages);
-                const manager = createManager(scoped, params.id);
-                const request = await manager.prune(
-                  log,
-                  {
-                    model,
-                    systemPrompt,
-                    tools,
-                    thinkingLevel,
-                    maxTokens,
-                    messages: await projectMessages(projection.contextMessages),
-                    signal,
-                  },
-                  projectMessages,
-                );
-                const compacted = await manager.compact(
-                  log,
-                  request,
-                  projectMessages,
-                  configuration(log.setting(owner), defaults()).settings,
-                  taskId,
-                );
-                return Boolean(compacted);
-              } finally {
-                compacting.delete(id);
-                notify(id);
-              }
-            });
-            return { ok: true, compacted };
+            return { compacted: Boolean(await task.result) };
           } catch (error) {
-            if (error instanceof Error && error.name === 'AbortError') return { cancelled: true };
+            if (task.signal.aborted && error === task.signal.reason)
+              throw new HttpError('unavailable', 'Compaction interrupted', { cause: error });
             throw error;
           }
         }),
@@ -135,27 +132,17 @@ function setup(ctx: Context) {
     web.effect(() =>
       routes.register('GET', '/api/sessions/:id/context', async ({ params }) => {
         const id = params.id;
-        if (!sessions.get(id)) throw new HttpError('not_found', 'Conversation not found');
-        const result = sessions.inspectLog(
-          id,
-          (log) => {
-            const projection = log.context();
-            let entry = statistics.get(log);
-            if (!entry) {
-              entry = new Statistics(log);
-              statistics.set(log, entry);
-            }
-            return {
-              ...configuration(log.setting(owner), defaults()),
-              ...entry.read(projection.leafId),
-            };
-          },
-          true,
-        );
-        return {
-          ...(result ?? { ...configuration(undefined, defaults()), turns: 0, steps: 0, assistantUsage: {} }),
-          compacting: compacting.has(id) ? 'manual' : undefined,
-        } satisfies ContextState;
+        return sessions.inspectLog(id, (log): ContextState => {
+          let entry = statistics.get(log);
+          if (!entry) {
+            entry = new Statistics(log);
+            statistics.set(log, entry);
+          }
+          return {
+            ...configuration(settings(id), defaults()),
+            ...entry.read(log.leafId),
+          };
+        });
       }),
     );
     web.effect(() =>
@@ -165,8 +152,8 @@ function setup(ctx: Context) {
         if (custom?.summaryModel && !ctx.harnessModels.resolve(custom.summaryModel))
           throw new HttpError('invalid_input', 'Unknown summary model');
         const log = sessions.log(params.id);
-        if (custom || log.setting(owner) != null)
-          log.append({ type: 'session-setting', owner, value: custom });
+        if (custom || settings(params.id) != null)
+          log.append({ type: 'plugin-record', scope: 'session', namespace, key, data: custom });
         return { ok: true };
       }),
     );
@@ -196,7 +183,8 @@ function setup(ctx: Context) {
             { additionalProperties: false },
           ),
           async execute({ entry, offset = 0, limit = 2400, image, raw }) {
-            const message = sessions.log(id).originalMessage(entry, raw);
+            const log = sessions.log(id);
+            const message = storedMessage(log, log.entry(entry), raw)?.message;
             if (!message)
               return { state: 'error', content: [{ type: 'text', text: 'Original message not found' }] };
             const parts = message.content;
@@ -235,14 +223,7 @@ function setup(ctx: Context) {
 
 const plugin: Plugin.Object = {
   Config,
-  inject: [
-    'harnessSessions',
-    'harnessModels',
-    'harnessLlm',
-    'harnessTools',
-    'harnessChanges',
-    'harnessProfileConfig',
-  ],
+  inject: ['harnessSessions', 'harnessModels', 'harnessTools', 'harnessChanges', 'harnessProfileConfig'],
   apply: setup,
 };
 

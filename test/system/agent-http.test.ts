@@ -68,7 +68,9 @@ test(
       message: 'Test native integration',
     });
     assert.equal(started.status, 202);
-    const { taskId: runId } = await started.json();
+    const {
+      run: { id: runId },
+    } = await (await get('/api/sessions/' + session.id + '/runs')).json();
     const stream = await get('/api/sessions/' + session.id + '/events?run=' + runId);
     assert.equal(stream.status, 200);
     const raw = await stream.text();
@@ -76,19 +78,13 @@ test(
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line));
-    const user = events.find((event) => event.type === 'user');
-    assert.deepEqual(user.message.content, [{ type: 'text', text: 'Test native integration' }]);
-    assert.equal(Object.hasOwn(user, 'text'), false);
+    const user = events.flatMap((event) => event.entries ?? []).find((entry) => entry.role === 'user');
+    assert.deepEqual(user.content, [{ type: 'text', text: 'Test native integration' }]);
     assert.ok(
       events.some((event) => event.type === 'delta'),
       raw,
     );
-    assert.equal(events.find((event) => event.type === 'complete')?.text, 'Mock response');
-    assert.equal(
-      events.some((event) => event.type === 'error'),
-      false,
-      raw,
-    );
+    assert.equal(events.at(-1)?.run.state, 'completed');
     assert.ok(mock.requests.length > 0);
 
     const sessionPath = '/api/sessions/' + session.id;
@@ -99,9 +95,8 @@ test(
     // Native skill command is resolved by the skills plugin, using the configured .mini-harness skill directory.
     const skillRun = await post('/api/sessions/' + session.id + '/runs', { message: '/skill:verification' });
     assert.equal(skillRun.status, 202);
-    const skillRequest = await get(
-      '/api/sessions/' + session.id + '/events?run=' + (await skillRun.json()).taskId,
-    );
+    const { run: skill } = await (await get(sessionPath + '/runs')).json();
+    const skillRequest = await get(sessionPath + '/events?run=' + skill.id);
     assert.equal(skillRequest.status, 200);
     assert.equal((await skillRequest.text()).includes('"type":"error"'), false);
     const directory = await realpath(skillDir);
@@ -112,7 +107,7 @@ test(
     );
     assert.match(lastInput, /Verification reference contents/);
 
-    await sendRun(app.runtime.plugins.ctx.harnessRuns, session.id, 'Load verification skill');
+    await sendRun(app.runtime.plugins.ctx, session.id, 'Load verification skill');
     assert.match(lastInput, /Verification reference contents/);
 
     await app.close();
@@ -123,8 +118,8 @@ test(
       join(skillDir, 'SKILL.md'),
       '---\nname: verification\ndescription: New description\n---\nChanged skill body',
     );
-    const { harnessRuns: runs } = app.runtime.plugins.ctx;
-    await sendRun(runs, session.id, '', undefined, {
+    const { harnessConversationExecution: runs } = app.runtime.plugins.ctx;
+    await sendRun(app.runtime.plugins.ctx, session.id, '', undefined, {
       attachments: [
         {
           name: 'instruction.txt',
@@ -138,10 +133,13 @@ test(
     assert.match(sentAfterChange, /\/skill:unavailable/);
     assert.doesNotMatch(sentAfterChange, /Changed skill body/);
     const child = app.runtime.plugins.ctx.harnessSessions.create({ parentId: session.id });
-    await sendRun(runs, child.id, '/skill:unavailable', undefined, { source: 'agent' });
-    await assert.rejects(sendRun(runs, child.id, '/skill:unavailable'), /Unknown skill: unavailable/);
+    await sendRun(app.runtime.plugins.ctx, child.id, '/skill:unavailable', undefined, { source: 'agent' });
+    await assert.rejects(
+      sendRun(app.runtime.plugins.ctx, child.id, '/skill:unavailable'),
+      /Unknown skill: unavailable/,
+    );
     await app.runtime.plugins.ctx.harnessSessions.delete([child.id]);
-    for (let pending = runs.current(session.id); pending; pending = runs.current(session.id))
+    for (let pending = runs.currentRun(session.id); pending; pending = runs.currentRun(session.id))
       await pending.result;
 
     // Use the new server's token after restart.
@@ -160,7 +158,7 @@ test(
     assert.equal(exported.status, 200);
     const document = await exported.json();
     assert.equal(document.sessions[0].id, session.id);
-    assert.ok(document.sessions[0].log.includes('\"type\":\"message\"'));
+    assert.ok(document.sessions[0].log.includes('"namespace":"conversation/message"'));
 
     const deleted = await fetch(newBase + '/api/sessions/delete', {
       method: 'POST',

@@ -1,37 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
-import { createRunProjection } from './run-projection.ts';
 import { mountConversationLayout } from './view.ts';
 
 const setup = (ctx: Context) => {
   const signal = ctx.fiber.signal;
-  const {
-    miniSelection: state,
-    harnessBrowser: browser,
-    miniSessions: sessions,
-    miniWorkspaces: workspaces,
-    miniLayout: layout,
-    miniPages: pages,
-  } = ctx;
-  const projection = createRunProjection(ctx);
-  async function activate(id: string, revealWorkspace = true) {
-    const session = browser.session(id);
-    if (!session) {
-      browser.report(new Error('Conversation not found'));
-      return false;
-    }
-    projection.reset('loading');
-    state.selectConversation(id, session.workspaceId, revealWorkspace);
-    return projection.refresh();
-  }
-  function clear() {
-    state.clearConversation();
-    projection.reset('idle');
-  }
-  ctx.provide('miniConversation', { activate });
-  ctx.provide('miniRunProjection', projection);
-  mountConversationLayout(ctx, projection);
-  function clearDraft() {
-    clear();
+  const { miniSelection: state, miniLayout: layout, miniPages: pages } = ctx;
+  mountConversationLayout(ctx, ctx.miniRunProjection);
+  function focusDraft() {
     layout.closeDrawer();
     state.dispatchEvent(new Event('focus-composer'));
   }
@@ -49,7 +23,8 @@ const setup = (ctx: Context) => {
           'click',
           () => {
             pages.open();
-            clearDraft();
+            state.clearConversation();
+            focusDraft();
           },
           { signal },
         );
@@ -60,40 +35,24 @@ const setup = (ctx: Context) => {
   );
   state.addEventListener(
     'open',
-    (event: Event) => {
-      if (!(event instanceof CustomEvent) || typeof event.detail !== 'string') return;
+    () => {
       pages.open();
-      void activate(event.detail).then((activated) => {
-        if (activated) layout.closeDrawer();
-      });
+      layout.closeDrawer();
     },
     { signal },
   );
-  state.addEventListener('clear', clear, { signal });
-  state.addEventListener('draft', clearDraft, { signal });
-  const initial = state.initialConversation(sessions.get(), workspaces.get());
-  if (initial) void activate(initial.id, false);
-  else clear();
+  state.addEventListener('draft', focusDraft, { signal });
 };
 
 export default {
   inject: [
     'miniSelection',
     'harnessBrowser',
-    'miniSessions',
-    'miniWorkspaces',
     'miniLayout',
     'miniPages',
     'miniHeader',
-    'miniProjections',
+    'miniRunProjection',
     'miniSlots',
   ],
-  provide: ['miniConversation', 'miniRunProjection'],
   apply: setup,
 };
-
-declare module 'mini-harness/cordis' {
-  interface Context {
-    miniConversation: { activate(id: string, revealWorkspace?: boolean): Promise<boolean> };
-  }
-}

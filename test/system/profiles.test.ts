@@ -34,13 +34,13 @@ test('YAML Profile composes through Cordis and persists Web entry changes', asyn
     assert.ok(web.ctx.get('harnessWeb'));
     assert.ok(web.ctx.get('harnessGateway'));
     assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'files'));
-    assert.equal(web.ctx.harnessProfile.entries.get('core:layout'), undefined);
-    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'core:layout'));
+    assert.equal(web.ctx.harnessProfile.entries.get('layout'), undefined);
+    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'layout'));
     assert.ok(!web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'git-diff'));
-    await web.ctx.harnessProfileConfig.update({ entries: { 'core:layout': { disabled: true } } });
-    assert.ok(!web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'core:layout'));
-    await web.ctx.harnessProfileConfig.update({ entries: { 'core:layout': { disabled: false } } });
-    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'core:layout'));
+    await web.ctx.harnessProfileConfig.update({ entries: { layout: { disabled: true } } });
+    assert.ok(!web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'layout'));
+    await web.ctx.harnessProfileConfig.update({ entries: { layout: { disabled: false } } });
+    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'layout'));
     await web.ctx.harnessProfileConfig.update({ entries: { 'file-preview': { disabled: true } } });
     assert.match(readFileSync(configure('web'), 'utf8'), /id: file-preview\s+disabled: true/);
   } finally {
@@ -52,10 +52,7 @@ test('YAML Profile composes through Cordis and persists Web entry changes', asyn
     assert.equal(reopened.ctx.harnessProfile.entries.get('file-preview'), undefined);
     assert.ok(reopened.ctx.harnessProfile.entries.get('files')?.active);
     const session = reopened.ctx.harnessSessions.create();
-    assert.equal(
-      await sendRun(reopened.ctx.harnessRuns, session.id, 'Profile after restart'),
-      'Mock response',
-    );
+    assert.equal(await sendRun(reopened.ctx, session.id, 'Profile after restart'), 'Mock response');
   } finally {
     await reopened.close();
   }
@@ -225,7 +222,6 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     `plugins:
   - name: '@mini-harness/tasks'
   - name: '@mini-harness/tools'
-  - name: '@mini-harness/model-catalog'
   - name: '@mini-harness/llm'
   - name: '@mini-harness/process-execution'
   - name: '@mini-harness/agent'
@@ -239,13 +235,9 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     import { defineTool } from 'mini-harness/tools';
     import { executeTools } from 'mini-harness/tools/execution';
     export const provide = ['harnessToolExecutor'];
-    export const inject = ['harnessTools', 'harnessLlm', 'harnessModels', 'harnessProcess', 'harnessState'];
+    export const inject = ['harnessTools', 'harnessModels', 'harnessProcess', 'harnessState'];
     export function apply(ctx) {
-      ctx.provide('harnessToolExecutor', {
-        present: (systemPrompt, tools) => ({ systemPrompt, tools: [...tools] }),
-        interpret: (message) => message,
-        execute: executeTools,
-      });
+      ctx.provide('harnessToolExecutor', executeTools);
       for (const id of ['adapter-one', 'adapter-two']) {
         const resolve = (choice) => choice.provider === id
           ? { provider: id, id: choice.id }
@@ -261,7 +253,6 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
             return model && { model, capabilities: capabilities(model) };
           },
         }, {
-          accepts: (model) => model.provider === id,
           async *stream(request) {
             const last = request.messages.at(-1);
             const content = last?.role === 'toolResult'
@@ -325,19 +316,25 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
         description,
         parameters,
       }));
-      const result = await app.ctx.harnessAgent.run(app.ctx, {
+      const result = await app.ctx.harnessAgent.run({
         signal,
-        prepare(turn) {
+        prepare() {
+          const binding = app.ctx.harnessModels.resolve(model);
+          assert.ok(binding);
           return {
+            binding,
             request: {
               model,
               messages,
-              ...executor.present('', schemas, { model, signal, turn }),
+              systemPrompt: '',
+              tools: schemas,
             },
-            executor,
+            executeTools: executor,
             tools,
-            async deliver(result) {
-              messages.push(result);
+            execution: {
+              async deliver(result) {
+                messages.push(result);
+              },
             },
           };
         },

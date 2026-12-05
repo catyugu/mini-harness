@@ -1,15 +1,12 @@
-import type { RunProjectionState } from '../run-projection-api.ts';
+import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { hasContent } from './timeline.ts';
 import type { Context } from 'mini-harness/cordis';
 import { scopedElements, fromMarkup } from '@mini-harness/ui-primitives/primitives';
 import { createRunSummary } from './run-summary.ts';
 import { renderQueue } from './queue-view.ts';
-import { isRunning } from '@mini-harness/runs/run-state';
+import { isRunning } from '@mini-harness/conversation-execution/stream';
 
-export function mountConversationLayout(
-  ctx: Context,
-  runs: ReturnType<typeof import('./run-projection.ts').createRunProjection>,
-) {
+export function mountConversationLayout(ctx: Context, runs: RunProjection) {
   const signal = ctx.fiber.signal;
   const browser = ctx.harnessBrowser;
   const view = fromMarkup(`
@@ -20,7 +17,7 @@ export function mountConversationLayout(
         <div id="workspaceWelcome"></div>
       </section>
       <div id="conversationHistory" hidden></div>
-      <div id="runSummary" class="run-summary ui-content-width" aria-label="Latest run" hidden><span></span><time></time><details id="changedFiles" hidden><summary></summary><ul></ul></details></div>
+      <div id="runSummary" class="run-summary ui-content-width" aria-label="Latest run" hidden><span></span><time></time><div id="runSummaryExtensions" style="display: contents"></div></div>
       <div class="composer-wrap ui-content-width">
         <div id="composerHeader"></div>
         <div id="queuedMessages" class="queued-messages" hidden></div>
@@ -34,13 +31,14 @@ export function mountConversationLayout(
         <div id="composerFooter"></div>
       </div>
     </div>`);
-  ctx.effect(() => ctx.miniSlots.register('conversation.body', view));
+  ctx.effect(() => ctx.miniSlots.register('app.body', view));
   const { element } = scopedElements(view);
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-view', element('composerOutlet'), 'single'));
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-footer', element('composerFooter')));
   ctx.effect(() => ctx.miniSlots.define('conversation.history', element('conversationHistory'), 'single'));
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-header', element('composerHeader')));
   ctx.effect(() => ctx.miniSlots.define('workspace.welcome', element('workspaceWelcome'), 'single'));
+  ctx.effect(() => ctx.miniSlots.define('conversation.run-summary', element('runSummaryExtensions')));
   const showRun = createRunSummary(element('runSummary'), (dispose) => ctx.effect(() => dispose));
   let previous: ReturnType<typeof runs.get> | undefined;
   const welcome = element('welcome');
@@ -81,7 +79,7 @@ export function mountConversationLayout(
       );
     const composer = ctx.get('miniComposer');
     const draft = composer?.draft();
-    const busy = state.status === 'loading' || composer?.sending();
+    const busy = state.status === 'loading' || draft?.awaitingAcceptance;
     const showWelcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
     welcome.hidden = !showWelcome;
     history.hidden = showWelcome;

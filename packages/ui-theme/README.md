@@ -4,10 +4,10 @@ Owns the application's visual tokens and selected color scheme. Controls and fea
 
 ## Configuration and activation
 
-The [web Profile](../../profiles/web.yml) enables the native `@mini-harness/ui-theme` plugin as the live Entry `core:theme`. Its [configuration schema](src/manifest.ts) accepts `appearance: system | light | dark`, with `system` as the default. A Profile Entry can set the scheme explicitly:
+The [web Profile](../../profiles/web.yml) enables the native `@mini-harness/ui-theme` plugin as the live Entry `theme`. Its [configuration schema](src/manifest.ts) accepts `appearance: system | light | dark`, with `system` as the default. A Profile Entry can set the scheme explicitly:
 
 ```yaml
-- id: core:theme
+- id: theme
   name: '@mini-harness/ui-theme'
   live: true
   config:

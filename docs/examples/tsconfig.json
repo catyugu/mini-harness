@@ -11,12 +11,6 @@
     "outDir": "../../dist/docs/examples",
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": [
-    "browser-panel/**/*.ts",
-    "greeting-service/**/*.ts",
-    "greeting-route/**/*.ts",
-    "model-provider/**/*.ts",
-    "process-preview/**/*.ts",
-    "scoped-tool/**/*.ts"
-  ]
+  "include": ["**/*.ts"],
+  "exclude": ["task-notes"]
 }

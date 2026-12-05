@@ -1,0 +1,76 @@
+# Conversation Execution
+
+Conversation Execution owns run settlement, replay, input delivery, revisions and the transcript. A Run uses a Task with an exclusive conversation lane. Its Run ID is the Task ID.
+
+## Public API
+
+Import [`mini-harness/conversation-execution`](src/api.ts). Inject `harnessConversationExecution` to submit input, run scoped work and observe runs.
+
+```ts
+const messageId = ctx.harnessConversationExecution.send(sessionId, {
+  message: 'Summarize the open changes.',
+  origin: { source: 'user' },
+  mode: 'interrupt',
+});
+```
+
+`send` synchronously accepts an Inbox input and returns its stable message ID. An explicit message ID makes retries idempotent within the Session, including after delivery. Query the queue or Run separately. Programmatic senders supply an origin when they can identify the sender and related Task.
+
+| Mode      | Delivery                                                                                                  |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| Steer     | At an available model or tool boundary. A pending steering message can skip tools that have yet to start. |
+| Interrupt | Request cancellation immediately and deliver in a new Run after the previous Run drains.                  |
+| Queue     | Deliver in a new Run after completion.                                                                    |
+
+`stop(id, runId)` persists a pause before cancelling the matching live Run. A stale Run ID leaves the current Run and Inbox untouched. Subsequent explicit user input resumes delivery. Notifications accumulate in the Session Log through a pause. `cancelQueue` discards specified pending messages. `reviseAndStart` handles an explicit branch revision, which supplies its own leaf identity.
+
+`history` reads the visible branch at the selected or supplied leaf. `snapshot` adds the latest Run status and live activity to the selected branch. Use `watch` for incremental replay, `currentRun` for the active Task handle, `retryInput` for the latest failed input, and `queue` for pending deliveries and their failures. History and Inbox reads propagate log errors.
+
+`runTask` admits independent plugin work in the same exclusive lane and agent scope. Tasks settlement releases the lane and wakes pending inputs. Interrupt only cancels conversation Runs.
+
+Conversation Execution saves Run admission and settlement as session-scoped records. `info` reads live status from Tasks and otherwise returns the latest settled status if available. If a settlement write fails, existing replay subscribers still receive the terminal Task state, the Run result rejects, and Sessions reports the write through its log diagnostics. `settlements(id)` lists terminal metadata for recovery. `result(id, runId)` also reads that Run's saved answer from its assistant message. Startup marks unfinished Runs interrupted and resumes pending input in unpaused sessions.
+
+`input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. Strategies that select a model include it in the observation.
+
+Conversation Execution owns visible transcript projection and revision preparation. Its HTTP routes expose those capabilities alongside submission, status, cancellation and the queue. A revision changes the selected branch, so replay emits a current branch snapshot when a cursor crosses a committed revision.
+
+## Execution strategy
+
+The `run-execution` Profile entry provides the default orchestration through [`mini-harness/conversation-execution/strategy`](src/execution-api.ts). Replace that entry or isolate `harnessRunExecution` in a resource scope to supply a different execution strategy. Conversation Execution invokes the strategy under its provider Fiber and supplies a Task context whose signal follows that lifetime. It also supplies durable input and output operations. `deliver()` opens the Run with its revision or the next inbox input in Interrupt, Steer, then Queue order. At later boundaries, pass `mode: 'interrupt'` or `mode: 'steer'` to deliver only that mode. A strategy can accept prepared inputs directly or transform their model-visible content; it then submits assistant or tool messages. Conversation Execution binds submissions to the current Task. To accept a journaled tool result, pass its `executionId` and transformed `content` to `toolResult`. The journal supplies the tool identity. The durable branch commit drives replay for all visible messages, including tool results recovered from an unfinished execution. A strategy can submit final assistant and tool messages during cancellation cleanup. Once its execution settles, its retained submission and replay operations reject further calls. The last assistant message it committed supplies the answer. The strategy submission API assigns input and answer identities. Log notifications drive presentation views, which can recover through a fresh snapshot.
+
+## Default Agent strategy hooks
+
+[`mini-harness/conversation-execution/events`](src/execution-events.ts) declares the hooks used by the default strategy:
+
+| Hook                    | Purpose                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `runs/setup`            | Register scoped capabilities before execution.                                |
+| `runs/records`          | Observe native events and contribute assistant record presentations.          |
+| `runs/prepare-input`    | Transform prepared user content before acceptance.                            |
+| `runs/project-messages` | Repeatable model-visible message projection.                                  |
+| `runs/prepare-request`  | Prepare the final request once per turn.                                      |
+| `runs/recover-request`  | Repair the last attempted request; the first handler to accept recovery wins. |
+| `runs/model-retry`      | Return the retry delay in milliseconds before output has streamed.            |
+| `runs/tool-result`      | Transform accepted tool content after raw execution is persisted.             |
+
+Conversation Execution dispatches `runs/setup` for the scoped run. The other hooks extend the default Agent strategy. A replacement strategy defines its own execution behavior. `runs/setup` receives the target Run Context. Resolve the target tool or prompt service from that Context and pass the contributing Context as the registration provider. Return the registration disposer (or an effect disposer for multiple registrations). Conversation Execution binds it to both the contributing Fiber and the Run, so either lifetime ending releases the contribution. Synchronous record observers own any per-run state they need. Return transformed values instead of mutating inputs. The [execution reference](../../docs/subsystems/execution.md) describes their position in the persistence flow.
+
+Preparation and recovery hooks transform `ModelRequestSnapshot` data. The hook context supplies the lifecycle signal. Recovery uses the last attempted request and the same turn's executor and tool capabilities. Preparation hooks and executor presentation run once per logical turn. Both preparation and recovery handlers can call `step.projectMessages(messages, signal)` to project replacement conversation messages through `runs/project-messages` and the selected model's input capabilities. This operation neither accepts nor produces a request. Put repeatable, nonpersistent message contributions in `runs/project-messages`; use `runs/prepare-request` for once-per-turn effects and final request parameters. A handler replacing projected messages or changing measured parameters must invalidate or update the input measurement.
+
+## Record publication
+
+The default Agent strategy gives `runs/records` observers a publisher tied to the current run. A committed display record replaces a live record with the same ID. Replacement strategies can emit live record updates through their execution input. Publication takes a JSON snapshot of producer-held payloads once. Replay and live readers share immutable values.
+
+Uncommitted text and foreground tool output stream separately from branch commits. Conversation Execution owns the bounded active output snapshot and publishes incremental output events; the durable tool result remains the final history source. The Files plugin exposes its successful writes in tool result details and derives its run summary from the conversation history.
+
+See [execution](../../docs/subsystems/execution.md) and [the Session Log format](../../docs/session-log.md).
+
+## Conversation tool policy
+
+The default policy plugin provides `harnessToolPolicy` for tool admission and `harnessConversationPermissions` for the conversation's persisted mode. Read-only mode restricts descendants to tools tagged `readOnly`. The policy stores the mode in a keyed, session-scoped record and owns its HTTP routes.
+
+Conversation Execution stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs.
+
+[Model request records](src/model-requests.ts) retain request settings, purpose, shared tool schemas and attempt metrics as session-scoped records. The default strategy and Context Management use the same recording lifecycle. Each attempt points to its request version, which records the owning `taskId` and, for ordinary requests, the model step. Unchanged retries share that request ID. Recovery records a new request for the same step. The optional [Model Audit plugin](src/model-audit.ts) records exact request replay data and diagnostics in its own namespace.
+
+The model context projects transcript messages, context splices and accepted tool results from the active branch. Context reads share immutable messages. The tool journal retains completed executions separately and stores only the acceptance reference and a reversible content delta. These records use the same storage interface as other plugin records. The display projection can also show inline images that have no stored upload identity.

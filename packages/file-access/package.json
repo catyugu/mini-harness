@@ -7,9 +7,6 @@
     "./api": "./src/api.ts"
   },
   "miniHarness": {
-    "api": [
-      "./api"
-    ],
     "profileModules": {
       "@mini-harness/file-access": "./src/manifest.ts"
     }

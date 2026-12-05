@@ -1,8 +1,6 @@
-import type { ConversationPermission } from '@mini-harness/sessions/identity';
-import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
-import type { RunInput, RunRevision } from '@mini-harness/runs/api';
-import type { MessageMode } from '@mini-harness/sessions/queue';
+import type { ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { MessageMode, RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
 
 export interface ComposerCommand {
   name: string;
@@ -31,19 +29,18 @@ export interface Completion {
 }
 export type Completer = (request: Completion) => void | Promise<void>;
 
-export interface DraftMode {
+export interface EditInput {
   title: string;
   text: string;
-  images?: Attachment[];
-  attachments?: Attachment[];
-  revision: RunRevision;
+  images: Attachment[];
+  attachments: Attachment[];
+  revision: RevisionTarget;
 }
 
 export interface ComposerDraft {
   readonly text: string;
   readonly attachments: readonly Readonly<Attachment>[];
-  readonly model?: Readonly<ModelChoice>;
-  readonly thinkingLevel?: ThinkingLevel | null;
+  readonly options: Readonly<ModelOptions>;
   readonly editTitle?: string;
   readonly loading: boolean;
   readonly awaitingAcceptance: boolean;
@@ -53,20 +50,14 @@ export interface ComposerDraft {
 
 export interface ComposerModel {
   draft(): ComposerDraft;
-  sending(): boolean;
-  mode(): MessageMode;
-  chooseMode(mode: MessageMode): void;
   subscribe(listener: (focus: boolean) => void, signal: AbortSignal): void;
   insert(text: string): void;
   setText(text: string, start?: number, end?: number): void;
   cursor(): number;
   addFiles(files: readonly File[]): Promise<void>;
   removeAttachment(index: number): void;
-  choose(model?: ModelChoice): void;
-  chooseThinking(level: ThinkingLevel | null): void;
-  permission(): ConversationPermission;
-  setPermission(permission: ConversationPermission): Promise<void>;
-  beginDraftMode(mode: DraftMode): () => void;
+  setOptions(options: ModelOptions): void;
+  beginEdit(input: EditInput): () => void;
   cancelEdit(): void;
   /** Submission and attachment failures are published on the originating draft. */
   send(): Promise<void>;
@@ -83,14 +74,20 @@ declare module 'mini-harness/cordis' {
   }
   interface Events {
     'conversation/initialize'(workspaceId: string, sessionId: string): void | Promise<void>;
+    /** Select a delivery policy without modifying the input. */
+    'composer/delivery'(): MessageMode | undefined;
     /** Return a reason to reject input before it is submitted. */
-    'composer/before-send'(input: Readonly<RunInput>): string | undefined;
+    'composer/before-send'(input: Readonly<RunSubmission>): string | undefined;
+    'composer/delivery-changed'(): void;
   }
 }
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
     'conversation.composer': { kind: 'list' };
+    'conversation.composer-policy': { kind: 'single' };
+    'conversation.composer-delivery': { kind: 'single' };
+    'conversation.composer-submit': { kind: 'single' };
     'conversation.composer-primary': { kind: 'single' };
     'conversation.composer-header': { kind: 'list' };
     'conversation.composer-footer': { kind: 'list' };

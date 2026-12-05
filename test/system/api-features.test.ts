@@ -87,22 +87,18 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(save.status, 200, JSON.stringify(save.body));
   const model = { provider: 'gui-test', id: 'gui-model' };
   assert.equal(
-    (await request('/settings', 'PATCH', { entries: { 'core:models': { config: { model } } } })).status,
+    (await request('/settings', 'PATCH', { entries: { 'recent-model': { config: { model } } } })).status,
     200,
   );
   assert.deepEqual((await request('/models')).body.recent, model);
+  assert.equal((await request('/settings/plugins/theme', 'PATCH', { appearance: 'lavender' })).status, 400);
   assert.equal(
-    (await request('/settings/plugins/core%3Atheme', 'PATCH', { appearance: 'lavender' })).status,
-    400,
-  );
-  assert.equal(
-    (await request('/settings/plugins/core%3Atheme', 'PATCH', { model: { provider: '', id: '' } })).status,
+    (await request('/settings/plugins/theme', 'PATCH', { model: { provider: '', id: '' } })).status,
     400,
   );
   assert.equal((await request('/settings/plugins/files', 'PATCH', {})).status, 404);
   assert.equal(
-    (await request('/bootstrap')).body.ui.find(({ id }: { id: string }) => id === 'core:theme')?.config
-      .appearance,
+    (await request('/bootstrap')).body.ui.find(({ id }: { id: string }) => id === 'theme')?.config.appearance,
     'system',
   );
   const bootstrap = await request('/bootstrap');
@@ -184,7 +180,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.deepEqual((await request('/models')).body.recent, null);
   await waitUntil(
     () => request('/settings'),
-    ({ body }) => body.entries['core:models']?.config?.model === null,
+    ({ body }) => body.entries['recent-model']?.config?.model === null,
   );
   assert.equal(
     (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),

@@ -1,24 +1,33 @@
+import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
+import type { audit as modelAudit } from '@mini-harness/conversation-execution/model-audit';
+import { recordModelRequests } from '@mini-harness/conversation-execution/model-requests';
 import {
   assistantFailed,
   validateRequestSnapshot,
-  type LlmPort,
+  type ModelBinding,
   type LlmRequest,
   type NativeMessage,
 } from '@mini-harness/llm/api';
 import type { ModelCatalogPort } from '@mini-harness/models/api';
-import type { ModelFailure, ModelRetry } from '@mini-harness/agent/api';
-import type { RequestPreparation } from '@mini-harness/agent/events';
-import { requestModel } from '@mini-harness/agent/model-request';
+import type { RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
+import { requestModel, type ModelFailure } from '@mini-harness/llm/request';
 import { selectModel } from '@mini-harness/models/selection';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { ContextReplacement, SessionContext, SessionLogPort } from '@mini-harness/sessions/log-api';
+import {
+  modelContext,
+  modelMessages,
+  replaceContext,
+  type ContextReplacement,
+  type SessionContext,
+} from '@mini-harness/conversation-execution/model-context';
+import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { ContextSettings } from '../shared/state.ts';
 import { checkpoint, splitPoint } from './compaction.ts';
 import { validateSettings } from './config.ts';
 import { calibration, estimate, measure, messageTokens, totalTokens, type MeasuredRequest } from './meter.ts';
 import { offloadImages, offloadMessage, prune } from './prune.ts';
 
-export const owner = 'context-management';
+const owner = 'context-management';
 
 export function configuration(stored: unknown, defaults: ContextSettings) {
   return { settings: stored == null ? defaults : validateSettings(stored), customized: stored != null };
@@ -29,31 +38,25 @@ type ProjectMessages = RequestPreparation['projectMessages'];
 function pendingInputStart(log: SessionLogPort, projection: SessionContext) {
   const pending = new Set<string>();
   for (const entry of log.branch().reverse()) {
-    if (entry.type !== 'message') continue;
-    const message = entry.message;
+    const message = transcriptMessage(entry)?.message;
+    if (!message) continue;
     if (message.role === 'assistant' && !assistantFailed(message)) break;
     if (message.role === 'user') pending.add(entry.id);
   }
-  const first = projection.contextEntryIds.findIndex((id) => pending.has(id));
-  return first === -1 ? projection.contextMessages.length : first;
+  const first = projection.entries.findIndex(({ entryId }) => pending.has(entryId));
+  return first === -1 ? projection.entries.length : first;
 }
 
 export class ContextManagement {
   constructor(
     private readonly models: ModelCatalogPort,
-    private readonly llm: LlmPort,
-    private readonly retry: (failure: ModelFailure) => Promise<ModelRetry | undefined>,
+    private readonly binding: ModelBinding,
+    private readonly retry: (failure: ModelFailure) => Promise<number | undefined>,
+    private readonly audit?: typeof modelAudit,
   ) {}
 
-  private model(choice: LlmRequest['model']) {
-    const capability = this.models.resolve(choice)?.capabilities;
-    if (!capability)
-      throw new DomainError('invalid_input', 'Model capability or adapter unavailable: ' + choice.id);
-    return capability;
-  }
-
   private measure(log: SessionLogPort, request: LlmRequest) {
-    return measure(request, this.model(request.model), this.llm, () => calibration(log, request.model));
+    return measure(request, this.binding, () => calibration(log, request.model));
   }
 
   private async measureContext(
@@ -76,12 +79,12 @@ export class ContextManagement {
     replacements: ContextReplacement[],
   ) {
     if (!replacements.length) return this.measure(log, request);
-    log.append({ type: 'context-replace', replacements }, log.context().leafId);
-    return this.measureContext(log, request, log.context().contextMessages, projectMessages);
+    replaceContext(log, { replacements }, log.leafId);
+    return this.measureContext(log, request, modelMessages(log), projectMessages);
   }
 
   prune(log: SessionLogPort, request: LlmRequest, projectMessages: ProjectMessages) {
-    return this.replace(log, request, projectMessages, prune(log.context()));
+    return this.replace(log, request, projectMessages, prune(modelContext(log)));
   }
 
   async compact(
@@ -92,8 +95,8 @@ export class ContextManagement {
     taskId: string,
   ) {
     const counts = request.inputMeasurement;
-    const projection = log.context();
-    const { contextMessages: messages, contextEntryIds } = projection;
+    const projection = modelContext(log);
+    const messages = projection.entries.map(({ message }) => message);
     const fixed = counts.system + counts.tools;
     const target = Math.min(
       Math.floor(counts.budget * settings.targetRatio),
@@ -114,9 +117,8 @@ export class ContextManagement {
     if (available <= 0) return;
     const desired = target - fixed - retained;
     const checkpointTarget = desired > 0 ? Math.min(desired, available) : available;
-    const { model, capabilities: capability } = selectModel(this.models, [
-      settings.summaryModel ?? request.model,
-    ]);
+    const binding = settings.summaryModel ? selectModel(this.models, [settings.summaryModel]) : this.binding;
+    const { model, capabilities } = binding;
     let scale: number | undefined;
     const summaryRequest: LlmRequest = {
       model,
@@ -126,24 +128,15 @@ export class ContextManagement {
         ' tokens of checkpoint text.',
       messages: [],
       thinkingLevel: 'off',
-      maxTokens: capability.maxTokens,
+      maxTokens: capabilities.maxTokens,
       signal: request.signal,
     };
+    const onRequest = recordModelRequests(log, { purpose: 'summary', taskId }, this.audit?.request);
     const summary = await checkpoint(
       summaryRequest,
-      capability,
-      this.llm,
-      messages.slice(0, cut).map((message, index) => offloadMessage(message, contextEntryIds[index])),
-      async (outgoing) => {
-        validateRequestSnapshot(outgoing);
-        const { id: requestId } = log.recordRequest(outgoing, 'summary');
-        return requestModel(this.llm, outgoing, {
-          retry: this.retry,
-          attempt(metrics) {
-            log.append({ type: 'model-attempt', requestId, runId: taskId, summary: true, ...metrics });
-          },
-        });
-      },
+      binding,
+      projection.entries.slice(0, cut).map(({ message, entryId }) => offloadMessage(message, entryId)),
+      (outgoing) => requestModel(binding, outgoing, { retry: this.retry, onRequest }),
       () => (scale ??= calibration(log, model)),
     );
     const next = await this.measureContext(log, request, [summary, ...kept], projectMessages);
@@ -155,21 +148,21 @@ export class ContextManagement {
         'unavailable',
         'Checkpoint must reduce the request and fit the model input budget',
       );
-    log.append(
+    replaceContext(
+      log,
       {
-        type: 'context-replace',
         replacements: [{ start: 0, deleteCount: cut, insert: [summary] }],
         measurement: { ...next.inputMeasurement, model: next.model },
-        displays: [
-          {
-            owner: { pluginId: owner, instanceId: owner },
-            kind: 'checkpoint',
-            title: 'Context compacted',
-            source: ['replacements', 0, 'insert', 0, 'content', 0, 'text'],
-          },
-        ],
       },
       projection.leafId,
+      [
+        {
+          owner: { pluginId: owner, instanceId: owner },
+          kind: 'checkpoint',
+          title: 'Context compacted',
+          source: ['data', 'replacements', 0, 'insert', 0, 'content', 0, 'text'],
+        },
+      ],
     );
     return next;
   }
@@ -182,13 +175,13 @@ export class ContextManagement {
     taskId: string,
     reason: 'normal' | 'context-overflow' | 'image-limit',
   ) {
-    const replacements = prune(log.context());
+    const replacements = prune(modelContext(log));
     let changed = replacements.length > 0;
     let current = await this.replace(log, request, projectMessages, replacements);
     const pressure = () =>
       totalTokens(current.inputMeasurement) >= current.inputMeasurement.budget * settings.triggerRatio;
     if (pressure() || reason !== 'normal') {
-      const projection = log.context();
+      const projection = modelContext(log);
       const images = offloadImages(projection, pendingInputStart(log, projection));
       if (images.length) {
         changed = true;

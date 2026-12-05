@@ -9,62 +9,6 @@ import { Type } from 'typebox';
 import { defineTool } from '../src/api.ts';
 import { ToolRegistry } from '../src/registry.ts';
 
-test('scoped tools inherit locally and unregistering cancels an active call', async () => {
-  const workspace = createScopeKey();
-  const child = createScopeKey(workspace);
-  const registry = new ToolRegistry();
-  const context = new Context();
-  const make = (text: string) =>
-    defineTool({
-      name: 'inspect',
-      description: text,
-      parameters: Type.Object({}),
-      async execute() {
-        return { state: 'finished', content: [{ type: 'text', text }] };
-      },
-    });
-  registry.register(make('root'), { context });
-  registry.register(make('workspace'), { context, scope: workspace });
-  registry.register(make('child'), { context, scope: child });
-  assert.equal(registry.list({ scope: child })[0].description, 'child');
-  assert.equal(registry.list({ scope: workspace })[0].description, 'workspace');
-  let entered: () => void;
-  const ready = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
-  const dispose = registry.register(
-    defineTool({
-      name: 'wait',
-      description: 'Wait',
-      parameters: Type.Object({}),
-      async execute(_args, { signal }) {
-        entered();
-        await new Promise<void>((_resolve, reject) =>
-          signal?.addEventListener('abort', () => reject(signal.reason), { once: true }),
-        );
-        return { state: 'finished', content: [] };
-      },
-    }),
-    { context },
-  );
-  const pending = runTool(
-    expectPresent(
-      registry.list({ scope: child }).find(({ name }) => name === 'wait'),
-      'wait tool',
-    ),
-    'call',
-    {},
-  );
-  const rejected = assert.rejects(pending, /no longer available/);
-  await ready;
-  dispose();
-  await rejected;
-  assert.equal(
-    registry.list({ scope: child }).some(({ name }) => name === 'wait'),
-    false,
-  );
-});
-
 test('a scoped replacement invalidates already selected definitions and removal restores inheritance', async () => {
   const parent = createScopeKey();
   const child = createScopeKey(parent);
@@ -174,6 +118,7 @@ test('unregister cancels immediately and provider disposal drains before resourc
       await cancelled;
       assert.equal(released, false);
       assert.equal(toolAvailable(tool), false);
+      assert.deepEqual(ctx.harnessTools.list(), []);
     } finally {
       const unload = provider.dispose();
       assert.equal(released, false);

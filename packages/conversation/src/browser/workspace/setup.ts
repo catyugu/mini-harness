@@ -28,7 +28,7 @@ const setup = (ctx: Context) => {
       node.hidden =
         !selected || (slot === 'header.context' ? !select.activeConversation : !!select.activeConversation);
     }
-    tabs.selectWorkspace(selected?.id);
+    tabs.selectScope(selected?.id);
     tabs.prune(new Set(workspaces.get().map(({ id }) => id)));
   };
   select.subscribe(update, signal);

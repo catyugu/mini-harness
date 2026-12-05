@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { TaskPool } from '@mini-harness/tasks/api';
 import type { Context } from 'mini-harness/cordis';
-import { isRunning, type RunInfo } from '@mini-harness/runs/run-state';
+import { isRunning, type RunInfo } from '@mini-harness/conversation-execution/stream';
 import { defineTool } from '@mini-harness/tools/api';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -14,7 +14,7 @@ const response = (value: unknown) => ({
 
 /** Optional plugin: delegation, scheduling and child-model rules exist only while mounted. */
 export function setup(ctx: Context) {
-  const { harnessSessions: sessions, harnessRuns: runs } = ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   const policy = () => ctx.fiber.effectiveConfig as unknown as SubagentPolicy;
   const validate = ({ model }: SubagentPolicy) => {
     if (model && !ctx.harnessModels.resolve(model))
@@ -22,7 +22,7 @@ export function setup(ctx: Context) {
   };
   validate(policy());
   const pool = new TaskPool(policy().maxParallel);
-  const delegation = new Delegation(ctx.harnessSessions, ctx.harnessRuns, policy);
+  const delegation = new Delegation(sessions, execution, policy);
   ctx.on('runs/policy', (id) =>
     ctx.harnessSessions.get(id)?.parentId ? { pool, provider: ctx } : undefined,
   );
@@ -81,14 +81,13 @@ export function setup(ctx: Context) {
             const deliveryId = createHash('sha256')
               .update(JSON.stringify([id, executionId, callId]))
               .digest('hex');
-            const { messageId, taskId } = ctx.harnessRuns.send(sessionId, {
+            const messageId = execution.send(sessionId, {
               message,
               mode,
               messageId: 'agent:' + deliveryId,
               origin: { source: 'agent', senderSessionId: id, taskId: executionId, label: 'Agent message' },
             });
-            const receipt = { messageId, taskId };
-            return { ...response(receipt), details: receipt };
+            return { ...response({ messageId }), details: { messageId } };
           },
         }),
     }),
@@ -119,33 +118,43 @@ export function setup(ctx: Context) {
                 sessions
                   .list()
                   .filter(({ parentId }) => parentId === id)
-                  .map(({ id, title }) => ({ sessionId: id, title, run: runs.info(id) })),
+                  .map(({ id, title }) => ({ sessionId: id, title, run: execution.info(id) })),
               );
             const child = sessionId && sessions.get(sessionId);
             if (!child || child.parentId !== id) throw new DomainError('not_found', 'Subagent not found');
-            if (action === 'stop') runs.stop(child.id);
-            const run = action === 'wait' ? await runs.wait(child.id, waitFor, signal) : runs.info(child.id);
+            const active = execution.currentRun(child.id);
+            if (action === 'stop' && active) execution.stop(child.id, runId ?? active.id);
+            if (action === 'wait' && active) {
+              if (waitFor) await waitFor(active.id);
+              else await ctx.harnessTasks.wait(active.id, signal);
+              const result = execution.result(child.id, active.id);
+              if (!result) throw new Error('Subagent settlement could not be saved');
+              return response({ sessionId: child.id, title: child.title, ...result });
+            }
+            const run = execution.info(child.id);
             const details = { sessionId: child.id, title: child.title, run };
             const requested = action === 'status' ? runId : undefined;
             if (requested && requested !== run?.id) {
-              const result = runs.result(child.id, requested);
+              const result = execution.result(child.id, requested);
               if (!result) throw new DomainError('not_found', 'Subagent run not found');
               return response({ ...details, ...result });
             }
             if ((action === 'wait' || action === 'status') && run && !isRunning(run))
-              return response({ ...details, answer: runs.result(child.id, run.id)?.answer });
+              return response({ ...details, answer: execution.result(child.id, run.id)?.answer });
             return response(details);
           },
         }),
     }),
   );
 
-  const notify = ({ run, answer }: { run: RunInfo; answer?: string }) => {
+  const notify = (run: RunInfo) => {
     const child = sessions.get(run.sessionId);
-    if (!child?.parentId || sessions.hasInbox(child.parentId, run.id + ':settled')) return;
+    if (!child?.parentId) return;
     try {
+      if (execution.hasInbox(child.parentId, run.id + ':settled')) return;
       sessions.assertAvailable(child.id);
-      runs.send(child.parentId, {
+      const answer = run.error ?? execution.result(child.id, run.id)?.answer;
+      execution.send(child.parentId, {
         message: 'Child run ' + run.state + (answer ? ': ' + answer.slice(0, 4000) : '.'),
         messageId: run.id + ':settled',
         mode: 'queue',
@@ -157,14 +166,12 @@ export function setup(ctx: Context) {
     }
   };
   ctx.on('harness/observe', (event) => {
-    if (event.type === 'run-ended') notify(event);
+    if (event.type === 'run-ended') notify(event.run);
   });
   ctx.on('harness/start', () => {
     for (const { id, parentId } of sessions.list()) {
-      if (!parentId) continue;
-      for (const run of runs.settlements(id))
-        if (!sessions.hasInbox(parentId, run.id + ':settled'))
-          notify({ run, answer: run.error ?? runs.result(id, run.id)?.answer });
+      if (!parentId || sessions.logError(id)) continue;
+      for (const run of execution.settlements(id)) notify(run);
     }
   });
 }

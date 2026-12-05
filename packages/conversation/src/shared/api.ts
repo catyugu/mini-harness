@@ -1,6 +1,4 @@
-import type { RunInfo, RunSummary } from '@mini-harness/runs/run-state';
-import type { LiveRecord, RunHistory, ToolProgress } from '@mini-harness/runs/stream';
-import type { QueueEntry } from '@mini-harness/sessions/queue';
+import type { QueueEntry, RunProjection, RunSummary } from '@mini-harness/conversation-execution/stream';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 
 export interface SessionSummary extends SessionRecord {
@@ -10,10 +8,6 @@ export interface SessionSummary extends SessionRecord {
   run?: RunSummary;
 }
 
-export interface RunSnapshot extends RunHistory {
-  run?: RunInfo;
-  partial: string;
-  tools: ToolProgress[];
-  records: LiveRecord[];
+export interface RunSnapshot extends RunProjection {
   queue: QueueEntry[];
 }

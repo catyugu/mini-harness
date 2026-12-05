@@ -11,20 +11,15 @@
     "./display-events": "./src/server/display-events.ts"
   },
   "miniHarness": {
-    "api": [
-      "./browser/composer-api",
-      "./browser/run-projection-api",
-      "./browser/history-api",
-      "./browser/navigation-api",
-      "./display-events"
-    ],
     "profileModules": {
       "@mini-harness/conversation": "./src/manifests/conversation.ts",
       "@mini-harness/conversation-composer": "./src/manifests/conversation.ts#composer",
       "@mini-harness/conversation-history": "./src/manifests/conversation.ts#history",
       "@mini-harness/conversation-navigation": "./src/manifests/navigation.ts",
       "@mini-harness/sessions-data": "./src/manifests/session-data.ts",
-      "@mini-harness/workspace-navigation": "./src/manifests/workspace.ts"
+      "@mini-harness/workspace-navigation": "./src/manifests/workspace.ts",
+      "@mini-harness/conversation-state": "./src/manifests/conversation.ts#state",
+      "@mini-harness/conversation-sending-mode": "./src/manifests/conversation.ts#sendingMode"
     }
   },
   "dependencies": {
@@ -32,7 +27,7 @@
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/runs": "workspace:*",
+    "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",

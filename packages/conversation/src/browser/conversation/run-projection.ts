@@ -1,33 +1,72 @@
 import type { Context } from 'mini-harness/cordis';
-import { discardQueuedInput, readQueue, stopRun } from '@mini-harness/runs/browser/client';
-import { isRunning, type RunHistoryEntry, type RunInfo } from '@mini-harness/runs/run-state';
-import { updateRecords, updateTools, type RunEvent } from '@mini-harness/runs/stream';
-import type { RunSnapshot } from '../../shared/api.ts';
-import type { RunProjectionState } from '../run-projection-api.ts';
+import {
+  applyActivity,
+  isRunning,
+  type QueueEntry,
+  type RunInfo,
+  type RunEvent,
+  type RunProjection as ReplaySnapshot,
+} from '@mini-harness/conversation-execution/stream';
+import { discardQueuedInput, readQueue, stopRun } from '../inbox-client.ts';
+import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { observeRun, readProjection } from '../run-client.ts';
 
-const empty: RunProjectionState = {
+type ProjectionContent = Omit<RunProjectionState, 'status'>;
+
+const noActivity: Pick<ProjectionContent, 'partial' | 'tools' | 'records'> = {
   partial: '',
   tools: [],
   records: [],
-  queue: [],
-  status: 'idle',
 };
+const empty: ProjectionContent = { ...noActivity, queue: [] };
 
-export function createRunProjection(ctx: Context) {
+interface Visit {
+  id: string;
+  signal: AbortSignal;
+  historyRevision: number;
+  queueRevision: number;
+  pending?: Promise<boolean>;
+  observing: boolean;
+  cancelling?: symbol;
+}
+
+function status(visit: Visit | undefined, state: ProjectionContent): RunProjectionState['status'] {
+  if (visit && !state.history && state.loadError === undefined) return 'loading';
+  if (visit?.cancelling) return 'cancelling';
+  return visit?.observing && state.connectionError ? 'reconnecting' : 'idle';
+}
+
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+function snapshotState({ timeline, leafId, model, thinkingLevel, partial, tools, records }: ReplaySnapshot) {
+  return { history: { timeline, leafId, model, thinkingLevel }, partial, tools, records };
+}
+
+export function createRunProjection(ctx: Context): RunProjection {
   const { miniSelection: selection, harnessBrowser: browser } = ctx;
+  const lifetime = ctx.fiber.signal;
   const subscriptions = new Set<{
     parts: readonly (keyof RunProjectionState)[];
     listener: () => void;
   }>();
-  let state = empty;
-  let pending: Promise<boolean> | undefined;
-  let observation: Promise<void> | undefined;
-  let branchRevision = 0;
-  let queueRevision = 0;
+  let visit = selectedVisit();
+  let state: RunProjectionState = { ...empty, status: status(visit, empty) };
 
-  function replace(next: RunProjectionState) {
+  function selectedVisit(): Visit | undefined {
+    const id = selection.activeConversation;
+    if (!id) return;
+    return {
+      id,
+      signal: AbortSignal.any([selection.signal, lifetime]),
+      historyRevision: 0,
+      queueRevision: 0,
+      observing: false,
+    };
+  }
+
+  function replace(content: ProjectionContent) {
     const previous = state;
+    const next = { ...content, status: status(visit, content) };
     state = next;
     for (const { parts, listener } of subscriptions) {
       if (!parts.some((part) => next[part] !== previous[part])) continue;
@@ -39,191 +78,135 @@ export function createRunProjection(ctx: Context) {
     }
   }
 
-  const update = (patch: Partial<RunProjectionState>) => replace({ ...state, ...patch });
-
-  function reset(status: 'idle' | 'loading') {
-    pending = undefined;
-    observation = undefined;
-    replace({ ...empty, status });
-  }
-
-  function display(
-    { run, timeline, leafId, model, thinkingLevel, partial, tools, records }: RunSnapshot,
-    queue: RunProjectionState['queue'],
-  ) {
-    update({
-      run,
-      history: { timeline, leafId, model, thinkingLevel },
-      partial,
-      tools,
-      records,
-      queue,
-      status: 'idle',
-      loadError: undefined,
-      connectionError: isRunning(run) && run?.id === state.run?.id ? state.connectionError : undefined,
-    });
-  }
-
-  function append(entry: RunHistoryEntry) {
-    const history = state.history!;
-    return history.timeline.some(({ id }) => id === entry.id)
-      ? history
-      : { ...history, leafId: entry.id, timeline: [...history.timeline, entry] };
-  }
+  const update = (patch: Partial<ProjectionContent>) => replace({ ...state, ...patch });
 
   function accept(event: RunEvent) {
     switch (event.type) {
-      case 'user':
-        update({
-          history: { ...append(event.message), model: event.model, thinkingLevel: event.thinkingLevel },
-        });
-        break;
-      case 'assistant-start':
-        update({ partial: '' });
-        break;
-      case 'delta':
-        update({ partial: state.partial + event.text });
-        break;
-      case 'assistant-end':
-        update({ history: append(event.message), partial: '' });
-        break;
-      case 'tool-end':
-        update({ history: append(event.message), tools: updateTools(state.tools, event) });
-        break;
-      case 'tool': {
-        const { runId: _runId, runSessionId: _sessionId, sequence: _sequence, ...tool } = event;
-        update({ tools: updateTools(state.tools, tool) });
-        break;
-      }
-      case 'tool-output':
-        update({ tools: updateTools(state.tools, event) });
-        break;
-      case 'record-update':
-        update({ records: updateRecords(state.records, event) });
-        break;
       case 'branch': {
-        const history = state.history!;
+        const history = state.history;
+        if (!history) throw new Error('Run replay requires a history snapshot');
         const timeline = [...history.timeline];
-        for (const record of event.records) {
-          const index = timeline.findIndex(({ id }) => id === record.id);
-          timeline.splice(index < 0 ? timeline.length : index, index < 0 ? 0 : 1, record);
+        for (const entry of event.entries) {
+          const index = timeline.findIndex(({ type, id }) => type === entry.type && id === entry.id);
+          timeline.splice(index < 0 ? timeline.length : index, index < 0 ? 0 : 1, entry);
         }
-        const ids = new Set(event.records.map(({ id }) => id));
         update({
-          history: { ...history, timeline, leafId: event.leafId },
-          records: state.records.filter(({ id }) => !ids.has(id)),
+          history: { ...(event.selection ?? history), timeline, leafId: event.leafId },
+          ...applyActivity(state, event),
         });
         break;
       }
-      case 'snapshot': {
-        const { timeline, leafId, model, thinkingLevel, partial, tools, records, run } = event;
-        update({
-          history: { timeline, leafId, model, thinkingLevel },
-          partial,
-          tools,
-          records,
-          run: isRunning(run) ? run : state.run,
-        });
+      case 'snapshot':
+        update({ ...snapshotState(event), run: isRunning(event.run) ? event.run : state.run });
         break;
-      }
       case 'run':
         if (isRunning(event.run)) update({ run: event.run });
         break;
+      default:
+        update(applyActivity(state, event));
     }
   }
 
-  async function follow(id: string, run: RunInfo, signal: AbortSignal) {
+  async function follow(current: Visit, run: RunInfo) {
+    const { id, signal } = current;
     let terminal: RunInfo | undefined;
-    const task = observeRun(
-      id,
-      run,
-      signal,
-      (event) => {
-        if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run))
-          terminal = event.run;
-        accept(event);
-      },
-      (connectionError) =>
-        update({
-          connectionError,
-          status: state.status === 'cancelling' ? state.status : connectionError ? 'reconnecting' : 'idle',
-        }),
-    );
-    observation = task;
     try {
-      await task.finally(() => {
-        if (observation === task) observation = undefined;
-      });
+      await observeRun(
+        id,
+        run,
+        signal,
+        (event) => {
+          if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run))
+            terminal = event.run;
+          accept(event);
+        },
+        (connectionError) => update({ connectionError }),
+      );
     } catch (error) {
-      if (!signal.aborted)
-        update({ status: 'idle', connectionError: error instanceof Error ? error.message : String(error) });
+      current.observing = false;
+      current.cancelling = undefined;
+      if (!signal.aborted) update({ connectionError: errorMessage(error) });
       return;
     }
-    if (signal.aborted || (await load())) return;
-    if (!signal.aborted && terminal) update({ run: terminal, partial: '', tools: [], records: [] });
-  }
-
-  function load() {
-    const id = selection.activeConversation;
-    if (!id) return Promise.resolve(false);
-    if (pending) return pending;
-    const signal = AbortSignal.any([selection.signal, ctx.fiber.signal]);
-    pending = (async () => {
-      try {
-        for (;;) {
-          const branch = branchRevision;
-          const queue = queueRevision;
-          const item = await readProjection(id, signal);
-          if (signal.aborted) return false;
-          if (!isRunning(item.run) && branch !== branchRevision) continue;
-          display(item, queue === queueRevision ? item.queue : state.queue);
-          if (item.run && isRunning(item.run)) void follow(id, item.run, signal);
-          return true;
-        }
-      } catch (error) {
-        if (!signal.aborted)
-          update({ status: 'idle', loadError: error instanceof Error ? error.message : String(error) });
-        return false;
-      }
-    })().finally(() => {
-      if (!signal.aborted) pending = undefined;
-    });
-    return pending;
-  }
-
-  async function syncQueue(id: string, item?: { remove?: string }) {
-    const signal = AbortSignal.any([selection.signal, ctx.fiber.signal]);
-    const revision = ++queueRevision;
-    try {
-      const queue = item ? await discardQueuedInput(ctx, id, item.remove) : await readQueue(ctx, id, signal);
-      if (!signal.aborted && revision === queueRevision) update({ queue });
-    } catch (error) {
-      if (!signal.aborted && revision === queueRevision) throw error;
+    current.observing = false;
+    if (signal.aborted) return;
+    if (!(await refresh()) && !signal.aborted) {
+      current.cancelling = undefined;
+      update({ ...noActivity, run: terminal, connectionError: undefined });
     }
   }
 
-  const refresh = () => {
-    branchRevision++;
-    return observation ? Promise.resolve(true) : load();
-  };
+  async function load(current: Visit) {
+    const { id, signal } = current;
+    try {
+      for (;;) {
+        const { historyRevision, queueRevision } = current;
+        const item = await readProjection(id, signal);
+        if (signal.aborted) return false;
+        const active = item.run && isRunning(item.run) ? item.run : undefined;
+        // Active replay covers changes after the snapshot's cursor. Settled history cannot catch up that way.
+        if (!active && historyRevision !== current.historyRevision) continue;
+        const sameRun = active && active.id === state.run?.id;
+        if (!sameRun) current.cancelling = undefined;
+        current.observing = !!active;
+        update({
+          ...snapshotState(item),
+          run: item.run,
+          queue: queueRevision === current.queueRevision ? item.queue : state.queue,
+          loadError: undefined,
+          connectionError: sameRun ? state.connectionError : undefined,
+        });
+        if (active && !signal.aborted) void follow(current, active);
+        return true;
+      }
+    } catch (error) {
+      if (!signal.aborted) update({ loadError: errorMessage(error) });
+      return false;
+    }
+  }
+
+  function refresh() {
+    const current = visit;
+    if (!current || current.signal.aborted) return Promise.resolve(false);
+    if (current.observing) return Promise.resolve(true);
+    current.historyRevision++;
+    return (current.pending ??= load(current).finally(() => {
+      current.pending = undefined;
+    }));
+  }
+
+  async function syncQueue(current: Visit, request: () => Promise<QueueEntry[]>) {
+    const revision = ++current.queueRevision;
+    try {
+      const queue = await request();
+      if (!current.signal.aborted && revision === current.queueRevision) update({ queue });
+    } catch (error) {
+      if (!current.signal.aborted && revision === current.queueRevision) throw error;
+    }
+  }
+
+  selection.subscribe(() => {
+    if (visit ? !visit.signal.aborted : !selection.activeConversation) return;
+    visit = selectedVisit();
+    replace(empty);
+  }, lifetime);
   ctx.miniSessions.subscribe(() => {
     const latest = browser.session()?.run;
     if (latest && latest.id !== state.run?.id) void refresh();
-  }, ctx.fiber.signal);
+  }, lifetime);
   ctx.effect(() =>
     ctx.miniProjections.register('conversation-records', {
       async sync(_revision, reconnect, changedId) {
-        const id = selection.activeConversation;
-        if (!id || (!reconnect && changedId && id !== changedId)) return;
-        await refresh();
+        if (visit && (reconnect || !changedId || visit.id === changedId)) await refresh();
       },
     }),
   );
   ctx.effect(() =>
     ctx.miniProjections.register('queue', {
       async sync(_revision, reconnect, changedId) {
-        const id = selection.activeConversation;
-        if (id && (reconnect || !changedId || id === changedId)) await syncQueue(id);
+        const current = visit;
+        if (current && !current.signal.aborted && (reconnect || !changedId || current.id === changedId))
+          await syncQueue(current, () => readQueue(ctx, current.id, current.signal));
       },
     }),
   );
@@ -231,32 +214,41 @@ export function createRunProjection(ctx: Context) {
   return {
     get: () => state,
     running: () => isRunning(state.run),
-    subscribe(parts: readonly (keyof RunProjectionState)[], listener: () => void, signal: AbortSignal) {
+    subscribe(parts, listener, signal) {
       if (signal.aborted) return;
       const entry = { parts, listener };
       subscriptions.add(entry);
       signal.addEventListener('abort', () => subscriptions.delete(entry), { once: true });
     },
-    reset,
     refresh,
     async cancel() {
-      const id = selection.activeConversation;
-      if (!id || !isRunning(state.run)) return;
-      const signal = AbortSignal.any([selection.signal, ctx.fiber.signal]);
-      update({ status: 'cancelling' });
+      const current = visit;
+      const run = state.run;
+      if (!current || current.signal.aborted || !run || !isRunning(run) || current.cancelling) return;
+      const request = Symbol();
+      const currentRequest = () => !current.signal.aborted && current.cancelling === request;
+      const clear = () => {
+        current.cancelling = undefined;
+        replace(state);
+      };
+      current.cancelling = request;
+      replace(state);
       try {
-        await stopRun(ctx, id);
+        const { cancelled } = await stopRun(ctx, current.id, run.id);
+        if (!currentRequest()) return;
+        if (!cancelled) clear();
+        if (!current.observing) await refresh();
       } catch (error) {
-        if (!signal.aborted) {
-          if (state.status === 'cancelling')
-            update({ status: state.connectionError ? 'reconnecting' : 'idle' });
+        if (currentRequest()) {
+          clear();
           throw error;
         }
       }
     },
-    cancelQueue(item?: string) {
-      const id = selection.activeConversation;
-      if (id) return syncQueue(id, { remove: item });
+    cancelQueue(item) {
+      const current = visit;
+      if (current && !current.signal.aborted)
+        return syncQueue(current, () => discardQueuedInput(ctx, current.id, item));
     },
   };
 }

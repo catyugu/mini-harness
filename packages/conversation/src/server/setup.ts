@@ -1,19 +1,27 @@
+import type { SessionChange } from '@mini-harness/sessions/records';
 import type { Context } from 'mini-harness/cordis';
+import { searchSessions } from './search.ts';
 import type { RunSnapshot, SessionSummary } from '../shared/api.ts';
 import { eventStream } from '@mini-harness/transport/http';
 import { HttpError } from '@mini-harness/transport/routes';
-import { isRunning } from '@mini-harness/runs/run-state';
-import { projectHistory, projectToolEvent, projectToolResult } from './display-events.ts';
+import { isRunning } from '@mini-harness/conversation-execution/stream';
+import { projectHistory, projectToolEvent } from './display-events.ts';
 
 export function setupSessionData(ctx: Context) {
-  const { harnessSessions: sessions, harnessRuns: runs, harnessChanges: changes } = ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution, harnessChanges: changes } = ctx;
   ctx.effect(() => changes.register('sessions'));
+  ctx.effect(() =>
+    ctx.harnessRoutes.register('GET', '/api/sessions/search', ({ url, signal }) => {
+      const query = (url.searchParams.get('q') ?? '').trim();
+      if (query.length > 120) throw new HttpError('invalid_input', 'Search query is too long');
+      return searchSessions(sessions, query, signal);
+    }),
+  );
   ctx.effect(() => {
     const invalidate = (event: Event) => {
-      if (event instanceof CustomEvent && !event.detail.queue)
-        changes.invalidate('sessions', event.detail.id);
+      if (event instanceof CustomEvent) changes.invalidate('sessions', event.detail.id);
     };
-    const sources = [sessions.events, runs.events];
+    const sources = [sessions.events, execution.events];
     for (const source of sources) source.addEventListener('change', invalidate);
     return () => sources.forEach((source) => source.removeEventListener('change', invalidate));
   });
@@ -25,16 +33,16 @@ export function setupSessionData(ctx: Context) {
         ? [...new Set(ids)].flatMap((id) => sessions.get(id) ?? [])
         : sessions.list();
       return records.map((record) => {
-        const info = runs.info(record.id);
+        const info = execution.info(record.id);
         const modified = sessions.modifiedAt(record);
         const run = info && {
           id: info.id,
           state: info.state,
-          startedAt: info.startedAt,
+          createdAt: info.createdAt,
           finishedAt: info.finishedAt,
           error: info.error,
         };
-        const lastRun = run?.finishedAt ?? run?.startedAt;
+        const lastRun = run?.finishedAt ?? run?.createdAt;
         return {
           ...record,
           updatedAt: lastRun && lastRun > modified ? lastRun : modified,
@@ -48,32 +56,27 @@ export function setupSessionData(ctx: Context) {
 }
 
 export function setup(ctx: Context) {
-  const { harnessSessions: sessions, harnessRuns: runs, harnessChanges: changes } = ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution, harnessChanges: changes } = ctx;
   const add = (path: string, handler: Parameters<typeof ctx.harnessRoutes.register>[2]) =>
     ctx.effect(() => ctx.harnessRoutes.register('GET', path, handler));
   ctx.effect(() => changes.register('conversation-records'));
   ctx.effect(() => {
     const invalidate = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail.record)
-        changes.invalidate('conversation-records', event.detail.id);
+      if (!(event instanceof CustomEvent)) return;
+      const { id, commit } = (event as CustomEvent<SessionChange>).detail;
+      if (commit && commit.leafId !== commit.previousLeafId) changes.invalidate('conversation-records', id);
     };
     sessions.events.addEventListener('change', invalidate);
     return () => sessions.events.removeEventListener('change', invalidate);
   });
 
   add('/api/sessions/:id/history', ({ params: { id } }): RunSnapshot => {
-    sessions.assertAvailable(id);
-    const history = runs.history(id);
-    const { partial, tools, records } = runs.activity(id);
+    const snapshot = execution.snapshot(id);
     return {
-      ...history,
-      leafId: history?.leafId ?? null,
-      timeline: projectHistory(ctx, id, history?.timeline ?? []),
-      run: runs.info(id),
-      queue: runs.queue(id, false),
-      partial: partial ?? '',
-      records,
-      tools: tools.map((tool) => projectToolEvent(ctx, id, tool)),
+      ...snapshot,
+      timeline: projectHistory(ctx, id, snapshot.timeline),
+      queue: execution.queue(id),
+      tools: snapshot.tools.map((tool) => projectToolEvent(ctx, id, tool)),
     };
   });
 
@@ -82,7 +85,7 @@ export function setup(ctx: Context) {
     const runId = url.searchParams.get('run');
     if (!runId) throw new HttpError('invalid_input', 'Run ID is required');
     const stream = eventStream(response);
-    const detach = runs.watch(
+    const detach = execution.watch(
       id,
       runId,
       Number(url.searchParams.get('after') ?? 0),
@@ -93,8 +96,8 @@ export function setup(ctx: Context) {
             timeline: projectHistory(ctx, id, event.timeline),
             tools: event.tools.map((tool) => projectToolEvent(ctx, id, tool)),
           });
-        else if (event.type === 'tool-end')
-          stream.send({ ...event, message: projectToolResult(ctx, id, event.message) });
+        else if (event.type === 'branch')
+          stream.send({ ...event, entries: projectHistory(ctx, id, event.entries) });
         else stream.send(event.type === 'tool' ? projectToolEvent(ctx, id, event) : event);
         if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run)) response.end();
       },

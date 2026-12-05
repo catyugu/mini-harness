@@ -1,6 +1,6 @@
 import { registerConfiguration } from './configuration.ts';
 import type { Context } from 'mini-harness/cordis';
-import { isRunning, type RunSummary } from '@mini-harness/runs/run-state';
+import { isRunning, type RunSummary } from '@mini-harness/conversation-execution/stream';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { bindPopover, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 
@@ -11,7 +11,7 @@ function runStatus(run: RunSummary | undefined, waitingForUser: boolean) {
 function duration(run: RunSummary) {
   const seconds = Math.max(
     0,
-    Math.floor((Date.parse(run.finishedAt ?? new Date().toISOString()) - Date.parse(run.startedAt)) / 1000),
+    Math.floor((Date.parse(run.finishedAt ?? new Date().toISOString()) - Date.parse(run.createdAt)) / 1000),
   );
   return seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
 }

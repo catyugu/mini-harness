@@ -105,7 +105,21 @@ export class TaskRuntime implements TaskPort {
     const context: TaskContext = {
       id: snapshot.id,
       signal,
+      async runIn(context, work) {
+        if (snapshot.state !== 'running') throw new Error('Scoped work requires a running task');
+        const fiber = context.fiber;
+        const lifetime = fiber.signal;
+        const cancel = () => controller.abort(lifetime.reason);
+        if (lifetime.aborted) cancel();
+        lifetime.addEventListener('abort', cancel, { once: true });
+        try {
+          return await fiber.run(work, signal);
+        } finally {
+          lifetime.removeEventListener('abort', cancel);
+        }
+      },
       waitFor: async (id, cancellation) => {
+        signal.throwIfAborted();
         const target = this.get(id);
         if (!target) throw new Error('Task not found: ' + id);
         if (terminal(target.state)) return target;

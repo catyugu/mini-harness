@@ -1,4 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
+import type {} from 'mini-harness/sessions';
 import type { ToolPort } from 'mini-harness/tools';
 import type { ToolProjection } from 'mini-harness/conversation/display-events';
 import type { Greeting } from '../greeting-service/plugin.ts';

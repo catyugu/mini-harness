@@ -22,7 +22,7 @@ export function ratioIssue({ retainRatio, targetRatio, triggerRatio }: ContextSe
     return 'Use 0 < retain < target < trigger < 100%.';
 }
 
-export interface ContextOccupancy extends InputMeasurement {
+export interface ContextOccupancy extends Omit<InputMeasurement, 'uncalibratedTokens'> {
   model: ModelChoice;
   total: number;
 }
@@ -38,7 +38,6 @@ export interface ContextState {
   settings: ContextSettings;
   customized: boolean;
   occupancy?: ContextOccupancy;
-  compacting?: 'manual';
   turns: number;
   steps: number;
   modelMs?: number;

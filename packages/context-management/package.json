@@ -9,13 +9,12 @@
     }
   },
   "dependencies": {
-    "@mini-harness/agent": "workspace:*",
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/models": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/runs": "workspace:*",
+    "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/settings": "workspace:*",
     "@mini-harness/tools": "workspace:*",

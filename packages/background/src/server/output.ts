@@ -41,7 +41,10 @@ export class WorkOutputRing {
   }
 }
 
-export function readWorkOutput(output: WorkOutput, after = 0): WorkOutput {
+export function readWorkOutput(
+  output: Omit<WorkOutput, 'chunks'> & { chunks: readonly OutputChunk[] },
+  after = 0,
+): WorkOutput {
   if (!Number.isSafeInteger(after) || after < 0)
     throw new DomainError('invalid_input', 'Invalid output cursor');
   const first = output.chunks[0]?.start ?? output.cursor;

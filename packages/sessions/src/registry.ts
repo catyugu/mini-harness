@@ -1,7 +1,4 @@
-import { displayRecords } from './projection.ts';
-import type { RecordAppend } from './shared/display-record.ts';
-import { userContent } from './user-content.ts';
-import type { PluginEntry, SessionEntry, SessionEvent, SessionLogPort, SessionLogReader } from './log-api.ts';
+import { recordIn, type PluginEntry, type SessionCommit, type SessionLogReader } from './log-api.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, unlinkSync } from 'node:fs';
@@ -9,7 +6,13 @@ import { dirname } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
-import type { PluginRecordQuery, RecordOwner, SessionRecords, SessionStore } from './records.ts';
+import type {
+  PluginRecordQuery,
+  RecordOwner,
+  SessionChange,
+  SessionRecords,
+  SessionStore,
+} from './records.ts';
 import {
   createScopeKey,
   scopeParentOf,
@@ -18,9 +21,8 @@ import {
 } from '@mini-harness/plugin-api/scopes';
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
 import type { CapabilityObservation } from '@mini-harness/plugin-api/observations';
-import type { ConversationPermission, SessionRecord } from './shared/identity.ts';
-import { advancesBranch, SessionLog, type LogIndex } from './log.ts';
-import { readRecordAt, syncDirectory, type RecordAddress } from './record-log.ts';
+import type { SessionRecord } from './shared/identity.ts';
+import { SessionLog, readRecordAt, syncDirectory, type RecordAddress, type LogIndex } from './log.ts';
 import { loadCatalog, type CatalogState } from './catalog.ts';
 import {
   attachmentDirectory,
@@ -30,8 +32,17 @@ import {
   readAttachmentFile,
   storeAttachments,
 } from './storage.ts';
-import { imageMimeType, prepareInput } from '@mini-harness/input/prepare';
-import type { Attachment } from '@mini-harness/input/message';
+
+const emptyLog: SessionLogReader = {
+  entries: () => [],
+  branch(leafId) {
+    if (leafId != null) throw new Error('Unknown session branch');
+    return [];
+  },
+  entry: () => undefined,
+  latest: () => undefined,
+  leafId: null,
+};
 
 type Participant = Parameters<SessionStore['beforeDelete']>[0];
 
@@ -76,16 +87,8 @@ export class SessionRegistry implements SessionStore {
     this.state = state;
   }
 
-  private notify(
-    id: string,
-    deleted = false,
-    queue = false,
-    record?: RecordAppend,
-    entryType?: SessionEntry['type'],
-  ) {
-    this.events.dispatchEvent(
-      new CustomEvent('change', { detail: { id, deleted, queue, record, entryType } }),
-    );
+  private notify(id: string, deleted = false, commit?: SessionCommit) {
+    this.events.dispatchEvent(new CustomEvent<SessionChange>('change', { detail: { id, deleted, commit } }));
   }
 
   list(workspaceId?: string | null) {
@@ -193,12 +196,7 @@ export class SessionRegistry implements SessionStore {
     this.logs.clear();
   }
 
-  create({
-    parentId = null,
-    title,
-    workspaceId,
-    permission = 'standard',
-  }: Parameters<SessionStore['create']>[0] = {}) {
+  create({ parentId = null, title, workspaceId }: Parameters<SessionStore['create']>[0] = {}) {
     this.assertOpen();
     const parent = parentId ? this.assertAvailable(parentId) : undefined;
     if (parent && workspaceId !== undefined && workspaceId !== parent.workspaceId)
@@ -222,7 +220,6 @@ export class SessionRegistry implements SessionStore {
       workspaceId: targetWorkspace,
       parentId,
       createdAt: new Date().toISOString(),
-      permission,
     };
     this.commit({ ...this.state, sessions: [...this.state.sessions, session] });
     this.events.dispatchEvent(new CustomEvent('membership', { detail: session.id }));
@@ -242,10 +239,6 @@ export class SessionRegistry implements SessionStore {
     return { ...updated };
   }
 
-  setPermission(id: string, permission: ConversationPermission) {
-    return this.replace(this.assertAvailable(id), { permission });
-  }
-
   rename(id: string, title: string, source: SessionRecord['titleSource'] = 'manual') {
     const record = this.assertAvailable(id);
     if (source === 'auto' && record.titleSource === 'manual') return record;
@@ -259,9 +252,8 @@ export class SessionRegistry implements SessionStore {
     return nativeFile(this.paths, record);
   }
 
-  prepareInput(id: string, text: unknown, attachments?: Attachment[]) {
+  storeAttachments(id: string, files: readonly { id: string; bytes: Buffer }[]) {
     const record = this.assertAvailable(id);
-    const { files, ...prepared } = prepareInput(text, attachments);
     if (files.length) {
       const directory = attachmentDirectory(this.nativeFile(record), true)!;
       storeAttachments(directory, files);
@@ -269,7 +261,6 @@ export class SessionRegistry implements SessionStore {
       syncDirectory(dirname(directory));
       syncDirectory(dirname(dirname(directory)));
     }
-    return prepared;
   }
 
   attachmentDirectory(id: string) {
@@ -301,26 +292,7 @@ export class SessionRegistry implements SessionStore {
   private openLog(record: SessionRecord, mode: 'read' | 'write' | 'recover') {
     const { id } = record;
     const writable = mode !== 'read';
-    const onChange = (entry: SessionEntry, log: SessionLog) => {
-      const delivery = entry.type === 'message' && entry.inboxId;
-      if (delivery && log.firstUserInputId() === entry.id) {
-        const title = entry.presentation?.userText || entry.presentation?.attachments[0]?.name;
-        if (title) this.rename(id, title, 'auto');
-      }
-      const inbox = entry.type.startsWith('inbox-');
-      if (inbox || delivery) this.notify(id, false, true);
-      if (!inbox && entry.type !== 'model-request' && entry.type !== 'tool-schema')
-        this.notify(
-          id,
-          false,
-          false,
-          advancesBranch(entry) &&
-            (entry.displays?.length || (entry.type !== 'message' && entry.type !== 'tool-accepted'))
-            ? { leafId: entry.id, records: structuredClone(displayRecords(entry)) }
-            : undefined,
-          entry.type,
-        );
-    };
+    const onChange = (commit: SessionCommit) => this.notify(id, false, commit);
     let log: SessionLog | undefined;
     try {
       const file = nativeFile(this.paths, record, mode === 'write');
@@ -344,7 +316,7 @@ export class SessionRegistry implements SessionStore {
       return log;
     } catch (error) {
       log?.close();
-      if (mode !== 'write' && missing(error)) return;
+      if (mode !== 'write' && missing(error) && !this.indexes.has(id)) return;
       this.fault(id, error instanceof Error ? (error.cause ?? error) : error);
       throw new DomainError(
         'unavailable',
@@ -354,25 +326,36 @@ export class SessionRegistry implements SessionStore {
     }
   }
 
+  private assertLogReadable(id: string) {
+    if (this.logErrors.has(id))
+      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
+  }
+
   private readIndexed(record: SessionRecord, address: RecordAddress) {
-    return (
-      this.logs.get(record.id)?.indexedEntry(address.id) ??
-      readRecordAt<SessionEvent>(nativeFile(this.paths, record, false), address)
-    );
+    try {
+      return (
+        this.logs.get(record.id)?.entry(address.id) ??
+        readRecordAt(nativeFile(this.paths, record, false), address)
+      );
+    } catch (error) {
+      this.fault(record.id, error);
+      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.', {
+        cause: error,
+      });
+    }
   }
 
-  messageEntry(id: string, entryId: string) {
+  entry(id: string, entryId: string) {
+    this.assertLogReadable(id);
     const index = this.indexes.get(id);
-    const address = index?.projection.messages.get(entryId);
-    if (!index || !address) return;
-    const entry = this.readIndexed(index.record, address);
-    if (entry.type !== 'message') throw new Error('Invalid indexed message');
-    return entry;
+    const address = index?.projection.entries.get(entryId);
+    if (index && address) return this.readIndexed(index.record, address);
   }
 
-  pluginRecords<Data>(id: string, owner: RecordOwner, query?: PluginRecordQuery): PluginEntry<Data>[] {
+  pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[] {
+    this.assertLogReadable(id);
     const index = this.indexes.get(id);
-    const addresses = index?.projection.records.get(owner.instanceId);
+    const addresses = index?.projection.records.get(namespace);
     if (!index || !addresses) return [];
     const candidates =
       query && 'key' in query
@@ -383,28 +366,13 @@ export class SessionRegistry implements SessionStore {
     const limit = query && 'limit' in query ? query.limit : undefined;
     const selected = candidates.slice(limit === undefined ? 0 : Math.max(0, candidates.length - limit));
     return selected.map((address) => {
-      const entry = this.readIndexed(index.record, address);
-      if (entry.type !== 'plugin-record' || entry.owner.pluginId !== owner.pluginId)
-        throw new Error('Invalid indexed plugin record');
-      return entry as PluginEntry<Data>;
+      const entry = recordIn<Data>(this.readIndexed(index.record, address), namespace);
+      if (!entry) throw new Error('Invalid indexed plugin record');
+      return entry;
     });
   }
 
-  readyInboxSessions() {
-    return [...this.indexes.values()]
-      .filter(({ projection }) => projection.wake)
-      .map(({ record }) => record.id);
-  }
-
-  hasInbox(sessionId: string, messageId: string) {
-    return this.indexes.get(sessionId)?.projection.inboxIds.has(messageId) ?? false;
-  }
-
-  log(id: string): SessionLogPort {
-    return this.writer(id);
-  }
-
-  private writer(id: string) {
+  log(id: string) {
     const existing = this.logs.get(id);
     if (existing) {
       this.logs.delete(id);
@@ -426,91 +394,35 @@ export class SessionRegistry implements SessionStore {
     return log;
   }
 
-  revisionTarget(id: string, sourceEntryId: string, expectedLeafId: string | null) {
-    this.assertAvailable(id);
-    if (
-      typeof sourceEntryId !== 'string' ||
-      !/^[a-f0-9]{8,64}$/i.test(sourceEntryId) ||
-      (expectedLeafId !== null &&
-        (typeof expectedLeafId !== 'string' || !/^[a-f0-9]{8,64}$/i.test(expectedLeafId)))
-    )
-      throw new DomainError('invalid_input', 'Invalid revision target');
-    const target = this.inspectLog(
-      id,
-      (log) => {
-        if (log.projection().leafId !== expectedLeafId)
-          throw new DomainError('conflict', 'Conversation changed; refresh before editing');
-        const source = log.branch().find((entry) => entry.id === sourceEntryId);
-        if (source?.type !== 'message' || source.message.role !== 'user') return;
-        const { attachments } = userContent(source.message.content, source.presentation);
-        return {
-          parentId: source.parentId,
-          images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
-          textFiles: attachments
-            .filter((file) => !file.id && !imageMimeType.test(file.mimeType))
-            .map(({ name }) => name),
-        };
-      },
-      true,
-    );
-    if (!target) throw new DomainError('invalid_input', 'User message not found on active branch');
-    return target;
-  }
-
-  inspectLog<T>(id: string, read: (log: SessionLogReader) => T, strict = false): T | undefined {
+  inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T {
+    this.assertLogReadable(id);
     const existing = this.logs.get(id);
     if (existing) return read(existing);
-    const record = this.get(id);
-    if (!record) return;
+    const log = this.openLog(this.assertAvailable(id), 'read');
+    if (!log) return read(emptyLog);
     try {
-      const log = this.openLog(record, 'read');
-      if (!log) return;
-      try {
-        return read(log);
-      } finally {
-        log.close();
-      }
-    } catch (error) {
-      if (!strict && error instanceof DomainError && error.code === 'unavailable') return;
-      throw error;
+      return read(log);
+    } finally {
+      log.close();
     }
-  }
-
-  history(id: string): ReturnType<SessionStore['history']> {
-    this.assertAvailable(id);
-    return (
-      this.inspectLog(
-        id,
-        (log) => {
-          const { timeline, leafId, model } = log.projection();
-          return { timeline, leafId, model };
-        },
-        true,
-      ) ?? { timeline: [], leafId: null }
-    );
   }
 
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data> {
     this.assertAvailable(id);
+    const namespace = 'plugin:' + owner.instanceId;
     return {
       list: () =>
-        this.inspectLog(
-          id,
-          (log) =>
-            log.branch().flatMap((entry) => {
-              return entry.type === 'plugin-record' &&
-                entry.owner.instanceId === owner.instanceId &&
-                entry.owner.pluginId === owner.pluginId
-                ? [{ id: entry.id, timestamp: entry.timestamp, data: structuredClone(entry.data) as Data }]
-                : [];
-            }),
-          true,
-        ) ?? [],
+        this.inspectLog(id, (log) =>
+          log.branch().flatMap((entry) => {
+            const record = recordIn<Data>(entry, namespace);
+            return record ? [{ id: record.id, timestamp: record.timestamp, data: record.data }] : [];
+          }),
+        ),
       append: async (data, display) => {
         this.assertAvailable(id);
         return this.log(id).append({
           type: 'plugin-record',
-          owner,
+          namespace,
           data,
           displays: display && [{ ...display, owner }],
         }).id;
@@ -569,20 +481,15 @@ export class SessionRegistry implements SessionStore {
       if ([...this.participants].some(({ busy }) => busy?.(id)))
         throw new DomainError('invalid_input', 'Stop active conversations before exporting them');
       this.nativeFile(record);
-      const log = this.writer(id);
+      const log = this.log(id);
       const attachments: Record<string, string> = {};
       for (const entry of log.entries()) {
-        const input =
-          entry.type === 'message'
-            ? entry.presentation
-            : entry.type === 'inbox-enqueued'
-              ? entry.item.input
-              : undefined;
-        for (const file of input?.attachments ?? []) {
-          if (!file.id || Object.hasOwn(attachments, file.id)) continue;
-          const bytes = this.readAttachment(id, file.id);
-          if (!bytes) throw new Error('Missing uploaded attachment: ' + file.name);
-          attachments[file.id] = bytes.toString('base64');
+        if (entry.type !== 'plugin-record') continue;
+        for (const attachmentId of entry.attachments ?? []) {
+          if (Object.hasOwn(attachments, attachmentId)) continue;
+          const bytes = this.readAttachment(id, attachmentId);
+          if (!bytes) throw new Error('Missing uploaded attachment: ' + attachmentId);
+          attachments[attachmentId] = bytes.toString('base64');
         }
       }
       return { ...record, log: log.serialize(), attachments };

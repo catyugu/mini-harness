@@ -1,7 +1,8 @@
+import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import type { Context } from 'mini-harness/cordis';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { Static, TSchema } from 'typebox';
-import type { TextPart, ImagePart, NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
+import type { TextPart, NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
 
 import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 
@@ -26,8 +27,6 @@ export interface ToolDefinition<Arguments = Record<string, any>> extends ToolSch
   metadata?: Record<string, unknown>;
   /** Calls are serial unless this returns true for the validated arguments. */
   isConcurrencySafe?(args: Arguments): boolean;
-  /** Allow independent execution through start_background. */
-  background?: boolean;
   execute(args: Arguments, context: ToolContext): Promise<ToolResult>;
 }
 
@@ -65,7 +64,7 @@ export interface ToolContext {
 export interface ToolInvocation {
   signal?: AbortSignal;
   executionId?: string;
-  onUpdate?(update: ToolUpdate): void;
+  update?(update: ToolUpdate): void;
   write?(text: string, channel?: string): void;
   report?(message: string): void;
   waitFor?(id: string, signal: AbortSignal): Promise<void>;
@@ -90,6 +89,7 @@ export function defineTool<Schema extends TSchema>(
 
 declare module 'mini-harness/cordis' {
   interface Context {
+    harnessToolPolicy: (sessionId: string, tool: Pick<ToolDefinition, 'name' | 'tags'>) => boolean;
     harnessTools: ToolPort;
   }
 }

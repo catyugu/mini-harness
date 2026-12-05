@@ -1,0 +1,22 @@
+import type { Context } from 'mini-harness/cordis';
+import type { RunExecution } from 'mini-harness/conversation-execution/strategy';
+
+export const provide = ['harnessRunExecution'];
+
+export function apply(ctx: Context) {
+  ctx.provide('harnessRunExecution', {
+    provider: ctx,
+    async execute(_scope, _session, input) {
+      const item = await input.deliver();
+      if (!item) return;
+      input.task.signal.throwIfAborted();
+      const answer = 'Scoped echo: ' + item.text;
+      input.assistant({
+        role: 'assistant',
+        content: [{ type: 'text', text: answer }],
+        stopReason: 'stop',
+        timestamp: Date.now(),
+      });
+    },
+  } satisfies RunExecution);
+}
