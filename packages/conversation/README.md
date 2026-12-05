@@ -7,12 +7,12 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 | Entry                  | Responsibility                                                          |
 | ---------------------- | ----------------------------------------------------------------------- |
 | `sessions-data`        | Session metadata, navigation selection and remote updates.              |
-| `conversation-state`   | Run projection and navigation activation.                               |
+| `conversation-state`   | Run projection, navigation activation and message contributions.        |
 | `conversation`         | Default conversation frame and feedback.                                |
 | `composer`             | Drafts and submission.                                                  |
 | `composer-view`        | Default editor.                                                         |
 | `sending-mode`         | Default and per-conversation input delivery strategy.                   |
-| `history`              | Default message view, actions, tool views and record contributions.     |
+| `history`              | Default message view.                                                   |
 | `navigation`           | Conversation tree, search, rename, bulk selection, export and deletion. |
 | `workspace-navigation` | Workspace picker and synchronization with workspace panels.             |
 
@@ -31,7 +31,7 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 
 ## Renderer replacement
 
-The independently mounted `composer-view` entry occupies key `composer` in `conversation.composer-view`. History occupies key `history` in `conversation.history`. A higher-priority contribution with the same key replaces that renderer through [UI Slots](../ui-slots/README.md). The owning Entries preserve the draft and Run projection through a renderer remount. Use the renderer's signal for view-specific subscriptions and requests.
+The independently mounted `composer-view` entry occupies key `composer` in `conversation.composer-view`. History occupies key `history` in `conversation.history`. A higher-priority contribution with the same key replaces that renderer through [UI Slots](../ui-slots/README.md). The Composer and Conversation State entries preserve the draft and message contributions when their default views are removed or replaced. Use the renderer's signal for view-specific subscriptions and requests.
 
 Plugins contribute above the composer through `conversation.composer-header`. The composer groups auxiliary controls from `conversation.composer` in an overflow menu when space is limited. `conversation.composer-primary` reserves an inline space for a primary control. Plugins own their controls and size them to fit the space provided. See the [composer replacement example](../../docs/examples/browser-panel/web/composer.ts).
 
@@ -43,7 +43,7 @@ Tool and record renderers use keyed priority selection. A higher priority wins; 
 
 Tool renderers select a placement (`body`, `summary`, `status` or `action`). Tools explicitly select exposed metadata with `detailKeys`; renderers read those values from `ToolView.details`. The generic history renderer does not interpret tool-specific details. Live output is available through `ToolView.streams`.
 
-Server plugins can import [`mini-harness/conversation/display-events`](src/server/display-events.ts) and listen for `conversation/tool-projection`. Tool presentations use the same record renderer registry as other plugins. Use `mini-harness/conversation/tool-record` to supply custom card content for a named tool. The synchronous hook transforms a clone of a tool result's text/image content-block array for browser history or replay. Handlers resolve in the conversation's scope; a failed or invalid transformation is logged and preserves the previous projected content. This presentation hook does not modify the durable tool result or the model's context.
+The [Tool Presentation plugin](../conversation-execution/README.md#record-publication) produces foreground tool records. Use `mini-harness/conversation/tool-record` to customize a named tool's card.
 
 ## Verification
 
@@ -51,4 +51,4 @@ Server plugins can import [`mini-harness/conversation/display-events`](src/serve
 
 See [frontend composition](../../docs/subsystems/frontend.md), [session coordination](../../docs/subsystems/sessions.md), and the [UI component cookbook](../../docs/cookbook/adding-a-ui-component.md).
 
-Conversation State owns selection activation and run projection. Composer owns drafts and submission. History provides message rendering contributions and the default view. A slot replacement uses the same draft and message registries. Models owns the selection controls and writes typed options into the current draft, the permissions plugin owns its selector and draft mode, and Sending Mode contributes the delivery policy and its submit button through the slot registry. Revision receipts report committed input identity directly, without a history scan.
+Models owns the selection controls and writes typed options into the current draft, the permissions plugin owns its selector and draft mode, and Sending Mode contributes the delivery policy and its submit button through the slot registry. Revision receipts report committed input identity directly, without a history scan.

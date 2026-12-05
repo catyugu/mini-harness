@@ -1,9 +1,13 @@
 import type { Context } from 'mini-harness/cordis';
-import type { MessageContributions } from '../history-api.ts';
 import { createMessageView } from './messages.ts';
 
-export function mountHistory(ctx: Context, extensions: MessageContributions, signal: AbortSignal) {
-  const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: composer } = ctx;
+function mountHistory(ctx: Context, signal: AbortSignal) {
+  const {
+    harnessBrowser: browser,
+    miniRunProjection: runs,
+    miniComposer: composer,
+    miniMessages: extensions,
+  } = ctx;
   const viewport = document.createElement('section');
   viewport.id = 'messages';
   viewport.className = 'messages';
@@ -53,3 +57,14 @@ export function mountHistory(ctx: Context, extensions: MessageContributions, sig
   render();
   return viewport;
 }
+
+export default {
+  inject: ['harnessBrowser', 'miniRunProjection', 'miniComposer', 'miniMessages', 'miniSlots'],
+  apply(ctx: Context) {
+    ctx.effect(() =>
+      ctx.miniSlots.register('conversation.history', (signal) => mountHistory(ctx, signal), {
+        key: 'history',
+      }),
+    );
+  },
+};

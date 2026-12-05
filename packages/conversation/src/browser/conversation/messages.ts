@@ -124,7 +124,7 @@ export function createMessageView(
         }
       } catch (error) {
         lifetime.abort();
-        extensions.report(error);
+        console.error('Conversation extension failed', error);
         continue;
       }
       resources.set(button, lifetime);
@@ -224,7 +224,7 @@ export function createMessageView(
         body.className = 'user-text';
         renderReferences(body, text, (path) => {
           if (workspaceId)
-        ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+            ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
         });
       }
       bubble.append(body);
@@ -389,7 +389,7 @@ export function createMessageView(
                     resources.set(node, lifetime);
                   } catch (error) {
                     lifetime.abort();
-                    extensions.report(error);
+                    console.error('Conversation extension failed', error);
                     continue;
                   }
                 }

@@ -368,7 +368,7 @@ function setup(ctx: Context) {
   browser.onConversationChange(() => {
     if (browser.session()?.id !== active) void refresh();
   }, signal);
-  ctx.miniMessages.subscribeToRecords(() => {
+  ctx.miniMessages.subscribe(() => {
     closeOutput();
     render();
     events.dispatchEvent(new Event('change'));

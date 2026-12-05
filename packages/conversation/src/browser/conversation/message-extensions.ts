@@ -1,5 +1,3 @@
-import { mountHistory } from './history.ts';
-import type { Context } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { MessageAction, RecordRenderer, TurnFooterRenderer } from '../history-api.ts';
@@ -10,25 +8,16 @@ export class MessageExtensions {
   private readonly footers = new Map<string, TurnFooterRenderer>();
   private readonly events = new EventTarget();
 
-  readonly report = (error: unknown) => console.error('Conversation extension failed', error);
-
   registerRecord(plugin: string, kind: string, render: RecordRenderer, priority = 0) {
     const key = JSON.stringify([plugin, kind]);
     const remove = this.records.add(key, render, priority);
-    const change = () => {
-      this.events.dispatchEvent(new Event('records'));
-      this.events.dispatchEvent(new Event('change'));
-    };
+    const change = () => this.events.dispatchEvent(new Event('change'));
     change();
     return () => {
       const selected = this.records.get(key);
       remove();
       if (selected !== this.records.get(key)) change();
     };
-  }
-
-  subscribeToRecords(listener: () => void, signal: AbortSignal) {
-    this.events.addEventListener('records', listener, { signal });
   }
 
   recordRenderer(plugin: string, kind: string) {
@@ -54,7 +43,7 @@ export class MessageExtensions {
         subscribe: (listener) => listeners.push(listener),
       });
     } catch (error) {
-      this.report(error);
+      console.error('Conversation record renderer failed', error);
     }
     if (!node) {
       lifetime.abort();
@@ -70,7 +59,7 @@ export class MessageExtensions {
           try {
             listener(structuredClone(next));
           } catch (error) {
-            this.report(error);
+            console.error('Conversation record renderer failed', error);
           }
         }
       },
@@ -109,20 +98,3 @@ export class MessageExtensions {
     };
   }
 }
-
-export default {
-  provide: ['miniMessages'],
-  apply(ctx: Context) {
-    const messages = new MessageExtensions();
-    ctx.provide('miniMessages', messages);
-    ctx.inject(['harnessBrowser', 'miniRunProjection', 'miniComposer', 'miniSlots'], (browser) => {
-      browser.effect(() =>
-        browser.miniSlots.register(
-          'conversation.history',
-          (signal) => mountHistory(browser, messages, signal),
-          { key: 'history' },
-        ),
-      );
-    });
-  },
-};

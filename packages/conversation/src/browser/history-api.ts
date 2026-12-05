@@ -61,8 +61,6 @@ export interface MessageContributions {
     record: LiveRecord,
     context: { sessionId: string; signal: AbortSignal },
   ): { node: HTMLElement; update(record: LiveRecord): void } | undefined;
-  subscribeToRecords(listener: () => void, signal: AbortSignal): void;
-  report(error: unknown): void;
   registerTurnFooter(id: string, render: TurnFooterRenderer): () => void;
   registerRecord(plugin: string, kind: string, render: RecordRenderer, priority?: number): () => void;
   registerAction(action: MessageAction): () => void;

@@ -50,8 +50,8 @@ export const composerViewMetadata: PluginInfo = {
 
 export const historyMetadata: PluginInfo = {
   title: 'History',
-  description: 'Conversation messages and record contributions',
-  browser: 'packages/conversation/src/browser/conversation/message-extensions.js',
+  description: 'Default conversation history view',
+  browser: 'packages/conversation/src/browser/conversation/history.js',
 };
 
 export const sendingModeMetadata: PluginInfo = {

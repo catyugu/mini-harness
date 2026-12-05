@@ -31,8 +31,7 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
     element('promptEditor'),
     (path) => {
       const workspaceId = ctx.miniSelection.scope()?.workspaceId;
-      if (workspaceId)
-        ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+      if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
     },
     signal,
   );
