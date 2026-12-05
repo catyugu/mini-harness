@@ -25,18 +25,35 @@ test('cancellation records metrics only for stream invocations that started', as
       signal.throwIfAborted();
     },
   };
-  const options = {
-    onRequest() {
-      requests++;
-      return (metrics: ModelAttemptMetrics) => attempts.push(metrics);
-    },
-  };
+  function onRequest() {
+    requests++;
+    return (metrics: ModelAttemptMetrics) => attempts.push(metrics);
+  }
 
-  assert.equal((await requestModel(binding, request(AbortSignal.abort()), options)).stopReason, 'aborted');
+  assert.equal(
+    (await requestModel(binding, request(AbortSignal.abort()), { onRequest })).stopReason,
+    'aborted',
+  );
   assert.equal(requests, 0);
   assert.equal(attempts.length, 0);
-  assert.equal((await requestModel(binding, request(controller.signal), options)).stopReason, 'aborted');
+
+  const stoppedBeforeStream = new AbortController();
+  const beforeStream = await requestModel(binding, request(stoppedBeforeStream.signal), {
+    onRequest() {
+      stoppedBeforeStream.abort();
+      return onRequest();
+    },
+  });
+  assert.equal(beforeStream.stopReason, 'aborted');
   assert.equal(requests, 1);
+  assert.equal(attempts.length, 0);
+  assert.equal(controller.signal.aborted, false);
+
+  assert.equal(
+    (await requestModel(binding, request(controller.signal), { onRequest })).stopReason,
+    'aborted',
+  );
+  assert.equal(requests, 2);
   assert.equal(attempts.length, 1);
   assert.equal(attempts[0].usage, undefined);
 });
@@ -72,5 +89,53 @@ test('a retry reports both attempts under one request version', async () => {
   assert.deepEqual(
     attempts.map(({ usage }) => usage),
     [answer.usage, answer.usage],
+  );
+});
+
+test('recovery opens a separate request version that owns its retries', async () => {
+  const versions: { systemPrompt: string; attempts: ModelAttemptMetrics[] }[] = [];
+  const prompts: string[] = [];
+  const binding: Pick<ModelBinding, 'stream'> = {
+    async stream({ systemPrompt }, emit) {
+      prompts.push(systemPrompt);
+      const message: NativeAssistantMessage =
+        prompts.length === 3
+          ? answer
+          : {
+              ...answer,
+              stopReason: 'error',
+              errorKind: systemPrompt === 'original' ? 'context-overflow' : 'transient',
+              usage: undefined,
+            };
+      emit({ type: 'done', message });
+    },
+  };
+  const result = await requestModel(
+    binding,
+    { ...request(new AbortController().signal), systemPrompt: 'original' },
+    {
+      onRequest({ systemPrompt }) {
+        const attempts: ModelAttemptMetrics[] = [];
+        versions.push({ systemPrompt, attempts });
+        return (metrics) => attempts.push(metrics);
+      },
+      async recover(failed) {
+        return { ...failed, systemPrompt: 'recovered' };
+      },
+      retry: () => 0,
+    },
+  );
+
+  assert.equal(result.stopReason, 'stop');
+  assert.deepEqual(prompts, ['original', 'recovered', 'recovered']);
+  assert.deepEqual(
+    versions.map(({ systemPrompt, attempts }) => ({
+      systemPrompt,
+      usage: attempts.map(({ usage }) => usage),
+    })),
+    [
+      { systemPrompt: 'original', usage: [undefined] },
+      { systemPrompt: 'recovered', usage: [undefined, answer.usage] },
+    ],
   );
 });

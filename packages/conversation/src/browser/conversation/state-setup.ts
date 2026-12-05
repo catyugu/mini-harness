@@ -10,12 +10,6 @@ const setup = (ctx: Context) => {
     miniWorkspaces: workspaces,
   } = ctx;
   const projection = createRunProjection(ctx);
-  let visit = state.signal;
-  state.subscribe(() => {
-    if (visit === state.signal) return;
-    visit = state.signal;
-    projection.reset(state.activeConversation ? 'loading' : 'idle');
-  }, signal);
   async function activate(id: string, revealWorkspace = true) {
     const session = browser.session(id);
     if (!session) {

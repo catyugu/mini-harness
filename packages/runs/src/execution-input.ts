@@ -4,7 +4,7 @@ import type { NativeUserMessage } from '@mini-harness/llm/api';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks/api';
-import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
+import type { PrepareDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { Inbox } from './inbox.ts';
 import type { RunStreamEvent } from './shared/stream.ts';
 import { acceptToolResult } from './tool-journal.ts';
@@ -15,10 +15,9 @@ export interface PreparedRevision {
   expectedLeafId: string | null;
 }
 
-const inputContent = ({ text, images }: PreparedInput): NativeUserMessage['content'] => [
-  { type: 'text', text },
-  ...images,
-];
+const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
+  content: [{ type: 'text', text }, ...images],
+});
 
 /** Bind submissions to the strategy call, including its cancellation cleanup. */
 export async function withExecutionInput(
@@ -61,13 +60,14 @@ export async function withExecutionInput(
   const input: RunExecutionInput = {
     task,
     revisionParentId: revision?.parentId,
-    hasSteering(validate) {
-      assertActive();
-      return inbox.hasValid('steer', validate);
+    checkSteering(validate) {
+      signal.throwIfAborted();
+      return inbox.findValidSteering(validate);
     },
-    async deliver(modes, prepare = async (item) => ({ content: inputContent(item) }), requireInput) {
+    async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();
       if (pendingRevision) {
+        if (mode) throw new Error('Deliver the revision before draining pending input');
         const edit = pendingRevision;
         const { content, selection } = await prepare(edit.input);
         if (pendingRevision !== edit) throw new Error('Revision was already delivered');
@@ -76,11 +76,10 @@ export async function withExecutionInput(
         return edit.input;
       }
       return inbox.deliver(
-        modes,
+        mode,
         signal,
-        prepare,
+        (item) => prepare(item, item.mode),
         (item, { content, selection }) => commit(item, content, selection, item.id),
-        requireInput,
       );
     },
     assistant(message, displays) {
@@ -89,8 +88,8 @@ export async function withExecutionInput(
     },
     toolResult(message, executionId) {
       assertActive();
-      if (executionId) acceptToolResult(log, executionId, message.content);
-      else log.append(messageRecord({ message }));
+      if (executionId) acceptToolResult(log, task.id, executionId, message.content);
+      else log.append(messageRecord({ message, runId: task.id }));
     },
     emit(event) {
       assertActive();

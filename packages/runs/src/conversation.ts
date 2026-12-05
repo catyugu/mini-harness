@@ -181,14 +181,6 @@ export class ConversationExecution implements ConversationExecutionPort {
     return run ? this.projectRun(id, run) : runRecords(this.registry, id, { limit: 1 })[0]?.data;
   }
 
-  snapshot(id: string) {
-    return {
-      ...(this.history(id) ?? { leafId: null, timeline: [] }),
-      ...(this.activeRuns.get(id)?.activity() ?? { partial: '', tools: [], records: [] }),
-      run: this.info(id),
-    };
-  }
-
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
     const changes = this.ctx.get('harnessChanges');
     if (entry.type === 'plugin-record' && entry.namespace === inboxNamespace)
@@ -340,7 +332,16 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   history(id: string, leafId?: string | null) {
-    return this.registry.inspectLog(id, (log) => projectTimeline(log, runRecords(this.registry, id), leafId));
+    this.registry.assertAvailable(id);
+    const branch = this.registry.inspectLog(id, (log) =>
+      projectTimeline(log, runRecords(this.registry, id), leafId),
+    );
+    const active = leafId === undefined ? this.activeRuns.get(id) : undefined;
+    return {
+      ...(branch ?? { leafId: null, timeline: [] }),
+      ...(active?.activity() ?? { partial: '', tools: [], records: [] }),
+      run: leafId === undefined ? this.info(id) : undefined,
+    };
   }
 
   result(id: string, runId: string) {
@@ -356,7 +357,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (!Number.isSafeInteger(after) || after < 0 || (after > run.sequence && run.state !== 'interrupted'))
       throw new DomainError('invalid_input', 'Invalid event cursor');
     const snapshot = () => {
-      const projection = this.snapshot(id);
+      const projection = this.history(id);
       const info = projection.run?.id === runId ? projection.run : run;
       emit({ ...projection, type: 'snapshot', run: info, sequence: info.sequence });
     };
@@ -370,9 +371,9 @@ export class ConversationExecution implements ConversationExecutionPort {
     return this.registry.inspectLog(id, (log) => inboxProjection(log).seen.has(messageId)) ?? false;
   }
 
-  queue(id: string, strict = true) {
+  queue(id: string) {
     this.registry.assertAvailable(id);
-    return this.registry.inspectLog(id, (log) => inboxProjection(log).queue(), strict) ?? [];
+    return this.registry.inspectLog(id, (log) => inboxProjection(log).queue(), true) ?? [];
   }
 
   async cancelQueue(id: string, itemId?: string, signal?: AbortSignal) {

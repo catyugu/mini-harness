@@ -8,7 +8,7 @@ import {
   type SessionEntry,
 } from '@mini-harness/sessions/log-api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
-import { originalMessage } from './tool-journal.ts';
+import { storedMessage } from './tool-journal.ts';
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
 export interface MessagePatch<Message = NativeMessage> {
@@ -108,7 +108,7 @@ export function modelContext(log: SessionLogReader, leafId = log.leafId): Sessio
     const splice = contextSplice(entry);
     if (splice) applyReplacements(entries, splice.replacements, entry.id);
     else {
-      const message = originalMessage(log, entry);
+      const message = storedMessage(log, entry)?.message;
       if (message) entries.push(Object.freeze({ entryId: entry.id, message }));
     }
   }

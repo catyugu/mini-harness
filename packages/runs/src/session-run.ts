@@ -2,7 +2,6 @@ import { modelCandidates } from '@mini-harness/models/model-preference';
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { closeUnfinishedTools, recordToolExecution } from './tool-journal.ts';
 import { toolAvailable } from '@mini-harness/tools/execution';
-import { conversationTools } from './tool-selection.ts';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { AgentTurn } from '@mini-harness/agent/api';
@@ -29,7 +28,8 @@ import type {} from './model-audit.ts';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
-import { type PreparedInput, type RunExecutionInput } from './execution-api.ts';
+import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
+import type { MessageMode } from './shared/queue.ts';
 import {
   prepareModelMessages,
   resolveThinking,
@@ -42,14 +42,9 @@ function selectInputModel(
   item: PreparedInput,
   previous: ResolvedModelOptions | undefined,
   fallback: ModelChoice | undefined,
-  parentId: string | null,
+  inherit: boolean,
 ) {
-  const choices = modelCandidates(
-    item.model,
-    previous?.model,
-    fallback,
-    parentId !== null || item.mode === 'steer' || item.origin.source !== 'user',
-  );
+  const choices = modelCandidates(item.model, previous?.model, fallback, inherit);
   const selected = selectModel(
     models,
     choices,
@@ -84,9 +79,10 @@ export async function executeSession(
     throw new DomainError('unavailable', 'Conversation execution requires Models, Agent and a Tool Executor');
   signal.throwIfAborted();
   const log = sessions.log(id);
-  if (revisionParentId === undefined) closeUnfinishedTools(log, modelMessages(log));
-  const selection = (item: PreparedInput, previous = transcriptSelection(log)) => {
-    const selected = selectInputModel(models, item, previous, fallback, record.parentId);
+  if (revisionParentId === undefined) closeUnfinishedTools(log);
+  const selection = (item: PreparedInput, mode?: MessageMode, leafId = log.leafId) => {
+    const inherit = record.parentId !== null || mode === 'steer' || item.origin.source !== 'user';
+    const selected = selectInputModel(models, item, transcriptSelection(log, leafId), fallback, inherit);
     assertImageInput(selected.capabilities, item.images.length);
     return selected;
   };
@@ -122,23 +118,14 @@ export async function executeSession(
     };
   };
 
-  const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
-  const first = await options.deliver(
-    ['interrupt', 'steer', 'queue'],
-    (item) =>
-      prepare(
-        item,
-        selection(
-          item,
-          transcriptSelection(log, revisionParentId === undefined ? log.leafId : revisionParentId),
-        ),
-      ),
-    true,
-  );
+  const prepareInput = (item: PreparedInput, mode?: MessageMode) => prepare(item, selection(item, mode));
+  const first = await options.deliver({
+    prepare: (item, mode) => prepare(item, selection(item, mode, revisionParentId)),
+  });
   if (!first) return;
-  if (revisionParentId !== undefined) closeUnfinishedTools(log, modelMessages(log));
+  if (revisionParentId !== undefined) closeUnfinishedTools(log);
   else
-    while (await options.deliver(['interrupt'], prepareInput)) {
+    while (await options.deliver({ mode: 'interrupt', prepare: prepareInput })) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
   const audit = ctx.get('harnessModelAudit');
@@ -161,7 +148,10 @@ export async function executeSession(
       });
       return prepareModelMessages(capabilities, projected);
     };
-    const tools = conversationTools(ctx, id);
+    const policy = ctx.get('harnessToolPolicy');
+    const tools = (ctx.get('harnessTools')?.list({ resourceId: id }) ?? []).filter(
+      (tool) => policy?.(id, tool) ?? true,
+    );
     const metadata = tools.map(({ name, description, parameters, label, metadata }) => ({
       name,
       description,
@@ -214,7 +204,7 @@ export async function executeSession(
         },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
-          if (options.hasSteering(selection))
+          if (options.checkSteering((item) => selection(item, 'steer')))
             return { state: 'skipped', reason: 'Skipped because a steering message arrived.' };
           const tool = advertisedTools.get(call.name);
           if (tool && ctx.get('harnessToolPolicy')?.(id, tool) === false)
@@ -245,7 +235,7 @@ export async function executeSession(
           let executionId: string | undefined;
           let transformError: Error | undefined;
           if (output.state === 'finished' && hooks.length) {
-            executionId = recordToolExecution(log, output).id;
+            executionId = recordToolExecution(log, runId, output).id;
             try {
               const resultContext = {
                 ...step,
@@ -302,12 +292,12 @@ export async function executeSession(
         options.assistant(result, displays.length ? displays : undefined);
       },
       afterTurn: async () => {
-        if (await options.deliver(['steer'], prepareInput)) return 'continue';
+        if (await options.deliver({ mode: 'steer', prepare: prepareInput })) return 'continue';
       },
       prepare: prepareTurn,
     })
     .catch((error) => {
-      if (signal.aborted) closeUnfinishedTools(log, modelMessages(log), true);
+      if (signal.aborted) closeUnfinishedTools(log, true);
       throw error;
     });
 }

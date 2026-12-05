@@ -4,16 +4,10 @@ import { isUserRecord, transcriptMessage } from './transcript.ts';
 import type { ViewMessage } from './shared/message.ts';
 import type { SessionEntry } from '@mini-harness/sessions/log-api';
 
-export function displayMessage<M extends NativeMessage>(
-  entry: SessionEntry,
-  message: M,
-  runId?: string,
-  toolArguments?: unknown,
-): Extract<ViewMessage, { role: M['role'] }>;
 export function displayMessage(
   entry: SessionEntry,
   message: NativeMessage,
-  runId?: string,
+  runId: string,
   toolArguments?: unknown,
 ): ViewMessage {
   const fields = {
@@ -40,10 +34,6 @@ export function displayMessage(
         ...fields,
         role: 'assistant',
         content: message.content,
-        error:
-          !runId && message.stopReason === 'error'
-            ? (message.errorMessage ?? 'Model request failed')
-            : undefined,
       };
     case 'toolResult': {
       const { details, detailKeys } = message;

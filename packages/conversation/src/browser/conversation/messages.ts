@@ -453,12 +453,11 @@ export function createMessageView(
         case 'partial':
           preview.textContent = partial;
           return preview;
-        default:
-          return retain(part.type + ':' + part.id, part.text, (previous) => {
+        case 'text':
+          return retain('text:' + part.id, part.text, (previous) => {
             const node = previous ?? document.createElement('div');
-            node.className = part.type === 'error' ? 'message error' : 'message assistant';
-            if (part.type === 'error') node.textContent = part.text;
-            else renderMarkdown(node, part.text);
+            node.className = 'message assistant';
+            renderMarkdown(node, part.text);
             return node;
           });
       }

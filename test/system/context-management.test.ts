@@ -1,6 +1,6 @@
 import { messageRecord, transcriptMessage } from '@mini-harness/runs/transcript';
 import { contextSplice, modelContext, modelMessages } from '@mini-harness/runs/model-context';
-import { originalMessage } from '@mini-harness/runs/tool-journal';
+import { storedMessage } from '@mini-harness/runs/tool-journal';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/runs/model-audit';
 import { modelRecord } from '@mini-harness/runs/model-requests';
 import assert from 'node:assert/strict';
@@ -261,7 +261,9 @@ test('context overflow repairs the current request and leaves raw tool results r
   );
   assert.ok(latest);
   entryId = latest.id;
-  assert.deepEqual(originalMessage(log, log.entry(entryId))?.content, [{ type: 'text', text: payload }]);
+  assert.deepEqual(storedMessage(log, log.entry(entryId))?.message.content, [
+    { type: 'text', text: payload },
+  ]);
   for (const entry of modelAuditEntries(log).filter(({ type }) => type === 'model-request'))
     validateRequestSnapshot(requestSnapshot(log, entry.id));
   await sendRun(ctx, session.id, 'Read back the full diagnostic');
@@ -527,6 +529,7 @@ test('manual compaction preserves message identities and reports usage without m
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
   log.append(
     messageRecord({
+      runId: 'historical-run',
       message: { role: 'user', content: [image], timestamp: 1 },
       presentation: { userText: '', attachments: [] },
       origin: { source: 'user' },

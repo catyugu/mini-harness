@@ -1,12 +1,9 @@
 import type { RunInfo } from '@mini-harness/runs/run-state';
-import type { LiveRecord, QueueEntry, RunHistory, ToolProgress } from '@mini-harness/runs/stream';
+import type { QueueEntry, RunActivity, RunHistory } from '@mini-harness/runs/stream';
 
-export interface RunProjectionState {
+export interface RunProjectionState extends RunActivity {
   history?: Readonly<RunHistory>;
   run?: RunInfo;
-  partial: string;
-  tools: readonly ToolProgress[];
-  records: readonly LiveRecord[];
   queue: readonly QueueEntry[];
   status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
   loadError?: string;

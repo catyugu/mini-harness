@@ -787,6 +787,7 @@ test('recorded requests reuse their tool schema and restore transformed input', 
   });
   log.append(
     messageRecord({
+      runId: 'test',
       message: user('original'),
       presentation: { userText: 'original', attachments: [] },
       origin: { source: 'user' },

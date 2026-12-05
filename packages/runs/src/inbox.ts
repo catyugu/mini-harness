@@ -2,7 +2,12 @@ import { transcriptMessage } from './transcript.ts';
 import { recordIn, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import { messageModes, type MessageMode, type QueueEntry } from './shared/queue.ts';
 
-import type { InboxItem } from './execution-api.ts';
+import type { PreparedInput } from './execution-api.ts';
+
+export interface InboxItem extends PreparedInput {
+  id: string;
+  mode: MessageMode;
+}
 
 type InboxEvent =
   | { type: 'enqueue'; item: InboxItem }
@@ -134,12 +139,14 @@ export class Inbox {
     return this.state.queue();
   }
 
-  private next(modes: readonly MessageMode[]) {
+  private next(mode?: MessageMode) {
     const pending = this.pending();
-    for (const mode of modes) {
-      const item = pending.find((item) => item.mode === mode);
-      if (item) return item;
-    }
+    if (mode) return pending.find((item) => item.mode === mode);
+    return (
+      pending.find((item) => item.mode === 'interrupt') ??
+      pending.find((item) => item.mode === 'steer') ??
+      pending[0]
+    );
   }
 
   private fail(item: InboxItem, error: unknown) {
@@ -151,8 +158,8 @@ export class Inbox {
       });
   }
 
-  hasValid(mode: InboxItem['mode'], validate: (item: InboxItem) => unknown) {
-    for (let item = this.next([mode]); item; item = this.next([mode])) {
+  findValidSteering(validate: (item: PreparedInput) => unknown) {
+    for (let item = this.next('steer'); item; item = this.next('steer')) {
       try {
         validate(item);
         return true;
@@ -164,30 +171,28 @@ export class Inbox {
   }
 
   async deliver<P>(
-    modes: readonly InboxItem['mode'][],
+    mode: MessageMode | undefined,
     signal: AbortSignal,
     prepare: (item: InboxItem) => Promise<P>,
     commit: (item: InboxItem, prepared: P) => void,
-    requireInput = false,
   ) {
-    signal.throwIfAborted();
-    let failure: { error: unknown } | undefined;
-    for (let item = this.next(modes); item; item = this.next(modes)) {
+    let failure: Error | undefined;
+    for (let item = this.next(mode); item; item = this.next(mode)) {
       let prepared: P;
       try {
         prepared = await prepare(item);
       } catch (error) {
         signal.throwIfAborted();
         this.fail(item, error);
-        failure = { error };
+        failure = error instanceof Error ? error : new Error(String(error));
         continue;
       }
       signal.throwIfAborted();
-      if (this.next(modes)?.id !== item.id) continue;
+      if (this.next(mode)?.id !== item.id) continue;
       commit(item, prepared);
       return item;
     }
-    if (requireInput && failure) throw failure.error;
+    if (!mode && failure) throw failure;
   }
 
   cancel(id?: string) {

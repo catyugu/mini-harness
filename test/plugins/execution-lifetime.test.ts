@@ -45,7 +45,7 @@ test(
         ctx.provide('harnessRunExecution', {
           provider: ctx,
           async execute(_scope, _session, input) {
-            await input.deliver(['queue']);
+            await input.deliver();
             capture(input);
             try {
               await input.task.waitFor(child.id);

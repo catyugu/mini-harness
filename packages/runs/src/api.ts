@@ -1,6 +1,6 @@
 import type { ModelChoice, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
-import type { RunEvent, RunHistory, RunProjection } from './shared/stream.ts';
+import type { RunEvent, RunProjection } from './shared/stream.ts';
 export { defaultMessageMode, messageModes } from './shared/queue.ts';
 export type { MessageMode, QueueEntry } from './shared/queue.ts';
 export { isRunning } from './shared/run-state.ts';
@@ -45,7 +45,7 @@ type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
 export interface ConversationExecutionPort {
   readonly events: EventTarget;
   currentRun(id: string): TaskHandle<void> | undefined;
-  snapshot(id: string): RunProjection;
+  /** Latest Run metadata without loading history or its answer. */
   info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
@@ -59,7 +59,8 @@ export interface ConversationExecutionPort {
   stop(id: string): boolean;
   reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;
   retryInput(id: string, runId: string): RetryInput | undefined;
-  history(id: string, leafId?: string | null): RunHistory | undefined;
+  /** Read the visible branch, with current Run activity when no leaf is specified. */
+  history(id: string, leafId?: string | null): RunProjection;
   /** Read one settled run and its answer from the original Assistant message. */
   result(id: string, runId: string): { run: RunInfo; answer?: string } | undefined;
   watch(
@@ -70,7 +71,7 @@ export interface ConversationExecutionPort {
     end?: () => void,
   ): () => void;
   hasInbox(id: string, messageId: string): boolean;
-  queue(id: string, strict?: boolean): QueueEntry[];
+  queue(id: string): QueueEntry[];
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal): Promise<QueueEntry[]>;
 }
 

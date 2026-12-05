@@ -1,8 +1,12 @@
 import { toolFailure } from '@mini-harness/tools/execution';
 import { freezeJson } from '@mini-harness/platform/json';
-import type { NativeMessage, ToolCallPart } from '@mini-harness/llm/api';
+import {
+  validateNativeMessage,
+  type NativeMessage,
+  type NativeToolMessage,
+  type ToolCallPart,
+} from '@mini-harness/llm/api';
 import { messageRecord, transcriptMessage } from './transcript.ts';
-import { validateNativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
 import {
   recordIn,
   type SessionLogPort,
@@ -12,21 +16,25 @@ import {
 import { applyContentDelta, contentDelta, type ContentDelta } from './content-delta.ts';
 
 type ToolRecord =
-  | { type: 'execution'; result: NativeToolMessage }
+  | { type: 'execution'; runId: string; result: NativeToolMessage }
   | { type: 'accepted'; executionId: string; delta?: ContentDelta };
 
 const namespace = 'tools/journal';
 
 export function toolRecord(entry: SessionEntry | undefined) {
   const record = recordIn<ToolRecord>(entry, namespace);
-  if (record) return { ...record.data, id: record.id, parentId: record.parentId };
+  if (!record) return;
+  const { data, id, parentId } = record;
+  if (data.type === 'execution' && (typeof data.runId !== 'string' || !data.runId))
+    throw new Error('Invalid tool execution run ID');
+  return { ...data, id, parentId };
 }
 
-export function recordToolExecution(log: SessionLogPort, result: NativeToolMessage) {
+export function recordToolExecution(log: SessionLogPort, runId: string, result: NativeToolMessage) {
   validateNativeMessage(result);
-  if (result.role !== 'toolResult' || result.state !== 'finished')
+  if (!runId || result.role !== 'toolResult' || result.state !== 'finished')
     throw new Error('Invalid completed tool execution');
-  const data: ToolRecord = { type: 'execution', result };
+  const data: ToolRecord = { type: 'execution', runId, result };
   return log.append({ type: 'plugin-record', namespace, scope: 'session', data });
 }
 
@@ -38,10 +46,12 @@ function execution(log: SessionLogReader, id: string) {
 
 export function acceptToolResult(
   log: SessionLogPort,
+  runId: string,
   executionId: string,
   content: NativeToolMessage['content'],
 ) {
-  const { result, parentId } = execution(log, executionId);
+  const { result, parentId, runId: owner } = execution(log, executionId);
+  if (owner !== runId) throw new Error('Tool result does not belong to this run');
   validateNativeMessage({ ...result, content });
   if (parentId !== log.leafId && !log.branch().some(({ id }) => id === parentId))
     throw new Error('Tool acceptance does not belong to the execution branch');
@@ -53,44 +63,55 @@ export function acceptToolResult(
   return log.append({ type: 'plugin-record', namespace, data });
 }
 
-export function originalMessage(log: SessionLogReader, entry: SessionEntry | undefined, raw = false) {
+export function storedMessage(
+  log: SessionLogReader,
+  entry: SessionEntry | undefined,
+  raw = false,
+): { message: NativeMessage; runId: string } | undefined {
   const message = transcriptMessage(entry);
-  if (message) return message.message;
+  if (message) return message;
   const accepted = toolRecord(entry);
   if (accepted?.type !== 'accepted') return;
-  const { result } = execution(log, accepted.executionId);
-  if (raw || !accepted.delta) return result;
+  const { result, runId } = execution(log, accepted.executionId);
+  if (raw || !accepted.delta) return { message: result, runId };
   const content = JSON.parse(
     applyContentDelta(JSON.stringify(result.content), accepted.delta),
   ) as NativeToolMessage['content'];
   freezeJson(content);
-  return Object.freeze({ ...result, content });
+  return { message: Object.freeze({ ...result, content }), runId };
 }
 
 /** Never retry an unknown tool outcome after restart or provider failure. */
-export function closeUnfinishedTools(log: SessionLogPort, messages: NativeMessage[], cancelled = false) {
-  const pending = new Map<string, ToolCallPart>();
-  for (const message of messages) {
-    if (message.role === 'assistant')
-      for (const part of message.content) if (part.type === 'toolCall') pending.set(part.id, part);
-    if (message.role === 'toolResult') pending.delete(message.toolCallId);
+export function closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
+  const branch = log.branch();
+  const pending = new Map<string, { runId: string; call: ToolCallPart }>();
+  const key = (runId: string, callId: string) => JSON.stringify([runId, callId]);
+  for (const entry of branch) {
+    const stored = storedMessage(log, entry, true);
+    if (!stored) continue;
+    const { message, runId } = stored;
+    if (message.role === 'assistant') {
+      for (const call of message.content)
+        if (call.type === 'toolCall') pending.set(key(runId, call.id), { call, runId });
+    } else if (message.role === 'toolResult') pending.delete(key(runId, message.toolCallId));
   }
   if (!pending.size) return;
-  const branch = new Set(log.branch().map(({ id }) => id));
+  const branchIds = new Set(branch.map(({ id }) => id));
   const executed = new Map(
     log.entries().flatMap((entry) => {
       const record = toolRecord(entry);
-      return record?.type === 'execution' && record.parentId !== null && branch.has(record.parentId)
-        ? [[record.result.toolCallId, record] as const]
+      return record?.type === 'execution' && record.parentId !== null && branchIds.has(record.parentId)
+        ? [[key(record.runId, record.result.toolCallId), record] as const]
         : [];
     }),
   );
-  for (const call of pending.values()) {
-    const execution = executed.get(call.id);
-    if (execution) acceptToolResult(log, execution.id, execution.result.content);
+  for (const [key, { call, runId }] of pending) {
+    const execution = executed.get(key);
+    if (execution) acceptToolResult(log, runId, execution.id, execution.result.content);
     else
       log.append(
         messageRecord({
+          runId,
           message: toolFailure(
             call,
             cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',

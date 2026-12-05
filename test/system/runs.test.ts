@@ -177,6 +177,7 @@ test(
     const { id } = sessions.create();
     sessions.log(id).append(
       messageRecord({
+        runId: 'earlier-run',
         message: {
           role: 'assistant',
           timestamp: 1,
@@ -214,6 +215,7 @@ test(
     const [recovered] = messages;
     assert.ok(recovered.role === 'toolResult');
     assert.equal(recovered.toolCallId, 'interrupted-call');
+    assert.equal(recovered.runId, 'earlier-run');
     assert.equal(recovered.toolState, 'cancelled');
     assert.deepEqual(recovered.arguments, { path: 'fixture.txt' });
     assert.deepEqual(
@@ -234,6 +236,7 @@ test(
     );
     const outsider = sessions.log(id).append(
       messageRecord({
+        runId: 'earlier-run',
         message: { role: 'assistant', timestamp: 2, stopReason: 'stop', content: [] },
       }),
     );
@@ -273,7 +276,7 @@ test(
       ?.timeline.filter(isViewMessage)
       .find(({ id }) => id === outsider.id);
     assert.ok(outsideMessage);
-    assert.equal(outsideMessage.runId, undefined);
+    assert.equal(outsideMessage.runId, 'earlier-run');
   },
 );
 
@@ -500,11 +503,10 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
       assert.notEqual(damaged.at(-1), 10);
     }
     if (fault === 'sync') assert.equal(damaged.at(-1), 10);
-    const details = await (
-      await fetch(base + '/api/sessions/' + session.id + '/history', { headers })
-    ).json();
+    const details = await fetch(base + '/api/sessions/' + session.id + '/history', { headers });
+    assert.equal(details.status, 200);
+    assert.equal((await details.json()).run, undefined);
     const status = await (await fetch(base + '/api/status', { headers })).json();
-    assert.equal(details.run, undefined);
     assert.match((await readSummary()).logError, /Injected/);
     assert.ok(status.sessionDiagnostics.some(({ id }: { id: string }) => id === session.id));
     assert.deepEqual(readFileSync(file), damaged, 'GET must leave even a torn tail intact');

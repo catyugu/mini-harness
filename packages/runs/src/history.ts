@@ -1,4 +1,4 @@
-import { originalMessage } from './tool-journal.ts';
+import { storedMessage } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
 import type { HistoryEntry } from './shared/message.ts';
 import { transcriptMessage } from './transcript.ts';
@@ -37,11 +37,14 @@ export function projectTimeline(
   }
   for (const entry of branch) {
     advance(entry.seq);
-    const commit = projectEntry(log, entry, runId, (message) => calls.get(message.toolCallId));
+    const commit = projectEntry(log, entry, runId, (message, owner) =>
+      calls.get(JSON.stringify([owner, message.toolCallId])),
+    );
     if (commit.selection) ({ model, thinkingLevel } = commit.selection);
     for (const item of commit.entries) {
       if (item.type === 'message' && item.role === 'assistant')
-        for (const part of item.content) if (part.type === 'toolCall') calls.set(part.id, part.arguments);
+        for (const part of item.content)
+          if (part.type === 'toolCall') calls.set(JSON.stringify([item.runId, part.id]), part.arguments);
       timeline.push(item);
     }
   }
@@ -54,11 +57,12 @@ export function projectEntry(
   log: SessionLogReader,
   entry: SessionEntry,
   runId: string | undefined,
-  toolArguments = (message: NativeToolMessage): unknown => {
+  toolArguments = (message: NativeToolMessage, owner: string): unknown => {
     for (let id = entry.parentId; id !== null; ) {
       const parent = log.entry(id);
       if (!parent) break;
-      const messageAtParent = transcriptMessage(parent)?.message;
+      const data = transcriptMessage(parent);
+      const messageAtParent = data?.runId === owner ? data.message : undefined;
       if (messageAtParent?.role === 'assistant') {
         const call = messageAtParent.content.find(
           (part) => part.type === 'toolCall' && part.id === message.toolCallId,
@@ -71,15 +75,11 @@ export function projectEntry(
 ) {
   const entries: HistoryEntry[] = displayRecords(entry, runId);
   const data = transcriptMessage(entry);
-  const message = data?.message ?? originalMessage(log, entry);
-  if (message)
-    entries.push(
-      displayMessage(
-        entry,
-        message,
-        message.role === 'toolResult' ? runId : data?.runId,
-        message.role === 'toolResult' ? toolArguments(message) : undefined,
-      ),
-    );
+  const stored = data ?? storedMessage(log, entry);
+  if (stored) {
+    const { message, runId } = stored;
+    const args = message.role === 'toolResult' ? toolArguments(message, runId) : undefined;
+    entries.push(displayMessage(entry, message, runId, args));
+  }
   return { entries, selection: data?.selection };
 }

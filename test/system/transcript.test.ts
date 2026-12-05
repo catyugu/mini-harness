@@ -5,7 +5,7 @@ import type { NativeAssistantMessage } from '@mini-harness/llm/api';
 import { modelContext, replaceContext, modelMessages } from '@mini-harness/runs/model-context';
 import {
   acceptToolResult,
-  originalMessage,
+  storedMessage,
   recordToolExecution,
   toolRecord,
 } from '@mini-harness/runs/tool-journal';
@@ -25,6 +25,7 @@ test('transcript commits normalize once and model context shares the immutable m
   let normalizations = 0;
   const content = [{ type: 'text' as const, text: 'saved' }];
   const record = messageRecord({
+    runId: 'historical-run',
     message: {
       role: 'assistant',
       content,
@@ -63,6 +64,7 @@ test('transcript rejects attachment labels without stored upload metadata', asyn
       () =>
         log.append(
           messageRecord({
+            runId: 'historical-run',
             message: user('upload'),
             presentation: { userText: 'upload', attachments: [upload] },
             origin: { source: 'user' },
@@ -81,6 +83,7 @@ test('compaction and context edits change model context without deleting convers
   const log = sessions.log(id);
   log.append(
     messageRecord({
+      runId: 'historical-run',
       message: user('old context'),
       presentation: { userText: 'old context', attachments: [] },
       origin: { source: 'user' },
@@ -88,6 +91,7 @@ test('compaction and context edits change model context without deleting convers
   );
   const keep = log.append(
     messageRecord({
+      runId: 'historical-run',
       message: user('recent context'),
       presentation: { userText: 'recent context', attachments: [] },
       origin: { source: 'user' },
@@ -103,11 +107,12 @@ test('compaction and context edits change model context without deleting convers
     },
     log.leafId,
   );
-  assert.deepEqual(originalMessage(log, log.entry(keep.id))?.content, [
+  assert.deepEqual(storedMessage(log, log.entry(keep.id))?.message.content, [
     { type: 'text', text: 'recent context' },
   ]);
   log.append(
     messageRecord({
+      runId: 'historical-run',
       message: user('new question'),
       presentation: { userText: 'new question', attachments: [] },
       origin: { source: 'user' },
@@ -116,7 +121,7 @@ test('compaction and context edits change model context without deleting convers
   assert.deepEqual(
     log
       .branch()
-      .map((entry) => originalMessage(log, entry)?.content)
+      .map((entry) => storedMessage(log, entry)?.message.content)
       .filter(Boolean),
     ['old context', 'recent context', 'new question'].map((text) => [{ type: 'text', text }]),
   );
@@ -130,6 +135,7 @@ test('compaction and context edits change model context without deleting convers
   const compacted = modelContext(log);
   log.fork(
     messageRecord({
+      runId: 'historical-run',
       message: user('new branch'),
       presentation: { userText: 'new branch', attachments: [] },
       origin: { source: 'user' },
@@ -165,8 +171,8 @@ test('context replacement resets request validation to the effective messages', 
     state: 'finished' as const,
     timestamp: 3,
   };
-  log.append(messageRecord({ message: call }));
-  log.append(messageRecord({ message: result }));
+  log.append(messageRecord({ message: call, runId: 'tool-run' }));
+  log.append(messageRecord({ message: result, runId: 'tool-run' }));
   const summary = user('summary');
   replaceContext(
     log,
@@ -175,8 +181,8 @@ test('context replacement resets request validation to the effective messages', 
     },
     log.leafId,
   );
-  log.append(messageRecord({ message: call }));
-  log.append(messageRecord({ message: result }));
+  log.append(messageRecord({ message: call, runId: 'tool-run' }));
+  log.append(messageRecord({ message: result, runId: 'tool-run' }));
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {
@@ -193,7 +199,7 @@ test('tool execution stays auditable while accepted content is stored as a compa
   const { id } = sessions.create();
   const log = sessions.log(id);
   const content = 'x'.repeat(7200);
-  const raw = recordToolExecution(log, {
+  const raw = recordToolExecution(log, 'tool-run', {
     role: 'toolResult',
     toolCallId: 'read-1',
     toolName: 'read',
@@ -201,7 +207,9 @@ test('tool execution stays auditable while accepted content is stored as a compa
     state: 'finished',
     timestamp: 1,
   });
-  const accepted = acceptToolResult(log, raw.id, [{ type: 'text', text: content + ' redacted' }]);
+  assert.throws(() => acceptToolResult(log, 'other-run', raw.id, []), /does not belong to this run/);
+  const accepted = acceptToolResult(log, 'tool-run', raw.id, [{ type: 'text', text: content + ' redacted' }]);
+  assert.equal(storedMessage(log, accepted)?.runId, 'tool-run');
   assert.ok(sessions.export([id])[0].log.length < 9000, 'Original content should not be duplicated');
   assert.equal(modelContext(log).leafId, accepted.id);
   const before = modelMessages(log)[0];
@@ -214,7 +222,7 @@ test('tool execution stays auditable while accepted content is stored as a compa
     const reopened = restored.runtime.plugins.ctx.harnessSessions.log(id);
     assert.deepEqual(modelMessages(reopened)[0], before);
     assert.equal(reopened.entries().filter((entry) => toolRecord(entry)?.type === 'execution').length, 1);
-    assert.throws(() => acceptToolResult(reopened, 'a'.repeat(32), []), /missing execution/);
+    assert.throws(() => acceptToolResult(reopened, 'tool-run', 'a'.repeat(32), []), /missing execution/);
   } finally {
     await restored.close();
   }

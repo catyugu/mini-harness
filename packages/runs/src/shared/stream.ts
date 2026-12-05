@@ -13,11 +13,14 @@ export interface RunHistory {
 }
 import type { RunHistoryEntry, RunInfo } from './run-state.ts';
 
-export interface RunProjection extends RunHistory {
-  run?: RunInfo;
+export interface RunActivity {
   partial: string;
-  tools: ToolProgress[];
-  records: LiveRecord[];
+  tools: readonly ToolProgress[];
+  records: readonly LiveRecord[];
+}
+
+export interface RunProjection extends RunHistory, RunActivity {
+  run?: RunInfo;
 }
 
 export type StreamEvent =
@@ -69,7 +72,7 @@ type RecordUpdate =
   | { type: 'record-update'; operation: 'remove'; id: string };
 
 /** Shared by the live snapshot owner and its browser replica. Upserts preserve record order. */
-export function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): LiveRecord[] {
+function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): LiveRecord[] {
   const id = event.operation === 'set' ? event.record.id : event.id;
   const index = records.findIndex((record) => record.id === id);
   if (event.operation === 'remove') return records.filter((record) => record.id !== id);
@@ -92,10 +95,7 @@ export function updateRecords(records: readonly LiveRecord[], event: RecordUpdat
 }
 
 /** The owner and browser replica reduce the same tool events. Output snapshots retain a bounded tail. */
-export function updateTools(
-  tools: readonly ToolProgress[],
-  event: ToolProgress | ToolOutput,
-): ToolProgress[] {
+function updateTools(tools: readonly ToolProgress[], event: ToolProgress | ToolOutput): ToolProgress[] {
   const index = tools.findIndex(({ id }) => id === event.id);
   const next = [...tools];
   if (event.type === 'tool') {
@@ -114,10 +114,7 @@ export function updateTools(
   return next;
 }
 
-export function commitActivity(
-  activity: { partial: string; tools: readonly ToolProgress[]; records: readonly LiveRecord[] },
-  entries: readonly HistoryEntry[],
-) {
+function commitActivity(activity: RunActivity, entries: readonly HistoryEntry[]): RunActivity {
   let { partial, tools, records } = activity;
   for (const entry of entries) {
     if (entry.type === 'record') records = records.filter(({ id }) => id !== entry.id);
@@ -125,6 +122,24 @@ export function commitActivity(
     else if (entry.role === 'toolResult') tools = tools.filter(({ id }) => id !== entry.toolCallId);
   }
   return { partial, tools, records };
+}
+
+export function applyActivity(activity: RunActivity, event: StreamEvent): Partial<RunActivity> {
+  switch (event.type) {
+    case 'assistant-start':
+      return { partial: '' };
+    case 'delta':
+      return { partial: activity.partial + event.text };
+    case 'tool':
+    case 'tool-output':
+      return { tools: updateTools(activity.tools, event) };
+    case 'record-update':
+      return { records: updateRecords(activity.records, event) };
+    case 'branch':
+      return commitActivity(activity, event.entries);
+    default:
+      return {};
+  }
 }
 
 /** Bind a live record producer to a conversation replay. */

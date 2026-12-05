@@ -21,12 +21,12 @@ export interface ViewAttachment {
 interface MessageFields {
   type: 'message';
   id: string;
-  runId?: string;
+  runId: string;
   parentId: string | null;
   timestamp: number;
 }
 
-export interface UserViewMessage extends MessageFields {
+interface UserViewMessage extends MessageFields {
   role: 'user';
   content: TextPart[];
   attachments: ViewAttachment[];
@@ -34,13 +34,12 @@ export interface UserViewMessage extends MessageFields {
   origin: MessageOrigin;
 }
 
-export interface AssistantViewMessage extends MessageFields {
+interface AssistantViewMessage extends MessageFields {
   role: 'assistant';
   content: NativeAssistantMessage['content'];
-  error?: string;
 }
 
-export interface ToolViewMessage extends MessageFields {
+interface ToolViewMessage extends MessageFields {
   role: 'toolResult';
   content: NativeToolMessage['content'];
   toolName: string;

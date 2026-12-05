@@ -12,9 +12,8 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { Type } from 'typebox';
 import { randomUUID } from 'node:crypto';
-import { Inbox } from '../src/inbox.ts';
+import { Inbox, type InboxItem } from '../src/inbox.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
-import type { InboxItem } from '../src/execution-api.ts';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunStreamEvent } from '../src/shared/stream.ts';
 import { executeSession } from '../src/session-run.ts';
@@ -420,7 +419,9 @@ test('interrupted calls receive an error record before the next prompt and are n
       },
     }),
   );
-  sessions.log(record.id).append(messageRecord({ message: toolsAnswer(call('interrupted', 'change')) }));
+  sessions
+    .log(record.id)
+    .append(messageRecord({ runId: 'interrupted-run', message: toolsAnswer(call('interrupted', 'change')) }));
   await agent.prompt(ctx, record, 'Continue', () => {}, {
     signal: new AbortController().signal,
   });
@@ -857,6 +858,7 @@ test('text models see historical placeholders in the request and audit snapshot,
   const log = sessions.log(record.id);
   log.append(
     messageRecord({
+      runId: 'historical-run',
       message: { role: 'user', content: [image], timestamp: 1 },
       presentation: { userText: '', attachments: [] },
       origin: { source: 'user' },

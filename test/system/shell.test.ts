@@ -140,7 +140,7 @@ test('foreground Shell streams live output and commits one final result', async 
   const release = () => writeFileSync(join(paths.cwd, 'release-shell-test'), '');
   try {
     await waitUntil(
-      () => runs.snapshot(id).tools,
+      () => runs.history(id).tools,
       (tools) => tools.some((tool) => tool.streams?.stdout?.includes('live-shell-output')),
     );
     const active = (await request('/sessions/' + id + '/history')).body;

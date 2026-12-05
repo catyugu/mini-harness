@@ -1,5 +1,5 @@
 import { modelMessages } from '@mini-harness/runs/model-context';
-import { closeUnfinishedTools, originalMessage } from '@mini-harness/runs/tool-journal';
+import { closeUnfinishedTools, storedMessage } from '@mini-harness/runs/tool-journal';
 import { latestRequestSettings } from '@mini-harness/runs/model-requests';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
@@ -84,7 +84,7 @@ function setup(ctx: Context) {
                 notify(id);
                 try {
                   const log = sessions.log(id);
-                  closeUnfinishedTools(log, modelMessages(log));
+                  closeUnfinishedTools(log);
                   const messages = modelMessages(log);
                   if (!messages.length)
                     throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
@@ -203,7 +203,7 @@ function setup(ctx: Context) {
           ),
           async execute({ entry, offset = 0, limit = 2400, image, raw }) {
             const log = sessions.log(id);
-            const message = originalMessage(log, log.entry(entry), raw);
+            const message = storedMessage(log, log.entry(entry), raw)?.message;
             if (!message)
               return { state: 'error', content: [{ type: 'text', text: 'Original message not found' }] };
             const parts = message.content;

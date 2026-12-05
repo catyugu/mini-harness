@@ -62,7 +62,7 @@ it never retries an unknown tool outcome automatically.
 
 ## Conversation branches and projections
 
-Transcript stores user, assistant and tool messages as records in the `conversation/message` namespace. Its payload carries typed content-block arrays. Tool results carry a single terminal state. Assistant messages carry a required stop reason; optional error diagnostics never determine that reason.
+Transcript stores user, assistant and tool messages as records in the `conversation/message` namespace. Its payload carries typed content-block arrays. Every transcript message belongs to a Run. Tool results carry a single terminal state. Results recovered from unfinished calls retain the originating Run ID. Assistant messages carry a required stop reason; optional error diagnostics never determine that reason.
 
 The event stream has one append sequence and a selected conversation branch.
 Messages, branch-scoped plugin records, context replacements and branch selections advance the conversation leaf. Session-scoped plugin records

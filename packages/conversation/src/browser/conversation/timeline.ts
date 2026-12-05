@@ -11,12 +11,12 @@ export const textOf = (content: MessageContent = []) =>
 
 export function hasContent(entry: RunHistoryEntry) {
   if (entry.type !== 'message' || entry.role === 'toolResult') return true;
-  if (entry.role === 'user' ? entry.attachments.length : entry.error) return true;
+  if (entry.role === 'user' && entry.attachments.length) return true;
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 
 type TurnPart =
-  | { type: 'text' | 'error'; id: string; text: string }
+  | { type: 'text'; id: string; text: string }
   | { type: 'partial' }
   | Extract<RunHistoryEntry, { type: 'record' } | { role: 'toolResult' }>
   | ToolProgress;
@@ -93,7 +93,6 @@ export function groupHistory(
         adjacent = false;
       }
     }
-    if (entry.error) parts.push({ type: 'error', id: entry.id, text: entry.error });
   }
   for (const entry of records) {
     response(entry.id, entry.runId ?? runId).parts.push(entry);

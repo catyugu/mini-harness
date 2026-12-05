@@ -53,17 +53,16 @@ export async function requestModel(
   },
 ): Promise<NativeAssistantMessage> {
   const { signal } = request;
-  let openRequest = true;
-  let recordAttempt: ((metrics: ModelAttemptMetrics) => void) | undefined;
+  function openVersion(request: LlmRequest) {
+    const { signal: _signal, ...snapshot } = request;
+    const toolCallIds = validateRequestSnapshot(snapshot);
+    return options.onRequest?.(snapshot, toolCallIds);
+  }
+
+  if (signal.aborted) return failedMessage(request, signal.reason);
+  let recordAttempt = openVersion(request);
   for (let attempt = 1; ; attempt++) {
     if (signal.aborted) return failedMessage(request, signal.reason);
-    if (openRequest) {
-      const { signal: _signal, ...snapshot } = request;
-      const toolCallIds = validateRequestSnapshot(snapshot);
-      recordAttempt = options.onRequest?.(snapshot, toolCallIds);
-      openRequest = false;
-      if (signal.aborted) return failedMessage(request, signal.reason);
-    }
     const { model } = request;
     const started = performance.now();
     let firstTokenMs: number | undefined;
@@ -116,7 +115,8 @@ export async function requestModel(
       const next = await options.recover?.(request, failure);
       if (!next) return message;
       request = next;
-      openRequest = true;
+      if (signal.aborted) return failedMessage(request, signal.reason);
+      recordAttempt = openVersion(request);
       continue;
     }
     try {

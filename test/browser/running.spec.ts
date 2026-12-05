@@ -123,6 +123,46 @@ test('refresh and navigation preserve a run while another conversation completes
   }
 });
 
+test('a stop request that did not cancel the run can be retried', async ({ page, launch }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const { host } = await launch({
+    async reply() {
+      await held;
+      return 'Late response';
+    },
+  });
+  let reply = () => {};
+  const responseHeld = new Promise<void>((resolve) => (reply = resolve));
+  try {
+    await page.goto(host.url + '/#token=' + host.token);
+    await page.getByRole('textbox', { name: 'Message' }).fill('Keep working');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    const stop = page.getByRole('button', { name: 'Stop response' });
+    const path = '**/api/sessions/*/cancel';
+    await page.route(
+      path,
+      async (route) => {
+        await responseHeld;
+        await route.fulfill({ json: { cancelled: false } });
+      },
+      { times: 1 },
+    );
+    const request = page.waitForRequest(path);
+    await stop.click();
+    await request;
+    await expect(stop).toBeDisabled();
+    await expect(page.locator('#status')).toHaveText('Cancelling…');
+    reply();
+    await expect(stop).toBeEnabled();
+    await stop.click();
+    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+  } finally {
+    reply();
+    release();
+  }
+});
+
 test('running messages can queue follow-ups and run shell commands from the GUI', async ({
   page,
   launch,

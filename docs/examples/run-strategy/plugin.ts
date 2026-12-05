@@ -7,7 +7,7 @@ export function apply(ctx: Context) {
   ctx.provide('harnessRunExecution', {
     provider: ctx,
     async execute(_scope, _session, input) {
-      const item = await input.deliver(['interrupt', 'steer', 'queue']);
+      const item = await input.deliver();
       if (!item) return;
       input.task.signal.throwIfAborted();
       const answer = 'Scoped echo: ' + item.text;

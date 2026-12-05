@@ -18,7 +18,7 @@ export const readFailedInput = (ctx: Context, id: string, runId: string, signal:
   });
 
 export const stopRun = (ctx: Context, id: string) =>
-  browserRequest(ctx, path(id) + '/cancel', payload('POST', {}));
+  browserRequest<{ cancelled: boolean }>(ctx, path(id) + '/cancel', payload('POST', {}));
 
 export const readQueue = (ctx: Context, id: string, signal: AbortSignal) =>
   browserRequest<QueueEntry[]>(ctx, path(id) + '/queue', { signal });
