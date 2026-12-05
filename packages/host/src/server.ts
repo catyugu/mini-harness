@@ -13,7 +13,7 @@ import {
   realpathSync,
   statSync,
 } from 'node:fs';
-import { dirname, join, resolve, relative, sep } from 'node:path';
+import { dirname, extname, join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
@@ -33,6 +33,10 @@ const assets = new Map([
   ['favicon.ico', 'image/x-icon'],
 ]);
 
+const browserMime = new Map([
+  ['.js', 'text/javascript'],
+  ['.woff2', 'font/woff2'],
+]);
 for (const owner of readdirSync(FEATURE_DIR, { withFileTypes: true })) {
   if (!owner.isDirectory()) continue;
   const source = join(FEATURE_DIR, owner.name, 'src');
@@ -40,9 +44,10 @@ for (const owner of readdirSync(FEATURE_DIR, { withFileTypes: true })) {
     const root = join(source, directory);
     if (!existsSync(root)) continue;
     for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
-      if (!file.isFile() || !file.name.endsWith('.js') || /\.(?:test|spec)\.js$/.test(file.name)) continue;
+      const mime = browserMime.get(extname(file.name));
+      if (!file.isFile() || !mime || /\.(?:test|spec)\.js$/.test(file.name)) continue;
       const path = relative(FEATURE_DIR, join(file.parentPath, file.name)).split(sep).join('/');
-      assets.set('packages/' + path, 'text/javascript');
+      assets.set('packages/' + path, mime);
     }
   }
 }

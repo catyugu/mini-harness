@@ -2,7 +2,6 @@ import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import {
   copyFileSync,
-  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -51,28 +50,42 @@ writeFileSync(
   JSON.stringify(Object.fromEntries(profileModules), null, 2) + '\n',
 );
 
-const primitivesVendor = 'dist/packages/ui-primitives/src/browser/vendor';
-mkdirSync(primitivesVendor, { recursive: true });
-copyFileSync(join(dirname(require.resolve('marked')), 'marked.esm.js'), join(primitivesVendor, 'marked.js'));
+const primitivesVendor = 'packages/ui-primitives/src/browser/vendor';
+const vendorOutput = join('dist', primitivesVendor);
+mkdirSync(vendorOutput, { recursive: true });
+copyFileSync(join(dirname(require.resolve('marked')), 'marked.esm.js'), join(vendorOutput, 'marked.js'));
 copyFileSync(
   join(dirname(require.resolve('dompurify')), 'purify.es.mjs'),
-  join(primitivesVendor, 'purify.js'),
+  join(vendorOutput, 'purify.js'),
 );
 copyFileSync(
   join(dirname(require.resolve('marked')), '..', 'LICENSE'),
-  join(primitivesVendor, 'marked.LICENSE'),
+  join(vendorOutput, 'marked.LICENSE'),
 );
 copyFileSync(
   join(dirname(require.resolve('dompurify')), '..', 'LICENSE'),
-  join(primitivesVendor, 'purify.LICENSE'),
+  join(vendorOutput, 'purify.LICENSE'),
 );
 
 const katex = dirname(require.resolve('katex'));
-copyFileSync(join(katex, 'katex.mjs'), join(primitivesVendor, 'katex.js'));
-copyFileSync(join(katex, 'katex.min.css'), join(primitivesVendor, 'katex.min.css'));
-copyFileSync(join(katex, '..', 'LICENSE'), join(primitivesVendor, 'katex.LICENSE'));
-// Keep the relative font URLs and fallback formats from the upstream stylesheet.
-cpSync(join(katex, 'fonts'), join(primitivesVendor, 'fonts'), { recursive: true });
+await build({
+  entryPoints: [join(katex, 'katex.mjs')],
+  outfile: join(vendorOutput, 'katex.js'),
+  format: 'esm',
+  minify: true,
+  legalComments: 'eof',
+});
+const mathStyles = readFileSync(join(katex, 'katex.min.css'), 'utf8').replace(
+  /src:\s*url\(fonts\/([^)]*\.woff2)\)[^;}]*/g,
+  'src:url(/' + primitivesVendor + '/fonts/$1) format("woff2")',
+);
+writeFileSync(join(vendorOutput, 'katex.min.css'), mathStyles);
+copyFileSync(join(katex, '..', 'LICENSE'), join(vendorOutput, 'katex.LICENSE'));
+const fonts = join(vendorOutput, 'fonts');
+mkdirSync(fonts, { recursive: true });
+for (const font of readdirSync(join(katex, 'fonts'))) {
+  if (font.endsWith('.woff2')) copyFileSync(join(katex, 'fonts', font), join(fonts, font));
+}
 
 for (const owner of readdirSync('vendor', { withFileTypes: true })) {
   if (!owner.isDirectory()) continue;
