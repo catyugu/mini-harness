@@ -2,27 +2,11 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, normalize } from 'node:path';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { ProcessCommand, ProcessLaunch } from '@mini-harness/process/api';
-import {
-  defaultShell,
-  shellIds,
-  type ShellDialect,
-  type ShellInfo,
-  type ShellSetting,
-} from '../shared/dialects.ts';
-
-/** A resolved interpreter: its executable and the way it starts a command or terminal. */
-interface ResolvedShell {
-  id: ShellDialect;
-  file: string;
-  command(source: string, cwd: string, env: NodeJS.ProcessEnv): ProcessCommand;
-  terminal(cwd: string, env: NodeJS.ProcessEnv): ProcessLaunch;
-}
+import { defaultShell, shellIds, type ShellDialect, type ShellSetting } from '../shared/dialects.ts';
 
 export type Shells = ReturnType<typeof discoverShells>;
 
 const windows = process.platform === 'win32';
-const nativeDefault: ShellDialect = windows ? 'cmd' : 'sh';
 const utf8 =
   '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding';
 const cmdUtf8 = 'chcp 65001>nul';
@@ -30,98 +14,64 @@ const powerShellSource = 'MINI_HARNESS_POWERSHELL_COMMAND';
 const psCommand = `${utf8}; $source = $env:${powerShellSource}; Remove-Item Env:${powerShellSource}; & ([ScriptBlock]::Create($source)); if (-not $?) { exit 1 }`;
 const encodedPowerShell = Buffer.from(psCommand, 'utf16le').toString('base64');
 
-function powershellArgs(command: string, env: NodeJS.ProcessEnv): string[] {
-  env[powerShellSource] = command;
-  return ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encodedPowerShell];
-}
-
-/** One interpreter: how to find it, and how to start a command or a terminal with it. */
 interface ShellDefinition {
   title: string;
-  /** Absolute candidates in priority order; a missing entry means the interpreter is unsupported. */
-  executables(): (string | undefined)[];
+  candidates: (string | undefined)[];
   command(source: string, env: NodeJS.ProcessEnv): string[];
   terminal: string[];
   windowsVerbatimArguments?: true;
 }
 
-function systemDirectory() {
-  return process.env.SystemRoot ? join(process.env.SystemRoot, 'System32') : undefined;
-}
-
-function pathDirectories() {
-  return (process.env.PATH ?? '')
-    .split(delimiter)
-    .map((directory) => directory.replace(/^"|"$/g, ''))
-    .filter(Boolean);
-}
-
-/** Git for Windows ships Bash outside PATH, which "Git Bash" users rely on. */
-function gitDirectories() {
-  return [process.env.ProgramFiles, process.env['ProgramFiles(x86)']]
+function definitions(): Record<ShellDialect, ShellDefinition> {
+  const { PATH, SystemRoot, ComSpec, ProgramFiles } = process.env;
+  const path = (PATH ?? '').split(delimiter).map((directory) => directory.replace(/^"|"$/g, ''));
+  const git = [ProgramFiles, process.env['ProgramFiles(x86)']]
     .filter((root): root is string => Boolean(root))
     .map((root) => join(root, 'Git', 'bin'));
-}
-
-function onPath(name: string, extraDirectories: string[] = []) {
-  return [...pathDirectories(), ...extraDirectories].map((directory) => join(directory, name));
-}
-
-function powerShell(title: string, name: string): ShellDefinition {
-  return {
+  const system = SystemRoot && join(SystemRoot, 'System32');
+  const onPath = (name: string, directories = path) => directories.map((directory) => join(directory, name));
+  const posix = (title: string, candidates: string[]): ShellDefinition => ({
     title,
-    executables: () => {
-      if (!windows) return onPath(name);
-      const directory = systemDirectory();
-      return [
-        ...onPath(name + '.exe'),
-        directory ? join(directory, 'WindowsPowerShell', 'v1.0', name + '.exe') : undefined,
-      ];
+    candidates,
+    command: (source) => ['-c', source],
+    terminal: ['-i'],
+  });
+  const powershell = (title: string, name: string): ShellDefinition => ({
+    title,
+    candidates: windows
+      ? [...onPath(name + '.exe'), system && join(system, 'WindowsPowerShell', 'v1.0', name + '.exe')]
+      : onPath(name),
+    command(source, env) {
+      env[powerShellSource] = source;
+      return ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encodedPowerShell];
     },
-    command: powershellArgs,
     terminal: ['-NoLogo', '-NoProfile', '-NoExit', '-Command', utf8],
+  });
+
+  const unixPaths = [...path, ...git];
+  const bash = windows ? onPath('bash.exe', unixPaths) : onPath('bash');
+  // System32's bash.exe launches WSL.
+  const wslDirectory = system && normalize(system).toLowerCase() + '\\';
+
+  return {
+    sh: posix('POSIX Shell (sh)', windows ? onPath('sh.exe', unixPaths) : ['/bin/sh', ...onPath('sh')]),
+    bash: posix(
+      'Bash',
+      windows && wslDirectory
+        ? bash.filter((file) => !normalize(file).toLowerCase().startsWith(wslDirectory))
+        : bash,
+    ),
+    pwsh: powershell('PowerShell 7', 'pwsh'),
+    powershell: powershell('Windows PowerShell', 'powershell'),
+    cmd: {
+      title: 'Command Prompt (CMD)',
+      candidates: windows ? [ComSpec, system && join(system, 'cmd.exe'), ...onPath('cmd.exe')] : [],
+      command: (source) => ['/d', '/s', '/c', '"' + cmdUtf8 + ' && ' + source + '"'],
+      terminal: ['/d', '/k', cmdUtf8],
+      windowsVerbatimArguments: true,
+    },
   };
 }
-
-/** The single definition set: adding an interpreter means adding one entry here. */
-const definitions: Record<ShellDialect, ShellDefinition> = {
-  sh: {
-    title: 'POSIX Shell (sh)',
-    executables: () => (windows ? onPath('sh.exe', gitDirectories()) : ['/bin/sh', ...onPath('sh')]),
-    command: (source) => ['-c', source],
-    terminal: ['-i'],
-  },
-  bash: {
-    title: 'Bash',
-    executables: () => {
-      if (!windows) return onPath('bash');
-      // System32's bash.exe launches WSL instead of running Bash itself.
-      const directory = systemDirectory()?.toLowerCase();
-      return onPath('bash.exe', gitDirectories()).filter(
-        (file) =>
-          !directory ||
-          !normalize(file)
-            .toLowerCase()
-            .startsWith(directory + '\\'),
-      );
-    },
-    command: (source) => ['-c', source],
-    terminal: ['-i'],
-  },
-  pwsh: powerShell('PowerShell 7', 'pwsh'),
-  powershell: powerShell('Windows PowerShell', 'powershell'),
-  cmd: {
-    title: 'Command Prompt (CMD)',
-    executables: () => {
-      if (!windows) return [];
-      const directory = systemDirectory();
-      return [process.env.ComSpec, directory ? join(directory, 'cmd.exe') : undefined, ...onPath('cmd.exe')];
-    },
-    command: (source) => ['/d', '/s', '/c', '"' + cmdUtf8 + ' && ' + source + '"'],
-    terminal: ['/d', '/k', cmdUtf8],
-    windowsVerbatimArguments: true,
-  },
-};
 
 function findExecutable(candidates: (string | undefined)[]) {
   for (const candidate of candidates) {
@@ -137,51 +87,26 @@ function findExecutable(candidates: (string | undefined)[]) {
   }
 }
 
-/**
- * Resolve the interpreters on this host. An explicit executable is authoritative:
- * a configured path that is missing makes that interpreter unavailable instead of
- * falling back to a different one.
- */
 export function discoverShells(
   setting: ShellSetting,
   configured: Partial<Record<ShellDialect, string>> = {},
 ) {
-  const resolved = new Map<ShellDialect, ResolvedShell>();
-  const catalog: ShellInfo[] = [];
-  for (const id of shellIds) {
-    const definition = definitions[id];
-    const { title } = definition;
+  const launchers = definitions();
+  const catalog = shellIds.map((id) => {
+    const { candidates, ...launcher } = launchers[id];
     const override = configured[id];
-    const file = findExecutable(override ? [override] : definition.executables());
-    catalog.push({ id, title, executable: file });
-    if (!file) continue;
-    resolved.set(id, {
-      id,
-      file,
-      command(source, cwd, env) {
-        return {
-          file,
-          args: definition.command(source, env),
-          cwd,
-          env,
-          windowsVerbatimArguments: definition.windowsVerbatimArguments,
-        };
-      },
-      terminal(cwd, env) {
-        return { file, args: definition.terminal, cwd, env };
-      },
-    });
-  }
-  const defaultId = setting === defaultShell ? nativeDefault : setting;
+    return { id, ...launcher, file: findExecutable(override ? [override] : candidates) };
+  });
+  const defaultId = setting === defaultShell ? (windows ? 'cmd' : 'sh') : setting;
   return {
-    catalog,
-    available: [...resolved.keys()],
-    defaultTitle: definitions[defaultId].title,
+    defaultTitle: launchers[defaultId].title,
+    available: catalog.filter(({ file }) => file).map(({ id }) => id),
+    info: () => catalog.map(({ id, title, file }) => ({ id, title, executable: file })),
     select(id = defaultId) {
-      const shell = resolved.get(id);
-      if (!shell)
-        throw new DomainError('unavailable', definitions[id].title + ' is unavailable on this host');
-      return shell;
+      const shell = catalog.find((entry) => entry.id === id);
+      if (!shell?.file)
+        throw new DomainError('unavailable', launchers[id].title + ' is unavailable on this host');
+      return { ...shell, file: shell.file };
     },
   };
 }

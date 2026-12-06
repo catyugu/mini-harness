@@ -43,11 +43,10 @@ class FakeTerminal implements RunningTerminal {
     this.output.destroy(new Error('Output stream failed'));
   }
 
-  /** Fails to release the process resources after it exited. */
-  breakRelease() {
+  fail(error: Error) {
     this.accepting = false;
     if (!this.output.destroyed) this.output.push(null);
-    this.process.reject(new Error('Process release failed'));
+    this.process.reject(error);
   }
 }
 
@@ -91,7 +90,7 @@ test('a terminal stops answering protocol queries once its process exits', async
   await terminal.close();
 });
 
-test('a failed protocol reply retires the terminal even if termination throws', async (t) => {
+test('a failed protocol reply retires the terminal if termination also fails', async (t) => {
   const { child, failures, retired, dispose, read } = failureFixture(t);
   const replyError = new Error('Unable to write protocol reply');
   const terminateError = new Error('Unable to terminate process');
@@ -99,15 +98,13 @@ test('a failed protocol reply retires the terminal even if termination throws', 
     throw replyError;
   });
   t.mock.method(child, 'terminate', () => {
-    throw terminateError;
+    child.fail(terminateError);
   });
   const close = assert.rejects(retired, terminateError);
 
   child.push('\x1b[6n');
   await read;
   assert.deepEqual(failures, [replyError]);
-  assert.equal(dispose.mock.callCount(), 0);
-  child.finish();
   await close;
   assert.equal(dispose.mock.callCount(), 1);
 });
@@ -127,10 +124,11 @@ test('a terminal that cannot consume its output terminates the process and relea
 test('a terminal that cannot release its process still releases the screen', async (t) => {
   const { child, failures, retired, dispose, read } = failureFixture(t);
   child.push('PS E:\\psrl> ');
-  child.breakRelease();
-  await retired;
+  const error = new Error('Process release failed');
+  const close = assert.rejects(retired, error);
+  child.fail(error);
   await read;
-  assert.equal(failures.length, 1);
-  assert.match(String(failures[0]), /Process release failed/);
+  await close;
+  assert.deepEqual(failures, []);
   assert.equal(dispose.mock.callCount(), 1);
 });

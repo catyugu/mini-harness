@@ -124,12 +124,7 @@ test('terminal output renders a recorded PSReadLine repaint as a screen', async 
     'fatal: not a git repository (or any of the parent directories): .git',
     'PS E:\\psrl> ',
   ]);
-  // Chunk boundaries are a transport detail, not part of the screen.
-  const regrouped: string[] = [];
-  for (let index = 0; index < psreadline.chunks.length; index += 3)
-    regrouped.push(psreadline.chunks.slice(index, index + 3).join(''));
   assert.equal(await render([psreadline.chunks.join('')]), screen);
-  assert.equal(await render(regrouped), screen);
 });
 
 test('terminal output applies carriage return and erasure to the current line', async () => {

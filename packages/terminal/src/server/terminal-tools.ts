@@ -1,9 +1,8 @@
-import type { ConversationPermission } from '@mini-harness/conversation-execution/permissions';
 import type { Context } from 'mini-harness/cordis';
-import { defineTool, type ToolResult } from '@mini-harness/tools/api';
+import { defineTool } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
-import { ApprovalDenied, type ShellApprovals } from './approval.ts';
+import type { ShellApprovals } from './approval.ts';
 import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
 
@@ -46,7 +45,7 @@ export function registerTerminalTools(
       invocation: {
         id: string;
         signal: AbortSignal;
-        mode: ConversationPermission;
+        mode: ReturnType<ShellApprovals['permission']>;
       },
     ) => unknown,
     visible: (id: string) => boolean,
@@ -60,16 +59,11 @@ export function registerTerminalTools(
             name,
             description,
             parameters,
-            async execute(args, { signal }): Promise<ToolResult> {
-              try {
-                const mode = approvals.permission(id, name, signal, caller);
-                const result = await execute(args, { id, signal, mode });
+            execute: (args, { signal }) =>
+              approvals.execute(id, name, signal, caller, async (authorize) => {
+                const result = await execute(args, { id, signal, mode: authorize() });
                 return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
-              } catch (error) {
-                if (!(error instanceof ApprovalDenied)) throw error;
-                return { state: 'denied', content: [{ type: 'text', text: error.message }] };
-              }
-            },
+              }),
           }),
       }),
     );
@@ -77,19 +71,15 @@ export function registerTerminalTools(
 
   register(
     'terminal_open',
-    'Open a persistent interactive terminal in this conversation. Available interpreters: ' +
-      shells.available.join(', ') +
-      '.',
+    'Open a persistent interactive terminal in this conversation.',
     Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
     async (args, { id, signal, mode }) => {
       const cwd = sessions.workspacePath(id);
       if (!cwd) throw new DomainError('unavailable', 'Terminal requires a workspace');
       const dialect = shells.select(args.shell);
       const access = await approvals.terminal(id, cwd, dialect.file, signal, mode);
-      return {
-        ...terminals.open(id, dialect.id, dialect.terminal(cwd, shellEnvironment()), access, signal),
-        revision: 0,
-      };
+      const command = { file: dialect.file, cwd, env: shellEnvironment(), args: dialect.terminal };
+      return { ...terminals.open(id, dialect.id, command, access, signal), revision: 0 };
     },
     canOpen,
   );

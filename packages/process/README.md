@@ -9,7 +9,7 @@ Import [`mini-harness/process`](src/api.ts) and inject `harnessProcess`.
 - `start(command, signal?)` returns writable stdin, independent readable stdout and stderr, and `finished`. Consume both output streams concurrently and end stdin when input is complete. Direct executable and stream access also supports clients using stdio protocols.
 - When the provider supplies the optional `startTerminal(command, signal?)` capability, it returns a native PTY with one UTF-8 output stream, `size`, `write`, `terminate` and `finished`. Drain the output as the process runs. Write `\x03` to interrupt the foreground program. `write` returns false once the native terminal stopped accepting input, which also covers a process that exited before its output was consumed. The terminal size is fixed when it starts because the harness never resizes one, and `size` reports it to the consumer.
 
-In both APIs, supplying `env` replaces the inherited environment. `finished` settles after I/O closes and returns the exit code or signal. Pipe spawn errors reject. The [Process preview example](../../docs/examples/process-preview/plugin.ts) replaces the scoped provider for ordinary processes.
+In both APIs, supplying `env` replaces the inherited environment. On exit, `finished` resolves with the exit code or signal after I/O closes. Pipe spawn errors reject. A native terminal termination failure ends the output stream and rejects `finished` without waiting for an exit event. The [Process preview example](../../docs/examples/process-preview/plugin.ts) replaces the scoped provider for ordinary processes.
 
 ## Lifetime and termination
 

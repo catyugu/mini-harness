@@ -8,18 +8,11 @@ import { TerminalOutput } from './terminal-output.ts';
 type State = { status: 'running' } | { status: 'exited'; exit: ProcessExit } | { status: 'closing' };
 
 export interface TerminalCallbacks {
-  /** Terminal activity may have changed the workspace's files. */
   filesChanged(): void;
-  /** The provider released the native resource, so the terminal has no future. */
   released(terminal: Terminal): void;
-  /** Reports an infrastructure failure and retires the terminal. */
   failed(terminal: Terminal, error: unknown): void;
 }
 
-/**
- * One persistent terminal: it parses the PTY stream into a screen, publishes
- * parsing progress as a revision and keeps that screen readable after exit.
- */
 export class Terminal {
   readonly id = randomUUID();
   /** Settles after the process stopped and its remaining output was parsed or discarded. */
@@ -39,9 +32,7 @@ export class Terminal {
     limit: number,
     private readonly callbacks: TerminalCallbacks,
   ) {
-    // The headless terminal answers queries, such as the cursor position, as a
-    // real one would. Such a reply is addressed to the program that asked, and
-    // only the native terminal can say whether that program is still there.
+    // Process decides whether the program that requested a reply is still accepting input.
     this.output = new TerminalOutput(child.size, limit, (data) => {
       try {
         child.write(data);
@@ -51,8 +42,6 @@ export class Terminal {
     });
     this.providerReleased = () => callbacks.released(this);
     child.signal.addEventListener('abort', this.providerReleased, { once: true });
-    // Parsing is asynchronous, so consuming the stream in order is what bounds
-    // the unparsed backlog.
     this.drained = this.settle();
   }
 
@@ -93,25 +82,22 @@ export class Terminal {
     this.notify();
     try {
       if (status === 'running') this.child.terminate();
+      await this.drained;
+      await this.child.finished;
     } finally {
-      await this.drained.finally(() => this.output.dispose());
+      this.output.dispose();
     }
   }
 
   private async settle() {
-    const fail = (error: unknown) => {
-      this.callbacks.failed(this, error);
-      throw error;
-    };
-    const [consumption, process] = await Promise.allSettled([
-      this.consume().catch(fail),
-      this.child.finished.catch(fail),
+    const [process] = await Promise.allSettled([
+      this.child.finished.catch((error) => {
+        if (this.status !== 'closing') this.callbacks.released(this);
+        throw error;
+      }),
+      this.consume().catch((error) => this.callbacks.failed(this, error)),
     ]);
-    if (
-      this.state.status === 'running' &&
-      consumption.status === 'fulfilled' &&
-      process.status === 'fulfilled'
-    )
+    if (this.status === 'running' && process.status === 'fulfilled')
       this.state = { status: 'exited', exit: process.value };
     this.notify();
     this.callbacks.filesChanged();
@@ -128,11 +114,6 @@ export class Terminal {
     }
   }
 
-  /**
-   * Projects the screen, waiting for parsing progress after `revision` when it
-   * is the current one. Without a revision the caller asks for the screen as it
-   * is now.
-   */
   private async observe(revision: number | undefined, timeoutMs: number, signal: AbortSignal) {
     const waiting = revision !== undefined && revision === this.output.revision && timeoutMs > 0;
     if (waiting && this.state.status === 'running') await this.waitForOutput(timeoutMs, signal);

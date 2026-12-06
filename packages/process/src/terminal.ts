@@ -1,3 +1,4 @@
+/// <reference lib="es2024.promise" />
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
@@ -5,21 +6,19 @@ import { constants } from 'node:os';
 import { Readable } from 'node:stream';
 import type { ProcessExit, ProcessLaunch, RunningTerminal } from './api.ts';
 import { releaseConpty } from './conpty.ts';
-import { cancelWith } from './executor.ts';
 
 const exec = promisify(execFile);
 const require = createRequire(import.meta.url);
 
-/**
- * End the jobs a POSIX terminal started before ending its shell.
- *
- * Job control puts every job in its own process group, and the kernel only
- * signals the foreground group when the session leader exits, so a background
- * job outlives its shell. List the descendants first, then signal them from the
- * leaves up. The listing is a snapshot: a job that detaches, is reparented or
- * starts during the sweep survives. Without a process listing, only the shell
- * itself is terminated.
- */
+function kill(pid: number) {
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  }
+}
+
+// Shell job control puts background jobs in separate groups.
 async function terminateDescendants(pid: number) {
   const { stdout } = await exec('ps', ['-ax', '-o', 'pid=', '-o', 'ppid='], { timeout: 2000 });
   const children = new Map<number, number[]>();
@@ -35,13 +34,7 @@ async function terminateDescendants(pid: number) {
     const descendants = children.get(parent);
     if (descendants) tree.push(...descendants);
   }
-  for (const child of tree.slice(1).reverse()) {
-    try {
-      process.kill(child, 'SIGKILL');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-    }
-  }
+  for (const child of tree.slice(1).reverse()) kill(child);
 }
 
 export function startTerminal(command: ProcessLaunch, signal: AbortSignal): RunningTerminal {
@@ -49,7 +42,6 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal): Runn
   const { spawn }: typeof import('@lydell/node-pty') = require('@lydell/node-pty');
   const { file, args = [], cwd, env = process.env } = command;
   const windows = process.platform === 'win32';
-  // A terminal is never resized, so its size is fixed when it starts.
   const size = { cols: 100, rows: 30 };
   const pty = spawn(file, [...args], {
     cwd,
@@ -62,59 +54,69 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal): Runn
   const output = new Readable({
     encoding: 'utf8',
     read() {
-      pty.resume();
+      if (state !== 'closed') pty.resume();
     },
   });
-  let state: 'running' | 'terminating' | 'exited' = 'running';
+  let state: 'running' | 'terminating' | 'closed' = 'running';
   let termination: Promise<void> | undefined;
+  const { promise: exited, resolve, reject } = Promise.withResolvers<ProcessExit>();
   const data = pty.onData((text) => {
     if (!output.push(text, 'utf8') && state === 'running') pty.pause();
   });
+  const exit = pty.onExit(({ exitCode, signal }) => {
+    closeOutput();
+    const signals = Object.entries(constants.signals) as [NodeJS.Signals, number][];
+    resolve({
+      code: signal ? null : (exitCode ?? null),
+      signal: signals.find(([, number]) => number === signal)?.[0] ?? null,
+    });
+  });
+
+  function closeOutput() {
+    state = 'closed';
+    signal.removeEventListener('abort', terminate);
+    data.dispose();
+    exit.dispose();
+    output.push(null);
+  }
+
+  async function stop() {
+    pty.resume();
+    if (windows) {
+      pty.kill();
+    } else {
+      await terminateDescendants(pty.pid).catch(() => undefined);
+      // node-pty's POSIX kill swallows signal errors.
+      if (state !== 'closed') kill(pty.pid);
+    }
+  }
+
   function terminate() {
     if (state !== 'running') return;
     state = 'terminating';
-    pty.resume();
-    if (windows) {
-      // Closing the pseudoconsole ends the jobs attached to it.
-      pty.kill();
-      return;
-    }
-    termination = terminateDescendants(pty.pid)
-      .catch(() => undefined)
-      .finally(() => {
-        if (state !== 'exited') pty.kill('SIGKILL');
-      });
-  }
-  function write(input: string) {
-    if (state !== 'running') return false;
-    pty.write(input);
-    return true;
-  }
-  const release = cancelWith(signal, terminate);
-  const exited = new Promise<ProcessExit>((resolve) => {
-    const exit = pty.onExit(({ exitCode, signal }) => {
-      state = 'exited';
-      release();
-      data.dispose();
-      exit.dispose();
-      output.push(null);
-      const signals = Object.entries(constants.signals) as [NodeJS.Signals, number][];
-      const status = signal
-        ? { code: null, signal: signals.find(([, number]) => number === signal)?.[0] ?? null }
-        : { code: exitCode ?? null, signal: null };
-      resolve(status);
+    termination = stop();
+    void termination.catch((error) => {
+      if (state !== 'closed') closeOutput();
+      reject(error);
     });
-  });
+  }
+
+  signal.addEventListener('abort', terminate, { once: true });
+  if (signal.aborted) terminate();
   return {
     size,
     output,
     finished: exited.then(async (status) => {
+      await termination;
       if (windows) await releaseConpty(pty);
-      else await termination;
       return status;
     }),
     signal,
-    write,
+    write(input) {
+      if (state !== 'running') return false;
+      pty.write(input);
+      return true;
+    },
     terminate,
   };
 }

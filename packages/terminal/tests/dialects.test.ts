@@ -10,19 +10,18 @@ test('configured executables take precedence and a missing path disables its int
   const cwd = mkdtempSync(join(tmpdir(), 'mini-harness-shells-'));
   t.after(() => rmSync(cwd, { recursive: true }));
   const missing = join(cwd, 'missing');
-  const native = process.platform === 'win32' ? 'cmd' : 'sh';
   const configured = Object.fromEntries(
     shellIds.map((id) => [id, id === 'bash' ? process.execPath : missing]),
   );
   const shells = discoverShells('auto', configured);
   assert.deepEqual(shells.available, ['bash']);
-  const unavailable = shells.catalog.find(({ id }) => id === native);
-  assert.ok(unavailable);
-  assert.equal(unavailable.executable, undefined);
+  const options = shells.info();
+  assert.deepEqual(
+    options.filter(({ executable }) => executable).map(({ id }) => id),
+    ['bash'],
+  );
   assert.throws(() => shells.select(), /is unavailable/);
   const file = normalize(process.execPath);
-  assert.equal(shells.catalog.find(({ id }) => id === 'bash')?.executable, file);
-  const bash = shells.select('bash');
-  assert.equal(bash.command('echo test', cwd, {}).file, file);
-  assert.equal(bash.terminal(cwd, {}).file, file);
+  assert.equal(options.find(({ id }) => id === 'bash')?.executable, file);
+  assert.equal(shells.select('bash').file, file);
 });

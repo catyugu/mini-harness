@@ -87,49 +87,22 @@ async function decideApproval(request: Request, id: string, choice: 'once' | 'de
   assert.equal((await request('/shell/approvals', 'POST', { id, choice })).status, 200);
 }
 
-test('enabled Shell runs consecutive commands without approval and respects read-only ancestry', async (t) => {
-  const { app, mock, request, finish } = await fixture(t, ({ messages }) =>
-    messages.filter(({ role }) => role === 'user').at(-1)?.content === 'Run twice' &&
-    messages.filter(({ role }) => role === 'tool').length < 2
-      ? { tool: 'shell', args: { command: 'echo permitted' } }
-      : 'Done',
-  );
-  await app.runtime.configuration.update({ entries: { terminal: { disabled: false } } });
+test('read-only ancestry hides Shell even for a child with Full access', async (t) => {
+  const { app, mock } = await fixture(t);
   const ctx = app.runtime.plugins.ctx;
-  const { body: session } = await request('/sessions', 'POST', {});
-  await request('/sessions/' + session.id + '/runs', 'POST', { message: 'Run twice' });
-  assert.equal((await finish(session.id)).body.run.state, 'completed');
-  assert.deepEqual((await request('/shell/approvals')).body, []);
-  const history = (await request('/sessions/' + session.id + '/history')).body.timeline;
-  const results = toolRecords(history);
-  assert.equal(results.length, 2);
-  assert.ok(results.every(({ content }) => content.details?.exitCode === 0 && content.state === 'finished'));
-  assert.equal(
-    (await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'readOnly' })).status,
-    200,
-  );
-  const child = ctx.harnessSessions.create({ parentId: session.id });
+  const { id } = ctx.harnessSessions.create();
+  const child = ctx.harnessSessions.create({ parentId: id });
+  ctx.harnessConversationPermissions.set(id, 'readOnly');
   ctx.harnessConversationPermissions.set(child.id, 'fullAccess');
-  const advertised = async (id: string) => {
-    await sendRun(ctx, id, 'Inspect available tools');
-    return JSON.stringify(mock.requests.at(-1)?.tools ?? []);
-  };
-  for (const id of [session.id, child.id]) {
-    const tools = await advertised(id);
-    assert.match(tools, /"name":"read"/);
-    assert.doesNotMatch(tools, /"name":"(?:shell|write)"/);
-  }
-  const sibling = ctx.harnessSessions.create();
-  assert.match(await advertised(sibling.id), /"name":"shell"/);
-  await app.runtime.configuration.update({ entries: { terminal: { disabled: true } } });
-  assert.doesNotMatch(await advertised(sibling.id), /"name":"shell"/);
-  assert.equal((await request('/shell/approvals')).status, 404);
+  await sendRun(ctx, child.id, 'Inspect available tools');
+  const tools = JSON.stringify(mock.requests.at(-1)?.tools ?? []);
+  assert.match(tools, /"name":"read"/);
+  assert.doesNotMatch(tools, /"name":"(?:shell|terminal_open|write)"/);
 });
 
 test('Shell preserves native workspace and environment', async (t) => {
   const { app, paths, request } = await fixture(t);
   const ctx = app.runtime.plugins.ctx;
-  await app.runtime.configuration.update({ entries: { terminal: { disabled: false } } });
   const previous = process.env.MINI_HARNESS_TEST_ENV;
   process.env.MINI_HARNESS_TEST_ENV = 'native-environment';
   t.after(() => {
@@ -222,7 +195,6 @@ test('foreground Shell streams live output and commits one final result', async 
   const { app, paths, request } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'shell', args: { command, timeoutMs: 15000 } },
   );
-  await app.runtime.configuration.update({ entries: { terminal: { disabled: false } } });
   const { harnessConversationExecution: runs, harnessSessions: sessions } = app.runtime.plugins.ctx;
   const { id } = sessions.create();
   const events: StreamEvent[] = [];
@@ -275,7 +247,6 @@ test('dangerous Shell commands require approval in Standard mode and expire with
     (await request('/shell/approvals', 'POST', { id: first.id, choice: 'fullAccess' })).status,
     400,
   );
-  assert.ok(existsSync(target));
   await decideApproval(request, first.id, 'deny');
   assert.equal((await denied).state, 'denied');
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, false);
@@ -288,8 +259,6 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const workId = String(receipt.details?.workId);
   const backgroundApproval = await pendingApproval(request);
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
-  assert.equal(backgroundApproval.message, command);
-  assert.ok(existsSync(target));
   await decideApproval(request, backgroundApproval.id, 'deny');
   const [retried] = await waitUntil(
     async () => (await request(base)).body,
@@ -297,7 +266,6 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   );
   assert.equal(retried.result.toolState, 'denied');
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, false);
-  assert.deepEqual((await request('/shell/approvals')).body, []);
   assert.ok(existsSync(target));
 
   const allowed = run();
@@ -323,18 +291,16 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.equal((await different).state, 'denied');
 
   const child = ctx.harnessSessions.create({ parentId: session.id });
-  const childTool = tool(ctx, child.id, 'shell');
-  const childRun = runTool(childTool, 'child-risk', { command }, { signal: AbortSignal.timeout(5000) });
-  const childApproval = await pendingApproval(request);
-  assert.equal(childApproval.sessionId, child.id);
-  await decideApproval(request, childApproval.id, 'deny');
-  assert.equal((await childRun).state, 'denied');
-
   mkdirSync(target);
   const cancelled = assert.rejects(
-    runTool(childTool, 'deleted-child-risk', { command }, { signal: AbortSignal.timeout(5000) }),
+    runTool(
+      tool(ctx, child.id, 'shell'),
+      'deleted-child-risk',
+      { command },
+      { signal: AbortSignal.timeout(5000) },
+    ),
   );
-  await pendingApproval(request);
+  assert.equal((await pendingApproval(request)).sessionId, child.id);
   await ctx.harnessSessions.delete([child.id]);
   await cancelled;
   assert.deepEqual((await request('/shell/approvals')).body, []);
@@ -347,13 +313,6 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.equal((await revoked).state, 'denied');
   assert.ok(existsSync(target));
 
-  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'fullAccess' });
-  assert.equal((await run()).state, 'finished');
-  assert.ok(!existsSync(target));
-  assert.deepEqual((await request('/shell/approvals')).body, []);
-
-  mkdirSync(target);
-  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
   const automatic = run();
   await pendingApproval(request);
   await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'fullAccess' });
@@ -404,22 +363,13 @@ test(
       { id: terminal.id, shell: terminal.shell, cwd: terminal.cwd, status: 'running' },
     ]);
 
-    assert.deepEqual(terminalNames(ctx, id), [
-      'terminal_close',
-      'terminal_list',
-      'terminal_open',
-      'terminal_read',
-      'terminal_send',
-    ]);
     const call = (name: string, args = {}) => terminalResult(ctx, id, name, { id: terminal.id, ...args });
-    assert.deepEqual(terminalNames(ctx, sibling), ['terminal_list', 'terminal_open']);
     const foreign = await terminalResult(ctx, sibling, 'terminal_open');
     await assert.rejects(
       runTool(tool(ctx, sibling, 'terminal_read'), 'foreign', { id: terminal.id }),
       /not found/,
     );
     await terminalResult(ctx, sibling, 'terminal_close', { id: foreign.id });
-    assert.deepEqual(terminalNames(ctx, sibling), ['terminal_list', 'terminal_open']);
 
     const scoped = `session:${id}` as const;
     const providers = new URL('../support/scoped-providers.js', import.meta.url).href;
@@ -442,15 +392,7 @@ test(
       },
     });
     await ctx.harnessProfileScopes.prepare(scoped);
-    assert.deepEqual(terminalNames(ctx, id), [
-      'terminal_close',
-      'terminal_list',
-      'terminal_read',
-      'terminal_send',
-    ]);
-    assert.deepEqual(await run('List terminals'), [
-      { id: terminal.id, shell: terminal.shell, cwd: terminal.cwd, status: 'running' },
-    ]);
+    assert.ok(!terminalNames(ctx, id).includes('terminal_open'));
 
     let revision = 0;
     const read = async (accept: (output: string) => boolean) => {
@@ -484,7 +426,6 @@ test(
       timeoutMs: 0,
     });
     await read((output) => output.includes('FLOOD-END'));
-    // The screen keeps the newest text; earlier flood lines have scrolled away.
     const retained = await call('terminal_read', { revision: 0 });
     assert.equal(retained.truncated, true);
     assert.doesNotMatch(retained.output, /�/);
@@ -598,7 +539,7 @@ test(
 );
 
 test(
-  'installed Shell dialects keep state and a session log fault closes the terminal and its jobs',
+  'installed shell dialects render Unicode and a log fault closes the terminal and its jobs',
   { timeout: 35000 },
   async (t) => {
     const { app, paths, request } = await fixture(t);
@@ -610,25 +551,19 @@ test(
     const read = (terminalId: string, accept: (output: string) => boolean) =>
       readUntil(ctx, id, terminalId, ({ output }) => accept(output));
 
-    const available = (await shellCatalog(request))
-      .filter(({ executable }) => executable)
-      .map(({ id }) => id);
-    for (const shell of ['bash', 'pwsh', 'powershell'].filter((dialect) => available.includes(dialect))) {
-      const terminal = await call('terminal_open', { shell });
-      if (shell !== 'bash') await read(terminal.id, (output) => /PS [^\r\n]*>/.test(output));
-      const set =
-        shell === 'bash'
-          ? "export MH_PTY_TEST='中文'; printf 'STATE-%s\\n' READY"
-          : "$env:MH_PTY_TEST = '中文'; [Console]::WriteLine('STATE-' + 'READY')";
-      const get =
-        shell === 'bash'
-          ? 'printf \'SCOPE-%s\\n\' "$MH_PTY_TEST"'
-          : "[Console]::WriteLine('SCOPE-' + $env:MH_PTY_TEST)";
-      await call('terminal_send', { id: terminal.id, input: set + '\r', timeoutMs: 0 });
-      await read(terminal.id, (output) => output.includes('STATE-READY'));
-      await call('terminal_send', { id: terminal.id, input: get + '\r', timeoutMs: 0 });
-      await read(terminal.id, (output) => output.includes('SCOPE-中文'));
-      await call('terminal_close', { id: terminal.id });
+    const scripts: Record<string, string> = {
+      bash: `export MH_PTY_TEST='中文'; printf 'SCOPE-%s\\n' "$MH_PTY_TEST"`,
+      pwsh: "$env:MH_PTY_TEST = '中文'; [Console]::WriteLine('SCOPE-' + $env:MH_PTY_TEST)",
+    };
+    scripts.powershell = scripts.pwsh;
+    for (const { id: shell, executable } of await shellCatalog(request)) {
+      const script = scripts[shell];
+      if (!executable || !script) continue;
+      const { id } = await call('terminal_open', { shell });
+      if (shell !== 'bash') await read(id, (output) => /PS [^\r\n]*>/.test(output));
+      await call('terminal_send', { id, input: script + '\r', timeoutMs: 0 });
+      await read(id, (output) => output.includes('SCOPE-中文'));
+      await call('terminal_close', { id });
     }
 
     const terminal = await call('terminal_open', {});

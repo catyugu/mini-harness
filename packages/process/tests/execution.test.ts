@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ProcessCommand } from '../src/api.ts';
 import { startProcess } from '../src/executor.ts';
+import { startTerminal } from '../src/terminal.ts';
 import { text } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
 import { once } from 'node:events';
@@ -46,6 +47,34 @@ async function readyPid(output: Readable, marker: string) {
   }
   assert.fail('Process exited before ' + marker);
 }
+
+test(
+  'a failed PTY signal ends output and rejects before the process exits',
+  { skip: process.platform === 'win32', timeout: 5000 },
+  async (t) => {
+    const controller = new AbortController();
+    const terminal = startTerminal(
+      node('console.log("ready " + process.pid); setInterval(() => {}, 1000)'),
+      controller.signal,
+    );
+    const pid = await readyPid(terminal.output, 'ready');
+    const kill = process.kill.bind(process);
+    t.after(() => {
+      kill(pid, 'SIGKILL');
+    });
+    const failure = Object.assign(new Error('Unable to signal PTY process'), { code: 'EPERM' });
+    t.mock.method(process, 'kill', (target: number, signal?: NodeJS.Signals | number) => {
+      if (target === pid && signal === 'SIGKILL') throw failure;
+      return kill(target, signal);
+    });
+
+    const failed = assert.rejects(terminal.finished, failure);
+    controller.abort();
+    await Promise.all([failed, text(terminal.output)]);
+    assert.equal(terminal.write('exit\r'), false);
+    assert.equal(kill(pid, 0), true);
+  },
+);
 
 test(
   'unloading Process cancels and drains its ordinary and terminal processes',

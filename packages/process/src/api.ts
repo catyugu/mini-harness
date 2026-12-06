@@ -36,10 +36,11 @@ export interface RunningTerminal {
   readonly signal: AbortSignal;
   /** A single UTF-8 stream containing both stdout and stderr. */
   readonly output: Readable;
-  /** Settles after the terminal exits and its I/O resources are released. */
+  /** Resolves after native exit and I/O release. Termination failure ends output and rejects. */
   readonly finished: Promise<ProcessExit>;
   /** Returns false once the native terminal stopped accepting input. */
   write(input: string): boolean;
+  /** Requests termination. Native failures are reported through finished. */
   terminate(): void;
 }
 

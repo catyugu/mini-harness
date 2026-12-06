@@ -1,5 +1,5 @@
 import type {} from '@mini-harness/conversation/session-data';
-import type { ConversationPermission } from '@mini-harness/conversation-execution/permissions';
+import type { ToolResult } from '@mini-harness/tools/api';
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
@@ -29,6 +29,8 @@ export function toolPermission(caller: Context, sessionId: string, name: string)
   return mode;
 }
 
+type Authorize = () => NonNullable<ReturnType<typeof toolPermission>>;
+
 export function setupApprovals(ctx: Context, timeoutMs: number) {
   const sessions = ctx.harnessSessions;
   const changes = ctx.harnessChanges;
@@ -52,6 +54,19 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     const mode = toolPermission(caller, sessionId, name);
     if (!mode) throw new ApprovalDenied('Tool denied by conversation policy: ' + name);
     return mode;
+  }
+
+  function execute(
+    sessionId: string,
+    name: string,
+    signal: AbortSignal,
+    caller: Context,
+    invoke: (authorize: Authorize) => Promise<ToolResult>,
+  ): Promise<ToolResult> {
+    return invoke(() => permission(sessionId, name, signal, caller)).catch((error: unknown) => {
+      if (!(error instanceof ApprovalDenied)) throw error;
+      return { state: 'denied', content: [{ type: 'text', text: error.message }] };
+    });
   }
 
   function request(approval: Omit<ShellApproval, 'id'>, signal: AbortSignal) {
@@ -95,9 +110,9 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     dialect: { id: ShellDialect; file: string },
     source: string,
     signal: AbortSignal,
-    caller: Context,
+    authorize: Authorize,
   ) {
-    if (permission(sessionId, 'shell', signal, caller) === 'fullAccess') return;
+    if (authorize() === 'fullAccess') return;
     const reason = dangerousCommand(source, dialect.id);
     if (!reason) return;
     const key = JSON.stringify([dialect.id, dialect.file, cwd, source]);
@@ -113,7 +128,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       },
       signal,
     );
-    const mode = permission(sessionId, 'shell', signal, caller);
+    const mode = authorize();
     if (grant === 'fullAccess' && mode !== 'fullAccess') throw new ApprovalDenied('Full access was revoked');
     if (grant === 'session') {
       const commands = approvedCommands.get(sessionId) ?? new Set<string>();
@@ -127,7 +142,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     cwd: string,
     interpreter: string,
     signal: AbortSignal,
-    mode: ConversationPermission,
+    mode: ReturnType<Authorize>,
   ): Promise<TerminalAccess> {
     if (mode === 'fullAccess') return 'fullAccess';
     const grant = await request(
@@ -141,9 +156,6 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       },
       signal,
     );
-    // The request can settle with Full access when the conversation upgrades
-    // while it waits; the caller re-validates the conversation before it starts
-    // the terminal.
     return grant === 'fullAccess' ? 'fullAccess' : 'explicit';
   }
 
@@ -207,5 +219,5 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       ),
     );
   });
-  return { command, terminal, permission };
+  return { command, terminal, permission, execute };
 }
