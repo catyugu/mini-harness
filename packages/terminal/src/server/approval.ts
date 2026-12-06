@@ -1,5 +1,5 @@
 import type {} from '@mini-harness/conversation/session-data';
-import type { ToolResult } from '@mini-harness/tools/api';
+import type { ToolDefinition, ToolResult } from '@mini-harness/tools/api';
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
@@ -13,8 +13,11 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-/** Whether a terminal used explicit approval or the conversation's Full access. */
-export type TerminalAccess = 'explicit' | 'fullAccess';
+export const shellDescriptor = { name: 'shell', tags: ['background'] } as const;
+export const terminalOpenDescriptor = { name: 'terminal_open' } as const;
+
+/** The grant under which an existing terminal remains authorized. */
+export type TerminalGrantSource = 'explicit' | 'fullAccess';
 
 export type ShellApprovals = ReturnType<typeof setupApprovals>;
 
@@ -22,16 +25,11 @@ type ApprovalKind = 'command' | 'terminal';
 type Grant = Exclude<ApprovalChoice, 'deny'> | 'fullAccess';
 type Decision = Grant | 'deny' | 'expired' | 'cancelled';
 
-export class ApprovalDenied extends Error {}
+class ApprovalDenied extends Error {}
 
-export function toolPermission(caller: Context, sessionId: string, name: string) {
-  const mode = caller.get('harnessConversationPermissions')?.get(sessionId) ?? 'standard';
-  if (mode === 'readOnly' || caller.get('harnessToolPolicy')?.(sessionId, { name }) === false) return;
-  return mode;
+export function hasFullAccess(caller: Context, sessionId: string) {
+  return caller.get('harnessConversationPermissions')?.get(sessionId) === 'fullAccess';
 }
-
-export type ToolPermission = NonNullable<ReturnType<typeof toolPermission>>;
-type Authorize = () => ToolPermission;
 
 export function setupApprovals(ctx: Context, timeoutMs: number) {
   const sessions = ctx.harnessSessions;
@@ -52,27 +50,34 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     for (const { info } of pending.values()) if (info.sessionId === sessionId) return true;
   });
 
-  function permission(sessionId: string, name: string, signal: AbortSignal, caller: Context) {
-    signal.throwIfAborted();
-    sessions.assertAvailable(sessionId);
-    if (name === 'terminal_open' && sessions.logError(sessionId))
-      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
-    const mode = toolPermission(caller, sessionId, name);
-    if (!mode) throw new ApprovalDenied('Tool denied by conversation policy: ' + name);
-    return mode;
-  }
-
-  function execute(
+  function assertAdmitted(
     sessionId: string,
-    name: string,
+    tool: Pick<ToolDefinition, 'name' | 'tags'>,
     signal: AbortSignal,
     caller: Context,
-    invoke: (authorize: Authorize) => Promise<ToolResult>,
+  ) {
+    signal.throwIfAborted();
+    sessions.assertAvailable(sessionId);
+    if (tool.name === terminalOpenDescriptor.name && sessions.logError(sessionId))
+      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
+    if (caller.get('harnessToolPolicy')?.(sessionId, tool) === false)
+      throw new ApprovalDenied('Tool denied by conversation policy: ' + tool.name);
+  }
+
+  async function execute(
+    sessionId: string,
+    tool: Pick<ToolDefinition, 'name' | 'tags'>,
+    signal: AbortSignal,
+    caller: Context,
+    invoke: () => Promise<ToolResult>,
   ): Promise<ToolResult> {
-    return invoke(() => permission(sessionId, name, signal, caller)).catch((error: unknown) => {
+    try {
+      assertAdmitted(sessionId, tool, signal, caller);
+      return await invoke();
+    } catch (error) {
       if (!(error instanceof ApprovalDenied)) throw error;
       return { state: 'denied', content: [{ type: 'text', text: error.message }] };
-    });
+    }
   }
 
   function request<T>(
@@ -126,9 +131,9 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     dialect: { id: ShellDialect; file: string },
     source: string,
     signal: AbortSignal,
-    authorize: Authorize,
+    caller: Context,
   ) {
-    if (authorize() === 'fullAccess') return;
+    if (hasFullAccess(caller, sessionId)) return;
     const reason = dangerousCommand(source, dialect.id);
     if (!reason) return;
     const key = JSON.stringify([dialect.id, dialect.file, cwd, source]);
@@ -145,8 +150,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       },
       signal,
       (grant) => {
-        const mode = authorize();
-        if (grant === 'fullAccess' && mode !== 'fullAccess')
+        assertAdmitted(sessionId, shellDescriptor, signal, caller);
+        if (grant === 'fullAccess' && !hasFullAccess(caller, sessionId))
           throw new ApprovalDenied('Full access was revoked');
         if (grant === 'session') {
           const commands = approvedCommands.get(sessionId) ?? new Set<string>();
@@ -161,20 +166,20 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     sessionId: string,
     command: { cwd: string; file: string },
     signal: AbortSignal,
-    mode: ToolPermission,
-    open: (access: TerminalAccess, caller: Context) => T,
+    caller: Context,
+    open: (grantSource: TerminalGrantSource, caller: Context) => T,
   ): Promise<T> {
     function launch(grant: Grant) {
       // Resolve standing permissions again after the wait, before granting access or starting the process.
-      const caller = ctx.harnessProfileScopes.context(`session:${sessionId}`);
-      const current = permission(sessionId, 'terminal_open', signal, caller);
-      if (grant === 'fullAccess' && current !== 'fullAccess')
+      const standing = ctx.harnessProfileScopes.context(`session:${sessionId}`);
+      assertAdmitted(sessionId, terminalOpenDescriptor, signal, standing);
+      if (grant === 'fullAccess' && !hasFullAccess(standing, sessionId))
         throw new ApprovalDenied('Full access was revoked');
-      if (grant !== 'session') return open(grant === 'fullAccess' ? 'fullAccess' : 'explicit', caller);
+      if (grant !== 'session') return open(grant === 'fullAccess' ? 'fullAccess' : 'explicit', standing);
 
       approvedTerminals.add(sessionId);
       try {
-        return open('explicit', caller);
+        return open('explicit', standing);
       } finally {
         for (const { kind, info, settle } of pending.values()) {
           if (kind === 'terminal' && info.sessionId === sessionId) settle('once');
@@ -182,7 +187,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       }
     }
 
-    if (mode === 'fullAccess') return launch('fullAccess');
+    if (hasFullAccess(caller, sessionId)) return launch('fullAccess');
     if (approvedTerminals.has(sessionId)) return launch('once');
     return request(
       'terminal',
@@ -211,7 +216,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
   }
 
   ctx.on('conversation/permission-changed', (id) => {
-    if (ctx.get('harnessConversationPermissions')?.get(id) === 'fullAccess') settleSession(id, 'fullAccess');
+    if (hasFullAccess(ctx, id)) settleSession(id, 'fullAccess');
   });
   ctx.effect(() => changes.register('shell-approvals'));
   ctx.effect(() => {

@@ -1,8 +1,8 @@
 import type { Context } from 'mini-harness/cordis';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool, type ToolDefinition } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
-import type { ShellApprovals, ToolPermission } from './approval.ts';
+import { terminalOpenDescriptor, type ShellApprovals } from './approval.ts';
 import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
 
@@ -37,31 +37,24 @@ export function registerTerminalTools(
     );
 
   function register<Schema extends TSchema>(
-    name: string,
+    descriptor: Pick<ToolDefinition, 'name' | 'tags'>,
     description: string,
     parameters: Schema,
-    execute: (
-      args: Static<Schema>,
-      invocation: {
-        id: string;
-        signal: AbortSignal;
-        mode: ToolPermission;
-      },
-    ) => unknown,
+    execute: (args: Static<Schema>, id: string, signal: AbortSignal, caller: Context) => unknown,
     visible: (id: string) => boolean,
   ) {
     ctx.effect(() =>
       ctx.harnessTools.register({
-        name,
+        name: descriptor.name,
         visible,
         resolve: (id, caller = ctx) =>
           defineTool({
-            name,
+            ...descriptor,
             description,
             parameters,
             execute: (args, { signal }) =>
-              approvals.execute(id, name, signal, caller, async (authorize) => {
-                const result = await execute(args, { id, signal, mode: authorize() });
+              approvals.execute(id, descriptor, signal, caller, async () => {
+                const result = await execute(args, id, signal, caller);
                 return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
               }),
           }),
@@ -70,16 +63,16 @@ export function registerTerminalTools(
   }
 
   register(
-    'terminal_open',
+    terminalOpenDescriptor,
     'Open a persistent interactive terminal in this conversation.',
     Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
-    async (args, { id, signal, mode }) => {
+    async (args, id, signal, caller) => {
       const cwd = sessions.workspacePath(id);
       if (!cwd) throw new DomainError('unavailable', 'Terminal requires a workspace');
       const dialect = shells.select(args.shell);
       const command = { file: dialect.file, cwd, env: shellEnvironment(), args: dialect.terminal };
-      return approvals.terminal(id, command, signal, mode, (access, caller) => ({
-        ...terminals.open(id, dialect.id, command, access, caller),
+      return approvals.terminal(id, command, signal, caller, (grantSource, standing) => ({
+        ...terminals.open(id, dialect.id, command, grantSource, standing),
         revision: 0,
       }));
     },
@@ -87,7 +80,7 @@ export function registerTerminalTools(
   );
 
   register(
-    'terminal_send',
+    { name: 'terminal_send' },
     'Write raw input to a terminal, then observe the screen or exit. Include \\r to press Enter. A timeout does not indicate command completion or failure.',
     Type.Object(
       {
@@ -97,32 +90,32 @@ export function registerTerminalTools(
       },
       { additionalProperties: false },
     ),
-    async (args, { id, signal }) =>
+    async (args, id, signal) =>
       terminals.requireTerminal(id, args.id).send(args.input, args.timeoutMs ?? 250, signal),
     terminals.has,
   );
 
   register(
-    'terminal_read',
+    { name: 'terminal_read' },
     'Read the terminal screen as text. Pass the previous revision to wait for newer output; the result replaces the earlier text instead of extending it.',
     Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
-    async (args, { id, signal }) =>
+    async (args, id, signal) =>
       terminals.requireTerminal(id, args.id).read(args.revision, args.timeoutMs ?? 0, signal),
     terminals.has,
   );
 
   register(
-    'terminal_list',
+    { name: 'terminal_list' },
     'List the open and exited terminals owned by this conversation.',
     Type.Object({}, { additionalProperties: false }),
-    (_args, { id }) => terminals.list(id),
+    (_args, id) => terminals.list(id),
     (id) => canOpen(id) || terminals.has(id),
   );
   register(
-    'terminal_close',
+    { name: 'terminal_close' },
     'Close a terminal and discard its output.',
     Type.Object({ id: terminalId }, { additionalProperties: false }),
-    async (args, { id }) => {
+    async (args, id) => {
       await terminals.close(terminals.requireTerminal(id, args.id));
       return { id: args.id, status: 'closed' };
     },

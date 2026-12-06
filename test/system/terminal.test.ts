@@ -98,6 +98,10 @@ test('read-only ancestry hides Shell even for a child with Full access', async (
   const tools = JSON.stringify(mock.requests.at(-1)?.tools ?? []);
   assert.match(tools, /"name":"read"/);
   assert.doesNotMatch(tools, /"name":"(?:shell|terminal_open|write)"/);
+  assert.equal(
+    (await runTool(tool(ctx, child.id, 'shell'), 'read-only-shell', { command: 'echo denied' })).state,
+    'denied',
+  );
 });
 
 test('Shell preserves native workspace and environment', async (t) => {
@@ -312,6 +316,14 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   await decideApproval(request, fifth.id, 'deny');
   assert.equal((await revoked).state, 'denied');
   assert.ok(existsSync(target));
+
+  const pending = run();
+  const beforeDowngrade = await pendingApproval(request);
+  ctx.harnessConversationPermissions.set(session.id, 'readOnly');
+  await decideApproval(request, beforeDowngrade.id, 'once');
+  assert.equal((await pending).state, 'denied');
+  assert.ok(existsSync(target));
+  ctx.harnessConversationPermissions.set(session.id, 'standard');
 
   const automatic = run();
   await pendingApproval(request);

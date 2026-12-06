@@ -2,7 +2,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
 import type { ProcessLaunch } from '@mini-harness/process/api';
 import type { ShellDialect } from '../shared/dialects.ts';
-import { toolPermission, type TerminalAccess } from './approval.ts';
+import { hasFullAccess, terminalOpenDescriptor, type TerminalGrantSource } from './approval.ts';
 import { Terminal } from './terminal.ts';
 
 const maxTerminals = 8;
@@ -57,7 +57,7 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
   ctx.on('shell/approvals-cleared', async (id) => {
     await Promise.all(
       mine(id)
-        .filter(({ access }) => access === 'explicit')
+        .filter(({ grantSource }) => grantSource === 'explicit')
         .map(close),
     );
   });
@@ -77,8 +77,11 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
     for (const terminal of terminals.values()) {
       if (!affected.has(terminal.sessionId) || !isOperable(terminal)) continue;
       const caller = standing(terminal.sessionId);
-      const mode = toolPermission(caller, terminal.sessionId, 'terminal_open');
-      if (!mode || (mode !== 'fullAccess' && terminal.access === 'fullAccess')) retire(terminal);
+      if (
+        caller.get('harnessToolPolicy')?.(terminal.sessionId, terminalOpenDescriptor) === false ||
+        (terminal.grantSource === 'fullAccess' && !hasFullAccess(caller, terminal.sessionId))
+      )
+        retire(terminal);
     }
   });
   ctx.effect(() => {
@@ -100,14 +103,14 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
         .filter(isOperable)
         .map((terminal) => terminal.info()),
     close,
-    open(id: string, shell: ShellDialect, command: ProcessLaunch, access: TerminalAccess, caller: Context) {
+    open(id: string, shell: ShellDialect, command: ProcessLaunch, grantSource: TerminalGrantSource, caller: Context) {
       if (mine(id).length >= maxTerminals)
         throw new DomainError('conflict', 'Close a terminal before opening another in this conversation');
       const provider = caller.get('harnessProcess');
       if (!provider?.startTerminal)
         throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
       const child = provider.startTerminal(command, owner);
-      const terminal = new Terminal(id, shell, command.cwd, access, child, maxOutputBytes, {
+      const terminal = new Terminal(id, shell, command.cwd, grantSource, child, maxOutputBytes, {
         filesChanged: () => invalidate(id),
         released: retire,
         failed(terminal, error) {

@@ -339,12 +339,12 @@ test('explicit Profile composition can replace the default tool policy without a
   const { app, mock, paths, request } = await fixture(t);
   writePlugin(
     paths.plugins,
-    'deny-tools',
+    'background-only',
     {},
     `
 export const provide = ['harnessToolPolicy'];
 export function apply(ctx) {
-  ctx.provide('harnessToolPolicy', () => false);
+  ctx.provide('harnessToolPolicy', (_id, tool) => tool.tags?.includes('background') === true);
 }
 `,
   );
@@ -356,17 +356,24 @@ export function apply(ctx) {
   };
   assert.match(await advertised(), /"name":"read"/);
   const duplicate = await request('/settings', 'PATCH', {
-    entries: { 'deny-tools': { name: '../../plugins/deny-tools', disabled: false } },
+    entries: { 'background-only': { name: '../../plugins/background-only', disabled: false } },
   });
   assert.notEqual(duplicate.status, 200);
   const replacement = await request('/settings', 'PATCH', {
     entries: {
       'tool-policy': { disabled: true },
-      'deny-tools': { name: '../../plugins/deny-tools', disabled: false },
+      'background-only': { name: '../../plugins/background-only', disabled: false },
     },
   });
   assert.equal(replacement.status, 200, JSON.stringify(replacement.body));
-  assert.equal(await advertised(), '[]');
+  const selected = await advertised();
+  assert.match(selected, /"name":"shell"/);
+  assert.doesNotMatch(selected, /"name":"(?:read|terminal_open)"/);
+  const shell = expectPresent(
+    root.harnessTools.list({ resourceId: session.id }).find(({ name }) => name === 'shell'),
+    'background-tagged shell',
+  );
+  assert.equal((await runTool(shell, 'tagged-shell', { command: 'echo policy-approved' })).state, 'finished');
   assert.ok(
     root.harnessTools
       .list({ resourceId: session.id, scope: root.harnessSessions.runScope(session.id) })
@@ -375,7 +382,7 @@ export function apply(ctx) {
   assert.equal(
     (
       await request('/settings', 'PATCH', {
-        entries: { 'deny-tools': { disabled: true } },
+        entries: { 'background-only': { disabled: true } },
       })
     ).status,
     200,
@@ -384,7 +391,7 @@ export function apply(ctx) {
   const restored = await request('/settings', 'PATCH', {
     entries: {
       'tool-policy': { disabled: false },
-      'deny-tools': { name: '../../plugins/deny-tools', disabled: true },
+      'background-only': { name: '../../plugins/background-only', disabled: true },
     },
   });
   assert.equal(restored.status, 200, JSON.stringify(restored.body));

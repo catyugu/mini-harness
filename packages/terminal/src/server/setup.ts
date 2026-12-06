@@ -7,7 +7,7 @@ import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
-import { setupApprovals } from './approval.ts';
+import { setupApprovals, shellDescriptor } from './approval.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
 import type { ShellDialect, ShellSetting } from '../shared/dialects.ts';
@@ -31,7 +31,7 @@ export function setup(ctx: Context) {
   registerTerminalTools(ctx, shells, approvals, options.maxOutputBytes);
   const tool = (sessionId: string, caller = ctx) =>
     defineTool({
-      name: 'shell',
+      ...shellDescriptor,
       label: 'Shell',
       description:
         'Run a one-shot command in the workspace. Configured default: ' +
@@ -58,13 +58,12 @@ export function setup(ctx: Context) {
         },
         { additionalProperties: false },
       ),
-      tags: ['background'],
       execute: (args, { signal, write }) =>
-        approvals.execute(sessionId, 'shell', signal, caller, async (authorize) => {
+        approvals.execute(sessionId, shellDescriptor, signal, caller, async () => {
           const cwd = sessions.workspacePath(sessionId);
           if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
           const dialect = shells.select(args.shell);
-          await approvals.command(sessionId, cwd, dialect, args.command, signal, authorize);
+          await approvals.command(sessionId, cwd, dialect, args.command, signal, caller);
           const execution = caller.get('harnessProcess');
           if (!execution) throw new Error('Process execution is unavailable');
           const attachments = args.attachmentIds ?? [];
@@ -122,7 +121,7 @@ export function setup(ctx: Context) {
     });
   ctx.effect(() =>
     ctx.harnessTools.register({
-      name: 'shell',
+      name: shellDescriptor.name,
       resolve: tool,
       visible: (id) => Boolean(sessions.get(id)?.workspaceId),
     }),
