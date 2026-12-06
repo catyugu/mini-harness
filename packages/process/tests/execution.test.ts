@@ -59,7 +59,7 @@ test(
     await entries.update([{ context, id: 'process', module: 'process', config: {}, load: () => provider }]);
     const processes = context.harnessProcess;
     const code =
-      'console.log(process.stdin.isTTY ? "tty-ready" : "pipe-ready", process.pid); setInterval(() => {}, 1000)';
+      'console.log((process.stdin.isTTY ? "tty-ready " : "pipe-ready ") + process.pid); setInterval(() => {}, 1000)';
     const child = processes.start(node(code));
     const terminal = processes.startTerminal(node(code));
     const pids = await Promise.all([
