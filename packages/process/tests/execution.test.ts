@@ -43,8 +43,8 @@ test(
     const context = new Context();
     const entries = new EntryTree();
     t.after(async () => {
-    await entries.update([]);
-  });
+      await entries.update([]);
+    });
     await entries.update([{ context, id: 'process', module: 'process', config: {}, load: () => provider }]);
     const process = context.harnessProcess;
     const code = 'console.log(process.stdin.isTTY ? "tty-ready" : "pipe-ready"); setInterval(() => {}, 1000)';
