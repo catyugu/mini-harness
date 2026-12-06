@@ -12,7 +12,7 @@ import {
 } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
-import type { SessionStore } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions/records';
 import {
   isTextImageContent,
   validateNativeMessage,
@@ -33,7 +33,7 @@ import {
 } from '@mini-harness/models/selection';
 
 export async function executeSession(
-  sessions: SessionStore,
+  sessions: Sessions,
   scope: Context,
   record: SessionRecord,
   input: RunExecutionInput,
@@ -60,7 +60,7 @@ export async function executeSession(
 }
 
 async function runAgent(
-  sessions: SessionStore,
+  sessions: Sessions,
   ctx: Context,
   record: SessionRecord,
   options: RunExecutionInput,

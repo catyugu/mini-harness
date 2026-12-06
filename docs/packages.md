@@ -25,6 +25,7 @@ These private source packages are built into a single npm package. Locate the ow
 ## Data and identity
 
 - [sessions](../packages/sessions/README.md): Conversation identity, history, attachments and deletion.
+- [session-fs](../packages/session-fs/README.md): Local file persistence for Sessions.
 - [workspaces](../packages/workspaces/README.md): Workspace catalog and canonical roots.
 
 ## System capabilities

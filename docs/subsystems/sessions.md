@@ -1,6 +1,6 @@
 # Sessions and workspaces
 
-[Workspaces](../../packages/workspaces/README.md) owns canonical workspace roots and their identities. [Sessions](../../packages/sessions/README.md) owns persistent conversation identities, ancestry and the native log. A session may be unbound to a workspace. Child sessions have normal conversation identities; they are not in-memory agent objects owned by the parent run.
+[Workspaces](../../packages/workspaces/README.md) owns canonical workspace roots and their identities. [Sessions](../../packages/sessions/README.md) owns persistent conversation identities, ancestry and record semantics. The Profile supplies a [persistence provider](../../packages/sessions/README.md#providing-persistence). A session may be unbound to a workspace. Child sessions have normal conversation identities; they are not in-memory agent objects owned by the parent run.
 
 ## Durable and live state
 
@@ -12,6 +12,6 @@ The [Conversation Titles](../../packages/conversation-title/README.md) plugin as
 
 New work resolves session/workspace identity and configured scopes before using services. Editing a persisted user message checks its branch identity and selects a new branch. Queued messages have stable delivery IDs. A browser may reconnect to live run replay without creating new work.
 
-Session deletion marks affected resources unavailable and drains work, then commits catalog removal with a deletion journal before removing configured scopes and log/attachment files. Recovery finishes journaled cleanup. Workspace removal cascades through its sessions but does not delete project directories. There is no archive operation. See the owning packages for lifecycle contracts.
+Session deletion marks affected resources unavailable and drains work, then commits catalog removal with a deletion journal before removing configured scopes and stored history and attachments. Recovery finishes journaled cleanup. Workspace removal cascades through its sessions but does not delete project directories. There is no archive operation. See the owning packages for lifecycle contracts.
 
 User-facing actions are contributed by [Conversation](../../packages/conversation/README.md) and [Session Helper](../../packages/session-helper/README.md).

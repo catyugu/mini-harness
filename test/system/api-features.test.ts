@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -138,11 +138,8 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
       { name: 'note.md', mimeType: 'text/plain' },
     ],
   );
-  const directory = app.runtime.plugins.ctx.harnessSessions.attachmentDirectory(session.id);
-  assert.ok(directory);
   for (const [index, file] of user.attachments.entries()) {
     const data = index === 0 ? png : Buffer.from('ATTACHED CONTENT').toString('base64');
-    assert.equal(readFileSync(join(directory, file.id)).toString('base64'), data);
     assert.equal(file.size, Buffer.from(data, 'base64').length);
     assert.deepEqual((await request('/sessions/' + session.id + '/attachments/' + file.id)).body, { data });
   }
@@ -191,7 +188,6 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(afterHistory.status, 200);
   assert.deepEqual(afterHistory.body.timeline, history.timeline);
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id] })).status, 200);
-  assert.equal(existsSync(dirname(directory)), false);
   assert.equal(
     (await request('/sessions/' + session.id + '/attachments/' + user.attachments[0].id)).status,
     404,

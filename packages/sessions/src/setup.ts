@@ -21,7 +21,7 @@ export function setup(ctx: Context) {
       );
     });
     const registry = new SessionRegistry(
-      ctx.harnessState.paths,
+      ctx.harnessSessionPersistence,
       () => ctx.get('harnessWorkspaces'),
       (keys) => ctx.harnessProfileConfig.forgetScopes(keys, lifetime),
     );

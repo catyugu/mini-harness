@@ -173,6 +173,10 @@
       "types": "./dist/types/packages/sessions/src/records.d.ts",
       "default": "./dist/packages/sessions/src/records.js"
     },
+    "./sessions/persistence": {
+      "types": "./dist/types/packages/sessions/src/persistence.d.ts",
+      "default": "./dist/packages/sessions/src/persistence.js"
+    },
     "./sessions/identity": {
       "types": "./dist/types/packages/sessions/src/shared/identity.d.ts",
       "default": "./dist/packages/sessions/src/shared/identity.js"

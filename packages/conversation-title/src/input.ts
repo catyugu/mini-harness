@@ -1,7 +1,7 @@
-import type { SessionStore } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions/records';
 import { isUserRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 
-export function firstInputText(sessions: SessionStore, id: string, entryId: string) {
+export function firstInputText(sessions: Sessions, id: string, entryId: string) {
   if (sessions.get(id)?.titleSource !== 'auto') return;
   return sessions.inspectLog(id, (log) => {
     for (const entry of log.entries()) {

@@ -23,8 +23,9 @@ export function registerRoutes(ctx: Context) {
     return ctx.harnessConversationExecution.cancelQueue(params.id, params.item, signal);
   });
   add('POST', '/api/sessions/:id/runs/:run/cancel', ({ params }) => {
-    ctx.harnessSessions.assertAvailable(params.id);
-    return { cancelled: ctx.harnessConversationExecution.stop(params.id, params.run) };
+    const cancelled = ctx.harnessConversationExecution.stop(params.id, params.run);
+    if (!cancelled) ctx.harnessSessions.assertAvailable(params.id);
+    return { cancelled };
   });
   add(
     'GET',

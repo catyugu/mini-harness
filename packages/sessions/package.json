@@ -8,7 +8,9 @@
     "./log-api": "./src/log-api.ts",
     "./projection": "./src/projection.ts",
     "./records": "./src/records.ts",
-    "./display-record": "./src/shared/display-record.ts"
+    "./display-record": "./src/shared/display-record.ts",
+    "./persistence": "./src/persistence.ts",
+    "./jsonl": "./src/jsonl.ts"
   },
   "miniHarness": {
     "profileModules": {

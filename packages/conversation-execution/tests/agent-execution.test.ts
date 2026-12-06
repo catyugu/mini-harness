@@ -18,7 +18,7 @@ import type { Attachment } from '@mini-harness/input/message';
 import { recordPublisher, type RunStreamEvent } from '../src/shared/stream.ts';
 import { executeSession } from '../src/session-run.ts';
 import { executeTools, type ToolExecutor, type ToolProtocol } from '@mini-harness/tools/execution';
-import type { SessionChange, SessionStore } from '@mini-harness/sessions/records';
+import type { SessionChange, Sessions } from '@mini-harness/sessions/records';
 import { startTestProfile } from '../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools/api';
 import type { LlmAdapter, NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
@@ -58,6 +58,7 @@ async function fixture(
     { name: '@mini-harness/transport-runtime' },
     { name: '@mini-harness/plugins-runtime' },
     { name: '@mini-harness/workspaces' },
+    { name: '@mini-harness/session-fs' },
     { name: '@mini-harness/sessions' },
     { name: '@mini-harness/tasks' },
     { name: '@mini-harness/tools' },
@@ -152,7 +153,7 @@ async function fixture(
 }
 
 function queueInput(
-  sessions: SessionStore,
+  sessions: Sessions,
   id: string,
   text: string,
   mode: InboxItem['mode'],

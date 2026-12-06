@@ -34,7 +34,7 @@ The workspace panel has separate **Workspace files** and **Git changes** entries
 
 ## Send messages and attachments
 
-A new conversation stays a draft until its first send. Paste images, drop files, choose the attachment button or type `/file` to add uploads. A message accepts up to 8 files, 6 MiB each and 12 MiB total. Image-capable models receive supported images; eligible UTF-8 text files up to 1 MiB are included in model context. [Input](../../packages/input/README.md) defines the file eligibility rules. Other uploads are available to enabled Shell commands through `MINI_HARNESS_ATTACHMENTS`. Uploads belong to the conversation and are deleted with it.
+A new conversation stays a draft until its first send. Paste images, drop files, choose the attachment button or type `/file` to add uploads. A message accepts up to 8 files, 6 MiB each and 12 MiB total. Image-capable models receive supported images; eligible UTF-8 text files up to 1 MiB are included in model context. [Input](../../packages/input/README.md) defines the file eligibility rules. Shell commands can request uploads by ID in `attachmentIds` and read the copies from `MINI_HARNESS_ATTACHMENTS`. Uploads belong to the conversation and are deleted with it.
 
 Use `@` to reference a workspace file without copying it, and `/` to discover skills and commands. Click an attachment or workspace reference to preview it. Reference text remains in the message; a workspace reference opens the current file rather than a stored snapshot.
 

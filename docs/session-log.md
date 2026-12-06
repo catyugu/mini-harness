@@ -6,21 +6,21 @@ open or write session files.
 
 ## Files and ownership
 
+[Session FS](../packages/session-fs/README.md) is the default persistence provider. [Sessions](../packages/sessions/README.md) owns conversation and record semantics across providers.
+
 `~/.mini-harness/sessions.json` is the conversation catalog. Each record
 contains `id`, `workspaceId`, `parentId`, `title`, `titleSource` and `createdAt`.
 Workspace identity is stored separately in `workspaces.json`; `workspaceId: null` means the conversation is independent of local workspace storage and tools.
 
 Each conversation has one native JSONL file under
-`~/.mini-harness/sessions/<workspace-hash>/<conversation-id>.jsonl`. The Session
-Registry owns the writer and resolves this path from catalog identity. The typed SessionLogPort declares durable record operations; writer ownership remains with Registry. Unbound conversations use the `sessions/unbound/` directory. It does
-not accept an arbitrary path from an API request. Session directories must remain
+`~/.mini-harness/sessions/<workspace-hash>/<conversation-id>.jsonl`. Session FS resolves this path from catalog identity. Sessions owns the writer lifetime and exposes durable record operations through `SessionLogPort`. Unbound conversations use the `sessions/unbound/` directory. Session directories must remain
 inside managed storage; symlinked directories, symlinked files, aliased hardlinks
 and files replaced while open are rejected. New directories use mode `0700` and
 new log files use `0600` where supported.
 
 Original uploads are stored under `<conversation-id>/attachments/<sha256>` beside the JSONL file. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
 
-`SessionLog` owns the durable envelope, sequence, ancestry, record indexes, validation, checksums and flush operations. The version 1 `session` header specifies the format for the whole log. Every later line contains a
+Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 1 `session` header specifies the JSONL format. Every later line contains a
 native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 `parentId`, an ISO timestamp and a SHA-256 checksum. Native IDs contain 32
 hexadecimal characters.
@@ -43,7 +43,7 @@ commits a safe error and preserves the original execution only for auditing.
 
 ## Appending and recovering
 
-Each append writes one complete JSON record followed by a newline, then calls
+The default backend appends one complete JSON record followed by a newline, then calls
 `fsync` before returning. The in-memory projection advances and publishes its commit only after that
 write succeeds. A write failure closes the writer so a subsequent append cannot
 hide a partial record. Creating or atomically replacing a log also synchronizes
@@ -107,9 +107,9 @@ A durable pause persists Stop across restarts. The next user message clears the 
 Export uses document version 3 and includes conversation metadata and each full
 native JSONL string in `log`, plus an `attachments` map of content identities to base64 originals. Selecting a parent includes its descendants. Active
 conversations must be stopped before exporting, so each export is a coherent
-snapshot.
+snapshot. Sessions encodes the same export for every provider.
 
-Deletion first marks the selected tree as unavailable, drains registered participants and closes its writers. Sessions commits catalog removal together with a deletion journal, releases scoped configurations and instances, then removes the log files and owned attachment directories. Restart finishes any remaining journaled deletions. Deleting a workspace
+Deletion first marks the selected tree as unavailable, drains registered participants, checks storage can be removed safely and closes its writers. Sessions commits catalog removal together with a deletion journal, releases scoped configurations and instances, then asks the provider to remove history and attachments. Restart finishes any remaining journaled deletions. Deleting a workspace
 cascades through its conversations while retaining the user's project files.
 There is no archive state.
 

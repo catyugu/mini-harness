@@ -384,6 +384,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../sessions
 
   packages/llm:
     dependencies:
@@ -441,6 +444,18 @@ importers:
         specifier: workspace:*
         version: link:../plugin-api
 
+  packages/session-fs:
+    dependencies:
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@mini-harness/plugin-api':
+        specifier: workspace:*
+        version: link:../plugin-api
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../sessions
+
   packages/session-helper:
     dependencies:
       '@mini-harness/plugin-api':
@@ -494,6 +509,9 @@ importers:
       '@mini-harness/process-execution':
         specifier: workspace:*
         version: link:../process-execution
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools

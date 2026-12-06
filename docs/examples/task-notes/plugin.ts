@@ -15,7 +15,7 @@ export const inject = [
   'harnessProfileScopes',
 ];
 import { HttpError } from 'mini-harness/transport';
-import type { SessionStore, SessionRecords } from 'mini-harness/sessions';
+import type { Sessions, SessionRecords } from 'mini-harness/sessions';
 import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
 import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
 import type { PromptPort } from 'mini-harness/agent/prompt';
@@ -42,7 +42,7 @@ export const Config = defineConfig(
   (config) => (typeof config.label !== 'string' || !config.label.trim() ? 'Enter a note label' : undefined),
 );
 export function apply(ctx: Context) {
-  const sessions: SessionStore = ctx.harnessSessions;
+  const sessions: Sessions = ctx.harnessSessions;
   const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
   const followUps = new Map<string, () => boolean>();
   const data: PluginData = ctx.harnessPluginData;

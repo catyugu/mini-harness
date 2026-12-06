@@ -1,18 +1,15 @@
-import { recordIn, type PluginEntry, type SessionCommit, type SessionLogReader } from './log-api.ts';
+import {
+  recordIn,
+  type PluginEntry,
+  type SessionCommit,
+  type SessionLogPort,
+  type SessionLogReader,
+} from './log-api.ts';
 import { DomainError } from '@mini-harness/platform/errors';
+import { freezeJson } from '@mini-harness/platform/json';
 import { randomUUID } from 'node:crypto';
-import { lstatSync, unlinkSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { writeJson } from '@mini-harness/platform/json';
-import type { Paths } from '@mini-harness/platform/runtime-paths';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
-import type {
-  PluginRecordQuery,
-  RecordOwner,
-  SessionChange,
-  SessionRecords,
-  SessionStore,
-} from './records.ts';
+import type { PluginRecordQuery, RecordOwner, SessionChange, SessionRecords, Sessions } from './records.ts';
 import {
   createScopeKey,
   scopeParentOf,
@@ -21,66 +18,68 @@ import {
 } from '@mini-harness/plugin-api/scopes';
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
 import type { SessionRecord } from './shared/identity.ts';
-import { SessionLog, readRecordAt, syncDirectory, type RecordAddress, type LogIndex } from './log.ts';
-import { loadCatalog, type CatalogState } from './catalog.ts';
+import { SessionHistory, type HistoryIndex } from './history.ts';
+import { SessionLog } from './log.ts';
+import { validateCatalog } from './catalog.ts';
+import { exportHistory } from './jsonl.ts';
 import {
-  attachmentDirectory,
-  deleteAttachments,
-  missing,
-  nativeFile,
-  readAttachmentFile,
-  storeAttachments,
-} from './storage.ts';
+  attachmentId,
+  type SessionAttachment,
+  type SessionCatalog,
+  type SessionPersistence,
+} from './persistence.ts';
 
-const emptyLog: SessionLogReader = {
-  entries: () => [],
-  branch(leafId) {
-    if (leafId != null) throw new Error('Unknown session branch');
-    return [];
-  },
-  entry: () => undefined,
-  latest: () => undefined,
-  leafId: null,
-};
+type Participant = Parameters<Sessions['beforeDelete']>[0];
 
-type Participant = Parameters<SessionStore['beforeDelete']>[0];
-
-const profileScopes = new WeakMap<Paths, Map<string, ScopeKey>>();
-
-export class SessionRegistry implements SessionStore {
-  private state: CatalogState;
+export class SessionRegistry implements Sessions {
+  private state: SessionCatalog;
+  private catalogFailure?: DomainError;
   private readonly deleting = new Set<string>();
   private readonly deletions = new Set<Promise<string[]>>();
   private readonly participants = new Set<Participant>();
   private readonly logs = new Map<string, SessionLog>();
-  private readonly runtimeScopes: Map<string, ScopeKey>;
-  private readonly indexes = new Map<string, { projection: LogIndex; record: SessionRecord }>();
+  private readonly runtimeScopes = new Map<string, ScopeKey>();
+  private readonly indexes = new Map<string, HistoryIndex>();
   private readonly logErrors = new Map<string, string>();
   private closing = false;
   private pendingDeletion = Promise.resolve();
   readonly events = new EventTarget();
 
   constructor(
-    private readonly paths: Paths,
+    private readonly persistence: SessionPersistence,
     private readonly workspaceService: () => WorkspacePort | undefined = () => undefined,
     private readonly forgetScopes?: (keys: ScopeAddress[]) => Promise<void>,
   ) {
-    this.runtimeScopes = profileScopes.get(paths) ?? new Map();
-    profileScopes.set(paths, this.runtimeScopes);
-    this.state = loadCatalog(paths, workspaceService());
-    this.bindWorkspaces(workspaceService());
+    this.state = persistence.loadCatalog();
+    validateCatalog(this.state, workspaceService());
     for (const record of this.state.sessions) {
+      const history = new SessionHistory();
       try {
-        this.openLog(record, 'recover')?.close();
+        persistence.recoverHistory(record, (entries) => history.loadEntries(entries));
+        this.indexes.set(record.id, history.index);
       } catch (error) {
-        if (!(error instanceof DomainError && error.code === 'unavailable')) throw error;
+        this.fault(record.id, error);
       }
     }
   }
 
-  private commit(state: CatalogState) {
-    writeJson(this.paths.registry, state);
-    syncDirectory(this.paths.home);
+  private assertCatalogValid() {
+    if (this.catalogFailure) throw this.catalogFailure;
+  }
+
+  private commit(state: SessionCatalog) {
+    this.assertCatalogValid();
+    try {
+      this.persistence.commitCatalog(state);
+    } catch (cause) {
+      const error = new DomainError(
+        'unavailable',
+        'Could not commit the conversation catalog. Restart the Profile to reload it.',
+        { cause },
+      );
+      this.catalogFailure = error;
+      throw error;
+    }
     this.state = state;
   }
 
@@ -137,6 +136,7 @@ export class SessionRegistry implements SessionStore {
 
   assertAvailable(id: string) {
     this.assertOpen();
+    this.assertCatalogValid();
     if (this.deleting.has(id)) throw new DomainError('conflict', 'Conversation is being deleted');
     const record = this.get(id);
     if (!record) throw new DomainError('not_found', 'Conversation not found');
@@ -164,7 +164,7 @@ export class SessionRegistry implements SessionStore {
     this.logs.clear();
   }
 
-  create({ parentId = null, title, workspaceId }: Parameters<SessionStore['create']>[0] = {}) {
+  create({ parentId = null, title, workspaceId }: Parameters<Sessions['create']>[0] = {}) {
     this.assertOpen();
     const parent = parentId ? this.assertAvailable(parentId) : undefined;
     if (parent && workspaceId !== undefined && workspaceId !== parent.workspaceId)
@@ -215,29 +215,26 @@ export class SessionRegistry implements SessionStore {
     });
   }
 
-  private nativeFile(record: Pick<SessionRecord, 'id' | 'workspaceId'>) {
-    return nativeFile(this.paths, record);
-  }
-
-  storeAttachments(id: string, files: readonly { id: string; bytes: Buffer }[]) {
+  storeAttachments(id: string, files: readonly SessionAttachment[]) {
     const record = this.assertAvailable(id);
-    if (files.length) {
-      const directory = attachmentDirectory(this.nativeFile(record), true)!;
-      storeAttachments(directory, files);
-      syncDirectory(directory);
-      syncDirectory(dirname(directory));
-      syncDirectory(dirname(dirname(directory)));
+    for (const { id, bytes } of files) {
+      if (attachmentId(bytes) !== id)
+        throw new DomainError('invalid_input', 'Invalid attachment content identity');
     }
+    if (files.length) this.persistence.storeAttachments(record, files);
   }
 
-  attachmentDirectory(id: string) {
+  private attachmentBytes(record: SessionRecord, id: string) {
+    const bytes = this.persistence.readAttachment(record, id);
+    if (bytes && attachmentId(bytes) !== id)
+      throw new DomainError('unavailable', 'Stored attachment content does not match its identity: ' + id);
+    return bytes;
+  }
+
+  readAttachment(id: string, contentId: string) {
     const record = this.assertAvailable(id);
-    return attachmentDirectory(this.nativeFile(record));
-  }
-
-  readAttachment(id: string, attachmentId: string) {
-    const directory = this.attachmentDirectory(id);
-    return directory ? readAttachmentFile(directory, attachmentId) : undefined;
+    this.assertLogReadable(id);
+    if (this.indexes.get(id)?.attachments.has(contentId)) return this.attachmentBytes(record, contentId);
   }
 
   logError(id: string) {
@@ -256,41 +253,23 @@ export class SessionRegistry implements SessionStore {
     this.notify(id);
   }
 
-  private openLog(record: SessionRecord, mode: 'read' | 'write' | 'recover') {
-    const { id } = record;
-    const writable = mode !== 'read';
-    const onChange = (commit: SessionCommit) => this.notify(id, false, commit);
-    let log: SessionLog | undefined;
+  private accessHistory<T>(id: string, access: () => T): T {
     try {
-      const file = nativeFile(this.paths, record, mode === 'write');
-      if (mode === 'recover') lstatSync(file);
-      log = new SessionLog(
-        file,
-        id,
-        record.createdAt,
-        writable ? onChange : undefined,
-        !writable,
-        (error) => {
-          if (this.logs.get(id) === log) this.logs.delete(id);
-          this.indexes.delete(id);
-          this.fault(id, error);
-        },
-      );
-      if (writable) {
-        this.indexes.set(id, { projection: log.index, record });
-        if (this.logErrors.delete(id)) this.notify(id);
-      }
-      return log;
+      return access();
     } catch (error) {
-      log?.close();
-      if (mode !== 'write' && missing(error) && !this.indexes.has(id)) return;
-      this.fault(id, error instanceof Error ? (error.cause ?? error) : error);
-      throw new DomainError(
-        'unavailable',
-        'This conversation log could not be opened. See session diagnostics.',
-        { cause: error },
-      );
+      this.fault(id, error);
+      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.', {
+        cause: error,
+      });
     }
+  }
+
+  private readHistory(record: SessionRecord) {
+    return this.accessHistory(record.id, () => {
+      const history = new SessionHistory();
+      history.loadEntries(this.persistence.readHistory(record));
+      return history;
+    });
   }
 
   private assertLogReadable(id: string) {
@@ -298,48 +277,47 @@ export class SessionRegistry implements SessionStore {
       throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
   }
 
-  private readIndexed(record: SessionRecord, address: RecordAddress) {
-    try {
-      return (
-        this.logs.get(record.id)?.entry(address.id) ??
-        readRecordAt(nativeFile(this.paths, record, false), address)
-      );
-    } catch (error) {
-      this.fault(record.id, error);
-      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.', {
-        cause: error,
-      });
-    }
+  private readEntry(id: string, entryId: string, index: HistoryIndex) {
+    const log = this.logs.get(id);
+    if (log) return log.entry(entryId);
+    const seq = index.entries.get(entryId);
+    if (seq === undefined) return;
+    const record = this.get(id)!;
+    return this.accessHistory(id, () => {
+      const entry = this.persistence.readEntry(record, seq);
+      if (entry.id !== entryId || entry.seq !== seq) throw new Error('Indexed session record has changed');
+      freezeJson(entry);
+      return entry;
+    });
   }
 
   entry(id: string, entryId: string) {
     this.assertLogReadable(id);
     const index = this.indexes.get(id);
-    const address = index?.projection.entries.get(entryId);
-    if (index && address) return this.readIndexed(index.record, address);
+    if (index) return this.readEntry(id, entryId, index);
   }
 
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[] {
     this.assertLogReadable(id);
     const index = this.indexes.get(id);
-    const addresses = index?.projection.records.get(namespace);
+    const addresses = index?.records.get(namespace);
     if (!index || !addresses) return [];
     const candidates =
       query && 'key' in query
-        ? [addresses.get(query.key)].filter((address) => address !== undefined)
-        : Array.from(addresses).flatMap(([key, address]) =>
-            !query?.keyPrefix || key.startsWith(query.keyPrefix) ? [address] : [],
+        ? [addresses.get(query.key)].filter((entryId) => entryId !== undefined)
+        : Array.from(addresses).flatMap(([key, entryId]) =>
+            !query?.keyPrefix || key.startsWith(query.keyPrefix) ? [entryId] : [],
           );
     const limit = query && 'limit' in query ? query.limit : undefined;
     const selected = candidates.slice(limit === undefined ? 0 : Math.max(0, candidates.length - limit));
-    return selected.map((address) => {
-      const entry = recordIn<Data>(this.readIndexed(index.record, address), namespace);
+    return selected.map((entryId) => {
+      const entry = recordIn<Data>(this.readEntry(id, entryId, index), namespace);
       if (!entry) throw new Error('Invalid indexed plugin record');
       return entry;
     });
   }
 
-  log(id: string) {
+  log(id: string): SessionLogPort {
     const existing = this.logs.get(id);
     if (existing) {
       this.logs.delete(id);
@@ -349,9 +327,23 @@ export class SessionRegistry implements SessionStore {
     const record = this.assertAvailable(id);
     if (this.logErrors.has(id) && [...this.participants].some(({ busy }) => busy?.(id)))
       throw new DomainError('unavailable', 'The conversation must finish before reopening its log');
-    const log = this.openLog(record, 'write');
-    if (!log) throw new Error('Could not open conversation log');
+    const log = this.accessHistory(
+      id,
+      () =>
+        new SessionLog(
+          record,
+          this.persistence,
+          (commit) => this.notify(id, false, commit),
+          (error) => {
+            this.logs.delete(id);
+            this.indexes.delete(id);
+            this.fault(id, error);
+          },
+        ),
+    );
     this.logs.set(id, log);
+    this.indexes.set(id, log.index);
+    if (this.logErrors.delete(id)) this.notify(id);
     for (const [key, candidate] of this.logs) {
       if (this.logs.size <= 32) break;
       if (key === id || [...this.participants].some(({ busy }) => busy?.(key))) continue;
@@ -363,15 +355,7 @@ export class SessionRegistry implements SessionStore {
 
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T {
     this.assertLogReadable(id);
-    const existing = this.logs.get(id);
-    if (existing) return read(existing);
-    const log = this.openLog(this.assertAvailable(id), 'read');
-    if (!log) return read(emptyLog);
-    try {
-      return read(log);
-    } finally {
-      log.close();
-    }
+    return read(this.logs.get(id) ?? this.readHistory(this.assertAvailable(id)));
   }
 
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data> {
@@ -435,11 +419,7 @@ export class SessionRegistry implements SessionStore {
   }
 
   modifiedAt(record: SessionRecord) {
-    try {
-      return lstatSync(nativeFile(this.paths, record, false)).mtime.toISOString();
-    } catch {
-      return record.createdAt;
-    }
+    return this.indexes.get(record.id)?.modifiedAt ?? record.createdAt;
   }
 
   export(ids: string[]) {
@@ -447,19 +427,15 @@ export class SessionRegistry implements SessionStore {
       const record = this.assertAvailable(id);
       if ([...this.participants].some(({ busy }) => busy?.(id)))
         throw new DomainError('invalid_input', 'Stop active conversations before exporting them');
-      this.nativeFile(record);
-      const log = this.log(id);
+      this.assertLogReadable(id);
+      const history = this.readHistory(record);
       const attachments: Record<string, string> = {};
-      for (const entry of log.entries()) {
-        if (entry.type !== 'plugin-record') continue;
-        for (const attachmentId of entry.attachments ?? []) {
-          if (Object.hasOwn(attachments, attachmentId)) continue;
-          const bytes = this.readAttachment(id, attachmentId);
-          if (!bytes) throw new Error('Missing uploaded attachment: ' + attachmentId);
-          attachments[attachmentId] = bytes.toString('base64');
-        }
+      for (const contentId of history.index.attachments) {
+        const bytes = this.attachmentBytes(record, contentId);
+        if (!bytes) throw new Error('Missing uploaded attachment: ' + contentId);
+        attachments[contentId] = bytes.toString('base64');
       }
-      return { ...record, log: log.serialize(), attachments };
+      return { ...record, log: exportHistory(record, history.entries()), attachments };
     });
   }
 
@@ -480,6 +456,7 @@ export class SessionRegistry implements SessionStore {
   }
 
   private async deleteTree(ids: string[]) {
+    this.assertCatalogValid();
     const all = this.descendants(ids);
     if (all.some((id) => this.deleting.has(id)))
       throw new DomainError('conflict', 'Conversation is being deleted');
@@ -498,28 +475,30 @@ export class SessionRegistry implements SessionStore {
 
   private async deleteRecords(all: string[]) {
     await this.recoverDeletion();
+    if (!all.length) return;
+    this.assertCatalogValid();
     const chosen = new Set(all);
-    const pendingDelete = all.map((id) => {
-      const record = this.get(id);
-      if (!record) throw new Error('Conversation disappeared during deletion');
-      attachmentDirectory(this.nativeFile(record));
+    const pendingDelete = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
+    for (const record of pendingDelete) this.persistence.checkRemoval(record);
+    for (const id of all) {
       this.logs.get(id)?.close();
       this.logs.delete(id);
+    }
+    this.commit({
+      sessions: this.state.sessions.filter((entry) => !chosen.has(entry.id)),
+      pendingDelete,
+    });
+    for (const id of all) {
       this.logErrors.delete(id);
       this.indexes.delete(id);
-      return { id, workspaceId: record.workspaceId };
-    });
-    if (all.length) {
-      this.commit({
-        ...this.state,
-        sessions: this.state.sessions.filter((entry) => !chosen.has(entry.id)),
-        pendingDelete,
-      });
+      this.runtimeScopes.delete(id);
+    }
+    try {
       await this.recoverDeletion();
+    } finally {
       for (const id of all) {
         this.events.dispatchEvent(new CustomEvent('membership', { detail: id }));
         this.notify(id, true);
-        this.runtimeScopes.delete(id);
       }
     }
   }
@@ -527,19 +506,10 @@ export class SessionRegistry implements SessionStore {
   async recoverDeletion() {
     const pending = this.state.pendingDelete;
     if (!pending?.length) return;
+    this.assertCatalogValid();
     await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));
-    for (const entry of pending) {
-      if (this.state.sessions.some((record) => record.id === entry.id))
-        throw new Error('Deletion journal includes an active conversation');
-      const file = this.nativeFile(entry);
-      deleteAttachments(file);
-      try {
-        unlinkSync(file);
-      } catch (error) {
-        if (!missing(error)) throw error;
-      }
-      syncDirectory(dirname(file));
-    }
+    this.assertCatalogValid();
+    for (const entry of pending) this.persistence.remove(entry);
     this.commit({ sessions: this.state.sessions });
   }
 }

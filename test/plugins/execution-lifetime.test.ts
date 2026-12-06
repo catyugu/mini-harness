@@ -16,6 +16,7 @@ test(
       { name: '@mini-harness/transport-runtime' },
       { name: '@mini-harness/plugins-runtime' },
       { name: '@mini-harness/workspaces' },
+      { name: '@mini-harness/session-fs' },
       { name: '@mini-harness/sessions' },
       { name: '@mini-harness/tasks' },
       { name: '@mini-harness/conversation-execution' },

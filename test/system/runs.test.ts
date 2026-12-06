@@ -554,6 +554,64 @@ test('a stale HTTP Stop leaves the replacement run and its Inbox untouched', asy
   await cancelled;
 });
 
+test('uncertain catalog deletion rejects new input and lets an existing run stop', async (t) => {
+  const entered = gate();
+  const held = gate();
+  t.after(held.release);
+  const { app, request, paths } = await fixture(t, async () => {
+    entered.release();
+    await held.promise;
+    return 'Answer';
+  });
+  const {
+    harnessSessions: sessions,
+    harnessSessionPersistence: storage,
+    harnessConversationExecution: execution,
+  } = app.runtime.plugins.ctx;
+  const deleted = sessions.create();
+  const log = sessions.log(deleted.id);
+  log.append({ type: 'branch' });
+  const file = sessionLogFile(paths.home, deleted.id);
+  const survivor = sessions.create();
+  execution.send(survivor.id, { message: 'Already running' });
+  const run = expectPresent(execution.currentRun(survivor.id), 'existing run');
+  await entered.promise;
+
+  const commit = storage.commitCatalog.bind(storage);
+  t.mock.method(storage, 'commitCatalog', (catalog: Parameters<typeof commit>[0]) => {
+    commit(catalog);
+    if (catalog.pendingDelete?.some(({ id }) => id === deleted.id))
+      throw new Error('Lost catalog deletion acknowledgement');
+  });
+  assert.equal((await request('/sessions/delete', 'POST', { ids: [deleted.id] })).status, 503);
+  assert.deepEqual(storage.loadCatalog().pendingDelete, [
+    { id: deleted.id, workspaceId: deleted.workspaceId },
+  ]);
+  const send = (id: string) => request('/sessions/' + id + '/runs', 'POST', { message: 'New input' });
+  assert.equal((await send(deleted.id)).status, 503);
+  assert.equal((await send(survivor.id)).status, 503);
+  assert.equal((await request('/sessions/' + survivor.id + '/context', 'PUT', null)).status, 503);
+  assert.throws(() => sessions.log(deleted.id), /Restart the Profile/);
+  assert.throws(() => log.append({ type: 'branch' }), /closed/);
+  assert.equal(readFileSync(file, 'utf8').trim().split('\n').length, 2);
+
+  const cancelled = assert.rejects(run.result, /Stopped by the user/);
+  const stop = await request('/sessions/' + survivor.id + '/runs/' + run.id + '/cancel', 'POST');
+  assert.deepEqual(stop.body, { cancelled: true });
+  await cancelled;
+  held.release();
+
+  await app.runtime.stop();
+  await app.runtime.start();
+  const restored = app.runtime.plugins.ctx;
+  assert.deepEqual(
+    restored.harnessSessions.list().map(({ id }) => id),
+    [survivor.id],
+  );
+  assert.equal(restored.harnessConversationExecution.info(survivor.id)?.state, 'cancelled');
+  assert.equal(fs.existsSync(file), false);
+});
+
 test('a settlement write failure closes replay and reports a Session Log diagnostic', async (t) => {
   const entered = gate();
   const held = gate();

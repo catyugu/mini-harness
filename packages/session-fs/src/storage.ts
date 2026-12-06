@@ -1,5 +1,6 @@
 import {
   closeSync,
+  constants,
   fsyncSync,
   lstatSync,
   mkdirSync,
@@ -10,14 +11,18 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createHash, randomUUID } from 'node:crypto';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { basename, dirname, join, relative } from 'node:path';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
-import type { SessionRecord } from './shared/identity.ts';
+import {
+  attachmentIdPattern,
+  type SessionAttachment,
+  type SessionRecord,
+} from '@mini-harness/sessions/persistence';
 
 export const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
-export function sessionDirectory(paths: Paths, workspaceId: string | null, create = true) {
+function sessionDirectory(paths: Paths, workspaceId: string | null, create = true) {
   if (workspaceId !== null && !/^[a-f0-9]{32}$/.test(workspaceId))
     throw new Error('Invalid workspace identity');
   const expected = join(paths.home, 'sessions', workspaceId?.slice(0, 16) ?? 'unbound');
@@ -33,43 +38,24 @@ export function sessionDirectory(paths: Paths, workspaceId: string | null, creat
 }
 
 /** Never follows a user-controlled session symlink or an aliased hardlink. */
-export function checkedStoredFile(
-  paths: Paths,
-  workspaceId: string | null,
-  candidate: string,
-  create = true,
-) {
-  const expected = sessionDirectory(paths, workspaceId, create);
-  const file = resolve(candidate);
-  if (
-    !isAbsolute(candidate) ||
-    relative(expected, dirname(file)) ||
-    !/^[a-z0-9_.-]+\.jsonl$/i.test(basename(file))
-  )
-    throw new Error('Session file outside managed storage');
+export function nativeFile(paths: Paths, record: Pick<SessionRecord, 'id' | 'workspaceId'>, create = true) {
+  if (!/^[a-f0-9-]{36}$/i.test(record.id)) throw new Error('Invalid conversation ID');
+  const directory = sessionDirectory(paths, record.workspaceId, create);
+  const name = record.id + '.jsonl';
+  const file = join(directory, name);
   try {
     const info = lstatSync(file);
     if (
       !info.isFile() ||
       info.isSymbolicLink() ||
       info.nlink !== 1 ||
-      relative(join(realpathSync(expected), basename(file)), realpathSync(file))
+      relative(join(realpathSync(directory), name), realpathSync(file))
     )
       throw new Error('Session file outside managed storage');
   } catch (error) {
     if (!missing(error)) throw error;
   }
   return file;
-}
-
-export function nativeFile(paths: Paths, record: Pick<SessionRecord, 'id' | 'workspaceId'>, create = true) {
-  if (!/^[a-f0-9-]{36}$/i.test(record.id)) throw new Error('Invalid conversation ID');
-  return checkedStoredFile(
-    paths,
-    record.workspaceId,
-    join(sessionDirectory(paths, record.workspaceId, create), record.id + '.jsonl'),
-    create,
-  );
 }
 
 /** A native conversation owns this directory next to its JSONL log. */
@@ -107,7 +93,7 @@ export function deleteAttachments(file: string) {
 }
 
 export function readAttachmentFile(directory: string, id: string): Buffer | undefined {
-  if (!/^[a-f0-9]{64}$/.test(id)) return;
+  if (!attachmentIdPattern.test(id)) throw new Error('Invalid attachment path identity');
   const file = join(directory, id);
   try {
     const info = lstatSync(file);
@@ -118,20 +104,19 @@ export function readAttachmentFile(directory: string, id: string): Buffer | unde
       relative(join(realpathSync(directory), id), realpathSync(file))
     )
       throw new Error('Attachment outside managed storage');
-    const bytes = readFileSync(file);
-    if (createHash('sha256').update(bytes).digest('hex') !== id)
-      throw new Error('Attachment content does not match its identity');
-    return bytes;
+    return readFileSync(file);
   } catch (error) {
     if (!missing(error)) throw error;
   }
 }
 
-export function storeAttachments(directory: string, files: readonly { id: string; bytes: Buffer }[]) {
+export function storeAttachments(directory: string, files: readonly SessionAttachment[]) {
   for (const { id, bytes } of files) {
-    if (!/^[a-f0-9]{64}$/.test(id) || createHash('sha256').update(bytes).digest('hex') !== id)
-      throw new Error('Invalid attachment content identity');
-    if (readAttachmentFile(directory, id)) continue;
+    const existing = readAttachmentFile(directory, id);
+    if (existing) {
+      if (!existing.equals(bytes)) throw new Error('Stored attachment content does not match its identity');
+      continue;
+    }
     const temporary = join(directory, randomUUID() + '.tmp');
     try {
       const fd = openSync(temporary, 'wx', 0o600);
@@ -145,5 +130,15 @@ export function storeAttachments(directory: string, files: readonly { id: string
     } finally {
       rmSync(temporary, { force: true });
     }
+  }
+}
+
+export function syncDirectory(path: string) {
+  if (process.platform === 'win32') return;
+  const handle = openSync(path, constants.O_RDONLY);
+  try {
+    fsyncSync(handle);
+  } finally {
+    closeSync(handle);
   }
 }

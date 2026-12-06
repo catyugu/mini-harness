@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
-import type { SessionCommit, SessionStore } from '@mini-harness/sessions/records';
+import type { SessionCommit, Sessions } from '@mini-harness/sessions/records';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
 import { randomUUID } from 'node:crypto';
@@ -26,7 +26,7 @@ export class ConversationExecution implements ConversationExecutionPort {
 
   constructor(
     private readonly ctx: Context,
-    private readonly registry: SessionStore,
+    private readonly registry: Sessions,
   ) {}
 
   private changed(id: string) {
