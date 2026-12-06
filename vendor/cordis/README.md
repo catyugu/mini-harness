@@ -15,12 +15,23 @@ core-owned type. YAML and Profile persistence stay in the host adapter.
 
 ## Origin
 
-The framework is derived from DeepSeek Harness commit
-[4b399c39a6d1479cd84ca591b4d7c88e24d38a96](https://github.com/deepseek-ai/deepseek-harness/tree/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/vendor).
+Core and Loader were originally derived from DeepSeek Harness commit
+[`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`](https://github.com/deepseek-ai/deepseek-harness/tree/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/vendor).
 DSH based its core on Cordis 4.0.0-rc.12 and its Loader on 1.0.0-rc.9,
 both from Cordis commit `01b396240ce47cf2779c40af9bc445bb748fe112`.
-The Cosmokit package copies the used types, `isNullable` and `defineProperty`
-from DSH's vendored Cosmokit 1.8.1 `misc.ts`.
+The Cosmokit package uses a subset of DSH's vendored Cosmokit 1.8.1.
+
+The following blocks were synced from DeepSeek Harness `master` at
+[`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/vendor):
+
+- Core: lazy service access errors from `vendor/cordis/src/reflect.ts` and
+  listener removal guards from `vendor/cordis/src/events.ts`.
+- Loader: import task ownership from `vendor/loader/src/config/entry.ts`,
+  task settlement from `vendor/loader/src/config/tree.ts`, and ESM/CommonJS
+  export normalization from `vendor/loader/src/index.ts`.
+
+The [core license](LICENSE) and [loader license](../cordis-loader/LICENSE)
+retain the Shigma and DeepSeek MIT notices.
 
 ## Local changes
 

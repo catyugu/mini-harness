@@ -3,6 +3,15 @@ import { Entry, sameData, type EntryOptions, type ModuleResolver } from './entry
 
 type Entries = Map<string, Entry>
 
+/** The candidate introduced a failure importing, activating or updating an entry. */
+export class EntryUpdateError extends Error {
+  name = 'EntryUpdateError'
+
+  constructor(readonly entryId: string, cause: unknown) {
+    super('Plugin ' + entryId + ': ' + String(cause), { cause })
+  }
+}
+
 type Transaction = {
   configure(): void | Promise<void>
   commit(): void
@@ -46,7 +55,7 @@ export class EntryTree {
           for (const entry of this.values()) {
             const old = before.get(entry.options.id)
             if (entry.error !== undefined && (old?.error === undefined || !sameData(old.options, entry.options))) {
-              throw new Error('Plugin ' + entry.options.id + ': ' + String(entry.error), { cause: entry.error })
+              throw new EntryUpdateError(entry.options.id, entry.error)
             }
           }
           transaction.commit()
@@ -126,24 +135,33 @@ export class EntryTree {
     return failures
   }
 
-  /** Wait for current lifecycle work, optionally restricted to selected entry subtrees. */
-  async settle(ids?: readonly string[]) {
-    while (true) {
-      const entries = ids ? ids.flatMap(id => this.get(id) ?? []) : [...this.values()]
-      const roots = new Set(entries.flatMap(({ fiber }) => fiber ? [fiber] : []))
-      const pending: Promise<void>[] = []
-      for (const runtime of this.context.registry.values()) {
-        for (const fiber of runtime.fibers) {
-          if (!fiber.inertia) continue
-          for (let owner: Fiber = fiber; owner.runtime; owner = owner.parent.fiber) {
-            if (!roots.has(owner)) continue
-            pending.push(fiber.inertia)
-            break
-          }
+  /** Return the current imports and lifecycle work owned by the selected entries. */
+  private getTasks(ids?: readonly string[]) {
+    const entries = ids ? ids.flatMap(id => this.get(id) ?? []) : [...this.values()]
+    const roots = new Set(entries.flatMap(({ fiber }) => fiber ? [fiber] : []))
+    const tasks = new Set(entries.flatMap(entry => entry._initTask ?? []))
+    for (const runtime of this.context.registry.values()) {
+      for (const fiber of runtime.fibers) {
+        if (!fiber.inertia) continue
+        for (let owner: Fiber = fiber; owner.runtime; owner = owner.parent.fiber) {
+          if (!roots.has(owner)) continue
+          tasks.add(fiber.inertia)
+          break
         }
       }
-      if (!pending.length) return
-      await Promise.all(pending)
+    }
+    return [...tasks]
+  }
+
+  /** Wait for current import and lifecycle work, optionally restricted to selected entry subtrees. */
+  async settle(ids?: readonly string[]) {
+    while (true) {
+      const tasks = this.getTasks(ids)
+      if (!tasks.length) return
+      const results = await Promise.allSettled(tasks)
+      for (const result of results) {
+        if (result.status === 'rejected') throw result.reason
+      }
     }
   }
 

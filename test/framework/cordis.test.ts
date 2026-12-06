@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Context, EntryTree, Fiber, FiberState, type EntryOptions } from 'mini-harness/cordis';
+import {
+  Context,
+  EntryTree,
+  EntryUpdateError,
+  Fiber,
+  FiberState,
+  pluginModule,
+  type EntryOptions,
+  type Plugin,
+} from 'mini-harness/cordis';
 
 declare module 'mini-harness/cordis' {
   interface Context {
@@ -111,6 +120,98 @@ test('EntryTree distinguishes configuration, dependency changes and failed setup
   await tree.close();
   await assert.rejects(tree.update([entry]), /closed/);
   assert.equal(context.registry.size, 0);
+});
+
+test('EntryTree waits for an import and the lifecycle work it starts', async () => {
+  const { promise: importing, resolve: importingStarted } = Promise.withResolvers<void>();
+  const { promise: allowImport, resolve: finishImport } = Promise.withResolvers<void>();
+  const { promise: applying, resolve: applyingStarted } = Promise.withResolvers<void>();
+  const { promise: allowApply, resolve: finishApply } = Promise.withResolvers<void>();
+  const tree = new EntryTree(new Context(), async () => {
+    importingStarted();
+    await allowImport;
+    return {
+      plugin: (ctx: Context) => {
+        ctx.plugin(async () => {
+          applyingStarted();
+          await allowApply;
+        });
+      },
+    };
+  });
+  const update = tree.update([{ id: 'test', module: 'test' }]);
+  await importing;
+  let settled = false;
+  const settlement = tree.settle(['test']).then(() => {
+    settled = true;
+  });
+  await Promise.resolve();
+  assert.equal(settled, false);
+  finishImport();
+  await applying;
+  assert.equal(settled, false);
+  finishApply();
+  await Promise.all([update, settlement]);
+  await tree.close();
+});
+
+test('EntryTree classifies failed candidates and restores the previous entry', async () => {
+  const reason = new Error('cannot import plugin');
+  const tree = new EntryTree(new Context(), ({ module }) => {
+    if (module === 'missing') throw reason;
+    return { plugin: () => {} };
+  });
+  const previous = { id: 'test', module: 'available' };
+  await tree.update([previous]);
+  const hooks: string[] = [];
+  await assert.rejects(
+    tree.update([{ ...previous, module: 'missing' }], {
+      configure: () => {
+        hooks.push('configure');
+      },
+      commit: () => {
+        hooks.push('commit');
+      },
+      restore: () => {
+        hooks.push('restore');
+      },
+    }),
+    (error) => error instanceof EntryUpdateError && error.entryId === previous.id && error.cause === reason,
+  );
+  assert.deepEqual(hooks, ['configure', 'restore']);
+  assert.equal(tree.get(previous.id)?.options, previous);
+  assert.equal(tree.get(previous.id)?.active, true);
+  await tree.close();
+});
+
+test('pluginModule unwraps a CommonJS default marked as transpiled ESM', () => {
+  const plugin = { apply() {} } satisfies Plugin.Object;
+  assert.equal(pluginModule({ default: { __esModule: true, default: plugin } }), plugin);
+  assert.throws(() => pluginModule({ default: { default: plugin } }), /Expected a Cordis plugin/);
+});
+
+test('a running config update skips a listener removed by an earlier hook', async () => {
+  const context = new Context();
+  const visits: string[] = [];
+  const fiber = await context.plugin({
+    apply(ctx) {
+      const remove = ctx.on('internal/update', () => {
+        visits.push('removed');
+      });
+      ctx.on(
+        'internal/update',
+        async (_config, next) => {
+          await Promise.resolve();
+          remove();
+          await next();
+        },
+        { prepend: true },
+      );
+    },
+  });
+  await fiber.update({});
+  assert.deepEqual(visits, []);
+  await fiber.dispose();
 });
 
 test('event dispatch preserves prepend and registration order and skips removed listeners after awaiting', async () => {

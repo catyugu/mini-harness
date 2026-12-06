@@ -57,7 +57,7 @@ export class Entry implements FiberEntry {
   }
 
   async start(resolve: ModuleResolver) {
-    if (this.options.disabled || this.fiber) return
+    if (this.options.disabled) return
     try {
       await (this._initTask ??= this._init(resolve))
     } finally {
@@ -92,6 +92,7 @@ export class Entry implements FiberEntry {
   }
 
   async stop() {
+    if (this._initTask) await this._initTask
     await this.fiber?.dispose()
   }
 }
