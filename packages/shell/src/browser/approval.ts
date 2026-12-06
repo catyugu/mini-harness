@@ -9,7 +9,7 @@ function registerClearCommands(ctx: Context) {
   const browser = ctx.harnessBrowser;
   ctx.effect(() =>
     ctx.miniSlots.register('conversation.composer', (signal) => {
-      const clear = iconButton('Clear approved commands', 'shield');
+      const clear = iconButton('Revoke Shell approvals', 'shield');
       const render = () => {
         clear.hidden = !browser.session();
       };
@@ -24,7 +24,7 @@ function registerClearCommands(ctx: Context) {
             method: 'DELETE',
             signal,
           });
-          browser.report('Approved Shell commands cleared.');
+          browser.report('Shell approvals revoked.');
         } catch (error) {
           if (!signal.aborted) browser.report(error instanceof Error ? error : new Error(String(error)));
         } finally {

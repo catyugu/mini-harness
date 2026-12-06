@@ -2,13 +2,15 @@ import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversa
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { button, field } from '@mini-harness/ui-primitives/primitives';
+import { browserRequest } from '@mini-harness/ui-runtime/http';
+import { defaultShell, shellDialects, type ShellDialect } from '../shared/dialects.ts';
 import { shellLimits } from '../shared/limits.ts';
 import { registerApprovals } from './approval.ts';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
   ctx.effect(() =>
-    ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
+    ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), (signal) => {
       const form = document.createElement('form');
       form.className = 'shell-config ui-stack';
       const note = document.createElement('p');
@@ -16,6 +18,26 @@ function registerConfiguration(ctx: Context) {
       note.textContent =
         'Commands run with your user permissions. Standard mode asks before detected dangerous commands; Full access skips this check. This is not a sandbox.';
       form.append(note);
+      const shell = document.createElement('select');
+      shell.name = 'shell';
+      const current = configuration.get<ShellDialect | typeof defaultShell>('shell');
+      shell.add(new Option('Platform default', defaultShell));
+      if (current !== defaultShell) shell.add(new Option(shellDialects[current], current));
+      shell.value = current;
+      form.append(field('Default interpreter', shell));
+      void browserRequest<ShellDialect[]>(ctx, '/shell/dialects', { signal }).then(
+        (available) => {
+          const selected = shell.value;
+          shell.length = 1;
+          for (const id of available) shell.add(new Option(shellDialects[id], id));
+          if (current !== defaultShell && !available.includes(current))
+            shell.add(new Option(shellDialects[current] + ' (unavailable)', current));
+          shell.value = selected;
+        },
+        (error) => {
+          if (!signal.aborted) status.textContent = String(error);
+        },
+      );
       function limit(key: keyof typeof shellLimits) {
         const { title, description, minimum, maximum } = shellLimits[key];
         const input = document.createElement('input');
@@ -48,6 +70,7 @@ function registerConfiguration(ctx: Context) {
         status.textContent = '';
         try {
           await configuration.patch({
+            shell: shell.value,
             timeoutMs: timeout.valueAsNumber,
             approvalTimeoutMs: approvalTimeout.valueAsNumber,
             maxOutputBytes: output.valueAsNumber,
@@ -64,6 +87,32 @@ function registerConfiguration(ctx: Context) {
   );
 }
 
+function resultText(tool: ToolView) {
+  return tool.content?.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
+}
+
+function renderTerminalOutput(tool: ToolView) {
+  const result = resultText(tool);
+  if (!result) return;
+  const pre = document.createElement('pre');
+  pre.className = 'code-block';
+  try {
+    const snapshot = JSON.parse(result);
+    const status =
+      snapshot.status === 'exited'
+        ? 'Terminal exited'
+        : snapshot.status === 'timeout'
+          ? 'No output before the wait ended'
+          : 'Terminal output';
+    pre.textContent = [status, snapshot.truncated ? '[Earlier output truncated]' : '', snapshot.output]
+      .filter(Boolean)
+      .join('\n');
+  } catch {
+    pre.textContent = result;
+  }
+  return pre;
+}
+
 function renderResult(tool: ToolView) {
   if (tool.streams) {
     const pre = document.createElement('pre');
@@ -71,7 +120,7 @@ function renderResult(tool: ToolView) {
     pre.textContent = (tool.streams.stdout ?? '') + (tool.streams.stderr ?? '');
     return pre;
   }
-  const result = tool.content?.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
+  const result = resultText(tool);
   if (!result) return;
   const pre = document.createElement('pre');
   pre.className = 'code-block';
@@ -129,6 +178,11 @@ const setup = async (ctx: Context) => {
       }),
     ),
   );
+  for (const name of ['terminal_send', 'terminal_read']) {
+    ctx.effect(() =>
+      ctx.miniMessages.registerRecord(toolRecordOwner, name, toolCard({ output: renderTerminalOutput })),
+    );
+  }
   for (const [field, render] of Object.entries({
     input: renderInput,
     summary: renderExitCode,

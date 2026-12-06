@@ -16,17 +16,19 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApprova
     const heading = document.createElement('header');
     heading.className = 'approval-heading';
     const title = document.createElement('strong');
-    title.textContent = 'Dangerous command: ' + approval.reason;
+    title.textContent =
+      approval.kind === 'terminal' ? 'Interactive terminal' : 'Dangerous command: ' + approval.reason;
     const origin = document.createElement('small');
     origin.className = 'ui-meta';
-    origin.textContent = approval.cwd;
+    origin.textContent = approval.interpreter + ' · ' + approval.cwd;
     heading.append(title, origin);
     const message = document.createElement('pre');
     message.className = 'code-block';
-    message.textContent = approval.command;
+    message.textContent = approval.kind === 'terminal' ? approval.reason : approval.command;
     const actions = document.createElement('div');
     actions.className = 'approval-actions';
     for (const choice of approvalChoices) {
+      if (approval.kind === 'terminal' && choice === 'session') continue;
       const action = primitives.button(labels[choice], choice === 'once' ? 'primary' : 'secondary');
       action.onclick = async () => {
         if (browser.session()?.id !== approval.sessionId) return;
