@@ -95,6 +95,7 @@ export function apply(ctx) {
     await answers.getByRole('button', { name: 'Copy', exact: true }).click();
     await expect(answers.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
     expect(await page.evaluate(async () => (await navigator.clipboard.readText()).trimEnd())).toBe(code);
+    await expect(answers.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
     await history.getByRole('link', { name: 'Live file' }).click();
     await expect(
       page.getByRole('complementary', { name: 'Workspace panel' }).getByText('Preview during generation'),

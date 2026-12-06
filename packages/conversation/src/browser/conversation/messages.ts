@@ -8,7 +8,13 @@ import type {
   TurnFooterRenderer,
 } from '../history-api.ts';
 import { icon } from '@mini-harness/ui-primitives/icons';
-import { recordRow, required } from '@mini-harness/ui-primitives/primitives';
+import {
+  actionFeedbackMs,
+  iconButton,
+  recordRow,
+  required,
+  setIconButtonContent,
+} from '@mini-harness/ui-primitives/primitives';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
 import { attachmentView } from './attachment-view.ts';
@@ -133,12 +139,11 @@ export function createMessageView(
     const at = { ...context, leafId: current().leafId };
     for (const extension of extensions.actionsForMessage()) {
       const existing = available.get(extension.id);
-      if (existing && actionOwners.get(existing) !== extension) remove(existing);
-      const button =
-        existing && actionOwners.get(existing) === extension ? existing : document.createElement('button');
-      const lifetime = resources.get(button) ?? new AbortController();
+      const retained = existing && actionOwners.get(existing) === extension ? existing : undefined;
+      const lifetime = (retained && resources.get(retained)) ?? new AbortController();
+      const { signal } = lifetime;
       try {
-        if (!extension.visible({ ...at, signal: lifetime.signal })) {
+        if (!extension.visible({ ...at, signal })) {
           lifetime.abort();
           continue;
         }
@@ -147,45 +152,41 @@ export function createMessageView(
         console.error('Conversation extension failed', error);
         continue;
       }
+      available.delete(extension.id);
+      if (retained) continue;
+      if (existing) remove(existing);
+
+      const { label, successLabel, icon: actionIcon } = extension;
+      const button = iconButton(label, actionIcon, 'message-action');
+      button.dataset.messageAction = extension.id;
       resources.set(button, lifetime);
       actionOwners.set(button, extension);
-      available.delete(extension.id);
-      button.type = 'button';
-      button.className = 'message-action';
-      button.dataset.messageAction = extension.id;
-      if (button.title !== extension.successLabel && !button.disabled) {
-        button.title = extension.label;
-        button.setAttribute('aria-label', extension.label);
-      }
-      if (!button.parentElement) button.append(icon(extension.icon));
-      button.onclick = () => {
+      let timer: number | undefined;
+      const restore = () => setIconButtonContent(button, label, actionIcon);
+      signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+      button.onclick = async () => {
+        if (signal.aborted) return;
+        clearTimeout(timer);
+        restore();
         button.disabled = true;
-        const signal = lifetime.signal;
-        void Promise.resolve()
-          .then(() => {
-            signal.throwIfAborted();
-            return extension.run({
-              ...(actionContext.get(wrapper) ?? context),
-              leafId: current().leafId,
-              signal,
-            });
-          })
-          .then(() => {
-            if (!signal.aborted && extension.successLabel) {
-              button.title = extension.successLabel;
-              button.setAttribute('aria-label', extension.successLabel);
-            }
-          })
-          .catch((error) => {
-            if (signal.aborted) return;
-            button.title = error instanceof Error ? error.message : String(error);
-            button.setAttribute('aria-label', 'Action failed: ' + button.title);
-          })
-          .finally(() => {
-            button.disabled = false;
+        try {
+          await extension.run({
+            ...required(actionContext.get(wrapper)),
+            leafId: current().leafId,
+            signal,
           });
+          if (signal.aborted || successLabel === undefined) return;
+          setIconButtonContent(button, successLabel, 'check');
+          timer = window.setTimeout(restore, actionFeedbackMs);
+        } catch (error) {
+          if (signal.aborted) return;
+          button.title = error instanceof Error ? error.message : String(error);
+          button.setAttribute('aria-label', 'Action failed: ' + button.title);
+        } finally {
+          if (!signal.aborted) button.disabled = false;
+        }
       };
-      if (!button.parentElement) group.append(button);
+      group.append(button);
     }
     for (const button of available.values()) remove(button);
   }

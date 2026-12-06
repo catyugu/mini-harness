@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import { browserTest as test, chooseModel } from '../support/browser.ts';
+import { expectPresent } from '../support/required.ts';
 
 const picture = resolve('packages/ui-runtime/src/assets/icon-192.png');
 
@@ -35,6 +36,27 @@ test('revising a message restores its image and can remove it on the new branch'
   await page.locator('#composer input[type=file]').setInputFiles(picture);
   await send.click();
   await expect(assistant).toHaveText('Response: Original prompt');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const actions = page.locator('.assistant-turn');
+  const copy = actions.getByRole('button', { name: 'Copy message', exact: true });
+  const originalIcon = expectPresent(await copy.locator('svg path').getAttribute('d'), 'Copy icon');
+  await copy.click();
+  const copied = actions.getByRole('button', { name: 'Copied', exact: true });
+  await expect(copied).toHaveAttribute('title', 'Copied');
+  await expect(copied.locator('svg path')).not.toHaveAttribute('d', originalIcon);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Response: Original prompt');
+  await expect(copy.locator('svg path')).toHaveAttribute('d', originalIcon);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: () => Promise.reject(new Error('Clipboard rejected')),
+    }),
+  );
+  await copy.click();
+  const failed = actions.getByRole('button', { name: 'Action failed: Clipboard rejected' });
+  await expect(failed.locator('svg path')).toHaveAttribute('d', originalIcon);
+  await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, 'writeText'));
+
   await thumbnail.click();
   const preview = page.getByRole('dialog', { name: 'icon-192.png' });
   await expect(preview.getByRole('img', { name: 'icon-192.png' })).toHaveJSProperty('naturalWidth', 192);

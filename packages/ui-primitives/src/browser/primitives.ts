@@ -248,6 +248,8 @@ export function choicePicker<T>(label: string, onSelect: (value: T) => void, sig
   };
 }
 
+export const actionFeedbackMs = 1500;
+
 export function iconButton(label: string, name: Parameters<typeof icon>[0], className?: string) {
   const node = document.createElement('button');
   node.type = 'button';
