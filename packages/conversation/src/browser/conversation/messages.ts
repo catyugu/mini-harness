@@ -8,13 +8,13 @@ import type {
   TurnFooterRenderer,
 } from '../history-api.ts';
 import { icon } from '@mini-harness/ui-primitives/icons';
-import { recordRow } from '@mini-harness/ui-primitives/primitives';
+import { recordRow, required } from '@mini-harness/ui-primitives/primitives';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
 import type { MessageContributions } from '../history-api.ts';
-import { groupHistory, textOf } from './timeline.ts';
+import { groupHistory, splitTurn, textOf } from './timeline.ts';
 import { notificationLabel } from './notification.ts';
 
 export function createMessageView(
@@ -48,7 +48,9 @@ export function createMessageView(
   let consumed = 0;
   let frame: number | undefined;
   bindMarkdownNavigation(messages, signal, {
-    selector: '.assistant-turn > .message.assistant.markdown a[href]',
+    selector:
+      '.assistant-turn > .message.assistant.markdown a[href], ' +
+      '.execution-group > .ui-record-body > .message.assistant.markdown a[href]',
     open(path) {
       if (path.startsWith('/')) {
         ctx.harnessBrowser.report('Use a workspace-relative file link.');
@@ -382,21 +384,26 @@ export function createMessageView(
       return node;
     }
 
+    function disclosure(key: string, className: string, title: string, children: HTMLElement[]) {
+      const group = retain(key, undefined, () => {
+        const node = recordRow(document.createElement('span'), document.createElement('div'));
+        node.classList.add(className);
+        return node;
+      });
+      const label = required(group.querySelector('.ui-record-label'));
+      if (label.textContent !== title) label.textContent = title;
+      reconcile(required(group.querySelector<HTMLElement>('.ui-record-body')), children);
+      return group;
+    }
+
     function renderPart(
       part: Extract<ReturnType<typeof groupHistory>[number], { type: 'turn' }>['parts'][number],
     ) {
       switch (part.type) {
         case 'process': {
-          const group = retain('process:' + part.id, undefined, () => {
-            const node = recordRow(document.createElement('span'), document.createElement('div'));
-            node.classList.add('process-group');
-            return node;
-          });
-          const label = group.querySelector('.ui-record-label')!;
           const count = part.records.length;
-          label.textContent = count === 1 ? '1 process step' : count + ' process steps';
-          reconcile(group.querySelector('.ui-record-body')!, part.records.map(record));
-          return group;
+          const label = count === 1 ? '1 process step' : count + ' process steps';
+          return disclosure('process:' + part.id, 'process-group', label, part.records.map(record));
         }
         case 'partial':
           return preview;
@@ -426,7 +433,29 @@ export function createMessageView(
             node.className = 'message-row assistant assistant-turn';
             return node;
           });
-          const children = row.parts.map(renderPart);
+          const { execution, reply } = splitTurn(row.parts);
+          const children: HTMLElement[] = [];
+          if (execution.length) {
+            const count = execution.reduce(
+              (total, part) => total + (part.type === 'process' ? part.records.length : 0),
+              0,
+            );
+            const steps = count === 1 ? '1 step' : count + ' steps';
+            const timing = run?.id === row.runId ? run : undefined;
+            const label = timing?.finishedAt
+              ? 'Worked for ' +
+                Math.max(
+                  0,
+                  Math.floor((Date.parse(timing.finishedAt) - Date.parse(timing.createdAt)) / 1000),
+                ) +
+                ' s · ' +
+                steps
+              : steps;
+            children.push(
+              disclosure('execution:' + row.id, 'execution-group', label, execution.map(renderPart)),
+            );
+          }
+          children.push(...reply.map(renderPart));
           if (row.target) {
             children.push(messageActions(wrapper, row.target, row.target.messages.at(-1)!.timestamp));
             const { sessionId } = current();
