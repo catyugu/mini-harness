@@ -128,7 +128,10 @@ export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutp
       const terminal = new Terminal(id, shell, command.cwd, access, child, maxOutputBytes, {
         filesChanged: () => invalidate(id),
         released: retire,
-        failed: (error) => ctx.logger.error(error),
+        failed(terminal, error) {
+          ctx.logger.error(error);
+          retire(terminal);
+        },
       });
       terminals.set(terminal.id, terminal);
       return terminal.info();

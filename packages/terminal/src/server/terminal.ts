@@ -12,8 +12,8 @@ export interface TerminalCallbacks {
   filesChanged(): void;
   /** The provider released the native resource, so the terminal has no future. */
   released(terminal: Terminal): void;
-  /** The terminal stopped consuming or reaping its process, so it ends there. */
-  failed(error: unknown): void;
+  /** Reports an infrastructure failure and retires the terminal. */
+  failed(terminal: Terminal, error: unknown): void;
 }
 
 /**
@@ -28,8 +28,6 @@ export class Terminal {
   private readonly output: TerminalOutput;
   private readonly watchers = new Set<() => void>();
   private readonly providerReleased: () => void;
-  /** The process end, which stays unknown when its resources cannot be released. */
-  private readonly reaped: Promise<ProcessExit>;
   private closed?: Promise<void>;
 
   constructor(
@@ -45,17 +43,14 @@ export class Terminal {
     // real one would. Such a reply is addressed to the program that asked, and
     // only the native terminal can say whether that program is still there.
     this.output = new TerminalOutput(child.size, limit, (data) => {
-      child.write(data);
+      try {
+        child.write(data);
+      } catch (error) {
+        callbacks.failed(this, error);
+      }
     });
     this.providerReleased = () => callbacks.released(this);
     child.signal.addEventListener('abort', this.providerReleased, { once: true });
-    this.reaped = child.finished.then(
-      (status) => status,
-      (error: unknown) => {
-        callbacks.failed(error);
-        return { code: null, signal: null };
-      },
-    );
     // Parsing is asynchronous, so consuming the stream in order is what bounds
     // the unparsed backlog.
     this.drained = this.settle();
@@ -84,29 +79,36 @@ export class Terminal {
   }
 
   close() {
-    if (this.state.status !== 'closing') {
-      const { status } = this.state;
-      this.state = { status: 'closing' };
-      this.child.signal.removeEventListener('abort', this.providerReleased);
-      this.notify();
-      if (status === 'running') this.child.terminate();
-    }
-    this.closed ??= this.drained.then(() => this.output.dispose());
-    return this.closed;
+    return (this.closed ??= this.finishClose());
   }
 
-  /** Runs the terminal until its screen is final, releasing it on every path. */
-  private async settle() {
+  private async finishClose() {
+    const { status } = this.state;
+    this.state = { status: 'closing' };
+    this.child.signal.removeEventListener('abort', this.providerReleased);
+    this.notify();
     try {
-      await this.consume();
-    } catch (error) {
-      // A screen that stopped updating is not the terminal's state, so the
-      // terminal ends instead of reporting output it no longer follows.
-      this.callbacks.failed(error);
-      this.child.terminate();
+      if (status === 'running') this.child.terminate();
+    } finally {
+      await this.drained.finally(() => this.output.dispose());
     }
-    const exit = await this.reaped;
-    if (this.state.status === 'running') this.state = { status: 'exited', exit };
+  }
+
+  private async settle() {
+    const fail = (error: unknown) => {
+      this.callbacks.failed(this, error);
+      throw error;
+    };
+    const [consumption, process] = await Promise.allSettled([
+      this.consume().catch(fail),
+      this.child.finished.catch(fail),
+    ]);
+    if (
+      this.state.status === 'running' &&
+      consumption.status === 'fulfilled' &&
+      process.status === 'fulfilled'
+    )
+      this.state = { status: 'exited', exit: process.value };
     this.notify();
     this.callbacks.filesChanged();
   }
