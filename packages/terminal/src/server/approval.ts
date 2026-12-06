@@ -18,6 +18,7 @@ export type TerminalAccess = 'explicit' | 'fullAccess';
 
 export type ShellApprovals = ReturnType<typeof setupApprovals>;
 
+type ApprovalKind = 'command' | 'terminal';
 type Grant = Exclude<ApprovalChoice, 'deny'> | 'fullAccess';
 type Decision = Grant | 'deny' | 'expired' | 'cancelled';
 
@@ -35,7 +36,10 @@ type Authorize = () => ToolPermission;
 export function setupApprovals(ctx: Context, timeoutMs: number) {
   const sessions = ctx.harnessSessions;
   const changes = ctx.harnessChanges;
-  const pending = new Map<string, { info: ShellApproval; settle: (decision: Decision) => void }>();
+  const pending = new Map<
+    string,
+    { kind: ApprovalKind; info: ShellApproval; settle: (decision: Decision) => void }
+  >();
   const approvedCommands = new Map<string, Set<string>>();
   const approvedTerminals = new Set<string>();
 
@@ -71,7 +75,12 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     });
   }
 
-  function request<T>(approval: Omit<ShellApproval, 'id'>, signal: AbortSignal, accept: (grant: Grant) => T) {
+  function request<T>(
+    kind: ApprovalKind,
+    approval: Omit<ShellApproval, 'id'>,
+    signal: AbortSignal,
+    accept: (grant: Grant) => T,
+  ) {
     signal.throwIfAborted();
     const { sessionId } = approval;
     return new Promise<T>((resolve, reject) => {
@@ -106,7 +115,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       const timer = setTimeout(() => settle('expired'), timeoutMs);
       timer.unref();
       signal.addEventListener('abort', abort, { once: true });
-      pending.set(info.id, { info, settle });
+      pending.set(info.id, { kind, info, settle });
       approvalChanged(sessionId);
     });
   }
@@ -125,6 +134,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     const key = JSON.stringify([dialect.id, dialect.file, cwd, source]);
     if (approvedCommands.get(sessionId)?.has(key)) return;
     await request(
+      'command',
       {
         sessionId,
         cwd,
@@ -160,20 +170,29 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       const current = permission(sessionId, 'terminal_open', signal, caller);
       if (grant === 'fullAccess' && current !== 'fullAccess')
         throw new ApprovalDenied('Full access was revoked');
-      if (grant === 'session') approvedTerminals.add(sessionId);
-      return open(grant === 'fullAccess' ? 'fullAccess' : 'explicit', caller);
+      if (grant !== 'session') return open(grant === 'fullAccess' ? 'fullAccess' : 'explicit', caller);
+
+      approvedTerminals.add(sessionId);
+      try {
+        return open('explicit', caller);
+      } finally {
+        for (const { kind, info, settle } of pending.values()) {
+          if (kind === 'terminal' && info.sessionId === sessionId) settle('once');
+        }
+      }
     }
 
     if (mode === 'fullAccess') return launch('fullAccess');
-    if (approvedTerminals.has(sessionId)) return launch('session');
+    if (approvedTerminals.has(sessionId)) return launch('once');
     return request(
+      'terminal',
       {
         sessionId,
         cwd: command.cwd,
         interpreter: command.file,
         title: 'Interactive terminal',
         message:
-          'Allow interactive programs in this conversation? A session grant also allows future terminals.',
+          'Allow interactive programs? A session grant covers pending and future terminals in this conversation.',
         choices: approvalChoices,
       },
       signal,

@@ -23,6 +23,10 @@ import type { MessageContributions } from '../history-api.ts';
 import { groupHistory, splitTurn, textOf } from './timeline.ts';
 import { notificationLabel } from './notification.ts';
 
+function processStepLabel(count: number) {
+  return count === 1 ? '1 process step' : count + ' process steps';
+}
+
 export function createMessageView(
   ctx: Context,
   signal: AbortSignal,
@@ -402,8 +406,7 @@ export function createMessageView(
     ) {
       switch (part.type) {
         case 'process': {
-          const count = part.records.length;
-          const label = count === 1 ? '1 process step' : count + ' process steps';
+          const label = processStepLabel(part.records.length);
           return disclosure('process:' + part.id, 'process-group', label, part.records.map(record));
         }
         case 'partial':
@@ -441,17 +444,7 @@ export function createMessageView(
               (total, part) => total + (part.type === 'process' ? part.records.length : 0),
               0,
             );
-            const steps = count === 1 ? '1 step' : count + ' steps';
-            const timing = run?.id === row.runId ? run : undefined;
-            const label = timing?.finishedAt
-              ? 'Worked for ' +
-                Math.max(
-                  0,
-                  Math.floor((Date.parse(timing.finishedAt) - Date.parse(timing.createdAt)) / 1000),
-                ) +
-                ' s · ' +
-                steps
-              : steps;
+            const label = processStepLabel(count);
             children.push(
               disclosure('execution:' + row.id, 'execution-group', label, execution.map(renderPart)),
             );

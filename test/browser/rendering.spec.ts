@@ -192,7 +192,7 @@ Below display math`,
       /2 process steps/,
     ]);
     const intermediateLink = execution.getByRole('link', { name: 'intermediate file' });
-    await expect(executionHeader).toHaveText('3 steps');
+    await expect(executionHeader).toHaveText('3 process steps');
     await expect(intermediateLink).toBeHidden();
     await executionHeader.click();
     await intermediateLink.click();
@@ -304,11 +304,11 @@ Below display math`,
   await markdown.getByRole('link', { name: 'Same file', exact: true }).click();
   await expect(sampleTab).toHaveCount(1);
   await expect(sampleTab).toHaveAttribute('aria-selected', 'true');
-  await expect(executionHeader).toHaveText(/Worked for \d+ s · 4 steps/);
+  await expect(executionHeader).toHaveText('4 process steps');
   await page.reload();
   await expect(markdown).toBeVisible();
   await expect(execution).toHaveJSProperty('open', false);
-  await expect(executionHeader).toHaveText(/Worked for \d+ s · 4 steps/);
+  await expect(executionHeader).toHaveText('4 process steps');
   await executionHeader.click();
   await expect(execution.getByRole('link', { name: 'intermediate file' })).toBeVisible();
 
@@ -317,7 +317,7 @@ Below display math`,
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText('Added notes', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
-  await expect(execution).toHaveCount(1);
+  await expect(executionHeader).toHaveText('4 process steps');
   await prompt.fill('  /compact  ');
   await prompt.press('Enter');
   const checkpoint = page.getByText('Context compacted', { exact: true });
