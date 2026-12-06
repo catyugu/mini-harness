@@ -16,7 +16,8 @@
   },
   "miniHarness": {
     "profileModules": {
-      "@mini-harness/shell": "./src/manifest.ts"
+      "@mini-harness/shell": "./src/manifest.ts",
+      "@mini-harness/shell-terminal": "./src/terminal-manifest.ts"
     }
   }
 }

@@ -5,8 +5,10 @@ import { startTestProfile } from '../../../test/support/profile.ts';
 import { createFixturePaths } from '../../../test/support/mock-provider.ts';
 import { runShellCommand } from '../src/server/command.ts';
 import { dangerousCommand } from '../src/server/risk.ts';
+import { TerminalOutput } from '../src/server/terminal-output.ts';
 import { readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import type { ShellDialect } from '../src/shared/dialects.ts';
 
 const node = (code: string): ProcessCommand => ({
   file: process.execPath,
@@ -67,31 +69,44 @@ test('each stream preserves Unicode across chunks and spills complete characters
 });
 
 test('danger detection recognizes literal commands and options rather than text', () => {
-  const cases: [boolean, string, boolean][] = [
-    [false, 'echo reboot', false],
-    [false, 'rg "rm -rf" src', false],
-    [false, 'git log --grep="shutdown"', false],
-    [false, 'git clean -nfd', false],
-    [false, 'git clean --exclude -f', false],
-    [false, 'git reset --help', false],
-    [false, 'rm -- -rf', false],
-    [false, 'echo "hello; rm -rf build"', false],
-    [false, 'echo ok # rm -rf build', false],
-    [false, 'cat <<EOF\nrm -rf build\nEOF', false],
-    [false, 'rm -rf build', true],
-    [false, 'cd src && git reset --hard', true],
-    [false, 'git -C repo clean -fd', true],
-    [false, 'git push --force-with-lease', true],
-    [false, 'git push --dry-run --force', false],
-    [false, 'git push origin :refs/heads/old', true],
-    [true, 'echo reboot', false],
-    [true, 'echo "ok & rd /s build"', false],
-    [true, 'echo ok ^& rd /s build', false],
-    [true, 'shutdown /a', false],
-    [true, 'RMDIR /S /Q build', true],
-    [true, 'cd src && git.exe reset --hard', true],
-    [true, 'powershell -NoProfile -Command "Remove-Item -Recurse build"', true],
+  const cases: [ShellDialect, string, boolean][] = [
+    ['sh', 'echo reboot', false],
+    ['sh', 'rg "rm -rf" src', false],
+    ['sh', 'git log --grep="shutdown"', false],
+    ['sh', 'git clean -nfd', false],
+    ['sh', 'git clean --exclude -f', false],
+    ['sh', 'git reset --help', false],
+    ['sh', 'rm -- -rf', false],
+    ['sh', 'echo "hello; rm -rf build"', false],
+    ['sh', 'echo ok # rm -rf build', false],
+    ['sh', 'cat <<EOF\nrm -rf build\nEOF', false],
+    ['sh', 'rm -rf build', true],
+    ['sh', 'cd src && git reset --hard', true],
+    ['sh', 'git -C repo clean -fd', true],
+    ['sh', 'git push --force-with-lease', true],
+    ['sh', 'git push --dry-run --force', false],
+    ['sh', 'git push origin :refs/heads/old', true],
+    ['cmd', 'echo reboot', false],
+    ['cmd', 'echo "ok & rd /s build"', false],
+    ['cmd', 'echo ok ^& rd /s build', false],
+    ['cmd', 'shutdown /a', false],
+    ['cmd', 'RMDIR /S /Q build', true],
+    ['cmd', 'cd src && git.exe reset --hard', true],
+    ['pwsh', "Write-Output 'Remove-Item -Recurse build'", false],
+    ['pwsh', 'Get-Location; Remove-Item -Recurse build', true],
+    ['cmd', 'powershell -NoProfile -Command "Remove-Item -Recurse build"', true],
   ];
-  for (const [windows, command, risky] of cases)
-    assert.equal(Boolean(dangerousCommand(command, windows)), risky, command);
+  for (const [dialect, command, risky] of cases)
+    assert.equal(Boolean(dangerousCommand(command, dialect)), risky, command);
+});
+
+test('terminal output retains complete UTF-8 characters and removes split escape sequences', () => {
+  const output = new TerminalOutput(9);
+  output.append('前\x1b[3');
+  output.append('1m红\x1b]title');
+  output.append('\x1b\\😀z');
+  assert.deepEqual(output.read(0), { output: '红😀z', cursor: 11, truncated: true });
+  assert.deepEqual(output.read(6), { output: '😀z', cursor: 11, truncated: false });
+  assert.deepEqual(output.read(11), { output: '', cursor: 11, truncated: false });
+  assert.throws(() => output.read(12), /ahead/);
 });

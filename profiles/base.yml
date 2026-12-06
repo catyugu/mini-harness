@@ -62,6 +62,9 @@ plugins:
     live: true
   - id: shell
     name: '@mini-harness/shell'
+  - id: shell-terminal
+    name: '@mini-harness/shell-terminal'
+    disabled: true
   - id: session-helper
     name: '@mini-harness/session-helper'
   - id: process
