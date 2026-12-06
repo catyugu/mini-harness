@@ -8,7 +8,7 @@ export class EntryUpdateError extends Error {
   name = 'EntryUpdateError'
 
   constructor(readonly entryId: string, cause: unknown) {
-    super('Plugin ' + entryId + ': ' + String(cause), { cause })
+    super('Plugin ' + entryId + ': ' + (cause instanceof Error ? cause.message : String(cause)), { cause })
   }
 }
 

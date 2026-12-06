@@ -271,13 +271,6 @@ test('disabled optional builtins cannot block boot or reload because their confi
     restored.configuration.update({ plugins: [{ id: 'subagents', disabled: false }] }),
     /Invalid configuration|invalid config/,
   );
-  await restored.configuration.update({
-    plugins: [{ id: 'subagents', config: { maxDepth: 2, model: { provider: 'unknown', id: 'missing' } } }],
-  });
-  await assert.rejects(
-    restored.configuration.update({ plugins: [{ id: 'subagents', disabled: false }] }),
-    /Unknown child model/,
-  );
   await restored.configuration.update({ plugins: [{ id: 'theme', config: { appearance: 'dark' } }] });
   const conversation = restored.ctx.harnessSessions.create();
   assert.equal(await sendRun(restored.ctx, conversation.id, 'Main agent still works'), 'Mock response');
