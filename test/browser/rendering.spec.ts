@@ -7,6 +7,68 @@ import { writeJson } from '@mini-harness/platform/json';
 import { browserTest as test } from '../support/browser.ts';
 import { writePlugin } from '../support/plugin-fixture.ts';
 
+test('renders and freezes Markdown blocks across streamed chunks', async ({ page, launch }) => {
+  const { host } = await launch();
+  await page.goto(host.url);
+  const result = await page.evaluate(async (moduleUrl) => {
+    const { createStreamingMarkdown, renderMarkdown } = await import(moduleUrl);
+    const target = document.createElement('div');
+    const stream = createStreamingMarkdown(target);
+    const rawHtml = '<p class="overlay">Literal &amp; text</p><img src="missing">';
+    stream.append('# Heading\r');
+    const heading = target.firstElementChild;
+    stream.append(
+      '\n\r\nA<br> **bold** [reference][later].\r\n\r\n' + rawHtml + '\r\n\r\n```js\r\nconst value = 1;\r',
+    );
+    const openFence = target.querySelector('pre code')?.textContent?.trimEnd();
+    stream.append('\n```\r\n\r\n| Column |\r\n| --- |\r\n| Item |\r\n\r\n- [x] Ready\r\n\r\n');
+    const code = target.querySelector('pre code');
+    stream.append('[later]: https://example.test\r\n\r\n[Unsafe](javascript:void(0))');
+    const preview = {
+      heading: target.querySelector('h1')?.textContent,
+      retainedHeading: heading === target.firstElementChild,
+      retainedCode: code === target.querySelector('pre code'),
+      literalInline: target.querySelector('p')?.textContent,
+      literalBlock: target.textContent?.includes(rawHtml),
+      strong: target.querySelector('strong')?.textContent,
+      openFence,
+      copy: target.querySelector('button')?.textContent,
+      table: target.querySelector('.markdown-table table td')?.textContent,
+      task: target.querySelector('input:checked:disabled') !== null,
+      sanitized: target.querySelector('img, .overlay, a[href]') === null,
+    };
+    stream.reset();
+    stream.append('A new stream');
+    const afterReset = target.textContent?.trim();
+    renderMarkdown(target, 'A<br>B\n\n' + rawHtml);
+    return {
+      preview,
+      afterReset,
+      finalized: {
+        lineBreak: target.querySelector('p > br') !== null,
+        sanitized: target.querySelector('img, .overlay') === null,
+      },
+    };
+  }, '/packages/ui-primitives/src/browser/markdown.js');
+  expect(result).toEqual({
+    preview: {
+      heading: 'Heading',
+      retainedHeading: true,
+      retainedCode: true,
+      literalInline: 'A<br> bold [reference][later].',
+      literalBlock: true,
+      strong: 'bold',
+      openFence: 'const value = 1;',
+      copy: 'Copy',
+      table: 'Item',
+      task: true,
+      sanitized: true,
+    },
+    afterReset: 'A new stream',
+    finalized: { lineBreak: true, sanitized: true },
+  });
+});
+
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
   const longLine = 'x'.repeat(1200);
   let continueTools!: () => void;

@@ -33,18 +33,12 @@ function mountHistory(ctx: Context, signal: AbortSignal) {
     () => void composer.retry(),
   );
 
-  function render() {
-    const { history, run, partial, records } = runs.get();
-    if (history) view.history(history.timeline, run, partial, records);
-    else view.reset();
-  }
-  extensions.subscribe(render, signal);
-  runs.subscribe(['history', 'run', 'records'], render, signal);
+  extensions.subscribe(view.render, signal);
+  runs.subscribe(['history', 'run', 'records'], view.render, signal);
   runs.subscribe(
-    ['partial'],
+    ['partial', 'partialId'],
     () => {
-      const { partial } = runs.get();
-      if (!view.partial(partial)) render();
+      if (!view.updatePartial()) view.render();
     },
     signal,
   );
@@ -54,7 +48,7 @@ function mountHistory(ctx: Context, signal: AbortSignal) {
     if (!sending && next) view.follow();
     sending = next;
   }, signal);
-  render();
+  view.render();
   return viewport;
 }
 

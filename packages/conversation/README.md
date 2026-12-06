@@ -35,6 +35,8 @@ The independently mounted `composer-view` entry occupies key `composer` in `conv
 
 Plugins contribute above the composer through `conversation.composer-header`. The composer groups auxiliary controls from `conversation.composer` in an overflow menu when space is limited. `conversation.composer-primary` reserves an inline space for a primary control. Plugins own their controls and size them to fit the space provided. See the [composer replacement example](../../docs/examples/browser-panel/web/composer.ts).
 
+The history view renders assistant Markdown as text arrives and coalesces text updates per animation frame. The projection's `partialId` stays constant while `partial` grows by appending and changes when it is reset or replaced. Committed messages render immediately from history with the standard [Markdown renderer](../ui-primitives/README.md#markdown-and-lifecycle).
+
 Assistant replies can link to workspace files with standard Markdown, for example `[README.md](README.md)` or `[My File.md](<docs/My File.md>)`. The paths are relative to the conversation’s workspace. Percent-encode URL special characters in filenames, such as `%23` for `#` and `%25` for `%`. [File Preview](../file-preview/README.md) opens the destination in the workspace panel and reuses an existing tab for the same path. In user messages, `@"README.md"` remains the file reference syntax.
 
 ## Message and record extensions

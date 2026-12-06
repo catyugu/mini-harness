@@ -33,7 +33,7 @@ type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' }> | Turn;
 export function groupHistory(
   entries: readonly RunHistoryEntry[],
   runId: string | undefined,
-  partial: string,
+  hasPartial: boolean,
   records: readonly LiveRecord[],
 ): HistoryRow[] {
   const rows: HistoryRow[] = [];
@@ -99,7 +99,7 @@ export function groupHistory(
     }
   }
   for (const entry of records) addRecord(response(runId), entry);
-  if (partial) response(runId).parts.push({ type: 'partial' });
+  if (hasPartial) response(runId).parts.push({ type: 'partial' });
   finish();
   return rows;
 }
