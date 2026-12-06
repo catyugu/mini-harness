@@ -375,7 +375,8 @@ test(
     let cursor = 0;
     let seen = '';
     const read = async (accept: (output: string) => boolean) => {
-      for (let attempt = 0; attempt < 20; attempt++) {
+      const deadline = Date.now() + 10000;
+      while (Date.now() < deadline) {
         const update = await call('terminal_read', { cursor, timeoutMs: 500 });
         assert.ok(update.cursor >= cursor);
         cursor = update.cursor;
