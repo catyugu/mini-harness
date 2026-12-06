@@ -4,9 +4,9 @@ import {
   allowsDetachment,
   dumpProfile,
   ensureProfile,
-  profileSchema,
   recreateProfile,
 } from '@mini-harness/host/profile';
+import { profileSchema } from '@mini-harness/plugin-api/plugin/profile-include';
 import { spawn } from 'node:child_process';
 import { openSync, closeSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

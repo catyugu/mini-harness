@@ -27,7 +27,7 @@ type Transaction = {
 /** Mutation operations for one turn of the tree's queue. */
 export interface EntryComposition {
   update(options: readonly EntryOptions[], transaction?: Transaction): Promise<Map<string, unknown>>
-  children(owner: Context, options: readonly EntryOptions[]): Promise<void>
+  children(owner: Context, options: readonly EntryOptions[], transaction?: Transaction): Promise<Map<string, unknown>>
 }
 
 const group = { apply() {} }
@@ -78,50 +78,53 @@ export class EntryTree {
   }
 
   private readonly composition: EntryComposition = {
-    update: async (options, transaction) => {
-      if (!transaction) {
-        await this.reconcile(this.root, this.context, options)
-        await this.settle()
-        return this.failures()
-      }
-      const previous = [...this.root.values()].map(({ options }) => options)
-      const before = new Map([...this.values()].map(entry => [entry.options.id, {
-        options: entry.options, active: entry.active, error: entry.error,
-      }]))
-      try {
-        await this.reconcile(this.root, this.context, options)
-        await transaction.configure(this.composition)
-        await this.settle()
-        for (const entry of this.values()) {
-          const old = before.get(entry.options.id)
-          if (entry.error !== undefined && (old?.error === undefined ||
-              !entry.matches(old.options) || !sameData(old.options.config, entry.options.config))) {
-            throw new EntryUpdateError(entry.options.id, entry.error)
-          }
-        }
-        transaction.commit()
-      } catch (error) {
-        try {
-          await this.reconcile(this.root, this.context, previous)
-          await transaction.restore(this.composition)
-          await this.settle()
-          for (const [id, old] of before) {
-            if (old.active && !this.get(id)?.active) {
-              throw new Error('Could not reactivate plugin ' + id, { cause: this.get(id)?.error })
-            }
-          }
-        } catch (restore) {
-          throw new AggregateError([error, restore], 'Could not restore plugin configuration')
-        }
-        throw error
-      }
-      return this.failures()
-    },
-    children: async (owner, options) => {
+    update: (options, transaction) => this.updateEntries(this.root, this.context, options, transaction),
+    children: (owner, options, transaction) => {
       const entry = this.get(owner.fiber.entry!.options.id)
       if (entry?.fiber !== owner.fiber) throw new Error('Entry does not own this composition')
-      await this.reconcile(entry.children, owner, options)
+      return this.updateEntries(entry.children, owner, options, transaction)
     },
+  }
+
+  private async updateEntries(entries: Entries, context: Context, options: readonly EntryOptions[], transaction?: Transaction) {
+    if (!transaction) {
+      await this.reconcile(entries, context, options)
+      await this.settle()
+      return this.failures()
+    }
+    const previous = [...entries.values()].map(({ options }) => options)
+    const before = new Map([...walk(entries)].map(entry => [entry.options.id, {
+      options: entry.options, active: entry.active, error: entry.error,
+    }]))
+    try {
+      await this.reconcile(entries, context, options)
+      await transaction.configure(this.composition)
+      await this.settle()
+      for (const entry of walk(entries)) {
+        const old = before.get(entry.options.id)
+        if (entry.error !== undefined && (old?.error === undefined ||
+            !entry.matches(old.options) || !sameData(old.options.config, entry.options.config))) {
+          throw new EntryUpdateError(entry.options.id, entry.error)
+        }
+      }
+      transaction.commit()
+    } catch (error) {
+      try {
+        await this.reconcile(entries, context, previous)
+        await transaction.restore(this.composition)
+        await this.settle()
+        for (const [id, old] of before) {
+          if (old.active && !this.get(id)?.active) {
+            throw new Error('Could not reactivate plugin ' + id, { cause: this.get(id)?.error })
+          }
+        }
+      } catch (restore) {
+        throw new AggregateError([error, restore], 'Could not restore plugin configuration')
+      }
+      throw error
+    }
+    return this.failures()
+
   }
 
   private enqueue<T>(work: () => Promise<T>) {
@@ -173,9 +176,10 @@ export class EntryTree {
     }))
     await this.waitForEntries([...entries.values()])
     await Promise.all([...entries.values()].map(entry => {
-      if (entry.options.entries && entry.active) {
-        return this.apply(entry.children, entry.fiber!.ctx, entry.options.entries)
-      }
+      if (!entry.active) return
+      const owner = entry.fiber!.ctx
+      if (entry.module?.composeEntries) return entry.module.composeEntries(owner, this.composition)
+      if (entry.options.entries) return this.apply(entry.children, owner, entry.options.entries)
     }))
   }
 

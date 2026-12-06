@@ -1,9 +1,9 @@
 import { bootProfile } from '@mini-harness/host/application';
-import { initializeProfile, loadProfile } from '@mini-harness/host/profile';
+import { initializeProfile, profileFile } from '@mini-harness/host/profile';
+import { readProfile } from '@mini-harness/plugin-api/plugin/profile-include';
 import { writeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import { Context } from 'mini-harness/cordis';
 import { join } from 'node:path';
 
 export async function startTestProfile(paths: Paths, name: string, plugins: readonly ProfileEntry[]) {
@@ -13,7 +13,7 @@ export async function startTestProfile(paths: Paths, name: string, plugins: read
 }
 
 export function storedProfile(paths: Paths, name = 'web') {
-  return loadProfile(name, paths, new Context()).profile.settings;
+  return readProfile(profileFile(name, paths));
 }
 
 export class MiniHarnessRuntime {

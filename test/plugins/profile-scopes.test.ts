@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { initializeProfile, loadProfile } from '@mini-harness/host/profile';
+import { initializeProfile } from '@mini-harness/host/profile';
+import { writeJson } from '@mini-harness/platform/json';
 import { getPaths } from '@mini-harness/platform/paths';
 import {
   Context,
@@ -31,9 +32,11 @@ const scopePlugin: EntryOptions = { id: 'profile-scopes', module: 'mini-harness/
 
 function fixture(t: TestContext, modules: Record<string, Plugin>, entries: EntryOptions[] = []) {
   const ctx = new Context();
-  const tree = new EntryTree(ctx, async ({ module }) => ({
-    plugin: modules[module] ?? pluginModule(await import(module)),
-  }));
+  const tree = new EntryTree(ctx, async ({ module }) => {
+    if (modules[module]) return { plugin: modules[module] };
+    const namespace = await import(module);
+    return { plugin: pluginModule(namespace), composeEntries: namespace.composeEntries };
+  });
   ctx.provide('harnessLoader', tree);
   t.after(async () => {
     await tree.close();
@@ -240,10 +243,10 @@ test(
     const home = mkdtempSync(join(tmpdir(), 'mini-scope-lifecycle-'));
     t.after(() => rmSync(home, { recursive: true, force: true }));
     const paths = getPaths(home, { MINI_HARNESS_HOME: home });
-    initializeProfile('test', paths);
+    const file = join(initializeProfile('test', paths), 'cordis.yml');
     const records = new Map<string, object>();
     const effects: string[] = [];
-    const { ctx, tree, start } = fixture(
+    const { ctx, tree } = fixture(
       t,
       {
         source: domain('resource', (id) => {
@@ -274,9 +277,15 @@ test(
         { id: 'writer', module: 'profileWriter' },
       ],
     );
-    const { profile } = loadProfile('test', paths, ctx);
-    ctx.provide('harnessProfile', profile);
-    await start({ 'resource:one': { entries: [{ id: 'scoped', module: 'scoped' }] } });
+    writeJson(file, {
+      plugins: [scopePlugin, { id: 'source', module: 'source' }, { id: 'writer', module: 'profileWriter' }],
+      scopes: { 'resource:one': { entries: [{ id: 'scoped', module: 'scoped' }] } },
+    });
+    await tree.update([{
+      id: '@profile',
+      module: 'mini-harness/plugins/profile-include',
+      config: { file, patches: [] },
+    }]);
     records.set('one', createScopeKey());
     await ctx.harnessProfileScopes.changed('resource:one');
     assert.equal(tree.get('resource:one/scoped')?.active, true);

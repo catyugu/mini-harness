@@ -1,6 +1,6 @@
 # Host
 
-Host turns a named Profile into a running Cordis application. It owns Profile loading and persistence, the application lifetime, and the instance lock and process controls used by the CLI. Profile entries activate domain services and optional interfaces such as the Web listener.
+Host turns a named Profile into a running Cordis application. It owns Profile selection, the application lifetime, and the instance lock and process controls used by the CLI. Profile entries activate domain services and optional interfaces such as the Web listener.
 
 ## Usage
 
@@ -17,7 +17,7 @@ The first command inspects the effective configuration without importing plugins
 
 ## Composition and ownership
 
-- [profile.ts](src/profile.ts) provides `harnessProfile`. It composes YAML layers, asks the Loader to reconcile candidate edits and persists accepted edits to `cordis.yml`.
+- [profile.ts](src/profile.ts) selects and initializes named Profile directories and provides CLI inspection. The [Profile Include](../plugin-api/src/include.ts) plugin owns YAML composition and persistence.
 - [application.ts](src/application.ts) creates the root Context and supplies runtime paths (`harnessState`) and launcher inputs (`harnessLaunch`). The server Loader (`harnessLoader`) owns root Entries and scoped groups. The application returns its Context and an idempotent asynchronous `close()` operation.
 - [process.ts](src/process.ts) owns the application-home instance lock and serves `status` and `stop` on a local control endpoint. It authenticates these requests using a private per-launch credential. The process controls work for any Profile.
 
@@ -25,7 +25,7 @@ The root CLI owns terminal signals and detached child launch. A custom Profile c
 
 ## Lifecycle and failures
 
-Boot mounts the selected entries, configures their scopes, and awaits `harness/ready`, `harness/start` and `harness/open` in order. The Loader records activation failures and checks that the Profile's required Entries are active. An inactive required Entry or a startup hook failure closes the partial application and fails the launch.
+Boot mounts the Profile Include and awaits `harness/ready`, `harness/start` and `harness/open` in order. The Loader records activation failures and checks that the Profile's required Entries are active. An inactive required Entry or a startup hook failure closes the partial application and fails the launch.
 
 Shutdown emits `harness/seal`, awaits `harness/quiesce` and `harness/drain`, and closes the Profile tree. Cleanup advances to later stages if an earlier stage fails. An application can call `harnessLaunch.shutdown(exitCode)` to initiate this sequence. The CLI aborts `harnessLaunch.signal` when shutdown starts so long-running startup hooks can stop promptly.
 

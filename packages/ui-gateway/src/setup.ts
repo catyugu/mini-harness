@@ -46,7 +46,7 @@ export function setup(ctx: Context) {
   const projections = new Map<Fiber, () => void>();
   function track(fiber: Fiber) {
     const id = fiber.entry?.options.id;
-    if (id === undefined) return;
+    if (id === undefined || id.startsWith('@')) return;
     if (fiber.uid === null) {
       projections.get(fiber)?.();
       projections.delete(fiber);

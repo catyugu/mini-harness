@@ -18,6 +18,6 @@ For differences from upstream, see the [vendored source and local changes](../ve
 
 ## Product-specific mechanisms
 
-Host resolves Profile layers and persists accepted configuration. The server Loader owns the Entry Tree. Profile Scopes binds configured resource identities to Loader groups, and UI Gateway publishes browser assets. Runtime scope keys and persistent Profile addresses are distinct. See [scoped providers](scoped-providers.md). Feature services own their state. The browser has its own Context and Fibers and connects to the server over HTTP.
+The Profile Include plugin resolves Profile layers and persists accepted configuration. The server Loader owns the Entry Tree. Profile Scopes binds configured resource identities to Loader groups, and UI Gateway publishes browser assets. Runtime scope keys and persistent Profile addresses are distinct. See [scoped providers](scoped-providers.md). Feature services own their state. The browser has its own Context and Fibers and connects to the server over HTTP.
 
 Read [composition](subsystems/composition.md) for the full application flow and [create a plugin](cookbook/creating-a-plugin.md) for an end-to-end example.

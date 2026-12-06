@@ -1,4 +1,5 @@
 import { FiberState, Inject, isObject, type Context, type Fiber, type FiberEntry, type Plugin } from '@mini-harness/cordis'
+import type { EntryComposition } from './tree.ts'
 
 // Profile configs are data. Object key order has no effect on activation.
 export function sameData(left: unknown, right: unknown): boolean {
@@ -29,6 +30,7 @@ export interface LoadedModule {
   url?: string
   metadata?: unknown
   prepare?: (ctx: Context) => void | Promise<void>
+  composeEntries?: (ctx: Context, composition: EntryComposition) => void | Promise<void>
 }
 
 export type ModuleResolver = (entry: EntryOptions) => LoadedModule | Promise<LoadedModule>

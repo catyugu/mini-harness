@@ -40,7 +40,7 @@ export function setup(ctx: Context) {
 
   add('GET', '/api/plugins/diagnostics', () =>
     [...loader.values()].flatMap(({ active, options, fiber }) => {
-      if (!active || !fiber || options.module === 'cordis:group') return [];
+      if (!active || !fiber || options.id.startsWith('@') || options.module === 'cordis:group') return [];
       return [
         {
           id: options.id,
