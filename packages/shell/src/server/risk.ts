@@ -1,6 +1,10 @@
+import type { ShellDialect } from '../shared/dialects.ts';
+
 // Recognize simple literal commands for accident prevention, not containment.
 // Unsupported shell grammar is deliberately left to the shell.
-function* simpleCommands(source: string, windows: boolean): Generator<string[]> {
+function* simpleCommands(source: string, dialect: ShellDialect): Generator<string[]> {
+  const cmd = dialect === 'cmd';
+  const powershell = dialect === 'pwsh' || dialect === 'powershell';
   let words: string[] = [];
   let word: string | undefined;
   let quote = '';
@@ -14,15 +18,16 @@ function* simpleCommands(source: string, windows: boolean): Generator<string[]> 
   for (let i = 0; i < source.length; i++) {
     const c = source[i];
     const next = source[i + 1];
-    if (!windows && quote !== "'" && (c === '`' || (c === '$' && next === '('))) return;
-    if (windows ? !quote && c === '^' : quote !== "'" && c === '\\') {
+    if (!cmd && quote !== "'" && ((c === '`' && !powershell) || (c === '$' && next === '('))) return;
+    const escaped = cmd ? !quote && c === '^' : quote !== "'" && c === (powershell ? '`' : '\\');
+    if (escaped) {
       if (!next) return;
-      if (!windows && quote === '"' && !['$', '"', '\\', '\n', '`'].includes(next)) {
+      if (!powershell && !cmd && quote === '"' && !['$', '"', '\\', '\n', '`'].includes(next)) {
         append(c);
         continue;
       }
       i++;
-      if (next !== '\n' || windows) append(next);
+      if (next !== '\n' || cmd) append(next);
       continue;
     }
     if (quote) {
@@ -30,10 +35,10 @@ function* simpleCommands(source: string, windows: boolean): Generator<string[]> 
       else append(c);
       continue;
     }
-    if (c === '"' || (!windows && c === "'")) {
+    if (c === '"' || (!cmd && c === "'")) {
       quote = c;
       word ??= '';
-    } else if (!windows && c === '#' && word === undefined) {
+    } else if (!cmd && c === '#' && word === undefined) {
       while (i + 1 < source.length && source[i + 1] !== '\n') i++;
     } else if (c === '(' || c === ')' || (c === '<' && next === '<')) {
       return;
@@ -42,7 +47,7 @@ function* simpleCommands(source: string, windows: boolean): Generator<string[]> 
       flush();
       if (words.length) yield words;
       return;
-    } else if (c === '\n' || c === '|' || c === '&' || (!windows && c === ';')) {
+    } else if (c === '\n' || c === '|' || c === '&' || (!cmd && c === ';')) {
       flush();
       if (words.length) yield words;
       words = [];
@@ -148,12 +153,20 @@ function detectPowerShell(args: string[]) {
     return;
   const source = args[index + 1];
   if (/[;&|<>()`$]/.test(source)) return;
-  for (const [name, ...parameters] of simpleCommands(source, false))
+  for (const [name, ...parameters] of simpleCommands(source, 'pwsh'))
     if (/^(?:remove-item|ri|rm|del|erase)$/i.test(name) && parameters.some((arg) => /^-recurse$/i.test(arg)))
       return 'recursive removal';
 }
 
-function detect([word, ...args]: string[], windows: boolean) {
+function detect([word, ...args]: string[], dialect: ShellDialect) {
+  const powershell = dialect === 'pwsh' || dialect === 'powershell';
+  const windows = dialect === 'cmd' || process.platform === 'win32';
+  if (
+    powershell &&
+    /^(?:remove-item|ri|rm|del|erase|rd|rmdir)$/i.test(word) &&
+    args.some((arg) => /^-recurse$/i.test(arg))
+  )
+    return 'recursive removal';
   const name = commandName(word, windows);
   const flags = options(args);
   if (flags.includes('--help') || flags.includes('--version') || (windows && flags.includes('/?'))) return;
@@ -197,12 +210,9 @@ function detect([word, ...args]: string[], windows: boolean) {
   }
 }
 
-export function dangerousCommand(
-  command: string,
-  windows = process.platform === 'win32',
-): string | undefined {
-  for (const words of simpleCommands(command, windows)) {
-    const risk = detect(words, windows);
+export function dangerousCommand(command: string, dialect: ShellDialect): string | undefined {
+  for (const words of simpleCommands(command, dialect)) {
+    const risk = detect(words, dialect);
     if (risk) return risk;
   }
 }

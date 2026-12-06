@@ -5,6 +5,8 @@ export interface ShellApproval {
   id: string;
   sessionId: string;
   cwd: string;
+  kind: 'command' | 'terminal';
+  interpreter: string;
   command: string;
   reason: string;
 }

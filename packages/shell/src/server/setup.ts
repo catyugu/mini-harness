@@ -5,31 +5,52 @@ import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { ProcessCommand } from '@mini-harness/process/api';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
 import { ApprovalDenied, setupApprovals } from './approval.ts';
+import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
+import { defaultShell, shellDialects, type ShellDialect } from '../shared/dialects.ts';
+
+declare module 'mini-harness/cordis' {
+  interface Context {
+    harnessShell: {
+      shells: ReturnType<typeof discoverShells>;
+      approvals: ReturnType<typeof setupApprovals>;
+      maxOutputBytes: number;
+    };
+  }
+}
 
 export function setup(ctx: Context) {
   ctx.effect(() => ctx.harnessChanges.register('files'));
   const sessions = ctx.harnessSessions;
-  const windows = process.platform === 'win32';
   const options = ctx.fiber.effectiveConfig as {
+    shell: ShellDialect | typeof defaultShell;
     timeoutMs: number;
     approvalTimeoutMs: number;
     maxOutputBytes: number;
   };
   const approvals = setupApprovals(ctx, options.approvalTimeoutMs);
+  const shells = discoverShells(options.shell);
+  ctx.provide('harnessShell', { shells, approvals, maxOutputBytes: options.maxOutputBytes });
+  ctx.inject(['harnessRoutes'], (web) => {
+    web.effect(() => web.harnessRoutes.register('GET', '/api/shell/dialects', () => shells.available));
+  });
+  if (!shells.available.length) return;
   const tool = (sessionId: string, caller = ctx) =>
     defineTool({
       name: 'shell',
       label: 'Shell',
       description:
-        (windows ? 'Run a cmd.exe command' : 'Run a /bin/sh command') +
-        ' in the workspace. For long builds or tests, use start_background and set timeoutMs as needed.',
+        'Run a one-shot command in the workspace. Configured default: ' +
+        shellDialects[shells.defaultId] +
+        '. Available interpreters: ' +
+        shells.available.join(', ') +
+        '. For long builds or tests, use start_background and set timeoutMs as needed.',
       parameters: Type.Object(
         {
           command: Type.String({ minLength: 1, maxLength: 16000 }),
+          shell: shellArgument(shells.available),
           attachmentIds: Type.Optional(
             Type.Array(Type.String({ pattern: attachmentIdPattern.source }), {
               uniqueItems: true,
@@ -51,8 +72,9 @@ export function setup(ctx: Context) {
       execute: async (args, { signal, write }): Promise<ToolResult> => {
         const cwd = sessions.workspacePath(sessionId);
         if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
+        const dialect = shells.select(args.shell);
         try {
-          await approvals.authorize(sessionId, cwd, args.command, signal, caller);
+          await approvals.command(sessionId, cwd, dialect, args.command, signal, caller);
         } catch (error) {
           if (!(error instanceof ApprovalDenied)) throw error;
           return { state: 'denied', content: [{ type: 'text', text: error.message }] };
@@ -65,9 +87,7 @@ export function setup(ctx: Context) {
           : undefined;
         const { maxOutputBytes } = options;
         const timeoutMs = args.timeoutMs ?? options.timeoutMs;
-        const env = { ...process.env };
-        delete env.MINI_HARNESS_ATTACHMENTS;
-        if (windows) env.PYTHONIOENCODING = 'utf-8';
+        const env = shellEnvironment();
         try {
           if (directory) {
             for (const id of attachments) {
@@ -78,15 +98,7 @@ export function setup(ctx: Context) {
             }
             env.MINI_HARNESS_ATTACHMENTS = directory;
           }
-          const command: ProcessCommand = windows
-            ? {
-                file: env.ComSpec || 'cmd.exe',
-                args: ['/d', '/s', '/c', '"chcp 65001>nul && ' + args.command + '"'],
-                cwd,
-                env,
-                windowsVerbatimArguments: true,
-              }
-            : { file: '/bin/sh', args: ['-c', args.command], cwd, env };
+          const command = dialect.command(args.command, cwd, env);
           const startedAt = performance.now();
           const output = await runShellCommand(execution, command, timeoutMs, maxOutputBytes, signal, write);
           const cancelled = output.reason === 'cancelled';
