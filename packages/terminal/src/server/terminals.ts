@@ -1,129 +1,13 @@
-import { randomUUID } from 'node:crypto';
-import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { ProcessExit, ProcessLaunch, RunningTerminal } from '@mini-harness/process/api';
+import type { Context } from 'mini-harness/cordis';
+import type { ProcessLaunch } from '@mini-harness/process/api';
 import type { ShellDialect } from '../shared/dialects.ts';
 import { ApprovalDenied, type ShellApprovals, type TerminalAccess } from './approval.ts';
-import { TerminalOutput } from './terminal-output.ts';
-
-type State = { status: 'running' } | { status: 'exited'; exit: ProcessExit } | { status: 'closing' };
+import { Terminal } from './terminal.ts';
 
 const maxTerminals = 8;
 /** A terminal's output collapses into at most one workspace refresh per window. */
 const refreshWindowMs = 250;
-
-class Terminal {
-  readonly id = randomUUID();
-  private state: State = { status: 'running' };
-  private readonly output: TerminalOutput;
-  private readonly watchers = new Set<() => void>();
-  private readonly consumed: Promise<void>;
-  readonly drained: Promise<void>;
-  private closed?: Promise<void>;
-  private readonly providerReleased: () => void;
-
-  constructor(
-    readonly sessionId: string,
-    readonly shell: ShellDialect,
-    readonly cwd: string,
-    readonly access: TerminalAccess,
-    private readonly child: RunningTerminal,
-    limit: number,
-    private readonly callbacks: { filesChanged(): void; released(terminal: Terminal): void },
-  ) {
-    // The headless terminal answers queries, such as the cursor position, as a
-    // real one would; only a running terminal can receive them.
-    this.output = new TerminalOutput(child.size, limit, (data) => {
-      if (this.state.status === 'running') child.write(data);
-    });
-    this.providerReleased = () => callbacks.released(this);
-    child.signal.addEventListener('abort', this.providerReleased, { once: true });
-    // Parsing is asynchronous, so consuming the stream in order is what bounds
-    // the unparsed backlog.
-    this.consumed = this.consume();
-    this.drained = Promise.all([child.finished, this.consumed]).then(([exit]) => {
-      if (this.state.status === 'running') this.state = { status: 'exited', exit };
-      this.notify();
-      this.callbacks.filesChanged();
-    });
-  }
-
-  private async consume() {
-    try {
-      for await (const chunk of this.child.output) {
-        await this.output.append(String(chunk));
-        this.notify();
-        this.callbacks.filesChanged();
-      }
-    } catch {
-      // The stream ends with the process; a broken pipe is not terminal output.
-    }
-  }
-
-  get status() {
-    return this.state.status;
-  }
-
-  get revision() {
-    return this.output.cursor;
-  }
-
-  info() {
-    return { id: this.id, shell: this.shell, cwd: this.cwd, ...this.state };
-  }
-
-  private notify() {
-    for (const wake of this.watchers) wake();
-  }
-
-  private requireRunning() {
-    if (this.state.status !== 'running') throw new DomainError('conflict', 'Terminal is no longer running');
-  }
-
-  async send(input: string, revision: number | undefined, timeoutMs: number, signal: AbortSignal) {
-    this.requireRunning();
-    const from = revision ?? this.output.cursor;
-    this.output.assertCursor(from);
-    this.child.write(input);
-    this.callbacks.filesChanged();
-    return this.read(from, timeoutMs, signal);
-  }
-
-  async read(revision: number, timeoutMs: number, signal: AbortSignal) {
-    signal.throwIfAborted();
-    if (this.state.status === 'running' && revision === this.output.cursor && timeoutMs) {
-      await new Promise<void>((resolve) => {
-        const wake = () => {
-          clearTimeout(timer);
-          this.watchers.delete(wake);
-          signal.removeEventListener('abort', wake);
-          resolve();
-        };
-        const timer = setTimeout(wake, timeoutMs);
-        this.watchers.add(wake);
-        signal.addEventListener('abort', wake, { once: true });
-      });
-    }
-    signal.throwIfAborted();
-    if (this.state.status === 'closing') throw new DomainError('not_found', 'Terminal is closed');
-    const result = this.output.read(revision);
-    if (this.state.status === 'exited') return { ...result, ...this.state };
-    // Only an expired wait reports a timeout; an immediate read returns the screen.
-    return { ...result, status: result.revision !== revision || !timeoutMs ? 'output' : 'timeout' };
-  }
-
-  close() {
-    if (this.state.status !== 'closing') {
-      const { status } = this.state;
-      this.state = { status: 'closing' };
-      this.child.signal.removeEventListener('abort', this.providerReleased);
-      this.notify();
-      if (status === 'running') this.child.terminate();
-    }
-    this.closed ??= this.drained.then(() => this.output.dispose());
-    return this.closed;
-  }
-}
 
 export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutputBytes: number) {
   const sessions = ctx.harnessSessions;
@@ -244,9 +128,9 @@ export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutp
       const terminal = new Terminal(id, shell, command.cwd, access, child, maxOutputBytes, {
         filesChanged: () => invalidate(id),
         released: retire,
+        failed: (error) => ctx.logger.error(error),
       });
       terminals.set(terminal.id, terminal);
-      void terminal.drained.catch(() => retire(terminal));
       return terminal.info();
     },
   };

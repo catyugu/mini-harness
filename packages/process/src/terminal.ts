@@ -86,8 +86,9 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal): Runn
       });
   }
   function write(input: string) {
-    if (state !== 'running') throw new Error('Terminal is no longer running');
+    if (state !== 'running') return false;
     pty.write(input);
+    return true;
   }
   const release = cancelWith(signal, terminate);
   const exited = new Promise<ProcessExit>((resolve) => {

@@ -6,6 +6,7 @@ import { createFixturePaths } from '../../../test/support/mock-provider.ts';
 import { runShellCommand } from '../src/server/command.ts';
 import { dangerousCommand } from '../src/server/risk.ts';
 import { TerminalOutput } from '../src/server/terminal-output.ts';
+import { psreadline } from './fixtures/psreadline.ts';
 import { readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { ShellDialect } from '../src/shared/dialects.ts';
@@ -106,58 +107,52 @@ function terminalOutput(limit: number) {
   return { output, replies };
 }
 
-/** The bytes PowerShell's line editor sends while it repaints one input line. */
-function redraw(text: string, column: number) {
-  const esc = '\x1b';
-  return Array.from(
-    { length: text.length },
-    (_, index) =>
-      esc +
-      '[?25l' +
-      esc +
-      '[1;' +
-      column +
-      'H' +
-      esc +
-      '[93m' +
-      text.slice(0, index + 1) +
-      esc +
-      '[K' +
-      esc +
-      '[?25h',
-  ).join('');
+/** Renders one recording and projects the screen it leaves behind. */
+async function render(chunks: readonly string[]) {
+  const output = new TerminalOutput({ cols: psreadline.cols, rows: psreadline.rows }, 64000, () => {});
+  for (const chunk of chunks) await output.append(chunk);
+  return output.snapshot().output;
 }
 
-test('terminal output renders in-place redraws instead of appending them', async () => {
-  const { output } = terminalOutput(64000);
-  const prompt = 'PS E:\\work> ';
-  await output.append(prompt);
-  await output.append(redraw('git status --short', prompt.length + 1));
-  await output.append('\r\n');
-  await output.append('on branch main\r\n' + prompt);
-  assert.equal(output.read(0).output, 'PS E:\\work> git status --short\non branch main\nPS E:\\work>');
+test('terminal output renders a recorded PSReadLine repaint as a screen', async () => {
+  // The recording types `git status --short` into pwsh 7 while PSReadLine
+  // predicts from history in list view, so every keystroke repaints the input
+  // line and a candidate list that Enter erases.
+  const screen = await render(psreadline.chunks);
+  assert.deepEqual(screen.split('\n'), [
+    'PS E:\\psrl> git status --short',
+    'fatal: not a git repository (or any of the parent directories): .git',
+    'PS E:\\psrl>',
+  ]);
+  // Chunk boundaries are a transport detail, not part of the screen.
+  const regrouped: string[] = [];
+  for (let index = 0; index < psreadline.chunks.length; index += 3)
+    regrouped.push(psreadline.chunks.slice(index, index + 3).join(''));
+  assert.equal(await render([psreadline.chunks.join('')]), screen);
+  assert.equal(await render(regrouped), screen);
 });
 
 test('terminal output applies carriage return and erasure to the current line', async () => {
   const { output } = terminalOutput(64000);
   await output.append('Downloading 10%\rDone\x1b[K\r\nfinished\r\n');
-  assert.equal(output.read(0).output, 'Done\nfinished');
+  assert.equal(output.snapshot().output, 'Done\nfinished');
 });
 
 test('terminal output answers a cursor query with its real position', async () => {
   const { output, replies } = terminalOutput(64000);
   await output.append('PS E:\\work> ');
   await output.append('\x1b[6n');
-  assert.match(replies.join(''), /^\x1b\[\d+;\d+R$/);
+  await output.append('\r\n');
+  await output.append('\x1b[6n');
+  assert.deepEqual(replies, ['\x1b[1;13R', '\x1b[2;1R']);
 });
 
-test('terminal reads report the parsing revision and keep complete characters', async () => {
+test('terminal snapshots report the parsing revision and keep characters whole', async () => {
   const { output } = terminalOutput(4);
   await output.append('中文😀');
-  assert.equal(output.cursor, 1);
-  assert.deepEqual(output.read(0), { revision: 1, output: '😀', truncated: true });
-  assert.deepEqual(output.read(1), { revision: 1, output: '😀', truncated: true });
-  assert.throws(() => output.read(2), /Invalid terminal revision/);
+  assert.equal(output.revision, 1);
+  assert.deepEqual(output.snapshot(), { revision: 1, output: '😀', truncated: true });
+  assert.throws(() => output.assertRevision(2), /Invalid terminal revision/);
   await output.append('\x1b[2J\x1b[H');
-  assert.deepEqual(output.read(1), { revision: 2, output: '', truncated: false });
+  assert.deepEqual(output.snapshot(), { revision: 2, output: '', truncated: false });
 });

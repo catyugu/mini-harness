@@ -3,6 +3,8 @@ import type { Terminal } from '@xterm/headless';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { TerminalSize } from '@mini-harness/process/api';
 
+// The published package reports an entry file it does not ship, so load the
+// CommonJS build it does ship (xtermjs/xterm.js#6052).
 const require = createRequire(import.meta.url);
 
 export interface TerminalSnapshot {
@@ -21,7 +23,7 @@ export interface TerminalSnapshot {
  */
 export class TerminalOutput {
   private readonly terminal: Terminal;
-  private revision = 0;
+  private parsed = 0;
 
   constructor(
     size: TerminalSize,
@@ -41,34 +43,34 @@ export class TerminalOutput {
   }
 
   /** Increases after every chunk the headless terminal finished parsing. */
-  get cursor() {
-    return this.revision;
+  get revision() {
+    return this.parsed;
   }
 
   /** Resolves after the chunk is parsed, which bounds the unparsed backlog. */
   append(chunk: string) {
     return new Promise<void>((resolve) => {
       this.terminal.write(chunk, () => {
-        this.revision++;
+        this.parsed++;
         resolve();
       });
     });
   }
 
-  assertCursor(revision: number) {
-    if (!Number.isSafeInteger(revision) || revision < 0 || revision > this.revision)
+  assertRevision(revision: number) {
+    if (!Number.isSafeInteger(revision) || revision < 0 || revision > this.parsed)
       throw new DomainError('invalid_input', 'Invalid terminal revision');
   }
 
-  read(revision: number): TerminalSnapshot {
-    this.assertCursor(revision);
+  /** Projects the retained screen to text, cut to the output budget. */
+  snapshot(): TerminalSnapshot {
     const bytes = Buffer.from(this.text(), 'utf8');
     if (bytes.length <= this.limit)
-      return { revision: this.revision, output: bytes.toString('utf8'), truncated: false };
+      return { revision: this.parsed, output: bytes.toString('utf8'), truncated: false };
     // The tail is the newest text, so keep its last complete characters.
     let start = bytes.length - this.limit;
     while (start < bytes.length && (bytes[start] & 0xc0) === 0x80) start++;
-    return { revision: this.revision, output: bytes.subarray(start).toString('utf8'), truncated: true };
+    return { revision: this.parsed, output: bytes.subarray(start).toString('utf8'), truncated: true };
   }
 
   dispose() {

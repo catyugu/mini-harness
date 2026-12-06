@@ -14,8 +14,9 @@ export const shellLimits = {
     default: 300000,
   },
   maxOutputBytes: {
-    title: 'Output limit per stream (bytes)',
-    description: 'Additional output is saved to a temporary file.',
+    title: 'Output limit (bytes)',
+    description:
+      'Shell: output beyond this limit per stream is saved to a temporary file. Terminal: maximum size of one text snapshot, which also sets the screen history capacity.',
     minimum: 1,
     maximum: 1048576,
     default: 64000,

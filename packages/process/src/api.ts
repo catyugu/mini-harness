@@ -38,7 +38,8 @@ export interface RunningTerminal {
   readonly output: Readable;
   /** Settles after the terminal exits and its I/O resources are released. */
   readonly finished: Promise<ProcessExit>;
-  write(input: string): void;
+  /** Returns false once the native terminal stopped accepting input. */
+  write(input: string): boolean;
   terminate(): void;
 }
 

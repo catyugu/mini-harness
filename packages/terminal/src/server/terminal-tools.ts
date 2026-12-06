@@ -104,13 +104,12 @@ export function registerTerminalTools(
       {
         id: terminalId,
         input: Type.String({ minLength: 1, maxLength: 16000 }),
-        revision,
         timeoutMs,
       },
       { additionalProperties: false },
     ),
     async (args, { id, signal }) =>
-      terminals.requireTerminal(id, args.id).send(args.input, args.revision, args.timeoutMs ?? 250, signal),
+      terminals.requireTerminal(id, args.id).send(args.input, args.timeoutMs ?? 250, signal),
     ownsTerminals,
   );
 
@@ -118,12 +117,8 @@ export function registerTerminalTools(
     'terminal_read',
     'Read the terminal screen as text. Pass the previous revision to wait for newer output; the result replaces the earlier text instead of extending it.',
     Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
-    async (args, { id, signal }) => {
-      const terminal = terminals.requireTerminal(id, args.id);
-      // Without a revision the caller asks for the screen as it is now.
-      const revision = args.revision ?? terminal.revision;
-      return terminal.read(revision, args.revision === undefined ? 0 : (args.timeoutMs ?? 0), signal);
-    },
+    async (args, { id, signal }) =>
+      terminals.requireTerminal(id, args.id).read(args.revision, args.timeoutMs ?? 0, signal),
     ownsTerminals,
   );
 

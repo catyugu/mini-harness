@@ -76,6 +76,7 @@ test(
     assert.equal(startingFinished, true);
     assert.equal(terminal.signal.aborted, true);
     await Promise.all([child.finished, terminal.finished]);
+    assert.equal(terminal.write('exit\r'), false, 'A released terminal accepts no input');
     for (const pid of pids) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   },
 );
