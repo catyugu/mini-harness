@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { ProcessExit, RunningTerminal, TerminalCommand } from '@mini-harness/process/api';
+import type { ProcessExit, ProcessLaunch, RunningTerminal } from '@mini-harness/process/api';
 import type { ShellDialect } from '../shared/dialects.ts';
-import type { TerminalAccess } from './api.ts';
-import { ApprovalDenied } from './approval.ts';
+import { ApprovalDenied, type ShellApprovals, type TerminalAccess } from './approval.ts';
 import { TerminalOutput } from './terminal-output.ts';
 
 type State = { status: 'running' } | { status: 'exited'; exit: ProcessExit } | { status: 'closing' };
@@ -26,7 +25,7 @@ class Terminal {
     readonly access: TerminalAccess,
     private readonly child: RunningTerminal,
     limit: number,
-    callbacks: { changed(): void; released(terminal: Terminal): void },
+    private readonly callbacks: { filesChanged(): void; released(terminal: Terminal): void },
   ) {
     // PowerShell's line editor can wait for a cursor report before reading input.
     this.output = new TerminalOutput(limit, () => child.write('\x1b[1;1R'));
@@ -35,11 +34,12 @@ class Terminal {
     child.output.on('data', (chunk: string) => {
       if (this.state.status === 'closing' || !this.output.append(chunk)) return;
       this.notify();
+      this.callbacks.filesChanged();
     });
     this.drained = child.finished.then((exit) => {
       if (this.state.status === 'running') this.state = { status: 'exited', exit };
       this.notify();
-      callbacks.changed();
+      this.callbacks.filesChanged();
     });
   }
 
@@ -64,6 +64,7 @@ class Terminal {
     const from = cursor ?? this.output.cursor;
     this.output.assertCursor(from);
     this.child.write(input);
+    this.callbacks.filesChanged();
     return this.read(from, timeoutMs, signal);
   }
 
@@ -101,7 +102,7 @@ class Terminal {
   }
 }
 
-export function manageTerminals(ctx: Context) {
+export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutputBytes: number) {
   const sessions = ctx.harnessSessions;
   const terminals = new Map<string, Terminal>();
   const owner = ctx.fiber.signal;
@@ -177,7 +178,6 @@ export function manageTerminals(ctx: Context) {
     standing,
     has: (id: string) => mine(id).some(({ status }) => status !== 'closing'),
     requireTerminal,
-    invalidate,
     list: (id: string) =>
       mine(id)
         .map((terminal) => terminal.info())
@@ -186,7 +186,7 @@ export function manageTerminals(ctx: Context) {
     open(
       id: string,
       shell: ShellDialect,
-      command: TerminalCommand,
+      command: ProcessLaunch,
       access: TerminalAccess,
       signal: AbortSignal,
     ) {
@@ -194,17 +194,17 @@ export function manageTerminals(ctx: Context) {
       const caller = standing(id);
       // An approval can wait for the user, so the conversation is validated again
       // right before a process starts.
-      const mode = ctx.harnessShell.approvals.permission(id, 'terminal_open', signal, caller);
+      const mode = approvals.permission(id, 'terminal_open', signal, caller);
       if (mode !== 'fullAccess' && access === 'fullAccess')
         throw new ApprovalDenied('Full access was revoked');
       if (mine(id).length >= maxTerminals)
         throw new DomainError('conflict', 'Close a terminal before opening another in this conversation');
-      const provider = caller.get('harnessProcess')?.terminal;
-      if (!provider)
+      const provider = caller.get('harnessProcess');
+      if (!provider?.startTerminal)
         throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
-      const child = provider.start(command, owner);
-      const terminal = new Terminal(id, shell, command.cwd, access, child, ctx.harnessShell.maxOutputBytes, {
-        changed: () => invalidate(id),
+      const child = provider.startTerminal(command, owner);
+      const terminal = new Terminal(id, shell, command.cwd, access, child, maxOutputBytes, {
+        filesChanged: () => invalidate(id),
         released: retire,
       });
       terminals.set(terminal.id, terminal);

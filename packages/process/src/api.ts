@@ -24,11 +24,6 @@ export interface RunningProcess {
   readonly finished: Promise<ProcessExit>;
 }
 
-export interface TerminalCommand extends ProcessLaunch {
-  columns?: number;
-  rows?: number;
-}
-
 export interface RunningTerminal {
   /** Aborted when the caller or process provider releases this resource. */
   readonly signal: AbortSignal;
@@ -37,18 +32,13 @@ export interface RunningTerminal {
   /** Settles after the terminal exits and its I/O resources are released. */
   readonly finished: Promise<ProcessExit>;
   write(input: string): void;
-  resize(columns: number, rows: number): void;
   terminate(): void;
-}
-
-export interface TerminalPort {
-  start(command: TerminalCommand, signal?: AbortSignal): RunningTerminal;
 }
 
 export interface ProcessPort {
   start(command: ProcessCommand, signal?: AbortSignal): RunningProcess;
-  /** Optional for providers that only support ordinary processes. */
-  readonly terminal?: TerminalPort;
+  /** Only providers with native terminal support supply this capability. */
+  startTerminal?(command: ProcessLaunch, signal?: AbortSignal): RunningTerminal;
 }
 
 declare module 'mini-harness/cordis' {

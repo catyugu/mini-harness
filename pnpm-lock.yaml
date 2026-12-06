@@ -495,36 +495,6 @@ importers:
         specifier: workspace:*
         version: link:../ui-runtime
 
-  packages/shell:
-    dependencies:
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../conversation
-      '@mini-harness/conversation-execution':
-        specifier: workspace:*
-        version: link:../conversation-execution
-      '@mini-harness/platform':
-        specifier: workspace:*
-        version: link:../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../plugin-api
-      '@mini-harness/process':
-        specifier: workspace:*
-        version: link:../process
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../sessions
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../tools
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../ui-runtime
-
   packages/skills:
     dependencies:
       '@mini-harness/platform':
@@ -580,6 +550,36 @@ importers:
         version: link:../ui-runtime
 
   packages/tasks: {}
+
+  packages/terminal:
+    dependencies:
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../conversation
+      '@mini-harness/conversation-execution':
+        specifier: workspace:*
+        version: link:../conversation-execution
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@mini-harness/plugin-api':
+        specifier: workspace:*
+        version: link:../plugin-api
+      '@mini-harness/process':
+        specifier: workspace:*
+        version: link:../process
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../sessions
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../tools
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
 
   packages/tools:
     dependencies:

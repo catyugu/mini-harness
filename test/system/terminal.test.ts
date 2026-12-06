@@ -17,7 +17,7 @@ test('enabled Shell runs consecutive commands without approval and respects read
       ? { tool: 'shell', args: { command: 'echo permitted' } }
       : 'Done',
   );
-  await app.runtime.configuration.update({ entries: { shell: { disabled: false } } });
+  await app.runtime.configuration.update({ entries: { terminal: { disabled: false } } });
   const ctx = app.runtime.plugins.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   await request('/sessions/' + session.id + '/runs', 'POST', { message: 'Run twice' });
@@ -44,7 +44,7 @@ test('enabled Shell runs consecutive commands without approval and respects read
   }
   const sibling = ctx.harnessSessions.create();
   assert.match(await advertised(sibling.id), /"name":"shell"/);
-  await app.runtime.configuration.update({ entries: { shell: { disabled: true } } });
+  await app.runtime.configuration.update({ entries: { terminal: { disabled: true } } });
   assert.doesNotMatch(await advertised(sibling.id), /"name":"shell"/);
   assert.equal((await request('/shell/approvals')).status, 404);
 });
@@ -52,7 +52,7 @@ test('enabled Shell runs consecutive commands without approval and respects read
 test('Shell preserves native workspace and environment', async (t) => {
   const { app, paths, request } = await fixture(t);
   const ctx = app.runtime.plugins.ctx;
-  await app.runtime.configuration.update({ entries: { shell: { disabled: false } } });
+  await app.runtime.configuration.update({ entries: { terminal: { disabled: false } } });
   const previous = process.env.MINI_HARNESS_TEST_ENV;
   process.env.MINI_HARNESS_TEST_ENV = 'native-environment';
   t.after(() => {
@@ -106,7 +106,7 @@ test('Shell preserves native workspace and environment', async (t) => {
 
 test('configured interpreter paths replace discovery and a missing path fails explicitly', async (t) => {
   const { app, request } = await fixture(t);
-  await app.runtime.configuration.update({ entries: { shell: { disabled: false } } });
+  await app.runtime.configuration.update({ entries: { terminal: { disabled: false } } });
   const ctx = app.runtime.plugins.ctx;
   const list = async () =>
     (await request('/shell/dialects')).body as {
@@ -127,7 +127,7 @@ test('configured interpreter paths replace discovery and a missing path fails ex
       'shell',
     );
   await app.runtime.configuration.update({
-    entries: { shell: { config: { executables: { [detected.id]: detected.executable } } } },
+    entries: { terminal: { config: { executables: { [detected.id]: detected.executable } } } },
   });
   const explicit = await runTool(shellTool(), 'configured-path', {
     shell: detected.id,
@@ -137,7 +137,7 @@ test('configured interpreter paths replace discovery and a missing path fails ex
 
   const missing = join(process.cwd(), 'missing-interpreter');
   await app.runtime.configuration.update({
-    entries: { shell: { config: { executables: { [detected.id]: missing } } } },
+    entries: { terminal: { config: { executables: { [detected.id]: missing } } } },
   });
   const after = (await list()).find((shell) => shell.id === detected.id);
   assert.equal(after?.available, false);
@@ -190,7 +190,7 @@ test('independent shell calls use one task, retain output channels and do not du
   const { app, request } = await fixture(t);
   const ctx = app.runtime.plugins.ctx;
   await app.runtime.configuration.update({
-    entries: { shell: { disabled: false, config: { timeoutMs: 1000 } } },
+    entries: { terminal: { disabled: false, config: { timeoutMs: 1000 } } },
   });
   const session = ctx.harnessSessions.create();
   ctx.harnessConversationPermissions.set(session.id, 'fullAccess');
@@ -231,7 +231,7 @@ test('foreground Shell streams live output and commits one final result', async 
   const { app, paths, request } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'shell', args: { command, timeoutMs: 15000 } },
   );
-  await app.runtime.configuration.update({ entries: { shell: { disabled: false } } });
+  await app.runtime.configuration.update({ entries: { terminal: { disabled: false } } });
   const { harnessConversationExecution: runs, harnessSessions: sessions } = app.runtime.plugins.ctx;
   const { id } = sessions.create();
   const events: StreamEvent[] = [];
@@ -390,7 +390,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.ok(!existsSync(target));
   mkdirSync(target);
   await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
-  await app.runtime.configuration.update({ entries: { shell: { config: { approvalTimeoutMs: 50 } } } });
+  await app.runtime.configuration.update({ entries: { terminal: { config: { approvalTimeoutMs: 50 } } } });
   const configured = expectPresent(
     ctx.harnessTools
       .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
@@ -643,8 +643,8 @@ test(
     const other = ctx.harnessSessions.create();
     permissions.set(other.id, 'fullAccess');
     assert.equal((await open(other.id)).state, 'finished');
-    await app.runtime.configuration.update({ entries: { 'shell-terminal': { disabled: true } } });
-    await app.runtime.configuration.update({ entries: { 'shell-terminal': { disabled: false } } });
+    await app.runtime.configuration.update({ entries: { terminal: { disabled: true } } });
+    await app.runtime.configuration.update({ entries: { terminal: { disabled: false } } });
     assert.deepEqual(await list(other.id), []);
     assert.equal((await open(other.id)).state, 'finished');
   },

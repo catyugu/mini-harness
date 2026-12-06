@@ -3,8 +3,8 @@ import type { Context } from 'mini-harness/cordis';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
-import { ApprovalDenied } from './approval.ts';
-import { shellArgument, shellEnvironment } from './dialects.ts';
+import { ApprovalDenied, type ShellApprovals } from './approval.ts';
+import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
 
 const terminalId = Type.String({ format: 'uuid' });
@@ -17,16 +17,20 @@ const timeoutMs = Type.Optional(
   }),
 );
 
-export function registerTerminalTools(ctx: Context) {
-  const { shells, approvals } = ctx.harnessShell;
+export function registerTerminalTools(
+  ctx: Context,
+  shells: Shells,
+  approvals: ShellApprovals,
+  maxOutputBytes: number,
+) {
   const sessions = ctx.harnessSessions;
-  const terminals = manageTerminals(ctx);
+  const terminals = manageTerminals(ctx, approvals, maxOutputBytes);
 
   const canOpen = (id: string) =>
     Boolean(
       sessions.get(id)?.workspaceId &&
         shells.available.length &&
-        terminals.standing(id).get('harnessProcess')?.terminal,
+        terminals.standing(id).get('harnessProcess')?.startTerminal,
     );
   /** Terminal tools other than open and list need a resource this conversation owns. */
   const ownsTerminals = (id: string) => terminals.has(id);
@@ -39,7 +43,6 @@ export function registerTerminalTools(ctx: Context) {
       args: Static<Schema>,
       invocation: {
         id: string;
-        caller: Context;
         signal: AbortSignal;
         mode: ConversationPermission;
       },
@@ -58,7 +61,7 @@ export function registerTerminalTools(ctx: Context) {
             async execute(args, { signal }): Promise<ToolResult> {
               try {
                 const mode = approvals.permission(id, name, signal, caller);
-                const result = await execute(args, { id, caller, signal, mode });
+                const result = await execute(args, { id, signal, mode });
                 return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
               } catch (error) {
                 if (!(error instanceof ApprovalDenied)) throw error;
@@ -101,14 +104,8 @@ export function registerTerminalTools(ctx: Context) {
       },
       { additionalProperties: false },
     ),
-    async (args, { id, signal }) => {
-      const terminal = terminals.requireTerminal(id, args.id);
-      try {
-        return await terminal.send(args.input, args.cursor, args.timeoutMs ?? 250, signal);
-      } finally {
-        terminals.invalidate(id);
-      }
-    },
+    async (args, { id, signal }) =>
+      terminals.requireTerminal(id, args.id).send(args.input, args.cursor, args.timeoutMs ?? 250, signal),
     ownsTerminals,
   );
 
@@ -116,17 +113,11 @@ export function registerTerminalTools(ctx: Context) {
     'terminal_read',
     'Read terminal output from a UTF-8 byte cursor (default 0). Reuse the returned cursor for the next read. A stale cursor returns the retained tail.',
     Type.Object({ id: terminalId, cursor, timeoutMs }, { additionalProperties: false }),
-    async (args, { id, signal }) => {
-      const result = await terminals
-        .requireTerminal(id, args.id)
-        .read(args.cursor ?? 0, args.timeoutMs ?? 0, signal);
-      if (result.output) terminals.invalidate(id);
-      return result;
-    },
+    async (args, { id, signal }) =>
+      terminals.requireTerminal(id, args.id).read(args.cursor ?? 0, args.timeoutMs ?? 0, signal),
     ownsTerminals,
   );
 
-  const byId = Type.Object({ id: terminalId }, { additionalProperties: false });
   register(
     'terminal_list',
     'List the open and exited terminals owned by this conversation.',
@@ -137,7 +128,7 @@ export function registerTerminalTools(ctx: Context) {
   register(
     'terminal_close',
     'Close a terminal and discard its output.',
-    byId,
+    Type.Object({ id: terminalId }, { additionalProperties: false }),
     async (args, { id }) => {
       await terminals.close(terminals.requireTerminal(id, args.id));
       return { id: args.id, status: 'closed' };

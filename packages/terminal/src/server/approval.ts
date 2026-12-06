@@ -5,13 +5,34 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
 import { approvalChoices, type ApprovalChoice, type ShellApproval } from '../shared/approval.ts';
 import { dangerousCommand } from './risk.ts';
-import type { TerminalAccess } from './api.ts';
 import type { ShellDialect } from '../shared/dialects.ts';
 
 declare module 'mini-harness/cordis' {
   interface Events {
     'shell/approvals-cleared'(sessionId: string): void | Promise<void>;
   }
+}
+
+/** A terminal's grant: one approval for this resource, or the conversation's Full access. */
+export type TerminalAccess = 'explicit' | 'fullAccess';
+
+export interface ShellApprovals {
+  command(
+    sessionId: string,
+    cwd: string,
+    dialect: { id: ShellDialect; file: string },
+    source: string,
+    signal: AbortSignal,
+    caller: Context,
+  ): Promise<void>;
+  terminal(
+    sessionId: string,
+    cwd: string,
+    interpreter: string,
+    signal: AbortSignal,
+    mode: ConversationPermission,
+  ): Promise<TerminalAccess>;
+  permission(sessionId: string, name: string, signal: AbortSignal, caller: Context): ConversationPermission;
 }
 
 type Grant = Exclude<ApprovalChoice, 'deny'> | 'fullAccess';

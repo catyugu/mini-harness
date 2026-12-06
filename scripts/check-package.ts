@@ -205,7 +205,7 @@ async function checkPackage() {
       ctx.effect(() => ctx.harnessProfileScopes.register(ctx, 'example', id => id === 'resource' ? { key } : undefined));
       void ctx.harnessProfileScopes.changed('example:resource');
       const processes: ProcessPort = ctx.harnessProcess;
-      processes.terminal?.start({ file: 'sh', cwd: '.' });
+      processes.startTerminal?.({ file: 'sh', cwd: '.' });
       const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
       const messageId: string = execution.send('session', { message: 'Hello' });
       execution.stop('session', 'run');
@@ -442,7 +442,7 @@ async function checkPackage() {
     assert.equal(prompt.status, 'output', JSON.stringify(prompt));
     assert.ok(prompt.cursor > 0);
     assert.equal((await runTerminal(terminalClosePrompt + terminal.id)).status, 'closed');
-    await configure({ entries: { 'shell-terminal': { disabled: true } } });
+    await configure({ entries: { terminal: { disabled: true } } });
     await configure({
       scopes: {
         [scope]: {

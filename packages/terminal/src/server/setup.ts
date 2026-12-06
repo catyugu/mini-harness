@@ -9,7 +9,7 @@ import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
 import { ApprovalDenied, setupApprovals } from './approval.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
-import type { ShellService } from './api.ts';
+import { registerTerminalTools } from './terminal-tools.ts';
 import type { ShellDialect, ShellSetting } from '../shared/dialects.ts';
 
 export function setup(ctx: Context) {
@@ -24,12 +24,11 @@ export function setup(ctx: Context) {
   };
   const approvals = setupApprovals(ctx, options.approvalTimeoutMs);
   const shells = discoverShells(options.shell, options.executables);
-  const service: ShellService = { shells, approvals, maxOutputBytes: options.maxOutputBytes };
-  ctx.provide('harnessShell', service);
   ctx.inject(['harnessRoutes'], (web) => {
     web.effect(() => web.harnessRoutes.register('GET', '/api/shell/dialects', () => shells.list()));
   });
   if (!shells.available.length) return;
+  registerTerminalTools(ctx, shells, approvals, options.maxOutputBytes);
   const tool = (sessionId: string, caller = ctx) =>
     defineTool({
       name: 'shell',

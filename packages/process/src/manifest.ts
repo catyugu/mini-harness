@@ -29,10 +29,8 @@ const plugin: Plugin.Object = {
       start(command, signal) {
         return own(startProcess(command, lifetime(signal)));
       },
-      terminal: {
-        start(command, signal) {
-          return own(startTerminal(command, lifetime(signal)));
-        },
+      startTerminal(command, signal) {
+        return own(startTerminal(command, lifetime(signal)));
       },
     };
     ctx.provide('harnessProcess', port);

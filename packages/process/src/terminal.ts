@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { constants } from 'node:os';
 import { Readable } from 'node:stream';
-import type { ProcessExit, RunningTerminal, TerminalCommand } from './api.ts';
+import type { ProcessExit, ProcessLaunch, RunningTerminal } from './api.ts';
 import { releaseConpty } from './conpty.ts';
 import { cancelWith } from './executor.ts';
 
@@ -44,16 +44,17 @@ async function terminateDescendants(pid: number) {
   }
 }
 
-export function startTerminal(command: TerminalCommand, signal: AbortSignal): RunningTerminal {
+export function startTerminal(command: ProcessLaunch, signal: AbortSignal): RunningTerminal {
   signal.throwIfAborted();
   const { spawn }: typeof import('@lydell/node-pty') = require('@lydell/node-pty');
-  const { file, args = [], cwd, env = process.env, columns = 100, rows = 30 } = command;
+  const { file, args = [], cwd, env = process.env } = command;
   const windows = process.platform === 'win32';
   const pty = spawn(file, [...args], {
     cwd,
     env,
-    cols: columns,
-    rows,
+    // A terminal is never resized, so its size is fixed when it starts.
+    cols: 100,
+    rows: 30,
     name: 'xterm',
     // The system ConPTY path in node-pty leaves its input handle open on kill.
     useConptyDll: windows,
@@ -112,10 +113,6 @@ export function startTerminal(command: TerminalCommand, signal: AbortSignal): Ru
     }),
     signal,
     write,
-    resize(columns, rows) {
-      if (state !== 'running') throw new Error('Terminal is no longer running');
-      pty.resize(columns, rows);
-    },
     terminate,
   };
 }

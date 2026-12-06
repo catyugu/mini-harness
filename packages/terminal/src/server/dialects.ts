@@ -2,9 +2,24 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, normalize } from 'node:path';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { ProcessCommand, TerminalCommand } from '@mini-harness/process/api';
+import type { ProcessCommand, ProcessLaunch } from '@mini-harness/process/api';
 import { defaultShell, shellIds, type ShellDialect, type ShellInfo } from '../shared/dialects.ts';
-import type { ShellSelection, Shells } from './api.ts';
+
+/** A resolved interpreter: its executable and the way it starts a command or terminal. */
+export interface ShellSelection {
+  id: ShellDialect;
+  file: string;
+  command(source: string, cwd: string, env: NodeJS.ProcessEnv): ProcessCommand;
+  terminal(cwd: string, env: NodeJS.ProcessEnv): ProcessLaunch;
+}
+
+export interface Shells {
+  available: ShellDialect[];
+  defaultId: ShellDialect;
+  select(id?: ShellDialect): ShellSelection;
+  info(id: ShellDialect): ShellInfo;
+  list(): ShellInfo[];
+}
 
 const windows = process.platform === 'win32';
 const nativeDefault: ShellDialect = windows ? 'cmd' : 'sh';
@@ -168,7 +183,7 @@ export function discoverShells(
           windowsVerbatimArguments: definition.windowsVerbatimArguments,
         };
       },
-      terminal(cwd: string, env: NodeJS.ProcessEnv): TerminalCommand {
+      terminal(cwd: string, env: NodeJS.ProcessEnv): ProcessLaunch {
         return { file, args: definition.terminal, cwd, env };
       },
     };

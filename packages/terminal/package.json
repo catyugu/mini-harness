@@ -1,5 +1,5 @@
 {
-  "name": "@mini-harness/shell",
+  "name": "@mini-harness/terminal",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -16,8 +16,7 @@
   },
   "miniHarness": {
     "profileModules": {
-      "@mini-harness/shell": "./src/manifest.ts",
-      "@mini-harness/shell-terminal": "./src/terminal-manifest.ts"
+      "@mini-harness/terminal": "./src/manifest.ts"
     }
   }
 }

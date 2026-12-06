@@ -1,13 +1,13 @@
 # Process
 
-Process owns subprocess and native terminal creation, I/O and termination. Callers supply executable paths, arguments, working directories and environments. [Shell](../shell/README.md) interprets commands and owns conversation-level terminal IDs and output limits.
+Process owns subprocess and native terminal creation, I/O and termination. Callers supply executable paths, arguments, working directories and environments. [Terminal](../terminal/README.md) interprets commands and owns conversation-level terminal IDs and output limits.
 
 ## SDK
 
 Import [`mini-harness/process`](src/api.ts) and inject `harnessProcess`.
 
 - `start(command, signal?)` returns writable stdin, independent readable stdout and stderr, and `finished`. Consume both output streams concurrently and end stdin when input is complete. Direct executable and stream access also supports clients using stdio protocols.
-- When the provider's optional `terminal` capability is available, `terminal.start(command, signal?)` returns a native PTY with one UTF-8 output stream, `write`, `resize`, `terminate` and `finished`. Drain the output as the process runs. Write `\x03` to interrupt the foreground program.
+- When the provider supplies the optional `startTerminal(command, signal?)` capability, it returns a native PTY with one UTF-8 output stream, `write`, `terminate` and `finished`. Drain the output as the process runs. Write `\x03` to interrupt the foreground program. The terminal size is fixed when it starts because the harness never resizes one.
 
 In both APIs, supplying `env` replaces the inherited environment. `finished` settles after I/O closes and returns the exit code or signal. Pipe spawn errors reject. The [Process preview example](../../docs/examples/process-preview/plugin.ts) replaces the scoped provider for ordinary processes.
 
