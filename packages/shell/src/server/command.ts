@@ -2,7 +2,7 @@ import { mkdtemp, open, rm, type FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
-import type { ProcessCommand, ProcessExecutionPort } from '@mini-harness/process-execution/api';
+import type { ProcessCommand, ProcessPort } from '@mini-harness/process/api';
 
 async function capture(
   stream: Readable,
@@ -46,7 +46,7 @@ async function capture(
 }
 
 export async function runShellCommand(
-  execution: ProcessExecutionPort,
+  execution: ProcessPort,
   command: ProcessCommand,
   timeoutMs: number,
   maxOutputBytes: number,

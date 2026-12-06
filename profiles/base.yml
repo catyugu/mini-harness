@@ -65,6 +65,6 @@ plugins:
   - id: session-helper
     name: '@mini-harness/session-helper'
   - id: process
-    name: '@mini-harness/process-execution'
+    name: '@mini-harness/process'
   - id: tools
     name: '@mini-harness/tools'

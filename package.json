@@ -161,9 +161,9 @@
       "types": "./dist/types/packages/plugin-api/src/shared/plugin-configuration.d.ts",
       "default": "./dist/packages/plugin-api/src/shared/plugin-configuration.js"
     },
-    "./process-execution": {
-      "types": "./dist/types/packages/process-execution/src/api.d.ts",
-      "default": "./dist/packages/process-execution/src/api.js"
+    "./process": {
+      "types": "./dist/types/packages/process/src/api.d.ts",
+      "default": "./dist/packages/process/src/api.js"
     },
     "./scopes": {
       "types": "./dist/types/packages/plugin-api/src/scopes.d.ts",
@@ -254,5 +254,8 @@
       "default": "./dist/packages/conversation-execution/src/model-audit.js"
     }
   },
-  "packageManager": "pnpm@10.34.9"
+  "packageManager": "pnpm@10.34.9",
+  "optionalDependencies": {
+    "@lydell/node-pty": "1.2.0-beta.18"
+  }
 }

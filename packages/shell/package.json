@@ -9,7 +9,7 @@
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
-    "@mini-harness/process-execution": "workspace:*",
+    "@mini-harness/process": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*"

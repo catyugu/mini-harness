@@ -24,6 +24,12 @@ export function fileProvider(name: string, backingFile: string): Context['harnes
 
 export function processProvider(output: string): Context['harnessProcess'] {
   return {
+    checkTerminal() {
+      throw new Error('This provider only previews ordinary processes');
+    },
+    startTerminal() {
+      throw new Error('This provider only previews ordinary processes');
+    },
     start(request) {
       if (!request.file) throw new Error('Missing executable');
       return {

@@ -223,7 +223,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
   - name: '@mini-harness/tasks'
   - name: '@mini-harness/tools'
   - name: '@mini-harness/llm'
-  - name: '@mini-harness/process-execution'
+  - name: '@mini-harness/process'
   - name: '@mini-harness/agent'
   - id: consumer
     name: ./consumer.mjs

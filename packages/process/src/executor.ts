@@ -1,6 +1,12 @@
 import { spawn } from 'node:child_process';
 import type { ProcessCommand, ProcessExit, RunningProcess } from './api.ts';
 
+export function cancelWith(signal: AbortSignal | undefined, terminate: () => void) {
+  signal?.addEventListener('abort', terminate, { once: true });
+  if (signal?.aborted) terminate();
+  return () => signal?.removeEventListener('abort', terminate);
+}
+
 export function startProcess(command: ProcessCommand, signal?: AbortSignal): RunningProcess {
   signal?.throwIfAborted();
   const { file, args = [], cwd, env, windowsVerbatimArguments } = command;
@@ -42,14 +48,17 @@ export function startProcess(command: ProcessCommand, signal?: AbortSignal): Run
   }
 
   if (!windows) child.once('exit', killGroup);
-  signal?.addEventListener('abort', abort, { once: true });
-  if (signal?.aborted) abort();
+  const release = cancelWith(signal, abort);
   const finished = new Promise<ProcessExit>((resolve, reject) => {
-    child.once('error', reject);
+    let failure: Error | undefined;
+    child.once('error', (error) => {
+      failure = error;
+    });
     child.once('close', async (code, signalCode) => {
-      signal?.removeEventListener('abort', abort);
+      release();
       await termination;
-      resolve({ code, signal: signalCode });
+      if (failure) reject(failure);
+      else resolve({ code, signal: signalCode });
     });
   });
   return { stdin: child.stdin, stdout: child.stdout, stderr: child.stderr, finished };

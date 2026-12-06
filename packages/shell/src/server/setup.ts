@@ -5,7 +5,7 @@ import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { ProcessCommand } from '@mini-harness/process-execution/api';
+import type { ProcessCommand } from '@mini-harness/process/api';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
 import { ApprovalDenied, setupApprovals } from './approval.ts';

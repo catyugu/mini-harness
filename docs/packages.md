@@ -30,7 +30,7 @@ These private source packages are built into a single npm package. Locate the ow
 
 ## System capabilities
 
-- [process-execution](../packages/process-execution/README.md): Executable process and stream lifetime.
+- [process](../packages/process/README.md): Executable process and stream lifetime.
 - [file-access](../packages/file-access/README.md): Native and workspace directory access.
 - [files](../packages/files/README.md): Workspace file tools and browsing.
 - [shell](../packages/shell/README.md): Native command construction, command approvals, timeout and output.

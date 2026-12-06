@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { ProcessCommand } from '../src/api.ts';
+import { startProcess } from '../src/executor.ts';
+import { text } from 'node:stream/consumers';
+import { once } from 'node:events';
+import { Context, EntryTree } from 'mini-harness/cordis';
+import provider from '../src/manifest.ts';
+
+const node = (code: string): ProcessCommand => ({
+  file: process.execPath,
+  args: ['-e', code],
+  cwd: process.cwd(),
+});
+
+test('a subprocess supports concurrent stdin, stdout and stderr streams', async () => {
+  const child = startProcess(node('process.stdin.pipe(process.stdout); process.stderr.write("diagnostic")'));
+  child.stdin.write('part one');
+  child.stdin.end(' and part two');
+  const [stdout, stderr, exit] = await Promise.all([text(child.stdout), text(child.stderr), child.finished]);
+  assert.equal(stdout, 'part one and part two');
+  assert.equal(stderr, 'diagnostic');
+  assert.deepEqual(exit, { code: 0, signal: null });
+});
+
+test('aborting a subprocess settles after its pipes close', { timeout: 15000 }, async () => {
+  const controller = new AbortController();
+  const child = startProcess(node('console.log("ready"); setInterval(() => {}, 1000)'), controller.signal);
+  const stdout = text(child.stdout);
+  const stderr = text(child.stderr);
+  await once(child.stdout, 'data');
+  controller.abort();
+  const [out, err, status] = await Promise.all([stdout, stderr, child.finished]);
+  assert.match(out, /ready/);
+  assert.equal(err, '');
+  assert.notEqual(status.code, 0);
+});
+
+test(
+  'unloading Process cancels and drains its ordinary and terminal processes',
+  { timeout: 15000 },
+  async (t) => {
+    const context = new Context();
+    const entries = new EntryTree();
+    t.after(async () => {
+    await entries.update([]);
+  });
+    await entries.update([{ context, id: 'process', module: 'process', config: {}, load: () => provider }]);
+    const process = context.harnessProcess;
+    const code = 'console.log(process.stdin.isTTY ? "tty-ready" : "pipe-ready"); setInterval(() => {}, 1000)';
+    const child = process.start(node(code));
+    const terminal = process.startTerminal(node(code));
+    const stdout = text(child.stdout);
+    const output = text(terminal.output);
+    await Promise.all([once(child.stdout, 'data'), once(terminal.output, 'data')]);
+    await entries.update([]);
+    assert.equal(terminal.signal.aborted, true);
+    assert.match(await stdout, /pipe-ready/);
+    assert.match(await output, /tty-ready/);
+    assert.notEqual((await child.finished).code, 0);
+    assert.notEqual((await terminal.finished).code, 0);
+  },
+);

@@ -1,5 +1,5 @@
 {
-  "name": "@mini-harness/process-execution",
+  "name": "@mini-harness/process",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
   },
   "miniHarness": {
     "profileModules": {
-      "@mini-harness/process-execution": "./src/manifest.ts"
+      "@mini-harness/process": "./src/manifest.ts"
     }
   },
   "dependencies": {

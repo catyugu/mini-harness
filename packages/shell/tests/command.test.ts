@@ -1,6 +1,6 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ProcessCommand } from '@mini-harness/process-execution/api';
+import type { ProcessCommand } from '@mini-harness/process/api';
 import { startTestProfile } from '../../../test/support/profile.ts';
 import { createFixturePaths } from '../../../test/support/mock-provider.ts';
 import { runShellCommand } from '../src/server/command.ts';
@@ -16,7 +16,7 @@ const node = (code: string): ProcessCommand => ({
 
 async function processExecution(t: TestContext) {
   const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
-  const app = await startTestProfile(paths, 'process', [{ name: '@mini-harness/process-execution' }]);
+  const app = await startTestProfile(paths, 'process', [{ name: '@mini-harness/process' }]);
   t.after(async () => {
     await app.close();
     await rm(root, { recursive: true, force: true });
