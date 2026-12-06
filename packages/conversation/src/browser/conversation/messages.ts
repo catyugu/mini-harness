@@ -8,14 +8,24 @@ import type {
   TurnFooterRenderer,
 } from '../history-api.ts';
 import { icon } from '@mini-harness/ui-primitives/icons';
-import { recordRow } from '@mini-harness/ui-primitives/primitives';
+import {
+  actionFeedbackMs,
+  iconButton,
+  recordRow,
+  required,
+  setIconButtonContent,
+} from '@mini-harness/ui-primitives/primitives';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
 import type { MessageContributions } from '../history-api.ts';
-import { groupHistory, textOf } from './timeline.ts';
+import { groupHistory, splitTurn, textOf } from './timeline.ts';
 import { notificationLabel } from './notification.ts';
+
+function processStepLabel(count: number) {
+  return count === 1 ? '1 process step' : count + ' process steps';
+}
 
 export function createMessageView(
   ctx: Context,
@@ -48,7 +58,9 @@ export function createMessageView(
   let consumed = 0;
   let frame: number | undefined;
   bindMarkdownNavigation(messages, signal, {
-    selector: '.assistant-turn > .message.assistant.markdown a[href]',
+    selector:
+      '.assistant-turn > .message.assistant.markdown a[href], ' +
+      '.execution-group > .ui-record-body > .message.assistant.markdown a[href]',
     open(path) {
       if (path.startsWith('/')) {
         ctx.harnessBrowser.report('Use a workspace-relative file link.');
@@ -131,12 +143,11 @@ export function createMessageView(
     const at = { ...context, leafId: current().leafId };
     for (const extension of extensions.actionsForMessage()) {
       const existing = available.get(extension.id);
-      if (existing && actionOwners.get(existing) !== extension) remove(existing);
-      const button =
-        existing && actionOwners.get(existing) === extension ? existing : document.createElement('button');
-      const lifetime = resources.get(button) ?? new AbortController();
+      const retained = existing && actionOwners.get(existing) === extension ? existing : undefined;
+      const lifetime = (retained && resources.get(retained)) ?? new AbortController();
+      const { signal } = lifetime;
       try {
-        if (!extension.visible({ ...at, signal: lifetime.signal })) {
+        if (!extension.visible({ ...at, signal })) {
           lifetime.abort();
           continue;
         }
@@ -145,45 +156,41 @@ export function createMessageView(
         console.error('Conversation extension failed', error);
         continue;
       }
+      available.delete(extension.id);
+      if (retained) continue;
+      if (existing) remove(existing);
+
+      const { label, successLabel, icon: actionIcon } = extension;
+      const button = iconButton(label, actionIcon, 'message-action');
+      button.dataset.messageAction = extension.id;
       resources.set(button, lifetime);
       actionOwners.set(button, extension);
-      available.delete(extension.id);
-      button.type = 'button';
-      button.className = 'message-action';
-      button.dataset.messageAction = extension.id;
-      if (button.title !== extension.successLabel && !button.disabled) {
-        button.title = extension.label;
-        button.setAttribute('aria-label', extension.label);
-      }
-      if (!button.parentElement) button.append(icon(extension.icon));
-      button.onclick = () => {
+      let timer: number | undefined;
+      const restore = () => setIconButtonContent(button, label, actionIcon);
+      signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+      button.onclick = async () => {
+        if (signal.aborted) return;
+        clearTimeout(timer);
+        restore();
         button.disabled = true;
-        const signal = lifetime.signal;
-        void Promise.resolve()
-          .then(() => {
-            signal.throwIfAborted();
-            return extension.run({
-              ...(actionContext.get(wrapper) ?? context),
-              leafId: current().leafId,
-              signal,
-            });
-          })
-          .then(() => {
-            if (!signal.aborted && extension.successLabel) {
-              button.title = extension.successLabel;
-              button.setAttribute('aria-label', extension.successLabel);
-            }
-          })
-          .catch((error) => {
-            if (signal.aborted) return;
-            button.title = error instanceof Error ? error.message : String(error);
-            button.setAttribute('aria-label', 'Action failed: ' + button.title);
-          })
-          .finally(() => {
-            button.disabled = false;
+        try {
+          await extension.run({
+            ...required(actionContext.get(wrapper)),
+            leafId: current().leafId,
+            signal,
           });
+          if (signal.aborted || successLabel === undefined) return;
+          setIconButtonContent(button, successLabel, 'check');
+          timer = window.setTimeout(restore, actionFeedbackMs);
+        } catch (error) {
+          if (signal.aborted) return;
+          button.title = error instanceof Error ? error.message : String(error);
+          button.setAttribute('aria-label', 'Action failed: ' + button.title);
+        } finally {
+          if (!signal.aborted) button.disabled = false;
+        }
       };
-      if (!button.parentElement) group.append(button);
+      group.append(button);
     }
     for (const button of available.values()) remove(button);
   }
@@ -382,21 +389,25 @@ export function createMessageView(
       return node;
     }
 
+    function disclosure(key: string, className: string, title: string, children: HTMLElement[]) {
+      const group = retain(key, undefined, () => {
+        const node = recordRow(document.createElement('span'), document.createElement('div'));
+        node.classList.add(className);
+        return node;
+      });
+      const label = required(group.querySelector('.ui-record-label'));
+      if (label.textContent !== title) label.textContent = title;
+      reconcile(required(group.querySelector<HTMLElement>('.ui-record-body')), children);
+      return group;
+    }
+
     function renderPart(
       part: Extract<ReturnType<typeof groupHistory>[number], { type: 'turn' }>['parts'][number],
     ) {
       switch (part.type) {
         case 'process': {
-          const group = retain('process:' + part.id, undefined, () => {
-            const node = recordRow(document.createElement('span'), document.createElement('div'));
-            node.classList.add('process-group');
-            return node;
-          });
-          const label = group.querySelector('.ui-record-label')!;
-          const count = part.records.length;
-          label.textContent = count === 1 ? '1 process step' : count + ' process steps';
-          reconcile(group.querySelector('.ui-record-body')!, part.records.map(record));
-          return group;
+          const label = processStepLabel(part.records.length);
+          return disclosure('process:' + part.id, 'process-group', label, part.records.map(record));
         }
         case 'partial':
           return preview;
@@ -426,7 +437,19 @@ export function createMessageView(
             node.className = 'message-row assistant assistant-turn';
             return node;
           });
-          const children = row.parts.map(renderPart);
+          const { execution, reply } = splitTurn(row.parts);
+          const children: HTMLElement[] = [];
+          if (execution.length) {
+            const count = execution.reduce(
+              (total, part) => total + (part.type === 'process' ? part.records.length : 0),
+              0,
+            );
+            const label = processStepLabel(count);
+            children.push(
+              disclosure('execution:' + row.id, 'execution-group', label, execution.map(renderPart)),
+            );
+          }
+          children.push(...reply.map(renderPart));
           if (row.target) {
             children.push(messageActions(wrapper, row.target, row.target.messages.at(-1)!.timestamp));
             const { sessionId } = current();

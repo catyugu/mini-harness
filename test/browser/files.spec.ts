@@ -217,10 +217,17 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await expect(source).toContainText('const updated = 3;');
   await send('Fail to edit');
   const failed = card('edit', 'Failed');
-  const groupFor = (item: Locator) =>
-    page.locator('.process-group').filter({ has: item }).locator(':scope > summary');
-  await groupFor(failed).click();
-  await failed.locator('summary').click();
+  const openTool = async (item: Locator) => {
+    for (const className of ['execution-group', 'process-group']) {
+      await page
+        .locator('.' + className)
+        .filter({ has: item })
+        .locator(':scope > summary')
+        .click();
+    }
+    await item.locator('summary').click();
+  };
+  await openTool(failed);
   await expect(failed.getByText(/Text to replace was not found/)).toBeVisible();
   await expect(failed.getByText(/"newText": "Never applied"/)).toBeVisible();
   await expect(failed.locator('.ui-diff')).toHaveCount(0);
@@ -228,12 +235,10 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await page.reload();
   await activeTab('update.js');
   const write = card('write');
-  await groupFor(write).click();
-  await write.locator('summary').click();
+  await openTool(write);
   await expect(write.locator('pre').first()).toHaveJSProperty('textContent', written);
   const edit = card('edit');
-  await groupFor(edit).click();
-  await edit.locator('summary').click();
+  await openTool(edit);
   const preview = edit.locator('.ui-diff');
   await expect(preview.locator('[data-tone=added]').first()).toContainText('␍␊');
   await expect(preview.getByText('… Edit preview truncated.')).toBeVisible();

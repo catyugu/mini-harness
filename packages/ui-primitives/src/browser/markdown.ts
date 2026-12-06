@@ -1,4 +1,5 @@
 import { icon } from './icons.ts';
+import { actionFeedbackMs } from './primitives.ts';
 import katex from './vendor/katex.ts';
 import { Marked, type Token } from './vendor/marked.ts';
 import purify from './vendor/purify.ts';
@@ -262,12 +263,21 @@ function markdownFragment(html: string, linkIcon?: LinkIcon) {
     const copy = document.createElement('button');
     copy.type = 'button';
     copy.textContent = 'Copy';
+    let timer: number | undefined;
     copy.onclick = async () => {
+      clearTimeout(timer);
+      copy.textContent = 'Copy';
+      copy.disabled = true;
       try {
         await navigator.clipboard.writeText(code.textContent ?? '');
         copy.textContent = 'Copied';
+        timer = window.setTimeout(() => {
+          copy.textContent = 'Copy';
+        }, actionFeedbackMs);
       } catch {
         copy.textContent = 'Copy unavailable';
+      } finally {
+        copy.disabled = false;
       }
     };
     header.append(label, copy);

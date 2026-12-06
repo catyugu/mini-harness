@@ -2,14 +2,14 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
 import type { ProcessLaunch } from '@mini-harness/process/api';
 import type { ShellDialect } from '../shared/dialects.ts';
-import { ApprovalDenied, toolPermission, type ShellApprovals, type TerminalAccess } from './approval.ts';
+import { toolPermission, type TerminalAccess } from './approval.ts';
 import { Terminal } from './terminal.ts';
 
 const maxTerminals = 8;
 /** A terminal's output collapses into at most one workspace refresh per window. */
 const refreshWindowMs = 250;
 
-export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutputBytes: number) {
+export function manageTerminals(ctx: Context, maxOutputBytes: number) {
   const sessions = ctx.harnessSessions;
   const changes = ctx.harnessChanges;
   const terminals = new Map<string, Terminal>();
@@ -100,19 +100,7 @@ export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutp
         .filter(isOperable)
         .map((terminal) => terminal.info()),
     close,
-    open(
-      id: string,
-      shell: ShellDialect,
-      command: ProcessLaunch,
-      access: TerminalAccess,
-      signal: AbortSignal,
-    ) {
-      const caller = standing(id);
-      // An approval can wait for the user, so the conversation is validated again
-      // right before a process starts.
-      const mode = approvals.permission(id, 'terminal_open', signal, caller);
-      if (mode !== 'fullAccess' && access === 'fullAccess')
-        throw new ApprovalDenied('Full access was revoked');
+    open(id: string, shell: ShellDialect, command: ProcessLaunch, access: TerminalAccess, caller: Context) {
       if (mine(id).length >= maxTerminals)
         throw new DomainError('conflict', 'Close a terminal before opening another in this conversation');
       const provider = caller.get('harnessProcess');

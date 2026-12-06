@@ -43,6 +43,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
+.execution-group > .ui-record-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  color: var(--ink);
+}
 .process-group > .ui-record-body {
   padding-block: 0;
 }

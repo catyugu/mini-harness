@@ -84,7 +84,7 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
         return {
           tool: 'ls',
           args: { path: '.' },
-          text: 'Checking the workspace',
+          text: 'Checking the workspace ([intermediate file](<docs/Sample File.txt>)).',
           thinking: last.content.startsWith('Show a result') ? 'Inspect the workspace first.' : undefined,
           callId: 'reused-tool',
         };
@@ -177,18 +177,29 @@ Below display math`,
     page.locator('.tool-card summary').filter({ has: page.getByText(name, { exact: true }) });
   const list = toolHeading('ls');
   const shell = toolHeading('shell');
-  const processes = history.locator('.process-group');
+  const execution = history.locator('.execution-group');
+  const executionHeader = execution.locator(':scope > summary');
+  const processes = execution.locator('.process-group');
   const toolGroup = processes.filter({ has: list });
   const toolGroupHeader = toolGroup.locator(':scope > summary');
   const reasoning = page.locator('.assistant-reasoning');
   const reasonHeader = reasoning.locator('summary');
   const reasoningGroup = processes.filter({ has: reasonHeader });
   try {
-    await expect(history.locator('.assistant-turn > :is(.process-group, .message)')).toHaveText([
+    await expect(execution.locator(':scope > .ui-record-body > *')).toHaveText([
       /1 process step.*Reasoning/,
-      'Checking the workspace',
+      'Checking the workspace (intermediate file).',
       /2 process steps/,
     ]);
+    const intermediateLink = execution.getByRole('link', { name: 'intermediate file' });
+    await expect(executionHeader).toHaveText('3 process steps');
+    await expect(intermediateLink).toBeHidden();
+    await executionHeader.click();
+    await intermediateLink.click();
+    await expect(
+      page.getByRole('complementary', { name: 'Workspace panel' }).getByText('Assistant link preview'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Close workspace panel' }).click();
     await expect(list).toBeHidden();
     await expect(reasonHeader).toBeHidden();
     await toolGroupHeader.click();
@@ -198,6 +209,11 @@ Below display math`,
   }
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
   await expect(toolGroupHeader).toHaveText('3 process steps');
+  await expect(execution).toHaveJSProperty('open', true);
+  await executionHeader.click();
+  await expect(list).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
+  await executionHeader.click();
   await expect(list.locator('..')).toHaveJSProperty('open', true);
   await toolGroupHeader.click();
   await expect(list).toBeHidden();
@@ -288,12 +304,20 @@ Below display math`,
   await markdown.getByRole('link', { name: 'Same file', exact: true }).click();
   await expect(sampleTab).toHaveCount(1);
   await expect(sampleTab).toHaveAttribute('aria-selected', 'true');
+  await expect(executionHeader).toHaveText('4 process steps');
+  await page.reload();
+  await expect(markdown).toBeVisible();
+  await expect(execution).toHaveJSProperty('open', false);
+  await expect(executionHeader).toHaveText('4 process steps');
+  await executionHeader.click();
+  await expect(execution.getByRole('link', { name: 'intermediate file' })).toBeVisible();
 
   const prompt = page.getByRole('textbox', { name: 'Message' });
   await prompt.fill('Add latest notes. ' + 'More workspace details. '.repeat(300));
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText('Added notes', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+  await expect(executionHeader).toHaveText('4 process steps');
   await prompt.fill('  /compact  ');
   await prompt.press('Enter');
   const checkpoint = page.getByText('Context compacted', { exact: true });
@@ -352,13 +376,15 @@ test('keeps process cards open when parallel tools finish out of order', async (
   await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('textbox', { name: 'Message' }).fill('Run the parallel checks');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  const group = page.locator('.process-group');
+  const execution = page.locator('.execution-group');
+  const group = execution.locator('.process-group');
   const cards = group.locator('.tool-card');
   const namesInOrder = cards.locator('summary > strong');
   const first = cards.filter({ has: page.getByText('first probe', { exact: true }) });
   try {
     await expect(cards.filter({ hasText: 'Running' })).toHaveCount(2);
     await expect(namesInOrder).toHaveText(['first probe', 'second probe']);
+    await execution.locator(':scope > summary').click();
     await group.locator(':scope > summary').click();
     await first.locator('summary').click();
     writeFileSync(join(root, 'second_probe'), '');

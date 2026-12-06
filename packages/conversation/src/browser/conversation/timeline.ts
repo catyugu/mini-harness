@@ -1,6 +1,5 @@
-import type { RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
+import type { LiveRecord, RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
-import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { MessageActionTarget } from '../history-api.ts';
 
 export const textOf = (content: MessageContent = []) =>
@@ -26,6 +25,12 @@ interface Turn {
   runId?: string;
   parts: TurnPart[];
   target?: Extract<MessageActionTarget, { type: 'assistant-turn' }>;
+}
+
+export function splitTurn(parts: TurnPart[]) {
+  let boundary = parts.length;
+  while (boundary && parts[boundary - 1].type !== 'process') boundary--;
+  return { execution: parts.slice(0, boundary), reply: parts.slice(boundary) };
 }
 
 type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' }> | Turn;

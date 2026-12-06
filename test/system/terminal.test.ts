@@ -464,7 +464,7 @@ test(
 );
 
 test(
-  'terminal approval only grants one resource and revocation, downgrade and deletion stop it',
+  'terminal grants are scoped to a resource or conversation and respect revocation and teardown',
   { timeout: 30000 },
   async (t) => {
     const { app, request } = await fixture(t);
@@ -474,23 +474,49 @@ test(
     const permissions = ctx.harnessConversationPermissions;
     const open = (id = session.id) => runTool(tool(ctx, id, 'terminal_open'), 'open-terminal', {});
     const list = (id = session.id) => terminalResult(ctx, id, 'terminal_list');
-    const first = open();
-    const approval = await pendingApproval(request);
-    assert.deepEqual(approval.choices, ['deny', 'once']);
-    assert.equal(
-      (await request('/shell/approvals', 'POST', { id: approval.id, choice: 'session' })).status,
-      400,
+    const openWith = async (choice: 'once' | 'deny') => {
+      const opening = open();
+      const approval = await pendingApproval(request);
+      assert.equal(approval.sessionId, session.id);
+      assert.deepEqual(approval.choices, ['deny', 'session', 'once']);
+      await decideApproval(request, approval.id, choice);
+      return opening;
+    };
+    assert.equal((await openWith('once')).state, 'finished');
+
+    const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
+    const results = Promise.all([
+      open(),
+      open(),
+      open(child.id),
+      runTool(tool(ctx, session.id, 'shell'), 'one-shot', { command }),
+    ]);
+    const { body: approvals }: { body: { id: string; sessionId: string; message: string }[] } =
+      await waitUntil(
+        () => request('/shell/approvals'),
+        ({ body }) => body.length === 4,
+      );
+    const parentTerminals = approvals.filter(
+      ({ sessionId, message }) => sessionId === session.id && message !== command,
     );
-    await decideApproval(request, approval.id, 'once');
-    assert.equal((await first).state, 'finished');
-    const second = open();
-    await decideApproval(request, (await pendingApproval(request)).id, 'deny');
-    assert.equal((await second).state, 'denied');
+    assert.equal(parentTerminals.length, 2);
+    await decideApproval(request, parentTerminals[0].id, 'session');
+    const stillPending = approvals.filter((approval) => !parentTerminals.includes(approval));
+    assert.deepEqual((await request('/shell/approvals')).body, stillPending);
+    for (const { id } of stillPending) await decideApproval(request, id, 'deny');
+    assert.deepEqual(
+      (await results).map(({ state }) => state),
+      ['finished', 'finished', 'denied', 'denied'],
+    );
+    for (const { id } of await list()) await terminalResult(ctx, session.id, 'terminal_close', { id });
+    assert.deepEqual(await list(), []);
+    assert.equal((await open()).state, 'finished');
     assert.equal(
       (await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status,
       200,
     );
     assert.deepEqual(await list(), []);
+    assert.equal((await openWith('deny')).state, 'denied');
 
     permissions.set(session.id, 'fullAccess');
     permissions.set(child.id, 'fullAccess');
@@ -529,11 +555,14 @@ test(
       const opening = runTool(tool(ctx, subject, 'terminal_open'), 'open-terminal', {});
       const approval = await pendingApproval(request);
       assert.equal((await downgrade('readOnly')).status, 200);
-      await decideApproval(request, approval.id, 'once');
+      await decideApproval(request, approval.id, 'session');
       assert.equal((await opening).state, 'denied');
       await downgrade('fullAccess');
       assert.deepEqual(await terminalResult(ctx, subject, 'terminal_list'), []);
       await downgrade('standard');
+      const retry = runTool(tool(ctx, subject, 'terminal_open'), 'retry-terminal', {});
+      await decideApproval(request, (await pendingApproval(request)).id, 'deny');
+      assert.equal((await retry).state, 'denied');
     }
   },
 );

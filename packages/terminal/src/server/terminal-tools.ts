@@ -2,7 +2,7 @@ import type { Context } from 'mini-harness/cordis';
 import { defineTool } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
-import type { ShellApprovals } from './approval.ts';
+import type { ShellApprovals, ToolPermission } from './approval.ts';
 import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
 
@@ -28,7 +28,7 @@ export function registerTerminalTools(
   maxOutputBytes: number,
 ) {
   const sessions = ctx.harnessSessions;
-  const terminals = manageTerminals(ctx, approvals, maxOutputBytes);
+  const terminals = manageTerminals(ctx, maxOutputBytes);
 
   const canOpen = (id: string) =>
     Boolean(
@@ -45,7 +45,7 @@ export function registerTerminalTools(
       invocation: {
         id: string;
         signal: AbortSignal;
-        mode: ReturnType<ShellApprovals['permission']>;
+        mode: ToolPermission;
       },
     ) => unknown,
     visible: (id: string) => boolean,
@@ -77,9 +77,11 @@ export function registerTerminalTools(
       const cwd = sessions.workspacePath(id);
       if (!cwd) throw new DomainError('unavailable', 'Terminal requires a workspace');
       const dialect = shells.select(args.shell);
-      const access = await approvals.terminal(id, cwd, dialect.file, signal, mode);
       const command = { file: dialect.file, cwd, env: shellEnvironment(), args: dialect.terminal };
-      return { ...terminals.open(id, dialect.id, command, access, signal), revision: 0 };
+      return approvals.terminal(id, command, signal, mode, (access, caller) => ({
+        ...terminals.open(id, dialect.id, command, access, caller),
+        revision: 0,
+      }));
     },
     canOpen,
   );
