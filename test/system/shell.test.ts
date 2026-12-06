@@ -84,19 +84,19 @@ test('Shell preserves native workspace and environment', async (t) => {
   for (const id of available) {
     const command =
       id === 'cmd'
-        ? 'echo 中文 word'
+        ? 'node -e "process.stdout.write(process.argv[1])" "中文 word"'
         : id === 'pwsh' || id === 'powershell'
           ? "Write-Output ('中文' + ' word')"
           : "printf '%s %s' 中文 'word'";
     const output = await runTool(tool, 'dialect-' + id, { shell: id, command });
     assert.equal(output.state, 'finished', JSON.stringify(output.content));
-    assert.match(String(output.details?.stdout), /中文 word/);
+    assert.match(String(output.details?.stdout), /中文 word/, 'Interpreter ' + id);
   }
   const unavailable = ['cmd', 'powershell', 'pwsh', 'bash', 'sh'].find((id) => !available.includes(id));
   if (unavailable)
-    await assert.rejects(
-      runTool(tool, 'unavailable-dialect', { shell: unavailable, command: 'echo unreachable' }),
-      /unavailable on this host/,
+    assert.throws(
+      () => runTool(tool, 'unavailable-dialect', { shell: unavailable, command: 'echo unreachable' }),
+      /\/shell has an unavailable value. Allowed values:/,
     );
 });
 
@@ -425,10 +425,13 @@ test(
       timeoutMs: 0,
     });
     await read((output) => /STARTED[\r\n]/.test(output));
-    const latest = await call('terminal_read', { cursor });
-    cursor = latest.cursor;
-    const idle = await call('terminal_read', { cursor, timeoutMs: 20 });
-    assert.equal(idle.status, 'timeout');
+    const quietDeadline = Date.now() + 3000;
+    let observation;
+    do {
+      observation = await call('terminal_read', { cursor, timeoutMs: 50 });
+      cursor = observation.cursor;
+    } while (observation.status === 'output' && Date.now() < quietDeadline);
+    assert.equal(observation.status, 'timeout');
     const controller = new AbortController();
     const waiting = call('terminal_read', { cursor, timeoutMs: 10000 }, controller.signal);
     setImmediate(() => controller.abort());

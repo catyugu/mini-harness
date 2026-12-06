@@ -5,14 +5,8 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { ProcessCommand, TerminalCommand } from '@mini-harness/process/api';
 import { defaultShell, shellDialects, shellIds, type ShellDialect } from '../shared/dialects.ts';
 
-export const shellChoice = (ids: readonly ShellDialect[], description?: string) =>
-  Type.Union(
-    ids.map((id) => Type.Literal(id)),
-    description ? { description } : undefined,
-  );
-
 export function shellArgument(available: readonly ShellDialect[]) {
-  return Type.Optional(shellChoice(shellIds, 'Available interpreters: ' + available.join(', ')));
+  return Type.Optional(Type.Enum(available, { type: 'string' }));
 }
 
 const windows = process.platform === 'win32';

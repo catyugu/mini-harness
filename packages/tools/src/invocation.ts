@@ -1,5 +1,5 @@
 import { isTextImageContent, toolResultStates } from '@mini-harness/llm/api';
-import { Check } from 'typebox/value';
+import { Check, Errors } from 'typebox/value';
 import { type ResolvedTool, type ToolInvocation, type ToolResult } from './api.ts';
 
 export function toolAvailable(tool: ResolvedTool) {
@@ -8,8 +8,15 @@ export function toolAvailable(tool: ResolvedTool) {
 
 export function prepareTool(tool: ResolvedTool, args: Record<string, unknown>) {
   if (!toolAvailable(tool)) throw new Error('Tool is no longer available: ' + tool.name);
-  if (!Check(tool.parameters, args))
-    throw new Error('Invalid arguments for ' + tool.name + ': Schema mismatch');
+  if (!Check(tool.parameters, args)) {
+    const choice = Errors(tool.parameters, args).find((error) => error.keyword === 'enum');
+    const detail = choice
+      ? (choice.instancePath || 'Arguments') +
+        ' has an unavailable value. Allowed values: ' +
+        JSON.stringify(choice.params.allowedValues)
+      : 'Schema mismatch';
+    throw new Error('Invalid arguments for ' + tool.name + ': ' + detail);
+  }
   return { tool, args };
 }
 

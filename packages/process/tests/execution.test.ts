@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { ProcessCommand } from '../src/api.ts';
 import { startProcess } from '../src/executor.ts';
 import { text } from 'node:stream/consumers';
+import type { Readable } from 'node:stream';
 import { once } from 'node:events';
 import { Context, EntryTree } from 'mini-harness/cordis';
 import provider from '../src/manifest.ts';
@@ -36,6 +37,16 @@ test('aborting a subprocess settles after its pipes close', { timeout: 15000 }, 
   assert.notEqual(status.code, 0);
 });
 
+async function readyPid(output: Readable, marker: string) {
+  let seen = '';
+  for await (const chunk of output.iterator({ destroyOnReturn: false })) {
+    seen += String(chunk);
+    const match = new RegExp(marker + ' (\\d+)[\\r\\n]').exec(seen);
+    if (match) return Number(match[1]);
+  }
+  assert.fail('Process exited before ' + marker);
+}
+
 test(
   'unloading Process cancels and drains its ordinary and terminal processes',
   { timeout: 15000 },
@@ -46,18 +57,18 @@ test(
       await entries.update([]);
     });
     await entries.update([{ context, id: 'process', module: 'process', config: {}, load: () => provider }]);
-    const process = context.harnessProcess;
-    const code = 'console.log(process.stdin.isTTY ? "tty-ready" : "pipe-ready"); setInterval(() => {}, 1000)';
-    const child = process.start(node(code));
-    const terminal = process.startTerminal(node(code));
-    const stdout = text(child.stdout);
-    const output = text(terminal.output);
-    await Promise.all([once(child.stdout, 'data'), once(terminal.output, 'data')]);
+    const processes = context.harnessProcess;
+    const code =
+      'console.log(process.stdin.isTTY ? "tty-ready" : "pipe-ready", process.pid); setInterval(() => {}, 1000)';
+    const child = processes.start(node(code));
+    const terminal = processes.startTerminal(node(code));
+    const pids = await Promise.all([
+      readyPid(child.stdout, 'pipe-ready'),
+      readyPid(terminal.output, 'tty-ready'),
+    ]);
     await entries.update([]);
     assert.equal(terminal.signal.aborted, true);
-    assert.match(await stdout, /pipe-ready/);
-    assert.match(await output, /tty-ready/);
-    assert.notEqual((await child.finished).code, 0);
-    assert.notEqual((await terminal.finished).code, 0);
+    await Promise.all([child.finished, terminal.finished]);
+    for (const pid of pids) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   },
 );
