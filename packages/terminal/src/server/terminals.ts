@@ -103,7 +103,13 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
         .filter(isOperable)
         .map((terminal) => terminal.info()),
     close,
-    open(id: string, shell: ShellDialect, command: ProcessLaunch, grantSource: TerminalGrantSource, caller: Context) {
+    open(
+      id: string,
+      shell: ShellDialect,
+      command: ProcessLaunch,
+      grantSource: TerminalGrantSource,
+      caller: Context,
+    ) {
       if (mine(id).length >= maxTerminals)
         throw new DomainError('conflict', 'Close a terminal before opening another in this conversation');
       const provider = caller.get('harnessProcess');
