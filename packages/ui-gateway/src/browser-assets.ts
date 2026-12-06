@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, extname, join, relative, sep } from 'node:path';
+import { lstatSync, readdirSync, realpathSync } from 'node:fs';
+import { extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveModule } from '@mini-harness/platform/modules';
+import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import type { BrowserBootstrap } from '@mini-harness/ui-runtime/bootstrap';
 import type { Context, LoadedModule } from 'mini-harness/cordis';
@@ -55,25 +55,6 @@ function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? Object.fromEntries(Object.entries(value))
     : {};
-}
-
-function jsonIfPresent(path: string): unknown {
-  const info = lstatSync(path, { throwIfNoEntry: false });
-  if (!info) return;
-  if (!info.isFile()) throw new Error('Browser metadata must be a regular file: ' + path);
-  return JSON.parse(readFileSync(path, 'utf8'));
-}
-
-// A standalone file can publish its entry without package metadata. A package can
-// declare its build output separately from the location of the module itself.
-function browserPackage(path: string) {
-  const containing = realpathSync(dirname(path));
-  for (let root = containing; ; root = dirname(root)) {
-    const descriptor = jsonIfPresent(join(root, 'plugin.json'));
-    if (descriptor !== undefined) return { root, metadata: record(descriptor) };
-    if (lstatSync(join(root, 'package.json'), { throwIfNoEntry: false })) return { root, metadata: {} };
-    if (dirname(root) === root) return { root: containing, metadata: {} };
-  }
 }
 
 function readBrowserAssets(
@@ -168,7 +149,7 @@ function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
   const compiled = packagePath.startsWith('packages/');
   const { root, metadata: staticMetadata } = compiled
     ? { root: distribution, metadata: {} }
-    : browserPackage(path);
+    : readPluginPackage(path);
   const metadata = { ...staticMetadata, ...record(loaded?.metadata) };
   const entry = explicit ? relativePath(root, path) : metadata.browser;
   if (

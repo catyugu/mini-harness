@@ -1,7 +1,5 @@
 import { Context, type Entry } from 'mini-harness/cordis';
-import { resolveModule } from '@mini-harness/platform/modules';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath } from 'node:url';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
@@ -21,26 +19,10 @@ function presentation(declaration: ProfileEntry, entry: Entry | undefined): Plug
   let staticInfo: Partial<PluginInfo> | undefined;
   if (module && !module.startsWith('mini-harness/')) {
     try {
-      let folder = dirname(
-        fileURLToPath(
-          entry?.module?.url ?? resolveModule(module, declaration.source ?? declaration.browserSource),
-        ),
+      const path = fileURLToPath(
+        entry?.module?.url ?? resolveModule(module, declaration.source ?? declaration.browserSource),
       );
-      for (;;) {
-        try {
-          staticInfo = JSON.parse(readFileSync(join(folder, 'plugin.json'), 'utf8'));
-          break;
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') break;
-        }
-        try {
-          readFileSync(join(folder, 'package.json'), 'utf8');
-          break;
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || dirname(folder) === folder) break;
-          folder = dirname(folder);
-        }
-      }
+      staticInfo = readPluginPackage(path).metadata as Partial<PluginInfo>;
     } catch {
       // Optional display information has no effect on activation.
     }

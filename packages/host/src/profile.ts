@@ -74,11 +74,15 @@ const compositionFields = {
     },
   },
 };
-export const profileSchema = {
-  $schema: 'https://json-schema.org/draft/2020-12/schema',
+const compositionSchema = {
   $defs: definitions,
   type: 'object',
   additionalProperties: false,
+  properties: compositionFields,
+};
+export const profileSchema = {
+  ...compositionSchema,
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
   properties: {
     include: { type: 'array', items: text },
     detached: { type: 'boolean' },
@@ -88,9 +92,9 @@ export const profileSchema = {
 
 type EntryPatch = Omit<ProfileEntry, 'config' | 'entries'> & {
   config?: ProfileEntry['config'] | null;
-  entries?: EntryPatch[];
+  entries?: readonly EntryPatch[];
 };
-type ScopePatch = { entries?: EntryPatch[]; isolate?: string[] };
+type ScopePatch = { entries?: readonly EntryPatch[]; isolate?: string[] };
 type ScopePatches = Partial<Record<ScopeAddress, ScopePatch | null>>;
 type Layer = { include?: string[]; detached?: boolean; plugins?: EntryPatch[]; scopes?: ScopePatches };
 type Declaration = { file: string; layer: Layer };
@@ -140,18 +144,11 @@ export function recreateProfile(name: string, template: string, paths: Paths) {
 
 function checkLayer(
   input: unknown,
-  schema:
-    | typeof profileSchema
-    | {
-        $defs: typeof definitions;
-        type: string;
-        additionalProperties: boolean;
-        properties: typeof compositionFields;
-      },
+  schema: typeof compositionSchema,
 ): Layer {
   if (!Check(schema, input)) throw new DomainError('invalid_input', 'Invalid Profile configuration');
   const layer = input as Layer;
-  function checkIds(entries: EntryPatch[] = []) {
+  function checkIds(entries: readonly EntryPatch[] = []) {
     const ids = new Set<string>();
     for (const { id, entries: children } of entries) {
       if (ids.has(id)) throw new DomainError('invalid_input', 'Duplicate plugin entry: ' + id);
@@ -291,7 +288,7 @@ function compose(declarations: readonly Declaration[]): ProfileConfiguration {
               scope,
               {
                 isolate: settings.isolate,
-                entries: (settings.entries ?? []).map((patch) => serverEntry(resolved(patch))),
+                entries: (settings.entries ?? []).map((patch) => serverEntry(patch)),
               },
             ],
           ]
@@ -303,7 +300,7 @@ function compose(declarations: readonly Declaration[]): ProfileConfiguration {
   return settings;
 }
 
-function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
+function serverEntry(entry: EntryPatch, prefix = ''): EntryOptions {
   const { id: localId, module, source, disabled, live, inject, config, isolate, entries } = entry;
   const id = prefix + localId;
   if (!module) throw new DomainError('invalid_input', 'Server entry requires a module: ' + id);
@@ -319,7 +316,7 @@ function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
     };
   }
   if (entries) throw new DomainError('invalid_input', 'Only a Cordis group can declare child entries: ' + id);
-  return { id, module, source, disabled, live, inject, config, isolate };
+  return { id, module, source, disabled, live, inject, config: config ?? undefined, isolate };
 }
 
 function serverEntries(settings: ProfileConfiguration): EntryOptions[] {
@@ -473,12 +470,7 @@ export function loadProfile(name: string, paths: Paths, ctx: Context, patches: r
     },
     async update(input, signal) {
       signal = callerSignal(this, signal);
-      const patch = checkLayer(structuredClone(input), {
-        $defs: definitions,
-        type: 'object',
-        additionalProperties: false,
-        properties: compositionFields,
-      });
+      const patch = checkLayer(structuredClone(input), compositionSchema);
       return change(() => {
         for (const { id } of patch.plugins ?? [])
           if (cliEntries.has(id)) throw new DomainError('conflict', 'CLI patch overrides plugin: ' + id);

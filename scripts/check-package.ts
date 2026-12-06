@@ -513,7 +513,7 @@ async function checkPackage() {
       scopes: {
         [scope]: {
           isolate: ['harnessRunExecution'],
-          entries: { 'run-strategy': { module: 'mini-harness-sdk-run-strategy' } },
+          entries: [{ id: 'run-strategy', module: 'mini-harness-sdk-run-strategy' }],
         },
       },
     });
@@ -523,7 +523,7 @@ async function checkPackage() {
     await configure({
       plugins: [{ id: 'model-provider', disabled: false }],
       scopes: {
-        [scope]: { entries: { 'model-transport': { module: 'mini-harness-sdk-model-provider/transport' } } },
+        [scope]: { entries: [{ id: 'model-transport', module: 'mini-harness-sdk-model-provider/transport' }] },
       },
     });
     assert.match(
@@ -532,7 +532,7 @@ async function checkPackage() {
     );
     if (process.argv.includes('--browser')) {
       await configure({
-        scopes: {},
+        scopes: { [scope]: null },
         plugins: [
           { id: 'model-provider', disabled: true },
           { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },

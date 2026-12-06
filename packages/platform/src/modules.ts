@@ -1,5 +1,6 @@
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { isAbsolute } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Use Node's ESM package exports and the declaring file's package environment. */
@@ -32,4 +33,22 @@ export function bindSdk() {
     },
   });
   return () => hook.deregister();
+}
+
+/** Locate a plugin's package boundary and optional static metadata without importing it. */
+export function readPluginPackage(path: string): { root: string; metadata: Record<string, unknown> } {
+  const containing = realpathSync(dirname(path));
+  for (let root = containing; ; root = dirname(root)) {
+    const descriptor = join(root, 'plugin.json');
+    const info = lstatSync(descriptor, { throwIfNoEntry: false });
+    if (info) {
+      if (!info.isFile()) throw new Error('Plugin metadata must be a regular file: ' + descriptor);
+      const metadata: unknown = JSON.parse(readFileSync(descriptor, 'utf8'));
+      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata))
+        throw new Error('Plugin metadata must be an object: ' + descriptor);
+      return { root, metadata: metadata as Record<string, unknown> };
+    }
+    if (lstatSync(join(root, 'package.json'), { throwIfNoEntry: false })) return { root, metadata: {} };
+    if (dirname(root) === root) return { root: containing, metadata: {} };
+  }
 }
