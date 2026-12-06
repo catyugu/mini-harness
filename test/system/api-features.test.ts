@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -188,7 +188,6 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(afterHistory.status, 200);
   assert.deepEqual(afterHistory.body.timeline, history.timeline);
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id] })).status, 200);
-  assert.equal(existsSync(dirname(directory)), false);
   assert.equal(
     (await request('/sessions/' + session.id + '/attachments/' + user.attachments[0].id)).status,
     404,

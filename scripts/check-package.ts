@@ -227,9 +227,25 @@ async function checkPackage() {
     `,
     );
     const tsc = resolve('node_modules/typescript/bin/tsc');
+    const persistence = 'memory-session-persistence';
+    const provider = await readFile(resolve('test/support/session-persistence.ts'), 'utf8');
+    await writeFile(
+      join(installed, persistence + '.ts'),
+      provider.replace('@mini-harness/sessions/persistence', 'mini-harness/sessions/persistence'),
+    );
     await execFile(
       process.execPath,
-      [tsc, '--strict', '--noEmit', '--target', 'ES2022', '--module', 'NodeNext', 'sdk-types.mts'],
+      [
+        tsc,
+        '--strict',
+        '--noEmitOnError',
+        '--target',
+        'ES2022',
+        '--module',
+        'NodeNext',
+        'sdk-types.mts',
+        persistence + '.ts',
+      ],
       { cwd: installed },
     );
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
@@ -296,6 +312,7 @@ async function checkPackage() {
       '--no-fund',
     );
     const profileDirectory = join(paths.home, 'profiles', 'web');
+    await cp(join(installed, persistence + '.js'), join(profileDirectory, persistence + '.js'));
     const profileManifest = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
     assert.ok(profileManifest.dependencies[pluginPack.name]);
     await access(join(profileDirectory, 'node_modules', pluginPack.name, 'plugin.js'));
@@ -303,6 +320,8 @@ async function checkPackage() {
       join(paths.home, 'profiles', 'web', 'cordis.patch.yml'),
       JSON.stringify({
         plugins: [
+          { id: 'session-fs', disabled: true },
+          { id: persistence, name: './' + persistence + '.js' },
           { id: 'task-notes', name: pluginPack.name, client: true, live: true },
           ...additional.map(({ id, name }) => ({
             id,
@@ -449,6 +468,7 @@ async function checkPackage() {
       }
       assert.equal((await get(panel.browser)).status, 404);
     }
+    await assert.rejects(access(paths.registry), { code: 'ENOENT' });
     assert.match((await cli('status')).stdout, /is running/);
     assert.match((await cli('stop')).stdout, /stopped/);
     started = false;

@@ -1,10 +1,10 @@
 # Sessions
 
-Sessions owns durable conversation identity, titles, ancestry, branch history, original uploads and deletion. It provides the persistence contract used by [Conversation Execution](../conversation-execution/README.md), [Tools](../tools/README.md) and external plugins.
+Sessions owns durable conversation identity, titles, ancestry, branch history, original uploads and deletion. It provides the conversation service used by [Conversation Execution](../conversation-execution/README.md), [Tools](../tools/README.md) and external plugins.
 
 ## Public API and usage
 
-Import `mini-harness/sessions` for `SessionStore`, `SessionLogPort`, plugin records and the `harnessSessions` declaration. Browser-safe contracts are available from `mini-harness/sessions/identity` and `mini-harness/sessions/display-record`.
+Import `mini-harness/sessions` for `Sessions`, `SessionLogPort`, plugin records and the `harnessSessions` declaration. Browser-safe contracts are available from `mini-harness/sessions/identity` and `mini-harness/sessions/display-record`.
 
 A plugin declares `harnessSessions` in its injection list and obtains an existing session ID from its route or tool request. To store a branch-owned note:
 
@@ -32,7 +32,7 @@ The [public contract](src/records.ts) groups four kinds of operation:
 - Persistence: append through the log port, retain original uploads by content identity, read stored attachments, and create owner-specific record access.
 - Lifetime: availability checks, deletion participants, export and recursive deletion.
 
-`log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` reads the current writer or opens a temporary reader. An unopened log reads as empty without creating a file. Record reads report log failures as unavailable and Sessions publishes the cause in its diagnostics. The log snapshots the supplied record when appending or forking. Readers can share the immutable committed entry, including its nested payload. The `change` notification supplies the committed entry and the previous and current branch leaves after the write succeeds.
+`log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` reads active history or loads an on-demand snapshot. An unopened history reads as empty without creating storage. Record reads report log failures as unavailable and Sessions publishes the cause in its diagnostics. The log snapshots the supplied record when appending or forking. Readers can share the immutable committed entry, including its nested payload. The `change` notification supplies the committed entry and the previous and current branch leaves after the write succeeds.
 
 `pluginRecords(id, namespace, query?)` reads committed records in a stable domain or private plugin namespace across all branches. A plugin can query a single key or filter by key prefix before applying a limit. `entry(id, entryId)` reads any committed record by ID. `log.fork(event, parentId, expectedLeafId)` atomically commits a branch record to a selected parent. For a key reused across records, queries return the latest value at its original position. Plugins can append session-scoped records using `scope: 'session'` to keep the branch leaf unchanged. The owning plugin interprets the payload and handles recovery.
 
@@ -42,18 +42,34 @@ Session HTTP routes are available when Transport routing is present. Sessions ow
 
 ## Lifecycle and dependencies
 
-The shipped `sessions` entry requires Profile scopes, Profile configuration and application paths. Workspaces is optional: bound conversations derive their root from that provider, while unbound conversations remain valid. Session scope ancestry follows parent sessions, then the workspace where present. The persistent storage path is derived from conversation identity, not whichever directory a caller currently selects.
+The shipped `sessions` entry requires Profile scopes, Profile configuration and `harnessSessionPersistence`. Workspaces is optional: bound conversations derive their root from that provider, while unbound conversations remain valid. Session scope ancestry follows parent sessions, then the workspace where present. The catalog uses the latest committed entry's timestamp for conversation activity, with the creation time for empty histories.
 
 `scope(id)` identifies the resource's standing composition; `runScope(id)` is its child identity used for execution contributions and observations. Callers should obtain these keys from Sessions rather than constructing an independent identity for the same conversation.
 
 Providers register `beforeDelete` participants to quiesce their work before removal. Workspace removal uses the same recursive conversation-deletion path.
 
-Deletion first blocks affected conversations and descendants, then drains participants. It commits catalog removal and a cleanup journal before removing scoped Profile configuration and managed files. Startup completes a committed cleanup journal. Export refuses busy conversations and includes all branches and original uploads. Neither export nor deletion changes project directories.
+Deletion first blocks affected conversations and descendants, then drains participants. It commits catalog removal and a cleanup journal before removing scoped Profile configuration and persisted data. Startup completes a committed cleanup journal. Export refuses busy conversations and includes all branches and original uploads. Neither export nor deletion changes project directories.
 
 Malformed logs are reported through diagnostics and isolated to their conversation. [Session log](../../docs/session-log.md) is the authoritative reference for record framing, durability, recovery, branch selection and export format.
 
+## Providing persistence
+
+Replace the storage provider in the application Profile before starting it. The base Profile supplies [Session FS](../session-fs/README.md). To use a plugin installed in the Profile, disable `session-fs` and add the plugin at the top level:
+
+```yaml
+plugins:
+  - id: session-fs
+    disabled: true
+  - id: my-session-backend
+    name: my-session-backend
+```
+
+The plugin declares and provides `harnessSessionPersistence` through normal Cordis service injection. Import `SessionPersistence`, `SessionWriter`, and their data types from `mini-harness/sessions/persistence`. Assign one provider to the application Profile and restart the Profile to change providers.
+
+The [persistence contract](src/persistence.ts) is synchronous. Catalog replacement includes the complete deletion journal. A successful append confirms durability before Sessions advances the branch and publishes its commit. On an append error, Sessions closes the writer and recovers from the persisted history before accepting another write. A provider passes recovered entries to the supplied validator before applying any repairs. Indexed reads use record sequence numbers. Attachment operations exchange original bytes keyed by content identity, and physical deletion can be retried after an interruption.
+
 ## Implementation and testing
 
-[registry.ts](src/registry.ts) owns access, writer caching and deletion. [log.ts](src/log.ts) owns durable framing and validates record envelopes; [storage.ts](src/storage.ts) owns managed log and attachment paths.
+[registry.ts](src/registry.ts) owns catalog access, diagnostics, writer lifetime and deletion. [history.ts](src/history.ts) validates entries and owns branch and record indexes. Inactive sessions retain indexes while reading payloads on demand.
 
-[Log tests](tests/log.test.ts) cover branches, durable input and corruption. [Registry tests](tests/registry.test.ts) cover deletion recovery, catalog validation and exports. See [session coordination](../../docs/subsystems/sessions.md) for how Conversation Execution and the browser consume this owner.
+[History tests](tests/log.test.ts) cover branches and immutable records. [Registry tests](tests/registry.test.ts) exercise commit failure and deletion recovery. An [application test](../../test/system/session-persistence.test.ts) runs the Web Profile with an in-memory provider.
