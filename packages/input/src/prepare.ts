@@ -1,5 +1,5 @@
 import type { ImagePart } from '@mini-harness/llm/vocabulary';
-import { attachmentId } from '@mini-harness/sessions/persistence';
+import { attachmentId, type SessionAttachment } from '@mini-harness/sessions/persistence';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Attachment, StoredAttachment } from './message.ts';
 
@@ -13,7 +13,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
   const userText = text.trim();
   let modelText = text;
   const images: ImagePart[] = [];
-  const files: { id: string; bytes: Buffer }[] = [];
+  const files: SessionAttachment[] = [];
   const metadata: StoredAttachment[] = [];
   let total = 0;
   for (const file of attachments) {
