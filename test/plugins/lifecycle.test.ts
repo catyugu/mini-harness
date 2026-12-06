@@ -1,3 +1,4 @@
+import { scopeComposition } from '../support/profile.ts';
 import { sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { request as httpRequest } from 'node:http';
@@ -386,14 +387,13 @@ export const apply = (ctx) => {
   const scope = `session:${session.id}` as const;
   const toggle = (active: boolean) =>
     request('/settings', 'PATCH', {
-      plugins: [{ id: 'drain', module: '../../plugins/drain/plugin.js', disabled: !active }],
-      scopes: {
+      plugins: [{ id: 'drain', module: '../../plugins/drain/plugin.js', disabled: !active }, scopeComposition({
         [scope]: {
           entries: [
             { id: 'scoped-drain', module: '../../plugins/scoped-drain/plugin.js', disabled: !active },
           ],
         },
-      },
+      })]
     });
   assert.equal((await toggle(true)).status, 200);
   await app.runtime.ctx.harnessProfileScopes.prepare(scope);

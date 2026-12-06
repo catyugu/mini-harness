@@ -3,7 +3,7 @@ import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules
 import { fileURLToPath } from 'node:url';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import { scopeOf } from '@mini-harness/plugin-api/scopes';
+import { entryAddress } from '@mini-harness/plugin-api/entry-address';
 import type { PluginMetadata } from '../shared/metadata.ts';
 
 function presentation(declaration: ProfileEntry, entry: Entry | undefined): PluginInfo {
@@ -51,7 +51,7 @@ export function setup(ctx: Context) {
             }),
           ),
           provides: [...fiber.provisions].map(({ name }) => name),
-          scope: scopeOf(fiber.ctx) ? options.id.split(':')[0] : 'application',
+          scope: entryAddress(fiber).scope?.split(':')[0] ?? 'application',
           source: options.module.startsWith('mini-harness/plugins/') ? 'built-in' : 'local',
         },
       ];

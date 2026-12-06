@@ -1,3 +1,4 @@
+import { scopeComposition } from '../test/support/profile.ts';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from './module-references.ts';
@@ -510,23 +511,23 @@ async function checkPackage() {
     assert.equal((await runTerminal(terminalClosePrompt + terminal.id)).status, 'closed');
     await configure({ plugins: [{ id: 'terminal', disabled: true }] });
     await configure({
-      scopes: {
+      plugins: [scopeComposition({
         [scope]: {
           isolate: ['harnessRunExecution'],
           entries: [{ id: 'run-strategy', module: 'mini-harness-sdk-run-strategy' }],
         },
-      },
+      })],
     });
     const scopedRun = await runIn(scopedId, { message: 'Installed run strategy' });
     assert.match(scopedRun, /Scoped echo: Installed run strategy/);
     assert.match(scopedRun, /Echo complete/);
     await configure({
-      plugins: [{ id: 'model-provider', disabled: false }],
-      scopes: {
+      plugins: [{ id: 'model-provider', disabled: false }, scopeComposition({
         [scope]: {
-          entries: [{ id: 'model-transport', module: 'mini-harness-sdk-model-provider/transport' }],
+          isolate: [],
+          entries: [{ id: 'run-strategy', remove: true }, { id: 'model-transport', module: 'mini-harness-sdk-model-provider/transport' }],
         },
-      },
+      })]
     });
     assert.match(
       await runIn(scopedId, { message: 'Override adapter', model: { provider: 'example', id: 'echo' } }),
@@ -534,8 +535,7 @@ async function checkPackage() {
     );
     if (process.argv.includes('--browser')) {
       await configure({
-        scopes: { [scope]: null },
-        plugins: [
+        plugins: [scopeComposition({ [scope]: null }), 
           { id: 'model-provider', disabled: true },
           { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
         ],

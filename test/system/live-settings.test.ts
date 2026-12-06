@@ -1,3 +1,4 @@
+import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
 import { conversationHistory, sendRun } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import test from 'node:test';
@@ -129,19 +130,19 @@ test(
     const obsolete = runtime.ctx.harnessSessions.create();
     const obsoleteScope = `session:${obsolete.id}` as const;
     const obsoleteConfig = { entries: [] };
-    await runtime.configuration.update({ scopes: { [obsoleteScope]: obsoleteConfig } });
+    await runtime.configuration.update({ plugins: [scopeComposition({ [obsoleteScope]: obsoleteConfig })] });
     const otherDirectory = join(root, 'other');
     mkdirSync(otherDirectory);
     const otherWorkspace = runtime.ctx.harnessWorkspaces.register(otherDirectory);
     const other = runtime.ctx.harnessSessions.create({ workspaceId: otherWorkspace.id });
     const workspace = `workspace:${target.workspaceId}` as const;
     const updating = runtime.configuration.update({
-      scopes: {
+      plugins: [scopeComposition({
         [workspace]: {
           entries: [{ id: 'staged', module: '../../plugins/staged/plugin.js', disabled: false }],
         },
         [obsoleteScope]: obsoleteConfig,
-      },
+      })],
     });
     let targetRun: Promise<string>;
     let sibling: Promise<string>;
@@ -157,9 +158,9 @@ test(
     }
     await updating;
     assert.deepEqual(await deletion, [obsolete.id]);
-    assert.equal((await storedProfile(paths)).scopes[obsoleteScope], undefined);
+    assert.equal(scopeDeclarations(await storedProfile(paths)).find(({ id }) => id === obsoleteScope), undefined);
     assert.equal(
-      (await storedProfile(paths)).scopes[workspace]?.entries?.find(({ id }) => id === 'staged')?.disabled,
+      scopeDeclarations(await storedProfile(paths)).find(({ id }) => id === workspace)?.entries?.find(({ id }) => id === 'staged')?.disabled,
       false,
     );
     assert.equal(await sibling, 'Mock response');

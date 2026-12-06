@@ -103,13 +103,8 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
   `,
   );
   writeJson(fragment, {
-    scopes: {
-      'session:included': {
-        entries: [{ id: 'provider', module: './provider.mjs', config: { value: 'scoped' } }],
-      },
-      'session:other': { isolate: ['profileValue'] },
-    },
     plugins: [
+      { id: 'removable', module: 'cordis:group', isolate: ['profileValue'], entries: [{ id: 'provider', module: './provider.mjs', config: { value: 'scoped' } }] },
       { id: 'consumer', module: 'profile-bundle/consumer', config: { suffix: '!' } },
       { id: 'provider', module: './provider.mjs', config: { value: 'base' } },
       { id: 'disabled', module: './disabled.mjs', disabled: true },
@@ -150,11 +145,12 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
     await profile.update({ plugins: [{ id: 'consumer', config: { suffix: '?' } }] });
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     const scopeEdit = { entries: [{ id: 'provider', config: { value: 'local' } }] };
-    await profile.update({ scopes: { 'session:included': scopeEdit } });
-    assert.equal(profile.settings.scopes['session:included'].entries?.[0].module, './provider.mjs');
-    assert.deepEqual(parse(readFileSync(file, 'utf8')).scopes, { 'session:included': scopeEdit });
-    await profile.update({ scopes: { 'session:included': null } });
-    assert.deepEqual(Object.keys(profile.settings.scopes), ['session:other']);
+    await profile.update({ plugins: [{ id: 'removable', ...scopeEdit }] });
+    assert.equal(profile.settings.plugins.find(({ id }) => id === 'removable')?.entries?.[0].module, './provider.mjs');
+    assert.deepEqual(parse(readFileSync(file, 'utf8')).plugins.find(({ id }: { id: string }) => id === 'removable'), { id: 'removable', ...scopeEdit });
+    await profile.update({ plugins: [{ id: 'removable', remove: true }] });
+    assert.equal(profile.settings.plugins.some(({ id }) => id === 'removable'), false);
+    assert.equal(loader.get('removable/provider'), undefined);
 
     await profile.update({ plugins: [{ id: 'group', entries: [{ id: 'provider', config: null }] }] });
     assert.equal(nested(), 'default.');

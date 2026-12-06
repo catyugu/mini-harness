@@ -30,7 +30,6 @@ export interface LoadedModule {
   url?: string
   metadata?: unknown
   prepare?: (ctx: Context) => void | Promise<void>
-  composeEntries?: (ctx: Context, composition: EntryComposition) => void | Promise<void>
 }
 
 export type ModuleResolver = (entry: EntryOptions) => LoadedModule | Promise<LoadedModule>
@@ -38,6 +37,7 @@ export type ModuleResolver = (entry: EntryOptions) => LoadedModule | Promise<Loa
 export class Entry implements FiberEntry {
   fiber?: Fiber
   readonly children = new Map<string, Entry>()
+  composer?: (entries: readonly EntryOptions[], composition: EntryComposition) => void | Promise<void>
   module?: LoadedModule
   private failure?: unknown
   _initTask?: Promise<void>

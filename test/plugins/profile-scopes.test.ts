@@ -10,13 +10,11 @@ import {
   Context,
   EntryTree,
   pluginModule,
-  type EntryComposition,
   type EntryOptions,
   type Plugin,
 } from 'mini-harness/cordis';
 import {
   defineConfig,
-  type ProfileConfiguration,
   type ScopeResolver,
 } from '@mini-harness/plugin-api/configuration';
 import {
@@ -35,7 +33,7 @@ function fixture(t: TestContext, modules: Record<string, Plugin>, entries: Entry
   const tree = new EntryTree(ctx, async ({ module }) => {
     if (modules[module]) return { plugin: modules[module] };
     const namespace = await import(module);
-    return { plugin: pluginModule(namespace), composeEntries: namespace.composeEntries };
+    return { plugin: pluginModule(namespace) };
   });
   ctx.provide('harnessLoader', tree);
   t.after(async () => {
@@ -43,26 +41,16 @@ function fixture(t: TestContext, modules: Record<string, Plugin>, entries: Entry
     await ctx.fiber.dispose();
   });
   const root = [scopePlugin, ...entries];
-  let settings: ProfileConfiguration['scopes'] = {};
-  const emit = (scopes: ProfileConfiguration['scopes'], composition: EntryComposition) =>
-    ctx.parallel('profile/configure-scopes', scopes, composition);
+  type Groups = Record<string, { isolate?: string[]; entries?: EntryOptions[] }>;
+  const declaration = (groups: Groups, entries: EntryOptions[]) => entries.map((entry) => entry.id !== scopePlugin.id ? entry : ({ ...entry, entries: Object.entries(groups).map(([id, group]) => ({ id: `profile-scopes/${id}`, module: 'cordis:group', ...group, entries: group.entries?.map((child) => ({ ...child, id: `profile-scopes/${id}/${child.id}` })) })) }));
   return {
     ctx,
     tree,
-    async start(scopes: ProfileConfiguration['scopes'] = {}) {
-      await tree.run(async (composition) => {
-        assert.deepEqual(await composition.update(root), new Map());
-        await emit((settings = scopes), composition);
-      });
+    async start(groups: Groups = {}) {
+      assert.deepEqual(await tree.update(declaration(groups, root)), new Map());
     },
-    async configure(scopes: ProfileConfiguration['scopes'], entries = root) {
-      await tree.update(entries, {
-        configure: (composition) => emit(scopes, composition),
-        restore: (composition) => emit(settings, composition),
-        commit() {
-          settings = scopes;
-        },
-      });
+    async configure(groups: Groups, entries = root) {
+      await tree.update(declaration(groups, entries), () => {});
     },
   };
 }
@@ -141,13 +129,13 @@ test('scope groups inherit the nearest configured ancestor and roll back a faile
   assert.deepEqual(scopes.address('session:child'), ['workspace:one', 'session:parent', 'session:child']);
   assert.equal(scopes.context('session:sibling').get('greeting'), 'workspace');
   assert.equal(ctx.get('greeting'), 'root');
-  assert.equal(tree.get('session:child/check')?.active, true);
+  assert.equal(tree.get('profile-scopes/session:child/check')?.active, true);
   await assert.rejects(
     configure({ ...configured, 'session:parent': replacement('broken', true) }),
     /Scoped setup failed/,
   );
   assert.equal(childContext().get('greeting'), 'parent');
-  assert.equal(tree.get('session:child/check')?.active, true);
+  assert.equal(tree.get('profile-scopes/session:child/check')?.active, true);
 
   await assert.rejects(
     configure({
@@ -157,7 +145,7 @@ test('scope groups inherit the nearest configured ancestor and roll back a faile
     /Wrong inherited greeting/,
   );
   await configure({ 'workspace:one': configured['workspace:one'], 'session:parent': {} });
-  assert.equal(tree.get('session:parent/greeting'), undefined);
+  assert.equal(tree.get('profile-scopes/session:parent/greeting'), undefined);
   assert.equal(childContext().get('greeting'), 'workspace');
   await configure({ 'workspace:one': { isolate: ['greeting'] } });
   assert.equal(childContext().get('greeting'), undefined);
@@ -207,9 +195,9 @@ test('late members and namespace owners mount configured descendants without rem
   await start(configured);
   const scopes = ctx.harnessProfileScopes;
   const model = () => scopes.context('task:child').get('greeting');
-  const sibling = tree.get('project:beta/greeting');
+  const sibling = tree.get('profile-scopes/project:beta/greeting');
   await assert.rejects(scopes.prepare('project:alpha'), /Plugin scope not found/);
-  assert.equal(tree.get('task:child/local'), undefined);
+  assert.equal(tree.get('profile-scopes/task:child/local'), undefined);
 
   resources.set('alpha', createScopeKey());
   const changed = scopes.changed('project:alpha');
@@ -218,19 +206,19 @@ test('late members and namespace owners mount configured descendants without rem
   await scopes.prepare('task:child');
   assert.equal(model(), 'nested');
   assert.deepEqual(effects, ['mounted']);
-  assert.equal(tree.get('project:beta/greeting'), sibling);
+  assert.equal(tree.get('profile-scopes/project:beta/greeting'), sibling);
 
   resources.delete('alpha');
   await scopes.changed('project:alpha');
-  assert.equal(tree.get('task:child/local'), undefined);
+  assert.equal(tree.get('profile-scopes/task:child/local'), undefined);
   assert.deepEqual(effects, ['mounted', 'disposed']);
-  assert.equal(tree.get('project:beta/greeting'), sibling);
+  assert.equal(tree.get('profile-scopes/project:beta/greeting'), sibling);
 
   resources.set('alpha', createScopeKey());
   await scopes.changed('project:alpha');
   assert.equal(model(), 'nested');
   await configure(configured, [scopePlugin, { ...source, disabled: true }]);
-  assert.equal(tree.get('task:child/local'), undefined);
+  assert.equal(tree.get('profile-scopes/task:child/local'), undefined);
   assert.deepEqual(effects, ['mounted', 'disposed', 'mounted', 'disposed']);
   await configure(configured);
   assert.equal(model(), 'nested');
@@ -256,7 +244,7 @@ test(
         profileWriter: {
           inject: ['harnessProfile'],
           apply(owner) {
-            owner.provide('profileWriter', () => owner.harnessProfile.update({ scopes: {} }));
+            owner.provide('profileWriter', () => owner.harnessProfile.update({ plugins: [] }));
           },
         },
         scoped: {
@@ -278,8 +266,7 @@ test(
       ],
     );
     writeJson(file, {
-      plugins: [scopePlugin, { id: 'source', module: 'source' }, { id: 'writer', module: 'profileWriter' }],
-      scopes: { 'resource:one': { entries: [{ id: 'scoped', module: 'scoped' }] } },
+      plugins: [{ ...scopePlugin, entries: [{ id: 'resource:one', module: 'cordis:group', entries: [{ id: 'scoped', module: 'scoped' }] }] }, { id: 'source', module: 'source' }, { id: 'writer', module: 'profileWriter' }],
     });
     await tree.update([
       {
@@ -290,7 +277,7 @@ test(
     ]);
     records.set('one', createScopeKey());
     await ctx.harnessProfileScopes.changed('resource:one');
-    assert.equal(tree.get('resource:one/scoped')?.active, true);
+    assert.equal(tree.get('profile-scopes/resource:one/scoped')?.active, true);
     records.delete('one');
     await ctx.harnessProfileScopes.changed('resource:one');
     assert.deepEqual(effects, ['activated', 'disposed']);

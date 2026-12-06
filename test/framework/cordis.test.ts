@@ -172,20 +172,12 @@ test('EntryTree classifies failed candidates and restores the previous entry', a
   await tree.update([previous]);
   const hooks: string[] = [];
   await assert.rejects(
-    tree.update([{ ...previous, module: 'missing' }], {
-      configure: () => {
-        hooks.push('configure');
-      },
-      commit: () => {
-        hooks.push('commit');
-      },
-      restore: () => {
-        hooks.push('restore');
-      },
+    tree.update([{ ...previous, module: 'missing' }], () => {
+      hooks.push('commit');
     }),
     (error) => error instanceof EntryUpdateError && error.entryId === previous.id && error.cause === reason,
   );
-  assert.deepEqual(hooks, ['configure', 'restore']);
+  assert.deepEqual(hooks, []);
   assert.equal(tree.get(previous.id)?.options, previous);
   assert.equal(tree.get(previous.id)?.active, true);
   await tree.close();

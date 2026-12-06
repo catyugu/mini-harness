@@ -1,3 +1,4 @@
+import { scopeComposition } from '../support/profile.ts';
 import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
 import { modelContext, modelMessages } from '@mini-harness/conversation-execution/model-context';
@@ -69,13 +70,11 @@ export const apply = (ctx) => {
   const configured = await request('/settings', 'PATCH', {
     plugins: [
       { id: 'app-prompt', module: '../../plugins/app-prompt/plugin.js', disabled: false },
-      { id: 'more-prompt', module: '../../plugins/more-prompt/plugin.js', disabled: false },
-    ],
-    scopes: {
+      { id: 'more-prompt', module: '../../plugins/more-prompt/plugin.js', disabled: false }, scopeComposition({
       ['session:' + parent.id]: {
         entries: [{ id: 'child-prompt', module: '../../plugins/child-prompt/plugin.js', disabled: false }],
       },
-    },
+    })]
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   const contributions = (text: string) =>
@@ -88,8 +87,7 @@ export const apply = (ctx) => {
   assert.equal(
     (
       await request('/settings', 'PATCH', {
-        plugins: [{ id: 'more-prompt', module: '../../plugins/more-prompt/plugin.js', disabled: true }],
-        scopes: { ['session:' + parent.id]: null },
+        plugins: [{ id: 'more-prompt', module: '../../plugins/more-prompt/plugin.js', disabled: true }, scopeComposition({ ['session:' + parent.id]: null })]
       })
     ).status,
     200,

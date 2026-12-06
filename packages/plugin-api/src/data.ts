@@ -90,7 +90,7 @@ export default {
       const lifetime = caller.fiber.signal;
       let handle = handles.get(lifetime);
       if (!handle) {
-        const { path, scope } = entryAddress(pluginEntryFiber(caller));
+        const { path } = entryAddress(pluginEntryFiber(caller));
         handle = pluginConfiguration(
           caller,
           async (config, signal) => {
@@ -98,7 +98,7 @@ export default {
             type Edit = { id: string; config?: typeof config; entries?: Edit[] };
             let entries: Edit[] = [{ id, config }];
             for (const parent of parents) entries = [{ id: parent, entries }];
-            await profile.update(scope ? { scopes: { [scope]: { entries } } } : { plugins: entries }, signal);
+            await profile.update({ plugins: entries }, signal);
           },
           (notify) => profile.subscribe(notify),
         );

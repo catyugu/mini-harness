@@ -22,7 +22,7 @@ export function setup(ctx: Context) {
     const registry = new SessionRegistry(
       ctx.harnessSessionPersistence,
       () => ctx.get('harnessWorkspaces'),
-      (keys) => ctx.harnessProfile.forgetScopes(keys, lifetime),
+      (keys) => ctx.harnessProfileScopes.forget(keys, lifetime),
       () => ctx.harnessProfile.assertWritable(),
     );
     yield owner.provide('harnessSessions', registry);

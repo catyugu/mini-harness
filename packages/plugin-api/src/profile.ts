@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { EntryComposition, EntryTree } from 'mini-harness/cordis';
-import type { ProfileConfiguration, ScopeAddress } from './configuration.ts';
+import type { EntryTree } from 'mini-harness/cordis';
+import type { ProfileConfiguration } from './configuration.ts';
 
 const lifecycle = new AsyncLocalStorage<{ loader: EntryTree; active: boolean }>();
 
@@ -24,7 +24,6 @@ export interface ProfileConfigurationStore {
   readonly settings: ProfileConfiguration;
   assertWritable(): void;
   update(patch: unknown, signal?: AbortSignal): Promise<ProfileConfiguration>;
-  forgetScopes(keys: ScopeAddress[], signal?: AbortSignal): Promise<void>;
   subscribe(listener: () => void): () => void;
 }
 
@@ -52,10 +51,5 @@ declare module 'mini-harness/cordis' {
     'harness/seal'(): void;
     'harness/quiesce'(): void | Promise<void>;
     'harness/drain'(): void | Promise<void>;
-    'profile/configure-scopes'(
-      scopes: ProfileConfiguration['scopes'],
-      composition: EntryComposition,
-    ): void | Promise<void>;
-    'profile/scopes-forgotten'(keys: readonly ScopeAddress[]): void;
   }
 }

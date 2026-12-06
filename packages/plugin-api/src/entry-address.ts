@@ -1,9 +1,11 @@
-import type { Fiber } from 'mini-harness/cordis';
+import type { Context, Fiber } from 'mini-harness/cordis';
 import type { ScopeAddress } from './configuration.ts';
-import { scopeOf } from './scopes.ts';
+
+export const scopeEntryPath = Symbol('mini-harness.scope-entry');
 
 export function entryAddress(fiber: Fiber) {
-  const path = fiber.entry!.options.id.split('/');
-  const scope = scopeOf(fiber.ctx) ? (path.shift() as ScopeAddress) : undefined;
-  return { id: path.join('/'), path, scope };
+  const fullId = fiber.entry!.options.id;
+  const group = (fiber.ctx as Context & { [scopeEntryPath]?: string })[scopeEntryPath];
+  const scope = group ? (group.slice(group.lastIndexOf('/') + 1) as ScopeAddress) : undefined;
+  return { id: group ? fullId.slice(group.length + 1) : fullId, path: fullId.split('/'), scope };
 }

@@ -10,7 +10,7 @@ export function setup(ctx: Context) {
     membership(id) {
       void ctx.harnessProfileScopes.changed(`workspace:${id}`).catch((error) => ctx.logger.error(error));
     },
-    forgetScope: (id) => ctx.harnessProfile.forgetScopes([`workspace:${id}`], lifetime),
+    forgetScope: (id) => ctx.harnessProfileScopes.forget([`workspace:${id}`], lifetime),
     assertRemovable: () => ctx.harnessProfile.assertWritable(),
   });
   ctx.effect(function* () {

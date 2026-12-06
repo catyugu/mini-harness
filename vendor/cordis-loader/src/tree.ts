@@ -18,16 +18,10 @@ export class EntryUpdateError extends Error {
   }
 }
 
-type Transaction = {
-  configure(composition: EntryComposition): void | Promise<void>
-  commit(): void
-  restore(composition: EntryComposition): void | Promise<void>
-}
-
 /** Mutation operations for one turn of the tree's queue. */
 export interface EntryComposition {
-  update(options: readonly EntryOptions[], transaction?: Transaction): Promise<Map<string, unknown>>
-  children(owner: Context, options: readonly EntryOptions[], transaction?: Transaction): Promise<Map<string, unknown>>
+  update(options: readonly EntryOptions[], commit?: () => void): Promise<Map<string, unknown>>
+  children(owner: Context, options: readonly EntryOptions[], commit?: () => void): Promise<Map<string, unknown>>
 }
 
 const group = { apply() {} }
@@ -73,21 +67,35 @@ export class EntryTree {
     await this.tail
   }
 
-  update(options: readonly EntryOptions[], transaction?: Transaction) {
-    return this.run(composition => composition.update(options, transaction))
+  update(options: readonly EntryOptions[], commit?: () => void) {
+    return this.run(composition => composition.update(options, commit))
   }
 
   private readonly composition: EntryComposition = {
-    update: (options, transaction) => this.updateEntries(this.root, this.context, options, transaction),
-    children: (owner, options, transaction) => {
-      const entry = this.get(owner.fiber.entry!.options.id)
-      if (entry?.fiber !== owner.fiber) throw new Error('Entry does not own this composition')
-      return this.updateEntries(entry.children, owner, options, transaction)
-    },
+    update: (options, commit) => this.updateEntries(this.root, this.context, options, commit),
+    children: (owner, options, commit) => this.updateEntries(this.ownedEntry(owner).children, owner, options, commit),
   }
 
-  private async updateEntries(entries: Entries, context: Context, options: readonly EntryOptions[], transaction?: Transaction) {
-    if (!transaction) {
+  /** Register the child composition for the lifetime of the owning activation. */
+  compose(owner: Context, composer: NonNullable<Entry['composer']>) {
+    const entry = this.ownedEntry(owner)
+    return owner.effect(() => {
+      entry.composer = composer
+      return () => {
+        entry.composer = undefined
+        entry.children.clear()
+      }
+    })
+  }
+
+  private ownedEntry(owner: Context) {
+    const entry = this.get(owner.fiber.entry!.options.id)
+    if (entry?.fiber !== owner.fiber) throw new Error('Entry does not own this composition')
+    return entry
+  }
+
+  private async updateEntries(entries: Entries, context: Context, options: readonly EntryOptions[], commit?: () => void) {
+    if (!commit) {
       await this.reconcile(entries, context, options)
       await this.settle()
       return this.failures()
@@ -98,7 +106,6 @@ export class EntryTree {
     }]))
     try {
       await this.reconcile(entries, context, options)
-      await transaction.configure(this.composition)
       await this.settle()
       for (const entry of walk(entries)) {
         const old = before.get(entry.options.id)
@@ -107,11 +114,10 @@ export class EntryTree {
           throw new EntryUpdateError(entry.options.id, entry.error)
         }
       }
-      transaction.commit()
+      commit()
     } catch (error) {
       try {
         await this.reconcile(entries, context, previous)
-        await transaction.restore(this.composition)
         await this.settle()
         for (const [id, old] of before) {
           if (old.active && !this.get(id)?.active) {
@@ -124,7 +130,6 @@ export class EntryTree {
       throw error
     }
     return this.failures()
-
   }
 
   private enqueue<T>(work: () => Promise<T>) {
@@ -155,7 +160,7 @@ export class EntryTree {
     for (const [id, entry] of entries) {
       const next = desired.get(id)
       if (next && entry.matches(next)) {
-        if (next.entries) this.prune(entry.children, next.entries, removed)
+        if (next.entries && !entry.composer) this.prune(entry.children, next.entries, removed)
       } else {
         entries.delete(id)
         removed.push(entry)
@@ -178,8 +183,11 @@ export class EntryTree {
     await Promise.all([...entries.values()].map(entry => {
       if (!entry.active) return
       const owner = entry.fiber!.ctx
-      if (entry.module?.composeEntries) return entry.module.composeEntries(owner, this.composition)
-      if (entry.options.entries) return this.apply(entry.children, owner, entry.options.entries)
+      if (entry.composer) return entry.composer(entry.options.entries ?? [], this.composition)
+      if (entry.options.entries) {
+        if (entry.options.module !== 'cordis:group') throw new Error('Entry has children but no composer: ' + entry.options.id)
+        return this.apply(entry.children, owner, entry.options.entries)
+      }
     }))
   }
 

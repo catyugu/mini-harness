@@ -14,7 +14,6 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
       url,
       plugin: pluginModule(namespace),
       metadata: namespace.metadata,
-      composeEntries: namespace.composeEntries,
     };
   });
   let stopping: Promise<void> | undefined;

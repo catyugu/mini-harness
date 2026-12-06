@@ -23,11 +23,15 @@ export interface ProfileScopes {
   prepare(address: ScopeAddress, signal?: AbortSignal): Promise<void>;
   context(address?: ScopeAddress | null): Context;
   address(address: ScopeAddress): readonly ScopeAddress[];
+  forget(keys: readonly ScopeAddress[], signal: AbortSignal): Promise<void>;
 }
 
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessProfileScopes: ProfileScopes;
+  }
+  interface Events {
+    'profile/scopes-forgotten'(keys: readonly ScopeAddress[]): void;
   }
 }
 
@@ -42,15 +46,9 @@ export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'entries' | 'resour
   stylesSource?: string;
 };
 
-export interface ScopeSettings {
-  entries?: EntryOptions[];
-  isolate?: string[];
-}
-
 export interface ProfileConfiguration {
   detached?: boolean;
   plugins: ProfileEntry[];
-  scopes: Record<ScopeAddress, ScopeSettings>;
 }
 
 /** A synchronous native Cordis configuration schema backed by JSON Schema. */

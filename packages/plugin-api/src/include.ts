@@ -8,7 +8,6 @@ import {
   FiberState,
   Service,
   type Context,
-  type EntryComposition,
   type EntryOptions,
   type Plugin,
 } from 'mini-harness/cordis';
@@ -16,7 +15,7 @@ import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeText } from '@mini-harness/platform/json';
 import { resolveModule } from '@mini-harness/platform/modules';
-import type { ProfileConfiguration, ProfileEntry, ScopeAddress } from './configuration.ts';
+import type { ProfileConfiguration, ProfileEntry } from './configuration.ts';
 import { inProfileLifecycle, runProfileLifecycle, type ProfileConfigurationStore } from './profile.ts';
 import { pluginIdPattern } from './selection.ts';
 
@@ -30,19 +29,25 @@ const serverFields = {
   isolate: { type: 'array', items: text },
   entries: { type: 'array', items: { $ref: '#/$defs/serverEntry' } },
   config: { type: ['object', 'null'] },
+  remove: { const: true },
 };
-function entriesSchema(properties: object) {
+function entriesSchema(properties: object, id = entryId) {
   return {
     type: 'array',
     items: {
       type: 'object',
       additionalProperties: false,
       required: ['id'],
-      properties: { id: entryId, ...properties },
+      properties: { id, ...properties },
     },
   };
 }
-const definitions = { serverEntry: entriesSchema(serverFields).items };
+const definitions = {
+  serverEntry: entriesSchema(serverFields, {
+    type: 'string',
+    pattern: '^(?:' + pluginIdPattern.source.slice(1, -1) + '|[a-z][a-z0-9-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*)$',
+  }).items,
+};
 const compositionFields = {
   plugins: entriesSchema({
     ...serverFields,
@@ -51,25 +56,6 @@ const compositionFields = {
     required: { type: 'boolean' },
     styles: { type: 'array', items: text },
   }),
-  scopes: {
-    type: 'object',
-    additionalProperties: false,
-    patternProperties: {
-      '^[a-z][a-z0-9-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*$': {
-        anyOf: [
-          { type: 'null' },
-          {
-            type: 'object',
-            additionalProperties: false,
-            properties: {
-              isolate: { type: 'array', items: text },
-              entries: entriesSchema(serverFields),
-            },
-          },
-        ],
-      },
-    },
-  },
 };
 const compositionSchema = {
   $defs: definitions,
@@ -90,10 +76,9 @@ export const profileSchema = {
 type EntryPatch = Omit<ProfileEntry, 'config' | 'entries'> & {
   config?: ProfileEntry['config'] | null;
   entries?: readonly EntryPatch[];
+  remove?: true;
 };
-type ScopePatch = { entries?: readonly EntryPatch[]; isolate?: string[] };
-type ScopePatches = Partial<Record<ScopeAddress, ScopePatch | null>>;
-type Layer = { include?: string[]; detached?: boolean; plugins?: EntryPatch[]; scopes?: ScopePatches };
+type Layer = { include?: string[]; detached?: boolean; plugins?: EntryPatch[] };
 type Declaration = { file: string; layer: Layer };
 
 function checkLayer(input: unknown, schema: typeof compositionSchema): Layer {
@@ -101,14 +86,16 @@ function checkLayer(input: unknown, schema: typeof compositionSchema): Layer {
   const layer = input as Layer;
   function checkIds(entries: readonly EntryPatch[] = []) {
     const ids = new Set<string>();
-    for (const { id, entries: children } of entries) {
+    for (const row of entries) {
+      const { id, entries: children } = row;
+      if (row.remove && Object.keys(row).length !== 2)
+        throw new DomainError('invalid_input', 'A removed entry declares only its ID: ' + id);
       if (ids.has(id)) throw new DomainError('invalid_input', 'Duplicate plugin entry: ' + id);
       ids.add(id);
       checkIds(children);
     }
   }
   checkIds(layer.plugins);
-  for (const scope of Object.values(layer.scopes ?? {})) checkIds(scope?.entries);
   return layer;
 }
 
@@ -149,7 +136,12 @@ function declared(patch: EntryPatch, file: string): EntryPatch {
 function mergeEntries(previous: readonly EntryPatch[], next: readonly EntryPatch[]) {
   const entries = new Map(previous.map((row) => [row.id, row]));
   for (const row of next) {
-    const prior = entries.get(row.id);
+    if (row.remove) {
+      entries.set(row.id, row);
+      continue;
+    }
+    const current = entries.get(row.id);
+    const prior = current?.remove ? undefined : current;
     entries.set(row.id, {
       ...prior,
       ...row,
@@ -160,30 +152,40 @@ function mergeEntries(previous: readonly EntryPatch[], next: readonly EntryPatch
   return [...entries.values()];
 }
 
-function mergeScopes(previous: ScopePatches, next: ScopePatches) {
-  const scopes = { ...previous };
-  for (const [key, scope] of Object.entries(next) as [ScopeAddress, ScopePatch | null][]) {
-    const prior = scopes[key];
-    scopes[key] = scope && {
-      ...prior,
-      ...scope,
-      ...(scope.entries ? { entries: mergeEntries(prior?.entries ?? [], scope.entries) } : {}),
-    };
-  }
-  return scopes;
+/** Keep removal declarations only when they mask a lower layer. */
+function compact(entries: readonly EntryPatch[], inherited: readonly EntryPatch[]): EntryPatch[] {
+  const base = new Map(inherited.map((row) => [row.id, row]));
+  return entries.flatMap((row) => {
+    const prior = base.get(row.id);
+    if (row.remove) return prior && !prior.remove ? [row] : [];
+    return [row.entries ? { ...row, entries: compact(row.entries, prior?.entries ?? []) } : row];
+  });
 }
 
-function resolved({ config, entries, ...entry }: EntryPatch): ProfileEntry {
-  return {
-    ...entry,
-    ...(config ? { config } : {}),
-    ...(entries ? { entries: entries.map(resolved) } : {}),
-  };
+function resolved(entries: readonly EntryPatch[]): ProfileEntry[] {
+  return entries.flatMap(({ remove, config, entries, ...entry }) =>
+    remove ? [] : [{
+      ...entry,
+      ...(config ? { config } : {}),
+      ...(entries ? { entries: resolved(entries) } : {}),
+    }],
+  );
+}
+
+function assertNotOverridden(patch: readonly EntryPatch[], overlay: readonly EntryPatch[], prefix = '') {
+  const locked = new Map(overlay.map((row) => [row.id, row]));
+  for (const row of patch) {
+    const prior = locked.get(row.id);
+    if (!prior) continue;
+    if (Object.keys(prior).some((key) => key !== 'id' && key !== 'entries') ||
+        Object.keys(row).some((key) => key !== 'id' && key !== 'entries'))
+      throw new DomainError('conflict', 'CLI patch overrides plugin: ' + prefix + row.id);
+    assertNotOverridden(row.entries ?? [], prior.entries ?? [], prefix + row.id + '/');
+  }
 }
 
 function compose(declarations: readonly Declaration[]): ProfileConfiguration {
   let entries: EntryPatch[] = [];
-  let groups: ScopePatches = {};
   let detached: boolean | undefined;
   for (const { layer, file } of declarations) {
     entries = mergeEntries(
@@ -191,18 +193,8 @@ function compose(declarations: readonly Declaration[]): ProfileConfiguration {
       (layer.plugins ?? []).map((row) => declared(row, file)),
     );
     if (layer.detached !== undefined) detached = layer.detached;
-    const scopes = Object.fromEntries(
-      Object.entries(layer.scopes ?? {}).map(([key, scope]) => [
-        key,
-        scope && {
-          ...scope,
-          ...(scope.entries ? { entries: scope.entries.map((row) => declared(row, file)) } : {}),
-        },
-      ]),
-    );
-    groups = mergeScopes(groups, scopes);
   }
-  const plugins = entries.map(resolved);
+  const plugins = resolved(entries);
   const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
   const browserTargets = new Set<string>();
   for (const plugin of plugins) {
@@ -231,27 +223,12 @@ function compose(declarations: readonly Declaration[]): ProfileConfiguration {
       browserTargets.add(target.id);
     }
   }
-  const scopes: ProfileConfiguration['scopes'] = Object.fromEntries(
-    Object.entries(groups).flatMap(([scope, settings]) =>
-      settings
-        ? [
-            [
-              scope,
-              {
-                isolate: settings.isolate,
-                entries: (settings.entries ?? []).map((patch) => serverEntry(patch)),
-              },
-            ],
-          ]
-        : [],
-    ),
-  );
-  const settings = { ...(detached === undefined ? {} : { detached }), plugins, scopes };
+  const settings = { ...(detached === undefined ? {} : { detached }), plugins };
   serverEntries(settings);
   return settings;
 }
 
-function serverEntry(entry: EntryPatch, prefix = ''): EntryOptions {
+function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
   const { id: localId, module, source, disabled, live, inject, config, isolate, entries } = entry;
   const id = prefix + localId;
   if (!module) throw new DomainError('invalid_input', 'Server entry requires a module: ' + id);
@@ -266,8 +243,7 @@ function serverEntry(entry: EntryPatch, prefix = ''): EntryOptions {
       entries: (entries ?? []).map((child) => serverEntry(child, id + '/')),
     };
   }
-  if (entries) throw new DomainError('invalid_input', 'Only a Cordis group can declare child entries: ' + id);
-  return { id, module, source, disabled, live, inject, config: config ?? undefined, isolate };
+  return { id, module, source, disabled, live, inject, config, isolate, entries: entries?.map((child) => serverEntry(child, id + '/')) };
 }
 
 function serverEntries(settings: ProfileConfiguration): EntryOptions[] {
@@ -295,7 +271,7 @@ function exportEntry(entry: ProfileEntry): Record<string, unknown> {
   const printable = (name: string, from?: string) =>
     name.startsWith('./') || name.startsWith('../') ? fileURLToPath(resolveModule(name, from)) : name;
   return {
-    id: id.slice(id.lastIndexOf('/') + 1),
+    id,
     ...rest,
     ...(rest.module ? { module: printable(rest.module, source) } : {}),
     ...(rest.browser ? { browser: printable(rest.browser, browserSource) } : {}),
@@ -315,15 +291,6 @@ export function exportProfile(configuration: ProfileConfiguration) {
   return stringify({
     ...configuration,
     plugins: configuration.plugins.map(exportEntry),
-    scopes: Object.fromEntries(
-      Object.entries(configuration.scopes).map(([key, scope]) => [
-        key,
-        {
-          ...scope,
-          entries: scope.entries?.map(exportEntry),
-        },
-      ]),
-    ),
   });
 }
 
@@ -333,15 +300,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
   const layers = readLayers(file);
   let user = layers.pop()!;
   const overlays = patches.flatMap((patch) => readLayers(resolve(patch)));
-  const cliEntries = new Set(overlays.flatMap(({ layer }) => layer.plugins?.map(({ id }) => id) ?? []));
-  const cliScopes = new Set(overlays.flatMap(({ layer }) => Object.keys(layer.scopes ?? {})));
-  const inheritedScopes = layers.reduce<ScopePatches>(
-    (scopes, { layer }) => ({
-      ...scopes,
-      ...layer.scopes,
-    }),
-    {},
-  );
+  const inherited = layers.reduce<EntryPatch[]>((entries, { layer }) => mergeEntries(entries, layer.plugins ?? []), []);
   const derive = (candidate: Declaration) => compose([...layers, candidate, ...overlays]);
   let accepted = derive(user);
   const listeners = new Set<() => void>();
@@ -353,26 +312,19 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     if (closing) throw new DomainError('unavailable', 'Profile is closing');
   }
 
-  function change(edit: () => Layer | undefined, signal?: AbortSignal) {
+  function change(edit: () => Layer, signal?: AbortSignal) {
     assertWritable();
     const loader = ctx.harnessLoader;
     const operation = loader.run((composition) =>
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
-        const layer = edit();
-        if (!layer) return structuredClone(accepted);
-        const next = { ...user, layer };
-        const previous = accepted;
+        const next = { ...user, layer: edit() };
         const candidate = derive(next);
-        await composition.children(ctx, serverEntries(candidate), {
-          configure: (current) => ctx.parallel('profile/configure-scopes', candidate.scopes, current),
-          restore: (current) => ctx.parallel('profile/configure-scopes', previous.scopes, current),
-          commit() {
-            checkRequiredEntries(ctx, candidate);
-            writeText(user.file, stringify(next.layer));
-            user = next;
-            accepted = candidate;
-          },
+        await composition.children(ctx, serverEntries(candidate), () => {
+          checkRequiredEntries(ctx, candidate);
+          writeText(user.file, stringify(next.layer));
+          user = next;
+          accepted = candidate;
         });
         for (const listener of listeners) {
           try {
@@ -417,31 +369,10 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
       signal = callerSignal(this, signal);
       const patch = checkLayer(structuredClone(input), compositionSchema);
       return change(() => {
-        for (const { id } of patch.plugins ?? [])
-          if (cliEntries.has(id)) throw new DomainError('conflict', 'CLI patch overrides plugin: ' + id);
-        for (const scope of Object.keys(patch.scopes ?? {}))
-          if (cliScopes.has(scope)) throw new DomainError('conflict', 'CLI patch overrides scope: ' + scope);
-        return {
-          ...user.layer,
-          ...(patch.plugins ? { plugins: mergeEntries(user.layer.plugins ?? [], patch.plugins) } : {}),
-          ...(patch.scopes ? { scopes: mergeScopes(user.layer.scopes ?? {}, patch.scopes) } : {}),
-        };
+        const entries = patch.plugins ?? [];
+        for (const { layer } of overlays) assertNotOverridden(entries, layer.plugins ?? []);
+        return { ...user.layer, plugins: compact(mergeEntries(user.layer.plugins ?? [], entries), inherited) };
       }, signal);
-    },
-    async forgetScopes(keys, signal) {
-      assertWritable();
-      signal = callerSignal(this, signal);
-      await change(() => {
-        if (!keys.some((key) => accepted.scopes[key])) return;
-        const scopes = { ...user.layer.scopes };
-        for (const key of keys) {
-          if (cliScopes.has(key)) throw new DomainError('conflict', 'CLI patch overrides scope: ' + key);
-          if (inheritedScopes[key]) scopes[key] = null;
-          else delete scopes[key];
-        }
-        return { ...user.layer, scopes };
-      }, signal);
-      ctx.emit('profile/scopes-forgotten', keys);
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -467,17 +398,14 @@ export default {
   inject: ['harnessLoader'],
   provide: ['harnessProfile'],
   apply(ctx, { file, patches }: IncludeConfig) {
-    ctx.provide('harnessProfile', profileStore(file, ctx, patches));
+    const profile = profileStore(file, ctx, patches);
+    const loader = ctx.harnessLoader;
+    ctx.provide('harnessProfile', profile);
+    loader.compose(ctx, (_, composition) => runProfileLifecycle(loader, async () => {
+      const settings = profile.settings;
+      const errors = await composition.children(ctx, serverEntries(settings));
+      for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
+      checkRequiredEntries(ctx, settings);
+    }));
   },
 } satisfies Plugin.Object<IncludeConfig>;
-
-/** Called by the Loader after the Include's configuration service is active. */
-export async function composeEntries(ctx: Context, composition: EntryComposition) {
-  await runProfileLifecycle(ctx.harnessLoader, async () => {
-    const settings = ctx.harnessProfile.settings;
-    const errors = await composition.children(ctx, serverEntries(settings));
-    for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
-    await ctx.parallel('profile/configure-scopes', settings.scopes, composition);
-    checkRequiredEntries(ctx, settings);
-  });
-}

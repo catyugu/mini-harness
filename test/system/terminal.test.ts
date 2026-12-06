@@ -1,3 +1,4 @@
+import { scopeComposition } from '../support/profile.ts';
 import type { Context } from 'mini-harness/cordis';
 import { runTool } from '@mini-harness/tools/execution';
 import { seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';
@@ -386,12 +387,12 @@ test(
     `,
     );
     await app.runtime.configuration.update({
-      scopes: {
+      plugins: [scopeComposition({
         [scoped]: {
           isolate: ['harnessProcess'],
           entries: [{ id: 'pipes-only', module: '../../plugins/pipes-only/plugin.js' }],
         },
-      },
+      })],
     });
     await ctx.harnessProfileScopes.prepare(scoped);
     assert.ok(!terminalNames(ctx, id).includes('terminal_open'));

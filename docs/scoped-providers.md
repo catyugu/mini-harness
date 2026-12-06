@@ -6,20 +6,23 @@ Application, workspace and session entries use the same Cordis plugin contract. 
 
 At the application level, disable the existing provider and enable its replacement in one update. Two providers of the same service in one Context conflict.
 
-The shipped base Profile includes `mini-harness/plugins/profile-scopes`. Include this entry in custom Profiles that use scoped composition. Add a scopes map to the Profile's `cordis.yml` with the actual workspace or session ID, and use `isolate` for the services the child overrides.
+The shipped base Profile includes `mini-harness/plugins/profile-scopes`. Include this entry in custom Profiles that use scoped composition. Declare resource groups under the scope binding Entry with the actual workspace or session ID, and use `isolate` for the services the child overrides.
 
 ```yaml
-scopes:
-  workspace:0123456789abcdef0123456789abcdef:
-    isolate: [exampleGreeting]
+plugins:
+  - id: core:profile-scopes
     entries:
-      - id: workspace-greeting
-        module: '@example/greeting'
+      - id: workspace:0123456789abcdef0123456789abcdef
+        module: cordis:group
+        isolate: [exampleGreeting]
+        entries:
+          - id: workspace-greeting
+            module: '@example/greeting'
 ```
 
 Inheritance follows application → workspace → ancestor session → session. Only the named services are masked. If an isolated replacement is unavailable, the child does not fall back to its parent; removing the isolation declaration restores inheritance. Sibling scopes are unaffected. The `entries` list follows the same Entry and layer rules as the top-level `plugins` list. See [Profiles](profiles.md#compose-bundles-and-entries).
 
-The scope plugin binds configured resource addresses to Cordis groups. A scoped Entry's runtime ID starts with its resource address, followed by its path within the group. Only configured scopes and the resource bindings they depend on are tracked. A rejected update reconciles the groups back to the accepted configuration.
+The scope plugin binds configured resource addresses to Cordis groups. A scoped Entry's runtime ID follows its declaration path, including the scope binding Entry and resource address. Runtime ancestry is derived from the domain rather than duplicated in YAML. Only configured scopes and the resource bindings they depend on are tracked. A rejected update reconciles the groups back to the accepted configuration.
 
 ## Resolve a configured composition
 
@@ -51,7 +54,7 @@ Preparing configuration is a runtime operation, not a plugin-setup dependency su
 
 Workspaces and Sessions own resource identity and ancestry. Each domain registers one namespace resolver with `harnessProfileScopes.register(owner, namespace, resolve)`. It resolves an address to `{ key, parent? }`, or returns `undefined` for an absent resource. After membership or ancestry changes, the owner notifies `changed(address)`.
 
-An absent resource leaves its group inactive. Unloading a resolver owner drops the groups that depend on it and retains their configuration. Resource deletion calls `harnessProfile.forgetScopes` to remove the configuration and private data. See [Session coordination](subsystems/sessions.md) for the durable deletion order.
+An absent resource leaves its group inactive. Unloading a resolver owner drops the groups that depend on it and retains their configuration. Resource deletion calls `harnessProfileScopes.forget` to remove the configuration and private data. See [Session coordination](subsystems/sessions.md) for the durable deletion order.
 
 The built-in workspace catalog, session registry and model store are application resource owners. Mount each once in the application composition. Scoped model sources, adapters and tools can inherit these resources and register their own capabilities. Plugins with independent persistent state use their entry-specific plugin data directory.
 

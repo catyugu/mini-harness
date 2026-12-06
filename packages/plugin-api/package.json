@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./configuration": "./src/configuration.ts",
+    "./entry-address": "./src/entry-address.ts",
     "./descriptor": "./src/descriptor.ts",
     "./selection": "./src/selection.ts",
     "./services": "./src/services.ts",

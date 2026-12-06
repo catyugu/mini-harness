@@ -47,3 +47,11 @@ export async function createMiniHarnessServer(paths: Paths) {
   await runtime.start();
   return { ...runtime.ctx.harnessWeb, runtime, close: () => runtime.stop() };
 }
+
+export function scopeComposition(groups: Record<string, { isolate?: string[]; entries?: readonly (ProfileEntry & { remove?: true })[] } | null>) {
+  return { id: 'core:profile-scopes', entries: Object.entries(groups).map(([id, group]) => group === null ? { id, remove: true as const } : { id, module: 'cordis:group', ...group }) };
+}
+
+export function scopeDeclarations(settings: { plugins: readonly ProfileEntry[] }) {
+  return settings.plugins.find(({ id }) => id === 'core:profile-scopes')?.entries ?? [];
+}
