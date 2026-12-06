@@ -14,7 +14,7 @@ import {
 const entryId = /^[a-f0-9]{8,64}$/i;
 
 export interface HistoryIndex {
-  records: Map<string, Map<string, number>>;
+  records: Map<string, Map<string, string>>;
   entries: Map<string, number>;
   modifiedAt?: string;
 }
@@ -38,8 +38,8 @@ export class SessionHistory implements SessionLogReader {
   }
 
   latest(namespace: string, key: string) {
-    const seq = this.index.records.get(namespace)?.get(key);
-    if (seq !== undefined) return recordIn(this.records[seq - 1], namespace);
+    const id = this.index.records.get(namespace)?.get(key);
+    if (id !== undefined) return recordIn(this.entry(id), namespace);
   }
 
   branch(leafId: string | null = this.leafId) {
@@ -99,7 +99,7 @@ export class SessionHistory implements SessionLogReader {
     if (entry.type === 'plugin-record') {
       let records = this.index.records.get(entry.namespace);
       if (!records) this.index.records.set(entry.namespace, (records = new Map()));
-      records.set(entry.key ?? entry.id, entry.seq);
+      records.set(entry.key ?? entry.id, entry.id);
     }
   }
 }

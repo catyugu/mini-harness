@@ -1,4 +1,5 @@
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
+import type { SessionAttachment } from './persistence.ts';
 import type { SessionRecord } from './shared/identity.ts';
 import type {
   PluginEntry,
@@ -26,8 +27,8 @@ export interface SessionChange {
   commit?: SessionCommit;
 }
 
-/** The native persistence provider owns the conversation catalog, history and writers. */
-export interface SessionStore {
+/** The application conversation service. */
+export interface Sessions {
   /** `change` events carry SessionChange. Log commits are included only after a successful write. */
   readonly events: EventTarget;
   get(id: string): SessionRecord | undefined;
@@ -53,13 +54,12 @@ export interface SessionStore {
   delete(ids: string[]): Promise<string[]>;
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
   log(id: string): SessionLogPort;
-  storeAttachments(id: string, files: readonly { id: string; bytes: Buffer }[]): void;
+  storeAttachments(id: string, files: readonly SessionAttachment[]): void;
   readAttachment(id: string, attachmentId: string): Buffer | undefined;
-  attachmentDirectory(id: string): string | undefined;
 }
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    harnessSessions: SessionStore;
+    harnessSessions: Sessions;
   }
 }

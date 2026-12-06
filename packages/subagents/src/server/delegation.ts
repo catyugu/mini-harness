@@ -1,6 +1,6 @@
 import { transcriptSelection } from '@mini-harness/conversation-execution/model-context';
 import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
-import type { SessionStore } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions/records';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 
 export interface SubagentPolicy {
@@ -38,7 +38,7 @@ export function requireChildDepth(parentDepth: number, maxDepth = 1): void {
 
 export class Delegation {
   constructor(
-    private readonly sessions: SessionStore,
+    private readonly sessions: Sessions,
     private readonly runs: ConversationExecutionPort,
     private readonly settings: () => SubagentPolicy,
   ) {}

@@ -1,4 +1,4 @@
-import type { SessionStore } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions/records';
 import type { Attachment } from '@mini-harness/input/message';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { validateModelOptions } from '@mini-harness/llm/options';
@@ -10,7 +10,7 @@ import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { userContent } from './user-content.ts';
 
 export function prepareSubmission(
-  registry: SessionStore,
+  registry: Sessions,
   id: string,
   text: string,
   attachments?: Attachment[],
@@ -21,7 +21,7 @@ export function prepareSubmission(
 }
 
 function revisionTarget(
-  registry: SessionStore,
+  registry: Sessions,
   id: string,
   sourceEntryId: string,
   expectedLeafId: string | null,
@@ -50,7 +50,7 @@ function revisionTarget(
   return target;
 }
 
-export function prepareRevision(registry: SessionStore, id: string, input: RevisionInput): PreparedRevision {
+export function prepareRevision(registry: Sessions, id: string, input: RevisionInput): PreparedRevision {
   const target = revisionTarget(registry, id, input.sourceEntryId, input.expectedLeafId);
   const removed = input.removedImages ?? [];
   if (
@@ -74,7 +74,7 @@ export function prepareRevision(registry: SessionStore, id: string, input: Revis
   };
 }
 
-export function recoverInput(registry: SessionStore, run: RunInfo) {
+export function recoverInput(registry: Sessions, run: RunInfo) {
   const id = run.sessionId;
   const input = run.inputEntryId && transcriptMessage(registry.entry(id, run.inputEntryId));
   if (!input || !isUserRecord(input)) return;

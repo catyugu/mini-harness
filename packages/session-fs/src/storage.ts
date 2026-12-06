@@ -1,5 +1,6 @@
 import {
   closeSync,
+  constants,
   fsyncSync,
   lstatSync,
   mkdirSync,
@@ -13,7 +14,7 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
-import type { SessionRecord } from './shared/identity.ts';
+import type { SessionRecord } from '@mini-harness/sessions/identity';
 
 export const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
@@ -145,5 +146,15 @@ export function storeAttachments(directory: string, files: readonly { id: string
     } finally {
       rmSync(temporary, { force: true });
     }
+  }
+}
+
+export function syncDirectory(path: string) {
+  if (process.platform === 'win32') return;
+  const handle = openSync(path, constants.O_RDONLY);
+  try {
+    fsyncSync(handle);
+  } finally {
+    closeSync(handle);
   }
 }
