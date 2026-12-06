@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { MemorySessionPersistence } from '../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionChange } from '../src/records.ts';
-import type { SessionEntry, SessionIdentity, SessionRecord } from '../src/persistence.ts';
+import type { SessionCatalog, SessionEntry, SessionIdentity, SessionRecord } from '../src/persistence.ts';
 
 const record = (workspaceId: string | null, overrides: Partial<SessionRecord> = {}): SessionRecord => ({
   id: '11111111-1111-4111-8111-111111111111',
@@ -95,4 +95,70 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
   assert.equal(recovered.seq, 1);
   assert.equal(sessions.modifiedAt(session), recovered.timestamp);
   assert.deepEqual(commits, []);
+});
+
+test('a lost catalog acknowledgement blocks mutations until the catalog is reloaded', async (t) => {
+  let loseAcknowledgement = false;
+  class UncertainCatalog extends MemorySessionPersistence {
+    override commitCatalog(catalog: SessionCatalog) {
+      super.commitCatalog(catalog);
+      if (loseAcknowledgement) {
+        loseAcknowledgement = false;
+        throw new Error('Failed to sync catalog directory');
+      }
+    }
+  }
+  const persistence = new UncertainCatalog();
+  const sessions = new SessionRegistry(persistence);
+  const { id } = sessions.create({ title: 'Original title' });
+  const changes: Event[] = [];
+  sessions.events.addEventListener('change', (event) => changes.push(event));
+  sessions.beforeDelete({ quiesce: async () => assert.fail('Deletion must not start with a stale catalog') });
+
+  loseAcknowledgement = true;
+  assert.throws(() => sessions.rename(id, 'Persisted title'), /Restart the Profile/);
+  assert.equal(sessions.get(id)?.title, 'Original title');
+  assert.deepEqual(changes, []);
+  assert.throws(() => sessions.create(), /Restart the Profile/);
+  assert.throws(() => sessions.rename(id, 'Stale overwrite'), /Restart the Profile/);
+  await assert.rejects(sessions.delete([id]), /Restart the Profile/);
+  sessions.dispose();
+
+  const restored = new SessionRegistry(persistence);
+  t.after(() => restored.dispose());
+  assert.equal(restored.get(id)?.title, 'Persisted title');
+  assert.equal(restored.rename(id, 'After reload').title, 'After reload');
+});
+
+test('Sessions verifies attachment identities for every backend', (t) => {
+  const persistence = new MemorySessionPersistence();
+  const sessions = new SessionRegistry(persistence);
+  t.after(() => sessions.dispose());
+  const session = sessions.create();
+  const bytes = Buffer.from('original upload');
+  const id = createHash('sha256').update(bytes).digest('hex');
+  const wrong = Buffer.from('different bytes');
+  assert.throws(
+    () => sessions.storeAttachments(session.id, [{ id, bytes: wrong }]),
+    /Invalid attachment content identity/,
+  );
+  assert.equal(persistence.readAttachment(session, id), undefined);
+
+  const log = sessions.log(session.id);
+  const note = { type: 'plugin-record' as const, namespace: 'notes', data: 'upload' };
+  assert.throws(
+    () => log.append({ ...note, attachments: [id.slice(0, 32)] }),
+    /Invalid record attachment references/,
+  );
+  assert.throws(
+    () => log.append({ ...note, attachments: [id.toUpperCase()] }),
+    /Invalid record attachment references/,
+  );
+  sessions.storeAttachments(session.id, [{ id, bytes }]);
+  assert.equal(sessions.readAttachment(session.id, id), undefined);
+  log.append({ ...note, attachments: [id] });
+  assert.deepEqual(sessions.readAttachment(session.id, id), bytes);
+  persistence.storeAttachments(session, [{ id, bytes: wrong }]);
+  assert.throws(() => sessions.readAttachment(session.id, id), /does not match its identity/);
+  assert.throws(() => sessions.export([session.id]), /does not match its identity/);
 });

@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { referencedAttachments } from '@mini-harness/sessions/log-api';
+import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -30,6 +30,13 @@ export function setup(ctx: Context) {
       parameters: Type.Object(
         {
           command: Type.String({ minLength: 1, maxLength: 16000 }),
+          attachmentIds: Type.Optional(
+            Type.Array(Type.String({ pattern: attachmentIdPattern.source }), {
+              uniqueItems: true,
+              description:
+                'Committed upload IDs needed by this command. The files are named by ID in MINI_HARNESS_ATTACHMENTS.',
+            }),
+          ),
           timeoutMs: Type.Optional(
             Type.Integer({
               minimum: 1,
@@ -52,8 +59,8 @@ export function setup(ctx: Context) {
         }
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
-        const attachments = sessions.inspectLog(sessionId, (log) => referencedAttachments(log.entries()));
-        const directory = attachments.size
+        const attachments = args.attachmentIds ?? [];
+        const directory = attachments.length
           ? await mkdtemp(join(tmpdir(), 'mini-harness-attachments-'))
           : undefined;
         const { maxOutputBytes } = options;
@@ -66,7 +73,7 @@ export function setup(ctx: Context) {
             for (const id of attachments) {
               signal.throwIfAborted();
               const bytes = sessions.readAttachment(sessionId, id);
-              if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
+              if (!bytes) throw new DomainError('not_found', 'Missing uploaded attachment: ' + id);
               await writeFile(join(directory, id), bytes, { mode: 0o600, flag: 'wx', signal });
             }
             env.MINI_HARNESS_ATTACHMENTS = directory;

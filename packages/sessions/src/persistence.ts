@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { SessionEntry } from './log-api.ts';
 import type { SessionRecord } from './shared/identity.ts';
 
@@ -10,7 +11,11 @@ export interface SessionCatalog {
   readonly pendingDelete?: readonly SessionIdentity[];
 }
 
+export const attachmentIdPattern = /^[a-f0-9]{64}$/;
+export const attachmentId = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+
 export interface SessionAttachment {
+  /** Lowercase SHA-256 digest of bytes. */
   id: string;
   bytes: Buffer;
 }
@@ -26,7 +31,7 @@ type ValidateHistory = (entries: readonly SessionEntry[]) => void;
 /** Application-wide storage. Reads hand ownership of their snapshots to Sessions. */
 export interface SessionPersistence {
   loadCatalog(): SessionCatalog;
-  /** Atomically replace the catalog, including its deletion journal. */
+  /** Atomically persist the catalog and journal. A thrown commit requires Sessions to reload. */
   commitCatalog(catalog: SessionCatalog): void;
 
   /** Recover without creating an absent history. Validate the complete prefix before any repair. */
@@ -36,7 +41,9 @@ export interface SessionPersistence {
   /** Open the sole writer, validating the recovered prefix before accepting any writes. */
   openWriter(session: SessionRecord, validate: ValidateHistory): SessionWriter;
 
+  /** Persist original bytes whose content identity Sessions has verified. */
   storeAttachments(session: SessionRecord, files: readonly SessionAttachment[]): void;
+  /** Return original bytes for a content identity. Sessions verifies the returned bytes. */
   readAttachment(session: SessionRecord, id: string): Buffer | undefined;
 
   checkRemoval(session: SessionIdentity): void;

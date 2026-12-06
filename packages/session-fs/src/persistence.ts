@@ -34,11 +34,12 @@ export class SessionFS implements SessionPersistence {
   }
 
   recoverHistory(session: SessionRecord, validate: Parameters<SessionPersistence['recoverHistory']>[1]) {
+    const previous = this.histories.get(session.id);
     let log: HistoryFile;
     try {
-      log = new HistoryFile(nativeFile(this.paths, session, false), session, 0, validate);
+      log = new HistoryFile(nativeFile(this.paths, session, false), session, 0, validate, previous);
     } catch (error) {
-      if (!missing(error)) throw error;
+      if (previous || !missing(error)) throw error;
       validate([]);
       return;
     }
@@ -49,7 +50,7 @@ export class SessionFS implements SessionPersistence {
   readHistory(session: SessionRecord) {
     const index = this.histories.get(session.id);
     try {
-      return readHistory(nativeFile(this.paths, session, false), session.id, index?.length);
+      return readHistory(nativeFile(this.paths, session, false), session.id, index);
     } catch (error) {
       if (!index && missing(error)) return [];
       throw error;
@@ -65,7 +66,7 @@ export class SessionFS implements SessionPersistence {
   openWriter(session: SessionRecord, validate: Parameters<SessionPersistence['openWriter']>[1]) {
     const previous = this.histories.get(session.id);
     const file = nativeFile(this.paths, session, !previous);
-    const log = new HistoryFile(file, session, previous ? 0 : constants.O_CREAT, validate, previous?.length);
+    const log = new HistoryFile(file, session, previous ? 0 : constants.O_CREAT, validate, previous);
     this.histories.set(session.id, log.index);
     return log;
   }

@@ -11,3 +11,11 @@ export const digest = (value: unknown) => createHash('sha256').update(JSON.strin
 export function checkedEntry(entry: SessionEntry) {
   return { ...entry, checksum: digest(entry) };
 }
+
+export function exportHistory(record: SessionRecord, entries: readonly SessionEntry[]) {
+  return [
+    JSON.stringify(logHeader(record)),
+    ...entries.map((entry) => JSON.stringify(checkedEntry(entry))),
+    '',
+  ].join('\n');
+}

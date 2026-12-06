@@ -10,6 +10,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  truncateSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -72,7 +73,11 @@ test('only writable recovery removes an incomplete tail after validating the pre
   restored.recoverHistory(session, (entries) => assert.deepEqual(entries, [first]));
   assert.deepEqual(readFileSync(file), original);
   assert.deepEqual(restored.readEntry(session, first.seq), first);
-  assert.throws(() => persistence.readEntry(session, 2), /Missing indexed session record/);
+  const second = { ...first, seq: 2, id: '22222222', parentId: first.id };
+  const checksum = createHash('sha256').update(JSON.stringify(second)).digest('hex');
+  appendFileSync(file, JSON.stringify({ ...second, checksum }) + '\n' + '{"seq":3');
+  persistence.openWriter(session, (entries) => assert.deepEqual(entries, [first, second])).close();
+  assert.deepEqual(persistence.readHistory(session), [first, second]);
 });
 
 test('complete corrupt records and checksum changes fail closed', (t) => {
@@ -89,19 +94,41 @@ test('complete corrupt records and checksum changes fail closed', (t) => {
   }
 });
 
-test('external writes and replaced paths are never overwritten', (t) => {
-  const { file, open } = fixture(t);
+test('recovery rejects each truncation of the acknowledged prefix', (t) => {
+  const { file, session, persistence, open } = fixture(t);
+  const writer = open();
+  writer.append(first);
+  writer.close();
+  const original = readFileSync(file);
+  const headerLength = original.indexOf(10) + 1;
+  for (const length of [original.length - 1, headerLength, 0]) {
+    truncateSync(file, length);
+    assert.throws(
+      () => persistence.recoverHistory(session, () => {}),
+      /Acknowledged session history is truncated/,
+    );
+    assert.throws(() => open(), /Acknowledged session history is truncated/);
+    assert.deepEqual(readFileSync(file), original.subarray(0, length));
+  }
+});
+
+test('external writes and same-size file replacements are rejected for indexed history', (t) => {
+  const { file, session, persistence, open } = fixture(t);
   const writer = open();
   try {
     writer.append(first);
+    const original = readFileSync(file);
     appendFileSync(file, 'external write\n');
     const bytes = readFileSync(file);
     assert.throws(() => writer.append(first), /size changed/);
     assert.deepEqual(readFileSync(file), bytes);
     renameSync(file, file + '.old');
-    writeFileSync(file, 'unrelated');
+    writeFileSync(file, original);
+    assert.throws(() => persistence.readHistory(session), /replaced/);
+    assert.throws(() => persistence.readEntry(session, first.seq), /replaced/);
+    assert.throws(() => open(), /replaced/);
     assert.throws(() => writer.append(first), /replaced/);
-    assert.equal(readFileSync(file, 'utf8'), 'unrelated');
+    assert.deepEqual(readFileSync(file), original);
   } finally {
     writer.close();
   }
@@ -131,7 +158,7 @@ test('missing histories stay absent and attachment cleanup is repeatable', (t) =
   persistence.storeAttachments(session, [{ id, bytes }]);
   assert.deepEqual(persistence.readAttachment(session, id), bytes);
   writeFileSync(join(file.slice(0, -'.jsonl'.length), 'attachments', id), 'corruption');
-  assert.throws(() => persistence.readAttachment(session, id), /does not match/);
+  assert.throws(() => persistence.storeAttachments(session, [{ id, bytes }]), /does not match/);
   persistence.checkRemoval(session);
   persistence.remove(session);
   persistence.remove(session);

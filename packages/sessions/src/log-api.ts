@@ -60,12 +60,3 @@ export interface SessionLogPort {
 
 /** Non-mutating operations available while inspecting a closed conversation log. */
 export type SessionLogReader = Pick<SessionLogPort, 'entries' | 'entry' | 'latest' | 'branch' | 'leafId'>;
-
-/** Unique original uploads referenced by committed records, across all branches. */
-export function referencedAttachments(entries: readonly SessionEntry[]) {
-  const ids = new Set<string>();
-  for (const entry of entries) {
-    if (entry.type === 'plugin-record') for (const id of entry.attachments ?? []) ids.add(id);
-  }
-  return ids;
-}

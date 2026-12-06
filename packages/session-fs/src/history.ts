@@ -9,6 +9,7 @@ import {
   readFileSync,
   readSync,
   writeSync,
+  type Stats,
 } from 'node:fs';
 import { dirname } from 'node:path';
 import { logHeader, checkedEntry, digest } from '@mini-harness/sessions/jsonl';
@@ -20,12 +21,14 @@ interface RecordAddress {
   length: number;
 }
 
-export interface FileIndex {
+type FileIdentity = Pick<Stats, 'dev' | 'ino'>;
+
+export interface FileIndex extends FileIdentity {
   addresses: RecordAddress[];
   length: number;
 }
 
-function checkFile(handle: number, file: string, expectedLength?: number) {
+function checkFile(handle: number, file: string, identity?: FileIdentity, expectedLength?: number) {
   const descriptor = fstatSync(handle);
   const path = lstatSync(file);
   if (
@@ -33,11 +36,13 @@ function checkFile(handle: number, file: string, expectedLength?: number) {
     descriptor.nlink !== 1 ||
     path.isSymbolicLink() ||
     descriptor.dev !== path.dev ||
-    descriptor.ino !== path.ino
+    descriptor.ino !== path.ino ||
+    (identity && (descriptor.dev !== identity.dev || descriptor.ino !== identity.ino))
   )
     throw new Error('Session file outside managed storage or replaced while open');
   if (expectedLength !== undefined && descriptor.size !== expectedLength)
     throw new Error('Session file size changed outside its writer');
+  return descriptor;
 }
 
 function parseRecord(line: string): SessionEntry {
@@ -60,7 +65,7 @@ export function readRecordAt(file: string, index: FileIndex, seq: number) {
   if (!address) throw new Error('Missing indexed session record');
   const handle = openSync(file, constants.O_RDONLY | noFollow);
   try {
-    checkFile(handle, file, index.length);
+    checkFile(handle, file, index, index.length);
     const bytes = Buffer.alloc(address.length);
     for (let offset = 0; offset < bytes.length; ) {
       const read = readSync(handle, bytes, offset, bytes.length - offset, address.offset + offset);
@@ -75,14 +80,14 @@ export function readRecordAt(file: string, index: FileIndex, seq: number) {
   }
 }
 
-function readFile(handle: number, file: string, id: string, expectedLength?: number) {
-  checkFile(handle, file, expectedLength);
+function readFile(handle: number, file: string, id: string, descriptor: Stats) {
   const bytes = readFileSync(handle);
-  checkFile(handle, file, bytes.length);
+  if (bytes.length !== descriptor.size) throw new Error('Session file size changed while reading');
+  checkFile(handle, file, descriptor, bytes.length);
   const end = bytes.lastIndexOf(10) + 1;
   const entries: SessionEntry[] = [];
   const addresses: RecordAddress[] = [];
-  if (bytes.length === 0) return { entries, addresses, end, size: 0 };
+  if (!bytes.length) return { entries, addresses, end };
   if (!end) throw new Error('Invalid session log header');
   const first = bytes.indexOf(10);
   const header = JSON.parse(bytes.toString('utf8', 0, first));
@@ -99,15 +104,15 @@ function readFile(handle: number, file: string, id: string, expectedLength?: num
     addresses.push({ offset, length: newline - offset });
     offset = newline + 1;
   }
-  return { entries, addresses, end, size: bytes.length };
+  return { entries, addresses, end };
 }
 
-export function readHistory(file: string, id: string, expectedLength?: number) {
+export function readHistory(file: string, id: string, index?: FileIndex) {
   const handle = openSync(file, constants.O_RDONLY | noFollow);
   try {
-    const { entries, size } = readFile(handle, file, id, expectedLength);
-    if (!size) throw new Error('Invalid session log header');
-    return entries;
+    const descriptor = checkFile(handle, file, index, index?.length);
+    if (!descriptor.size) throw new Error('Invalid session log header');
+    return readFile(handle, file, id, descriptor).entries;
   } finally {
     closeSync(handle);
   }
@@ -122,24 +127,27 @@ export class HistoryFile implements SessionWriter {
     session: SessionRecord,
     flags: number,
     validate: (entries: readonly SessionEntry[]) => void,
-    acknowledgedLength?: number,
+    previous?: FileIndex,
   ) {
     // Windows append handles cannot truncate a torn tail. Use checked explicit write offsets.
     this.handle = openSync(file, flags | constants.O_RDWR | noFollow, 0o600);
     try {
-      const { entries, addresses, end, size } = readFile(this.handle, file, session.id);
+      const descriptor = checkFile(this.handle, file, previous);
+      const { dev, ino, size } = descriptor;
+      const { entries, addresses, end } = readFile(this.handle, file, session.id, descriptor);
+      if (previous && end < previous.length) throw new Error('Acknowledged session history is truncated');
       validate(entries);
-      this.index = { addresses, length: size };
+      this.index = { addresses, length: size, dev, ino };
       if (!size) {
         this.write(logHeader(session));
         syncDirectory(dirname(file));
       } else if (end < size) {
         // Only an incomplete last line can be removed, after both layers verify the prefix.
-        checkFile(this.handle, file, size);
+        checkFile(this.handle, file, this.index, size);
         ftruncateSync(this.handle, end);
         fsyncSync(this.handle);
         this.index.length = end;
-      } else if (acknowledgedLength !== undefined && size !== acknowledgedLength) {
+      } else if (previous && size > previous.length) {
         // A complete append may have reached the file before its acknowledgement failed.
         fsyncSync(this.handle);
       }
@@ -150,7 +158,7 @@ export class HistoryFile implements SessionWriter {
   }
 
   private write(value: unknown) {
-    checkFile(this.handle, this.file, this.index.length);
+    checkFile(this.handle, this.file, this.index, this.index.length);
     const bytes = Buffer.from(JSON.stringify(value) + '\n');
     for (let offset = 0; offset < bytes.length; ) {
       const written = writeSync(

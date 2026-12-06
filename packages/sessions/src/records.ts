@@ -55,6 +55,7 @@ export interface Sessions {
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
   log(id: string): SessionLogPort;
   storeAttachments(id: string, files: readonly SessionAttachment[]): void;
+  /** Reads original bytes referenced by a committed record in this conversation. */
   readAttachment(id: string, attachmentId: string): Buffer | undefined;
 }
 

@@ -384,6 +384,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../sessions
 
   packages/llm:
     dependencies:

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { runTool } from '@mini-harness/tools/execution';
@@ -60,13 +60,17 @@ test('the web Profile runs end to end with a replacement session backend', async
   assert.ok(tool);
   const command =
     "node -e \"const f=require('node:fs'),p=require('node:path'),d=process.env.MINI_HARNESS_ATTACHMENTS;const names=f.readdirSync(d),file=p.join(d,names[0]);console.log(JSON.stringify([d,names,f.readFileSync(file).toString('base64')]));f.writeFileSync(file,'local edit')\"";
-  const result = await runTool(tool, 'attachment-copy', { command });
+  const result = await runTool(tool, 'attachment-copy', { command, attachmentIds: [attachment] });
   assert.equal(result.state, 'finished');
   const [directory, contents, originalBytes] = JSON.parse(String(result.details?.stdout));
   assert.deepEqual(contents, [attachment]);
   assert.equal(originalBytes, bytes.toString('base64'));
   assert.equal(existsSync(directory), false);
   assert.deepEqual(sessions.readAttachment(id, attachment), bytes);
+  await assert.rejects(
+    runTool(tool, 'uncommitted-upload', { command, attachmentIds: [uncommittedId] }),
+    /Missing uploaded attachment/,
+  );
 
   const exported = await request('/sessions/export', 'POST', { ids: [id] });
   assert.equal(exported.body.version, 3);
@@ -89,9 +93,75 @@ test('the web Profile runs end to end with a replacement session backend', async
     }),
     parentEntries,
   );
+  const missing = createHash('sha256').update('missing upload').digest('hex');
+  log.append({
+    type: 'plugin-record',
+    namespace: 'notes',
+    data: 'unavailable upload',
+    attachments: [missing],
+  });
+  const plain = await runTool(tool, 'without-uploads', {
+    command: 'node -e "console.log(Boolean(process.env.MINI_HARNESS_ATTACHMENTS))"',
+  });
+  assert.equal(plain.state, 'finished');
+  assert.equal(String(plain.details?.stdout).trim(), 'false');
+  const selected = await runTool(tool, 'available-upload', { command, attachmentIds: [attachment] });
+  assert.equal(selected.state, 'finished');
+  await assert.rejects(
+    runTool(tool, 'missing-upload', { command, attachmentIds: [missing] }),
+    /Missing uploaded attachment/,
+  );
+
   assert.deepEqual((await request('/sessions/delete', 'POST', { ids: [id] })).body, {
     deleted: [id, child.id],
   });
   assert.deepEqual(sessions.list(), []);
   assert.equal(existsSync(paths.registry), false);
+});
+
+test('a corrupt log remains in the catalog, is isolated from healthy history and is deletable', async (t) => {
+  const { app, paths } = await fixture(t);
+  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const damaged = sessions.create({ workspaceId: null, title: 'Damaged' });
+  const healthy = sessions.create({ workspaceId: null, title: 'Healthy' });
+  sessions.log(damaged.id).append({ type: 'branch' });
+  const intact = sessions.log(healthy.id).append({ type: 'branch' });
+  const file = join(paths.home, 'sessions', 'unbound', damaged.id + '.jsonl');
+  await app.runtime.stop();
+  appendFileSync(file, '{"checksum":"invalid"}\n');
+  await app.runtime.start();
+
+  const restored = app.runtime.plugins.ctx.harnessSessions;
+  assert.deepEqual(
+    restored.list().map(({ id }) => id),
+    [damaged.id, healthy.id],
+  );
+  assert.deepEqual(restored.diagnostics(), [{ id: damaged.id, message: 'Corrupt session log checksum' }]);
+  assert.throws(() => restored.inspectLog(damaged.id, (log) => log.entries()), /log is unavailable/);
+  assert.deepEqual(restored.entry(healthy.id, intact.id), intact);
+  assert.deepEqual(await restored.delete([damaged.id]), [damaged.id]);
+  assert.deepEqual(restored.list(), [healthy]);
+  assert.deepEqual(restored.diagnostics(), []);
+  assert.equal(existsSync(file), false);
+});
+
+test('export rejects a replaced JSONL file while a writer is open', async (t) => {
+  const { app, paths } = await fixture(t);
+  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const { id } = sessions.create({ workspaceId: null });
+  const log = sessions.log(id);
+  log.append({ type: 'plugin-record', namespace: 'test', data: 'original' });
+  const [original] = sessions.export([id]);
+  const [header, line] = original.log.split('\n');
+  const entry = JSON.parse(line);
+  delete entry.checksum;
+  entry.data = 'modified';
+  const checksum = createHash('sha256').update(JSON.stringify(entry)).digest('hex');
+  const replacement = header + '\n' + JSON.stringify({ ...entry, checksum }) + '\n';
+  assert.equal(Buffer.byteLength(replacement), Buffer.byteLength(original.log));
+  const file = join(paths.home, 'sessions', 'unbound', id + '.jsonl');
+  renameSync(file, file + '.old');
+  writeFileSync(file, replacement);
+  assert.throws(() => sessions.export([id]), /log is unavailable/);
+  assert.match(sessions.logError(id) ?? '', /replaced/);
 });

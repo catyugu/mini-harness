@@ -11,10 +11,14 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, relative } from 'node:path';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
-import type { SessionRecord } from '@mini-harness/sessions/identity';
+import {
+  attachmentIdPattern,
+  type SessionAttachment,
+  type SessionRecord,
+} from '@mini-harness/sessions/persistence';
 
 export const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
@@ -89,7 +93,7 @@ export function deleteAttachments(file: string) {
 }
 
 export function readAttachmentFile(directory: string, id: string): Buffer | undefined {
-  if (!/^[a-f0-9]{64}$/.test(id)) return;
+  if (!attachmentIdPattern.test(id)) throw new Error('Invalid attachment path identity');
   const file = join(directory, id);
   try {
     const info = lstatSync(file);
@@ -100,20 +104,19 @@ export function readAttachmentFile(directory: string, id: string): Buffer | unde
       relative(join(realpathSync(directory), id), realpathSync(file))
     )
       throw new Error('Attachment outside managed storage');
-    const bytes = readFileSync(file);
-    if (createHash('sha256').update(bytes).digest('hex') !== id)
-      throw new Error('Attachment content does not match its identity');
-    return bytes;
+    return readFileSync(file);
   } catch (error) {
     if (!missing(error)) throw error;
   }
 }
 
-export function storeAttachments(directory: string, files: readonly { id: string; bytes: Buffer }[]) {
+export function storeAttachments(directory: string, files: readonly SessionAttachment[]) {
   for (const { id, bytes } of files) {
-    if (!/^[a-f0-9]{64}$/.test(id) || createHash('sha256').update(bytes).digest('hex') !== id)
-      throw new Error('Invalid attachment content identity');
-    if (readAttachmentFile(directory, id)) continue;
+    const existing = readAttachmentFile(directory, id);
+    if (existing) {
+      if (!existing.equals(bytes)) throw new Error('Stored attachment content does not match its identity');
+      continue;
+    }
     const temporary = join(directory, randomUUID() + '.tmp');
     try {
       const fd = openSync(temporary, 'wx', 0o600);

@@ -22,7 +22,7 @@ The `shell` tool accepts a nonempty `command` and an optional `timeoutMs` overri
 { "tool": "shell", "arguments": { "command": "pnpm run build", "timeoutMs": 600000 } }
 ```
 
-Shell uses `/bin/sh` on POSIX or `cmd.exe` on Windows. On Windows, each command selects code page 65001 and sets `PYTHONIOENCODING=utf-8` in its environment. Programs that ignore these settings must be configured to emit UTF-8 themselves. When committed history references uploads, `MINI_HARNESS_ATTACHMENTS` points to a per-command temporary directory of copies named by content identity. Shell removes the directory when the command settles. The selected scoped `harnessProcess` provider determines how a command runs; there is no built-in isolation layer.
+Shell uses `/bin/sh` on POSIX or `cmd.exe` on Windows. On Windows, each command selects code page 65001 and sets `PYTHONIOENCODING=utf-8` in its environment. Programs that ignore these settings must be configured to emit UTF-8 themselves. Use the optional `attachmentIds` array to select committed uploads for a command. `MINI_HARNESS_ATTACHMENTS` points to a temporary directory containing those copies, with filenames matching their lowercase SHA-256 IDs. Shell removes the directory when the command settles. A missing or corrupt requested upload prevents the command from starting. The selected scoped `harnessProcess` provider determines how a command runs; there is no built-in isolation layer.
 
 ## Danger detection
 

@@ -27,12 +27,12 @@ Pass this array with the message to the [Conversation Execution API](../conversa
 
 The current contract accepts at most eight attachments, up to 6 MiB each and 12 MiB combined. Text is bounded to 200,000 characters; an empty message requires an attachment. Attachment names, base64 encoding and MIME data are validated, and PNG, JPEG, GIF and WebP images must match their expected file signatures. Validation failures use the shared `invalid_input` operational error.
 
-Small valid UTF-8 text attachments are included in model text. Supported images become image blocks. Other uploads remain stored originals with a model-facing description explaining that the file was not inlined. The byte and type checks in the source are authoritative; this package does not decode arbitrary documents or execute attachment content.
+Small valid UTF-8 text attachments are included in model text. Supported images become image blocks. For other uploads, model input gives the stored ID and describes access through Shell’s `attachmentIds` argument. The byte and type checks in the source are authoritative; this package does not decode arbitrary documents or execute attachment content.
 
 Preparation preserves the submitted user text for display independently from augmented model input. It does not select a model or decide whether that model accepts images. The execution strategy applies the selected model's capabilities and persist the accepted input through Sessions.
 
 ## Testing and dependencies
 
-Input depends only on generic platform errors and Node's byte/hash operations. Its browser entry owns the local file chooser and `/file` command; it contributes through the composer slot and command registry. It has no mutable shared service or Config schema.
+Input derives upload IDs using the Sessions content identity contract. Its browser entry owns the local file chooser and `/file` command; it contributes through the composer slot and command registry. It has no mutable shared service or Config schema.
 
 [Input tests](tests/prepare.test.ts) cover encoding, image signatures and attachment limits. [Run execution tests](../conversation-execution/tests/agent-execution.test.ts) cover model-capability handling. [API feature tests](../../test/system/api-features.test.ts) cover original upload storage and retrieval, including conversations without a workspace. [Session log tests](../sessions/tests/log.test.ts) cover the separation of model input and original presentation.

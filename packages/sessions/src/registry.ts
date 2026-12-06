@@ -1,6 +1,5 @@
 import {
   recordIn,
-  referencedAttachments,
   type PluginEntry,
   type SessionCommit,
   type SessionLogPort,
@@ -22,13 +21,19 @@ import type { SessionRecord } from './shared/identity.ts';
 import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
 import { validateCatalog } from './catalog.ts';
-import { exportHistory } from './export.ts';
-import type { SessionAttachment, SessionCatalog, SessionPersistence } from './persistence.ts';
+import { exportHistory } from './jsonl.ts';
+import {
+  attachmentId,
+  type SessionAttachment,
+  type SessionCatalog,
+  type SessionPersistence,
+} from './persistence.ts';
 
 type Participant = Parameters<Sessions['beforeDelete']>[0];
 
 export class SessionRegistry implements Sessions {
   private state: SessionCatalog;
+  private catalogFailure?: DomainError;
   private readonly deleting = new Set<string>();
   private readonly deletions = new Set<Promise<string[]>>();
   private readonly participants = new Set<Participant>();
@@ -58,8 +63,23 @@ export class SessionRegistry implements Sessions {
     }
   }
 
+  private assertCatalogWritable() {
+    if (this.catalogFailure) throw this.catalogFailure;
+  }
+
   private commit(state: SessionCatalog) {
-    this.persistence.commitCatalog(state);
+    this.assertCatalogWritable();
+    try {
+      this.persistence.commitCatalog(state);
+    } catch (cause) {
+      const error = new DomainError(
+        'unavailable',
+        'Could not commit the conversation catalog. Restart the Profile to reload it.',
+        { cause },
+      );
+      this.catalogFailure = error;
+      throw error;
+    }
     this.state = state;
   }
 
@@ -196,11 +216,24 @@ export class SessionRegistry implements Sessions {
 
   storeAttachments(id: string, files: readonly SessionAttachment[]) {
     const record = this.assertAvailable(id);
+    for (const { id, bytes } of files) {
+      if (attachmentId(bytes) !== id)
+        throw new DomainError('invalid_input', 'Invalid attachment content identity');
+    }
     if (files.length) this.persistence.storeAttachments(record, files);
   }
 
-  readAttachment(id: string, attachmentId: string) {
-    return this.persistence.readAttachment(this.assertAvailable(id), attachmentId);
+  private attachmentBytes(record: SessionRecord, id: string) {
+    const bytes = this.persistence.readAttachment(record, id);
+    if (bytes && attachmentId(bytes) !== id)
+      throw new DomainError('unavailable', 'Stored attachment content does not match its identity: ' + id);
+    return bytes;
+  }
+
+  readAttachment(id: string, contentId: string) {
+    const record = this.assertAvailable(id);
+    this.assertLogReadable(id);
+    if (this.indexes.get(id)?.attachments.has(contentId)) return this.attachmentBytes(record, contentId);
   }
 
   logError(id: string) {
@@ -394,14 +427,14 @@ export class SessionRegistry implements Sessions {
       if ([...this.participants].some(({ busy }) => busy?.(id)))
         throw new DomainError('invalid_input', 'Stop active conversations before exporting them');
       this.assertLogReadable(id);
-      const entries = this.readHistory(record).entries();
+      const history = this.readHistory(record);
       const attachments: Record<string, string> = {};
-      for (const attachmentId of referencedAttachments(entries)) {
-        const bytes = this.readAttachment(id, attachmentId);
-        if (!bytes) throw new Error('Missing uploaded attachment: ' + attachmentId);
-        attachments[attachmentId] = bytes.toString('base64');
+      for (const contentId of history.index.attachments) {
+        const bytes = this.attachmentBytes(record, contentId);
+        if (!bytes) throw new Error('Missing uploaded attachment: ' + contentId);
+        attachments[contentId] = bytes.toString('base64');
       }
-      return { ...record, log: exportHistory(record, entries), attachments };
+      return { ...record, log: exportHistory(record, history.entries()), attachments };
     });
   }
 
@@ -422,6 +455,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private async deleteTree(ids: string[]) {
+    this.assertCatalogWritable();
     const all = this.descendants(ids);
     if (all.some((id) => this.deleting.has(id)))
       throw new DomainError('conflict', 'Conversation is being deleted');
@@ -441,6 +475,7 @@ export class SessionRegistry implements Sessions {
   private async deleteRecords(all: string[]) {
     await this.recoverDeletion();
     if (!all.length) return;
+    this.assertCatalogWritable();
     const chosen = new Set(all);
     const pendingDelete = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
     for (const record of pendingDelete) this.persistence.checkRemoval(record);
@@ -470,7 +505,9 @@ export class SessionRegistry implements Sessions {
   async recoverDeletion() {
     const pending = this.state.pendingDelete;
     if (!pending?.length) return;
+    this.assertCatalogWritable();
     await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));
+    this.assertCatalogWritable();
     for (const entry of pending) this.persistence.remove(entry);
     this.commit({ sessions: this.state.sessions });
   }

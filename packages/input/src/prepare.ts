@@ -1,5 +1,5 @@
 import type { ImagePart } from '@mini-harness/llm/vocabulary';
-import { createHash } from 'node:crypto';
+import { attachmentId } from '@mini-harness/sessions/persistence';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Attachment, StoredAttachment } from './message.ts';
 
@@ -34,7 +34,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
     total += bytes.length;
     if (total > 12 * 1024 * 1024 || bytes.length > 6 * 1024 * 1024)
       throw new DomainError('invalid_input', 'Attachments exceed 6 MiB per file or 12 MiB per message');
-    const id = createHash('sha256').update(bytes).digest('hex');
+    const id = attachmentId(bytes);
     files.push({ id, bytes });
     metadata.push({ name: file.name, mimeType: file.mimeType, id, size: bytes.length });
     if (imageMimeType.test(file.mimeType)) {
@@ -71,7 +71,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
           bytes.length +
           ' bytes, stored as ' +
           id +
-          '). This file is not inlined as text. If Shell is enabled, its commands can access the upload by this ID in MINI_HARNESS_ATTACHMENTS.';
+          '). This file is not inlined as text. To use it in Shell, pass this ID in attachmentIds and read the file named by the ID in MINI_HARNESS_ATTACHMENTS.';
     }
   }
   return {

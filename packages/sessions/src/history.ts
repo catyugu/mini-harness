@@ -2,6 +2,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/plugin-api/selection';
 import { randomBytes } from 'node:crypto';
+import { attachmentIdPattern } from './persistence.ts';
 import { displayContent } from './projection.ts';
 import {
   recordIn,
@@ -16,11 +17,12 @@ const entryId = /^[a-f0-9]{8,64}$/i;
 export interface HistoryIndex {
   records: Map<string, Map<string, string>>;
   entries: Map<string, number>;
+  attachments: Set<string>;
   modifiedAt?: string;
 }
 
 export class SessionHistory implements SessionLogReader {
-  readonly index: HistoryIndex = { records: new Map(), entries: new Map() };
+  readonly index: HistoryIndex = { records: new Map(), entries: new Map(), attachments: new Set() };
   private readonly records: SessionEntry[] = [];
   private currentLeafId: string | null = null;
 
@@ -102,6 +104,7 @@ export class SessionHistory implements SessionLogReader {
       let records = this.index.records.get(entry.namespace);
       if (!records) this.index.records.set(entry.namespace, (records = new Map()));
       records.set(entry.key ?? entry.id, entry.id);
+      for (const id of entry.attachments ?? []) this.index.attachments.add(id);
     }
   }
 }
@@ -139,7 +142,7 @@ function validateEvent(event: StoredData<LogRecord>) {
       if (
         event.attachments !== undefined &&
         (!Array.isArray(event.attachments) ||
-          event.attachments.some((id) => typeof id !== 'string' || !entryId.test(id)))
+          event.attachments.some((id) => typeof id !== 'string' || !attachmentIdPattern.test(id)))
       )
         throw new Error('Invalid record attachment references');
       if (event.key !== undefined && (typeof event.key !== 'string' || !event.key))
