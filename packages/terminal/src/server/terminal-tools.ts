@@ -8,7 +8,12 @@ import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
 
 const terminalId = Type.String({ format: 'uuid' });
-const cursor = Type.Optional(Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }));
+const revision = Type.Optional(
+  Type.Integer({
+    minimum: 0,
+    description: 'The revision returned by the previous read. Omit to read the screen immediately.',
+  }),
+);
 const timeoutMs = Type.Optional(
   Type.Integer({
     minimum: 0,
@@ -86,7 +91,7 @@ export function registerTerminalTools(
       const access = await approvals.terminal(id, cwd, dialect.file, signal, mode);
       return {
         ...terminals.open(id, dialect.id, dialect.terminal(cwd, shellEnvironment()), access, signal),
-        cursor: 0,
+        revision: 0,
       };
     },
     canOpen,
@@ -94,27 +99,31 @@ export function registerTerminalTools(
 
   register(
     'terminal_send',
-    'Write raw input to a terminal, then observe new output or exit. Include \\r to press Enter. A timeout does not indicate command completion or failure.',
+    'Write raw input to a terminal, then observe the screen or exit. Include \\r to press Enter. A timeout does not indicate command completion or failure.',
     Type.Object(
       {
         id: terminalId,
         input: Type.String({ minLength: 1, maxLength: 16000 }),
-        cursor,
+        revision,
         timeoutMs,
       },
       { additionalProperties: false },
     ),
     async (args, { id, signal }) =>
-      terminals.requireTerminal(id, args.id).send(args.input, args.cursor, args.timeoutMs ?? 250, signal),
+      terminals.requireTerminal(id, args.id).send(args.input, args.revision, args.timeoutMs ?? 250, signal),
     ownsTerminals,
   );
 
   register(
     'terminal_read',
-    'Read terminal output from a UTF-8 byte cursor (default 0). Reuse the returned cursor for the next read. A stale cursor returns the retained tail.',
-    Type.Object({ id: terminalId, cursor, timeoutMs }, { additionalProperties: false }),
-    async (args, { id, signal }) =>
-      terminals.requireTerminal(id, args.id).read(args.cursor ?? 0, args.timeoutMs ?? 0, signal),
+    'Read the terminal screen as text. Pass the previous revision to wait for newer output; the result replaces the earlier text instead of extending it.',
+    Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
+    async (args, { id, signal }) => {
+      const terminal = terminals.requireTerminal(id, args.id);
+      // Without a revision the caller asks for the screen as it is now.
+      const revision = args.revision ?? terminal.revision;
+      return terminal.read(revision, args.revision === undefined ? 0 : (args.timeoutMs ?? 0), signal);
+    },
     ownsTerminals,
   );
 

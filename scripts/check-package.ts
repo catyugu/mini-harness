@@ -440,7 +440,7 @@ async function checkPackage() {
     assert.equal(terminal.status, 'running');
     const prompt = await runTerminal(terminalReadPrompt + terminal.id);
     assert.equal(prompt.status, 'output', JSON.stringify(prompt));
-    assert.ok(prompt.cursor > 0);
+    assert.ok(prompt.revision > 0);
     assert.equal((await runTerminal(terminalClosePrompt + terminal.id)).status, 'closed');
     await configure({ entries: { terminal: { disabled: true } } });
     await configure({

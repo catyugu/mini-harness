@@ -1,109 +1,86 @@
+import { createRequire } from 'node:module';
+import type { Terminal } from '@xterm/headless';
 import { DomainError } from '@mini-harness/platform/errors';
+import type { TerminalSize } from '@mini-harness/process/api';
 
-// Filter display controls across chunks. The cursor query is the sole interactive reply.
-const stringControls = [144, 152, 157, 158, 159];
+const require = createRequire(import.meta.url);
 
-class TerminalText {
-  private mode: 'text' | 'escape' | 'intermediate' | 'csi' | 'string' | 'stringEscape' = 'text';
-
-  private csi: 'start' | 'cursor' | 'other' = 'start';
-
-  constructor(private readonly reportCursor: () => void) {}
-
-  private beginCsi() {
-    this.mode = 'csi';
-    this.csi = 'start';
-  }
-
-  write(chunk: string) {
-    let text = '';
-    for (const character of chunk) {
-      const code = character.charCodeAt(0);
-      switch (this.mode) {
-        case 'text':
-          if (code === 27) this.mode = 'escape';
-          else if (code === 155) this.beginCsi();
-          else if (stringControls.includes(code)) this.mode = 'string';
-          else if (
-            character === '\n' ||
-            character === '\r' ||
-            character === '\t' ||
-            (code >= 32 && (code < 127 || code >= 160))
-          )
-            text += character;
-          break;
-        case 'escape':
-          if (character === '[') this.beginCsi();
-          else if (']PX^_'.includes(character)) this.mode = 'string';
-          else if (code >= 32 && code <= 47) this.mode = 'intermediate';
-          else if (code !== 27) this.mode = 'text';
-          break;
-        case 'intermediate':
-          if (code === 27) this.mode = 'escape';
-          else if (code > 47) this.mode = 'text';
-          break;
-        case 'csi':
-          if (code === 27) this.mode = 'escape';
-          else if (code >= 64 && code <= 126) {
-            this.mode = 'text';
-            if (character === 'n' && this.csi === 'cursor') this.reportCursor();
-          } else this.csi = this.csi === 'start' && character === '6' ? 'cursor' : 'other';
-          break;
-        case 'string':
-          if (code === 7 || code === 156) this.mode = 'text';
-          else if (code === 27) this.mode = 'stringEscape';
-          break;
-        case 'stringEscape':
-          if (character === '\\') this.mode = 'text';
-          else if (code !== 27) this.mode = 'string';
-          break;
-      }
-    }
-    return text;
-  }
+export interface TerminalSnapshot {
+  /** The parsing revision this snapshot describes. */
+  revision: number;
+  /** The terminal text, cut to the output budget. */
+  output: string;
+  truncated: boolean;
 }
 
+/**
+ * Renders the PTY output stream into the text a terminal displays.
+ *
+ * The stream rewrites the screen in place, so it is not a log: the screen is the
+ * only retained state, one fixed grid, and a read projects it to text.
+ */
 export class TerminalOutput {
-  private readonly bytes: Buffer;
-  private readonly text: TerminalText;
-  private end = 0;
+  private readonly terminal: Terminal;
+  private revision = 0;
 
-  constructor(limit: number, reportCursor: () => void) {
-    this.bytes = Buffer.alloc(limit);
-    this.text = new TerminalText(reportCursor);
+  constructor(
+    size: TerminalSize,
+    private readonly limit: number,
+    respond: (data: string) => void,
+  ) {
+    const { Terminal } = require('@xterm/headless') as typeof import('@xterm/headless');
+    // The output budget also decides how many history rows the screen retains.
+    const scrollback = Math.max(0, Math.ceil(limit / size.cols) - size.rows);
+    this.terminal = new Terminal({
+      cols: size.cols,
+      rows: size.rows,
+      scrollback,
+      allowProposedApi: true,
+    });
+    this.terminal.onData(respond);
   }
 
+  /** Increases after every chunk the headless terminal finished parsing. */
   get cursor() {
-    return this.end;
+    return this.revision;
   }
 
+  /** Resolves after the chunk is parsed, which bounds the unparsed backlog. */
   append(chunk: string) {
-    const text = this.text.write(chunk);
-    if (!text) return false;
-    const bytes = Buffer.from(text);
-    this.end += bytes.length;
-    const data = bytes.subarray(Math.max(0, bytes.length - this.bytes.length));
-    const offset = (this.end - data.length) % this.bytes.length;
-    const first = data.copy(this.bytes, offset);
-    data.copy(this.bytes, 0, first);
-    return true;
+    return new Promise<void>((resolve) => {
+      this.terminal.write(chunk, () => {
+        this.revision++;
+        resolve();
+      });
+    });
   }
 
-  assertCursor(cursor: number) {
-    if (cursor > this.end) throw new DomainError('invalid_input', 'Cursor is ahead of terminal output');
+  assertCursor(revision: number) {
+    if (!Number.isSafeInteger(revision) || revision < 0 || revision > this.revision)
+      throw new DomainError('invalid_input', 'Invalid terminal revision');
   }
 
-  read(cursor: number) {
-    this.assertCursor(cursor);
-    const size = this.bytes.length;
-    let start = Math.max(cursor, this.end - size);
-    // Both an old cursor and an arbitrary input offset can fall inside a UTF-8 character.
-    while (start < this.end && (this.bytes[start % size] & 0xc0) === 0x80) start++;
-    const offset = start % size;
-    const length = this.end - start;
-    const first = this.bytes.subarray(offset, offset + length);
-    const bytes =
-      length > first.length ? Buffer.concat([first, this.bytes.subarray(0, length - first.length)]) : first;
-    return { cursor: this.end, truncated: start !== cursor, output: bytes.toString('utf8') };
+  read(revision: number): TerminalSnapshot {
+    this.assertCursor(revision);
+    const bytes = Buffer.from(this.text(), 'utf8');
+    if (bytes.length <= this.limit)
+      return { revision: this.revision, output: bytes.toString('utf8'), truncated: false };
+    // The tail is the newest text, so keep its last complete characters.
+    let start = bytes.length - this.limit;
+    while (start < bytes.length && (bytes[start] & 0xc0) === 0x80) start++;
+    return { revision: this.revision, output: bytes.subarray(start).toString('utf8'), truncated: true };
+  }
+
+  dispose() {
+    this.terminal.dispose();
+  }
+
+  private text() {
+    const buffer = this.terminal.buffer.active;
+    const lines: string[] = [];
+    for (let row = 0; row < buffer.length; row++)
+      lines.push((buffer.getLine(row)?.translateToString(true) ?? '').replace(/\s+$/, ''));
+    while (lines.length && lines[lines.length - 1] === '') lines.pop();
+    return lines.join('\n');
   }
 }

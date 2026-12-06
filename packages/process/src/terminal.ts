@@ -49,12 +49,12 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal): Runn
   const { spawn }: typeof import('@lydell/node-pty') = require('@lydell/node-pty');
   const { file, args = [], cwd, env = process.env } = command;
   const windows = process.platform === 'win32';
+  // A terminal is never resized, so its size is fixed when it starts.
+  const size = { cols: 100, rows: 30 };
   const pty = spawn(file, [...args], {
     cwd,
     env,
-    // A terminal is never resized, so its size is fixed when it starts.
-    cols: 100,
-    rows: 30,
+    ...size,
     name: 'xterm',
     // The system ConPTY path in node-pty leaves its input handle open on kill.
     useConptyDll: windows,
@@ -105,6 +105,7 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal): Runn
     });
   });
   return {
+    size,
     output,
     finished: exited.then(async (status) => {
       if (windows) await releaseConpty(pty);

@@ -100,19 +100,64 @@ test('danger detection recognizes literal commands and options rather than text'
     assert.equal(Boolean(dangerousCommand(command, dialect)), risky, command);
 });
 
-test('terminal output retains complete UTF-8 characters and removes split escape sequences', () => {
-  let reports = 0;
-  const output = new TerminalOutput(9, () => {
-    reports++;
-  });
-  output.append('\x1b[6');
-  output.append('n\x1b[16n');
-  assert.equal(reports, 1);
-  output.append('前\x1b[3');
-  output.append('1m红\x1b]title');
-  output.append('\x1b\\😀z');
-  assert.deepEqual(output.read(0), { output: '红😀z', cursor: 11, truncated: true });
-  assert.deepEqual(output.read(6), { output: '😀z', cursor: 11, truncated: false });
-  assert.deepEqual(output.read(11), { output: '', cursor: 11, truncated: false });
-  assert.throws(() => output.read(12), /ahead/);
+function terminalOutput(limit: number) {
+  const replies: string[] = [];
+  const output = new TerminalOutput({ cols: 100, rows: 30 }, limit, (data) => replies.push(data));
+  return { output, replies };
+}
+
+/** The bytes PowerShell's line editor sends while it repaints one input line. */
+function redraw(text: string, column: number) {
+  const esc = '\x1b';
+  return Array.from(
+    { length: text.length },
+    (_, index) =>
+      esc +
+      '[?25l' +
+      esc +
+      '[1;' +
+      column +
+      'H' +
+      esc +
+      '[93m' +
+      text.slice(0, index + 1) +
+      esc +
+      '[K' +
+      esc +
+      '[?25h',
+  ).join('');
+}
+
+test('terminal output renders in-place redraws instead of appending them', async () => {
+  const { output } = terminalOutput(64000);
+  const prompt = 'PS E:\\work> ';
+  await output.append(prompt);
+  await output.append(redraw('git status --short', prompt.length + 1));
+  await output.append('\r\n');
+  await output.append('on branch main\r\n' + prompt);
+  assert.equal(output.read(0).output, 'PS E:\\work> git status --short\non branch main\nPS E:\\work>');
+});
+
+test('terminal output applies carriage return and erasure to the current line', async () => {
+  const { output } = terminalOutput(64000);
+  await output.append('Downloading 10%\rDone\x1b[K\r\nfinished\r\n');
+  assert.equal(output.read(0).output, 'Done\nfinished');
+});
+
+test('terminal output answers a cursor query with its real position', async () => {
+  const { output, replies } = terminalOutput(64000);
+  await output.append('PS E:\\work> ');
+  await output.append('\x1b[6n');
+  assert.match(replies.join(''), /^\x1b\[\d+;\d+R$/);
+});
+
+test('terminal reads report the parsing revision and keep complete characters', async () => {
+  const { output } = terminalOutput(4);
+  await output.append('中文😀');
+  assert.equal(output.cursor, 1);
+  assert.deepEqual(output.read(0), { revision: 1, output: '😀', truncated: true });
+  assert.deepEqual(output.read(1), { revision: 1, output: '😀', truncated: true });
+  assert.throws(() => output.read(2), /Invalid terminal revision/);
+  await output.append('\x1b[2J\x1b[H');
+  assert.deepEqual(output.read(1), { revision: 2, output: '', truncated: false });
 });

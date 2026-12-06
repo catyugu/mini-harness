@@ -24,7 +24,14 @@ export interface RunningProcess {
   readonly finished: Promise<ProcessExit>;
 }
 
+export interface TerminalSize {
+  readonly cols: number;
+  readonly rows: number;
+}
+
 export interface RunningTerminal {
+  /** The size the PTY was started with. */
+  readonly size: TerminalSize;
   /** Aborted when the caller or process provider releases this resource. */
   readonly signal: AbortSignal;
   /** A single UTF-8 stream containing both stdout and stderr. */

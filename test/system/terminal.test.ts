@@ -405,7 +405,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
 });
 
 test(
-  'native terminals preserve workspace, REPL state and output cursors across Runs',
+  'native terminals preserve workspace, REPL state and output revisions across Runs',
   { timeout: 30000 },
   async (t) => {
     const { app, paths, request, finish } = await fixture(t, ({ messages }) => {
@@ -499,15 +499,15 @@ test(
       { id: terminal.id, shell: terminal.shell, cwd: terminal.cwd, status: 'running' },
     ]);
 
-    let cursor = 0;
+    let revision = 0;
     let seen = '';
     const read = async (accept: (output: string) => boolean) => {
       const deadline = Date.now() + 10000;
       while (Date.now() < deadline) {
-        const update = await call('terminal_read', { cursor, timeoutMs: 500 });
-        assert.ok(update.cursor >= cursor);
-        cursor = update.cursor;
-        seen += update.output;
+        const update = await call('terminal_read', { revision, timeoutMs: 500 });
+        assert.ok(update.revision >= revision);
+        revision = update.revision;
+        seen = update.output;
         if (accept(seen)) return update;
       }
       assert.fail('Expected terminal output in: ' + seen.slice(-1000));
@@ -517,29 +517,30 @@ test(
     const shellPrompt = (output: string) =>
       windows
         ? output.toLowerCase().includes((terminal.cwd + '>').toLowerCase())
-        : /(?:^|[\r\n])[$#] $/.test(output);
+        : /(?:^|\n)[$#]/m.test(output);
     await read(shellPrompt);
     await call('terminal_send', { input: 'node -i\r', timeoutMs: 0 });
-    await read((output) => output.includes('Welcome to Node.js') && /[\r\n]> /.test(output));
+    await read((output) => output.includes('Welcome to Node.js') && /^> *$/m.test(output));
     await call('terminal_send', {
       input:
         "var held = ['中文', require('node:fs').existsSync('terminal-cwd-test'), process.stdin.isTTY]; console.log('STATE-' + 'READY');\r",
       timeoutMs: 0,
     });
-    await read((output) => /STATE-READY[\r\n]+(?:undefined[\r\n]+)?> /.test(output));
+    await read((output) => output.includes('STATE-READY') && /^> *$/m.test(output));
     await call('terminal_send', {
       input: "console.log('RESULT-' + 'VALUE', JSON.stringify(held));\r",
       timeoutMs: 0,
     });
-    await read((output) => /RESULT-VALUE \["中文",true,true\][\r\n]+(?:undefined[\r\n]+)?> /.test(output));
+    await read((output) => output.includes('RESULT-VALUE ["中文",true,true]'));
 
     await call('terminal_send', {
       input:
         "for (let i = 0; i < 1000; i++) console.log(i, '😀x中文abcd'.repeat(8)); console.log('FLOOD-' + 'END');\r",
       timeoutMs: 0,
     });
-    await read((output) => cursor > 64000 && /FLOOD-END[\r\n]+(?:undefined[\r\n]+)?> /.test(output));
-    const retained = await call('terminal_read', { cursor: 0 });
+    await read((output) => output.includes('FLOOD-END'));
+    // The screen keeps the newest text; earlier flood lines have scrolled away.
+    const retained = await call('terminal_read', { revision: 0 });
     assert.equal(retained.truncated, true);
     assert.doesNotMatch(retained.output, /�/);
 
@@ -551,25 +552,25 @@ test(
       input: "node -e \"console.log('START' + 'ED'); setInterval(()=>{}, 1000)\"\r",
       timeoutMs: 0,
     });
-    await read((output) => /STARTED[\r\n]/.test(output));
+    await read((output) => output.includes('STARTED'));
     const quietDeadline = Date.now() + 3000;
     let observation;
     do {
-      observation = await call('terminal_read', { cursor, timeoutMs: 50 });
-      cursor = observation.cursor;
+      observation = await call('terminal_read', { revision, timeoutMs: 50 });
+      revision = observation.revision;
     } while (observation.status === 'output' && Date.now() < quietDeadline);
     assert.equal(observation.status, 'timeout');
     const controller = new AbortController();
-    const waiting = call('terminal_read', { cursor, timeoutMs: 10000 }, controller.signal);
+    const waiting = call('terminal_read', { revision, timeoutMs: 10000 }, controller.signal);
     setImmediate(() => controller.abort());
     await assert.rejects(waiting, { name: 'AbortError' });
     seen = '';
     await call('terminal_send', { input: '\u0003', timeoutMs: 0 });
     await read(shellPrompt);
     await call('terminal_send', { input: 'exit\r', timeoutMs: 0 });
-    let final = await call('terminal_read', { cursor, timeoutMs: 500 });
+    let final = await call('terminal_read', { revision, timeoutMs: 500 });
     for (let attempt = 0; final.status !== 'exited' && attempt < 20; attempt++) {
-      final = await call('terminal_read', { cursor: final.cursor, timeoutMs: 500 });
+      final = await call('terminal_read', { revision: final.revision, timeoutMs: 500 });
     }
     assert.equal(final.status, 'exited');
     await call('terminal_close', {});
@@ -717,13 +718,13 @@ test(
       return JSON.parse(output.text);
     };
     async function observe(terminalId: string, accept: (output: string) => boolean) {
-      let cursor = 0;
+      let revision = 0;
       let seen = '';
       const deadline = Date.now() + 8000;
       while (Date.now() < deadline) {
-        const result = await call('terminal_read', { id: terminalId, cursor, timeoutMs: 500 });
-        cursor = result.cursor;
-        seen += result.output;
+        const result = await call('terminal_read', { id: terminalId, revision, timeoutMs: 500 });
+        revision = result.revision;
+        seen = result.output;
         if (accept(seen)) return seen;
         if (result.status === 'exited') break;
       }
@@ -735,7 +736,7 @@ test(
       .map(({ id }) => id);
     for (const shell of ['bash', 'pwsh', 'powershell'].filter((dialect) => available.includes(dialect))) {
       const terminal = await call('terminal_open', { shell });
-      if (shell !== 'bash') await observe(terminal.id, (output) => /PS [^\r\n]*> /.test(output));
+      if (shell !== 'bash') await observe(terminal.id, (output) => /PS [^\r\n]*>/.test(output));
       const set =
         shell === 'bash'
           ? "export MH_PTY_TEST='中文'; printf 'STATE-%s\\n' READY"

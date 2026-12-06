@@ -17,7 +17,9 @@ class Terminal {
   private state: State = { status: 'running' };
   private readonly output: TerminalOutput;
   private readonly watchers = new Set<() => void>();
+  private readonly consumed: Promise<void>;
   readonly drained: Promise<void>;
+  private closed?: Promise<void>;
   private readonly providerReleased: () => void;
 
   constructor(
@@ -29,24 +31,41 @@ class Terminal {
     limit: number,
     private readonly callbacks: { filesChanged(): void; released(terminal: Terminal): void },
   ) {
-    // PowerShell's line editor can wait for a cursor report before reading input.
-    this.output = new TerminalOutput(limit, () => child.write('\x1b[1;1R'));
+    // The headless terminal answers queries, such as the cursor position, as a
+    // real one would; only a running terminal can receive them.
+    this.output = new TerminalOutput(child.size, limit, (data) => {
+      if (this.state.status === 'running') child.write(data);
+    });
     this.providerReleased = () => callbacks.released(this);
     child.signal.addEventListener('abort', this.providerReleased, { once: true });
-    child.output.on('data', (chunk: string) => {
-      if (this.state.status === 'closing' || !this.output.append(chunk)) return;
-      this.notify();
-      this.callbacks.filesChanged();
-    });
-    this.drained = child.finished.then((exit) => {
+    // Parsing is asynchronous, so consuming the stream in order is what bounds
+    // the unparsed backlog.
+    this.consumed = this.consume();
+    this.drained = Promise.all([child.finished, this.consumed]).then(([exit]) => {
       if (this.state.status === 'running') this.state = { status: 'exited', exit };
       this.notify();
       this.callbacks.filesChanged();
     });
   }
 
+  private async consume() {
+    try {
+      for await (const chunk of this.child.output) {
+        await this.output.append(String(chunk));
+        this.notify();
+        this.callbacks.filesChanged();
+      }
+    } catch {
+      // The stream ends with the process; a broken pipe is not terminal output.
+    }
+  }
+
   get status() {
     return this.state.status;
+  }
+
+  get revision() {
+    return this.output.cursor;
   }
 
   info() {
@@ -61,18 +80,18 @@ class Terminal {
     if (this.state.status !== 'running') throw new DomainError('conflict', 'Terminal is no longer running');
   }
 
-  async send(input: string, cursor: number | undefined, timeoutMs: number, signal: AbortSignal) {
+  async send(input: string, revision: number | undefined, timeoutMs: number, signal: AbortSignal) {
     this.requireRunning();
-    const from = cursor ?? this.output.cursor;
+    const from = revision ?? this.output.cursor;
     this.output.assertCursor(from);
     this.child.write(input);
     this.callbacks.filesChanged();
     return this.read(from, timeoutMs, signal);
   }
 
-  async read(cursor: number, timeoutMs: number, signal: AbortSignal) {
+  async read(revision: number, timeoutMs: number, signal: AbortSignal) {
     signal.throwIfAborted();
-    if (this.state.status === 'running' && cursor === this.output.cursor && timeoutMs) {
+    if (this.state.status === 'running' && revision === this.output.cursor && timeoutMs) {
       await new Promise<void>((resolve) => {
         const wake = () => {
           clearTimeout(timer);
@@ -87,9 +106,10 @@ class Terminal {
     }
     signal.throwIfAborted();
     if (this.state.status === 'closing') throw new DomainError('not_found', 'Terminal is closed');
-    const result = this.output.read(cursor);
+    const result = this.output.read(revision);
     if (this.state.status === 'exited') return { ...result, ...this.state };
-    return { ...result, status: result.output || result.truncated ? 'output' : 'timeout' };
+    // Only an expired wait reports a timeout; an immediate read returns the screen.
+    return { ...result, status: result.revision !== revision || !timeoutMs ? 'output' : 'timeout' };
   }
 
   close() {
@@ -100,7 +120,8 @@ class Terminal {
       this.notify();
       if (status === 'running') this.child.terminate();
     }
-    return this.drained;
+    this.closed ??= this.drained.then(() => this.output.dispose());
+    return this.closed;
   }
 }
 
