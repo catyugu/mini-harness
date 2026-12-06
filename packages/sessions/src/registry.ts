@@ -63,12 +63,12 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  private assertCatalogWritable() {
+  private assertCatalogValid() {
     if (this.catalogFailure) throw this.catalogFailure;
   }
 
   private commit(state: SessionCatalog) {
-    this.assertCatalogWritable();
+    this.assertCatalogValid();
     try {
       this.persistence.commitCatalog(state);
     } catch (cause) {
@@ -136,6 +136,7 @@ export class SessionRegistry implements Sessions {
 
   assertAvailable(id: string) {
     this.assertOpen();
+    this.assertCatalogValid();
     if (this.deleting.has(id)) throw new DomainError('conflict', 'Conversation is being deleted');
     const record = this.get(id);
     if (!record) throw new DomainError('not_found', 'Conversation not found');
@@ -455,7 +456,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private async deleteTree(ids: string[]) {
-    this.assertCatalogWritable();
+    this.assertCatalogValid();
     const all = this.descendants(ids);
     if (all.some((id) => this.deleting.has(id)))
       throw new DomainError('conflict', 'Conversation is being deleted');
@@ -475,7 +476,7 @@ export class SessionRegistry implements Sessions {
   private async deleteRecords(all: string[]) {
     await this.recoverDeletion();
     if (!all.length) return;
-    this.assertCatalogWritable();
+    this.assertCatalogValid();
     const chosen = new Set(all);
     const pendingDelete = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
     for (const record of pendingDelete) this.persistence.checkRemoval(record);
@@ -505,9 +506,9 @@ export class SessionRegistry implements Sessions {
   async recoverDeletion() {
     const pending = this.state.pendingDelete;
     if (!pending?.length) return;
-    this.assertCatalogWritable();
+    this.assertCatalogValid();
     await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));
-    this.assertCatalogWritable();
+    this.assertCatalogValid();
     for (const entry of pending) this.persistence.remove(entry);
     this.commit({ sessions: this.state.sessions });
   }

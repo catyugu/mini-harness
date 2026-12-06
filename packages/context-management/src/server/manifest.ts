@@ -151,6 +151,7 @@ function setup(ctx: Context) {
         const custom = value === null ? null : validateSettings(value);
         if (custom?.summaryModel && !ctx.harnessModels.resolve(custom.summaryModel))
           throw new HttpError('invalid_input', 'Unknown summary model');
+        sessions.assertAvailable(params.id);
         const log = sessions.log(params.id);
         if (custom || settings(params.id) != null)
           log.append({ type: 'plugin-record', scope: 'session', namespace, key, data: custom });

@@ -157,11 +157,11 @@ export class Background {
   }
 
   private find(sessionId: string, id: string) {
-    this.ctx.harnessSessions.assertAvailable(sessionId);
     const candidate = this.active.get(id);
     const live = candidate?.sessionId === sessionId ? candidate : undefined;
     const snapshot = live?.snapshot();
     if (snapshot && !terminal(snapshot.state)) return { live, work: snapshot };
+    this.ctx.harnessSessions.assertAvailable(sessionId);
     const [work] = this.history(sessionId, { key: id });
     if (!work) throw new DomainError('not_found', 'Background work not found');
     return { work, live };

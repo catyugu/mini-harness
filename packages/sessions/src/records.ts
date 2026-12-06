@@ -53,6 +53,7 @@ export interface Sessions {
   export(ids: string[]): (SessionRecord & { log: string; attachments: Record<string, string> })[];
   delete(ids: string[]): Promise<string[]>;
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
+  /** Admit new work with assertAvailable. Active work may use its open log while draining. */
   log(id: string): SessionLogPort;
   storeAttachments(id: string, files: readonly SessionAttachment[]): void;
   /** Reads original bytes referenced by a committed record in this conversation. */
