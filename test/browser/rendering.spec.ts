@@ -11,22 +11,25 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
   const { host } = await launch();
   await page.goto(host.url);
   const result = await page.evaluate(async (moduleUrl) => {
-    const { createStreamingMarkdown } = await import(moduleUrl);
+    const { createStreamingMarkdown, renderMarkdown } = await import(moduleUrl);
     const target = document.createElement('div');
     const stream = createStreamingMarkdown(target);
+    const rawHtml = '<p class="overlay">Literal &amp; text</p><img src="missing">';
     stream.append('# Heading\r');
     const heading = target.firstElementChild;
-    stream.append('\n\r\nA **bold** [reference][later].\r\n\r\n```js\r\nconst value = 1;\r');
+    stream.append(
+      '\n\r\nA<br> **bold** [reference][later].\r\n\r\n' + rawHtml + '\r\n\r\n```js\r\nconst value = 1;\r',
+    );
     const openFence = target.querySelector('pre code')?.textContent?.trimEnd();
     stream.append('\n```\r\n\r\n| Column |\r\n| --- |\r\n| Item |\r\n\r\n- [x] Ready\r\n\r\n');
-    const paragraph = target.querySelector('p');
-    stream.append(
-      '[later]: https://example.test\r\n\r\n' +
-        '[Unsafe](javascript:void(0))\r\n\r\n<p class="overlay">Sanitized text</p><img src="missing">',
-    );
+    const code = target.querySelector('pre code');
+    stream.append('[later]: https://example.test\r\n\r\n[Unsafe](javascript:void(0))');
     const preview = {
       heading: target.querySelector('h1')?.textContent,
-      retained: heading === target.firstElementChild && paragraph === target.querySelector('p'),
+      retainedHeading: heading === target.firstElementChild,
+      retainedCode: code === target.querySelector('pre code'),
+      literalInline: target.querySelector('p')?.textContent,
+      literalBlock: target.textContent?.includes(rawHtml),
       strong: target.querySelector('strong')?.textContent,
       openFence,
       copy: target.querySelector('button')?.textContent,
@@ -36,12 +39,24 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     };
     stream.reset();
     stream.append('A new stream');
-    return { preview, afterReset: target.textContent?.trim() };
+    const afterReset = target.textContent?.trim();
+    renderMarkdown(target, 'A<br>B\n\n' + rawHtml);
+    return {
+      preview,
+      afterReset,
+      finalized: {
+        lineBreak: target.querySelector('p > br') !== null,
+        sanitized: target.querySelector('img, .overlay') === null,
+      },
+    };
   }, '/packages/ui-primitives/src/browser/markdown.js');
   expect(result).toEqual({
     preview: {
       heading: 'Heading',
-      retained: true,
+      retainedHeading: true,
+      retainedCode: true,
+      literalInline: 'A<br> bold [reference][later].',
+      literalBlock: true,
       strong: 'bold',
       openFence: 'const value = 1;',
       copy: 'Copy',
@@ -50,6 +65,7 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
       sanitized: true,
     },
     afterReset: 'A new stream',
+    finalized: { lineBreak: true, sanitized: true },
   });
 });
 

@@ -82,7 +82,15 @@ export function renderMarkdown(target: HTMLElement, text: string, linkIcon?: Lin
   target.replaceChildren(fragment);
 }
 
-const gfm = new Marked({ gfm: true });
+const gfm = new Marked({
+  gfm: true,
+  renderer: {
+    html({ text, block }) {
+      const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      return block ? '<p>' + escaped + '</p>\n' : escaped;
+    },
+  },
+});
 const mutableBlocks = 2;
 
 interface RenderedBlock {
@@ -92,15 +100,6 @@ interface RenderedBlock {
 
 function isContent(token: Token) {
   return token.type !== 'space' && token.type !== 'def';
-}
-
-function containsHtml(token: Token) {
-  if (!token.raw.includes('<')) return false;
-  let found = false;
-  gfm.walkTokens([token], ({ type }) => {
-    if (type === 'html') found = true;
-  });
-  return found;
 }
 
 export function createStreamingMarkdown(target: HTMLElement, linkIcon?: LinkIcon) {
@@ -143,11 +142,6 @@ export function createStreamingMarkdown(target: HTMLElement, linkIcon?: LinkIcon
       let frozenEnd = 0;
       let frozenBlocks = 0;
       for (const [index, token] of tokens.entries()) {
-        if (containsHtml(token)) {
-          // Raw tags can span tokens when the browser builds the DOM.
-          renderBlock(gfm.parser(tokens.slice(index)));
-          break;
-        }
         if (isContent(token)) renderBlock(gfm.parser([token]));
         if (index >= keepFrom || offset === -1) continue;
 
