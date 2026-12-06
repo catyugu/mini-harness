@@ -6,3 +6,4 @@ plugins:
     disabled: true
   - id: headless
     module: mini-harness/plugins/headless
+    required: true

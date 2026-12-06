@@ -21,9 +21,9 @@ The [server API](src/server/api.ts) also exposes listing, renaming, complete-ord
 
 ## Activation and projections
 
-The base bundle loads `mini-harness/plugins/workspaces` as `workspace`. The Web bundle selects its Web variant under the same ID. That variant adds HTTP routes and revision notices and publishes the browser module that provides `miniWorkspaces`.
+The base bundle loads `mini-harness/plugins/workspaces` as `workspace`. The `workspace-web` adapter consumes the Workspace service. It adds HTTP routes and revision notices and publishes the browser module that provides `miniWorkspaces`.
 
-The Web variant maps committed catalog changes to the `workspaces` projection and workspace file changes to the `files` projection. Membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
+The adapter maps committed catalog changes to the `workspaces` projection and workspace file changes to the `files` projection. Membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
 
 There is no plugin-specific Config schema. The registry persists to `workspaces.json` under the application home. On first creation it registers the startup working directory; later starts preserve the saved catalog. `defaultId` prefers the startup directory if registered, then the first saved workspace.
 

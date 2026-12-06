@@ -1,20 +1,19 @@
 # Settings
 
-Provides the Settings dialog, contribution registry and HTTP view of the active Profile configuration. The Profile configuration service owns committed values, validation and reconciliation; Settings displays that state and forwards edits to its owner.
+Provides the Settings dialog, contribution registry and the route for Profile edits. The Profile configuration service owns committed values, validation and reconciliation.
 
 ## Activation and public API
 
-The Web bundle enables `mini-harness/plugins/ui-settings` as `settings`. Its server half injects `harnessProfile`, `harnessRoutes` and `harnessChanges`. Its browser half injects `miniLayout`, `miniSlots` and `miniProjections`. See the [Web bundle](../../profiles/web.yml).
+The Web bundle enables `mini-harness/plugins/ui-settings` as `settings`. Its server half injects `harnessProfile` and `harnessRoutes`. Its browser half injects `miniLayout` and `miniSlots`. See the [Web bundle](../../profiles/web.yml).
 
 Browser plugins import [`mini-harness/ui-settings`](src/browser/api.ts):
 
-| Service                | Contract                                                                               |
-| ---------------------- | -------------------------------------------------------------------------------------- |
-| `miniSettings`         | Open the dialog by section ID and observe closure.                                     |
-| `miniSettingsRegistry` | Define sections and register controls or plugin-detail renderers.                      |
-| `miniSettingsData`     | Read and subscribe to the browser's projection of the committed Profile configuration. |
+| Service                | Contract                                                          |
+| ---------------------- | ----------------------------------------------------------------- |
+| `miniSettings`         | Open the dialog by section ID and observe closure.                |
+| `miniSettingsRegistry` | Define sections and register controls or plugin-detail renderers. |
 
-`GET /api/settings` reads the committed configuration from `harnessProfile`. `PATCH /api/settings` forwards an update to the same service. UI Gateway owns the per-entry browser configuration endpoint. Plugin Manager owns the plugin catalog. See [UI Gateway](../ui-gateway/README.md) and [Plugin Manager](../plugins/README.md).
+`PATCH /api/settings` forwards a Profile edit and acknowledges the accepted change. UI Gateway owns the per-entry browser configuration endpoint. Plugin Manager owns the plugin catalog. See [UI Gateway](../ui-gateway/README.md) and [Plugin Manager](../plugins/README.md).
 
 ## Contributing controls
 
@@ -32,7 +31,7 @@ Use `ctx.effect(() => miniSettingsRegistry.registerPlugin(browserPluginId(ctx), 
 
 Normal section renderers live until their contribution is removed, including while the dialog is closed. Their signal aborts on removal or a failed initial render. Plugin-detail renderers have shorter lifetimes tied to the displayed detail and are aborted when that view closes or their registration disappears. Attach requests and subscriptions to the signal appropriate to the displayed content.
 
-The browser data store is a projection, not another configuration owner. Entry identity, enablement, live updates, scoped composition and persistence are governed by [Profiles](../../docs/profiles.md). Unloading Settings removes its routes, projections, controls and dialog contributions.
+Entry identity, enablement, live updates, scoped composition and persistence are governed by [Profiles](../../docs/profiles.md). Unloading Settings removes its routes, projections, controls and dialog contributions.
 
 ## Verification
 

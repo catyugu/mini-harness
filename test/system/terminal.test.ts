@@ -389,7 +389,7 @@ test(
       scopes: {
         [scoped]: {
           isolate: ['harnessProcess'],
-          entries: { 'pipes-only': { module: '../../plugins/pipes-only/plugin.js' } },
+          entries: [{ id: 'pipes-only', module: '../../plugins/pipes-only/plugin.js' }],
         },
       },
     });

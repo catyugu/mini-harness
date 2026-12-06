@@ -10,7 +10,7 @@ The installed `mini-harness` manifest defines the public SDK. The build collects
 
 ### Browser entries
 
-A paired entry may select its browser module explicitly or get its companion from the active server module's `metadata.browser`, `plugin.json`, or `package.json` `miniHarness.plugin`. Set `browser: false` to suppress its publication. The browser receives the paired entry's validated server configuration. Keep credentials in `harnessPluginSecrets`.
+A paired entry may select its browser module explicitly or get its companion from the active server module's `metadata.browser` or `plugin.json`. Set `browser: false` to suppress its publication. Server modules name the configuration fields they expose and let the browser edit in `metadata.publicConfig`. Browser-only entries receive their YAML configuration. Keep credentials in `harnessPluginSecrets`.
 
 A browser-only entry declares `browser` directly and runs wholly in the browser. For editable settings, declare one `module` that exports the native `Config` and metadata for its browser module and styles. Keep the host module, browser module and styles in the same plugin package. The host validates Profile edits and the browser receives the accepted configuration. See the [Example panel cookbook](cookbook/adding-a-ui-component.md) and [UI Theme](../packages/ui-theme/README.md).
 

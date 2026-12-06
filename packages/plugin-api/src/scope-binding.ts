@@ -1,4 +1,11 @@
-import { Context, FiberState, Service, type EntryOptions, type Plugin } from 'mini-harness/cordis';
+import {
+  Context,
+  FiberState,
+  Service,
+  type EntryComposition,
+  type EntryOptions,
+  type Plugin,
+} from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import type {
@@ -10,28 +17,13 @@ import type {
   ScopeSettings,
 } from './configuration.ts';
 import { inProfileLifecycle, runProfileLifecycle } from './profile.ts';
-import { applicationResources, tagScope, type ScopeKey } from './scopes.ts';
+import { applicationResources, tagScope } from './scopes.ts';
 
 type Scopes = ProfileConfiguration['scopes'];
-interface MountedScope {
-  key: ScopeKey;
-  parent: Context;
-  context: Context;
-  isolate: readonly string[];
-  settings: ScopeSettings;
-}
-
 const sourcePrefix = 'scope-source:';
 
 function hasComposition(scope: ScopeSettings | undefined): scope is ScopeSettings {
-  return !!scope && (!!Object.keys(scope.entries ?? {}).length || !!scope.isolate?.length);
-}
-
-function scopeEntries(address: ScopeAddress, settings: ScopeSettings): EntryOptions[] {
-  return Object.entries(settings.entries ?? {}).map(([id, { module, source, disabled, config, live }]) => {
-    if (!module) throw new Error('Scoped entry requires a module: ' + address + '/' + id);
-    return { id: address + '/' + id, module, source, disabled, config, live };
-  });
+  return !!scope && (!!scope.entries?.length || !!scope.isolate?.length);
 }
 
 export default {
@@ -41,7 +33,6 @@ export default {
     const owner = applicationResources(ctx);
     const loader = ctx.harnessLoader;
     const lifetime = ctx.fiber.signal;
-    const mounted = new Map<ScopeAddress, MountedScope>();
     let settings: Scopes = {};
     let watched = new Set<ScopeAddress>();
     let dirty = false;
@@ -64,75 +55,57 @@ export default {
       return { bindings, missing: current };
     }
 
-    async function reconcile() {
-      const desired = new Map<ScopeAddress, MountedScope>();
-      watched = new Set();
-      for (const id of Object.keys(settings) as ScopeAddress[]) {
-        const { bindings, missing } = ancestry(id, watched);
-        if (missing && hasComposition(settings[missing])) continue;
-        let parent = owner;
-        for (const [address, { key }] of [...bindings].reverse()) {
-          const scope = settings[address];
-          if (!hasComposition(scope)) continue;
-          let candidate = desired.get(address);
-          if (!candidate) {
-            const previous = mounted.get(address);
-            const isolate = [...new Set(scope.isolate)].sort();
-            const context =
-              previous?.key === key &&
-              previous.parent === parent &&
-              previous.isolate.length === isolate.length &&
-              previous.isolate.every((name, index) => name === isolate[index])
-                ? previous.context
-                : tagScope(
-                    isolate.reduce((current, name) => current.isolate(name), parent.extend()),
-                    key,
-                  );
-            candidate = { key, parent, context, isolate, settings: scope };
-            desired.set(address, candidate);
+    async function refresh(composition: EntryComposition) {
+      while (dirty && !lifetime.aborted) {
+        dirty = false;
+        watched = new Set();
+        const roots: EntryOptions[] = [];
+        const groups = new Map<ScopeAddress, EntryOptions[]>();
+        for (const id of Object.keys(settings) as ScopeAddress[]) {
+          const { bindings, missing } = ancestry(id, watched);
+          if (missing && hasComposition(settings[missing])) continue;
+          let children = roots;
+          for (const [address, { key }] of [...bindings].reverse()) {
+            const scope = settings[address];
+            if (!hasComposition(scope)) continue;
+            let entries = groups.get(address);
+            if (!entries) {
+              const qualify = (entry: EntryOptions): EntryOptions => ({
+                ...entry,
+                id: address + '/' + entry.id,
+                entries: entry.entries?.map(qualify),
+              });
+              entries = (scope.entries ?? []).map(qualify);
+              children.push({
+                id: '@' + address,
+                module: 'cordis:group',
+                isolate: scope.isolate,
+                placement: { key, extend: (parent) => tagScope(parent.extend(), key) },
+                entries,
+              });
+              groups.set(address, entries);
+            }
+            children = entries;
           }
-          parent = candidate.context;
         }
-      }
-      const removed: Promise<void>[] = [];
-      for (const [address, current] of mounted) {
-        if (desired.get(address)?.context === current.context) continue;
-        mounted.delete(address);
-        removed.push(loader.dropGroup(address));
-      }
-      await Promise.all(removed);
-      for (const [address, next] of desired) {
-        if (lifetime.aborted) return;
-        if (mounted.get(address)?.settings === next.settings) continue;
-        const entries = scopeEntries(address, next.settings);
-        mounted.set(address, next);
-        await loader.setGroup(address, next.context, entries);
+        await composition.children(owner, roots);
       }
     }
 
-    function refresh(): Promise<void> {
-      dirty = true;
-      if (refreshing) return refreshing;
-      refreshing = Promise.resolve().then(() =>
-        runProfileLifecycle(loader, async () => {
-          try {
-            while (dirty && !lifetime.aborted) {
-              dirty = false;
-              await reconcile();
-            }
-          } finally {
-            refreshing = undefined;
-          }
-        }),
-      );
-      return refreshing;
+    function track(work: Promise<void>) {
+      const tracked = work.finally(() => {
+        if (refreshing === tracked) refreshing = undefined;
+      });
+      return (refreshing = tracked);
     }
 
     function notify(): Promise<void> | undefined {
       dirty = true;
-      // The Profile reconciles resource changes after its root entries settle.
       if (loader.reconciling || lifetime.aborted) return;
-      return refresh();
+      return (
+        refreshing ??
+        track(loader.run((composition) => runProfileLifecycle(loader, () => refresh(composition))))
+      );
     }
 
     function refreshInBackground() {
@@ -147,29 +120,17 @@ export default {
       );
     }
 
-    ctx.on('profile/configure-scopes', (next) => {
+    ctx.on('profile/configure-scopes', (next, composition) => {
       settings = next;
-      return refresh();
+      dirty = true;
+      return track(refresh(composition));
     });
-    ctx.on('profile/graph-settled', () => {
+    ctx.on('loader/settled', () => {
       if (dirty) refreshInBackground();
     });
     ctx.on('internal/service', (name) => {
       if (name.startsWith(sourcePrefix) && Object.keys(settings).length) refreshInBackground();
     });
-    ctx.effect(
-      () => () =>
-        runProfileLifecycle(loader, async () => {
-          // A refresh can still be settling its last group. Drop the final groups after it unwinds.
-          try {
-            await refreshing;
-          } finally {
-            await Promise.all([...mounted.keys()].map((address) => loader.dropGroup(address)));
-            mounted.clear();
-          }
-        }),
-    );
-
     const scopes: ProfileScopes = Service.track({
       register(owner, namespace, resolve) {
         return owner.provide(sourcePrefix + namespace, resolve);
@@ -206,9 +167,9 @@ export default {
         for (const ancestor of [...bindings.keys()].reverse()) {
           const scope = settings[ancestor];
           if (!hasComposition(scope)) continue;
-          const group = mounted.get(ancestor);
+          const group = loader.get('@' + ancestor)?.fiber;
           if (!group) throw new DomainError('unavailable', 'Plugin scope is not prepared: ' + ancestor);
-          current = group.context;
+          current = group.ctx;
         }
         return tagScope(root.extend({ [Context.isolate]: current[Context.isolate] }), binding.key);
       },

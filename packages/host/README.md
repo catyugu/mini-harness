@@ -25,11 +25,11 @@ The root CLI owns terminal signals and detached child launch. A custom Profile c
 
 ## Lifecycle and failures
 
-Boot mounts the selected entries, configures their scopes, and awaits `harness/ready`, `harness/start` and `harness/open` in order. The loader records entry activation failures. A startup hook failure closes the partial application and fails the launch.
+Boot mounts the selected entries, configures their scopes, and awaits `harness/ready`, `harness/start` and `harness/open` in order. The Loader records activation failures and checks that the Profile's required Entries are active. An inactive required Entry or a startup hook failure closes the partial application and fails the launch.
 
 Shutdown emits `harness/seal`, awaits `harness/quiesce` and `harness/drain`, and closes the Profile tree. Cleanup advances to later stages if an earlier stage fails. An application can call `harnessLaunch.shutdown(exitCode)` to initiate this sequence. The CLI aborts `harnessLaunch.signal` when shutdown starts so long-running startup hooks can stop promptly.
 
-Detachment must be allowed by the Profile. The child reports readiness and optional application announcements to the parent after boot completes. A failed startup releases the instance lock.
+Detachment must be allowed by the Profile. The child sends readiness and application announcements after boot completes. A failed startup releases the instance lock and reports the failure to the parent.
 
 ## Testing
 

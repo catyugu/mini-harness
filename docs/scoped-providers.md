@@ -13,13 +13,13 @@ scopes:
   workspace:0123456789abcdef0123456789abcdef:
     isolate: [exampleGreeting]
     entries:
-      workspace-greeting:
+      - id: workspace-greeting
         module: '@example/greeting'
 ```
 
-Inheritance follows application → workspace → ancestor session → session. Only the named services are masked. If an isolated replacement is unavailable, the child does not fall back to its parent; removing the isolation declaration restores inheritance. Sibling scopes are unaffected. The `entries` field is a map keyed by Entry ID, unlike the top-level YAML `plugins` list. See [Profile layer precedence](profiles.md#compose-bundles-and-entries) for replacement of the scopes map across layers.
+Inheritance follows application → workspace → ancestor session → session. Only the named services are masked. If an isolated replacement is unavailable, the child does not fall back to its parent; removing the isolation declaration restores inheritance. Sibling scopes are unaffected. The `entries` list follows the same Entry and layer rules as the top-level `plugins` list. See [Profiles](profiles.md#compose-bundles-and-entries).
 
-The scope plugin mounts configured compositions as groups in the Profile's Entry Tree. A scoped entry has the ID `${address}/${id}`. Only configured scopes and the resource bindings they depend on are tracked. A rejected update reconciles the groups back to the accepted configuration.
+The scope plugin binds configured resource addresses to Cordis groups. A scoped Entry's runtime ID starts with its resource address, followed by its path within the group. Only configured scopes and the resource bindings they depend on are tracked. A rejected update reconciles the groups back to the accepted configuration.
 
 ## Resolve a configured composition
 

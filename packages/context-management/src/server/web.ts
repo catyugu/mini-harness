@@ -2,30 +2,24 @@ import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { SessionChange } from '@mini-harness/sessions/records';
 import type { RoutePort } from '@mini-harness/transport/routes';
-import base, { metadata as baseMetadata } from './manifest.ts';
 
 export const metadata: PluginInfo = {
-  ...baseMetadata,
+  title: 'Context Management Web',
+  description: 'Expose context management in the Web application.',
   browser: 'packages/context-management/src/browser/setup.js',
   browserStyles: ['packages/context-management/src/browser/style.css'],
 };
 
 export default {
-  ...base,
-  apply(ctx, config) {
-    base.apply(ctx, config);
-    ctx.inject(
-      ['harnessRoutes', 'harnessChanges', 'harnessContextManagement', 'harnessSessions'],
-      setupRoutes,
-    );
-  },
+  inject: ['harnessRoutes', 'harnessChanges', 'harnessContextManagement', 'harnessSessions'],
+  apply: setupRoutes,
 } satisfies Plugin.Object;
 
 function setupRoutes(ctx: Context) {
   const routes: RoutePort = ctx.harnessRoutes;
   const { harnessChanges: changes, harnessContextManagement: context, harnessSessions: sessions } = ctx;
   ctx.effect(() => changes.register('context-management'));
-  ctx.on('profile/graph-settled', () => changes.invalidate('context-management'));
+  ctx.on('loader/settled', () => changes.invalidate('context-management'));
   ctx.effect(() => {
     const changed = (event: Event) => {
       if (event instanceof CustomEvent) {

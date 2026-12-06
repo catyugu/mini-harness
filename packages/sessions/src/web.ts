@@ -2,7 +2,6 @@ import type { Context, Plugin } from 'mini-harness/cordis';
 import { HttpError, HttpReply, type RouteHandler, type RouteRequest } from '@mini-harness/transport/routes';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { Sessions } from './records.ts';
-import base, { metadata } from './manifest.ts';
 
 async function createSession(sessions: Sessions, body: RouteRequest['body'], workspaceId?: string) {
   const input = await body();
@@ -12,14 +11,11 @@ async function createSession(sessions: Sessions, body: RouteRequest['body'], wor
   return new HttpReply(201, sessions.create({ workspaceId: requested }));
 }
 
-export { metadata };
-
 export default {
-  ...base,
-  apply(ctx, config) {
-    base.apply(ctx, config);
-    ctx.inject(['harnessRoutes', 'harnessSessions'], setupRoutes);
-    ctx.inject(['harnessRoutes', 'harnessSessions', 'harnessWorkspaces'], setupWorkspaceRoutes);
+  inject: ['harnessRoutes', 'harnessSessions'],
+  apply(ctx) {
+    setupRoutes(ctx);
+    ctx.inject(['harnessWorkspaces'], setupWorkspaceRoutes);
   },
 } satisfies Plugin.Object;
 

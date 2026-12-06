@@ -33,7 +33,7 @@ test('configured scopes share application resource owners', async (t) => {
         scopes: {
           [address]: {
             isolate: [service],
-            entries: { duplicate: { module: 'mini-harness/plugins/' + name, disabled: false } },
+            entries: [{ id: 'duplicate', module: 'mini-harness/plugins/' + name, disabled: false }],
           },
         },
       }),
@@ -183,12 +183,12 @@ export const apply = (ctx, config) => {
   const scopes = {
     [workspaceKey]: {
       isolate: ['exampleGreeting'],
-      entries: {
-        'workspace-greeting': { module: '../../plugins/workspace-greeting/plugin.js', disabled: false },
-      },
+      entries: [
+        { id: 'workspace-greeting', module: '../../plugins/workspace-greeting/plugin.js', disabled: false },
+      ],
     },
     [sessionKey]: {
-      entries: { 'scoped-tool': { module: '../../plugins/scoped-tool/plugin.js', disabled: false } },
+      entries: [{ id: 'scoped-tool', module: '../../plugins/scoped-tool/plugin.js', disabled: false }],
     },
   };
   const enabled = await request('/settings', 'PATCH', { scopes });
@@ -263,13 +263,14 @@ export const apply = (ctx, config) => {
       ...scopes,
       [workspaceKey]: {
         ...scopes[workspaceKey],
-        entries: {
-          'workspace-greeting': {
+        entries: [
+          {
+            id: 'workspace-greeting',
             module: '../../plugins/workspace-greeting/plugin.js',
             disabled: false,
             config: { fail: true },
           },
-        },
+        ],
       },
     },
   });
@@ -280,7 +281,7 @@ export const apply = (ctx, config) => {
   assert.equal(removed.status, 200);
   assert.ok(removed.body.deleted.includes(created.body.id));
   assert.equal(readFileSync(cleaned, 'utf8'), 'released\nreleased\n');
-  assert.deepEqual((await request('/settings')).body.scopes, {});
+  assert.deepEqual(app.runtime.settings.scopes, {});
   assert.equal(existsSync(instance), false);
   assert.equal((await request(operation(workspaceKey), 'POST', {})).status, 404);
   assert.ok(names(outside.id).includes('read'));
@@ -319,7 +320,7 @@ export const apply = (ctx) => {
       await request('/settings', 'PATCH', {
         scopes: {
           ['session:' + child.id]: {
-            entries: { replacement: { module: '../../plugins/replacement/plugin.js', disabled: false } },
+            entries: [{ id: 'replacement', module: '../../plugins/replacement/plugin.js', disabled: false }],
           },
         },
       })
@@ -457,9 +458,9 @@ export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessModels.regis
   const child = app.runtime.ctx.harnessSessions.create({ parentId: parent.id });
   const sibling = app.runtime.ctx.harnessSessions.create();
   const scope = (answer: string) => ({
-    entries: {
-      'scoped-llm': { module: '../../plugins/scoped-llm/plugin.js', disabled: false, config: { answer } },
-    },
+    entries: [
+      { id: 'scoped-llm', module: '../../plugins/scoped-llm/plugin.js', disabled: false, config: { answer } },
+    ],
   });
   const scopes = {
     ['session:' + parent.id]: scope('Parent adapter'),
@@ -480,7 +481,7 @@ export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessModels.regis
       await request('/settings', 'PATCH', {
         scopes: {
           ['session:' + parent.id]: scopes['session:' + parent.id],
-          ['session:' + child.id]: {},
+          ['session:' + child.id]: null,
         },
       })
     ).status,
@@ -548,13 +549,15 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
     scopes: {
       ['session:' + parent.id]: {
         isolate: ['harnessFileAccess', 'harnessProcess'],
-        entries: {
-          'scoped-environment': { module: '../../plugins/scoped-environment/plugin.js', disabled: false },
-        },
+        entries: [
+          { id: 'scoped-environment', module: '../../plugins/scoped-environment/plugin.js', disabled: false },
+        ],
       },
       ['session:' + child.id]: {
         isolate: ['harnessProcess'],
-        entries: { 'scoped-process': { module: '../../plugins/scoped-process/plugin.js', disabled: false } },
+        entries: [
+          { id: 'scoped-process', module: '../../plugins/scoped-process/plugin.js', disabled: false },
+        ],
       },
     },
   });
@@ -656,10 +659,10 @@ export const apply = (ctx) => {
     scopes: {
       ['session:' + parent.id]: {
         isolate: ['harnessModels', 'harnessModelSelection'],
-        entries: {
-          'scoped-model-runtime': { module: 'mini-harness/plugins/llm', disabled: false },
-          'scoped-models': { module: '../../plugins/scoped-models/plugin.js', disabled: false },
-        },
+        entries: [
+          { id: 'scoped-model-runtime', module: 'mini-harness/plugins/llm', disabled: false },
+          { id: 'scoped-models', module: '../../plugins/scoped-models/plugin.js', disabled: false },
+        ],
       },
     },
   });
@@ -764,7 +767,7 @@ export function apply(ctx) {
     scopes: {
       ['session:' + session.id]: {
         isolate: ['harnessAgent', 'agentMarker'],
-        entries: { 'custom-agent': { module: '../../plugins/custom-agent/plugin.js', disabled: false } },
+        entries: [{ id: 'custom-agent', module: '../../plugins/custom-agent/plugin.js', disabled: false }],
       },
     },
   });
@@ -812,10 +815,10 @@ export function apply(ctx) {
     scopes: {
       [`workspace:${workspace}`]: {
         isolate: ['harnessTools', 'harnessPrompt'],
-        entries: {
-          tools: { module: 'mini-harness/plugins/tools', disabled: false },
-          prompt: { module: 'mini-harness/plugins/agent-prompt', disabled: false },
-        },
+        entries: [
+          { id: 'tools', module: 'mini-harness/plugins/tools', disabled: false },
+          { id: 'prompt', module: 'mini-harness/plugins/agent-prompt', disabled: false },
+        ],
       },
     },
   });
@@ -859,9 +862,9 @@ export function apply(ctx) {
   const configured = await request('/settings', 'PATCH', {
     scopes: {
       [scope]: {
-        entries: {
-          'workspace-reload': { module: '../../plugins/workspace-reload/plugin.js', disabled: false },
-        },
+        entries: [
+          { id: 'workspace-reload', module: '../../plugins/workspace-reload/plugin.js', disabled: false },
+        ],
       },
     },
   });

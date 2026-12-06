@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import { join, resolve } from 'node:path';
+import { waitUntil } from '../support/api-fixture.ts';
 
 async function unusedPort() {
   const server = createServer();
@@ -19,7 +20,7 @@ async function unusedPort() {
 
 const execute = promisify(execFile);
 
-test('--detached starts an independent, accessible server', { timeout: 30000 }, async (t) => {
+test('--detached starts an independent, accessible server', { timeout: 50000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-detached-'));
   const cwd = join(root, 'work');
   const home = join(root, 'home');
@@ -28,7 +29,7 @@ test('--detached starts an independent, accessible server', { timeout: 30000 }, 
   const port = await unusedPort();
   const cli = resolve('dist/bin/mini-harness.js');
   const env = { ...process.env, MINI_HARNESS_HOME: home };
-  const command = (...args: string[]) => execute(process.execPath, [cli, ...args], { env, timeout: 15000 });
+  const command = (...args: string[]) => execute(process.execPath, [cli, ...args], { env, timeout: 35000 });
   mkdirSync(home, { mode: 0o700 });
   const statePath = join(home, 'server.json');
   writeFileSync(statePath, 'stale');
@@ -49,6 +50,21 @@ test('--detached starts an independent, accessible server', { timeout: 30000 }, 
     assert.equal(response.status, 200);
     const data = await response.json();
     assert.ok(Array.isArray(data.ui));
+    const bootstrap = () =>
+      fetch(state.url + '/api/bootstrap', {
+        headers: { Authorization: 'Bearer ' + token },
+      }).catch(() => undefined);
+    await fetch(state.url + '/api/settings', {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plugins: [{ id: 'core:http-routes', disabled: true }] }),
+    }).catch(() => {});
+    await waitUntil(bootstrap, (response) => response?.ok === true);
+    assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pid, state.pid);
+    assert.doesNotMatch(
+      readFileSync(join(home, 'profiles', 'web', 'cordis.yml'), 'utf8'),
+      /core:http-routes/,
+    );
     assert.match((await command('status')).stdout, new RegExp(String(state.pid)));
     const otherPort = await unusedPort();
     await assert.rejects(command('--cwd', cwd, '--port', String(otherPort)), /already running/);
@@ -73,7 +89,7 @@ test('--detached starts an independent, accessible server', { timeout: 30000 }, 
   }
 });
 
-test('--detached supports a Profile with no Web entries', { timeout: 20000 }, async (t) => {
+test('--detached supports a Profile with no Web entries', { timeout: 50000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-process-'));
   const home = join(root, 'home');
   const profile = join(home, 'profiles', 'independent');
@@ -83,7 +99,7 @@ test('--detached supports a Profile with no Web entries', { timeout: 20000 }, as
   const command = (...args: string[]) =>
     execute(process.execPath, [resolve('dist/bin/mini-harness.js'), ...args], {
       env: { ...process.env, MINI_HARNESS_HOME: home },
-      timeout: 15000,
+      timeout: 35000,
     });
   t.after(async () => {
     await command('stop');
@@ -97,6 +113,18 @@ test('--detached supports a Profile with no Web entries', { timeout: 20000 }, as
   assert.equal(existsSync(join(home, 'server.json')), false);
   assert.equal(existsSync(join(home, 'instance-credential.json')), false);
   assert.match((await command('stop')).stdout, /stopped/);
+
+  writeFileSync(
+    join(profile, 'entry.mjs'),
+    "export const inject = ['missingService']; export function apply() {}",
+  );
+  writeFileSync(
+    join(profile, 'cordis.yml'),
+    ['detached: true', 'plugins:', '  - id: entry', '    module: ./entry.mjs', '    required: true'].join(
+      '\n',
+    ),
+  );
+  await assert.rejects(command('independent', '--detached'), /Required plugin entry is inactive/);
   await assert.rejects(command('status'), { code: 1 });
 });
 

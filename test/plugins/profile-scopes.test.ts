@@ -5,7 +5,14 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { initializeProfile, loadProfile } from '@mini-harness/host/profile';
 import { getPaths } from '@mini-harness/platform/paths';
-import { Context, EntryTree, pluginModule, type EntryOptions, type Plugin } from 'mini-harness/cordis';
+import {
+  Context,
+  EntryTree,
+  pluginModule,
+  type EntryComposition,
+  type EntryOptions,
+  type Plugin,
+} from 'mini-harness/cordis';
 import {
   defineConfig,
   type ProfileConfiguration,
@@ -34,26 +41,25 @@ function fixture(t: TestContext, modules: Record<string, Plugin>, entries: Entry
   });
   const root = [scopePlugin, ...entries];
   let settings: ProfileConfiguration['scopes'] = {};
-  const emit = (scopes: ProfileConfiguration['scopes']) => ctx.parallel('profile/configure-scopes', scopes);
+  const emit = (scopes: ProfileConfiguration['scopes'], composition: EntryComposition) =>
+    ctx.parallel('profile/configure-scopes', scopes, composition);
   return {
     ctx,
     tree,
     async start(scopes: ProfileConfiguration['scopes'] = {}) {
-      assert.deepEqual(await tree.update(root), new Map());
-      await emit((settings = scopes));
+      await tree.run(async (composition) => {
+        assert.deepEqual(await composition.update(root), new Map());
+        await emit((settings = scopes), composition);
+      });
     },
     async configure(scopes: ProfileConfiguration['scopes'], entries = root) {
-      try {
-        await tree.update(entries, {
-          configure: () => emit(scopes),
-          restore: () => emit(settings),
-          commit() {
-            settings = scopes;
-          },
-        });
-      } finally {
-        ctx.emit('profile/graph-settled');
-      }
+      await tree.update(entries, {
+        configure: (composition) => emit(scopes, composition),
+        restore: (composition) => emit(settings, composition),
+        commit() {
+          settings = scopes;
+        },
+      });
     },
   };
 }
@@ -76,7 +82,7 @@ const greeting: Plugin.Object<{ value: string; fail?: boolean }> = {
 
 const replacement = (value: string, fail = false) => ({
   isolate: ['greeting'],
-  entries: { greeting: { module: 'greeting', config: { value, fail } } },
+  entries: [{ id: 'greeting', module: 'greeting', config: { value, fail } }],
 });
 
 test('scope groups inherit the nearest configured ancestor and roll back a failed replacement', async (t) => {
@@ -121,7 +127,7 @@ test('scope groups inherit the nearest configured ancestor and roll back a faile
     'workspace:one': replacement('workspace'),
     'session:parent': replacement('parent'),
     'session:child': {
-      entries: { check: { module: 'checked', config: { expected: 'parent' } } },
+      entries: [{ id: 'check', module: 'checked', config: { expected: 'parent' } }],
     },
   };
   await configure(configured);
@@ -143,7 +149,7 @@ test('scope groups inherit the nearest configured ancestor and roll back a faile
   await assert.rejects(
     configure({
       ...configured,
-      'session:child': { entries: { check: { module: 'checked', config: { expected: 'root' } } } },
+      'session:child': { entries: [{ id: 'check', module: 'checked', config: { expected: 'root' } }] },
     }),
     /Wrong inherited greeting/,
   );
@@ -162,9 +168,9 @@ test('late members and namespace owners mount configured descendants without rem
   const resources = new Map([['beta', beta]]);
   const effects: string[] = [];
   const configured = {
-    'project:alpha': { entries: { nested: { module: 'nested' } } },
+    'project:alpha': { entries: [{ id: 'nested', module: 'nested' }] },
     'project:beta': replacement('sibling'),
-    'task:child': { isolate: ['greeting'], entries: { local: { module: 'local' } } },
+    'task:child': { isolate: ['greeting'], entries: [{ id: 'local', module: 'local' }] },
   };
   const source: EntryOptions = { id: 'source', module: 'source' };
   const { ctx, tree, start, configure } = fixture(
@@ -270,7 +276,7 @@ test(
     );
     const { profile } = loadProfile('test', paths, ctx);
     ctx.provide('harnessProfile', profile);
-    await start({ 'resource:one': { entries: { scoped: { module: 'scoped' } } } });
+    await start({ 'resource:one': { entries: [{ id: 'scoped', module: 'scoped' }] } });
     records.set('one', createScopeKey());
     await ctx.harnessProfileScopes.changed('resource:one');
     assert.equal(tree.get('resource:one/scoped')?.active, true);

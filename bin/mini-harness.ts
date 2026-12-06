@@ -16,6 +16,7 @@ import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 import { lockInstance, requestInstance } from '@mini-harness/host/process';
 
 const executable = fileURLToPath(import.meta.url);
+type StartupResult = { ready: string[] } | { error: string };
 
 function help() {
   console.log(`mini-harness — minimal native agent harness
@@ -145,30 +146,28 @@ async function detached(
   } finally {
     closeSync(output);
   }
-  const failure = () => new Error('Detached Profile failed to become ready. See ' + paths.log);
+  const failure = (reason: string) => new Error(reason + '. See ' + paths.log);
   let timeout: NodeJS.Timeout | undefined;
   let announcements: string[];
   try {
     announcements = await new Promise<string[]>((resolve, reject) => {
       timeout = setTimeout(() => {
-        reject(failure());
-        if (child.connected) child.disconnect();
+        reject(failure('Detached Profile did not become ready in 30 seconds'));
         child.kill();
-      }, 12000);
-      child.once('exit', () => reject(failure()));
+      }, 30000);
+      child.once('exit', (code, signal) =>
+        reject(failure('Detached Profile exited during startup (' + (signal ?? code) + ')')),
+      );
       child.once('error', reject);
-      child.once('disconnect', () => reject(failure()));
-      child.once('message', (messages: unknown) => {
-        if (Array.isArray(messages) && messages.every((message) => typeof message === 'string')) {
-          resolve(messages);
-        } else {
-          reject(failure());
-          child.kill();
-        }
+      child.once('disconnect', () => reject(failure('Detached Profile closed its startup channel')));
+      child.once('message', (message: StartupResult) => {
+        if ('ready' in message) resolve(message.ready);
+        else reject(failure(message.error));
       });
     });
   } finally {
     clearTimeout(timeout);
+    if (child.connected) child.disconnect();
     child.unref();
   }
   console.log('mini-harness started independently (PID ' + child.pid + ')');
@@ -183,9 +182,19 @@ async function serve(
   patches: string[],
 ) {
   let phase: 'starting' | 'running' | 'stopping' = 'starting';
+  function report(result: StartupResult) {
+    if (!detached || !process.connected) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => {
+      process.send!(result, (error) => (error ? reject(error) : resolve()));
+    });
+  }
+
   const unlock = await lockInstance(paths.home, {
     status: () => ({ pid: process.pid, profile, phase }),
     shutdown: () => shutdown(),
+  }).catch(async (error: Error) => {
+    await report({ error: error.message });
+    throw error;
   });
   const announcements: string[] = [];
   const controller = new AbortController();
@@ -222,22 +231,21 @@ async function serve(
     shutdown,
     announce: detached ? (message) => announcements.push(message) : (message) => console.log(message),
   });
+
   try {
     await boot;
     if (!ending) {
       phase = 'running';
-      if (detached && process.send) {
-        await new Promise<void>((resolve, reject) => {
-          process.send!(announcements, (error) => (error ? reject(error) : resolve()));
-        });
-      }
-    } else await ending;
+      await report({ ready: announcements });
+    } else {
+      await ending;
+    }
   } catch (error) {
     shutdown(1);
     await ending;
+    // The parent owns the IPC connection and closes it after reading this result.
+    await report({ error: error instanceof Error ? error.message : String(error) });
     throw error;
-  } finally {
-    if (detached && process.connected) process.disconnect?.();
   }
 }
 

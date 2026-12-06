@@ -24,6 +24,7 @@ const Config = defineConfig({
 });
 
 export const metadata: PluginInfo = {
+  publicConfig: ['shell', 'executables', 'timeoutMs', 'approvalTimeoutMs', 'maxOutputBytes'],
   title: 'Terminal',
   description: 'Run commands and persistent interactive terminals with the host user’s permissions.',
   icon: 'terminal',

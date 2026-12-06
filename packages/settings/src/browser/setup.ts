@@ -1,7 +1,4 @@
-import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
-import type { ProfileConfiguration } from '@mini-harness/plugin-api/configuration';
-import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import {
   closeOnBackdrop,
@@ -12,11 +9,7 @@ import {
 
 import { SettingsRegistry } from './registry.ts';
 
-const setup = async (ctx: Context) => {
-  const store = new RemoteStore(() => browserRequest<ProfileConfiguration>(ctx, '/settings'));
-  await store.refresh();
-  ctx.effect(() => ctx.miniProjections.register('settings', store));
-  ctx.provide('miniSettingsData', store);
+function setup(ctx: Context) {
   const registry = new SettingsRegistry();
   registry.registerSection(
     { id: 'general', title: 'General', icon: 'settings', order: 10 },
@@ -34,7 +27,7 @@ const setup = async (ctx: Context) => {
     settings.open();
   };
   ctx.effect(() => ctx.miniSlots.register('sidebar.footer', launcher));
-};
+}
 
 function mountSettings(ctx: Context, registry: SettingsRegistry) {
   const signal = ctx.fiber.signal;
@@ -152,7 +145,7 @@ function mountSettings(ctx: Context, registry: SettingsRegistry) {
 }
 
 export default {
-  inject: ['miniLayout', 'miniSlots', 'miniProjections'],
-  provide: ['miniSettings', 'miniSettingsData', 'miniSettingsRegistry'],
+  inject: ['miniLayout', 'miniSlots'],
+  provide: ['miniSettings', 'miniSettingsRegistry'],
   apply: setup,
 };

@@ -40,19 +40,41 @@ plugins:
 
 Includes use the same resolution rules as modules. Give local file references an explicit `./`, `../`, or absolute path. For npm packages, export their YAML or plugin files from `package.json` and use the package name or its exported subpath. File and package references resolve from the YAML where they were declared. `mini-harness/plugins/*` and `mini-harness/profiles/*` resolve from the running installation. The Web template composes `base.yml` and `web.yml`. The Headless template composes `base.yml` and `headless.yml`.
 
-Includes apply in order before the file that declares them. CLI `--patch` files apply in argument order after the user file. Each ID identifies one entry, and later declarations override fields of earlier ones. `config` merges its top-level fields. A nested value replaces the entire earlier value at that key. The last declaration of `scopes` supplies that map. Cyclic includes, YAML aliases and executable tags are rejected.
+Includes apply in order before the file that declares them. CLI `--patch` files apply in argument order after the user file. An ID identifies an entry within its containing list. Layers merge entries by ID, including the entries of a group or resource scope. A later `isolate` list replaces the earlier list. `config` merges top-level fields, with each supplied value replacing the previous value at that key. Set `config: null` to clear inherited configuration and use the plugin's defaults. Remove a local override to inherit an included value. Set a scope address to `null` to remove its composition. Cyclic includes, YAML aliases and executable tags are rejected.
 
-| Entry field | Meaning                                                                     |
-| ----------- | --------------------------------------------------------------------------- |
-| `id`        | Required stable identity, unique within a layer                             |
-| `module`    | Server Cordis module specifier                                              |
-| `browser`   | Browser module specifier or `false` to suppress publication                 |
-| `styles`    | Ordered browser stylesheet specifiers                                       |
-| `disabled`  | Keep the declaration without loading the entry                              |
-| `live`      | Apply accepted configuration in place by default                            |
-| `config`    | Plugin-specific data validated by native `Config` when the plugin activates |
+| Entry field  | Meaning                                                                   |
+| ------------ | ------------------------------------------------------------------------- |
+| `id`         | Required stable identity within the containing list.                      |
+| `module`     | Server Cordis module specifier.                                           |
+| `browser`    | Browser module specifier or `false` to suppress publication.              |
+| `browserFor` | Publish this adapter's browser companion under another server Entry's ID. |
+| `styles`     | Ordered browser stylesheet specifiers.                                    |
+| `disabled`   | Keep the declaration without loading the entry.                           |
+| `required`   | Require the server Entry to be active after startup and Profile edits.    |
+| `live`       | Apply accepted configuration in place by default.                         |
+| `config`     | Plugin-specific data validated by native `Config` on activation.          |
+| `inject`     | Additional Cordis service dependencies for a server plugin.               |
+| `isolate`    | Start the Entry in fresh Cordis slots for the named services.             |
+| `entries`    | Child server Entries for a `cordis:group`.                                |
 
-An entry can use `module`, `browser`, or both. A server module's metadata can declare its browser companion. The pair shares one ID, configuration and enabled state. A browser-only entry runs in the browser's Cordis runtime. Editable plugin settings use a host module with a native `Config` and a browser companion. A later layer can select a Web variant under the same ID by changing `module`. See the [Plugin SDK](plugins.md) and [Scoped providers](scoped-providers.md).
+The Web bundle adds adapters alongside the shared domain plugins. An adapter consumes the domain service through Cordis injection and can use `browserFor` to attach its browser UI to the domain's stable ID and settings. A browser-only entry runs in the browser's Cordis runtime. A paired entry exposes the server fields named by its configuration owner's `metadata.publicConfig`. See [Plugin SDK](plugins.md).
+
+Use a group when related server plugins need to share isolated services. Child entries can contain their own groups. The group Fiber owns the lifetime of its descendants.
+
+```yaml
+plugins:
+  - id: examples
+    module: cordis:group
+    isolate: [exampleGreeting]
+    entries:
+      - id: greeting
+        module: '@example/greeting'
+      - id: consumer
+        module: '@example/consumer'
+        inject: [exampleGreeting]
+```
+
+Resource-bound groups use the same Entry list. See [Scoped providers](scoped-providers.md).
 
 ## Install and update packages
 

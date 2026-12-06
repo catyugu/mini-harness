@@ -2,19 +2,16 @@ import { waitFor } from '@mini-harness/platform/wait';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { HttpError, HttpReply, type RouteHandler } from '@mini-harness/transport/routes';
 import type { Context, Plugin } from 'mini-harness/cordis';
-import base, { metadata as baseMetadata } from '../manifests/workspaces.ts';
 
 export const metadata: PluginInfo = {
-  ...baseMetadata,
+  title: 'Workspaces Web',
+  description: 'Expose workspaces in the Web application.',
   browser: 'packages/workspaces/src/browser/setup.js',
 };
 
 export default {
-  ...base,
-  apply(ctx, config) {
-    base.apply(ctx, config);
-    ctx.inject(['harnessRoutes', 'harnessChanges', 'harnessWorkspaces'], setupRoutes);
-  },
+  inject: ['harnessRoutes', 'harnessChanges', 'harnessWorkspaces'],
+  apply: setupRoutes,
 } satisfies Plugin.Object;
 
 const validId = /^[a-f0-9]{32}$/;

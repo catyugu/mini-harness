@@ -38,7 +38,7 @@ The [public contract](src/records.ts) groups four kinds of operation:
 
 `rename` defaults to a manual title. An automatic rename can replace an automatic title and applies the same length limit. Sessions preserves manual titles and rejects renames for conversations being deleted or already removed.
 
-Sessions owns metadata queries, creation, rename, diagnostics, attachments, export and deletion. The Web bundle selects the Web variant of `sessions` under the same Entry ID. It adds session routes and registers workspace routes when Workspaces is available.
+Sessions owns metadata queries, creation, rename, diagnostics, attachments, export and deletion. The `sessions-web` adapter consumes the Sessions service. It adds session routes and registers workspace routes when Workspaces is available.
 
 ## Lifecycle and dependencies
 

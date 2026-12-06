@@ -68,6 +68,7 @@ test('a failed browser plugin reports the saved state and can be retried', async
         `
 import { defineConfig } from 'mini-harness/configuration';
 import { readFileSync } from 'node:fs';
+export const metadata = { publicConfig: ['ready'] };
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
 export function apply() {}
 `,

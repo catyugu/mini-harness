@@ -30,6 +30,7 @@ const Config = defineConfig({
 });
 
 export const metadata: PluginInfo = {
+  publicConfig: ['maxDepth', 'maxParallel', 'model'],
   title: 'Subagents',
   description: 'Delegate tasks to child conversations.',
   icon: 'delegate',

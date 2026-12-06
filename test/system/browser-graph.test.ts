@@ -24,6 +24,12 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   }
   const files = mounted.get('files');
   assert.ok(files);
+  const filesProvider = app.runtime.loader.get('files')?.fiber;
+  assert.ok(filesProvider);
+  await app.runtime.configuration.update({ plugins: [{ id: 'files-web', disabled: true }] });
+  assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
+  assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'files'));
+  await app.runtime.configuration.update({ plugins: [{ id: 'files-web', disabled: false }] });
   const declaredStyle = files.styles?.[0];
   assert.ok(declaredStyle);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
@@ -108,7 +114,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
 });
 
 test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {
-  const { base, paths, request } = await fixture(t);
+  const { app, base, paths, request } = await fixture(t);
   const saved = await request('/settings/plugins/theme', 'PATCH', { appearance: 'dark' });
   assert.equal(saved.status, 200);
   const profileFile = join(paths.home, 'profiles', 'web', 'cordis.yml');
@@ -128,8 +134,7 @@ test('native configuration rejects a browser settings proposal before publishing
   assert.deepEqual(published.ui.find(({ id }) => id === 'sending-mode')?.config, {
     messageMode: 'interrupt',
   });
-  const { body: settings } = await request('/settings');
-  assert.deepEqual(settings.plugins.find(({ id }: { id: string }) => id === 'theme')?.config, {
+  assert.deepEqual(app.runtime.settings.plugins.find(({ id }) => id === 'theme')?.config, {
     appearance: 'dark',
   });
 });

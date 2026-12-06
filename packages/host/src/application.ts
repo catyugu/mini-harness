@@ -2,7 +2,7 @@ import { Context, EntryTree, pluginModule } from 'mini-harness/cordis';
 import { bindSdk, resolveModule } from '@mini-harness/platform/modules';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import { runProfileLifecycle, type LaunchOptions } from '@mini-harness/plugin-api/profile';
-import { loadProfile } from './profile.ts';
+import { checkRequiredEntries, loadProfile } from './profile.ts';
 
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
@@ -38,14 +38,15 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     ctx.provide('harnessLoader', loader);
     ctx.provide('harnessProfile', profile);
     ctx.on('harness/drain', drain);
-    await runProfileLifecycle(loader, async () => {
-      const errors = await loader.update(entries());
-      for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
-      const settings = profile.settings;
-      await ctx.parallel('profile/configure-scopes', settings.scopes);
-    });
+    await loader.run((composition) =>
+      runProfileLifecycle(loader, async () => {
+        const errors = await composition.update(entries());
+        for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
+        await ctx.parallel('profile/configure-scopes', profile.settings.scopes, composition);
+      }),
+    );
+    checkRequiredEntries(ctx, profile.settings);
     await ctx.parallel('harness/ready');
-    ctx.emit('profile/graph-settled');
     await ctx.parallel('harness/start');
     await ctx.parallel('harness/open');
   } catch (error) {

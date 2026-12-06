@@ -8,7 +8,7 @@ export const metadata: PluginInfo = {
 };
 
 const plugin: Plugin.Object = {
-  inject: ['harnessProfileScopes', 'harnessProfile', 'harnessLoader', 'harnessSessionPersistence'],
+  inject: ['harnessProfileScopes', 'harnessProfile', 'harnessSessionPersistence'],
   provide: ['harnessSessions'],
   apply: setup,
 };

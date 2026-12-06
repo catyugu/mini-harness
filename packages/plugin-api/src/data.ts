@@ -18,11 +18,11 @@ import type { Context } from 'mini-harness/cordis';
 
 function storagePath(service: object, directory: string, name: string, secret = false) {
   const ctx = Service.caller(service);
-  const { id, scope } = entryAddress(pluginEntryFiber(ctx).entry!.options.id);
+  const { id, scope } = entryAddress(pluginEntryFiber(ctx));
   ctx.fiber.signal.throwIfAborted();
   if (!/^[a-z][a-z0-9-]{0,63}$/.test(name)) throw new Error('Invalid private data name');
   const instance = scope ? createHash('sha256').update(scope).digest('hex') : 'application';
-  const root = join(directory, id, instance);
+  const root = join(directory, encodeURIComponent(id), instance);
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const file = join(root, (secret ? '.' : '') + name + '.json');
   if (secret) {
@@ -90,12 +90,15 @@ export default {
       const lifetime = caller.fiber.signal;
       let handle = handles.get(lifetime);
       if (!handle) {
-        const { id, scope } = entryAddress(pluginEntryFiber(caller).entry!.options.id);
+        const { path, scope } = entryAddress(pluginEntryFiber(caller));
         handle = pluginConfiguration(
           caller,
           async (config, signal) => {
-            if (!scope) await profile.update({ plugins: [{ id, config }] }, signal);
-            else await profile.updateScopeEntry(scope, id, config, signal);
+            const [id, ...parents] = [...path].reverse();
+            type Edit = { id: string; config?: typeof config; entries?: Edit[] };
+            let entries: Edit[] = [{ id, config }];
+            for (const parent of parents) entries = [{ id: parent, entries }];
+            await profile.update(scope ? { scopes: { [scope]: { entries } } } : { plugins: entries }, signal);
           },
           (notify) => profile.subscribe(notify),
         );

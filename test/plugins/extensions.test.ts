@@ -73,7 +73,7 @@ export const apply = (ctx) => {
     ],
     scopes: {
       ['session:' + parent.id]: {
-        entries: { 'child-prompt': { module: '../../plugins/child-prompt/plugin.js', disabled: false } },
+        entries: [{ id: 'child-prompt', module: '../../plugins/child-prompt/plugin.js', disabled: false }],
       },
     },
   });
@@ -89,7 +89,7 @@ export const apply = (ctx) => {
     (
       await request('/settings', 'PATCH', {
         plugins: [{ id: 'more-prompt', module: '../../plugins/more-prompt/plugin.js', disabled: true }],
-        scopes: {},
+        scopes: { ['session:' + parent.id]: null },
       })
     ).status,
     200,

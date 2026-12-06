@@ -2,20 +2,17 @@ import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { RoutePort } from '@mini-harness/transport/routes';
 import { workspaceFiles } from '@mini-harness/workspaces/file-scope';
-import base, { metadata as baseMetadata } from '../manifest.ts';
 
 export const metadata: PluginInfo = {
-  ...baseMetadata,
+  title: 'Workspace files Web',
+  description: 'Expose workspace files in the Web application.',
   browser: 'packages/files/src/browser/setup.js',
   browserStyles: ['packages/files/src/browser/style.css'],
 };
 
 export default {
-  ...base,
-  apply(ctx, config) {
-    base.apply(ctx, config);
-    ctx.inject(['harnessRoutes', 'harnessFiles', 'harnessWorkspaces', 'harnessProfileScopes'], setupRoutes);
-  },
+  inject: ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces', 'harnessProfileScopes'],
+  apply: setupRoutes,
 } satisfies Plugin.Object;
 
 function setupRoutes(ctx: Context) {

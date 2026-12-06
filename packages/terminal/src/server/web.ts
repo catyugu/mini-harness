@@ -2,20 +2,17 @@ import type { Context, Plugin } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { RoutePort } from '@mini-harness/transport/routes';
-import base, { metadata as baseMetadata } from '../manifest.ts';
 
 export const metadata: PluginInfo = {
-  ...baseMetadata,
+  title: 'Terminal Web',
+  description: 'Expose terminal in the Web application.',
   browser: 'packages/terminal/src/browser/setup.js',
   browserStyles: ['packages/terminal/src/browser/style.css'],
 };
 
 export default {
-  ...base,
-  apply(ctx, config) {
-    base.apply(ctx, config);
-    ctx.inject(['harnessRoutes', 'harnessChanges', 'harnessTerminal'], setupRoutes);
-  },
+  inject: ['harnessRoutes', 'harnessChanges', 'harnessTerminal'],
+  apply: setupRoutes,
 } satisfies Plugin.Object;
 
 function setupRoutes(ctx: Context) {

@@ -1,5 +1,4 @@
 import type { Context } from 'mini-harness/cordis';
-import { inProfileLifecycle } from '@mini-harness/plugin-api/profile';
 import { applicationResources } from '@mini-harness/plugin-api/scopes';
 import { WorkspaceCatalog } from './catalog.ts';
 
@@ -12,7 +11,7 @@ export function setup(ctx: Context) {
       void ctx.harnessProfileScopes.changed(`workspace:${id}`).catch((error) => ctx.logger.error(error));
     },
     forgetScope: (id) => ctx.harnessProfile.forgetScopes([`workspace:${id}`], lifetime),
-    isComposingProfile: () => inProfileLifecycle(ctx.harnessLoader),
+    assertRemovable: () => ctx.harnessProfile.assertWritable(),
   });
   ctx.effect(function* () {
     yield ctx.harnessProfileScopes.register(owner, 'workspace', (id) => {

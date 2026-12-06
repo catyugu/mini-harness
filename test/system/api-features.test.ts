@@ -14,11 +14,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     plugins: [{ id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } }],
   });
   assert.equal(invalidChildModel.status, 400, JSON.stringify(invalidChildModel.body));
-  assert.equal(
-    (await request('/settings')).body.plugins.find(({ id }: { id: string }) => id === 'subagents')?.config
-      ?.model,
-    undefined,
-  );
+  assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
   writeFileSync(join(paths.cwd, 'note.md'), 'workspace note');
   mkdirSync(join(paths.home, 'skills', 'verify'), { recursive: true });
   writeFileSync(
@@ -183,9 +179,8 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   }
   assert.deepEqual((await request('/models')).body.recent, null);
   await waitUntil(
-    () => request('/settings'),
-    ({ body }) =>
-      body.plugins.find(({ id }: { id: string }) => id === 'recent-model')?.config?.model === null,
+    () => Promise.resolve(app.runtime.settings),
+    ({ plugins }) => plugins.find(({ id }) => id === 'recent-model')?.config?.model === null,
   );
   assert.equal(
     (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),

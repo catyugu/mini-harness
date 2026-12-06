@@ -128,7 +128,7 @@ test(
     const target = runtime.ctx.harnessSessions.create();
     const obsolete = runtime.ctx.harnessSessions.create();
     const obsoleteScope = `session:${obsolete.id}` as const;
-    const obsoleteConfig = { entries: {} };
+    const obsoleteConfig = { entries: [] };
     await runtime.configuration.update({ scopes: { [obsoleteScope]: obsoleteConfig } });
     const otherDirectory = join(root, 'other');
     mkdirSync(otherDirectory);
@@ -137,7 +137,9 @@ test(
     const workspace = `workspace:${target.workspaceId}` as const;
     const updating = runtime.configuration.update({
       scopes: {
-        [workspace]: { entries: { staged: { module: '../../plugins/staged/plugin.js', disabled: false } } },
+        [workspace]: {
+          entries: [{ id: 'staged', module: '../../plugins/staged/plugin.js', disabled: false }],
+        },
         [obsoleteScope]: obsoleteConfig,
       },
     });
@@ -156,7 +158,10 @@ test(
     await updating;
     assert.deepEqual(await deletion, [obsolete.id]);
     assert.equal((await storedProfile(paths)).scopes[obsoleteScope], undefined);
-    assert.equal((await storedProfile(paths)).scopes[workspace]?.entries?.staged?.disabled, false);
+    assert.equal(
+      (await storedProfile(paths)).scopes[workspace]?.entries?.find(({ id }) => id === 'staged')?.disabled,
+      false,
+    );
     assert.equal(await sibling, 'Mock response');
     assert.equal(await targetRun, 'Mock response');
   },

@@ -1,20 +1,17 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { RouteHandler } from '@mini-harness/transport/routes';
-import base, { metadata as baseMetadata } from '../manifest.ts';
 
 export const metadata: PluginInfo = {
-  ...baseMetadata,
+  title: 'Background work Web',
+  description: 'Expose background work in the Web application.',
   browser: 'packages/background/src/browser/setup.js',
   browserStyles: ['packages/background/src/browser/style.css'],
 };
 
 export default {
-  ...base,
-  apply(ctx, config) {
-    base.apply(ctx, config);
-    ctx.inject(['harnessRoutes', 'harnessChanges', 'harnessBackground'], setupRoutes);
-  },
+  inject: ['harnessRoutes', 'harnessChanges', 'harnessBackground'],
+  apply: setupRoutes,
 } satisfies Plugin.Object;
 
 function setupRoutes(ctx: Context) {

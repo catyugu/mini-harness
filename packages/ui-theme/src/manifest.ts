@@ -15,6 +15,7 @@ export const Config = defineConfig(
 );
 
 export const metadata: PluginInfo = {
+  publicConfig: ['appearance'],
   title: 'Theme',
   description: 'Application theme',
   browserStyles: ['packages/ui-theme/src/browser/style.css'],

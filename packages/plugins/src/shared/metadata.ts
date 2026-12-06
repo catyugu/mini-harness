@@ -1,6 +1,6 @@
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 
-export interface PluginMetadata extends Pick<PluginInfo, 'title' | 'description' | 'icon' | 'configSchema'> {
+export interface PluginMetadata extends Pick<PluginInfo, 'title' | 'description' | 'icon'> {
   id: string;
   external: boolean;
   module?: string;

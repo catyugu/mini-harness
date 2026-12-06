@@ -1,19 +1,10 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { HttpError, HttpReply, type RouteHandler } from '@mini-harness/transport/routes';
 import type { ConversationExecutionPort } from './api.ts';
-import base, { metadata } from './conversation-manifest.ts';
-
-export { metadata };
 
 export default {
-  ...base,
-  apply(ctx, config) {
-    base.apply(ctx, config);
-    ctx.inject(
-      ['harnessRoutes', 'harnessChanges', 'harnessConversationExecution', 'harnessSessions'],
-      setupRoutes,
-    );
-  },
+  inject: ['harnessRoutes', 'harnessChanges', 'harnessConversationExecution', 'harnessSessions'],
+  apply: setupRoutes,
 } satisfies Plugin.Object;
 
 function setupRoutes(ctx: Context) {

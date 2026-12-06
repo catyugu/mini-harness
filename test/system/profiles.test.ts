@@ -29,19 +29,24 @@ test('Web runs with management disabled and persists edits to the sole user laye
   writeJson(file, supplied);
   const app = await bootProfile('web', paths, launch);
   try {
-    const { harnessLoader: loader, harnessProfile: profile, harnessGateway: gateway } = app.ctx;
+    const { harnessLoader: loader, harnessProfile: profile } = app.ctx;
     assert.equal(loader.get('plugins')?.fiber, undefined);
     assert.ok(app.ctx.get('harnessWeb'));
-    assert.ok(gateway.bootstrap().ui.some(({ id }) => id === 'files'));
+    await assert.rejects(
+      profile.update({ plugins: [{ id: 'core:http-routes', disabled: true }] }),
+      /Required plugin core:web-server is inactive/,
+    );
+    assert.ok(app.ctx.get('harnessWeb'));
+    assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'files'));
     assert.equal(loader.get('layout'), undefined);
-    assert.ok(gateway.bootstrap().ui.some(({ id }) => id === 'layout'));
+    assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
     await profile.update({
       plugins: [
         { id: 'layout', disabled: true },
         { id: 'file-preview', disabled: true },
       ],
     });
-    assert.ok(!gateway.bootstrap().ui.some(({ id }) => id === 'layout'));
+    assert.ok(!app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
     const saved = parse(readFileSync(file, 'utf8'));
     assert.deepEqual(saved.include, supplied.include);
     assert.deepEqual(
@@ -81,7 +86,7 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
     import { Context } from 'mini-harness/cordis';
     export default function(ctx, config) {
       if (!(ctx instanceof Context)) throw new Error('Duplicated Cordis runtime');
-      ctx.provide('profileValue', config.value);
+      ctx.provide('profileValue', config.value ?? 'default');
     }
   `,
   );
@@ -98,10 +103,29 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
   `,
   );
   writeJson(fragment, {
+    scopes: {
+      'session:included': {
+        entries: [{ id: 'provider', module: './provider.mjs', config: { value: 'scoped' } }],
+      },
+      'session:other': { isolate: ['profileValue'] },
+    },
     plugins: [
       { id: 'consumer', module: 'profile-bundle/consumer', config: { suffix: '!' } },
       { id: 'provider', module: './provider.mjs', config: { value: 'base' } },
       { id: 'disabled', module: './disabled.mjs', disabled: true },
+      {
+        id: 'group',
+        module: 'cordis:group',
+        isolate: ['profileValue', 'profileResult'],
+        entries: [
+          { id: 'provider', module: './provider.mjs', config: { value: 'group' } },
+          {
+            id: 'nested',
+            module: 'cordis:group',
+            entries: [{ id: 'consumer', module: 'profile-bundle/consumer', config: { suffix: '.' } }],
+          },
+        ],
+      },
     ],
   });
   writeJson(file, {
@@ -113,6 +137,9 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
   const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
   try {
     assert.equal(app.ctx.get('profileResult'), 'temporary!');
+    const loader = app.ctx.harnessLoader;
+    const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
+    assert.equal(nested(), 'group.');
     assert.equal(existsSync(disabledTrace), false);
     assert.equal(allowsDetachment('custom', paths), false);
     const profile = app.ctx.harnessProfile;
@@ -122,6 +149,19 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
     );
     await profile.update({ plugins: [{ id: 'consumer', config: { suffix: '?' } }] });
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
+    const scopeEdit = { entries: [{ id: 'provider', config: { value: 'local' } }] };
+    await profile.update({ scopes: { 'session:included': scopeEdit } });
+    assert.equal(profile.settings.scopes['session:included'].entries?.[0].module, './provider.mjs');
+    assert.deepEqual(parse(readFileSync(file, 'utf8')).scopes, { 'session:included': scopeEdit });
+    await profile.update({ scopes: { 'session:included': null } });
+    assert.deepEqual(Object.keys(profile.settings.scopes), ['session:other']);
+
+    await profile.update({ plugins: [{ id: 'group', entries: [{ id: 'provider', config: null }] }] });
+    assert.equal(nested(), 'default.');
+    assert.equal(app.ctx.get('profileResult'), 'temporary?');
+    await profile.update({ plugins: [{ id: 'group', disabled: true }] });
+    assert.equal(loader.get('group/nested/consumer'), undefined);
+    assert.equal(nested(), undefined);
     assert.doesNotMatch(readFileSync(file, 'utf8'), /temporary/);
   } finally {
     await app.close();

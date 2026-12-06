@@ -50,7 +50,7 @@ const plugin: Plugin.Object = {
       flush();
     };
     ctx.on('models/source-changed', changed);
-    ctx.on('profile/graph-settled', flush);
+    ctx.on('loader/settled', flush);
 
     const visible = (caller: Context) =>
       rankScoped(scopeOf(caller), contributions).filter(({ owner }) => !owner.fiber.signal.aborted);

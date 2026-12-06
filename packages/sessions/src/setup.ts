@@ -1,5 +1,4 @@
 import type { Context } from 'mini-harness/cordis';
-import { inProfileLifecycle } from '@mini-harness/plugin-api/profile';
 import { applicationResources } from '@mini-harness/plugin-api/scopes';
 import { SessionRegistry } from './registry.ts';
 
@@ -24,7 +23,7 @@ export function setup(ctx: Context) {
       ctx.harnessSessionPersistence,
       () => ctx.get('harnessWorkspaces'),
       (keys) => ctx.harnessProfile.forgetScopes(keys, lifetime),
-      () => inProfileLifecycle(ctx.harnessLoader),
+      () => ctx.harnessProfile.assertWritable(),
     );
     yield owner.provide('harnessSessions', registry);
     yield async () => {

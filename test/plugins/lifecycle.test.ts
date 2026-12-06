@@ -389,7 +389,9 @@ export const apply = (ctx) => {
       plugins: [{ id: 'drain', module: '../../plugins/drain/plugin.js', disabled: !active }],
       scopes: {
         [scope]: {
-          entries: { 'scoped-drain': { module: '../../plugins/scoped-drain/plugin.js', disabled: !active } },
+          entries: [
+            { id: 'scoped-drain', module: '../../plugins/scoped-drain/plugin.js', disabled: !active },
+          ],
         },
       },
     });

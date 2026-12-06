@@ -4,6 +4,8 @@ import type { RoutePort } from 'mini-harness/transport';
 
 export const inject = ['harnessRoutes'];
 
+export const metadata = { publicConfig: ['replaceComposer'] };
+
 export const Config = defineConfig({
   type: 'object',
   properties: {

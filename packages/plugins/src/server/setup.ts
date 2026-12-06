@@ -1,17 +1,14 @@
-import { Context, type Entry, type Plugin } from 'mini-harness/cordis';
+import { Context, type Entry } from 'mini-harness/cordis';
 import { resolveModule } from '@mini-harness/platform/modules';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
+import { scopeOf } from '@mini-harness/plugin-api/scopes';
 import type { PluginMetadata } from '../shared/metadata.ts';
 
-function presentation(
-  declaration: ProfileEntry,
-  entry: Entry | undefined,
-  config: Plugin.Base['Config'],
-): PluginInfo {
+function presentation(declaration: ProfileEntry, entry: Entry | undefined): PluginInfo {
   const module = declaration.module ?? declaration.browser;
   const description = module || '';
   const fallback = {
@@ -37,7 +34,7 @@ function presentation(
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') break;
         }
         try {
-          staticInfo = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).miniHarness?.plugin;
+          readFileSync(join(folder, 'package.json'), 'utf8');
           break;
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || dirname(folder) === folder) break;
@@ -49,13 +46,7 @@ function presentation(
     }
   }
   const runtime = entry?.module?.metadata as Partial<PluginInfo> | undefined;
-  const schema = (config as Plugin.Base['Config'] & { jsonSchema?: PluginInfo['configSchema'] })?.jsonSchema;
-  return {
-    ...fallback,
-    ...staticInfo,
-    ...runtime,
-    configSchema: schema ?? runtime?.configSchema ?? staticInfo?.configSchema,
-  };
+  return { ...fallback, ...staticInfo, ...runtime };
 }
 
 export function setup(ctx: Context) {
@@ -67,7 +58,7 @@ export function setup(ctx: Context) {
 
   add('GET', '/api/plugins/diagnostics', () =>
     [...loader.values()].flatMap(({ active, options, fiber }) => {
-      if (!active || !fiber) return [];
+      if (!active || !fiber || options.module === 'cordis:group') return [];
       return [
         {
           id: options.id,
@@ -78,7 +69,7 @@ export function setup(ctx: Context) {
             }),
           ),
           provides: [...fiber.provisions].map(({ name }) => name),
-          scope: options.id.includes('/') ? options.id.split(':')[0] : 'application',
+          scope: scopeOf(fiber.ctx) ? options.id.split(':')[0] : 'application',
           source: options.module.startsWith('mini-harness/plugins/') ? 'built-in' : 'local',
         },
       ];
@@ -91,13 +82,12 @@ export function setup(ctx: Context) {
       const { id, disabled, module, browser } = declaration;
       const entry = loader.get(id);
       const error = entry?.error !== undefined ? String(entry.error) : errors?.[id];
-      const { title, description, icon, configSchema } = presentation(declaration, entry, gateway.schema(id));
+      const { title, description, icon } = presentation(declaration, entry);
       return {
         id,
         title,
         description,
         icon,
-        configSchema,
         module,
         error,
         external: !(module || browser || '').startsWith('mini-harness/plugins/'),

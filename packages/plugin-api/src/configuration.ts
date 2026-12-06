@@ -31,16 +31,19 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-export type EntryPatch = Partial<Omit<EntryOptions, 'id' | 'inject'>> & {
+export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'entries' | 'resources' | 'placement'>> & {
+  id: string;
+  entries?: readonly ProfileEntry[];
+  required?: boolean;
   browser?: string | false;
+  browserFor?: string;
   browserSource?: string;
   styles?: string[];
   stylesSource?: string;
 };
 
-export type ProfileEntry = EntryPatch & { id: string };
 export interface ScopeSettings {
-  entries?: Record<string, EntryPatch>;
+  entries?: EntryOptions[];
   isolate?: string[];
 }
 

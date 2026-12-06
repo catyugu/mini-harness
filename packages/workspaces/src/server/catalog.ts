@@ -19,7 +19,7 @@ interface CatalogLifecycle {
   change(): void;
   membership(id: string): void;
   forgetScope(id: string): Promise<void>;
-  isComposingProfile(): boolean;
+  assertRemovable(): void;
 }
 
 export class WorkspaceCatalog {
@@ -140,8 +140,7 @@ export class WorkspaceCatalog {
   }
 
   remove(id: string) {
-    if (this.lifecycle.isComposingProfile())
-      throw new DomainError('conflict', 'A plugin cannot remove a workspace during Profile composition');
+    this.lifecycle.assertRemovable();
     if (this.closing) throw new DomainError('unavailable', 'Workspaces are closing');
     this.assertAvailable(id);
     this.get(id);

@@ -142,6 +142,7 @@ test(
     const files = {
       'server/entry.mjs': `
 export const inject = ["harnessRoutes"];
+export const metadata = { publicConfig: ['greeting'] };
 import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/extensions/npm-plugin/label', () => label)); };
 `,
@@ -298,14 +299,14 @@ export function apply(ctx, config) {
   assert.ok(existsSync(folder));
 });
 
-test('browser entries receive and edit their configuration without a field allowlist', async (t) => {
+test('browser entries receive and edit only their public configuration', async (t) => {
   const { paths, request } = await fixture(t);
   const folder = join(paths.plugins, 'config-visibility');
   mkdirSync(folder);
   writeFileSync(join(folder, 'web.js'), 'export default () => {}');
   writeFileSync(
     join(folder, 'plugin.js'),
-    "import { defineConfig } from 'mini-harness/configuration';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nexport function apply() {}\n",
+    "import { defineConfig } from 'mini-harness/configuration';\nimport { readFileSync } from 'node:fs';\nexport const metadata = { publicConfig: ['label'] };\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nexport function apply() {}\n",
   );
   writeFileSync(
     join(folder, 'schema.json'),
@@ -334,10 +335,20 @@ test('browser entries receive and edit their configuration without a field allow
   );
   const entry = async () =>
     (await request('/bootstrap')).body.ui.find(({ id }: { id: string }) => id === 'config-visibility');
-  assert.deepEqual((await entry()).config, { label: 'Visible', detail: 'Original' });
+  assert.deepEqual((await entry()).config, { label: 'Visible' });
+  assert.equal((await request('/settings')).status, 404);
+  const update = await request('/settings', 'PATCH', {
+    plugins: [{ id: 'config-visibility', config: { detail: 'Host-only data' } }],
+  });
+  assert.deepEqual(update.body, { ok: true });
+  assert.deepEqual((await entry()).config, { label: 'Visible' });
   assert.equal(
     (await request('/settings/plugins/config-visibility', 'PATCH', { detail: 'Updated' })).status,
+    400,
+  );
+  assert.equal(
+    (await request('/settings/plugins/config-visibility', 'PATCH', { label: 'Updated' })).status,
     200,
   );
-  assert.deepEqual((await entry()).config, { label: 'Visible', detail: 'Updated' });
+  assert.deepEqual((await entry()).config, { label: 'Updated' });
 });

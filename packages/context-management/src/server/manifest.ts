@@ -17,6 +17,7 @@ import { configuration, ContextManagement } from './management.ts';
 import { Statistics } from './statistics.ts';
 
 export const metadata: PluginInfo = {
+  publicConfig: ['autoCompact', 'triggerRatio', 'targetRatio', 'retainRatio', 'summaryModel'],
   title: 'Context Management',
   description: 'Prepare model context, compact history and track conversation usage',
 };

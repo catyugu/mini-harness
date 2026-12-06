@@ -2,23 +2,17 @@ import type { Context, Plugin } from 'mini-harness/cordis';
 import { HttpError, type RoutePort } from '@mini-harness/transport/routes';
 import type { ConversationPermissions } from './shared/permissions.ts';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import base, { metadata as baseMetadata } from './permission-policy.ts';
 
 export const metadata: PluginInfo = {
-  ...baseMetadata,
+  title: 'Tool permissions Web',
+  description: 'Expose tool permissions in the Web application.',
   browser: 'packages/conversation/src/browser/permissions.js',
   browserStyles: ['packages/conversation/src/browser/permissions.css'],
 };
 
 export default {
-  ...base,
-  apply(ctx, config) {
-    base.apply(ctx, config);
-    ctx.inject(
-      ['harnessRoutes', 'harnessChanges', 'harnessConversationPermissions', 'harnessSessions'],
-      setupRoutes,
-    );
-  },
+  inject: ['harnessRoutes', 'harnessChanges', 'harnessConversationPermissions', 'harnessSessions'],
+  apply: setupRoutes,
 } satisfies Plugin.Object;
 
 function setupRoutes(ctx: Context) {

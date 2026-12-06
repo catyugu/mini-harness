@@ -71,11 +71,7 @@ function browserPackage(path: string) {
   for (let root = containing; ; root = dirname(root)) {
     const descriptor = jsonIfPresent(join(root, 'plugin.json'));
     if (descriptor !== undefined) return { root, metadata: record(descriptor) };
-    const manifest = jsonIfPresent(join(root, 'package.json'));
-    if (manifest !== undefined) {
-      const metadata = record(record(record(manifest).miniHarness).plugin);
-      return { root, metadata };
-    }
+    if (lstatSync(join(root, 'package.json'), { throwIfNoEntry: false })) return { root, metadata: {} };
     if (dirname(root) === root) return { root: containing, metadata: {} };
   }
 }
@@ -173,7 +169,7 @@ function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
   const { root, metadata: staticMetadata } = compiled
     ? { root: distribution, metadata: {} }
     : browserPackage(path);
-  const metadata = { ...staticMetadata, ...record(explicit ? undefined : loaded?.metadata) };
+  const metadata = { ...staticMetadata, ...record(loaded?.metadata) };
   const entry = explicit ? relativePath(root, path) : metadata.browser;
   if (
     entry === undefined &&
@@ -190,21 +186,45 @@ function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
   return readBrowserAssets(id, root, entry, metadata, sheets);
 }
 
+export function publicConfig(metadata: unknown): readonly string[] {
+  const value = record(metadata).publicConfig;
+  return Array.isArray(value) ? value.filter((field): field is string => typeof field === 'string') : [];
+}
+
 export function browserPublication(ctx: Context) {
   const ui: BrowserBootstrap['ui'] = [];
   const errors: [string, string][] = [];
   const assets = new Map<string, Asset>();
-  for (const plugin of ctx.harnessProfile.settings.plugins) {
-    const { id, disabled, browser, module, live } = plugin;
-    if (disabled || browser === false) continue;
-    const entry = module ? ctx.harnessLoader.get(id) : undefined;
-    if (module && (!entry?.active || entry.error !== undefined)) continue;
+  const plugins = ctx.harnessProfile.settings.plugins;
+  const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
+  const paired = new Set(plugins.map(({ browserFor }) => browserFor));
+  const loader = ctx.harnessLoader;
+  for (const plugin of plugins) {
+    const id = plugin.browserFor ?? plugin.id;
+    if (plugin.disabled || plugin.browser === false || paired.has(plugin.id)) continue;
+    const provider = byId.get(id)!;
+    if (provider.disabled || provider.browser === false) continue;
+    const entry = loader.get(plugin.id);
+    if (plugin.module && !entry?.active) continue;
+    const owner = loader.get(id);
+    if (provider.module && !owner?.active) continue;
     try {
-      const published = locateBrowser(plugin, entry?.module);
+      const published = locateBrowser({ ...plugin, id }, entry?.module);
       if (!published) continue;
-      const config: unknown = entry?.fiber?.effectiveConfig ?? plugin.config;
-      const wireConfig: unknown = JSON.parse(JSON.stringify(record(config)));
-      ui.push({ id, browser: published.browser, styles: published.styles, config: record(wireConfig), live });
+      const fields = publicConfig(owner?.module?.metadata);
+      const config = owner
+        ? Object.fromEntries(
+            Object.entries(record(owner.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
+          )
+        : record(plugin.config);
+      const wireConfig = JSON.parse(JSON.stringify(config)) as BrowserBootstrap['ui'][number]['config'];
+      ui.push({
+        id,
+        browser: published.browser,
+        styles: published.styles,
+        config: wireConfig,
+        live: provider.live,
+      });
       for (const [url, asset] of published.assets) assets.set(url, asset);
     } catch (error) {
       errors.push([id, error instanceof Error ? error.message : String(error)]);

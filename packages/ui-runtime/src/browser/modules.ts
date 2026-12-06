@@ -26,25 +26,20 @@ function stylesheet(href: string, ctx: Context) {
   });
 }
 
-function entry({ id, browser, styles = [], config, live }: BrowserEntry): EntryOptions {
-  return { id, config, live, module: JSON.stringify([browser, styles]) };
+function entry({ id, browser, styles, config, live }: BrowserEntry): EntryOptions {
+  return { id, config, live, module: browser, resources: styles };
 }
 
 export function browserModules(ctx: Context) {
-  const entries = new EntryTree(ctx, async ({ module }) => {
-    // Stylesheet changes replace the activation even when its canonical ESM URL is unchanged.
-    const [browser, styles] = JSON.parse(module) as [string, string[]];
-    return {
-      plugin: pluginModule(await import(browser)),
-      async prepare(context) {
-        await Promise.all(styles.map((href) => stylesheet(href, context)));
-      },
-    };
-  });
-  let previous = Promise.resolve();
-  return (snapshot: BrowserBootstrap) => {
-    const update = previous.then(async () => {
-      const activationErrors = await entries.update(snapshot.ui.map(entry));
+  const entries = new EntryTree(ctx, async ({ module, resources = [] }) => ({
+    plugin: pluginModule(await import(module)),
+    async prepare(context) {
+      await Promise.all(resources.map((href) => stylesheet(href, context)));
+    },
+  }));
+  return (snapshot: BrowserBootstrap) =>
+    entries.run(async (composition) => {
+      const activationErrors = await composition.update(snapshot.ui.map(entry));
       const failures = new Map<string, unknown>();
       for (const { id } of snapshot.ui) {
         if (activationErrors.has(id)) {
@@ -55,10 +50,4 @@ export function browserModules(ctx: Context) {
       for (const { id } of snapshot.ui) if (entries.get(id)?.active) ctx.emit('browser/configured', id);
       return failures;
     });
-    previous = update.then(
-      () => {},
-      () => {},
-    );
-    return update;
-  };
 }

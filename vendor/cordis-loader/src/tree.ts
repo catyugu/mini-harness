@@ -1,6 +1,12 @@
 import type { Context, Fiber } from '@mini-harness/cordis'
 import { Entry, sameData, type EntryOptions, type ModuleResolver } from './entry.ts'
 
+declare module '@mini-harness/cordis' {
+  interface Events {
+    'loader/settled'(): void
+  }
+}
+
 type Entries = Map<string, Entry>
 
 /** The candidate introduced a failure importing, activating or updating an entry. */
@@ -13,9 +19,23 @@ export class EntryUpdateError extends Error {
 }
 
 type Transaction = {
-  configure(): void | Promise<void>
+  configure(composition: EntryComposition): void | Promise<void>
   commit(): void
-  restore(): void | Promise<void>
+  restore(composition: EntryComposition): void | Promise<void>
+}
+
+/** Mutation operations for one turn of the tree's queue. */
+export interface EntryComposition {
+  update(options: readonly EntryOptions[], transaction?: Transaction): Promise<Map<string, unknown>>
+  children(owner: Context, options: readonly EntryOptions[]): Promise<void>
+}
+
+const group = { apply() {} }
+const walk = function* (entries: Entries): Generator<Entry> {
+  for (const entry of entries.values()) {
+    yield entry
+    yield* walk(entry.children)
+  }
 }
 
 /** Own the entry compositions in one Cordis runtime. Contexts define their visibility and lifetime. */
@@ -23,81 +43,85 @@ export class EntryTree {
   private tail: Promise<unknown> = Promise.resolve()
   private closed = false
   private readonly root: Entries = new Map()
-  private readonly groups = new Map<string, { context: Context, entries: Entries }>()
   reconciling = false
 
-  constructor(readonly context: Context, private readonly resolve: ModuleResolver) {}
+  constructor(readonly context: Context, private readonly resolveModule: ModuleResolver) {}
 
   get(id: string) {
-    return this.root.get(id) ?? this.groups.get(id.slice(0, id.lastIndexOf('/')))?.entries.get(id)
+    if (this.root.has(id)) return this.root.get(id)
+    for (const entry of this.values()) if (entry.options.id === id) return entry
   }
 
-  *values() {
-    yield* this.root.values()
-    for (const group of this.groups.values()) yield* group.entries.values()
+  values() {
+    return walk(this.root)
   }
 
-  /** Apply a set of entries, optionally reconciling scoped entries and committing persistent state. */
-  async update(options: readonly EntryOptions[], transaction?: Transaction) {
+  async run<T>(work: (composition: EntryComposition) => T | Promise<T>) {
     if (this.closed) throw new Error('Entry tree is closed')
     return this.enqueue(async () => {
       this.reconciling = true
       try {
-        if (!transaction) return await this.reconcile(this.root, this.context, options)
-        const previous = [...this.root.values()].map(({ options }) => options)
-        const before = new Map([...this.values()].map(entry => [entry.options.id, {
-          options: entry.options, active: entry.active, error: entry.error,
-        }]))
-        try {
-          await this.reconcile(this.root, this.context, options)
-          await transaction.configure()
-          await this.settle()
-          for (const entry of this.values()) {
-            const old = before.get(entry.options.id)
-            if (entry.error !== undefined && (old?.error === undefined || !sameData(old.options, entry.options))) {
-              throw new EntryUpdateError(entry.options.id, entry.error)
-            }
-          }
-          transaction.commit()
-        } catch (error) {
-          try {
-            await this.reconcile(this.root, this.context, previous)
-            await transaction.restore()
-            await this.settle()
-            for (const [id, old] of before) {
-              if (old.active && !this.get(id)?.active) {
-                throw new Error('Could not reactivate plugin ' + id, { cause: this.get(id)?.error })
-              }
-            }
-          } catch (restore) {
-            throw new AggregateError([error, restore], 'Could not restore plugin configuration')
-          }
-          throw error
-        }
-        return this.failures(this.root)
+        return await work(this.composition)
       } finally {
         this.reconciling = false
+        this.context.emit('loader/settled')
       }
     })
   }
 
-  /** Reconcile entries in a child context. Its owner drops this group on disposal. */
-  async setGroup(key: string, context: Context, options: readonly EntryOptions[]) {
-    if (this.closed) return new Map<string, unknown>()
-    let group = this.groups.get(key)
-    if (group && group.context !== context) {
-      await this.dropGroup(key)
-      group = undefined
-    }
-    if (!group) this.groups.set(key, group = { context, entries: new Map() })
-    return this.reconcile(group.entries, context, options)
+  async idle() {
+    await this.tail
   }
 
-  async dropGroup(key: string) {
-    const group = this.groups.get(key)
-    if (!group) return
-    this.groups.delete(key)
-    await Promise.all([...group.entries.values()].map(entry => entry.stop()))
+  update(options: readonly EntryOptions[], transaction?: Transaction) {
+    return this.run(composition => composition.update(options, transaction))
+  }
+
+  private readonly composition: EntryComposition = {
+    update: async (options, transaction) => {
+      if (!transaction) {
+        await this.reconcile(this.root, this.context, options)
+        await this.settle()
+        return this.failures()
+      }
+      const previous = [...this.root.values()].map(({ options }) => options)
+      const before = new Map([...this.values()].map(entry => [entry.options.id, {
+        options: entry.options, active: entry.active, error: entry.error,
+      }]))
+      try {
+        await this.reconcile(this.root, this.context, options)
+        await transaction.configure(this.composition)
+        await this.settle()
+        for (const entry of this.values()) {
+          const old = before.get(entry.options.id)
+          if (entry.error !== undefined && (old?.error === undefined ||
+              !entry.matches(old.options) || !sameData(old.options.config, entry.options.config))) {
+            throw new EntryUpdateError(entry.options.id, entry.error)
+          }
+        }
+        transaction.commit()
+      } catch (error) {
+        try {
+          await this.reconcile(this.root, this.context, previous)
+          await transaction.restore(this.composition)
+          await this.settle()
+          for (const [id, old] of before) {
+            if (old.active && !this.get(id)?.active) {
+              throw new Error('Could not reactivate plugin ' + id, { cause: this.get(id)?.error })
+            }
+          }
+        } catch (restore) {
+          throw new AggregateError([error, restore], 'Could not restore plugin configuration')
+        }
+        throw error
+      }
+      return this.failures()
+    },
+    children: async (owner, options) => {
+      const entry = this.get(owner.fiber.entry!.options.id)
+      if (entry?.fiber !== owner.fiber) throw new Error('Entry does not own this composition')
+      await this.reconcile(entry.children, owner, options)
+    },
   }
 
   private enqueue<T>(work: () => Promise<T>) {
@@ -107,17 +131,39 @@ export class EntryTree {
   }
 
   private async reconcile(entries: Entries, context: Context, options: readonly EntryOptions[]) {
-    const desired = new Map(options.map(option => [option.id, option]))
-    if (desired.size !== options.length) throw new Error('Duplicate loader entry ID')
+    const ids = new Set<string>()
+    function validate(options: readonly EntryOptions[]) {
+      for (const { id, entries } of options) {
+        if (ids.has(id)) throw new Error('Duplicate loader entry ID: ' + id)
+        ids.add(id)
+        if (entries) validate(entries)
+      }
+    }
+    validate(options)
     const removed: Entry[] = []
+    this.prune(entries, options, removed)
+    // Dispose old subtrees before starting replacements, including entries that moved to a different parent.
+    await Promise.all(removed.map(entry => entry.stop()))
+    await this.apply(entries, context, options)
+  }
+
+  private prune(entries: Entries, options: readonly EntryOptions[], removed: Entry[]) {
+    const desired = new Map(options.map(option => [option.id, option]))
     for (const [id, entry] of entries) {
       const next = desired.get(id)
-      if (next && entry.matches(next)) continue
-      entries.delete(id)
-      removed.push(entry)
+      if (next && entry.matches(next)) {
+        if (next.entries) this.prune(entry.children, next.entries, removed)
+      } else {
+        entries.delete(id)
+        removed.push(entry)
+      }
     }
-    // Cordis decides dependency teardown order across all affected fibers.
-    await Promise.all(removed.map(entry => entry.stop()))
+  }
+
+  private readonly resolve: ModuleResolver = options =>
+    options.module === 'cordis:group' ? { plugin: group } : this.resolveModule(options)
+
+  private async apply(entries: Entries, context: Context, options: readonly EntryOptions[]) {
     await Promise.all(options.map(option => {
       const previous = entries.get(option.id)
       if (previous) return previous.update(option, this.resolve)
@@ -125,19 +171,22 @@ export class EntryTree {
       entries.set(option.id, entry)
       return entry.start(this.resolve)
     }))
-    await this.settle([...entries.keys()])
-    return this.failures(entries)
+    await this.waitForEntries([...entries.values()])
+    await Promise.all([...entries.values()].map(entry => {
+      if (entry.options.entries && entry.active) {
+        return this.apply(entry.children, entry.fiber!.ctx, entry.options.entries)
+      }
+    }))
   }
 
-  private failures(entries: Entries) {
+  private failures() {
     const failures = new Map<string, unknown>()
-    for (const [id, entry] of entries) if (entry.error !== undefined) failures.set(id, entry.error)
+    for (const entry of this.values()) if (entry.error !== undefined) failures.set(entry.options.id, entry.error)
     return failures
   }
 
   /** Return the current imports and lifecycle work owned by the selected entries. */
-  private getTasks(ids?: readonly string[]) {
-    const entries = ids ? ids.flatMap(id => this.get(id) ?? []) : [...this.values()]
+  private getTasks(entries: Entry[]) {
     const roots = new Set(entries.flatMap(({ fiber }) => fiber ? [fiber] : []))
     const tasks = new Set(entries.flatMap(entry => entry._initTask ?? []))
     for (const runtime of this.context.registry.values()) {
@@ -155,8 +204,12 @@ export class EntryTree {
 
   /** Wait for current import and lifecycle work, optionally restricted to selected entry subtrees. */
   async settle(ids?: readonly string[]) {
+    await this.waitForEntries(ids ? ids.flatMap(id => this.get(id) ?? []) : [...this.values()])
+  }
+
+  private async waitForEntries(entries: Entry[]) {
     while (true) {
-      const tasks = this.getTasks(ids)
+      const tasks = this.getTasks(entries)
       if (!tasks.length) return
       const results = await Promise.allSettled(tasks)
       for (const result of results) {
@@ -168,9 +221,8 @@ export class EntryTree {
   close() {
     this.closed = true
     return this.enqueue(async () => {
-      const entries = [...this.values()]
+      const entries = [...this.root.values()]
       this.root.clear()
-      this.groups.clear()
       await Promise.all(entries.map(entry => entry.stop()))
     })
   }

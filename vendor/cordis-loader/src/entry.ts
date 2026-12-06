@@ -18,6 +18,10 @@ export type EntryOptions = FiberEntry['options'] & {
   source?: string
   disabled?: boolean
   config?: Record<string, unknown>
+  isolate?: readonly string[]
+  entries?: readonly EntryOptions[]
+  resources?: readonly string[]
+  placement?: { key: object, extend(ctx: Context): Context }
 }
 
 export interface LoadedModule {
@@ -31,11 +35,17 @@ export type ModuleResolver = (entry: EntryOptions) => LoadedModule | Promise<Loa
 
 export class Entry implements FiberEntry {
   fiber?: Fiber
+  readonly children = new Map<string, Entry>()
   module?: LoadedModule
   private failure?: unknown
   _initTask?: Promise<void>
 
-  constructor(public options: EntryOptions, readonly context: Context) {}
+  readonly context: Context
+
+  constructor(public options: EntryOptions, parent: Context) {
+    const context = (options.isolate ?? []).reduce((ctx, name) => ctx.isolate(name), parent)
+    this.context = options.placement?.extend(context) ?? context
+  }
 
   get active() {
     return this.fiber?.state === FiberState.ACTIVE
@@ -53,6 +63,8 @@ export class Entry implements FiberEntry {
     const previous = this.options
     return previous.module === options.module && previous.source === options.source &&
       Boolean(previous.disabled) === Boolean(options.disabled) && Boolean(previous.live) === Boolean(options.live) &&
+      previous.placement?.key === options.placement?.key &&
+      sameData(previous.isolate, options.isolate) && sameData(previous.resources, options.resources) &&
       sameData(Inject.resolve(previous.inject), Inject.resolve(options.inject))
   }
 

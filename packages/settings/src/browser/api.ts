@@ -1,5 +1,3 @@
-import type { ProfileConfiguration } from '@mini-harness/plugin-api/configuration';
-import type { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
 import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
 
@@ -39,7 +37,6 @@ declare module 'mini-harness/cordis' {
       open(sectionId?: string): void;
       onClose(listener: () => void, signal: AbortSignal): void;
     };
-    miniSettingsData: RemoteStore<ProfileConfiguration>;
     miniSettingsRegistry: {
       /** Define a section for this lifetime and return its metadata updater. */
       registerSection(
