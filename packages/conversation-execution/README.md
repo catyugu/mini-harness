@@ -71,7 +71,7 @@ See [execution](../../docs/subsystems/execution.md) and [the Session Log format]
 
 ## Conversation tool policy
 
-The default policy plugin provides `harnessToolPolicy` for tool admission and `harnessConversationPermissions` for the conversation's persisted mode. Read-only mode restricts descendants to tools tagged `readOnly`. The policy stores the mode in a keyed, session-scoped record and owns its HTTP routes.
+The default policy plugin provides `harnessToolPolicy` for tool admission and `harnessConversationPermissions` for the conversation's persisted mode. Read-only mode restricts descendants to tools tagged `readOnly`. The policy stores the mode in a keyed, session-scoped record and owns its HTTP routes. It emits `conversation/permission-changed` after a new mode is committed.
 
 Conversation Execution stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs.
 

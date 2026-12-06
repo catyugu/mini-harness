@@ -16,7 +16,7 @@ Enable **Persistent terminals** in Built-in plugins. It uses the default interpr
 
 The terminal stores one bounded text stream, combining stdout and stderr. It removes ANSI display controls and measures cursors in UTF-8 bytes. A stale cursor returns the retained tail and sets `truncated`. Reads distinguish output, wait timeout and terminal exit. Input may still be running when a wait ends. Cancelling the wait leaves the terminal and already-written input in place.
 
-A conversation can hold up to eight running or exited terminals. An exited terminal releases its native process and retains its final output until closed. Terminals survive Runs and browser disconnects. Session deletion, plugin or provider unload, and harness shutdown drain affected resources. The owning conversation alone can access its IDs. Terminal state is process-local and disappears on restart. Shells, REPLs and line-oriented debuggers are the intended interactive workflows.
+A conversation can hold up to eight running or exited terminals. An exited terminal releases its native process and retains its final output until closed. Terminals survive Runs and browser disconnects. Session deletion, plugin or provider unload, and harness shutdown drain affected resources. Changing which scoped Process provider opens new terminals leaves existing terminals with their original provider. The owning conversation alone can access its IDs. Terminal state is process-local and disappears on restart. Shells, REPLs and line-oriented debuggers are the intended interactive workflows.
 
 ## Approvals
 

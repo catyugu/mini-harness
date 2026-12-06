@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { constants } from 'node:os';
 import { Readable } from 'node:stream';
@@ -6,26 +8,58 @@ import { cancelWith } from './executor.ts';
 
 const require = createRequire(import.meta.url);
 
-export function loadPty(): typeof import('@lydell/node-pty') {
+const exec = promisify(execFile);
+type NativePty = typeof import('@lydell/node-pty');
+
+export function loadPty(): NativePty | undefined {
   try {
     return require('@lydell/node-pty');
-  } catch (cause) {
-    throw new Error(
-      'Native PTY is unavailable. Install mini-harness with optional dependencies on a supported platform.',
-      { cause },
-    );
+  } catch {
+    // The distribution is optional and its binary may be missing or unloadable.
+    return undefined;
   }
 }
 
-export function startTerminal(command: TerminalCommand, signal: AbortSignal): RunningTerminal {
+async function terminateDescendants(pid: number) {
+  const { stdout } = await exec('ps', ['-ax', '-o', 'pid=', '-o', 'ppid='], { timeout: 2000 });
+  const children = new Map<number, number[]>();
+  for (const row of stdout.trim().split('\n')) {
+    const [child, parent] = row.trim().split(/\s+/).map(Number);
+    const siblings = children.get(parent) ?? [];
+    siblings.push(child);
+    children.set(parent, siblings);
+  }
+  if (!children.get(process.pid)?.includes(pid)) return;
+  const tree = [pid];
+  for (const parent of tree) {
+    const descendants = children.get(parent);
+    if (descendants) tree.push(...descendants);
+  }
+  for (const child of tree.slice(1).reverse()) {
+    try {
+      process.kill(child, 'SIGKILL');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    }
+  }
+}
+
+export function startTerminal(
+  native: NativePty,
+  command: TerminalCommand,
+  signal: AbortSignal,
+): RunningTerminal {
   signal.throwIfAborted();
   const { file, args = [], cwd, env = process.env, columns = 100, rows = 30 } = command;
-  const pty = loadPty().spawn(file, [...args], {
+  const windows = process.platform === 'win32';
+  const pty = native.spawn(file, [...args], {
     cwd,
     env,
     cols: columns,
     rows,
     name: 'xterm',
+    // The system ConPTY path in node-pty leaves its input handle open on kill.
+    useConptyDll: windows,
   });
   const output = new Readable({
     encoding: 'utf8',
@@ -34,7 +68,7 @@ export function startTerminal(command: TerminalCommand, signal: AbortSignal): Ru
     },
   });
   let state: 'running' | 'terminating' | 'exited' = 'running';
-  let force: NodeJS.Timeout | undefined;
+  let termination: Promise<void> | undefined;
   const data = pty.onData((text) => {
     if (!output.push(text, 'utf8') && state === 'running') pty.pause();
   });
@@ -42,29 +76,34 @@ export function startTerminal(command: TerminalCommand, signal: AbortSignal): Ru
     if (state !== 'running') return;
     state = 'terminating';
     pty.resume();
-    pty.kill();
-    // Let an interactive Unix shell hang up its jobs before forcing exit.
-    if (process.platform !== 'win32') force = setTimeout(() => pty.kill('SIGKILL'), 500);
+    if (windows) {
+      pty.kill();
+      return;
+    }
+    // Interactive shells put jobs in separate process groups.
+    termination = terminateDescendants(pty.pid).finally(() => {
+      if (state !== 'exited') pty.kill('SIGKILL');
+    });
+    void termination.catch(() => {});
   }
   function write(input: string) {
     if (state !== 'running') throw new Error('Terminal is no longer running');
     pty.write(input);
   }
   const release = cancelWith(signal, terminate);
-  const finished = new Promise<ProcessExit>((resolve) => {
+  const finished = new Promise<ProcessExit>((resolve, reject) => {
     const exit = pty.onExit(({ exitCode, signal }) => {
       state = 'exited';
-      clearTimeout(force);
       release();
       data.dispose();
       exit.dispose();
       output.push(null);
       const signals = Object.entries(constants.signals) as [NodeJS.Signals, number][];
-      resolve(
-        signal
-          ? { code: null, signal: signals.find(([, number]) => number === signal)?.[0] ?? null }
-          : { code: exitCode, signal: null },
-      );
+      const status = signal
+        ? { code: null, signal: signals.find(([, number]) => number === signal)?.[0] ?? null }
+        : { code: exitCode, signal: null };
+      if (termination) void termination.then(() => resolve(status), reject);
+      else resolve(status);
     });
   });
   return {

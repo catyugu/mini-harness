@@ -59,11 +59,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
             resolve(decision);
             break;
           case 'deny':
-            reject(
-              new ApprovalDenied(
-                info.kind === 'terminal' ? 'Terminal denied by user' : 'Command denied by user',
-              ),
-            );
+            reject(new ApprovalDenied('Execution denied by user'));
             break;
           case 'expired':
             reject(new ApprovalDenied('User approval expired'));
@@ -95,7 +91,14 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     const key = JSON.stringify([dialect.id, dialect.file, cwd, source]);
     if (approvedCommands.get(sessionId)?.has(key)) return;
     const grant = await request(
-      { sessionId, cwd, kind: 'command', interpreter: dialect.file, command: source, reason },
+      {
+        sessionId,
+        cwd,
+        interpreter: dialect.file,
+        title: 'Dangerous command: ' + reason,
+        message: source,
+        choices: approvalChoices,
+      },
       signal,
     );
     const mode = permission(sessionId, 'shell', signal, caller);
@@ -117,12 +120,12 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     if (permission(sessionId, 'terminal_open', signal, caller) === 'fullAccess') return 'fullAccess';
     const grant = await request(
       {
-        kind: 'terminal',
         sessionId,
         cwd,
         interpreter,
-        command: '',
-        reason: 'Allow this interactive terminal to run programs until it is closed?',
+        title: 'Interactive terminal',
+        message: 'Allow this interactive terminal to run programs until it is closed?',
+        choices: ['deny', 'once'],
       },
       signal,
     );
@@ -136,14 +139,15 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     for (const { info, settle } of pending.values()) if (info.sessionId === sessionId) settle(decision);
   }
 
+  ctx.on('conversation/permission-changed', (id) => {
+    if (ctx.get('harnessConversationPermissions')?.get(id) === 'fullAccess') settleSession(id, 'fullAccess');
+  });
   ctx.effect(() => changes.register('shell-approvals'));
   ctx.effect(() => {
     const changed = (event: Event) => {
       if (!(event instanceof CustomEvent) || event.detail.deleted) return;
       const { id } = event.detail;
       if (sessions.logError(id)) settleSession(id, 'cancelled');
-      else if (pending.size && ctx.get('harnessConversationPermissions')?.get(id) === 'fullAccess')
-        settleSession(id, 'fullAccess');
     };
     sessions.events.addEventListener('change', changed);
     return () => sessions.events.removeEventListener('change', changed);
@@ -171,13 +175,13 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     web.effect(() =>
       web.harnessRoutes.register('POST', '/api/shell/approvals', async ({ body }) => {
         const input = (await body()) as { id?: unknown; choice?: unknown } | null;
-        if (typeof input?.id !== 'string' || !approvalChoices.some((choice) => choice === input.choice))
+        if (typeof input?.id !== 'string')
           throw new DomainError('invalid_input', 'Choose an approval decision');
         const request = pending.get(input.id);
         if (!request) throw new DomainError('conflict', 'Approval is no longer pending');
-        if (request.info.kind === 'terminal' && input.choice === 'session')
-          throw new DomainError('invalid_input', 'Terminal approval applies to one terminal');
-        request.settle(input.choice as ApprovalChoice);
+        const choice = request.info.choices.find((choice) => choice === input.choice);
+        if (!choice) throw new DomainError('invalid_input', 'This approval does not allow that choice');
+        request.settle(choice);
         return { ok: true };
       }),
     );
@@ -188,9 +192,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
         async ({ params }) => {
           sessions.assertAvailable(params.id);
           approvedCommands.delete(params.id);
-          for (const { info, settle } of pending.values()) {
-            if (info.sessionId === params.id && info.kind === 'terminal') settle('cancelled');
-          }
+          settleSession(params.id, 'cancelled');
           await ctx.parallel('shell/approvals-cleared', params.id);
           return { ok: true };
         },

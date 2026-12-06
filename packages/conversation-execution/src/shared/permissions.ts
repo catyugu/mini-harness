@@ -6,6 +6,9 @@ export interface ConversationPermissions {
 }
 
 declare module 'mini-harness/cordis' {
+  interface Events {
+    'conversation/permission-changed'(sessionId: string): void;
+  }
   interface Context {
     harnessConversationPermissions: ConversationPermissions;
   }

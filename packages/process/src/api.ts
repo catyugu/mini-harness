@@ -41,11 +41,14 @@ export interface RunningTerminal {
   terminate(): void;
 }
 
-export interface ProcessPort {
-  /** Throws with an explanation if this provider cannot create a native terminal. */
-  checkTerminal(): void;
+export interface TerminalPort {
   startTerminal(command: TerminalCommand, signal?: AbortSignal): RunningTerminal;
+}
+
+export interface ProcessPort {
   start(command: ProcessCommand, signal?: AbortSignal): RunningProcess;
+  /** Native PTY capability, when the provider and host support it. */
+  readonly terminal?: TerminalPort;
 }
 
 declare module 'mini-harness/cordis' {

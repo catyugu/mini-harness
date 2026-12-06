@@ -5,8 +5,8 @@ export interface ShellApproval {
   id: string;
   sessionId: string;
   cwd: string;
-  kind: 'command' | 'terminal';
+  title: string;
   interpreter: string;
-  command: string;
-  reason: string;
+  message: string;
+  choices: readonly ApprovalChoice[];
 }

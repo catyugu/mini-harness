@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import type { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
-import { approvalChoices, type ShellApproval } from '../shared/approval.ts';
+import type { ShellApproval } from '../shared/approval.ts';
 
 const labels = { deny: 'Deny', once: 'Allow once', session: 'Allow for session' };
 
@@ -16,19 +16,17 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApprova
     const heading = document.createElement('header');
     heading.className = 'approval-heading';
     const title = document.createElement('strong');
-    title.textContent =
-      approval.kind === 'terminal' ? 'Interactive terminal' : 'Dangerous command: ' + approval.reason;
+    title.textContent = approval.title;
     const origin = document.createElement('small');
     origin.className = 'ui-meta';
     origin.textContent = approval.interpreter + ' · ' + approval.cwd;
     heading.append(title, origin);
     const message = document.createElement('pre');
     message.className = 'code-block';
-    message.textContent = approval.kind === 'terminal' ? approval.reason : approval.command;
+    message.textContent = approval.message;
     const actions = document.createElement('div');
     actions.className = 'approval-actions';
-    for (const choice of approvalChoices) {
-      if (approval.kind === 'terminal' && choice === 'session') continue;
+    for (const choice of approval.choices) {
       const action = primitives.button(labels[choice], choice === 'once' ? 'primary' : 'secondary');
       action.onclick = async () => {
         if (browser.session()?.id !== approval.sessionId) return;

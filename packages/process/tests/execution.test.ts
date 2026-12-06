@@ -61,12 +61,19 @@ test(
     const code =
       'console.log((process.stdin.isTTY ? "tty-ready " : "pipe-ready ") + process.pid); setInterval(() => {}, 1000)';
     const child = processes.start(node(code));
-    const terminal = processes.startTerminal(node(code));
+    assert.ok(processes.terminal);
+    const terminal = processes.terminal.startTerminal(node(code));
     const pids = await Promise.all([
       readyPid(child.stdout, 'pipe-ready'),
       readyPid(terminal.output, 'tty-ready'),
     ]);
+    const starting = processes.start(node(code));
+    let startingFinished = false;
+    void starting.finished.then(() => {
+      startingFinished = true;
+    });
     await entries.update([]);
+    assert.equal(startingFinished, true);
     assert.equal(terminal.signal.aborted, true);
     await Promise.all([child.finished, terminal.finished]);
     for (const pid of pids) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });

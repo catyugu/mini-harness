@@ -6,7 +6,12 @@ import type { ProcessCommand, TerminalCommand } from '@mini-harness/process/api'
 import { defaultShell, shellDialects, shellIds, type ShellDialect } from '../shared/dialects.ts';
 
 export function shellArgument(available: readonly ShellDialect[]) {
-  return Type.Optional(Type.Enum(available, { type: 'string' }));
+  return Type.Optional(
+    Type.Enum(shellIds, {
+      type: 'string',
+      description: 'Installed interpreters: ' + available.join(', '),
+    }),
+  );
 }
 
 const windows = process.platform === 'win32';

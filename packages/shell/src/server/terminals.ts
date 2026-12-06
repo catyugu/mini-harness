@@ -3,7 +3,6 @@ import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ProcessExit, RunningTerminal, TerminalCommand } from '@mini-harness/process/api';
 import type { ConversationPermission } from '@mini-harness/conversation-execution/permissions';
-import type { SessionChange } from '@mini-harness/sessions/records';
 import type { ShellDialect } from '../shared/dialects.ts';
 import { ApprovalDenied } from './approval.ts';
 import { TerminalOutput } from './terminal-output.ts';
@@ -153,27 +152,22 @@ export function manageTerminals(ctx: Context) {
       },
     }),
   );
-  ctx.effect(() => {
-    const changed = (event: Event) => {
-      const { id, deleted, commit } = (event as CustomEvent<SessionChange>).detail;
-      if (deleted || !terminals.size || (commit && commit.entry.type !== 'plugin-record')) return;
-      const affected = new Set(sessions.descendants([id]));
-      for (const terminal of terminals.values()) {
-        if (!affected.has(terminal.sessionId) || terminal.info().status === 'closing') continue;
-        const caller = standing(terminal.sessionId);
-        const mode = sessions.logError(id)
-          ? 'readOnly'
-          : (caller.get('harnessConversationPermissions')?.get(terminal.sessionId) ?? 'standard');
-        if (
-          mode === 'readOnly' ||
-          caller.get('harnessToolPolicy')?.(terminal.sessionId, { name: 'terminal_open' }) === false ||
-          (mode !== 'fullAccess' && terminal.access === 'fullAccess')
-        )
-          retire(terminal);
-      }
-    };
-    sessions.events.addEventListener('change', changed);
-    return () => sessions.events.removeEventListener('change', changed);
+  ctx.on('conversation/permission-changed', (id) => {
+    if (!terminals.size) return;
+    const affected = new Set(sessions.descendants([id]));
+    for (const terminal of terminals.values()) {
+      if (!affected.has(terminal.sessionId) || terminal.info().status === 'closing') continue;
+      const caller = standing(terminal.sessionId);
+      const mode = sessions.logError(terminal.sessionId)
+        ? 'readOnly'
+        : (caller.get('harnessConversationPermissions')?.get(terminal.sessionId) ?? 'standard');
+      if (
+        mode === 'readOnly' ||
+        caller.get('harnessToolPolicy')?.(terminal.sessionId, { name: 'terminal_open' }) === false ||
+        (mode !== 'fullAccess' && terminal.access === 'fullAccess')
+      )
+        retire(terminal);
+    }
   });
   ctx.effect(() => async () => {
     await Promise.all([...terminals.values()].map(close));
@@ -196,8 +190,9 @@ export function manageTerminals(ctx: Context) {
       const mode = ctx.harnessShell.approvals.permission(id, 'terminal_open', signal, caller);
       if (mode !== 'fullAccess' && access === 'fullAccess')
         throw new ApprovalDenied('Full access was revoked');
-      const provider = caller.get('harnessProcess');
-      if (!provider) throw new DomainError('unavailable', 'Process provider is unavailable');
+      const provider = caller.get('harnessProcess')?.terminal;
+      if (!provider)
+        throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
       const child = provider.startTerminal(command, owner);
       const terminal = new Terminal(id, shell, command.cwd, access, child, ctx.harnessShell.maxOutputBytes, {
         changed: () => invalidate(id),

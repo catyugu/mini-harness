@@ -18,7 +18,11 @@ const timeoutMs = Type.Optional(
 );
 
 export function registerTerminalTools(ctx: Context) {
-  ctx.harnessProcess.checkTerminal();
+  if (!ctx.harnessProcess.terminal)
+    throw new DomainError(
+      'unavailable',
+      'Native PTY is unavailable. Install optional dependencies on a supported platform.',
+    );
   const { shells, approvals } = ctx.harnessShell;
   const sessions = ctx.harnessSessions;
   const terminals = manageTerminals(ctx);
@@ -36,22 +40,12 @@ export function registerTerminalTools(ctx: Context) {
         mode: ConversationPermission;
       },
     ) => unknown,
+    visible = (id: string) => Boolean(sessions.get(id)),
   ) {
     ctx.effect(() =>
       ctx.harnessTools.register({
         name,
-        visible: (id) => {
-          if (!sessions.get(id)?.workspaceId || !shells.available.length) return false;
-          try {
-            const provider = terminals.standing(id).get('harnessProcess');
-            if (!provider) return false;
-            provider.checkTerminal();
-            return true;
-          } catch {
-            // Scoped process providers can decline terminal support.
-            return false;
-          }
-        },
+        visible,
         resolve: (id, caller = ctx) =>
           defineTool({
             name,
@@ -88,6 +82,12 @@ export function registerTerminalTools(ctx: Context) {
         cursor: 0,
       };
     },
+    (id) =>
+      Boolean(
+        sessions.get(id)?.workspaceId &&
+          shells.available.length &&
+          terminals.standing(id).get('harnessProcess')?.terminal,
+      ),
   );
 
   register(
