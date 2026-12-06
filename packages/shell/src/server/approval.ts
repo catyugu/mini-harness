@@ -118,7 +118,6 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     cwd: string,
     interpreter: string,
     signal: AbortSignal,
-    caller: Context,
     mode: ConversationPermission,
   ): Promise<TerminalAccess> {
     if (mode === 'fullAccess') return 'fullAccess';
@@ -133,10 +132,10 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       },
       signal,
     );
-    if (grant !== 'fullAccess') return 'explicit';
-    if (permission(sessionId, 'terminal_open', signal, caller) !== 'fullAccess')
-      throw new ApprovalDenied('Full access was revoked');
-    return 'fullAccess';
+    // The request can settle with Full access when the conversation upgrades
+    // while it waits; the caller re-validates the conversation before it starts
+    // the terminal.
+    return grant === 'fullAccess' ? 'fullAccess' : 'explicit';
   }
 
   function settleSession(sessionId: string, decision: 'fullAccess' | 'cancelled') {

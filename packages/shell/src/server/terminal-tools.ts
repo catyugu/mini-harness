@@ -76,11 +76,11 @@ export function registerTerminalTools(ctx: Context) {
       shells.available.join(', ') +
       '.',
     Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
-    async (args, { id, caller, signal, mode }) => {
+    async (args, { id, signal, mode }) => {
       const cwd = sessions.workspacePath(id);
       if (!cwd) throw new DomainError('unavailable', 'Terminal requires a workspace');
       const dialect = shells.select(args.shell);
-      const access = await approvals.terminal(id, cwd, dialect.file, signal, caller, mode);
+      const access = await approvals.terminal(id, cwd, dialect.file, signal, mode);
       return {
         ...terminals.open(id, dialect.id, dialect.terminal(cwd, shellEnvironment()), access, signal),
         cursor: 0,

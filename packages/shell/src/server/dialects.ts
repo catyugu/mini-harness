@@ -192,7 +192,7 @@ export function discoverShells(
 
 export function shellArgument(available: readonly ShellDialect[]) {
   return Type.Optional(
-    Type.Enum(shellIds, {
+    Type.Enum([...available], {
       type: 'string',
       description: 'Installed interpreters: ' + available.join(', '),
     }),

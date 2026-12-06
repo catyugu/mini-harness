@@ -36,7 +36,6 @@ export interface ShellApprovals {
     cwd: string,
     interpreter: string,
     signal: AbortSignal,
-    caller: Context,
     mode: ConversationPermission,
   ): Promise<TerminalAccess>;
   permission(sessionId: string, name: string, signal: AbortSignal, caller: Context): ConversationPermission;

@@ -98,9 +98,9 @@ test('Shell preserves native workspace and environment', async (t) => {
   }
   const unavailable = ['cmd', 'powershell', 'pwsh', 'bash', 'sh'].find((id) => !available.includes(id));
   if (unavailable)
-    await assert.rejects(
-      runTool(tool, 'unavailable-dialect', { shell: unavailable, command: 'echo unreachable' }),
-      /unavailable on this host/,
+    assert.throws(
+      () => runTool(tool, 'unavailable-dialect', { shell: unavailable, command: 'echo unreachable' }),
+      /Invalid arguments/,
     );
 });
 
@@ -144,8 +144,8 @@ test('configured interpreter paths replace discovery and a missing path fails ex
   assert.equal(after?.executable, undefined);
   assert.ok(after?.title);
   await assert.rejects(
-    runTool(shellTool(), 'missing-path', { shell: detected.id, command: 'echo unreachable' }),
-    /unavailable on this host/,
+    async () => runTool(shellTool(), 'missing-path', { shell: detected.id, command: 'echo unreachable' }),
+    /Invalid arguments/,
   );
 });
 
@@ -647,6 +647,52 @@ test(
     await app.runtime.configuration.update({ entries: { 'shell-terminal': { disabled: false } } });
     assert.deepEqual(await list(other.id), []);
     assert.equal((await open(other.id)).state, 'finished');
+  },
+);
+
+test(
+  'a terminal approval that outlives a downgrade does not start a terminal',
+  { timeout: 30000 },
+  async (t) => {
+    const { app, request } = await fixture(t);
+    const ctx = app.runtime.plugins.ctx;
+    const session = ctx.harnessSessions.create();
+    const child = ctx.harnessSessions.create({ parentId: session.id });
+    const tool = (name: string, id: string) =>
+      expectPresent(
+        ctx.harnessTools
+          .list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) })
+          .find((candidate) => candidate.name === name),
+        name,
+      );
+    const pending = async () =>
+      (
+        await waitUntil(
+          () => request('/shell/approvals'),
+          ({ body }) => body.length === 1,
+        )
+      ).body[0];
+    const downgrade = (permission: string) =>
+      request('/sessions/' + session.id + '/permissions', 'PATCH', { permission });
+    const listed = async (id: string) => {
+      const result = await runTool(tool('terminal_list', id), 'list', {});
+      const message = result.content[0];
+      if (message?.type !== 'text') assert.fail('Missing terminal list');
+      return JSON.parse(message.text);
+    };
+    for (const subject of [session.id, child.id]) {
+      const opening = runTool(tool('terminal_open', subject), 'open-terminal', {});
+      const approval = await pending();
+      assert.equal((await downgrade('readOnly')).status, 200);
+      assert.equal(
+        (await request('/shell/approvals', 'POST', { id: approval.id, choice: 'once' })).status,
+        200,
+      );
+      assert.equal((await opening).state, 'denied');
+      await downgrade('fullAccess');
+      assert.deepEqual(await listed(subject), []);
+      await downgrade('standard');
+    }
   },
 );
 

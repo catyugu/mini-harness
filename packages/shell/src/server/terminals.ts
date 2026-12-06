@@ -4,6 +4,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { ProcessExit, RunningTerminal, TerminalCommand } from '@mini-harness/process/api';
 import type { ShellDialect } from '../shared/dialects.ts';
 import type { TerminalAccess } from './api.ts';
+import { ApprovalDenied } from './approval.ts';
 import { TerminalOutput } from './terminal-output.ts';
 
 type State = { status: 'running' } | { status: 'exited'; exit: ProcessExit } | { status: 'closing' };
@@ -190,9 +191,15 @@ export function manageTerminals(ctx: Context) {
       signal: AbortSignal,
     ) {
       signal.throwIfAborted();
+      const caller = standing(id);
+      // An approval can wait for the user, so the conversation is validated again
+      // right before a process starts.
+      const mode = ctx.harnessShell.approvals.permission(id, 'terminal_open', signal, caller);
+      if (mode !== 'fullAccess' && access === 'fullAccess')
+        throw new ApprovalDenied('Full access was revoked');
       if (mine(id).length >= maxTerminals)
         throw new DomainError('conflict', 'Close a terminal before opening another in this conversation');
-      const provider = standing(id).get('harnessProcess')?.terminal;
+      const provider = caller.get('harnessProcess')?.terminal;
       if (!provider)
         throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
       const child = provider.start(command, owner);
