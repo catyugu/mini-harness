@@ -71,7 +71,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
           bytes.length +
           ' bytes, stored as ' +
           id +
-          '). This file is not inlined as text. If Shell is enabled, access it in the directory specified by MINI_HARNESS_ATTACHMENTS.';
+          '). This file is not inlined as text. If Shell is enabled, its commands can access the upload by this ID in MINI_HARNESS_ATTACHMENTS.';
     }
   }
   return {

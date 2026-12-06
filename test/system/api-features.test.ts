@@ -138,11 +138,8 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
       { name: 'note.md', mimeType: 'text/plain' },
     ],
   );
-  const directory = app.runtime.plugins.ctx.harnessSessions.attachmentDirectory(session.id);
-  assert.ok(directory);
   for (const [index, file] of user.attachments.entries()) {
     const data = index === 0 ? png : Buffer.from('ATTACHED CONTENT').toString('base64');
-    assert.equal(readFileSync(join(directory, file.id)).toString('base64'), data);
     assert.equal(file.size, Buffer.from(data, 'base64').length);
     assert.deepEqual((await request('/sessions/' + session.id + '/attachments/' + file.id)).body, { data });
   }

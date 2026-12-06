@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { referencedAttachments } from '@mini-harness/sessions/log-api';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -8,7 +12,7 @@ import { ApprovalDenied, setupApprovals } from './approval.ts';
 
 export function setup(ctx: Context) {
   ctx.effect(() => ctx.harnessChanges.register('files'));
-  const workspace = ctx.harnessSessions;
+  const sessions = ctx.harnessSessions;
   const windows = process.platform === 'win32';
   const options = ctx.fiber.effectiveConfig as {
     timeoutMs: number;
@@ -38,7 +42,7 @@ export function setup(ctx: Context) {
       ),
       tags: ['background'],
       execute: async (args, { signal, write }): Promise<ToolResult> => {
-        const cwd = workspace.workspacePath(sessionId);
+        const cwd = sessions.workspacePath(sessionId);
         if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
         try {
           await approvals.authorize(sessionId, cwd, args.command, signal, caller);
@@ -48,23 +52,32 @@ export function setup(ctx: Context) {
         }
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
-        const attachments = ctx.harnessSessions.attachmentDirectory(sessionId);
+        const attachments = sessions.inspectLog(sessionId, (log) => referencedAttachments(log.entries()));
+        const directory = attachments.size ? await mkdtemp(join(tmpdir(), 'mini-harness-attachments-')) : undefined;
         const { maxOutputBytes } = options;
         const timeoutMs = args.timeoutMs ?? options.timeoutMs;
         const env = { ...process.env };
-        if (attachments) env.MINI_HARNESS_ATTACHMENTS = attachments;
-        else delete env.MINI_HARNESS_ATTACHMENTS;
+        delete env.MINI_HARNESS_ATTACHMENTS;
         if (windows) env.PYTHONIOENCODING = 'utf-8';
-        const command: ProcessCommand = windows
-          ? {
-              file: env.ComSpec || 'cmd.exe',
-              args: ['/d', '/s', '/c', '"chcp 65001>nul && ' + args.command + '"'],
-              cwd,
-              env,
-              windowsVerbatimArguments: true,
-            }
-          : { file: '/bin/sh', args: ['-c', args.command], cwd, env };
         try {
+          if (directory) {
+            for (const id of attachments) {
+              signal.throwIfAborted();
+              const bytes = sessions.readAttachment(sessionId, id);
+              if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
+              await writeFile(join(directory, id), bytes, { mode: 0o600, flag: 'wx', signal });
+            }
+            env.MINI_HARNESS_ATTACHMENTS = directory;
+          }
+          const command: ProcessCommand = windows
+            ? {
+                file: env.ComSpec || 'cmd.exe',
+                args: ['/d', '/s', '/c', '"chcp 65001>nul && ' + args.command + '"'],
+                cwd,
+                env,
+                windowsVerbatimArguments: true,
+              }
+            : { file: '/bin/sh', args: ['-c', args.command], cwd, env };
           const startedAt = performance.now();
           const output = await runShellCommand(execution, command, timeoutMs, maxOutputBytes, signal, write);
           const cancelled = output.reason === 'cancelled';
@@ -81,7 +94,8 @@ export function setup(ctx: Context) {
             elapsedMs: performance.now() - startedAt,
           };
         } finally {
-          const workspaceId = workspace.get(sessionId)?.workspaceId;
+          if (directory) await rm(directory, { recursive: true, force: true });
+          const workspaceId = sessions.get(sessionId)?.workspaceId;
           if (workspaceId) ctx.harnessChanges.invalidate('files', workspaceId);
         }
       },
@@ -90,7 +104,7 @@ export function setup(ctx: Context) {
     ctx.harnessTools.register({
       name: 'shell',
       resolve: tool,
-      visible: (id) => Boolean(workspace.get(id)?.workspaceId),
+      visible: (id) => Boolean(sessions.get(id)?.workspaceId),
     }),
   );
 }

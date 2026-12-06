@@ -506,6 +506,9 @@ importers:
       '@mini-harness/process-execution':
         specifier: workspace:*
         version: link:../process-execution
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools
