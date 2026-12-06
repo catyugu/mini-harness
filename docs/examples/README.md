@@ -13,7 +13,7 @@ Add the compiled files to a Profile's `cordis.yml`. Use `module` for server entr
 | [Example panel](browser-panel/web.ts)                                                         | A page, dialog, settings category, message action and optional composer replacement     | Declare `plugin.js` with `module`. The plugin metadata declares `web.js`. See the [UI cookbook](../cookbook/adding-a-ui-component.md).                      |
 | [Task notes](task-notes/README.md)                                                            | A standalone TypeScript plugin using sessions, runs, routes, settings, data and secrets | Build and install the example, then declare its `module` and `browser` exports under one ID with `live: true`.                                              |
 
-For a scoped example, use the `scopes` syntax in [scoped composition](../scoped-providers.md). These examples demonstrate contracts; they do not scan or activate themselves.
+For a scoped example, declare child Entries under the scope binding plugin in [scoped composition](../scoped-providers.md). These examples demonstrate contracts; they do not scan or activate themselves.
 
 ## Verification
 

@@ -48,7 +48,7 @@ flowchart TD
   Browser --> Views[Layout and UI contributions]
 ```
 
-The launcher supplies paths and process controls. Host loads the Profile and passes its server declarations to the Loader, which owns activation and scoped groups. The Web Gateway publishes the browser composition from the Profile and Loader state. Each browser mounts that composition in its own Context. Configuration changes reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
+The launcher supplies paths and process controls. Host mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web Gateway publishes the browser composition from the Profile and Loader state. Each browser mounts that composition in its own Context. Configuration changes reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
 
 ## Message execution
 
