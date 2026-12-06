@@ -29,7 +29,10 @@ export interface SessionChange {
 
 /** The application conversation service. */
 export interface Sessions {
-  /** `change` events carry SessionChange. Log commits are included only after a successful write. */
+  /**
+   * `change` carries SessionChange and includes log commits after a successful write.
+   * `log-fault` carries the session ID after a log failure is recorded.
+   */
   readonly events: EventTarget;
   get(id: string): SessionRecord | undefined;
   scope(id: string): ScopeKey | undefined;

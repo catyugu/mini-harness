@@ -29,8 +29,7 @@ class Terminal {
     limit: number,
     callbacks: { changed(): void; released(terminal: Terminal): void },
   ) {
-    // Some programs wait for a cursor report before reading input. The text
-    // stream has no screen cursor, so report its starting position.
+    // PowerShell's line editor can wait for a cursor report before reading input.
     this.output = new TerminalOutput(limit, () => child.write('\x1b[1;1R'));
     this.providerReleased = () => callbacks.released(this);
     child.signal.addEventListener('abort', this.providerReleased, { once: true });
@@ -160,9 +159,7 @@ export function manageTerminals(ctx: Context) {
     for (const terminal of terminals.values()) {
       if (!affected.has(terminal.sessionId) || terminal.info().status === 'closing') continue;
       const caller = standing(terminal.sessionId);
-      const mode = sessions.logError(terminal.sessionId)
-        ? 'readOnly'
-        : (caller.get('harnessConversationPermissions')?.get(terminal.sessionId) ?? 'standard');
+      const mode = caller.get('harnessConversationPermissions')?.get(terminal.sessionId) ?? 'standard';
       if (
         mode === 'readOnly' ||
         caller.get('harnessToolPolicy')?.(terminal.sessionId, { name: 'terminal_open' }) === false ||
@@ -170,6 +167,11 @@ export function manageTerminals(ctx: Context) {
       )
         retire(terminal);
     }
+  });
+  ctx.effect(() => {
+    const logFault = (event: Event) => mine((event as CustomEvent<string>).detail).forEach(retire);
+    sessions.events.addEventListener('log-fault', logFault);
+    return () => sessions.events.removeEventListener('log-fault', logFault);
   });
   ctx.effect(() => async () => {
     await Promise.all([...terminals.values()].map(close));

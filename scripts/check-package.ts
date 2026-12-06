@@ -16,6 +16,7 @@ import { createFixturePaths, createMockProvider } from '../test/support/mock-pro
 const execFile = promisify(exec);
 const mathPrompt = 'Render the installed fraction';
 const terminalPrompt = 'Open an installed terminal';
+const terminalReadPrompt = 'Read installed terminal ';
 const npmPath =
   process.env.MINI_HARNESS_NPM_CLI ??
   resolve(
@@ -44,6 +45,11 @@ async function checkPackage() {
     if (prompt === 'Pack smoke test')
       return { tool: 'save_task_note', args: { note: 'Installed SDK recorded progress' } };
     if (prompt === terminalPrompt) return { tool: 'terminal_open', args: {} };
+    if (prompt?.startsWith(terminalReadPrompt))
+      return {
+        tool: 'terminal_read',
+        args: { id: prompt.slice(terminalReadPrompt.length), timeoutMs: 5000 },
+      };
     if (prompt === mathPrompt) return String.raw`The fraction is $\frac{1}{2}$.`;
     return 'Mock response';
   });
@@ -135,6 +141,10 @@ async function checkPackage() {
     );
     const published = join(installed, 'node_modules', name);
     const manifest = JSON.parse(await readFile(join(published, 'package.json'), 'utf8'));
+    assert.ok(
+      manifest.dependencies['@lydell/node-pty'],
+      'The installed package must require its PTY backend',
+    );
     for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies'])
       assert.doesNotMatch(JSON.stringify(manifest[section] ?? {}), /@mini-harness\/|workspace:\*/);
     const publicExports = manifest.exports as Record<string, { types: string; default: string }>;
@@ -409,19 +419,25 @@ async function checkPackage() {
       const response = await write('/api/settings', 'PATCH', patch);
       assert.equal(response.status, 200, await response.text());
     };
-    await configure({ entries: { 'shell-terminal': { disabled: false } } });
     assert.equal(
       (await write('/api/sessions/' + scopedId + '/permissions', 'PATCH', { permission: 'fullAccess' }))
         .status,
       200,
     );
-    await runIn(scopedId, { message: terminalPrompt });
-    const terminalHistory = (await (await get('/api/sessions/' + scopedId + '/history')).json()).timeline;
-    const terminalResult = toolRecords(terminalHistory).at(-1)?.content;
-    const output = terminalResult?.content?.[0];
-    assert.equal(terminalResult?.state, 'finished');
-    if (output?.type !== 'text') throw new Error('Missing installed terminal tool result');
-    assert.equal(JSON.parse(output.text).status, 'running');
+    const runTerminal = async (message: string) => {
+      await runIn(scopedId, { message });
+      const history = (await (await get('/api/sessions/' + scopedId + '/history')).json()).timeline;
+      const result = toolRecords(history).at(-1)?.content;
+      assert.equal(result?.state, 'finished');
+      const output = result?.content?.[0];
+      if (output?.type !== 'text') throw new Error('Missing installed terminal tool result');
+      return JSON.parse(output.text);
+    };
+    const terminal = await runTerminal(terminalPrompt);
+    assert.equal(terminal.status, 'running');
+    const prompt = await runTerminal(terminalReadPrompt + terminal.id);
+    assert.equal(prompt.status, 'output');
+    assert.match(prompt.output, /\S/);
     await configure({ entries: { 'shell-terminal': { disabled: true } } });
     await configure({
       scopes: {

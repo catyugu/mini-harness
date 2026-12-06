@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 
-// Strip display controls even when a CSI, OSC or other escape string spans native chunks.
+// Filter display controls across chunks. The cursor query is the sole interactive reply.
 const stringControls = [144, 152, 157, 158, 159];
 
 class TerminalText {

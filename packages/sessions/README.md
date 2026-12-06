@@ -50,7 +50,7 @@ Providers register `beforeDelete` participants to quiesce their work before remo
 
 Deletion first blocks affected conversations and descendants, then drains participants. It commits catalog removal and a cleanup journal before removing scoped Profile configuration and persisted data. Startup completes a committed cleanup journal. Export refuses busy conversations and includes all branches and original uploads. Neither export nor deletion changes project directories.
 
-Malformed logs are reported through diagnostics and isolated to their conversation. [Session log](../../docs/session-log.md) is the authoritative reference for record framing, durability, recovery, branch selection and export format.
+Malformed logs are reported through diagnostics and isolated to their conversation. The `log-fault` event on `sessions.events` carries the affected conversation ID after the diagnostic is recorded. [Session log](../../docs/session-log.md) is the authoritative reference for record framing, durability, recovery, branch selection and export format.
 
 ## Providing persistence
 

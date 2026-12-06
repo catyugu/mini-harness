@@ -5,7 +5,7 @@ import { writePlugin } from '../support/plugin-fixture.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StreamEvent } from '@mini-harness/conversation-execution/stream';
 import { realpath } from 'node:fs/promises';
@@ -332,7 +332,6 @@ test(
       return 'Done';
     });
     const ctx = app.runtime.plugins.ctx;
-    await app.runtime.configuration.update({ entries: { 'shell-terminal': { disabled: false } } });
     const { id } = ctx.harnessSessions.create();
     ctx.harnessConversationPermissions.set(id, 'fullAccess');
     const { id: sibling } = ctx.harnessSessions.create();
@@ -484,7 +483,6 @@ test(
   async (t) => {
     const { app, request } = await fixture(t);
     const ctx = app.runtime.plugins.ctx;
-    await app.runtime.configuration.update({ entries: { 'shell-terminal': { disabled: false } } });
     const session = ctx.harnessSessions.create();
     const child = ctx.harnessSessions.create({ parentId: session.id });
     const permissions = ctx.harnessConversationPermissions;
@@ -554,13 +552,13 @@ test(
 );
 
 test(
-  'installed Shell dialects keep state and closing a terminal stops its jobs',
+  'installed Shell dialects keep state and a session log fault closes the terminal and its jobs',
   { timeout: 35000 },
   async (t) => {
-    const { app, request } = await fixture(t);
+    const { app, paths, request } = await fixture(t);
     const ctx = app.runtime.plugins.ctx;
-    await app.runtime.configuration.update({ entries: { 'shell-terminal': { disabled: false } } });
-    const { id } = ctx.harnessSessions.create();
+    const sessions = ctx.harnessSessions;
+    const { id, workspaceId } = sessions.create();
     ctx.harnessConversationPermissions.set(id, 'fullAccess');
     const call = async (name: string, args: Record<string, unknown>) => {
       const tool = expectPresent(
@@ -620,7 +618,12 @@ test(
     const front = /JOB-FRONT:(\d+)/;
     const running = await observe(terminal.id, (output) => marks.test(output) && front.test(output));
     const pids = [Number(marks.exec(running)?.[1]), Number(front.exec(running)?.[1])];
-    await call('terminal_close', { id: terminal.id });
+    const log = sessions.log(id);
+    log.append({ type: 'branch' });
+    assert.ok(workspaceId);
+    truncateSync(join(paths.home, 'sessions', workspaceId.slice(0, 16), id + '.jsonl'), 0);
+    assert.throws(() => log.append({ type: 'branch' }), /Could not write conversation log/);
+    await assert.rejects(call('terminal_open', {}), /Conversation log is unavailable/);
     // The shell may hand reaping of jobs over to the system after it exits.
     const stopped = await waitUntil(
       () =>

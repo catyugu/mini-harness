@@ -36,6 +36,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
   function permission(sessionId: string, name: string, signal: AbortSignal, caller: Context) {
     signal.throwIfAborted();
     sessions.assertAvailable(sessionId);
+    if (name === 'terminal_open' && sessions.logError(sessionId))
+      throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
     const mode = caller.get('harnessConversationPermissions')?.get(sessionId) ?? 'standard';
     if (mode === 'readOnly' || caller.get('harnessToolPolicy')?.(sessionId, { name }) === false)
       throw new ApprovalDenied('Tool denied by conversation policy: ' + name);
@@ -144,13 +146,9 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
   });
   ctx.effect(() => changes.register('shell-approvals'));
   ctx.effect(() => {
-    const changed = (event: Event) => {
-      if (!(event instanceof CustomEvent) || event.detail.deleted) return;
-      const { id } = event.detail;
-      if (sessions.logError(id)) settleSession(id, 'cancelled');
-    };
-    sessions.events.addEventListener('change', changed);
-    return () => sessions.events.removeEventListener('change', changed);
+    const logFault = (event: Event) => settleSession((event as CustomEvent<string>).detail, 'cancelled');
+    sessions.events.addEventListener('log-fault', logFault);
+    return () => sessions.events.removeEventListener('log-fault', logFault);
   });
   ctx.effect(() =>
     sessions.beforeDelete({

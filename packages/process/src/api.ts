@@ -34,6 +34,7 @@ export interface RunningTerminal {
   readonly signal: AbortSignal;
   /** A single UTF-8 stream containing both stdout and stderr. */
   readonly output: Readable;
+  /** Settles after the terminal exits and its I/O resources are released. */
   readonly finished: Promise<ProcessExit>;
   write(input: string): void;
   interrupt(): void;
@@ -47,7 +48,7 @@ export interface TerminalPort {
 
 export interface ProcessPort {
   start(command: ProcessCommand, signal?: AbortSignal): RunningProcess;
-  /** Native PTY capability, when the provider and host support it. */
+  /** Optional for providers that only support ordinary processes. */
   readonly terminal?: TerminalPort;
 }
 

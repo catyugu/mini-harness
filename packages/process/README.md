@@ -13,6 +13,8 @@ In both APIs, supplying `env` replaces the inherited environment. `finished` set
 
 ## Lifetime and installation
 
-The base Profile mounts the provider as `process`. Its Fiber aborts and drains owned processes on unload. Caller signals can shorten resource lifetime. Ordinary process cancellation terminates its process group on POSIX or uses Windows tree termination. Terminal termination closes the PTY and its attached programs on Windows. On POSIX it signals the Shell's descendants across job-control process groups and terminates the Shell. Deliberately detached processes can outlive the terminal.
+The base Profile mounts the provider as `process`. Its Fiber aborts and drains owned processes on unload. Caller signals can shorten resource lifetime. Ordinary process cancellation terminates its process group on POSIX or uses Windows tree termination. Windows terminal termination closes the pseudoconsole and its attached jobs.
 
-PTY loads on demand from the optional `@lydell/node-pty` distribution of node-pty. It ships native binaries for Linux, macOS and Windows on x64 and arm64. Windows uses the ConPTY runtime shipped with the dependency. [Upstream platform and installation details](https://github.com/lydell/node-pty).
+On POSIX, explicit termination takes a snapshot of the shell's descendant processes across job-control groups, signals those jobs and terminates the shell. Jobs that detach, are reparented or start after the snapshot can survive. On natural shell exit, remaining jobs depend on the shell and OS hangup behavior.
+
+The shipped provider always supplies PTY through its required `@lydell/node-pty` dependency. A standard npm install selects the prebuilt binary for Linux, macOS or Windows on x64 or arm64. Keep optional _transitive_ dependencies enabled so npm installs that binary. If it cannot load, the provider surfaces the installation error. Windows uses the ConPTY runtime shipped with the dependency. [Upstream platform and installation details](https://github.com/lydell/node-pty).

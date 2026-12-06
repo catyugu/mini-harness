@@ -1,8 +1,8 @@
 import type { Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import type { ProcessExit, ProcessPort, TerminalPort } from './api.ts';
+import type { ProcessExit, ProcessPort } from './api.ts';
 import { startProcess } from './executor.ts';
-import { loadPty, startTerminal } from './terminal.ts';
+import { startTerminal } from './terminal.ts';
 
 export const metadata: PluginInfo = {
   title: 'Process',
@@ -25,23 +25,14 @@ const plugin: Plugin.Object = {
       return child;
     }
     const lifetime = (signal?: AbortSignal) => (signal ? AbortSignal.any([owner, signal]) : owner);
-    let terminal: TerminalPort | null | undefined;
     const port: ProcessPort = {
       start(command, signal) {
         return own(startProcess(command, lifetime(signal)));
       },
-      get terminal() {
-        if (terminal === undefined) {
-          const native = loadPty();
-          terminal = native
-            ? {
-                startTerminal(command, signal) {
-                  return own(startTerminal(native, command, lifetime(signal)));
-                },
-              }
-            : null;
-        }
-        return terminal ?? undefined;
+      terminal: {
+        startTerminal(command, signal) {
+          return own(startTerminal(command, lifetime(signal)));
+        },
       },
     };
     ctx.provide('harnessProcess', port);

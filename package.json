@@ -44,6 +44,7 @@
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.6.0",
+    "@lydell/node-pty": "1.2.0-beta.18",
     "@standard-schema/spec": "1.1.0",
     "ignore": "7.0.8",
     "re2-wasm": "1.0.2",
@@ -254,8 +255,5 @@
       "default": "./dist/packages/conversation-execution/src/model-audit.js"
     }
   },
-  "packageManager": "pnpm@10.34.9",
-  "optionalDependencies": {
-    "@lydell/node-pty": "1.2.0-beta.18"
-  }
+  "packageManager": "pnpm@10.34.9"
 }

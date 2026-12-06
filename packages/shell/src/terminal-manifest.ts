@@ -4,8 +4,7 @@ import { registerTerminalTools } from './server/terminal-tools.ts';
 
 export const metadata: PluginInfo = {
   title: 'Persistent terminals',
-  description:
-    'Expose native interactive terminals to the agent. Requires Shell and the optional PTY dependency.',
+  description: 'Expose native interactive terminals to the agent',
   icon: 'terminal',
 };
 

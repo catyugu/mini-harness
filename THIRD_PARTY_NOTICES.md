@@ -16,4 +16,4 @@ The npm tarball includes the corresponding framework notices under `dist/vendor/
 
 The prompt editor bundles CodeMirror and its browser dependencies. Their notices are included in `dist/packages/conversation/src/browser/vendor/`. Profile parsing uses the `yaml` npm package (ISC).
 
-Native terminal support uses the optional `@lydell/node-pty` distribution of Microsoft node-pty (MIT). Its license is provided by the npm packages.
+Native terminal support uses the `@lydell/node-pty` distribution of Microsoft node-pty (MIT). Its license is provided by the npm packages.

@@ -1,25 +1,13 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { createRequire } from 'node:module';
 import { constants } from 'node:os';
-import { Readable, type Writable } from 'node:stream';
-import type { Worker } from 'node:worker_threads';
+import { Readable } from 'node:stream';
+import { spawn } from '@lydell/node-pty';
 import type { ProcessExit, RunningTerminal, TerminalCommand } from './api.ts';
+import { releaseConpty } from './conpty.ts';
 import { cancelWith } from './executor.ts';
 
-const require = createRequire(import.meta.url);
-
 const exec = promisify(execFile);
-type NativePty = typeof import('@lydell/node-pty');
-
-export function loadPty(): NativePty | undefined {
-  try {
-    return require('@lydell/node-pty');
-  } catch {
-    // The distribution is optional and its binary may be missing or unloadable.
-    return undefined;
-  }
-}
 
 async function terminateDescendants(pid: number) {
   const { stdout } = await exec('ps', ['-ax', '-o', 'pid=', '-o', 'ppid='], { timeout: 2000 });
@@ -45,27 +33,11 @@ async function terminateDescendants(pid: number) {
   }
 }
 
-function releaseConpty(pty: import('@lydell/node-pty').IPty): Promise<number> {
-  // In the pinned node-pty build, the Windows exit event is driven by the
-  // output socket. It doesn't release the input handle or the outlet worker.
-  const { inSocket, _conoutSocketWorker } = (
-    pty as unknown as {
-      _agent: { inSocket: Writable; _conoutSocketWorker: { _worker: Worker } };
-    }
-  )._agent;
-  inSocket.destroy();
-  return _conoutSocketWorker._worker.terminate();
-}
-
-export function startTerminal(
-  native: NativePty,
-  command: TerminalCommand,
-  signal: AbortSignal,
-): RunningTerminal {
+export function startTerminal(command: TerminalCommand, signal: AbortSignal): RunningTerminal {
   signal.throwIfAborted();
   const { file, args = [], cwd, env = process.env, columns = 100, rows = 30 } = command;
   const windows = process.platform === 'win32';
-  const pty = native.spawn(file, [...args], {
+  const pty = spawn(file, [...args], {
     cwd,
     env,
     cols: columns,
@@ -104,7 +76,7 @@ export function startTerminal(
     pty.write(input);
   }
   const release = cancelWith(signal, terminate);
-  const finished = new Promise<ProcessExit>((resolve, reject) => {
+  const exited = new Promise<ProcessExit>((resolve) => {
     const exit = pty.onExit(({ exitCode, signal }) => {
       state = 'exited';
       release();
@@ -115,14 +87,16 @@ export function startTerminal(
       const status = signal
         ? { code: null, signal: signals.find(([, number]) => number === signal)?.[0] ?? null }
         : { code: exitCode ?? null, signal: null };
-      const cleanup = windows ? releaseConpty(pty) : termination;
-      if (cleanup) void cleanup.then(() => resolve(status), reject);
-      else resolve(status);
+      resolve(status);
     });
   });
   return {
     output,
-    finished,
+    finished: exited.then(async (status) => {
+      if (windows) await releaseConpty(pty);
+      else await termination;
+      return status;
+    }),
     signal,
     write,
     interrupt: () => write('\x03'),

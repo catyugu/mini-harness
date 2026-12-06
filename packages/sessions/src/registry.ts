@@ -250,6 +250,7 @@ export class SessionRegistry implements Sessions {
     if (this.logErrors.get(id) === detail) return;
     this.logErrors.set(id, detail);
     console.error('Conversation log ' + id, error);
+    this.events.dispatchEvent(new CustomEvent<string>('log-fault', { detail: id }));
     this.notify(id);
   }
 
