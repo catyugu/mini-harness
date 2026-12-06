@@ -2,7 +2,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
 import type { ProcessLaunch } from '@mini-harness/process/api';
 import type { ShellDialect } from '../shared/dialects.ts';
-import { ApprovalDenied, type ShellApprovals, type TerminalAccess } from './approval.ts';
+import { ApprovalDenied, toolPermission, type ShellApprovals, type TerminalAccess } from './approval.ts';
 import { Terminal } from './terminal.ts';
 
 const maxTerminals = 8;
@@ -16,6 +16,7 @@ export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutp
   const owner = ctx.fiber.signal;
   const standing = (id: string) => ctx.harnessProfileScopes.context(`session:${id}`);
   const mine = (id: string) => [...terminals.values()].filter(({ sessionId }) => sessionId === id);
+  const isOperable = (terminal: Terminal) => terminal.status !== 'closing';
 
   async function close(terminal: Terminal) {
     try {
@@ -31,7 +32,7 @@ export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutp
 
   function requireTerminal(id: string, terminalId: string) {
     const terminal = terminals.get(terminalId);
-    if (terminal?.sessionId !== id || terminal.status === 'closing')
+    if (terminal?.sessionId !== id || !isOperable(terminal))
       throw new DomainError('not_found', 'Terminal not found in this conversation');
     return terminal;
   }
@@ -74,15 +75,10 @@ export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutp
     if (!terminals.size) return;
     const affected = new Set(sessions.descendants([id]));
     for (const terminal of terminals.values()) {
-      if (!affected.has(terminal.sessionId) || terminal.status === 'closing') continue;
+      if (!affected.has(terminal.sessionId) || !isOperable(terminal)) continue;
       const caller = standing(terminal.sessionId);
-      const mode = caller.get('harnessConversationPermissions')?.get(terminal.sessionId) ?? 'standard';
-      if (
-        mode === 'readOnly' ||
-        caller.get('harnessToolPolicy')?.(terminal.sessionId, { name: 'terminal_open' }) === false ||
-        (mode !== 'fullAccess' && terminal.access === 'fullAccess')
-      )
-        retire(terminal);
+      const mode = toolPermission(caller, terminal.sessionId, 'terminal_open');
+      if (!mode || (mode !== 'fullAccess' && terminal.access === 'fullAccess')) retire(terminal);
     }
   });
   ctx.effect(() => {
@@ -97,13 +93,12 @@ export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutp
   });
 
   return {
-    standing,
-    has: (id: string) => mine(id).some(({ status }) => status !== 'closing'),
+    has: (id: string) => mine(id).some(isOperable),
     requireTerminal,
     list: (id: string) =>
       mine(id)
-        .map((terminal) => terminal.info())
-        .filter(({ status }) => status !== 'closing'),
+        .filter(isOperable)
+        .map((terminal) => terminal.info()),
     close,
     open(
       id: string,
@@ -112,7 +107,6 @@ export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutp
       access: TerminalAccess,
       signal: AbortSignal,
     ) {
-      signal.throwIfAborted();
       const caller = standing(id);
       // An approval can wait for the user, so the conversation is validated again
       // right before a process starts.

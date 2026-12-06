@@ -74,7 +74,11 @@ export class Terminal {
 
   async read(revision: number | undefined, timeoutMs: number, signal: AbortSignal) {
     signal.throwIfAborted();
-    if (revision !== undefined) this.output.assertRevision(revision);
+    if (
+      revision !== undefined &&
+      (!Number.isSafeInteger(revision) || revision < 0 || revision > this.output.revision)
+    )
+      throw new DomainError('invalid_input', 'Invalid terminal revision');
     return this.observe(revision, timeoutMs, signal);
   }
 

@@ -3,10 +3,9 @@ export type ShellDialect = (typeof shellIds)[number];
 export const defaultShell = 'auto';
 export type ShellSetting = ShellDialect | typeof defaultShell;
 
-/** What Settings and the `shell` tool report about one interpreter. */
+/** Interpreter discovery result shown in Settings. */
 export interface ShellInfo {
   id: ShellDialect;
   title: string;
-  available: boolean;
   executable?: string;
 }

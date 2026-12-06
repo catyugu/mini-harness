@@ -2,6 +2,7 @@ import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversa
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { button, field } from '@mini-harness/ui-primitives/primitives';
+import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '../shared/dialects.ts';
 import { shellLimits } from '../shared/limits.ts';
@@ -11,164 +12,140 @@ function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
   ctx.effect(() =>
     ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), (signal) => {
-      const form = document.createElement('form');
-      form.className = 'shell-config ui-stack';
-      const note = document.createElement('p');
-      note.className = 'hint';
-      note.textContent =
-        'Commands run with your user permissions. Standard mode asks before detected dangerous commands; Full access skips this check. This is not a sandbox.';
-      form.append(note);
-      const current = configuration.get<ShellSetting>('shell');
-      const configured = configuration.get<Partial<Record<ShellDialect, string>>>('executables') ?? {};
-      const shell = document.createElement('select');
-      shell.name = 'shell';
-      shell.add(new Option('Platform default', defaultShell));
-      if (current !== defaultShell) shell.add(new Option(current, current));
-      shell.value = current;
-      form.append(field('Default interpreter', shell));
-      const interpreters = document.createElement('div');
-      interpreters.className = 'ui-stack';
-      form.append(interpreters);
-      const paths = new Map<ShellDialect, HTMLInputElement>();
-      let loaded = false;
-      void browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal }).then(
-        (shells) => {
-          loaded = true;
-          const selected = shell.value;
-          shell.length = 1;
-          for (const info of shells)
-            shell.add(new Option(info.title + (info.available ? '' : ' (unavailable)'), info.id));
-          if (current !== defaultShell && !shells.some(({ id }) => id === current))
-            shell.add(new Option(current + ' (unavailable)', current));
-          shell.value = selected;
-          for (const info of shells) {
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.value = configured[info.id] ?? '';
-            input.placeholder = info.executable ?? 'Not found';
-            paths.set(info.id, input);
-            const caption = document.createElement('span');
-            const name = document.createElement('strong');
-            name.textContent = info.title;
-            const hint = document.createElement('small');
-            hint.textContent = info.available
-              ? 'Detected executable, or type a path to use instead'
-              : 'Not found';
-            caption.append(name, hint);
-            interpreters.append(field(caption, input));
-          }
-        },
-        (error) => {
-          if (!signal.aborted) status.textContent = String(error);
-        },
-      );
-      function limit(key: keyof typeof shellLimits) {
-        const { title, description, minimum, maximum } = shellLimits[key];
-        const input = document.createElement('input');
-        input.type = 'number';
-        input.required = true;
-        input.min = String(minimum);
-        input.max = String(maximum);
-        input.valueAsNumber = configuration.get<number>(key);
-        const caption = document.createElement('span');
-        const name = document.createElement('strong');
-        name.textContent = title;
-        const hint = document.createElement('small');
-        hint.textContent = description;
-        caption.append(name, hint);
-        form.append(field(caption, input));
-        return input;
-      }
-      const timeout = limit('timeoutMs');
-      const approvalTimeout = limit('approvalTimeoutMs');
-      const output = limit('maxOutputBytes');
-      const save = button('Save configuration', 'primary');
-      save.type = 'submit';
+      const container = document.createElement('div');
       const status = document.createElement('p');
-      status.className = 'hint form-error';
+      status.className = 'hint';
       status.setAttribute('role', 'status');
-      form.append(save, status);
-      form.onsubmit = async (event) => {
-        event.preventDefault();
-        save.disabled = true;
-        status.textContent = '';
-        try {
-          await configuration.patch({
-            shell: shell.value,
-            ...(loaded
-              ? {
-                  executables: Object.fromEntries(
-                    [...paths].map(([id, input]) => [id, input.value.trim()]).filter(([, file]) => file),
-                  ),
-                }
-              : {}),
-            timeoutMs: timeout.valueAsNumber,
-            approvalTimeoutMs: approvalTimeout.valueAsNumber,
-            maxOutputBytes: output.valueAsNumber,
-          });
-          status.textContent = 'Saved.';
-        } catch (error) {
-          status.textContent = error instanceof Error ? error.message : String(error);
-        } finally {
-          save.disabled = false;
-        }
-      };
-      return form;
+      status.textContent = 'Loading interpreters…';
+      container.append(status);
+      void browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal })
+        .then((shells) => {
+          if (!signal.aborted) container.replaceChildren(configurationForm(configuration, shells));
+        })
+        .catch((error) => {
+          if (!signal.aborted) status.textContent = String(error);
+        });
+      return container;
     }),
   );
 }
 
-function resultText(tool: ToolView) {
-  return tool.content?.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
+function caption(title: string, description: string) {
+  const node = document.createElement('span');
+  const name = document.createElement('strong');
+  name.textContent = title;
+  const hint = document.createElement('small');
+  hint.textContent = description;
+  node.append(name, hint);
+  return node;
+}
+
+function configurationForm(configuration: PluginConfiguration, shells: ShellInfo[]) {
+  const form = document.createElement('form');
+  form.className = 'shell-config ui-stack';
+  const note = document.createElement('p');
+  note.className = 'hint';
+  note.textContent =
+    'Commands run with your user permissions. Standard mode asks before detected dangerous commands; Full access skips this check. This is not a sandbox.';
+  const shell = document.createElement('select');
+  shell.add(new Option('Platform default', defaultShell));
+  const configured = configuration.get<Partial<Record<ShellDialect, string>>>('executables') ?? {};
+  const interpreters = document.createElement('div');
+  interpreters.className = 'ui-stack';
+  for (const { id, title, executable } of shells) {
+    shell.add(new Option(title + (executable ? '' : ' (unavailable)'), id));
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.name = id;
+    input.value = configured[id] ?? '';
+    input.placeholder = executable ?? 'Not found';
+    const hint = executable ? 'Detected executable, or type a path to use instead' : 'Not found';
+    interpreters.append(field(caption(title, hint), input));
+  }
+  shell.value = configuration.get<ShellSetting>('shell');
+  form.append(note, field('Default interpreter', shell), interpreters);
+  const limits = Object.entries(shellLimits);
+  for (const [key, { title, description, minimum, maximum }] of limits) {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.required = true;
+    input.name = key;
+    input.min = String(minimum);
+    input.max = String(maximum);
+    input.valueAsNumber = configuration.get<number>(key);
+    form.append(field(caption(title, description), input));
+  }
+  const save = button('Save configuration', 'primary');
+  save.type = 'submit';
+  const status = document.createElement('p');
+  status.className = 'hint form-error';
+  status.setAttribute('role', 'status');
+  form.append(save, status);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    status.textContent = '';
+    try {
+      const data = new FormData(form);
+      await configuration.patch({
+        shell: shell.value,
+        executables: Object.fromEntries(
+          shells.map(({ id }) => [id, (data.get(id) as string).trim()]).filter(([, path]) => path),
+        ),
+        ...Object.fromEntries(limits.map(([key]) => [key, Number(data.get(key))])),
+      });
+      status.textContent = 'Saved.';
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : String(error);
+    } finally {
+      save.disabled = false;
+    }
+  };
+  return form;
+}
+
+function outputBlock(text: string) {
+  const pre = document.createElement('pre');
+  pre.className = 'code-block';
+  pre.textContent = text;
+  return pre;
+}
+
+function renderOutput(tool: ToolView, format: (result: Record<string, unknown>) => string) {
+  const text = tool.content?.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
+  if (!text) return;
+  try {
+    return outputBlock(format(JSON.parse(text)));
+  } catch {
+    return outputBlock(text);
+  }
 }
 
 function renderTerminalOutput(tool: ToolView) {
-  const result = resultText(tool);
-  if (!result) return;
-  const pre = document.createElement('pre');
-  pre.className = 'code-block';
-  try {
-    const snapshot = JSON.parse(result);
-    const status =
-      snapshot.status === 'exited'
+  return renderOutput(tool, ({ status, truncated, output }) => {
+    const heading =
+      status === 'exited'
         ? 'Terminal exited'
-        : snapshot.status === 'timeout'
+        : status === 'timeout'
           ? 'No output before the wait ended'
           : 'Terminal output';
-    pre.textContent = [status, snapshot.truncated ? '[Earlier output truncated]' : '', snapshot.output]
-      .filter(Boolean)
-      .join('\n');
-  } catch {
-    pre.textContent = result;
-  }
-  return pre;
+    return [heading, truncated ? '[Earlier output truncated]' : '', output].filter(Boolean).join('\n');
+  });
 }
 
 function renderResult(tool: ToolView) {
-  if (tool.streams) {
-    const pre = document.createElement('pre');
-    pre.className = 'code-block';
-    pre.textContent = (tool.streams.stdout ?? '') + (tool.streams.stderr ?? '');
-    return pre;
-  }
-  const result = resultText(tool);
-  if (!result) return;
-  const pre = document.createElement('pre');
-  pre.className = 'code-block';
-  try {
-    const output = JSON.parse(result);
-    pre.textContent =
+  if (tool.streams) return outputBlock((tool.streams.stdout ?? '') + (tool.streams.stderr ?? ''));
+  return renderOutput(
+    tool,
+    ({ code, stdout, stderr, stdoutOverflow, stderrOverflow }) =>
       'Exit ' +
-      output.code +
+      code +
       '\n' +
-      (output.stdout ?? '') +
-      (output.stdoutOverflow ? '\n[Remaining stdout: ' + output.stdoutOverflow + ']' : '') +
-      (output.stderr ? '\n' + output.stderr : '') +
-      (output.stderrOverflow ? '\n[Remaining stderr: ' + output.stderrOverflow + ']' : '');
-  } catch {
-    pre.textContent = result;
-  }
-  return pre;
+      (stdout ?? '') +
+      (stdoutOverflow ? '\n[Remaining stdout: ' + stdoutOverflow + ']' : '') +
+      (stderr ? '\n' + stderr : '') +
+      (stderrOverflow ? '\n[Remaining stderr: ' + stderrOverflow + ']' : ''),
+  );
 }
 
 function renderExitCode({ details }: ToolView) {

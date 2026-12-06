@@ -25,7 +25,7 @@ export function setup(ctx: Context) {
   const approvals = setupApprovals(ctx, options.approvalTimeoutMs);
   const shells = discoverShells(options.shell, options.executables);
   ctx.inject(['harnessRoutes'], (web) => {
-    web.effect(() => web.harnessRoutes.register('GET', '/api/shell/dialects', () => shells.list()));
+    web.effect(() => web.harnessRoutes.register('GET', '/api/shell/dialects', () => shells.catalog));
   });
   if (!shells.available.length) return;
   registerTerminalTools(ctx, shells, approvals, options.maxOutputBytes);
@@ -35,7 +35,7 @@ export function setup(ctx: Context) {
       label: 'Shell',
       description:
         'Run a one-shot command in the workspace. Configured default: ' +
-        shells.info(shells.defaultId).title +
+        shells.defaultTitle +
         '. Available interpreters: ' +
         shells.available.join(', ') +
         '. For long builds or tests, use start_background and set timeoutMs as needed.',

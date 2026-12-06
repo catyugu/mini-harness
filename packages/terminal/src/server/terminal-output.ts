@@ -1,6 +1,5 @@
 import { createRequire } from 'node:module';
 import type { Terminal } from '@xterm/headless';
-import { DomainError } from '@mini-harness/platform/errors';
 import type { TerminalSize } from '@mini-harness/process/api';
 
 // The published package reports an entry file it does not ship, so load the
@@ -57,16 +56,11 @@ export class TerminalOutput {
     });
   }
 
-  assertRevision(revision: number) {
-    if (!Number.isSafeInteger(revision) || revision < 0 || revision > this.parsed)
-      throw new DomainError('invalid_input', 'Invalid terminal revision');
-  }
-
   /** Projects the retained screen to text, cut to the output budget. */
   snapshot(): TerminalSnapshot {
-    const bytes = Buffer.from(this.text(), 'utf8');
-    if (bytes.length <= this.limit)
-      return { revision: this.parsed, output: bytes.toString('utf8'), truncated: false };
+    const output = this.text();
+    if (Buffer.byteLength(output) <= this.limit) return { revision: this.parsed, output, truncated: false };
+    const bytes = Buffer.from(output, 'utf8');
     // The tail is the newest text, so keep its last complete characters.
     let start = bytes.length - this.limit;
     while (start < bytes.length && (bytes[start] & 0xc0) === 0x80) start++;
@@ -80,8 +74,7 @@ export class TerminalOutput {
   private text() {
     const buffer = this.terminal.buffer.active;
     const lines: string[] = [];
-    for (let row = 0; row < buffer.length; row++)
-      lines.push((buffer.getLine(row)?.translateToString(true) ?? '').replace(/\s+$/, ''));
+    for (let row = 0; row < buffer.length; row++) lines.push(buffer.getLine(row)!.translateToString(true));
     while (lines.length && lines[lines.length - 1] === '') lines.pop();
     return lines.join('\n');
   }

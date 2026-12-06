@@ -3,23 +3,23 @@ import { delimiter, isAbsolute, join, normalize } from 'node:path';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ProcessCommand, ProcessLaunch } from '@mini-harness/process/api';
-import { defaultShell, shellIds, type ShellDialect, type ShellInfo } from '../shared/dialects.ts';
+import {
+  defaultShell,
+  shellIds,
+  type ShellDialect,
+  type ShellInfo,
+  type ShellSetting,
+} from '../shared/dialects.ts';
 
 /** A resolved interpreter: its executable and the way it starts a command or terminal. */
-export interface ShellSelection {
+interface ResolvedShell {
   id: ShellDialect;
   file: string;
   command(source: string, cwd: string, env: NodeJS.ProcessEnv): ProcessCommand;
   terminal(cwd: string, env: NodeJS.ProcessEnv): ProcessLaunch;
 }
 
-export interface Shells {
-  available: ShellDialect[];
-  defaultId: ShellDialect;
-  select(id?: ShellDialect): ShellSelection;
-  info(id: ShellDialect): ShellInfo;
-  list(): ShellInfo[];
-}
+export type Shells = ReturnType<typeof discoverShells>;
 
 const windows = process.platform === 'win32';
 const nativeDefault: ShellDialect = windows ? 'cmd' : 'sh';
@@ -67,18 +67,6 @@ function onPath(name: string, extraDirectories: string[] = []) {
   return [...pathDirectories(), ...extraDirectories].map((directory) => join(directory, name));
 }
 
-/** WSL's bash.exe in System32 is a launcher, not a standalone Bash. */
-function withoutSystem32(candidates: string[]) {
-  const directory = systemDirectory()?.toLowerCase();
-  return candidates.filter(
-    (candidate) =>
-      !directory ||
-      !normalize(candidate)
-        .toLowerCase()
-        .startsWith(directory + '\\'),
-  );
-}
-
 function powerShell(title: string, name: string): ShellDefinition {
   return {
     title,
@@ -107,7 +95,15 @@ const definitions: Record<ShellDialect, ShellDefinition> = {
     title: 'Bash',
     executables: () => {
       if (!windows) return onPath('bash');
-      return withoutSystem32(onPath('bash.exe', gitDirectories()));
+      // System32's bash.exe launches WSL instead of running Bash itself.
+      const directory = systemDirectory()?.toLowerCase();
+      return onPath('bash.exe', gitDirectories()).filter(
+        (file) =>
+          !directory ||
+          !normalize(file)
+            .toLowerCase()
+            .startsWith(directory + '\\'),
+      );
     },
     command: (source) => ['-c', source],
     terminal: ['-i'],
@@ -127,24 +123,17 @@ const definitions: Record<ShellDialect, ShellDefinition> = {
   },
 };
 
-function isExecutable(file: string) {
-  try {
-    accessSync(file, constants.X_OK);
-    return statSync(file).isFile();
-  } catch (error) {
-    if (
-      ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP'].includes((error as NodeJS.ErrnoException).code ?? '')
-    )
-      return false;
-    throw error;
-  }
-}
-
 function findExecutable(candidates: (string | undefined)[]) {
   for (const candidate of candidates) {
     if (!candidate || !isAbsolute(candidate)) continue;
     const file = normalize(candidate);
-    if (isExecutable(file)) return file;
+    try {
+      accessSync(file, constants.X_OK);
+      if (statSync(file).isFile()) return file;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (!code || !['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP'].includes(code)) throw error;
+    }
   }
 }
 
@@ -154,27 +143,22 @@ function findExecutable(candidates: (string | undefined)[]) {
  * falling back to a different one.
  */
 export function discoverShells(
-  setting: ShellDialect | typeof defaultShell,
+  setting: ShellSetting,
   configured: Partial<Record<ShellDialect, string>> = {},
-): Shells {
-  const files = new Map<ShellDialect, string>();
+) {
+  const resolved = new Map<ShellDialect, ResolvedShell>();
+  const catalog: ShellInfo[] = [];
   for (const id of shellIds) {
-    const configuredFile = configured[id];
-    const file = configuredFile
-      ? findExecutable([configuredFile])
-      : findExecutable(definitions[id].executables());
-    if (file) files.set(id, file);
-  }
-  const available = [...files.keys()];
-  const defaultId = setting === defaultShell ? nativeDefault : setting;
-  function select(id = defaultId): ShellSelection {
-    const file = files.get(id);
-    if (!file) throw new DomainError('unavailable', definitions[id].title + ' is unavailable on this host');
     const definition = definitions[id];
-    return {
+    const { title } = definition;
+    const override = configured[id];
+    const file = findExecutable(override ? [override] : definition.executables());
+    catalog.push({ id, title, executable: file });
+    if (!file) continue;
+    resolved.set(id, {
       id,
       file,
-      command(source: string, cwd: string, env: NodeJS.ProcessEnv): ProcessCommand {
+      command(source, cwd, env) {
         return {
           file,
           args: definition.command(source, env),
@@ -183,25 +167,22 @@ export function discoverShells(
           windowsVerbatimArguments: definition.windowsVerbatimArguments,
         };
       },
-      terminal(cwd: string, env: NodeJS.ProcessEnv): ProcessLaunch {
+      terminal(cwd, env) {
         return { file, args: definition.terminal, cwd, env };
       },
-    };
+    });
   }
-  function info(id: ShellDialect): ShellInfo {
-    return {
-      id,
-      title: definitions[id].title,
-      available: files.has(id),
-      executable: files.get(id),
-    };
-  }
+  const defaultId = setting === defaultShell ? nativeDefault : setting;
   return {
-    available,
-    defaultId,
-    select,
-    info,
-    list: () => shellIds.map((id) => info(id)),
+    catalog,
+    available: [...resolved.keys()],
+    defaultTitle: definitions[defaultId].title,
+    select(id = defaultId) {
+      const shell = resolved.get(id);
+      if (!shell)
+        throw new DomainError('unavailable', definitions[id].title + ' is unavailable on this host');
+      return shell;
+    },
   };
 }
 

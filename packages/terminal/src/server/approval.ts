@@ -16,29 +16,18 @@ declare module 'mini-harness/cordis' {
 /** A terminal's grant: one approval for this resource, or the conversation's Full access. */
 export type TerminalAccess = 'explicit' | 'fullAccess';
 
-export interface ShellApprovals {
-  command(
-    sessionId: string,
-    cwd: string,
-    dialect: { id: ShellDialect; file: string },
-    source: string,
-    signal: AbortSignal,
-    caller: Context,
-  ): Promise<void>;
-  terminal(
-    sessionId: string,
-    cwd: string,
-    interpreter: string,
-    signal: AbortSignal,
-    mode: ConversationPermission,
-  ): Promise<TerminalAccess>;
-  permission(sessionId: string, name: string, signal: AbortSignal, caller: Context): ConversationPermission;
-}
+export type ShellApprovals = ReturnType<typeof setupApprovals>;
 
 type Grant = Exclude<ApprovalChoice, 'deny'> | 'fullAccess';
 type Decision = Grant | 'deny' | 'expired' | 'cancelled';
 
 export class ApprovalDenied extends Error {}
+
+export function toolPermission(caller: Context, sessionId: string, name: string) {
+  const mode = caller.get('harnessConversationPermissions')?.get(sessionId) ?? 'standard';
+  if (mode === 'readOnly' || caller.get('harnessToolPolicy')?.(sessionId, { name }) === false) return;
+  return mode;
+}
 
 export function setupApprovals(ctx: Context, timeoutMs: number) {
   const sessions = ctx.harnessSessions;
@@ -60,9 +49,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     sessions.assertAvailable(sessionId);
     if (name === 'terminal_open' && sessions.logError(sessionId))
       throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
-    const mode = caller.get('harnessConversationPermissions')?.get(sessionId) ?? 'standard';
-    if (mode === 'readOnly' || caller.get('harnessToolPolicy')?.(sessionId, { name }) === false)
-      throw new ApprovalDenied('Tool denied by conversation policy: ' + name);
+    const mode = toolPermission(caller, sessionId, name);
+    if (!mode) throw new ApprovalDenied('Tool denied by conversation policy: ' + name);
     return mode;
   }
 

@@ -34,11 +34,8 @@ export function registerTerminalTools(
   const canOpen = (id: string) =>
     Boolean(
       sessions.get(id)?.workspaceId &&
-        shells.available.length &&
-        terminals.standing(id).get('harnessProcess')?.startTerminal,
+        ctx.harnessProfileScopes.context(`session:${id}`).get('harnessProcess')?.startTerminal,
     );
-  /** Terminal tools other than open and list need a resource this conversation owns. */
-  const ownsTerminals = (id: string) => terminals.has(id);
 
   function register<Schema extends TSchema>(
     name: string,
@@ -110,7 +107,7 @@ export function registerTerminalTools(
     ),
     async (args, { id, signal }) =>
       terminals.requireTerminal(id, args.id).send(args.input, args.timeoutMs ?? 250, signal),
-    ownsTerminals,
+    terminals.has,
   );
 
   register(
@@ -119,7 +116,7 @@ export function registerTerminalTools(
     Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
     async (args, { id, signal }) =>
       terminals.requireTerminal(id, args.id).read(args.revision, args.timeoutMs ?? 0, signal),
-    ownsTerminals,
+    terminals.has,
   );
 
   register(
@@ -127,7 +124,7 @@ export function registerTerminalTools(
     'List the open and exited terminals owned by this conversation.',
     Type.Object({}, { additionalProperties: false }),
     (_args, { id }) => terminals.list(id),
-    (id) => canOpen(id) || ownsTerminals(id),
+    (id) => canOpen(id) || terminals.has(id),
   );
   register(
     'terminal_close',
@@ -137,6 +134,6 @@ export function registerTerminalTools(
       await terminals.close(terminals.requireTerminal(id, args.id));
       return { id: args.id, status: 'closed' };
     },
-    ownsTerminals,
+    terminals.has,
   );
 }

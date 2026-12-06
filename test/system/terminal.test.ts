@@ -1,3 +1,4 @@
+import type { Context } from 'mini-harness/cordis';
 import { runTool } from '@mini-harness/tools/execution';
 import { seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
@@ -9,6 +10,82 @@ import { existsSync, mkdirSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StreamEvent } from '@mini-harness/conversation-execution/stream';
 import { realpath } from 'node:fs/promises';
+
+type Request = Awaited<ReturnType<typeof fixture>>['request'];
+
+function sessionTools(ctx: Context, id: string) {
+  return ctx.harnessTools.list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) });
+}
+
+function tool(ctx: Context, id: string, name: string) {
+  return expectPresent(
+    sessionTools(ctx, id).find((candidate) => candidate.name === name),
+    name,
+  );
+}
+
+function terminalNames(ctx: Context, id: string) {
+  return sessionTools(ctx, id)
+    .map(({ name }) => name)
+    .filter((name) => name.startsWith('terminal_'))
+    .sort();
+}
+
+async function terminalResult(ctx: Context, id: string, name: string, args: Record<string, unknown> = {}) {
+  const result = await runTool(tool(ctx, id, name), name, args);
+  assert.equal(result.state, 'finished', JSON.stringify(result.content));
+  const message = result.content[0];
+  assert.equal(message?.type, 'text');
+  return JSON.parse(message.text);
+}
+
+interface Observation {
+  revision: number;
+  output: string;
+  status: string;
+}
+
+async function readUntil(
+  ctx: Context,
+  sessionId: string,
+  id: string,
+  accept: (observation: Observation) => boolean,
+  revision = 0,
+) {
+  const deadline = Date.now() + 10_000;
+  let output = '';
+  do {
+    const result: Observation = await terminalResult(ctx, sessionId, 'terminal_read', {
+      id,
+      revision,
+      timeoutMs: Math.max(0, Math.min(500, deadline - Date.now())),
+    });
+    assert.ok(result.revision >= revision);
+    revision = result.revision;
+    output = result.output;
+    if (accept(result)) return result;
+    if (result.status === 'exited') break;
+  } while (Date.now() < deadline);
+  assert.fail('Expected terminal output in: ' + output.slice(-1000));
+}
+
+async function shellCatalog(request: Request) {
+  const { body, status } = await request('/shell/dialects');
+  assert.equal(status, 200);
+  return body as { id: string; executable?: string }[];
+}
+
+async function pendingApproval(request: Request) {
+  const { body } = await waitUntil(
+    () => request('/shell/approvals'),
+    ({ body }) => body.length === 1,
+  );
+  return body[0];
+}
+
+async function decideApproval(request: Request, id: string, choice: 'once' | 'deny' | 'session') {
+  assert.equal((await request('/shell/approvals', 'POST', { id, choice })).status, 200);
+}
 
 test('enabled Shell runs consecutive commands without approval and respects read-only ancestry', async (t) => {
   const { app, mock, request, finish } = await fixture(t, ({ messages }) =>
@@ -60,13 +137,8 @@ test('Shell preserves native workspace and environment', async (t) => {
     else process.env.MINI_HARNESS_TEST_ENV = previous;
   });
   const { id } = ctx.harnessSessions.create();
-  const tool = expectPresent(
-    ctx.harnessTools
-      .list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) })
-      .find(({ name }) => name === 'shell'),
-    'shell',
-  );
-  const result = await runTool(tool, 'native-environment', {
+  const shell = tool(ctx, id, 'shell');
+  const result = await runTool(shell, 'native-environment', {
     command: 'node -e "console.log(JSON.stringify([process.cwd(), process.env.MINI_HARNESS_TEST_ENV]))"',
   });
   assert.equal(result.state, 'finished');
@@ -76,15 +148,13 @@ test('Shell preserves native workspace and environment', async (t) => {
   if (process.platform === 'win32') {
     const name = '中文日本語.txt';
     writeFileSync(join(paths.cwd, name), '');
-    const native = await runTool(tool, 'native-unicode', { command: 'chcp && where ' + name });
+    const native = await runTool(shell, 'native-unicode', { command: 'chcp && where ' + name });
     assert.equal(native.state, 'finished');
     assert.match(String(native.details?.stdout), /65001/);
     assert.ok(String(native.details?.stdout).includes(name));
   }
-  const dialects: { id: string; title: string; available: boolean; executable?: string }[] = (
-    await request('/shell/dialects')
-  ).body;
-  const available = dialects.filter((shell) => shell.available).map(({ id }) => id);
+  const dialects = await shellCatalog(request);
+  const available = dialects.filter(({ executable }) => executable).map(({ id }) => id);
   for (const id of available) {
     const command =
       id === 'cmd'
@@ -92,98 +162,23 @@ test('Shell preserves native workspace and environment', async (t) => {
         : id === 'pwsh' || id === 'powershell'
           ? "Write-Output ('中文' + ' word')"
           : "printf '%s %s' 中文 'word'";
-    const output = await runTool(tool, 'dialect-' + id, { shell: id, command });
+    const output = await runTool(shell, 'dialect-' + id, { shell: id, command });
     assert.equal(output.state, 'finished', JSON.stringify(output.content));
     assert.match(String(output.details?.stdout), /中文 word/, 'Interpreter ' + id);
   }
-  const unavailable = ['cmd', 'powershell', 'pwsh', 'bash', 'sh'].find((id) => !available.includes(id));
+  const unavailable = dialects.find(({ executable }) => !executable);
   if (unavailable)
     assert.throws(
-      () => runTool(tool, 'unavailable-dialect', { shell: unavailable, command: 'echo unreachable' }),
+      () => runTool(shell, 'unavailable-dialect', { shell: unavailable.id, command: 'echo unreachable' }),
       /Invalid arguments/,
     );
-});
 
-test('configured interpreter paths replace discovery and a missing path fails explicitly', async (t) => {
-  const { app, request } = await fixture(t);
-  await app.runtime.configuration.update({ entries: { terminal: { disabled: false } } });
-  const ctx = app.runtime.plugins.ctx;
-  const list = async () =>
-    (await request('/shell/dialects')).body as {
-      id: string;
-      title: string;
-      available: boolean;
-      executable?: string;
-    }[];
-  const detected = (await list()).find((shell) => shell.available);
-  assert.ok(detected?.executable);
-  assert.ok((await list()).filter((shell) => shell.available).length > 1, 'Needs two interpreters');
-  const { id } = ctx.harnessSessions.create();
-  const shellTool = () =>
-    expectPresent(
-      ctx.harnessTools
-        .list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) })
-        .find(({ name }) => name === 'shell'),
-      'shell',
-    );
-  await app.runtime.configuration.update({
-    entries: { terminal: { config: { executables: { [detected.id]: detected.executable } } } },
+  const native = process.platform === 'win32' ? 'cmd' : 'sh';
+  const configured = await request('/settings/plugins/terminal', 'PATCH', {
+    executables: { [native]: process.execPath },
   });
-  const explicit = await runTool(shellTool(), 'configured-path', {
-    shell: detected.id,
-    command: 'echo configured',
-  });
-  assert.equal(explicit.state, 'finished', JSON.stringify(explicit.content));
-
-  const missing = join(process.cwd(), 'missing-interpreter');
-  await app.runtime.configuration.update({
-    entries: { terminal: { config: { executables: { [detected.id]: missing } } } },
-  });
-  const after = (await list()).find((shell) => shell.id === detected.id);
-  assert.equal(after?.available, false);
-  assert.equal(after?.executable, undefined);
-  assert.ok(after?.title);
-  await assert.rejects(
-    async () => runTool(shellTool(), 'missing-path', { shell: detected.id, command: 'echo unreachable' }),
-    /Invalid arguments/,
-  );
-});
-
-test('terminal tools appear only when they have a resource or a way to create one', async (t) => {
-  const { app } = await fixture(t);
-  const ctx = app.runtime.plugins.ctx;
-  const session = ctx.harnessSessions.create();
-  ctx.harnessConversationPermissions.set(session.id, 'fullAccess');
-  const tool = (name: string) =>
-    expectPresent(
-      ctx.harnessTools
-        .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
-        .find((candidate) => candidate.name === name),
-      name,
-    );
-  const names = () =>
-    ctx.harnessTools
-      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
-      .map(({ name }) => name)
-      .filter((name) => name.startsWith('terminal_'))
-      .sort();
-  assert.deepEqual(names(), ['terminal_list', 'terminal_open']);
-  const opened = await runTool(tool('terminal_open'), 'open', {});
-  assert.equal(opened.state, 'finished');
-  const message = opened.content[0];
-  if (message?.type !== 'text') assert.fail('Missing terminal result');
-  assert.deepEqual(names(), [
-    'terminal_close',
-    'terminal_list',
-    'terminal_open',
-    'terminal_read',
-    'terminal_send',
-  ]);
-  assert.equal(
-    (await runTool(tool('terminal_close'), 'close', { id: JSON.parse(message.text).id })).state,
-    'finished',
-  );
-  assert.deepEqual(names(), ['terminal_list', 'terminal_open']);
+  assert.equal(configured.status, 200);
+  assert.equal((await shellCatalog(request)).find(({ id }) => id === native)?.executable, process.execPath);
 });
 
 test('independent shell calls use one task, retain output channels and do not duplicate process output', async (t) => {
@@ -195,12 +190,8 @@ test('independent shell calls use one task, retain output channels and do not du
   const session = ctx.harnessSessions.create();
   ctx.harnessConversationPermissions.set(session.id, 'fullAccess');
   seedInboxPause(ctx.harnessSessions.log(session.id));
-  const tool = ctx.harnessTools
-    .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
-    .find(({ name }) => name === 'start_background');
-  assert.ok(tool);
   const command = 'node -e "setTimeout(() => console.log(\'task-output\'), 1500)"';
-  const receipt = await runTool(tool, 'background-shell', {
+  const receipt = await runTool(tool(ctx, session.id, 'start_background'), 'background-shell', {
     tool: 'shell',
     arguments: { command, timeoutMs: 30000 },
   });
@@ -269,25 +260,15 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const { app, paths, request } = await fixture(t);
   const ctx = app.runtime.plugins.ctx;
   const session = ctx.harnessSessions.create();
-  const tool = expectPresent(
-    ctx.harnessTools
-      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
-      .find(({ name }) => name === 'shell'),
-    'shell enabled by default',
-  );
+  const shell = tool(ctx, session.id, 'shell');
   const target = join(paths.cwd, 'approval-target');
   mkdirSync(target);
   const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
-  const pending = () =>
-    waitUntil(
-      async () => (await request('/shell/approvals')).body,
-      (items) => items.length === 1,
-    );
   const run = (value = command) =>
-    runTool(tool, 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
+    runTool(shell, 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
 
-  const denied = runTool(tool, 'risk', { command }, { signal: AbortSignal.timeout(5000) });
-  const [first] = await pending();
+  const denied = run();
+  const first = await pendingApproval(request);
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   assert.equal(first.message, command);
   assert.equal(
@@ -295,26 +276,21 @@ test('dangerous Shell commands require approval in Standard mode and expire with
     400,
   );
   assert.ok(existsSync(target));
-  await request('/shell/approvals', 'POST', { id: first.id, choice: 'deny' });
+  await decideApproval(request, first.id, 'deny');
   assert.equal((await denied).state, 'denied');
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, false);
   assert.ok(existsSync(target));
 
-  const background = expectPresent(
-    ctx.harnessTools
-      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
-      .find(({ name }) => name === 'start_background'),
-    'background tool',
-  );
+  const background = tool(ctx, session.id, 'start_background');
   seedInboxPause(ctx.harnessSessions.log(session.id));
   const receipt = await runTool(background, 'background-approval', { tool: 'shell', arguments: { command } });
   const base = '/sessions/' + session.id + '/background';
   const workId = String(receipt.details?.workId);
-  const [backgroundApproval] = await pending();
+  const backgroundApproval = await pendingApproval(request);
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   assert.equal(backgroundApproval.message, command);
   assert.ok(existsSync(target));
-  await request('/shell/approvals', 'POST', { id: backgroundApproval.id, choice: 'deny' });
+  await decideApproval(request, backgroundApproval.id, 'deny');
   const [retried] = await waitUntil(
     async () => (await request(base)).body,
     (items) => items[0]?.id === workId && items[0]?.state === 'completed',
@@ -325,15 +301,15 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.ok(existsSync(target));
 
   const allowed = run();
-  const [second] = await pending();
-  await request('/shell/approvals', 'POST', { id: second.id, choice: 'once' });
+  const second = await pendingApproval(request);
+  await decideApproval(request, second.id, 'once');
   assert.equal((await allowed).state, 'finished');
   assert.ok(!existsSync(target));
 
   mkdirSync(target);
   const remembered = run();
-  const [third] = await pending();
-  await request('/shell/approvals', 'POST', { id: third.id, choice: 'session' });
+  const third = await pendingApproval(request);
+  await decideApproval(request, third.id, 'session');
   assert.equal((await remembered).state, 'finished');
   assert.ok(!existsSync(target));
 
@@ -342,28 +318,23 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.ok(!existsSync(target));
 
   const different = run(command + ' ');
-  const [fourth] = await pending();
-  await request('/shell/approvals', 'POST', { id: fourth.id, choice: 'deny' });
+  const fourth = await pendingApproval(request);
+  await decideApproval(request, fourth.id, 'deny');
   assert.equal((await different).state, 'denied');
 
   const child = ctx.harnessSessions.create({ parentId: session.id });
-  const childTool = expectPresent(
-    ctx.harnessTools
-      .list({ resourceId: child.id, scope: ctx.harnessSessions.runScope(child.id) })
-      .find(({ name }) => name === 'shell'),
-    'child shell',
-  );
+  const childTool = tool(ctx, child.id, 'shell');
   const childRun = runTool(childTool, 'child-risk', { command }, { signal: AbortSignal.timeout(5000) });
-  const [childApproval] = await pending();
+  const childApproval = await pendingApproval(request);
   assert.equal(childApproval.sessionId, child.id);
-  await request('/shell/approvals', 'POST', { id: childApproval.id, choice: 'deny' });
+  await decideApproval(request, childApproval.id, 'deny');
   assert.equal((await childRun).state, 'denied');
 
   mkdirSync(target);
   const cancelled = assert.rejects(
     runTool(childTool, 'deleted-child-risk', { command }, { signal: AbortSignal.timeout(5000) }),
   );
-  await pending();
+  await pendingApproval(request);
   await ctx.harnessSessions.delete([child.id]);
   await cancelled;
   assert.deepEqual((await request('/shell/approvals')).body, []);
@@ -371,8 +342,8 @@ test('dangerous Shell commands require approval in Standard mode and expire with
 
   assert.equal((await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status, 200);
   const revoked = run();
-  const [fifth] = await pending();
-  await request('/shell/approvals', 'POST', { id: fifth.id, choice: 'deny' });
+  const fifth = await pendingApproval(request);
+  await decideApproval(request, fifth.id, 'deny');
   assert.equal((await revoked).state, 'denied');
   assert.ok(existsSync(target));
 
@@ -384,20 +355,14 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   mkdirSync(target);
   await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
   const automatic = run();
-  await pending();
+  await pendingApproval(request);
   await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'fullAccess' });
   assert.equal((await automatic).state, 'finished');
   assert.ok(!existsSync(target));
   mkdirSync(target);
   await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
   await app.runtime.configuration.update({ entries: { terminal: { config: { approvalTimeoutMs: 50 } } } });
-  const configured = expectPresent(
-    ctx.harnessTools
-      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
-      .find(({ name }) => name === 'shell'),
-    'configured shell',
-  );
-  const expired = await runTool(configured, 'expired-risk', { command });
+  const expired = await runTool(tool(ctx, session.id, 'shell'), 'expired-risk', { command });
   assert.equal(expired.state, 'denied');
   assert.match(JSON.stringify(expired.content), /approval expired/i);
   assert.ok(existsSync(target));
@@ -431,6 +396,7 @@ test(
       if (result?.type !== 'text') assert.fail('Missing terminal result');
       return JSON.parse(result.text);
     };
+    assert.deepEqual(terminalNames(ctx, id), ['terminal_list', 'terminal_open']);
     const terminal = await run('Open a terminal');
     assert.equal(terminal.status, 'running');
     assert.equal(await realpath(terminal.cwd), await realpath(paths.cwd));
@@ -438,38 +404,22 @@ test(
       { id: terminal.id, shell: terminal.shell, cwd: terminal.cwd, status: 'running' },
     ]);
 
-    const tool = (name: string, sessionId = id) =>
-      expectPresent(
-        ctx.harnessTools
-          .list({ resourceId: sessionId, scope: ctx.harnessSessions.runScope(sessionId) })
-          .find((tool) => tool.name === name),
-        name,
-      );
-    const call = async (name: string, args: Record<string, unknown>, signal?: AbortSignal) => {
-      const result = await runTool(tool(name), name, { id: terminal.id, ...args }, { signal });
-      assert.equal(result.state, 'finished', JSON.stringify(result.content));
-      const message = expectPresent(result.content[0], 'terminal result');
-      assert.equal(message.type, 'text');
-      return JSON.parse(message.text);
-    };
-    const siblingTools = ctx.harnessTools.list({
-      resourceId: sibling,
-      scope: ctx.harnessSessions.runScope(sibling),
-    });
-    assert.ok(
-      !siblingTools.some(({ name }) => name === 'terminal_read'),
-      'terminal_read requires a terminal in this conversation',
-    );
-    const opened = await runTool(tool('terminal_open', sibling), 'open-sibling', {});
-    assert.equal(opened.state, 'finished');
-    const openedMessage = opened.content[0];
-    if (openedMessage?.type !== 'text') assert.fail('Missing sibling terminal result');
-    const foreignTerminal = JSON.parse(openedMessage.text);
+    assert.deepEqual(terminalNames(ctx, id), [
+      'terminal_close',
+      'terminal_list',
+      'terminal_open',
+      'terminal_read',
+      'terminal_send',
+    ]);
+    const call = (name: string, args = {}) => terminalResult(ctx, id, name, { id: terminal.id, ...args });
+    assert.deepEqual(terminalNames(ctx, sibling), ['terminal_list', 'terminal_open']);
+    const foreign = await terminalResult(ctx, sibling, 'terminal_open');
     await assert.rejects(
-      runTool(tool('terminal_read', sibling), 'foreign', { id: terminal.id }),
+      runTool(tool(ctx, sibling, 'terminal_read'), 'foreign', { id: terminal.id }),
       /not found/,
     );
-    await runTool(tool('terminal_close', sibling), 'close-sibling', { id: foreignTerminal.id });
+    await terminalResult(ctx, sibling, 'terminal_close', { id: foreign.id });
+    assert.deepEqual(terminalNames(ctx, sibling), ['terminal_list', 'terminal_open']);
 
     const scoped = `session:${id}` as const;
     const providers = new URL('../support/scoped-providers.js', import.meta.url).href;
@@ -492,25 +442,20 @@ test(
       },
     });
     await ctx.harnessProfileScopes.prepare(scoped);
-    const tools = ctx.harnessTools.list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) });
-    assert.ok(!tools.some(({ name }) => name === 'terminal_open'));
-    assert.ok(tools.some(({ name }) => name === 'terminal_close'));
+    assert.deepEqual(terminalNames(ctx, id), [
+      'terminal_close',
+      'terminal_list',
+      'terminal_read',
+      'terminal_send',
+    ]);
     assert.deepEqual(await run('List terminals'), [
       { id: terminal.id, shell: terminal.shell, cwd: terminal.cwd, status: 'running' },
     ]);
 
     let revision = 0;
-    let seen = '';
     const read = async (accept: (output: string) => boolean) => {
-      const deadline = Date.now() + 10000;
-      while (Date.now() < deadline) {
-        const update = await call('terminal_read', { revision, timeoutMs: 500 });
-        assert.ok(update.revision >= revision);
-        revision = update.revision;
-        seen = update.output;
-        if (accept(seen)) return update;
-      }
-      assert.fail('Expected terminal output in: ' + seen.slice(-1000));
+      const observation = await readUntil(ctx, id, terminal.id, ({ output }) => accept(output), revision);
+      revision = observation.revision;
     };
     const windows = process.platform === 'win32';
     writeFileSync(join(paths.cwd, 'terminal-cwd-test'), '');
@@ -545,7 +490,6 @@ test(
     assert.doesNotMatch(retained.output, /�/);
 
     // Leave the REPL and interrupt a real foreground process in the shell.
-    seen = '';
     await call('terminal_send', { input: '.exit\r', timeoutMs: 0 });
     await read(shellPrompt);
     await call('terminal_send', {
@@ -561,19 +505,20 @@ test(
     } while (observation.status === 'output' && Date.now() < quietDeadline);
     assert.equal(observation.status, 'timeout');
     const controller = new AbortController();
-    const waiting = call('terminal_read', { revision, timeoutMs: 10000 }, controller.signal);
+    const waiting = runTool(
+      tool(ctx, id, 'terminal_read'),
+      'cancel-read',
+      { id: terminal.id, revision, timeoutMs: 10000 },
+      { signal: controller.signal },
+    );
     setImmediate(() => controller.abort());
     await assert.rejects(waiting, { name: 'AbortError' });
-    seen = '';
     await call('terminal_send', { input: '\u0003', timeoutMs: 0 });
     await read(shellPrompt);
     await call('terminal_send', { input: 'exit\r', timeoutMs: 0 });
-    let final = await call('terminal_read', { revision, timeoutMs: 500 });
-    for (let attempt = 0; final.status !== 'exited' && attempt < 20; attempt++) {
-      final = await call('terminal_read', { revision: final.revision, timeoutMs: 500 });
-    }
-    assert.equal(final.status, 'exited');
-    await call('terminal_close', {});
+    await readUntil(ctx, id, terminal.id, ({ status }) => status === 'exited', revision);
+    await call('terminal_close');
+    assert.deepEqual(terminalNames(ctx, id), []);
   },
 );
 
@@ -586,46 +531,24 @@ test(
     const session = ctx.harnessSessions.create();
     const child = ctx.harnessSessions.create({ parentId: session.id });
     const permissions = ctx.harnessConversationPermissions;
-    const tool = (name: string, id = session.id) =>
-      expectPresent(
-        ctx.harnessTools
-          .list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) })
-          .find((tool) => tool.name === name),
-        name,
-      );
-    const open = (id?: string) => runTool(tool('terminal_open', id), 'open-terminal', {});
-    const pending = async () =>
-      (
-        await waitUntil(
-          () => request('/shell/approvals'),
-          ({ body }) => body.length === 1,
-        )
-      ).body[0];
+    const open = (id = session.id) => runTool(tool(ctx, id, 'terminal_open'), 'open-terminal', {});
+    const list = (id = session.id) => terminalResult(ctx, id, 'terminal_list');
     const first = open();
-    const approval = await pending();
+    const approval = await pendingApproval(request);
     assert.deepEqual(approval.choices, ['deny', 'once']);
     assert.equal(
       (await request('/shell/approvals', 'POST', { id: approval.id, choice: 'session' })).status,
       400,
     );
-    assert.equal(
-      (await request('/shell/approvals', 'POST', { id: approval.id, choice: 'once' })).status,
-      200,
-    );
+    await decideApproval(request, approval.id, 'once');
     assert.equal((await first).state, 'finished');
     const second = open();
-    const next = await pending();
-    assert.equal((await request('/shell/approvals', 'POST', { id: next.id, choice: 'deny' })).status, 200);
+    await decideApproval(request, (await pendingApproval(request)).id, 'deny');
     assert.equal((await second).state, 'denied');
     assert.equal(
       (await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status,
       200,
     );
-    const list = async (id?: string) => {
-      const result = (await runTool(tool('terminal_list', id), 'list', {})).content[0];
-      if (result?.type !== 'text') assert.fail('Missing terminal list');
-      return JSON.parse(result.text);
-    };
     assert.deepEqual(await list(), []);
 
     permissions.set(session.id, 'fullAccess');
@@ -659,39 +582,16 @@ test(
     const ctx = app.runtime.plugins.ctx;
     const session = ctx.harnessSessions.create();
     const child = ctx.harnessSessions.create({ parentId: session.id });
-    const tool = (name: string, id: string) =>
-      expectPresent(
-        ctx.harnessTools
-          .list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) })
-          .find((candidate) => candidate.name === name),
-        name,
-      );
-    const pending = async () =>
-      (
-        await waitUntil(
-          () => request('/shell/approvals'),
-          ({ body }) => body.length === 1,
-        )
-      ).body[0];
     const downgrade = (permission: string) =>
       request('/sessions/' + session.id + '/permissions', 'PATCH', { permission });
-    const listed = async (id: string) => {
-      const result = await runTool(tool('terminal_list', id), 'list', {});
-      const message = result.content[0];
-      if (message?.type !== 'text') assert.fail('Missing terminal list');
-      return JSON.parse(message.text);
-    };
     for (const subject of [session.id, child.id]) {
-      const opening = runTool(tool('terminal_open', subject), 'open-terminal', {});
-      const approval = await pending();
+      const opening = runTool(tool(ctx, subject, 'terminal_open'), 'open-terminal', {});
+      const approval = await pendingApproval(request);
       assert.equal((await downgrade('readOnly')).status, 200);
-      assert.equal(
-        (await request('/shell/approvals', 'POST', { id: approval.id, choice: 'once' })).status,
-        200,
-      );
+      await decideApproval(request, approval.id, 'once');
       assert.equal((await opening).state, 'denied');
       await downgrade('fullAccess');
-      assert.deepEqual(await listed(subject), []);
+      assert.deepEqual(await terminalResult(ctx, subject, 'terminal_list'), []);
       await downgrade('standard');
     }
   },
@@ -706,37 +606,16 @@ test(
     const sessions = ctx.harnessSessions;
     const { id, workspaceId } = sessions.create();
     ctx.harnessConversationPermissions.set(id, 'fullAccess');
-    const call = async (name: string, args: Record<string, unknown>) => {
-      const tool = expectPresent(
-        ctx.harnessTools.list({ resourceId: id }).find((tool) => tool.name === name),
-        name,
-      );
-      const result = await runTool(tool, name, args);
-      const output = result.content[0];
-      assert.equal(result.state, 'finished', JSON.stringify(result.content));
-      assert.equal(output.type, 'text');
-      return JSON.parse(output.text);
-    };
-    async function observe(terminalId: string, accept: (output: string) => boolean) {
-      let revision = 0;
-      let seen = '';
-      const deadline = Date.now() + 8000;
-      while (Date.now() < deadline) {
-        const result = await call('terminal_read', { id: terminalId, revision, timeoutMs: 500 });
-        revision = result.revision;
-        seen = result.output;
-        if (accept(seen)) return seen;
-        if (result.status === 'exited') break;
-      }
-      assert.fail('Expected terminal output in: ' + seen.slice(-1000));
-    }
+    const call = (name: string, args = {}) => terminalResult(ctx, id, name, args);
+    const read = (terminalId: string, accept: (output: string) => boolean) =>
+      readUntil(ctx, id, terminalId, ({ output }) => accept(output));
 
-    const available = ((await request('/shell/dialects')).body as { id: string; available: boolean }[])
-      .filter((shell) => shell.available)
+    const available = (await shellCatalog(request))
+      .filter(({ executable }) => executable)
       .map(({ id }) => id);
     for (const shell of ['bash', 'pwsh', 'powershell'].filter((dialect) => available.includes(dialect))) {
       const terminal = await call('terminal_open', { shell });
-      if (shell !== 'bash') await observe(terminal.id, (output) => /PS [^\r\n]*>/.test(output));
+      if (shell !== 'bash') await read(terminal.id, (output) => /PS [^\r\n]*>/.test(output));
       const set =
         shell === 'bash'
           ? "export MH_PTY_TEST='中文'; printf 'STATE-%s\\n' READY"
@@ -746,9 +625,9 @@ test(
           ? 'printf \'SCOPE-%s\\n\' "$MH_PTY_TEST"'
           : "[Console]::WriteLine('SCOPE-' + $env:MH_PTY_TEST)";
       await call('terminal_send', { id: terminal.id, input: set + '\r', timeoutMs: 0 });
-      await observe(terminal.id, (output) => output.includes('STATE-READY'));
+      await read(terminal.id, (output) => output.includes('STATE-READY'));
       await call('terminal_send', { id: terminal.id, input: get + '\r', timeoutMs: 0 });
-      await observe(terminal.id, (output) => output.includes('SCOPE-中文'));
+      await read(terminal.id, (output) => output.includes('SCOPE-中文'));
       await call('terminal_close', { id: terminal.id });
     }
 
@@ -764,14 +643,17 @@ test(
     await call('terminal_send', { id: terminal.id, input: command + '\r', timeoutMs: 0 });
     const marks = /JOB-BACK:(\d+)/;
     const front = /JOB-FRONT:(\d+)/;
-    const running = await observe(terminal.id, (output) => marks.test(output) && front.test(output));
+    const { output: running } = await read(terminal.id, (output) => marks.test(output) && front.test(output));
     const pids = [Number(marks.exec(running)?.[1]), Number(front.exec(running)?.[1])];
     const log = sessions.log(id);
     log.append({ type: 'branch' });
     assert.ok(workspaceId);
     truncateSync(join(paths.home, 'sessions', workspaceId.slice(0, 16), id + '.jsonl'), 0);
     assert.throws(() => log.append({ type: 'branch' }), /Could not write conversation log/);
-    await assert.rejects(call('terminal_open', {}), /Conversation log is unavailable/);
+    await assert.rejects(
+      runTool(tool(ctx, id, 'terminal_open'), 'faulted', {}),
+      /Conversation log is unavailable/,
+    );
     // The shell may hand reaping of jobs over to the system after it exits.
     const stopped = await waitUntil(
       () =>

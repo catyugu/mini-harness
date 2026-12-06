@@ -1,4 +1,5 @@
-import test from 'node:test';
+/// <reference lib="es2024.promise" />
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import type { ProcessExit, RunningTerminal } from '@mini-harness/process/api';
@@ -11,18 +12,9 @@ class FakeTerminal implements RunningTerminal {
   readonly signal = new AbortController().signal;
   readonly output = new Readable({ read() {} });
   readonly writes: string[] = [];
-  terminated = false;
   private accepting = true;
-  private succeed!: (status: ProcessExit) => void;
-  private reject!: (error: Error) => void;
-  private readonly process = new Promise<ProcessExit>((resolve, reject) => {
-    this.succeed = resolve;
-    this.reject = reject;
-  });
-
-  get finished() {
-    return this.process;
-  }
+  private readonly process = Promise.withResolvers<ProcessExit>();
+  readonly finished = this.process.promise;
 
   write(input: string) {
     if (!this.accepting) return false;
@@ -31,7 +23,6 @@ class FakeTerminal implements RunningTerminal {
   }
 
   terminate() {
-    this.terminated = true;
     this.finish({ code: null, signal: 'SIGKILL' });
   }
 
@@ -44,7 +35,7 @@ class FakeTerminal implements RunningTerminal {
   finish(status: ProcessExit = { code: 0, signal: null }) {
     this.accepting = false;
     if (!this.output.destroyed) this.output.push(null);
-    this.succeed(status);
+    this.process.resolve(status);
   }
 
   /** Breaks the output stream, as a failed pipe read does. */
@@ -56,27 +47,31 @@ class FakeTerminal implements RunningTerminal {
   breakRelease() {
     this.accepting = false;
     if (!this.output.destroyed) this.output.push(null);
-    this.reject(new Error('Process release failed'));
+    this.process.reject(new Error('Process release failed'));
   }
 }
 
 function create() {
   const child = new FakeTerminal();
   const failures: unknown[] = [];
-  let retire!: (closed: Promise<void>) => void;
-  const retired = new Promise<void>((resolve) => {
-    retire = resolve;
-  });
+  const retired = Promise.withResolvers<void>();
   const callbacks: TerminalCallbacks = {
     filesChanged() {},
-    released: (terminal) => retire(terminal.close()),
+    released: (terminal) => retired.resolve(terminal.close()),
     failed(terminal, error) {
       failures.push(error);
       callbacks.released(terminal);
     },
   };
   const terminal = new Terminal('session', 'pwsh', 'E:\\psrl', 'explicit', child, 64000, callbacks);
-  return { child, terminal, failures, retired, signal: new AbortController().signal };
+  return { child, terminal, failures, retired: retired.promise, signal: new AbortController().signal };
+}
+
+function failureFixture(t: TestContext) {
+  const fixture = create();
+  const dispose = t.mock.method(TerminalOutput.prototype, 'dispose');
+  const read = assert.rejects(fixture.terminal.read(0, 10_000, fixture.signal), /Terminal is closed/);
+  return { ...fixture, dispose, read };
 }
 
 test('a terminal stops answering protocol queries once its process exits', async () => {
@@ -91,13 +86,13 @@ test('a terminal stops answering protocol queries once its process exits', async
   const snapshot = await terminal.read(undefined, 0, signal);
   assert.equal(snapshot.status, 'exited');
   assert.equal(snapshot.output, '');
+  await assert.rejects(terminal.read(snapshot.revision + 1, 0, signal), /Invalid terminal revision/);
   await assert.rejects(terminal.send('x', 0, signal), /no longer accepting input/);
   await terminal.close();
 });
 
 test('a failed protocol reply retires the terminal even if termination throws', async (t) => {
-  const { child, terminal, failures, retired, signal } = create();
-  const dispose = t.mock.method(TerminalOutput.prototype, 'dispose');
+  const { child, failures, retired, dispose, read } = failureFixture(t);
   const replyError = new Error('Unable to write protocol reply');
   const terminateError = new Error('Unable to terminate process');
   t.mock.method(child, 'write', () => {
@@ -106,7 +101,6 @@ test('a failed protocol reply retires the terminal even if termination throws', 
   t.mock.method(child, 'terminate', () => {
     throw terminateError;
   });
-  const read = assert.rejects(terminal.read(0, 10_000, signal), /Terminal is closed/);
   const close = assert.rejects(retired, terminateError);
 
   child.push('\x1b[6n');
@@ -119,22 +113,19 @@ test('a failed protocol reply retires the terminal even if termination throws', 
 });
 
 test('a terminal that cannot consume its output terminates the process and releases the screen', async (t) => {
-  const { child, terminal, failures, retired, signal } = create();
-  const dispose = t.mock.method(TerminalOutput.prototype, 'dispose');
-  const read = assert.rejects(terminal.read(0, 10_000, signal), /Terminal is closed/);
+  const { child, failures, retired, dispose, read } = failureFixture(t);
+  const terminate = t.mock.method(child, 'terminate');
   child.breakOutput();
   await retired;
   await read;
-  assert.equal(child.terminated, true);
+  assert.equal(terminate.mock.callCount(), 1);
   assert.equal(failures.length, 1);
   assert.match(String(failures[0]), /Output stream failed/);
   assert.equal(dispose.mock.callCount(), 1);
 });
 
 test('a terminal that cannot release its process still releases the screen', async (t) => {
-  const { child, terminal, failures, retired, signal } = create();
-  const dispose = t.mock.method(TerminalOutput.prototype, 'dispose');
-  const read = assert.rejects(terminal.read(0, 10_000, signal), /Terminal is closed/);
+  const { child, failures, retired, dispose, read } = failureFixture(t);
   child.push('PS E:\\psrl> ');
   child.breakRelease();
   await retired;
