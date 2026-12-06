@@ -142,10 +142,7 @@ export function recreateProfile(name: string, template: string, paths: Paths) {
   return createProfile(name, paths, contents);
 }
 
-function checkLayer(
-  input: unknown,
-  schema: typeof compositionSchema,
-): Layer {
+function checkLayer(input: unknown, schema: typeof compositionSchema): Layer {
   if (!Check(schema, input)) throw new DomainError('invalid_input', 'Invalid Profile configuration');
   const layer = input as Layer;
   function checkIds(entries: readonly EntryPatch[] = []) {

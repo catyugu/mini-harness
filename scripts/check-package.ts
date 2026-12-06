@@ -523,7 +523,9 @@ async function checkPackage() {
     await configure({
       plugins: [{ id: 'model-provider', disabled: false }],
       scopes: {
-        [scope]: { entries: [{ id: 'model-transport', module: 'mini-harness-sdk-model-provider/transport' }] },
+        [scope]: {
+          entries: [{ id: 'model-transport', module: 'mini-harness-sdk-model-provider/transport' }],
+        },
       },
     });
     assert.match(
