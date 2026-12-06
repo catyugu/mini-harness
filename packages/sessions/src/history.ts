@@ -1,0 +1,162 @@
+import { DomainError } from '@mini-harness/platform/errors';
+import { freezeJson } from '@mini-harness/platform/json';
+import { pluginIdPattern, isScopeAddress } from '@mini-harness/plugin-api/selection';
+import { randomBytes } from 'node:crypto';
+import { displayContent } from './projection.ts';
+import {
+  recordIn,
+  type LogRecord,
+  type SessionEntry,
+  type SessionLogReader,
+  type StoredData,
+} from './log-api.ts';
+
+const entryId = /^[a-f0-9]{8,64}$/i;
+
+export interface HistoryIndex {
+  records: Map<string, Map<string, number>>;
+  entries: Map<string, number>;
+  modifiedAt?: string;
+}
+
+export class SessionHistory implements SessionLogReader {
+  readonly index: HistoryIndex = { records: new Map(), entries: new Map() };
+  private readonly records: SessionEntry[] = [];
+  private currentLeafId: string | null = null;
+
+  get leafId() {
+    return this.currentLeafId;
+  }
+
+  entries(after = 0) {
+    return this.records.slice(after);
+  }
+
+  entry(id: string) {
+    const seq = this.index.entries.get(id);
+    return seq === undefined ? undefined : this.records[seq - 1];
+  }
+
+  latest(namespace: string, key: string) {
+    const seq = this.index.records.get(namespace)?.get(key);
+    if (seq !== undefined) return recordIn(this.records[seq - 1], namespace);
+  }
+
+  branch(leafId: string | null = this.leafId) {
+    if (leafId !== null && !this.index.entries.has(leafId)) throw new Error('Unknown session branch');
+    const entries: SessionEntry[] = [];
+    for (
+      let entry = leafId && this.entry(leafId);
+      entry;
+      entry = entry.parentId && this.entry(entry.parentId)
+    )
+      entries.push(entry);
+    return entries.reverse();
+  }
+
+  protected prepare(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
+    if (expectedLeafId !== undefined && expectedLeafId !== this.leafId)
+      throw new DomainError('conflict', 'Conversation changed; refresh before editing');
+    const value = JSON.parse(JSON.stringify(event)) as LogRecord;
+    const entry = {
+      ...value,
+      seq: this.records.length + 1,
+      id: randomBytes(16).toString('hex'),
+      parentId,
+      timestamp: new Date().toISOString(),
+    } as SessionEntry;
+    this.validate(entry);
+    freezeJson(entry);
+    return entry;
+  }
+
+  private validate(entry: SessionEntry) {
+    if (
+      entry.seq !== this.records.length + 1 ||
+      !entryId.test(entry.id) ||
+      this.index.entries.has(entry.id) ||
+      (entry.parentId !== null && !this.index.entries.has(entry.parentId)) ||
+      typeof entry.timestamp !== 'string' ||
+      !Number.isFinite(Date.parse(entry.timestamp))
+    )
+      throw new Error('Invalid session log sequence or ancestry');
+    validateEvent(entry);
+  }
+
+  loadEntries(entries: readonly SessionEntry[]) {
+    for (const entry of entries) {
+      this.validate(entry);
+      freezeJson(entry);
+      this.remember(entry);
+    }
+  }
+
+  protected remember(entry: SessionEntry) {
+    this.records.push(entry);
+    this.index.entries.set(entry.id, entry.seq);
+    this.index.modifiedAt = entry.timestamp;
+    if (advancesBranch(entry)) this.currentLeafId = entry.id;
+    if (entry.type === 'plugin-record') {
+      let records = this.index.records.get(entry.namespace);
+      if (!records) this.index.records.set(entry.namespace, (records = new Map()));
+      records.set(entry.key ?? entry.id, entry.seq);
+    }
+  }
+}
+
+function validateEvent(event: StoredData<LogRecord>) {
+  if (event.displays !== undefined && !Array.isArray(event.displays))
+    throw new Error('Invalid record presentations');
+  for (const display of event.displays ?? []) {
+    if (!display || typeof display !== 'object') throw new Error('Invalid record presentation');
+    const { owner } = display;
+    if (
+      !owner ||
+      typeof owner.pluginId !== 'string' ||
+      !pluginIdPattern.test(owner.pluginId) ||
+      typeof owner.instanceId !== 'string' ||
+      !ownsRecord(owner.pluginId, owner.instanceId) ||
+      (display.id !== undefined && (typeof display.id !== 'string' || !display.id.trim())) ||
+      typeof display.kind !== 'string' ||
+      !display.kind.trim() ||
+      typeof display.title !== 'string' ||
+      !display.title.trim() ||
+      display.title.length > 140 ||
+      (display.source !== undefined &&
+        (!Array.isArray(display.source) || !display.source.length || Object.hasOwn(display, 'content')))
+    )
+      throw new Error('Invalid record presentation');
+    displayContent(event, display);
+  }
+  switch (event.type) {
+    case 'plugin-record': {
+      if (typeof event.namespace !== 'string' || !event.namespace.trim())
+        throw new Error('Invalid record namespace');
+      if (event.scope !== undefined && (event.scope !== 'session' || event.displays?.length))
+        throw new Error('Invalid plugin record scope');
+      if (
+        event.attachments !== undefined &&
+        (!Array.isArray(event.attachments) ||
+          event.attachments.some((id) => typeof id !== 'string' || !entryId.test(id)))
+      )
+        throw new Error('Invalid record attachment references');
+      if (event.key !== undefined && (typeof event.key !== 'string' || !event.key))
+        throw new Error('Invalid plugin record key');
+      return;
+    }
+    case 'branch':
+      return;
+    default:
+      throw new Error('Unknown session event');
+  }
+}
+
+function ownsRecord(pluginId: string, instanceId: string) {
+  if (instanceId === pluginId) return true;
+  const slash = instanceId.indexOf('/');
+  return slash > 0 && isScopeAddress(instanceId.slice(0, slash)) && instanceId.slice(slash + 1) === pluginId;
+}
+
+export function advancesBranch(entry: LogRecord) {
+  return entry.type !== 'plugin-record' || entry.scope !== 'session';
+}

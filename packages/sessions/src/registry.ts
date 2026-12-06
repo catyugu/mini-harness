@@ -277,7 +277,7 @@ export class SessionRegistry implements SessionStore {
         },
       );
       if (writable) {
-        this.indexes.set(id, { projection: log.index, record });
+        this.indexes.set(id, { projection: log.physicalIndex, record });
         if (this.logErrors.delete(id)) this.notify(id);
       }
       return log;

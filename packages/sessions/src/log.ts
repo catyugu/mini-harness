@@ -1,6 +1,5 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
-import { createHash, randomBytes } from 'node:crypto';
 import {
   closeSync,
   constants,
@@ -14,30 +13,14 @@ import {
   writeSync,
 } from 'node:fs';
 import { dirname } from 'node:path';
-import { pluginIdPattern, isScopeAddress } from '@mini-harness/plugin-api/selection';
-import {
-  recordIn,
-  type SessionCommit,
-  type SessionEntry,
-  type LogRecord,
-  type SessionLogPort,
-  type StoredData,
-} from './log-api.ts';
-import { displayContent } from './projection.ts';
+import { type SessionCommit, type SessionEntry, type LogRecord, type SessionLogPort } from './log-api.ts';
+import { SessionHistory, advancesBranch } from './history.ts';
+import { logHeader, checkedEntry, digest } from './jsonl.ts';
 
 export interface LogIndex {
   records: Map<string, Map<string, RecordAddress>>;
   entries: Map<string, RecordAddress>;
 }
-
-interface LogHeader {
-  type: 'session';
-  version: 1;
-  id: string;
-  createdAt: string;
-}
-export const entryId = /^[a-f0-9]{8,64}$/i;
-export const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 export interface RecordAddress {
   id: string;
@@ -92,13 +75,10 @@ export function readRecordAt(file: string, address: RecordAddress): SessionEntry
 }
 
 /** Owns the durable session protocol, its writer and record indexes. */
-export class SessionLog implements SessionLogPort {
-  readonly index: LogIndex = { records: new Map(), entries: new Map() };
+export class SessionLog extends SessionHistory implements SessionLogPort {
+  readonly physicalIndex: LogIndex = { records: new Map(), entries: new Map() };
   private handle!: number;
-  private readonly records: SessionEntry[] = [];
-  private readonly byId = new Map<string, SessionEntry>();
-  private currentLeafId: string | null = null;
-  private header!: LogHeader;
+  private header;
   private closed = false;
   private length = 0;
 
@@ -110,9 +90,10 @@ export class SessionLog implements SessionLogPort {
     private readonly readOnly = false,
     private readonly writeFailed?: (error: unknown) => void,
   ) {
+    super();
     // Windows append handles lack FILE_WRITE_DATA and cannot truncate a torn tail.
     // A single validated writer uses explicit positions at its verified end instead.
-    this.header = { type: 'session', version: 1, id: this.sessionId, createdAt };
+    this.header = logHeader({ id: this.sessionId, createdAt });
     const flags = this.readOnly ? constants.O_RDONLY : constants.O_RDWR | constants.O_CREAT;
     this.handle = openSync(this.file, flags | (constants.O_NOFOLLOW ?? 0), 0o600);
     try {
@@ -123,7 +104,7 @@ export class SessionLog implements SessionLogPort {
       if (!bytes.length && !this.readOnly) {
         this.write(this.header);
         syncDirectory(dirname(this.file));
-      } else this.load(bytes);
+      } else this.loadFile(bytes);
     } catch (error) {
       closeSync(this.handle);
       this.closed = true;
@@ -131,7 +112,7 @@ export class SessionLog implements SessionLogPort {
     }
   }
 
-  private load(bytes: Buffer) {
+  private loadFile(bytes: Buffer) {
     const end = bytes.lastIndexOf(10) + 1;
     if (!end) throw new Error('Invalid session log header');
     const first = bytes.indexOf(10);
@@ -147,8 +128,8 @@ export class SessionLog implements SessionLogPort {
     for (let offset = first + 1; offset < end; ) {
       const newline = bytes.indexOf(10, offset);
       const entry = parseRecord(bytes.toString('utf8', offset, newline)) as SessionEntry;
-      this.validateEntry(entry);
-      this.remember(entry, offset, newline - offset);
+      this.loadEntries([entry]);
+      this.rememberAddress(entry, offset, newline - offset);
       offset = newline + 1;
     }
     // An incomplete, unacknowledged final write can be discarded; complete corrupt records cannot.
@@ -160,31 +141,14 @@ export class SessionLog implements SessionLogPort {
     }
   }
 
-  private validateEntry(entry: SessionEntry) {
-    if (
-      entry.seq !== this.records.length + 1 ||
-      !entryId.test(entry.id) ||
-      this.byId.has(entry.id) ||
-      (entry.parentId !== null && !this.byId.has(entry.parentId)) ||
-      typeof entry.timestamp !== 'string' ||
-      !Number.isFinite(Date.parse(entry.timestamp))
-    )
-      throw new Error('Invalid session log sequence or ancestry');
-    validateEvent(entry);
-  }
-
-  private remember(entry: SessionEntry, offset: number, length: number) {
-    freezeJson(entry);
-    this.records.push(entry);
-    this.byId.set(entry.id, entry);
-    if (advancesBranch(entry)) this.currentLeafId = entry.id;
+  private rememberAddress(entry: SessionEntry, offset: number, length: number) {
     const address = { id: entry.id, offset, length };
-    this.index.entries.set(entry.id, address);
+    this.physicalIndex.entries.set(entry.id, address);
     if (entry.type === 'plugin-record') {
       const key = entry.namespace;
-      const addresses = this.index.records.get(key) ?? new Map();
+      const addresses = this.physicalIndex.records.get(key) ?? new Map();
       addresses.set(entry.key ?? entry.id, address);
-      this.index.records.set(key, addresses);
+      this.physicalIndex.records.set(key, addresses);
     }
   }
 
@@ -201,44 +165,14 @@ export class SessionLog implements SessionLogPort {
     return bytes.length - 1;
   }
 
-  get leafId() {
-    return this.currentLeafId;
-  }
-
-  entries(after = 0) {
-    return this.records.slice(after);
-  }
-
-  branch(leafId: string | null = this.leafId) {
-    if (leafId !== null && !this.byId.has(leafId)) throw new Error('Unknown session branch');
-    const entries: SessionEntry[] = [];
-    for (
-      let entry = leafId && this.byId.get(leafId);
-      entry;
-      entry = entry.parentId && this.byId.get(entry.parentId)
-    )
-      entries.push(entry);
-    return entries.reverse();
-  }
-
   private persist(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
     if (this.closed) throw new Error('Session log is closed');
     if (this.readOnly) throw new Error('Session log is read-only');
-    if (expectedLeafId !== undefined && expectedLeafId !== this.leafId)
-      throw new DomainError('conflict', 'Conversation changed; refresh before editing');
-    const value = JSON.parse(JSON.stringify(event)) as LogRecord;
-    const entry = {
-      ...value,
-      seq: this.records.length + 1,
-      id: randomBytes(16).toString('hex'),
-      parentId,
-      timestamp: new Date().toISOString(),
-    } as SessionEntry;
-    this.validateEntry(entry);
+    const entry = this.prepare(event, parentId, expectedLeafId);
     const offset = this.length;
     let length: number;
     try {
-      length = this.write({ ...entry, checksum: digest(entry) });
+      length = this.write(checkedEntry(entry));
     } catch (error) {
       // The disk may contain a partial record. Prevent a later append from masking the damage.
       try {
@@ -252,7 +186,8 @@ export class SessionLog implements SessionLogPort {
       });
     }
     const previousLeafId = this.leafId;
-    this.remember(entry, offset, length);
+    this.remember(entry);
+    this.rememberAddress(entry, offset, length);
     this.changed?.({ entry, previousLeafId, leafId: this.leafId });
     return entry;
   }
@@ -266,22 +201,13 @@ export class SessionLog implements SessionLogPort {
     return this.persist(event, parentId, expectedLeafId);
   }
 
-  entry(id: string) {
-    return this.byId.get(id);
-  }
-
-  latest(namespace: string, key: string) {
-    const address = this.index.records.get(namespace)?.get(key);
-    if (address) return recordIn(this.entry(address.id), namespace);
-  }
-
   serialize() {
     if (this.closed) throw new Error('Session log is closed');
     checkFile(this.handle, this.file, this.length);
     return (
       [
         JSON.stringify(this.header),
-        ...this.records.map((entry) => JSON.stringify({ ...entry, checksum: digest(entry) })),
+        ...this.entries().map((entry) => JSON.stringify(checkedEntry(entry))),
       ].join('\n') + '\n'
     );
   }
@@ -302,61 +228,4 @@ export function syncDirectory(path: string) {
   } finally {
     closeSync(handle);
   }
-}
-
-function validateEvent(event: StoredData<LogRecord>) {
-  if (event.displays !== undefined && !Array.isArray(event.displays))
-    throw new Error('Invalid record presentations');
-  for (const display of event.displays ?? []) {
-    if (!display || typeof display !== 'object') throw new Error('Invalid record presentation');
-    const { owner } = display;
-    if (
-      !owner ||
-      typeof owner.pluginId !== 'string' ||
-      !pluginIdPattern.test(owner.pluginId) ||
-      typeof owner.instanceId !== 'string' ||
-      !ownsRecord(owner.pluginId, owner.instanceId) ||
-      (display.id !== undefined && (typeof display.id !== 'string' || !display.id.trim())) ||
-      typeof display.kind !== 'string' ||
-      !display.kind.trim() ||
-      typeof display.title !== 'string' ||
-      !display.title.trim() ||
-      display.title.length > 140 ||
-      (display.source !== undefined &&
-        (!Array.isArray(display.source) || !display.source.length || Object.hasOwn(display, 'content')))
-    )
-      throw new Error('Invalid record presentation');
-    displayContent(event, display);
-  }
-  switch (event.type) {
-    case 'plugin-record': {
-      if (typeof event.namespace !== 'string' || !event.namespace.trim())
-        throw new Error('Invalid record namespace');
-      if (event.scope !== undefined && (event.scope !== 'session' || event.displays?.length))
-        throw new Error('Invalid plugin record scope');
-      if (
-        event.attachments !== undefined &&
-        (!Array.isArray(event.attachments) ||
-          event.attachments.some((id) => typeof id !== 'string' || !entryId.test(id)))
-      )
-        throw new Error('Invalid record attachment references');
-      if (event.key !== undefined && (typeof event.key !== 'string' || !event.key))
-        throw new Error('Invalid plugin record key');
-      return;
-    }
-    case 'branch':
-      return;
-    default:
-      throw new Error('Unknown session event');
-  }
-}
-
-function ownsRecord(pluginId: string, instanceId: string) {
-  if (instanceId === pluginId) return true;
-  const slash = instanceId.indexOf('/');
-  return slash > 0 && isScopeAddress(instanceId.slice(0, slash)) && instanceId.slice(slash + 1) === pluginId;
-}
-
-export function advancesBranch(entry: LogRecord) {
-  return entry.type !== 'plugin-record' || entry.scope !== 'session';
 }

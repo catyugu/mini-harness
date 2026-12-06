@@ -1,0 +1,13 @@
+import { createHash } from 'node:crypto';
+import type { SessionEntry } from './log-api.ts';
+import type { SessionRecord } from './shared/identity.ts';
+
+export function logHeader({ id, createdAt }: Pick<SessionRecord, 'id' | 'createdAt'>) {
+  return { type: 'session', version: 1, id, createdAt } as const;
+}
+
+export const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+export function checkedEntry(entry: SessionEntry) {
+  return { ...entry, checksum: digest(entry) };
+}
