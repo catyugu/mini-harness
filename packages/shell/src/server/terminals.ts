@@ -29,7 +29,9 @@ class Terminal {
     limit: number,
     callbacks: { changed(): void; released(terminal: Terminal): void },
   ) {
-    this.output = new TerminalOutput(limit);
+    // Some programs wait for a cursor report before reading input. The text
+    // stream has no screen cursor, so report its starting position.
+    this.output = new TerminalOutput(limit, () => child.write('\x1b[1;1R'));
     this.providerReleased = () => callbacks.released(this);
     child.signal.addEventListener('abort', this.providerReleased, { once: true });
     child.output.on('data', (chunk: string) => {

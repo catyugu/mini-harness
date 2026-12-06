@@ -101,7 +101,13 @@ test('danger detection recognizes literal commands and options rather than text'
 });
 
 test('terminal output retains complete UTF-8 characters and removes split escape sequences', () => {
-  const output = new TerminalOutput(9);
+  let reports = 0;
+  const output = new TerminalOutput(9, () => {
+    reports++;
+  });
+  output.append('\x1b[6');
+  output.append('n\x1b[16n');
+  assert.equal(reports, 1);
   output.append('前\x1b[3');
   output.append('1m红\x1b]title');
   output.append('\x1b\\😀z');

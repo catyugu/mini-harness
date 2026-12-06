@@ -2,7 +2,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { constants } from 'node:os';
-import { Readable } from 'node:stream';
+import { Readable, type Writable } from 'node:stream';
+import type { Worker } from 'node:worker_threads';
 import type { ProcessExit, RunningTerminal, TerminalCommand } from './api.ts';
 import { cancelWith } from './executor.ts';
 
@@ -42,6 +43,18 @@ async function terminateDescendants(pid: number) {
       if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
     }
   }
+}
+
+function releaseConpty(pty: import('@lydell/node-pty').IPty): Promise<number> {
+  // In the pinned node-pty build, the Windows exit event is driven by the
+  // output socket. It doesn't release the input handle or the outlet worker.
+  const { inSocket, _conoutSocketWorker } = (
+    pty as unknown as {
+      _agent: { inSocket: Writable; _conoutSocketWorker: { _worker: Worker } };
+    }
+  )._agent;
+  inSocket.destroy();
+  return _conoutSocketWorker._worker.terminate();
 }
 
 export function startTerminal(
@@ -101,8 +114,9 @@ export function startTerminal(
       const signals = Object.entries(constants.signals) as [NodeJS.Signals, number][];
       const status = signal
         ? { code: null, signal: signals.find(([, number]) => number === signal)?.[0] ?? null }
-        : { code: exitCode, signal: null };
-      if (termination) void termination.then(() => resolve(status), reject);
+        : { code: exitCode ?? null, signal: null };
+      const cleanup = windows ? releaseConpty(pty) : termination;
+      if (cleanup) void cleanup.then(() => resolve(status), reject);
       else resolve(status);
     });
   });

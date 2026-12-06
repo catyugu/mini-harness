@@ -422,25 +422,25 @@ test(
         : /(?:^|[\r\n])[$#] $/.test(output);
     await read(shellPrompt);
     await call('terminal_send', { input: 'node -i\r', timeoutMs: 0 });
-    await read((output) => output.includes('Welcome to Node.js'));
+    await read((output) => output.includes('Welcome to Node.js') && /[\r\n]> /.test(output));
     await call('terminal_send', {
       input:
-        "var held = ['中文', require('node:fs').existsSync('terminal-cwd-test'), process.stdin.isTTY];\r",
+        "var held = ['中文', require('node:fs').existsSync('terminal-cwd-test'), process.stdin.isTTY]; console.log('STATE-' + 'READY');\r",
       timeoutMs: 0,
     });
+    await read((output) => /STATE-READY[\r\n]+(?:undefined[\r\n]+)?> /.test(output));
     await call('terminal_send', {
       input: "console.log('RESULT-' + 'VALUE', JSON.stringify(held));\r",
       timeoutMs: 0,
     });
-    await read((output) => output.includes('RESULT-VALUE'));
-    assert.match(seen, /RESULT-VALUE \["中文",true,true\]/);
+    await read((output) => /RESULT-VALUE \["中文",true,true\][\r\n]+(?:undefined[\r\n]+)?> /.test(output));
 
     await call('terminal_send', {
       input:
         "for (let i = 0; i < 1000; i++) console.log(i, '😀x中文abcd'.repeat(8)); console.log('FLOOD-' + 'END');\r",
       timeoutMs: 0,
     });
-    await read((output) => cursor > 64000 && output.includes('FLOOD-END'));
+    await read((output) => cursor > 64000 && /FLOOD-END[\r\n]+(?:undefined[\r\n]+)?> /.test(output));
     const retained = await call('terminal_read', { cursor: 0 });
     assert.equal(retained.truncated, true);
     assert.doesNotMatch(retained.output, /�/);
@@ -590,12 +590,17 @@ test(
     const available: string[] = (await request('/shell/dialects')).body;
     for (const shell of ['bash', 'pwsh', 'powershell'].filter((dialect) => available.includes(dialect))) {
       const terminal = await call('terminal_open', { shell });
-      const set = shell === 'bash' ? "export MH_PTY_TEST='中文'" : "$env:MH_PTY_TEST = '中文'";
+      if (shell !== 'bash') await observe(terminal.id, (output) => /PS [^\r\n]*> /.test(output));
+      const set =
+        shell === 'bash'
+          ? "export MH_PTY_TEST='中文'; printf 'STATE-%s\\n' READY"
+          : "$env:MH_PTY_TEST = '中文'; [Console]::WriteLine('STATE-' + 'READY')";
       const get =
         shell === 'bash'
           ? 'printf \'SCOPE-%s\\n\' "$MH_PTY_TEST"'
           : "[Console]::WriteLine('SCOPE-' + $env:MH_PTY_TEST)";
       await call('terminal_send', { id: terminal.id, input: set + '\r', timeoutMs: 0 });
+      await observe(terminal.id, (output) => output.includes('STATE-READY'));
       await call('terminal_send', { id: terminal.id, input: get + '\r', timeoutMs: 0 });
       await observe(terminal.id, (output) => output.includes('SCOPE-中文'));
       await call('terminal_close', { id: terminal.id });

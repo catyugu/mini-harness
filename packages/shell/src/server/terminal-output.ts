@@ -6,6 +6,15 @@ const stringControls = [144, 152, 157, 158, 159];
 class TerminalText {
   private mode: 'text' | 'escape' | 'intermediate' | 'csi' | 'string' | 'stringEscape' = 'text';
 
+  private csi: 'start' | 'cursor' | 'other' = 'start';
+
+  constructor(private readonly reportCursor: () => void) {}
+
+  private beginCsi() {
+    this.mode = 'csi';
+    this.csi = 'start';
+  }
+
   write(chunk: string) {
     let text = '';
     for (const character of chunk) {
@@ -13,7 +22,7 @@ class TerminalText {
       switch (this.mode) {
         case 'text':
           if (code === 27) this.mode = 'escape';
-          else if (code === 155) this.mode = 'csi';
+          else if (code === 155) this.beginCsi();
           else if (stringControls.includes(code)) this.mode = 'string';
           else if (
             character === '\n' ||
@@ -24,7 +33,7 @@ class TerminalText {
             text += character;
           break;
         case 'escape':
-          if (character === '[') this.mode = 'csi';
+          if (character === '[') this.beginCsi();
           else if (']PX^_'.includes(character)) this.mode = 'string';
           else if (code >= 32 && code <= 47) this.mode = 'intermediate';
           else if (code !== 27) this.mode = 'text';
@@ -35,7 +44,10 @@ class TerminalText {
           break;
         case 'csi':
           if (code === 27) this.mode = 'escape';
-          else if (code >= 64 && code <= 126) this.mode = 'text';
+          else if (code >= 64 && code <= 126) {
+            this.mode = 'text';
+            if (character === 'n' && this.csi === 'cursor') this.reportCursor();
+          } else this.csi = this.csi === 'start' && character === '6' ? 'cursor' : 'other';
           break;
         case 'string':
           if (code === 7 || code === 156) this.mode = 'text';
@@ -53,11 +65,12 @@ class TerminalText {
 
 export class TerminalOutput {
   private readonly bytes: Buffer;
-  private readonly text = new TerminalText();
+  private readonly text: TerminalText;
   private end = 0;
 
-  constructor(limit: number) {
+  constructor(limit: number, reportCursor: () => void) {
     this.bytes = Buffer.alloc(limit);
+    this.text = new TerminalText(reportCursor);
   }
 
   get cursor() {

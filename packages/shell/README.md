@@ -12,7 +12,7 @@ Foreground calls follow their invocation signal and timeout. Use [Background](..
 
 ## Persistent terminals
 
-Enable **Persistent terminals** in Built-in plugins. It uses the default interpreter and the same workspace and output limit as Shell. Open a terminal with `terminal_open`, which returns an ID and an initial cursor. Send raw text with `terminal_send`, using `\r` for Enter. Pass the last cursor to `terminal_read` or `terminal_send` to observe new output. `terminal_interrupt` sends Ctrl+C. Use `terminal_list` to see the conversation's terminals and `terminal_close` to release them.
+Enable **Persistent terminals** in Built-in plugins. It uses the default interpreter and the same workspace and output limit as Shell. Open a terminal with `terminal_open`, which returns an ID and an initial cursor. Read the first prompt before sending input. Send raw text with `terminal_send`, using `\r` for Enter. Pass the last cursor to `terminal_read` or `terminal_send` to observe new output. `terminal_interrupt` sends Ctrl+C. Use `terminal_list` to see the conversation's terminals and `terminal_close` to release them.
 
 The terminal stores one bounded text stream, combining stdout and stderr. It removes ANSI display controls and measures cursors in UTF-8 bytes. A stale cursor returns the retained tail and sets `truncated`. Reads distinguish output, wait timeout and terminal exit. Input may still be running when a wait ends. Cancelling the wait leaves the terminal and already-written input in place.
 
