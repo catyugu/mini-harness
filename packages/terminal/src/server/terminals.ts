@@ -9,6 +9,8 @@ import { TerminalOutput } from './terminal-output.ts';
 type State = { status: 'running' } | { status: 'exited'; exit: ProcessExit } | { status: 'closing' };
 
 const maxTerminals = 8;
+/** A terminal's output collapses into at most one workspace refresh per window. */
+const refreshWindowMs = 250;
 
 class Terminal {
   readonly id = randomUUID();
@@ -104,6 +106,7 @@ class Terminal {
 
 export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutputBytes: number) {
   const sessions = ctx.harnessSessions;
+  const changes = ctx.harnessChanges;
   const terminals = new Map<string, Terminal>();
   const owner = ctx.fiber.signal;
   const standing = (id: string) => ctx.harnessProfileScopes.context(`session:${id}`);
@@ -128,9 +131,21 @@ export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutp
     return terminal;
   }
 
+  const refreshes = new Map<string, ReturnType<typeof setTimeout>>();
+  /**
+   * Terminal activity only hints that files changed, and a refresh reads the
+   * current state, so one refresh per window covers a burst of output.
+   */
   function invalidate(id: string) {
+    if (owner.aborted) return;
     const workspace = sessions.get(id)?.workspaceId;
-    if (workspace) ctx.harnessChanges.invalidate('files', workspace);
+    if (!workspace || refreshes.has(workspace)) return;
+    const timer = setTimeout(() => {
+      refreshes.delete(workspace);
+      changes.invalidate('files', workspace);
+    }, refreshWindowMs);
+    timer.unref();
+    refreshes.set(workspace, timer);
   }
 
   ctx.on('shell/approvals-cleared', async (id) => {
@@ -171,6 +186,8 @@ export function manageTerminals(ctx: Context, approvals: ShellApprovals, maxOutp
     return () => sessions.events.removeEventListener('log-fault', logFault);
   });
   ctx.effect(() => async () => {
+    for (const timer of refreshes.values()) clearTimeout(timer);
+    refreshes.clear();
     await Promise.all([...terminals.values()].map(close));
   });
 
