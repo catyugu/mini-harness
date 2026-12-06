@@ -1,11 +1,12 @@
+/// <reference lib="es2024.promise" />
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ProcessCommand } from '../src/api.ts';
 import { startProcess } from '../src/executor.ts';
-import { startTerminal } from '../src/terminal.ts';
 import { text } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
 import { once } from 'node:events';
+import { setImmediate } from 'node:timers/promises';
 import { Context, EntryTree } from 'mini-harness/cordis';
 import provider from '../src/manifest.ts';
 
@@ -49,30 +50,51 @@ async function readyPid(output: Readable, marker: string) {
 }
 
 test(
-  'a failed PTY signal ends output and rejects before the process exits',
+  'a failed PTY signal ends the caller stream while Process owns the child until exit',
   { skip: process.platform === 'win32', timeout: 5000 },
   async (t) => {
-    const controller = new AbortController();
-    const terminal = startTerminal(
-      node('console.log("ready " + process.pid); setInterval(() => {}, 1000)'),
-      controller.signal,
+    const context = new Context();
+    const entries = new EntryTree();
+    await entries.update([{ context, id: 'process', module: 'process', config: {}, load: () => provider }]);
+    const terminal = context.harnessProcess.startTerminal?.(
+      node(
+        'process.on("SIGHUP", () => {}); console.log("ready " + process.pid); setInterval(() => {}, 1000)',
+      ),
     );
+    assert.ok(terminal, 'Process provides a native terminal');
     const pid = await readyPid(terminal.output, 'ready');
     const kill = process.kill.bind(process);
-    t.after(() => {
-      kill(pid, 'SIGKILL');
+    let exited = false;
+    t.after(async () => {
+      if (!exited) kill(pid, 'SIGKILL');
+      await entries.update([]);
     });
+
+    const hungUp = Promise.withResolvers<void>();
     const failure = Object.assign(new Error('Unable to signal PTY process'), { code: 'EPERM' });
     t.mock.method(process, 'kill', (target: number, signal?: NodeJS.Signals | number) => {
       if (target === pid && signal === 'SIGKILL') throw failure;
+      if (target === pid && signal === 'SIGHUP') hungUp.resolve();
       return kill(target, signal);
     });
 
     const failed = assert.rejects(terminal.finished, failure);
-    controller.abort();
-    await Promise.all([failed, text(terminal.output)]);
+    terminal.terminate();
+    await Promise.all([failed, text(terminal.output), hungUp.promise]);
     assert.equal(terminal.write('exit\r'), false);
-    assert.equal(kill(pid, 0), true);
+
+    let unloaded = false;
+    const aborted = once(terminal.signal, 'abort');
+    const unloading = entries.update([]).then(() => {
+      unloaded = true;
+    });
+    await aborted;
+    await setImmediate();
+    assert.equal(unloaded, false);
+    kill(pid, 'SIGKILL');
+    await unloading;
+    exited = true;
+    assert.throws(() => kill(pid, 0), { code: 'ESRCH' });
   },
 );
 

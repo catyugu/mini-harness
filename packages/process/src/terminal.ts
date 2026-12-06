@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { constants } from 'node:os';
 import { Readable } from 'node:stream';
+import type { IPty } from '@lydell/node-pty';
 import type { ProcessExit, ProcessLaunch, RunningTerminal } from './api.ts';
 import { releaseConpty } from './conpty.ts';
 
@@ -37,7 +38,7 @@ async function terminateDescendants(pid: number) {
   for (const child of tree.slice(1).reverse()) kill(child);
 }
 
-export function startTerminal(command: ProcessLaunch, signal: AbortSignal): RunningTerminal {
+export function startTerminal(command: ProcessLaunch, signal: AbortSignal) {
   signal.throwIfAborted();
   const { spawn }: typeof import('@lydell/node-pty') = require('@lydell/node-pty');
   const { file, args = [], cwd, env = process.env } = command;
@@ -59,14 +60,16 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal): Runn
   });
   let state: 'running' | 'terminating' | 'closed' = 'running';
   let termination: Promise<void> | undefined;
-  const { promise: exited, resolve, reject } = Promise.withResolvers<ProcessExit>();
+  const exited = Promise.withResolvers<ProcessExit>();
+  const failed = Promise.withResolvers<never>();
   const data = pty.onData((text) => {
     if (!output.push(text, 'utf8') && state === 'running') pty.pause();
   });
   const exit = pty.onExit(({ exitCode, signal }) => {
-    closeOutput();
+    if (state !== 'closed') closeOutput();
+    exit.dispose();
     const signals = Object.entries(constants.signals) as [NodeJS.Signals, number][];
-    resolve({
+    exited.resolve({
       code: signal ? null : (exitCode ?? null),
       signal: signals.find(([, number]) => number === signal)?.[0] ?? null,
     });
@@ -76,7 +79,6 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal): Runn
     state = 'closed';
     signal.removeEventListener('abort', terminate);
     data.dispose();
-    exit.dispose();
     output.push(null);
   }
 
@@ -94,23 +96,30 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal): Runn
   function terminate() {
     if (state !== 'running') return;
     state = 'terminating';
-    termination = stop();
-    void termination.catch((error) => {
-      if (state !== 'closed') closeOutput();
-      reject(error);
+    termination = stop().catch((error) => {
+      try {
+        if (state !== 'closed') {
+          closeOutput();
+          // UnixTerminal.destroy closes the master and hangs up the shell.
+          // Keep observing a child that ignores the hangup.
+          if (!windows) (pty as IPty & { destroy(): void }).destroy();
+        }
+        failed.reject(error);
+      } catch (cleanupError) {
+        failed.reject(new AggregateError([error, cleanupError], 'Could not terminate or close the PTY'));
+      }
     });
   }
 
-  signal.addEventListener('abort', terminate, { once: true });
-  if (signal.aborted) terminate();
-  return {
+  const released = exited.promise.then(async (status) => {
+    await termination;
+    if (windows) await releaseConpty(pty);
+    return status;
+  });
+  const terminal: RunningTerminal = {
     size,
     output,
-    finished: exited.then(async (status) => {
-      await termination;
-      if (windows) await releaseConpty(pty);
-      return status;
-    }),
+    finished: Promise.race([released, failed.promise]),
     signal,
     write(input) {
       if (state !== 'running') return false;
@@ -119,4 +128,7 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal): Runn
     },
     terminate,
   };
+  signal.addEventListener('abort', terminate, { once: true });
+  if (signal.aborted) terminate();
+  return { terminal, released };
 }
