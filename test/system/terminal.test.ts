@@ -464,7 +464,7 @@ test(
 );
 
 test(
-  'terminal approval only grants one resource and revocation, downgrade and deletion stop it',
+  'terminal grants are scoped to a resource or conversation and respect revocation and teardown',
   { timeout: 30000 },
   async (t) => {
     const { app, request } = await fixture(t);
@@ -474,23 +474,26 @@ test(
     const permissions = ctx.harnessConversationPermissions;
     const open = (id = session.id) => runTool(tool(ctx, id, 'terminal_open'), 'open-terminal', {});
     const list = (id = session.id) => terminalResult(ctx, id, 'terminal_list');
-    const first = open();
-    const approval = await pendingApproval(request);
-    assert.deepEqual(approval.choices, ['deny', 'once']);
-    assert.equal(
-      (await request('/shell/approvals', 'POST', { id: approval.id, choice: 'session' })).status,
-      400,
-    );
-    await decideApproval(request, approval.id, 'once');
-    assert.equal((await first).state, 'finished');
-    const second = open();
-    await decideApproval(request, (await pendingApproval(request)).id, 'deny');
-    assert.equal((await second).state, 'denied');
+    const openWith = async (choice: 'once' | 'session' | 'deny', id = session.id) => {
+      const opening = open(id);
+      const approval = await pendingApproval(request);
+      assert.equal(approval.sessionId, id);
+      assert.deepEqual(approval.choices, ['deny', 'session', 'once']);
+      await decideApproval(request, approval.id, choice);
+      return opening;
+    };
+    assert.equal((await openWith('once')).state, 'finished');
+    assert.equal((await openWith('session')).state, 'finished');
+    for (const { id } of await list()) await terminalResult(ctx, session.id, 'terminal_close', { id });
+    assert.deepEqual(await list(), []);
+    assert.equal((await open()).state, 'finished');
+    assert.equal((await openWith('deny', child.id)).state, 'denied');
     assert.equal(
       (await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status,
       200,
     );
     assert.deepEqual(await list(), []);
+    assert.equal((await openWith('deny')).state, 'denied');
 
     permissions.set(session.id, 'fullAccess');
     permissions.set(child.id, 'fullAccess');
@@ -529,11 +532,14 @@ test(
       const opening = runTool(tool(ctx, subject, 'terminal_open'), 'open-terminal', {});
       const approval = await pendingApproval(request);
       assert.equal((await downgrade('readOnly')).status, 200);
-      await decideApproval(request, approval.id, 'once');
+      await decideApproval(request, approval.id, 'session');
       assert.equal((await opening).state, 'denied');
       await downgrade('fullAccess');
       assert.deepEqual(await terminalResult(ctx, subject, 'terminal_list'), []);
       await downgrade('standard');
+      const retry = runTool(tool(ctx, subject, 'terminal_open'), 'retry-terminal', {});
+      await decideApproval(request, (await pendingApproval(request)).id, 'deny');
+      assert.equal((await retry).state, 'denied');
     }
   },
 );
