@@ -377,9 +377,6 @@ test('foreground tool records preserve replay and detail boundaries when present
     assert.match(JSON.stringify(active.records[0]), /Progress/);
     assert.doesNotMatch(JSON.stringify(active), /private-progress/);
     await app.runtime.configuration.update({ entries: { 'tool-presentation': { disabled: true } } });
-    t.mock.method(ctx.harnessProfileScopes, 'context', () => {
-      throw new Error('Plugin scope is not prepared');
-    });
     t.after(
       ctx.on('conversation/tool-projection', ({ content }) => {
         Reflect.set(content, 'length', 0);

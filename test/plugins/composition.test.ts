@@ -532,7 +532,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
   const sibling = app.runtime.plugins.ctx.harnessSessions.create();
   const configured = await request('/settings', 'PATCH', {
     entries: {
-      shell: { disabled: false },
+      terminal: { disabled: false },
       process: { disabled: true },
       'application-process': { name: '../../plugins/application-process', disabled: false },
     },

@@ -1,10 +1,10 @@
 import { PassThrough, Readable } from 'node:stream';
 import type { Context } from 'mini-harness/cordis';
-import type { ProcessExecutionPort } from 'mini-harness/process-execution';
+import type { ProcessPort } from 'mini-harness/process';
 
 export const provide = ['harnessProcess'];
 export function apply(ctx: Context) {
-  const process: ProcessExecutionPort = {
+  const process: ProcessPort = {
     start({ file, args = [], cwd }, signal) {
       signal?.throwIfAborted();
       return {

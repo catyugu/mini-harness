@@ -60,11 +60,11 @@ plugins:
   - id: subagents
     name: '@mini-harness/subagents'
     live: true
-  - id: shell
-    name: '@mini-harness/shell'
+  - id: terminal
+    name: '@mini-harness/terminal'
   - id: session-helper
     name: '@mini-harness/session-helper'
   - id: process
-    name: '@mini-harness/process-execution'
+    name: '@mini-harness/process'
   - id: tools
     name: '@mini-harness/tools'

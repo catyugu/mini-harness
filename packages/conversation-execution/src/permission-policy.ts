@@ -28,6 +28,7 @@ const plugin: Plugin.Object = {
       sessions.assertAvailable(id);
       if (get(id) === permission) return;
       sessions.log(id).append({ type: 'plugin-record', namespace, scope: 'session', key, data: permission });
+      ctx.emit('conversation/permission-changed', id);
       ctx.get('harnessChanges')?.invalidate('conversation-permissions', id);
     }
     ctx.provide('harnessConversationPermissions', { get, set });

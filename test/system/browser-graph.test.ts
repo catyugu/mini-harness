@@ -24,7 +24,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     '/packages/input/src/prepare.js',
     '/packages/settings/src/server/manager.js',
     '/packages/transport/src/router.js',
-    '/packages/shell/src/server/setup.js',
+    '/packages/terminal/src/server/setup.js',
     '/packages/subagents/src/server/delegation.js',
     '/packages/sessions/tests/log.test.js',
   ])
@@ -63,7 +63,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(
     (
       await request('/settings', 'PATCH', {
-        entries: { files: { disabled: true }, shell: { disabled: false } },
+        entries: { files: { disabled: true }, terminal: { disabled: false } },
       })
     ).status,
     200,
@@ -74,9 +74,9 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     false,
   );
   assert.equal((await fetch(base + files.browser)).status, 404);
-  const shell = changed.ui.find(({ id }) => id === 'shell');
-  assert.ok(shell);
-  assert.equal((await fetch(base + shell.browser)).status, 200);
+  const terminal = changed.ui.find(({ id }) => id === 'terminal');
+  assert.ok(terminal);
+  assert.equal((await fetch(base + terminal.browser)).status, 200);
   const conversation = changed.ui.find(({ id }) => id === 'conversation');
   assert.ok(conversation);
   const conversationStyle = conversation?.styles?.[0];
@@ -84,6 +84,9 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const sheet = await fetch(base + conversationStyle);
   assert.equal(sheet.status, 200);
   assert.match(sheet.headers.get('content-type') ?? '', /^text\/css/);
-  assert.equal((await request('/settings', 'PATCH', { entries: { shell: { disabled: true } } })).status, 200);
+  assert.equal(
+    (await request('/settings', 'PATCH', { entries: { terminal: { disabled: true } } })).status,
+    200,
+  );
   assert.equal((await fetch(base + conversationStyle)).status, 200);
 });

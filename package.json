@@ -44,7 +44,9 @@
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.6.0",
+    "@lydell/node-pty": "1.2.0-beta.18",
     "@standard-schema/spec": "1.1.0",
+    "@xterm/headless": "6.0.0",
     "ignore": "7.0.8",
     "re2-wasm": "1.0.2",
     "semver": "7.7.4",
@@ -161,9 +163,9 @@
       "types": "./dist/types/packages/plugin-api/src/shared/plugin-configuration.d.ts",
       "default": "./dist/packages/plugin-api/src/shared/plugin-configuration.js"
     },
-    "./process-execution": {
-      "types": "./dist/types/packages/process-execution/src/api.d.ts",
-      "default": "./dist/packages/process-execution/src/api.js"
+    "./process": {
+      "types": "./dist/types/packages/process/src/api.d.ts",
+      "default": "./dist/packages/process/src/api.js"
     },
     "./scopes": {
       "types": "./dist/types/packages/plugin-api/src/scopes.d.ts",

@@ -54,7 +54,7 @@ Expand the conversation tree to view descendants. Use checkboxes for bulk export
 
 ## Enable tools and set permissions
 
-Use **Settings → Built-in plugins → Optional plugins** to toggle Files, Skills, Subagents, Shell, Session helper and other optional bundled capabilities. Configure Agent and enabled Subagents or Shell from the Plugins page, which also manages local plugins. Built-in infrastructure is listed for reference in Settings. Session helper supplies message copy and edit/resend actions. Tool availability updates at the next model turn. Unloading a tool revokes its outstanding invocations while unrelated work can continue.
+Use **Settings → Built-in plugins → Optional plugins** to toggle Files, Skills, Subagents, Terminal, Session helper and other optional bundled capabilities. Configure Agent and enabled Subagents or Terminal from the Plugins page, which also manages local plugins. Built-in infrastructure is listed for reference in Settings. Session helper supplies message copy and edit/resend actions. Tool availability updates at the next model turn. Unloading a tool revokes its outstanding invocations while unrelated work can continue.
 
 Choose permissions from the left side of the composer:
 
@@ -64,7 +64,7 @@ Choose permissions from the left side of the composer:
 | Standard    | Run enabled tools with normal plugin policies.                                                                    |
 | Full access | Release pending plugin confirmations that opt into Full access, while retaining inherited read-only restrictions. |
 
-Permission changes apply to work that has not started and persist per conversation. They do not enable disabled plugins. Shell is enabled by default and runs commands with your user permissions. Standard mode asks before detected dangerous commands, denying them if approval expires; Full access skips detection. **Allow for session** remembers the exact command and working directory for the current conversation until Shell unload or harness restart. **Clear approved commands** in the composer controls revokes these grants. Its plugin settings control the command timeout, approval timeout and per-stream output limit. Detection is not a sandbox. Review the [security model](../../SECURITY.md) and [Shell configuration](../../packages/shell/README.md) before enabling command execution.
+Permissions persist per conversation. In **Settings → Built-in plugins → Terminal**, choose an installed interpreter for one-shot commands. Use the terminal tools for commands that need shared state across turns, such as a REPL. Standard mode asks for each interactive terminal. **Revoke Shell approvals** clears remembered command grants and closes explicitly approved terminals in the current conversation. Read-only closes active terminals and prevents new ones, including in descendants. See [Terminal configuration and tools](../../packages/terminal/README.md) and [the security model](../../SECURITY.md).
 
 ## Load skills and instructions
 
