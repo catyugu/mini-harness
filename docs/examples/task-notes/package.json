@@ -13,5 +13,8 @@
     "@types/node": "^22.15.0",
     "typescript": "~5.9.3"
   },
-  "exports": "./plugin.js"
+  "exports": {
+    ".": "./plugin.js",
+    "./browser": "./web.js"
+  }
 }

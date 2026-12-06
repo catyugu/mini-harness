@@ -38,7 +38,7 @@ The native executor validates arguments before invocation. `ToolDefinition<Args>
 
 ## Activate and exercise it
 
-Add the built directory to the Profile as in the creation walkthrough. Choose a model that supports tool calls and ask it to call `hello` with your name. The displayed result should contain the greeting. Newly enabled tools are advertised on the next model turn. Disable the entry and send another turn: `hello` should no longer be advertised. Removal also immediately invalidates old invocation leases and cancels and drains outstanding calls.
+Declare the compiled JavaScript file as `module` in the Profile, as in the [creation walkthrough](creating-a-plugin.md). Choose a model that supports tool calls and ask it to call `hello` with your name. The displayed result should contain the greeting. Newly enabled tools are advertised on the next model turn. Disable the entry and send another turn: `hello` should no longer be advertised. Removal also immediately invalidates old invocation leases and cancels and drains outstanding calls.
 
 This tool is safe to run concurrently and declares `readOnly` for the built-in conversation tool policy. Omit concurrency safety for operations that require serialization. Pass `context.signal` to cancellable I/O and report progress with `context.update`. Removal revokes outstanding invocations and drains their work.
 

@@ -7,7 +7,7 @@ import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { button, fromMarkup, saveToggle, toggle, required } from '@mini-harness/ui-primitives/primitives';
 
-type CatalogPlugin = Omit<PluginMetadata, 'instances'>;
+type CatalogPlugin = PluginMetadata;
 const optional = (plugin: CatalogPlugin) => !plugin.id.startsWith('core:');
 
 const setup = async (ctx: Context) => {
@@ -140,7 +140,10 @@ function pluginCatalog(
     content.querySelector<HTMLButtonElement>('[data-plugin-row="' + id + '"]');
 
   function switchFor(plugin: CatalogPlugin, outcome: HTMLElement) {
-    const control = toggle(plugin.title, snapshot().settings.entries[plugin.id]?.disabled !== true);
+    const control = toggle(
+      plugin.title,
+      !snapshot().settings.plugins.find(({ id }) => id === plugin.id)?.disabled,
+    );
     control.dataset.pluginToggle = plugin.id;
     saveToggle(control, async (next) => {
       if (busy) return false;
@@ -158,7 +161,7 @@ function pluginCatalog(
             browserRequest(
               ctx,
               '/settings',
-              payload('PATCH', { entries: { [plugin.id]: { disabled: !next } } }),
+              payload('PATCH', { plugins: [{ id: plugin.id, disabled: !next }] }),
             ),
           (error) => {
             outcome.textContent = error.message;

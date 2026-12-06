@@ -1,11 +1,12 @@
 import type { Context } from 'mini-harness/cordis';
-import type {} from 'mini-harness/conversation/composer';
-import type {} from 'mini-harness/conversation/run-projection';
+import type { ComposerModel } from 'mini-harness/conversation/composer';
+import type { RunProjection } from 'mini-harness/conversation/run-projection';
 
 export const inject = ['miniComposer', 'miniRunProjection'];
 
 export function apply(ctx: Context) {
-  const { miniComposer: draft, miniRunProjection: runs } = ctx;
+  const draft: ComposerModel = ctx.miniComposer;
+  const runs: RunProjection = ctx.miniRunProjection;
   const signal = ctx.fiber.signal;
   const root = document.createElement('main');
   const title = document.createElement('h1');

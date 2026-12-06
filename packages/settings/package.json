@@ -6,11 +6,6 @@
   "exports": {
     "./browser/api": "./src/browser/api.ts"
   },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/ui-settings": "./src/manifest.ts"
-    }
-  },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",

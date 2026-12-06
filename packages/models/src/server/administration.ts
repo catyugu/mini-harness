@@ -3,6 +3,13 @@ import type { Context } from 'mini-harness/cordis';
 import { providerId } from './provider-settings.ts';
 
 export function setupAdministration(ctx: Context) {
+  const changes = ctx.harnessChanges;
+  const invalidate = () => changes.invalidate('models');
+  ctx.effect(() => changes.register('models'));
+  ctx.on('models/catalog-changed', invalidate);
+  ctx.on('models/auth-changed', invalidate);
+  ctx.on('models/recent-changed', invalidate);
+
   const recent = () => ctx.get('harnessModelPreference')?.recent() ?? null;
   const catalog = ctx.harnessModels;
   const providerAdministration = () => ctx.get('harnessProviderAdministration');

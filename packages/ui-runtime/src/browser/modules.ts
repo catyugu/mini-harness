@@ -1,4 +1,4 @@
-import { EntryTree, type Context, type EntryOptions, type Plugin } from 'mini-harness/cordis';
+import { EntryTree, pluginModule, type Context, type EntryOptions } from 'mini-harness/cordis';
 import type { BrowserBootstrap, BrowserEntry } from '../shared/bootstrap.ts';
 
 function stylesheet(href: string, ctx: Context) {
@@ -26,30 +26,25 @@ function stylesheet(href: string, ctx: Context) {
   });
 }
 
-function entry(item: BrowserEntry, context: Context): EntryOptions {
-  const { id, browser, styles = [], config, live } = item;
-  return {
-    id,
-    context,
-    config,
-    live,
-    module: JSON.stringify([browser, styles, live]),
-    async load() {
-      const exports = await import(browser);
-      return (exports.default ?? exports) as Plugin;
-    },
-    async prepare(ctx) {
-      await Promise.all(styles.map((href) => stylesheet(href, ctx)));
-    },
-  };
+function entry({ id, browser, styles = [], config, live }: BrowserEntry): EntryOptions {
+  return { id, config, live, module: JSON.stringify([browser, styles]) };
 }
 
 export function browserModules(ctx: Context) {
-  const entries = new EntryTree();
+  const entries = new EntryTree(ctx, async ({ module }) => {
+    // Stylesheet changes replace the activation even when its canonical ESM URL is unchanged.
+    const [browser, styles] = JSON.parse(module) as [string, string[]];
+    return {
+      plugin: pluginModule(await import(browser)),
+      async prepare(context) {
+        await Promise.all(styles.map((href) => stylesheet(href, context)));
+      },
+    };
+  });
   let previous = Promise.resolve();
   return (snapshot: BrowserBootstrap) => {
     const update = previous.then(async () => {
-      const activationErrors = await entries.update(snapshot.ui.map((item) => entry(item, ctx)));
+      const activationErrors = await entries.update(snapshot.ui.map(entry));
       const failures = new Map<string, unknown>();
       for (const { id } of snapshot.ui) {
         if (activationErrors.has(id)) {

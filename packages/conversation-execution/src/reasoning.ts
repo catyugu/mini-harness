@@ -1,5 +1,4 @@
 import type { Plugin } from 'mini-harness/cordis';
-import type {} from './execution-events.ts';
 import { randomUUID } from 'node:crypto';
 import type { AgentEvent } from '@mini-harness/agent/api';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
@@ -35,15 +34,13 @@ function reasoningRecords() {
   };
 }
 
-export const pluginMetadata = {
+export const metadata = {
   title: 'Agent reasoning',
   description: 'Show the reasoning returned by the model in conversation history',
-  browser: 'packages/conversation-execution/src/browser/reasoning.js',
-  browserStyles: ['packages/conversation-execution/src/browser/reasoning.css'],
 };
 
-export const plugin: Plugin.Object = {
+export default {
   apply(ctx) {
     ctx.on('runs/agent-event', reasoningRecords());
   },
-};
+} satisfies Plugin.Object;

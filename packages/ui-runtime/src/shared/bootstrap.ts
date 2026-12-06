@@ -9,10 +9,5 @@ export interface BrowserEntry {
 
 export interface BrowserBootstrap {
   ui: BrowserEntry[];
-}
-
-declare module 'mini-harness/cordis' {
-  interface Context {
-    harnessGateway: { bootstrap(): BrowserBootstrap };
-  }
+  errors?: Record<string, string>;
 }

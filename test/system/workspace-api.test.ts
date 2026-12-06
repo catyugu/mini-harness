@@ -31,9 +31,9 @@ test('workspace registration, session navigation and scoped tools leave an activ
       ? 'Written'
       : { tool: 'write', args: { path: 'isolated.txt', content: 'second workspace' } };
   });
-  const first = '/workspaces/' + app.runtime.plugins.ctx.harnessWorkspaces.defaultId;
+  const first = '/workspaces/' + app.runtime.ctx.harnessWorkspaces.defaultId;
   assert.throws(
-    () => app.runtime.plugins.ctx.harnessSessions.create({ workspaceId: 'f'.repeat(32) }),
+    () => app.runtime.ctx.harnessSessions.create({ workspaceId: 'f'.repeat(32) }),
     /Workspace not found/,
   );
   const next = join(root, 'second');
@@ -82,13 +82,10 @@ test('workspace registration, session navigation and scoped tools leave an activ
       assert.ok(event.revision > snapshot.revisions.sessions);
       assert.equal(event.resourceId, other.id);
       assert.equal(other.workspaceId, workspace.id);
-      assert.equal(
-        app.runtime.plugins.ctx.harnessSessions.create({ parentId: other.id }).workspaceId,
-        workspace.id,
-      );
+      assert.equal(app.runtime.ctx.harnessSessions.create({ parentId: other.id }).workspaceId, workspace.id);
       assert.throws(
         () =>
-          app.runtime.plugins.ctx.harnessSessions.create({
+          app.runtime.ctx.harnessSessions.create({
             parentId: other.id,
             workspaceId: session.workspaceId,
           }),

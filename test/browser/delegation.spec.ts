@@ -1,8 +1,6 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { writeJson } from '@mini-harness/platform/json';
-import { browserTest as test, readWebProfile } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, readWebProfile } from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
 test('delegated conversations can be opened, exported and deleted with their parent', async ({
@@ -20,9 +18,9 @@ test('delegated conversations can be opened, exported and deleted with their par
       return 'Leaf result';
     },
     prepare(paths) {
-      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
-        plugins: [{ id: 'subagents', config: { maxDepth: 2, maxParallel: 1, model: null } }],
-      });
+      addWebProfileEntries(paths, [
+        { id: 'subagents', config: { maxDepth: 2, maxParallel: 1, model: null } },
+      ]);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);

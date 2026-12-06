@@ -8,12 +8,6 @@
     "./execution": "./src/execution.ts",
     "./invocation": "./src/invocation.ts"
   },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/tools": "./src/manifest.ts",
-      "@mini-harness/tool-executor": "./src/execution.ts#executor"
-    }
-  },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*"

@@ -21,16 +21,16 @@ The browser entry registers a workspace-owned directory tab, composer path compl
 
 ## Policy and extension points
 
-Server activation requires File Access, application paths, Workspaces, Sessions, Tools, projection changes and Profile scopes. Each tool factory resolves the conversation's workspace and looks up `harnessFileAccess` through the caller's scoped Context. Missing workspaces hide the tools; a missing selected provider produces an unavailable error.
+The base plugin requires File Access, application paths, Sessions and Tools. Each tool factory resolves the conversation's workspace and looks up `harnessFileAccess` through the caller's scoped Context. Missing workspaces hide the tools; a missing selected provider produces an unavailable error.
 
 Agent `read` and `ls` use the selected provider's native filesystem access. Absolute paths are accepted, and relative paths resolve from the workspace. Writes, edits, search, the browser tree and path completion use a workspace view that excludes the application's private state directory. Search respects `.gitignore`, skips link traversal and uses bounded traversal and output. [File Access](../file-access/README.md) defines link behavior. UTF-8 text validation, supported image detection, truncation and search budgets live in [tools.ts](src/server/tools.ts) and [search.ts](src/server/search.ts).
 
-Optional HTTP registrations expose `/api/workspaces/:id/files/tree` and `/api/workspaces/:id/files/search`. They use the same prepared workspace/session scope and File Access provider as other workspace views. Successful mutations invalidate the `files` projection.
+The Web Profile mounts a separate adapter exposing `/api/workspaces/:id/files/tree` and `/api/workspaces/:id/files/search`. They use the same prepared workspace/session scope and File Access provider as other workspace views. Successful mutations emit `workspace/files-changed`. The Workspaces Web adapter turns those events into `files` projection revisions.
 
 There is no public `mini-harness/files` SDK constructor or Files Config schema. Extensions register their own tools through [Tools](../tools/README.md), provide a File Access implementation, or contribute a view through [UI Layout](../ui-layout/README.md). They should not import this package's private tool factory.
 
 ## Lifetime and testing
 
-The plugin's Cordis lifetime owns its tool registrations, HTTP routes, projection domain, tabs and completion handlers. Tool invocations use their Task cancellation signal; file mutations rely on File Access's atomic publication. Unloading the feature removes its contributions without changing workspace files.
+Each Cordis entry owns its registrations. The base plugin owns the tools, the Web adapter owns its routes, and the browser entry owns its tab and completion contributions. Tool invocations use their Task cancellation signal; file mutations rely on File Access's atomic publication. Unloading the feature removes its contributions without changing workspace files.
 
 [Policy tests](tests/policy.test.ts) cover explicit reads and workspace-scoped search and writes. [Write API tests](../../test/system/file-write.test.ts) cover durable edit information. [Files browser tests](../../test/browser/files.spec.ts) cover directory navigation and preview interactions. See [frontend coordination](../../docs/subsystems/frontend.md) for the neighboring view owners.

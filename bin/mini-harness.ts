@@ -13,9 +13,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { lockInstance, readServerInfo, requestShutdown, serverStatus } from '@mini-harness/host/process';
-
-import { instanceCredential } from '@mini-harness/host/instance-credential';
+import { lockInstance, requestInstance } from '@mini-harness/host/process';
 
 const executable = fileURLToPath(import.meta.url);
 
@@ -44,7 +42,7 @@ Examples:
   mini-harness web --patch ./extra.yml --port 3838
   mini-harness web --help
 
-Commands: status, stop, reset-token
+Commands: status, stop
 Profiles: ~/.mini-harness/profiles/<name> (or MINI_HARNESS_HOME)
 `);
 }
@@ -61,7 +59,7 @@ function parse(argv: string[]) {
     profile: string;
     patches: string[];
     flags: string[];
-    command?: 'status' | 'stop' | 'reset-token';
+    command?: 'status' | 'stop';
   } = { detached: false, serve: false, cwd: process.cwd(), profile: 'web', patches: [], flags: [] };
   let selected = false;
   const value = (index: number, option: string) => {
@@ -88,9 +86,9 @@ function parse(argv: string[]) {
     else if (flag === '--detached') args.detached = true;
     else if (flag === '--serve') args.serve = true;
     else if (flag === '--cwd') args.cwd = resolve(value(i++, flag));
-    else if (!selected && !args.flags.length && ['status', 'stop', 'reset-token'].includes(flag)) {
+    else if (!selected && !args.flags.length && (flag === 'status' || flag === 'stop')) {
       if (args.command) throw new Error('Specify one command');
-      args.command = flag as NonNullable<typeof args.command>;
+      args.command = flag;
     } else if (!selected && !args.command && !args.flags.length && !flag.startsWith('-')) {
       args.profile = flag;
       selected = true;
@@ -118,7 +116,7 @@ async function detached(
 ) {
   if (!allowsDetachment(profile, paths, patches))
     throw new Error('Profile ' + profile + ' does not support --detached');
-  const running = await serverStatus(paths.home, paths.pid);
+  const running = await requestInstance(paths.home, 'status');
   if (running) throw new Error('mini-harness is already running (PID ' + running.pid + ')');
   const output = openSync(paths.log, 'a', 0o600);
   let child;
@@ -138,35 +136,43 @@ async function detached(
       ],
       {
         cwd: paths.cwd,
+        env: { ...process.env, MINI_HARNESS_HOME: paths.home },
         detached: true,
-        stdio: ['ignore', output, output],
+        stdio: ['ignore', output, output, 'ipc'],
         windowsHide: true,
       },
     );
   } finally {
     closeSync(output);
   }
-  let failure: Error | undefined;
-  child.on('error', (error) => {
-    failure = error;
-  });
-  child.unref();
-  for (let attempt = 0; attempt < 120; attempt++) {
-    if (failure) throw failure;
-    const info = readServerInfo(paths.pid);
-    if (info && info.pid === child.pid) {
-      const running = await serverStatus(paths.home, paths.pid);
-      if (running?.pid === info.pid) {
-        console.log('mini-harness started independently (PID ' + child.pid + ')');
-        console.log(info.url + '/#token=' + running.token);
-        return;
-      }
-    }
-    if (child.exitCode !== null || child.signalCode !== null) break;
-    await sleep(100);
+  const failure = () => new Error('Detached Profile failed to become ready. See ' + paths.log);
+  let timeout: NodeJS.Timeout | undefined;
+  let announcements: string[];
+  try {
+    announcements = await new Promise<string[]>((resolve, reject) => {
+      timeout = setTimeout(() => {
+        reject(failure());
+        if (child.connected) child.disconnect();
+        child.kill();
+      }, 12000);
+      child.once('exit', () => reject(failure()));
+      child.once('error', reject);
+      child.once('disconnect', () => reject(failure()));
+      child.once('message', (messages: unknown) => {
+        if (Array.isArray(messages) && messages.every((message) => typeof message === 'string')) {
+          resolve(messages);
+        } else {
+          reject(failure());
+          child.kill();
+        }
+      });
+    });
+  } finally {
+    clearTimeout(timeout);
+    child.unref();
   }
-  if (child.exitCode === null && child.signalCode === null) child.kill();
-  throw new Error('Detached server failed to become ready. See ' + paths.log);
+  console.log('mini-harness started independently (PID ' + child.pid + ')');
+  for (const message of announcements) console.log(message);
 }
 
 async function serve(
@@ -176,36 +182,62 @@ async function serve(
   detached: boolean,
   patches: string[],
 ) {
-  const unlock = await lockInstance(paths.home);
-  let boot: ReturnType<typeof bootProfile>;
+  let phase: 'starting' | 'running' | 'stopping' = 'starting';
+  const unlock = await lockInstance(paths.home, {
+    status: () => ({ pid: process.pid, profile, phase }),
+    shutdown: () => shutdown(),
+  });
+  const announcements: string[] = [];
+  const controller = new AbortController();
   let ending: Promise<void> | undefined;
-  const release = async () => {
-    process.off('SIGTERM', stop);
-    // An interactive surface handles terminal Ctrl+C itself when possible.
-    process.off('SIGINT', stop);
-    await unlock();
-  };
-  const stop = () => {
-    ending ??= boot
+  const signal = () => shutdown();
+  function shutdown(exitCode?: number) {
+    if (ending) return;
+    if (exitCode !== undefined) process.exitCode = exitCode;
+    phase = 'stopping';
+    ending = boot
       .then(
         (app) => app.close(),
         () => {},
       )
-      .finally(release);
-    ending.catch((error) => {
-      console.error('mini-harness:', error.message);
-      process.exitCode = 1;
-    });
-  };
-  process.once('SIGTERM', stop);
-  process.once('SIGINT', stop);
-  boot = bootProfile(profile, paths, { interactive: true, flags, detached, patches, shutdown: stop });
+      .finally(async () => {
+        process.off('SIGTERM', signal);
+        process.off('SIGINT', signal);
+        await unlock();
+      })
+      .catch((error) => {
+        console.error('mini-harness:', error.message);
+        process.exitCode = 1;
+      });
+    controller.abort();
+  }
+  process.on('SIGTERM', signal);
+  process.on('SIGINT', signal);
+  const boot = bootProfile(profile, paths, {
+    interactive: true,
+    flags,
+    detached,
+    patches,
+    signal: controller.signal,
+    shutdown,
+    announce: detached ? (message) => announcements.push(message) : (message) => console.log(message),
+  });
   try {
     await boot;
+    if (!ending) {
+      phase = 'running';
+      if (detached && process.send) {
+        await new Promise<void>((resolve, reject) => {
+          process.send!(announcements, (error) => (error ? reject(error) : resolve()));
+        });
+      }
+    } else await ending;
   } catch (error) {
-    stop();
+    shutdown(1);
     await ending;
     throw error;
+  } finally {
+    if (detached && process.connected) process.disconnect?.();
   }
 }
 
@@ -251,33 +283,25 @@ async function main() {
     return;
   }
   if (args.command) {
-    const info = await serverStatus(paths.home, paths.pid);
-    if (args.command === 'status') {
-      if (info) {
-        console.log('mini-harness is running (PID ' + info.pid + ') at ' + info.url);
-        for (const diagnostic of info.sessionDiagnostics)
-          console.log('Conversation ' + diagnostic.id + ': ' + diagnostic.message);
-      } else {
-        console.log('mini-harness is not running');
-        process.exitCode = 1;
-      }
+    const status = await requestInstance(paths.home, args.command);
+    if (!status) {
+      console.log('mini-harness is not running');
+      if (args.command === 'status') process.exitCode = 1;
       return;
     }
-    if (info) {
-      if (!(await requestShutdown(info))) throw new Error('Could not request mini-harness shutdown');
-      for (let i = 0; i < 100 && readServerInfo(paths.pid)?.pid === info.pid; i++) await sleep(100);
-      if (readServerInfo(paths.pid)?.pid === info.pid) throw new Error('mini-harness is still shutting down');
+    if (args.command === 'status') {
+      console.log(`mini-harness is ${status.phase} (Profile ${status.profile}, PID ${status.pid})`);
+      return;
     }
-    if (args.command === 'reset-token') {
-      const unlock = await lockInstance(paths.home);
-      try {
-        instanceCredential(paths.home, true);
-      } finally {
-        await unlock();
+    const deadline = Date.now() + 10000;
+    do {
+      await sleep(100);
+      if ((await requestInstance(paths.home, 'status'))?.pid !== status.pid) {
+        console.log('mini-harness stopped');
+        return;
       }
-      console.log('Browser credential reset. Start mini-harness and open the new URL.');
-    } else console.log(info ? 'mini-harness stopped' : 'mini-harness is not running');
-    return;
+    } while (Date.now() < deadline);
+    throw new Error('mini-harness is still shutting down');
   }
   if (args.detached && !args.serve) await detached(paths, args.profile, args.flags, args.patches);
   else await serve(paths, args.profile, args.flags, args.serve, args.patches);

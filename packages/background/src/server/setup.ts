@@ -10,7 +10,8 @@ const json = (data: unknown) => ({
 });
 
 export function setup(ctx: Context) {
-  const work = new Background(ctx, (id) => ctx.get('harnessChanges')?.invalidate('background', id));
+  const work = new Background(ctx);
+  ctx.provide('harnessBackground', work);
   ctx.effect(() => () => work.drain());
   ctx.effect(() =>
     ctx.harnessSessions.beforeDelete({
@@ -68,15 +69,4 @@ export function setup(ctx: Context) {
         }),
     }),
   );
-  ctx.inject(['harnessRoutes', 'harnessChanges'], (web) => {
-    const { harnessRoutes: routes } = web;
-    const add = (method: string, path: string, handler: Parameters<typeof routes.register>[2]) =>
-      web.effect(() => routes.register(method, '/api/sessions/:id/background' + path, handler));
-    web.effect(() => web.harnessChanges.register('background'));
-    add('GET', '', ({ params }) => work.list(params.id));
-    add('GET', '/:work/output', ({ params, url }) =>
-      work.output(params.id, params.work, Number(url.searchParams.get('after') ?? 0)),
-    );
-    add('DELETE', '/:work', ({ params }) => ({ cancelled: work.cancel(params.id, params.work) }));
-  });
 }

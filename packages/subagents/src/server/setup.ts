@@ -20,7 +20,7 @@ export function setup(ctx: Context) {
     if (model && !ctx.harnessModels.resolve(model))
       throw new DomainError('invalid_input', 'Unknown child model: ' + model.provider + '/' + model.id);
   };
-  validate(policy());
+  // Provider contributions can arrive after setup. The child run resolves the saved default on delivery.
   const pool = new TaskPool(policy().maxParallel);
   const delegation = new Delegation(sessions, execution, policy);
   ctx.on('runs/policy', (id) =>

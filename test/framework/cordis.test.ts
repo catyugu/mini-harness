@@ -10,39 +10,32 @@ declare module 'mini-harness/cordis' {
 
 test('Cordis activates consumers after their provider and drains them before it leaves', async () => {
   const context = new Context();
-  const tree = new EntryTree();
   const effects: string[] = [];
-  const consumer: EntryOptions = {
-    context,
-    id: 'consumer',
-    module: 'consumer',
-    config: {},
-    load: () => ({
-      inject: ['fixtureService'],
-      apply(ctx) {
-        const value = ctx.fixtureService;
-        effects.push('consumer:' + value);
-        ctx.effect(() => () => {
-          assert.equal(ctx.fixtureService, value);
-          effects.push('release consumer:' + value);
-        });
-      },
-    }),
-  };
-  const provider = (value: string): EntryOptions => ({
-    context,
-    id: 'provider',
-    module: 'provider:' + value,
-    config: {},
-    load: () => ({
-      apply(ctx) {
-        ctx.provide('fixtureService', value);
-        ctx.effect(() => () => {
-          effects.push('release provider:' + value);
-        });
-      },
-    }),
-  });
+  const consumer: EntryOptions = { id: 'consumer', module: 'consumer' };
+  const provider = (value: string): EntryOptions => ({ id: 'provider', module: value });
+  const tree = new EntryTree(context, ({ module }) => ({
+    plugin:
+      module === 'consumer'
+        ? {
+            inject: ['fixtureService'],
+            apply(ctx: Context) {
+              const value = ctx.fixtureService;
+              effects.push('consumer:' + value);
+              ctx.effect(() => () => {
+                assert.equal(ctx.fixtureService, value);
+                effects.push('release consumer:' + value);
+              });
+            },
+          }
+        : {
+            apply(ctx: Context) {
+              ctx.provide('fixtureService', module);
+              ctx.effect(() => () => {
+                effects.push('release provider:' + module);
+              });
+            },
+          },
+  }));
 
   await tree.update([consumer]);
   assert.equal(tree.get('consumer')?.fiber?.state, FiberState.PENDING);
@@ -95,15 +88,16 @@ test('each Cordis activation aborts and drains owned calls before releasing effe
 
 test('EntryTree distinguishes configuration, dependency changes and failed setup', async () => {
   const context = new Context();
-  const tree = new EntryTree();
   let starts = 0;
-  const load: EntryOptions['load'] = () => ({
-    apply(_ctx: Context, config: Record<string, unknown>) {
-      starts++;
-      if (config.fail) throw new Error('rejected config');
+  const tree = new EntryTree(context, () => ({
+    plugin: {
+      apply(_ctx: Context, config: Record<string, unknown>) {
+        starts++;
+        if (config.fail) throw new Error('rejected config');
+      },
     },
-  });
-  const entry = { context, id: 'test', module: 'test', config: { a: 1, b: 2 }, load };
+  }));
+  const entry = { id: 'test', module: 'test', config: { a: 1, b: 2 } };
   await tree.update([entry]);
   await assert.rejects(tree.update([entry, entry]), /Duplicate loader entry ID/);
   await tree.update([{ ...entry, config: { b: 2, a: 1 } }]);

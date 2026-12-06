@@ -1,4 +1,4 @@
-import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
+import type { ScopeAddress } from './configuration.ts';
 
 export function entryAddress(entryId: string) {
   const slash = entryId.indexOf('/');

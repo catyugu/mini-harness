@@ -28,19 +28,19 @@ Choose a fresh Profile name and initialize it:
 node dist/bin/mini-harness.js docs-example --from-default-profile web --dump-config
 ```
 
-`--from-default-profile` replaces the selected Profile directory. Use a new name or a separate `MINI_HARNESS_HOME` for this exercise. In `~/.mini-harness/profiles/docs-example/cordis.patch.yml`, add the following entries, replacing the absolute paths with your checkout path:
+`--from-default-profile` replaces the selected Profile directory. Use a new name or a separate `MINI_HARNESS_HOME` for this exercise. Keep the `include` list in `~/.mini-harness/profiles/docs-example/cordis.yml` and add these entries under `plugins`, using absolute paths to the compiled files.
 
 ```yaml
 plugins:
   - id: greeting-service
-    name: /absolute/path/to/mini-harness/dist/docs/examples/greeting-service
+    module: /absolute/path/to/mini-harness/dist/docs/examples/greeting-service/plugin.js
     config:
       prefix: Hello
   - id: greeting-route
-    name: /absolute/path/to/mini-harness/dist/docs/examples/greeting-route
+    module: /absolute/path/to/mini-harness/dist/docs/examples/greeting-route/plugin.js
 ```
 
-Start it with:
+Start the Profile from the checkout.
 
 ```sh
 node dist/bin/mini-harness.js docs-example --no-open
@@ -50,7 +50,7 @@ Open the printed URL. Plugins should show both entries as active. An authenticat
 
 ## 4. Check configuration and cleanup
 
-Change the provider's prefix in the plugin editor and repeat the request. The non-live provider restarts with the accepted config, and its dependent consumer is remounted. Disable the provider: the consumer waits for its dependency and its route is removed. Re-enable it to restore the service and route. Finally stop the instance with `node dist/bin/mini-harness.js stop`.
+While the example runs, send an authenticated `PATCH /api/settings` request with `{"plugins":[{"id":"greeting-service","config":{"prefix":"Hi"}}]}`. The non-live provider restarts and Cordis remounts the route consumer. Disable the provider from the Plugins page. The consumer waits for its dependency and its route disappears. Re-enable the provider to restore the service and route. Finally run `node dist/bin/mini-harness.js stop`.
 
 The existing [composition tests](../../test/plugins/composition.test.ts) exercise these examples, including replacement and disposal. When adapting them, check the corresponding visible behavior and failure path rather than adding a second lifecycle mechanism.
 

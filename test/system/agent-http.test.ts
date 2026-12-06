@@ -107,7 +107,7 @@ test(
     );
     assert.match(lastInput, /Verification reference contents/);
 
-    await sendRun(app.runtime.plugins.ctx, session.id, 'Load verification skill');
+    await sendRun(app.runtime.ctx, session.id, 'Load verification skill');
     assert.match(lastInput, /Verification reference contents/);
 
     await app.close();
@@ -118,8 +118,8 @@ test(
       join(skillDir, 'SKILL.md'),
       '---\nname: verification\ndescription: New description\n---\nChanged skill body',
     );
-    const { harnessConversationExecution: runs } = app.runtime.plugins.ctx;
-    await sendRun(app.runtime.plugins.ctx, session.id, '', undefined, {
+    const { harnessConversationExecution: runs } = app.runtime.ctx;
+    await sendRun(app.runtime.ctx, session.id, '', undefined, {
       attachments: [
         {
           name: 'instruction.txt',
@@ -132,13 +132,13 @@ test(
     assert.match(sentAfterChange, /Mention the verification skill/);
     assert.match(sentAfterChange, /\/skill:unavailable/);
     assert.doesNotMatch(sentAfterChange, /Changed skill body/);
-    const child = app.runtime.plugins.ctx.harnessSessions.create({ parentId: session.id });
-    await sendRun(app.runtime.plugins.ctx, child.id, '/skill:unavailable', undefined, { source: 'agent' });
+    const child = app.runtime.ctx.harnessSessions.create({ parentId: session.id });
+    await sendRun(app.runtime.ctx, child.id, '/skill:unavailable', undefined, { source: 'agent' });
     await assert.rejects(
-      sendRun(app.runtime.plugins.ctx, child.id, '/skill:unavailable'),
+      sendRun(app.runtime.ctx, child.id, '/skill:unavailable'),
       /Unknown skill: unavailable/,
     );
-    await app.runtime.plugins.ctx.harnessSessions.delete([child.id]);
+    await app.runtime.ctx.harnessSessions.delete([child.id]);
     for (let pending = runs.currentRun(session.id); pending; pending = runs.currentRun(session.id))
       await pending.result;
 
@@ -167,6 +167,6 @@ test(
     });
     assert.equal(deleted.status, 200);
     assert.equal((await deleted.json()).deleted[0], session.id);
-    assert.equal((await app.runtime.plugins.ctx.harnessSessions.list()).length, 0);
+    assert.equal((await app.runtime.ctx.harnessSessions.list()).length, 0);
   },
 );

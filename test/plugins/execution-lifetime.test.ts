@@ -13,14 +13,12 @@ test(
   async (t) => {
     const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
     const app = await startTestProfile(paths, 'execution-lifetime', [
-      { name: '@mini-harness/transport-runtime' },
-      { name: '@mini-harness/plugins-runtime' },
-      { name: '@mini-harness/workspaces' },
-      { name: '@mini-harness/session-fs' },
-      { name: '@mini-harness/sessions' },
-      { name: '@mini-harness/tasks' },
-      { name: '@mini-harness/conversation-execution' },
-      { name: '@mini-harness/inbox-policy' },
+      { id: 'profile-scopes', module: 'mini-harness/plugins/profile-scopes' },
+      { id: 'workspaces', module: 'mini-harness/plugins/workspaces' },
+      { id: 'session-fs', module: 'mini-harness/plugins/session-fs' },
+      { id: 'sessions', module: 'mini-harness/plugins/sessions' },
+      { id: 'tasks', module: 'mini-harness/plugins/tasks' },
+      { id: 'conversation-execution', module: 'mini-harness/plugins/conversation-execution' },
     ]);
     const {
       harnessSessions: sessions,

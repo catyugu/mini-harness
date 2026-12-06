@@ -72,7 +72,11 @@ async function boot() {
   const failuresChanged = new EventTarget();
   let currentFailures = new Map<string, string>();
   const applyGraph = async () => {
-    const failures = await sync(graph.get());
+    const snapshot = graph.get();
+    const failures = await sync(snapshot);
+    for (const [id, message] of Object.entries(snapshot.errors ?? {})) {
+      failures.set(id, new Error('Browser publication failed: ' + message));
+    }
     const nextFailures = new Map(
       [...failures].map(([id, error]) => [id, error instanceof Error ? error.message : String(error)]),
     );

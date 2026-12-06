@@ -4,7 +4,7 @@ This standalone TypeScript plugin records progress in the active conversation br
 
 ## Build and activate
 
-Copy this directory into an independent project named `task-notes`. Its package.json declares the public `mini-harness` peer dependency and TypeScript build. Install dependencies and compile both entry points:
+Copy this directory into an independent project named `task-notes`. Its [`package.json`](package.json) declares the `mini-harness` peer dependency, entry exports and TypeScript build. Install dependencies and compile both entry points.
 
 ```sh
 npm install
@@ -12,13 +12,19 @@ npm run build
 npx mini-harness docs-task-notes --from-default-profile web --dump-config
 ```
 
-Choose a fresh Profile name: `--from-default-profile` replaces that Profile's directory. In the generated `~/.mini-harness/profiles/docs-task-notes/cordis.patch.yml`, add:
+Use a fresh Profile name because `--from-default-profile` replaces the selected directory. Install the compiled package into that Profile:
+
+```sh
+npx mini-harness plugin --profile docs-task-notes add /absolute/path/to/task-notes
+```
+
+Keep the `include` list in `~/.mini-harness/profiles/docs-task-notes/cordis.yml` and add the plugin entry:
 
 ```yaml
 plugins:
   - id: task-notes
-    name: /absolute/path/to/task-notes
-    client: true
+    module: mini-harness-task-notes
+    browser: mini-harness-task-notes/browser
     live: true
 ```
 

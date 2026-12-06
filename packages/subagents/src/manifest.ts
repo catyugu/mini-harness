@@ -33,8 +33,6 @@ export const metadata: PluginInfo = {
   title: 'Subagents',
   description: 'Delegate tasks to child conversations.',
   icon: 'delegate',
-  browser: 'packages/subagents/src/browser/setup.js',
-  browserStyles: ['packages/subagents/src/browser/style.css'],
 };
 
 const plugin: Plugin.Object = {

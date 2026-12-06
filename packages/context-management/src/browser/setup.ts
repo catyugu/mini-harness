@@ -1,11 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
-import type {} from '@mini-harness/conversation/browser/composer-api';
-import type {} from '@mini-harness/conversation/browser/run-projection-api';
-import type {} from '@mini-harness/conversation/browser/history-api';
-import type {} from '@mini-harness/conversation/browser/navigation-api';
-import type {} from '@mini-harness/settings/browser/api';
-import type {} from '@mini-harness/ui-slots/browser/api';
-import type {} from '@mini-harness/ui-runtime/projection-api';
+import type { ComposerCommand } from '@mini-harness/conversation/browser/composer-api';
+import type { RunProjection } from '@mini-harness/conversation/browser/run-projection-api';
+import type { RecordRenderer } from '@mini-harness/conversation/browser/history-api';
+import type { ConversationBrowserPort } from '@mini-harness/conversation/browser/navigation-api';
+import type { SettingsContribution } from '@mini-harness/settings/browser/api';
+import type { SlotRenderer } from '@mini-harness/ui-slots/browser/api';
+import type { BrowserProjection } from '@mini-harness/ui-runtime/projection-api';
 import { bindPopover, iconButton, recordRow } from '@mini-harness/ui-primitives/primitives';
 import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
@@ -125,7 +125,8 @@ function profileSettings(ctx: Context) {
 }
 
 function mountStats(ctx: Context) {
-  const { harnessBrowser: browser, miniRunProjection: runs } = ctx;
+  const browser: ConversationBrowserPort = ctx.harnessBrowser;
+  const runs: RunProjection = ctx.miniRunProjection;
   const signal = ctx.fiber.signal;
   const updates = new EventTarget();
   const drafts = new Map<string, ContextSettings>();
@@ -189,13 +190,12 @@ function mountStats(ctx: Context) {
     drafts.delete(workspaceId);
     if (id === sessionId) await refresh();
   });
-  ctx.effect(() =>
-    ctx.miniProjections.register('context-management', {
-      async sync(_revision, _reset, changed) {
-        if (!changed || changed === id) await refresh();
-      },
-    }),
-  );
+  const projection: BrowserProjection = {
+    async sync(_revision, _reset, changed) {
+      if (!changed || changed === id) await refresh();
+    },
+  };
+  ctx.effect(() => ctx.miniProjections.register('context-management', projection));
   select();
 
   const write = async (values: ContextSettings | null) => {
@@ -212,72 +212,71 @@ function mountStats(ctx: Context) {
     if (!request.signal.aborted) await refresh();
   };
 
-  ctx.effect(() =>
-    ctx.miniSlots.register('conversation.composer-footer', (signal) => {
-      const row = document.createElement('div');
-      row.className = 'context-status';
-      row.setAttribute('aria-label', 'Conversation statistics');
-      const run = detail('Run statistics', signal);
-      const usage = detail('Token usage', signal);
-      const context = detail('Context usage', signal);
-      context.trigger.title = 'Last measured input / model window';
-      const speed = document.createElement('span');
-      speed.className = 'context-speed';
-      const runList = document.createElement('dl'),
-        usageList = document.createElement('dl'),
-        contextList = document.createElement('dl');
-      const bar = document.createElement('div');
-      bar.className = 'context-bar';
-      bar.setAttribute('aria-hidden', 'true');
-      const ring = document.createElement('span');
-      ring.className = 'context-ring';
-      ring.setAttribute('aria-hidden', 'true');
-      const windowRatio = document.createElement('span');
-      context.trigger.replaceChildren(ring, windowRatio);
-      run.panel.append(runList);
-      usage.panel.append(usageList);
-      context.panel.append(bar, contextList);
-      row.append(run.node, usage.node, context.node);
+  const statistics: SlotRenderer = (signal) => {
+    const row = document.createElement('div');
+    row.className = 'context-status';
+    row.setAttribute('aria-label', 'Conversation statistics');
+    const run = detail('Run statistics', signal);
+    const usage = detail('Token usage', signal);
+    const context = detail('Context usage', signal);
+    context.trigger.title = 'Last measured input / model window';
+    const speed = document.createElement('span');
+    speed.className = 'context-speed';
+    const runList = document.createElement('dl'),
+      usageList = document.createElement('dl'),
+      contextList = document.createElement('dl');
+    const bar = document.createElement('div');
+    bar.className = 'context-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    const ring = document.createElement('span');
+    ring.className = 'context-ring';
+    ring.setAttribute('aria-hidden', 'true');
+    const windowRatio = document.createElement('span');
+    context.trigger.replaceChildren(ring, windowRatio);
+    run.panel.append(runList);
+    usage.panel.append(usageList);
+    context.panel.append(bar, contextList);
+    row.append(run.node, usage.node, context.node);
 
-      function render() {
-        row.hidden = !state;
-        if (!state) {
-          for (const item of [run, usage, context])
-            if (item.panel.matches(':popover-open')) item.panel.hidePopover();
-          return;
-        }
-        const { turns, steps, tokensPerSecond, modelMs, toolMs, ttftMs, occupancy, usage: totals } = state;
-        speed.textContent = tokensPerSecond ? ' · ' + number.format(tokensPerSecond) + ' tok/s' : '';
-        run.trigger.replaceChildren(
-          turns + (turns === 1 ? ' turn' : ' turns') + ' · ' + steps + (steps === 1 ? ' step' : ' steps'),
-          speed,
-        );
-        rows(runList, [
-          ['Turns', String(turns)],
-          ['Steps', String(steps)],
-          ['Model time', modelMs === undefined ? undefined : seconds(modelMs)],
-          ['Tool time', toolMs === undefined ? undefined : seconds(toolMs)],
-          ['Average time to first token', ttftMs === undefined ? undefined : seconds(ttftMs)],
-          [
-            'Output speed',
-            tokensPerSecond === undefined ? undefined : number.format(tokensPerSecond) + ' tok/s',
-          ],
-        ]);
-        usage.trigger.textContent = totals
-          ? short.format(totalInput(totals) + totals.output) + ' tok · Cache ' + cache(totals)
-          : '— tok';
-        showUsage(usageList, totals);
-        const ratio = occupancy ? occupancy.total / occupancy.window : undefined;
-        ring.style.setProperty('--context-fill', ratio === undefined ? '0%' : percent(Math.min(1, ratio)));
-        windowRatio.textContent =
-          ratio === undefined ? '—' : 'Last ' + (occupancy?.estimated ? '~' : '') + percent(ratio);
-        showOccupancy(contextList, bar, state);
+    function render() {
+      row.hidden = !state;
+      if (!state) {
+        for (const item of [run, usage, context])
+          if (item.panel.matches(':popover-open')) item.panel.hidePopover();
+        return;
       }
-      updates.addEventListener('change', render, { signal });
-      render();
-      return row;
-    }),
-  );
+      const { turns, steps, tokensPerSecond, modelMs, toolMs, ttftMs, occupancy, usage: totals } = state;
+      speed.textContent = tokensPerSecond ? ' · ' + number.format(tokensPerSecond) + ' tok/s' : '';
+      run.trigger.replaceChildren(
+        turns + (turns === 1 ? ' turn' : ' turns') + ' · ' + steps + (steps === 1 ? ' step' : ' steps'),
+        speed,
+      );
+      rows(runList, [
+        ['Turns', String(turns)],
+        ['Steps', String(steps)],
+        ['Model time', modelMs === undefined ? undefined : seconds(modelMs)],
+        ['Tool time', toolMs === undefined ? undefined : seconds(toolMs)],
+        ['Average time to first token', ttftMs === undefined ? undefined : seconds(ttftMs)],
+        [
+          'Output speed',
+          tokensPerSecond === undefined ? undefined : number.format(tokensPerSecond) + ' tok/s',
+        ],
+      ]);
+      usage.trigger.textContent = totals
+        ? short.format(totalInput(totals) + totals.output) + ' tok · Cache ' + cache(totals)
+        : '— tok';
+      showUsage(usageList, totals);
+      const ratio = occupancy ? occupancy.total / occupancy.window : undefined;
+      ring.style.setProperty('--context-fill', ratio === undefined ? '0%' : percent(Math.min(1, ratio)));
+      windowRatio.textContent =
+        ratio === undefined ? '—' : 'Last ' + (occupancy?.estimated ? '~' : '') + percent(ratio);
+      showOccupancy(contextList, bar, state);
+    }
+    updates.addEventListener('change', render, { signal });
+    render();
+    return row;
+  };
+  ctx.effect(() => ctx.miniSlots.register('conversation.composer-footer', statistics));
 
   const compactConversation = async () => {
     if (!id) throw new Error('Open a conversation to compact it.');
@@ -365,27 +364,25 @@ function mountStats(ctx: Context) {
   });
   ctx.inject(['miniComposer'], (composer) => {
     composer.miniComposer.subscribe(publish, composer.fiber.signal);
-    composer.effect(() =>
-      composer.miniComposer.command({
-        name: 'compact',
-        group: 'Conversation',
-        description: 'Summarize earlier messages to free context',
-        run: compactConversation,
-      }),
-    );
+    const compact: ComposerCommand = {
+      name: 'compact',
+      group: 'Conversation',
+      description: 'Summarize earlier messages to free context',
+      run: compactConversation,
+    };
+    composer.effect(() => composer.miniComposer.command(compact));
   });
 }
 
 function setup(ctx: Context) {
   ctx.inject(['miniMessages'], (history) => {
-    history.effect(() =>
-      history.miniMessages.registerRecord('context-management', 'checkpoint', (record) => {
-        if (typeof record.content !== 'string') throw new Error('Invalid checkpoint summary');
-        const body = document.createElement('div');
-        renderMarkdown(body, record.content);
-        return recordRow(record.title, body);
-      }),
-    );
+    const checkpoint: RecordRenderer = (record) => {
+      if (typeof record.content !== 'string') throw new Error('Invalid checkpoint summary');
+      const body = document.createElement('div');
+      renderMarkdown(body, record.content);
+      return recordRow(record.title, body);
+    };
+    history.effect(() => history.miniMessages.registerRecord('context-management', 'checkpoint', checkpoint));
   });
   ctx.inject(
     ['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'harnessBrowser'],
@@ -397,32 +394,29 @@ function setup(ctx: Context) {
       { id: 'context', title: 'Context', icon: 'file-text', order: 40 },
       settings.fiber.signal,
     );
-    settings.effect(() =>
-      settings.miniSettingsRegistry.register(
-        browserPluginId(ctx),
-        {
-          id: 'context-management',
-          sectionId: 'context',
-          order: 10,
-          render({ signal }) {
-            const form = settingsForm(
-              settings,
-              signal,
-              (value) => configuration.patch({ ...value }),
-              async () => {
-                await configuration.patch({ ...defaultContextSettings });
-                return read();
-              },
-            );
-            const update = () => form.update(read());
-            for (const key of ['autoCompact', 'triggerRatio', 'targetRatio', 'retainRatio', 'summaryModel'])
-              signal.addEventListener('abort', configuration.subscribe(key, update), { once: true });
-            update();
-            return form.node;
+    const contribution: SettingsContribution = {
+      id: 'context-management',
+      sectionId: 'context',
+      order: 10,
+      render({ signal }) {
+        const form = settingsForm(
+          settings,
+          signal,
+          (value) => configuration.patch({ ...value }),
+          async () => {
+            await configuration.patch({ ...defaultContextSettings });
+            return read();
           },
-        },
-        configuration,
-      ),
+        );
+        const update = () => form.update(read());
+        for (const key of ['autoCompact', 'triggerRatio', 'targetRatio', 'retainRatio', 'summaryModel'])
+          signal.addEventListener('abort', configuration.subscribe(key, update), { once: true });
+        update();
+        return form.node;
+      },
+    };
+    settings.effect(() =>
+      settings.miniSettingsRegistry.register(browserPluginId(ctx), contribution, configuration),
     );
   });
 }

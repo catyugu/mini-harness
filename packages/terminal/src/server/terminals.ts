@@ -11,7 +11,6 @@ const refreshWindowMs = 250;
 
 export function manageTerminals(ctx: Context, maxOutputBytes: number) {
   const sessions = ctx.harnessSessions;
-  const changes = ctx.harnessChanges;
   const terminals = new Map<string, Terminal>();
   const owner = ctx.fiber.signal;
   const standing = (id: string) => ctx.harnessProfileScopes.context(`session:${id}`);
@@ -42,13 +41,13 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
    * Terminal activity only hints that files changed, and a refresh reads the
    * current state, so one refresh per window covers a burst of output.
    */
-  function invalidate(id: string) {
+  function filesChanged(id: string) {
     if (owner.aborted) return;
     const workspace = sessions.get(id)?.workspaceId;
     if (!workspace || refreshes.has(workspace)) return;
     const timer = setTimeout(() => {
       refreshes.delete(workspace);
-      changes.invalidate('files', workspace);
+      ctx.emit('workspace/files-changed', workspace);
     }, refreshWindowMs);
     timer.unref();
     refreshes.set(workspace, timer);
@@ -108,7 +107,7 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
         throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
       const child = provider.startTerminal(command, owner);
       const terminal = new Terminal(id, shell, command.cwd, access, child, maxOutputBytes, {
-        filesChanged: () => invalidate(id),
+        filesChanged: () => filesChanged(id),
         released: retire,
         failed(terminal, error) {
           ctx.logger.error(error);

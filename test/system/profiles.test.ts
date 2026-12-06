@@ -3,209 +3,136 @@ import { runTool } from '@mini-harness/tools/execution';
 import type { NativeMessage } from '@mini-harness/llm/api';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { writeText, writeJson } from '@mini-harness/platform/json';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { Context } from 'mini-harness/cordis';
-import { allowsDetachment, initializeProfile, loadProfile } from '@mini-harness/host/profile';
+import { allowsDetachment, initializeProfile } from '@mini-harness/host/profile';
 import { bootProfile } from '@mini-harness/host/application';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
-test('YAML Profile composes through Cordis and persists Web entry changes', async (t) => {
+const launch = { interactive: false, shutdown() {} };
+
+test('Web runs with management disabled and persists edits to the sole user layer', async (t) => {
   const mock = await createMockProvider();
   const { paths, root } = createFixturePaths(mock.url);
   t.after(async () => {
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const configure = (name: string) => join(paths.home, 'profiles', name, 'cordis.patch.yml');
-  writeText(
-    configure('web'),
-    "plugins:\n  - id: git-diff\n    name: '@mini-harness/git-diff'\n    disabled: true\n",
-  );
-  const launch = { interactive: false, shutdown() {} };
-  const web = await bootProfile('web', paths, launch);
+  const file = join(paths.home, 'profiles', 'web', 'cordis.yml');
+  const supplied = parse(readFileSync(file, 'utf8'));
+  supplied.plugins.push({ id: 'plugins', disabled: true });
+  writeJson(file, supplied);
+  const app = await bootProfile('web', paths, launch);
   try {
-    assert.equal(web.ctx.harnessProfile.entries.get('git-diff'), undefined);
-    assert.ok(web.ctx.get('harnessWeb'));
-    assert.ok(web.ctx.get('harnessGateway'));
-    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'files'));
-    assert.equal(web.ctx.harnessProfile.entries.get('layout'), undefined);
-    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'layout'));
-    assert.ok(!web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'git-diff'));
-    await web.ctx.harnessProfileConfig.update({ entries: { layout: { disabled: true } } });
-    assert.ok(!web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'layout'));
-    await web.ctx.harnessProfileConfig.update({ entries: { layout: { disabled: false } } });
-    assert.ok(web.ctx.harnessPluginCatalog.browser().some(({ id }) => id === 'layout'));
-    await web.ctx.harnessProfileConfig.update({ entries: { 'file-preview': { disabled: true } } });
-    assert.match(readFileSync(configure('web'), 'utf8'), /id: file-preview\s+disabled: true/);
+    const { harnessLoader: loader, harnessProfile: profile, harnessGateway: gateway } = app.ctx;
+    assert.equal(loader.get('plugins')?.fiber, undefined);
+    assert.ok(app.ctx.get('harnessWeb'));
+    assert.ok(gateway.bootstrap().ui.some(({ id }) => id === 'files'));
+    assert.equal(loader.get('layout'), undefined);
+    assert.ok(gateway.bootstrap().ui.some(({ id }) => id === 'layout'));
+    await profile.update({
+      plugins: [
+        { id: 'layout', disabled: true },
+        { id: 'file-preview', disabled: true },
+      ],
+    });
+    assert.ok(!gateway.bootstrap().ui.some(({ id }) => id === 'layout'));
+    const saved = parse(readFileSync(file, 'utf8'));
+    assert.deepEqual(saved.include, supplied.include);
+    assert.deepEqual(
+      saved.plugins.map(({ id }: { id: string }) => id),
+      ['conversation-title', 'recent-model', 'plugins', 'layout', 'file-preview'],
+    );
   } finally {
-    await web.close();
+    await app.close();
   }
-
   const reopened = await bootProfile('web', paths, launch);
   try {
-    assert.equal(reopened.ctx.harnessProfile.entries.get('file-preview'), undefined);
-    assert.ok(reopened.ctx.harnessProfile.entries.get('files')?.active);
+    assert.equal(reopened.ctx.harnessLoader.get('file-preview')?.fiber, undefined);
     const session = reopened.ctx.harnessSessions.create();
     assert.equal(await sendRun(reopened.ctx, session.id, 'Profile after restart'), 'Mock response');
   } finally {
     await reopened.close();
   }
-
-  writeText(configure('web'), 'plugins:\n  - id: files\n    disabled: !!js arbitrary()\n');
-  await assert.rejects(bootProfile('web', paths, launch), /cordis\.patch\.yml.*tag/is);
 });
 
-test('custom Profiles load native local and npm entries without the plugin manager', async (t) => {
+test('YAML includes use npm exports and declaring-file paths while CLI overrides stay temporary', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-profile-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
   ensurePaths(paths);
   const directory = initializeProfile('custom', paths);
-  const file = join(directory, 'cordis.patch.yml');
+  const file = join(directory, 'cordis.yml');
   const bundle = join(directory, 'node_modules', 'profile-bundle');
   const fragment = join(bundle, 'provider.yml');
   writeJson(join(bundle, 'package.json'), {
     name: 'profile-bundle',
     type: 'module',
-    miniHarness: { bundle: { patch: './provider.yml' } },
+    exports: { './default.yml': './provider.yml', './consumer': './consumer.js' },
   });
-  const manifest = join(directory, 'package.json');
-  const metadata = JSON.parse(readFileSync(manifest, 'utf8'));
-  metadata.dependencies = { 'profile-bundle': '1.0.0', 'profile-consumer': '1.0.0' };
-  metadata.miniHarness.profile.bundles = ['profile-bundle'];
-  writeJson(manifest, metadata);
   writeText(
     join(bundle, 'provider.mjs'),
-    `import { Context } from 'mini-harness/cordis';
-export default {
-  provide: 'profileValue',
-  apply(ctx, config) {
-    if (!(ctx instanceof Context)) throw new Error('Duplicated Cordis runtime');
-    ctx.provide('profileValue', config.value);
-  },
-};`,
-  );
-  writeText(join(bundle, 'disabled.mjs'), "throw new Error('A disabled entry was imported');");
-  writeJson(join(directory, 'node_modules', 'profile-consumer', 'package.json'), {
-    name: 'profile-consumer',
-    type: 'module',
-    exports: { import: './entry.js' },
-  });
-  writeText(
-    join(directory, 'node_modules', 'profile-consumer', 'entry.js'),
-    `export const inject = ['profileValue'];
-export const provide = 'profileResult';
-export function apply(ctx, config) {
-  ctx.provide('profileResult', ctx.profileValue + config.suffix);
-}`,
-  );
-  writeText(
-    fragment,
-    `plugins:
-  - name: profile-consumer
-    config:
-      suffix: '!'
-  - id: provider
-    name: ./provider.mjs
-    config:
-      value: base
-  - id: disabled
-    name: ./disabled.mjs
-    disabled: true
-`,
-  );
-  writeText(
-    file,
-    `plugins:
-  - id: provider
-    config:
-      value: patched
-  - id: waiting
-    name: ./waiting.mjs
-`,
-  );
-  writeText(
-    join(paths.home, 'profiles', 'custom', 'waiting.mjs'),
-    `export default {
-  inject: ['missingProfileService'],
-  apply() { throw new Error('Waiting entry must not activate'); },
-};`,
-  );
-  const launch = { interactive: false, shutdown() {} };
-  for (const name of ['custom']) {
-    const app = await bootProfile(name, paths, launch);
-    try {
-      assert.equal(app.ctx.get('harnessPluginCatalog'), undefined);
-      assert.equal(app.ctx.get('profileResult'), 'patched!');
-      assert.equal(app.ctx.harnessProfile.entries.get('disabled'), undefined);
-      assert.equal(app.ctx.harnessProfile.entries.get('waiting')?.active, false);
-      assert.equal(allowsDetachment(name, paths), false);
-    } finally {
-      await app.close();
+    `
+    import { Context } from 'mini-harness/cordis';
+    export default function(ctx, config) {
+      if (!(ctx instanceof Context)) throw new Error('Duplicated Cordis runtime');
+      ctx.provide('profileValue', config.value);
     }
-    assert.equal(app.ctx.get('profileResult'), undefined);
-  }
-  const profile = await loadProfile('custom', paths, new Context());
-  try {
-    profile.commit({
-      ...profile.read(),
-      scopes: { ['workspace:' + 'a'.repeat(32)]: { isolate: ['greeting'] } },
-    });
-  } finally {
-    await profile.close();
-  }
-  const persisted = readFileSync(file, 'utf8');
-  assert.deepEqual(parse(persisted).scopes['workspace:' + 'a'.repeat(32)], { isolate: ['greeting'] });
-  assert.match(readFileSync(manifest, 'utf8'), /profile-bundle/);
-  assert.match(persisted, /value: patched/);
-  assert.ok(persisted.includes('name: ./waiting.mjs'));
-  assert.equal(readFileSync(fragment, 'utf8').includes('value: base'), true);
-  assert.equal(readFileSync(join(directory, 'cordis.yml'), 'utf8'), 'plugins: []\n');
-  const standalone = join(root, 'standalone.yml');
-  writeText(standalone, 'include: [' + JSON.stringify(fragment) + ']\n');
-  await assert.rejects(bootProfile(standalone, paths, launch), /Invalid Profile name/);
-  writeText(
-    standalone,
-    'plugins:\n  - id: provider\n    config:\n      value: temporary\n  - name: profile-consumer\n',
+  `,
   );
-  const patched = await bootProfile('custom', paths, { ...launch, patches: [standalone] });
+  const disabledTrace = join(root, 'disabled.log');
+  writeText(
+    join(bundle, 'disabled.mjs'),
+    `import {writeFileSync} from 'node:fs'; writeFileSync(${JSON.stringify(disabledTrace)}, 'imported'); export default () => {};`,
+  );
+  writeText(
+    join(bundle, 'consumer.js'),
+    `
+    export const inject = ['profileValue'];
+    export function apply(ctx, config) { ctx.provide('profileResult', ctx.profileValue + config.suffix); }
+  `,
+  );
+  writeJson(fragment, {
+    plugins: [
+      { id: 'consumer', module: 'profile-bundle/consumer', config: { suffix: '!' } },
+      { id: 'provider', module: './provider.mjs', config: { value: 'base' } },
+      { id: 'disabled', module: './disabled.mjs', disabled: true },
+    ],
+  });
+  writeJson(file, {
+    include: ['profile-bundle/default.yml'],
+    plugins: [{ id: 'provider', config: { value: 'user' } }],
+  });
+  const extra = join(root, 'extra.yml');
+  writeJson(extra, { plugins: [{ id: 'provider', config: { value: 'temporary' } }] });
+  const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
   try {
-    assert.equal(patched.ctx.get('profileResult'), 'temporary!');
-    const profile = patched.ctx.harnessProfile;
-    profile.commit({
-      ...profile.read(),
-      scopes: { ['workspace:' + 'a'.repeat(32)]: { isolate: ['greeting', 'extra'] } },
-    });
+    assert.equal(app.ctx.get('profileResult'), 'temporary!');
+    assert.equal(existsSync(disabledTrace), false);
+    assert.equal(allowsDetachment('custom', paths), false);
+    const profile = app.ctx.harnessProfile;
+    await assert.rejects(
+      profile.update({ plugins: [{ id: 'provider', disabled: true }] }),
+      /CLI patch overrides plugin/,
+    );
+    await profile.update({ plugins: [{ id: 'consumer', config: { suffix: '?' } }] });
+    assert.equal(app.ctx.get('profileResult'), 'temporary?');
     assert.doesNotMatch(readFileSync(file, 'utf8'), /temporary/);
   } finally {
-    await patched.close();
+    await app.close();
   }
   const reopened = await bootProfile('custom', paths, launch);
   try {
-    assert.equal(reopened.ctx.get('profileResult'), 'patched!');
-    assert.deepEqual(reopened.ctx.harnessProfile.read().scopes[`workspace:${'a'.repeat(32)}`]?.isolate, [
-      'greeting',
-      'extra',
-    ]);
+    assert.equal(reopened.ctx.get('profileResult'), 'user?');
   } finally {
     await reopened.close();
   }
-
-  initializeProfile('independent', paths);
-  const independent = await loadProfile('independent', paths, new Context());
-  try {
-    assert.deepEqual(independent.read().scopes, {});
-  } finally {
-    await independent.close();
-  }
-
-  writeText(fragment, 'include: [' + JSON.stringify(fragment) + ']\n');
+  writeJson(fragment, { include: ['./provider.yml'] });
   await assert.rejects(bootProfile('custom', paths, launch), /Cyclic Profile include/);
 });
 
@@ -218,15 +145,20 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
   });
   const directory = initializeProfile('capabilities', paths);
   writeText(
-    join(directory, 'cordis.patch.yml'),
+    join(directory, 'cordis.yml'),
     `plugins:
-  - name: '@mini-harness/tasks'
-  - name: '@mini-harness/tools'
-  - name: '@mini-harness/llm'
-  - name: '@mini-harness/process'
-  - name: '@mini-harness/agent'
+  - id: tasks
+    module: mini-harness/plugins/tasks
+  - id: tools
+    module: mini-harness/plugins/tools
+  - id: llm
+    module: mini-harness/plugins/llm
+  - id: process
+    module: mini-harness/plugins/process
+  - id: agent
+    module: mini-harness/plugins/agent
   - id: consumer
-    name: ./consumer.mjs
+    module: ./consumer.mjs
 `,
   );
   writeText(
@@ -349,27 +281,27 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
   }
 });
 
-test('launcher inspects and recreates named Profile packages without mounting', (t) => {
+test('launcher exports effective and default YAML without importing plugins', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-cli-profile-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const env = { ...process.env, MINI_HARNESS_HOME: join(root, 'home') };
   const cli = (...args: string[]) =>
     execFileSync(process.execPath, ['dist/bin/mini-harness.js', ...args], { env, encoding: 'utf8' });
   const extra = join(root, 'extra.yml');
-  writeText(extra, 'plugins:\n  - id: git-diff\n    disabled: true\n');
+  writeJson(extra, {
+    plugins: [
+      { id: 'git-diff', disabled: true },
+      { id: 'missing-server', module: 'not-installed-server' },
+    ],
+  });
   const config = cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--dump-config');
   const gitDiff = (yaml: string) => parse(yaml).plugins.find(({ id }: { id: string }) => id === 'git-diff');
   assert.equal(gitDiff(config).disabled, true);
-  assert.notEqual(gitDiff(cli('--dump-default-config')).disabled, true);
+  assert.notEqual(gitDiff(cli('rescue', '--dump-default-config')).disabled, true);
   assert.equal(JSON.parse(cli('--dump-config-schema')).properties.plugins.type, 'array');
-  const patch = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'cordis.patch.yml');
-  writeText(patch, 'not: a valid layer');
-  assert.doesNotThrow(() => cli('rescue', '--dump-default-config'));
-  assert.throws(() => cli('rescue', '--dump-config'), /Expected a Profile object/);
-  writeText(patch, 'plugins: []\n');
-  assert.doesNotMatch(
-    readFileSync(join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'cordis.patch.yml'), 'utf8'),
-    /git-diff/,
-  );
+  const file = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'cordis.yml');
+  assert.doesNotMatch(readFileSync(file, 'utf8'), /git-diff/);
+  writeText(file, 'not: a valid layer');
+  assert.throws(() => cli('rescue', '--dump-config'), /Invalid Profile configuration/);
   assert.throws(() => cli('--profile', extra, '--dump-config'), /Invalid Profile name/);
 });

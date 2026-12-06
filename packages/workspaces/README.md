@@ -1,6 +1,6 @@
 # Workspaces
 
-Workspaces owns registered project roots, stable workspace identities, labels and ordering. It supplies workspace scopes and a live catalog projection. [Conversation](../conversation/README.md) owns browser navigation and selected conversations; [Sessions](../sessions/README.md) owns conversations attached to a workspace.
+Workspaces owns registered project roots, stable workspace identities, labels and ordering. It supplies workspace scopes and publishes the `workspaces/changed` event after catalog commits. [Conversation](../conversation/README.md) owns browser navigation and selected conversations; [Sessions](../sessions/README.md) owns conversations attached to a workspace.
 
 ## Public API and usage
 
@@ -17,25 +17,25 @@ export function registerProject(ctx: Context, absolutePath: string) {
 
 Registration canonicalizes an existing absolute directory, reuses its identity if already registered, and persists a new catalog record otherwise. The configuration directory and its descendants cannot be workspace roots. `get` reports a missing workspace; `resolveRoot` verifies that a root still resolves to the registered identity. Consumers should call `assertAvailable` before starting work that must not race workspace removal.
 
-The [server API](src/server/api.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `beforeRemove` registers asynchronous domain cleanup and returns a disposer; final removal remains owned by the catalog's HTTP workflow.
+The [server API](src/server/api.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `beforeRemove` registers asynchronous domain cleanup and returns a disposer; `remove` admits and settles the removal in the catalog.
 
 ## Activation and projections
 
-The base Profile's `workspace` entry mounts `@mini-harness/workspaces`. It requires application paths, Profile scope/configuration services and `harnessChanges`; HTTP routes are registered when `harnessRoutes` is present. The separate `workspaces-data` browser entry provides `miniWorkspaces`, a read projection consumed by browser features.
+The base Profile's `workspace` entry mounts `mini-harness/plugins/workspaces` with application paths and Profile scope and configuration services. The Web Profile mounts `workspaces-web` for HTTP routes and revision notifications. Its `workspaces-data` browser entry provides `miniWorkspaces`, a read projection consumed by browser features.
 
-The [server setup](src/server/setup.ts) publishes the `workspaces` projection and the `/api/workspaces` routes. Catalog changes invalidate the projection; membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
+The [Web adapter](src/server/web.ts) maps committed catalog changes to the `workspaces` projection and workspace file changes to the `files` projection. Membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
 
 There is no plugin-specific Config schema. The registry persists to `workspaces.json` under the application home. On first creation it registers the startup working directory; later starts preserve the saved catalog. `defaultId` prefers the startup directory if registered, then the first saved workspace.
 
 ## Removal and lifetime
 
-Removing a workspace marks it unavailable, awaits registered domain participants, forgets its Profile scope and persists the shortened catalog. Sessions participates by draining and permanently deleting the workspace's conversation trees. The actual project directory and its files stay on disk.
+Removing a workspace marks it unavailable, awaits registered domain participants, forgets its Profile scope and persists the shortened catalog. Sessions participates by draining and permanently deleting the workspace's conversation trees. Removal from a Profile lifecycle callback fails with a conflict before it reserves the workspace. The actual project directory and its files stay on disk.
 
 A disconnected HTTP client stops waiting for removal; the catalog still owns settlement of the admitted operation. Shutdown rejects new removals and drains admitted removals. Runtime scope keys stay stable for the resource's application lifetime across service reactivation and are released when the resource is removed.
 
 ## File views
 
-File-facing features share the internal [workspace file resolver](src/server/file-request.ts): it verifies a requested session belongs to the workspace, prepares the selected resource scope, resolves the current File Access provider and excludes private harness state. [File Access](../file-access/README.md) owns directory confinement; individual features own their content limits and presentation.
+File-facing features share the internal [workspace file resolver](src/server/file-scope.ts): it verifies a requested session belongs to the workspace, prepares the selected resource scope, resolves the current File Access provider and excludes private harness state. [File Access](../file-access/README.md) owns directory confinement; individual features own their content limits and presentation.
 
 Browser file views use [workspace-relative paths](src/shared/path.ts). The canonical form uses slash-separated components, removes redundant separators and dot segments, and represents the root as `.`. Unmatched parent components are retained for File Access to resolve; case, backslashes, and percent escapes are not rewritten. This is lexical identity, not physical file identity: symbolic links, hard links and filesystem-specific case aliases are not merged. Native absolute paths are outside the browser resource contract. Each file-view plugin normalizes its paths before opening tabs and rejects noncanonical stored paths on restoration.
 

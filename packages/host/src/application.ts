@@ -1,43 +1,59 @@
-import { Context } from 'mini-harness/cordis';
+import { Context, EntryTree, pluginModule } from 'mini-harness/cordis';
+import { bindSdk, resolveModule } from '@mini-harness/platform/modules';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
-import type { LaunchOptions } from '@mini-harness/plugin-api/profile';
+import { runProfileLifecycle, type LaunchOptions } from '@mini-harness/plugin-api/profile';
 import { loadProfile } from './profile.ts';
 
-/** The launcher supplies process state and loads the selected Profile onto a fresh Cordis tree. */
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
-  const profile = await loadProfile(name, paths, ctx, launch.patches);
-  ctx.provide('harnessState', { paths });
-  ctx.provide('harnessProfile', profile);
-  ctx.provide('harnessLaunch', launch);
+  const releaseSdk = bindSdk();
+  const loader = new EntryTree(ctx, async ({ module, source }) => {
+    const url = resolveModule(module, source);
+    const namespace = await import(url);
+    return { url, plugin: pluginModule(namespace), metadata: namespace.metadata };
+  });
   let stopping: Promise<void> | undefined;
   const close = () =>
     (stopping ??= (async () => {
-      ctx.emit('harness/seal');
       try {
-        await ctx.parallel('harness/quiesce');
+        ctx.emit('harness/seal');
+        try {
+          await ctx.parallel('harness/quiesce');
+        } finally {
+          await ctx.parallel('harness/drain');
+        }
       } finally {
         try {
-          await ctx.parallel('harness/drain');
+          await loader.close();
+          await ctx.fiber.dispose();
         } finally {
-          await profile.close();
+          releaseSdk();
         }
       }
     })());
   try {
-    const errors = await profile.start();
-    if (errors.size && !ctx.get('harnessPluginCatalog'))
-      throw new AggregateError(
-        [...errors.values()],
-        'Profile entries failed: ' + [...errors.keys()].join(', '),
-      );
+    const { profile, entries, drain } = loadProfile(name, paths, ctx, launch.patches);
+    ctx.provide('harnessState', { paths });
+    ctx.provide('harnessLaunch', launch);
+    ctx.provide('harnessLoader', loader);
+    ctx.provide('harnessProfile', profile);
+    ctx.on('harness/drain', drain);
+    await runProfileLifecycle(loader, async () => {
+      const errors = await loader.update(entries());
+      for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
+      const settings = profile.settings;
+      await ctx.parallel('profile/configure-scopes', settings.scopes);
+      await ctx.parallel('profile/validate', settings);
+    });
+    await ctx.parallel('harness/ready');
+    ctx.emit('profile/graph-settled');
     await ctx.parallel('harness/start');
     await ctx.parallel('harness/open');
   } catch (error) {
     await close();
-    const issues =
-      error instanceof AggregateError ? ': ' + error.errors.map((issue) => String(issue)).join('; ') : '';
-    throw new Error(String(error) + issues, { cause: error });
+    if (error instanceof AggregateError)
+      throw new Error(error.message + ': ' + error.errors.map(String).join('; '), { cause: error });
+    throw error;
   }
   return { ctx, close };
 }

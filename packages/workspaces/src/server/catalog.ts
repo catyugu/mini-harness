@@ -15,18 +15,27 @@ interface CatalogState {
 // Resource identity lasts for the Profile, not for an activation of its service.
 const profileScopes = new WeakMap<ReturnType<typeof getPaths>, Map<string, ScopeKey>>();
 
+interface CatalogLifecycle {
+  change(): void;
+  membership(id: string): void;
+  forgetScope(id: string): Promise<void>;
+  isComposingProfile(): boolean;
+}
+
 export class WorkspaceCatalog {
   private readonly file: string;
   private readonly stateRoot: string;
   private records: WorkspaceRecord[];
   private readonly runtimeScopes: Map<string, ScopeKey>;
   private readonly startupId: string;
-  readonly events = new EventTarget();
   private readonly removalHooks = new Set<(id: string) => Promise<string[]>>();
   private readonly removing = new Map<string, Promise<{ removed: string; deleted: string[] }>>();
   private closing = false;
 
-  constructor(paths: ReturnType<typeof getPaths>) {
+  constructor(
+    paths: ReturnType<typeof getPaths>,
+    private readonly lifecycle: CatalogLifecycle,
+  ) {
     this.runtimeScopes = profileScopes.get(paths) ?? new Map();
     profileScopes.set(paths, this.runtimeScopes);
     this.file = join(paths.home, 'workspaces.json');
@@ -37,13 +46,16 @@ export class WorkspaceCatalog {
     const saved = readJson<CatalogState | null>(this.file, null);
     if (saved !== null && !Array.isArray(saved?.records)) throw new Error('Invalid workspace index');
     this.records = saved?.records ?? [];
-    if (saved === null) this.save([{ id: this.startupId, path: cwd, name: basename(cwd) || cwd }]);
+    if (saved === null) {
+      this.records = [{ id: this.startupId, path: cwd, name: basename(cwd) || cwd }];
+      writeJson(this.file, { records: this.records });
+    }
   }
 
   private save(records: WorkspaceRecord[]) {
     writeJson(this.file, { records });
     this.records = records;
-    this.events.dispatchEvent(new Event('change'));
+    this.lifecycle.change();
   }
 
   private directory(path: string) {
@@ -93,7 +105,7 @@ export class WorkspaceCatalog {
       name: name === undefined ? basename(target) || target : this.name(name),
     };
     this.save([...this.records, record]);
-    this.events.dispatchEvent(new CustomEvent('membership', { detail: id }));
+    this.lifecycle.membership(id);
     return { ...record };
   }
 
@@ -127,16 +139,18 @@ export class WorkspaceCatalog {
     };
   }
 
-  remove(id: string, release: () => Promise<void>) {
+  remove(id: string) {
+    if (this.lifecycle.isComposingProfile())
+      throw new DomainError('conflict', 'A plugin cannot remove a workspace during Profile composition');
     if (this.closing) throw new DomainError('unavailable', 'Workspaces are closing');
     this.assertAvailable(id);
     this.get(id);
     const work = Promise.resolve()
       .then(async () => {
         const groups = await Promise.all([...this.removalHooks].map((hook) => hook(id)));
-        await release();
+        await this.lifecycle.forgetScope(id);
         this.save(this.records.filter((record) => record.id !== id));
-        this.events.dispatchEvent(new CustomEvent('membership', { detail: id }));
+        this.lifecycle.membership(id);
         this.runtimeScopes.delete(id);
         return { removed: id, deleted: groups.flat() };
       })

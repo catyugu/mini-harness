@@ -14,11 +14,3 @@ export interface PluginInfo {
   /** Optional static configuration schema for an entry that has not been imported. */
   configSchema?: Record<string, any>;
 }
-
-/** A physical module location, without presentation or runtime metadata. */
-export interface PluginLocation {
-  folder: string;
-  entry?: string;
-  exportName?: string;
-  clientOnly?: boolean;
-}

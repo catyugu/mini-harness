@@ -4,16 +4,17 @@ These private source packages are built into a single npm package. Locate the ow
 
 ## Composition and platform
 
-- [host](../packages/host/README.md): Profile loading, launch and process lifecycle.
-- [plugin-api](../packages/plugin-api/README.md): Shared plugin, configuration and scope contracts.
-- [plugins](../packages/plugins/README.md): Module resolution, scope composition and browser asset publication.
-- [settings](../packages/settings/README.md): Configuration editing and settings contributions.
+- [host](../packages/host/README.md): Profile loading and persistence, Loader setup, and process lifecycle.
+- [plugin-api](../packages/plugin-api/README.md): Configuration and scope contracts, resource scope bindings, and plugin data and secrets.
+- [plugins](../packages/plugins/README.md): Optional Web plugin catalog and controls for configured entries.
+- [settings](../packages/settings/README.md): Settings views, configuration contributions and forwarding edits to the Profile.
 - [platform](../packages/platform/README.md): Generic OS, path, JSON and secret-storage helpers.
 
 ## Execution
 
 - [tasks](../packages/tasks/README.md): Business-independent async scheduling and task handles.
 - [agent](../packages/agent/README.md): Native model-turn loop and prompts.
+- [headless](../packages/headless/README.md): One-prompt CLI application using the base execution services.
 - [context-management](../packages/context-management/README.md): Context budget, pruning, checkpoints and usage projections.
 - [conversation-execution](../packages/conversation-execution/README.md): Conversation run submission and replay.
 - [llm](../packages/llm/README.md): Native model protocol and adapter selection.

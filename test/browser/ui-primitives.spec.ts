@@ -1,8 +1,7 @@
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeJson } from '@mini-harness/platform/json';
-import { browserTest as test } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test } from '../support/browser.ts';
 
 test('overflow preserves controls and follows an anchor moved by container layout', async ({
   page,
@@ -12,7 +11,6 @@ test('overflow preserves controls and follows an anchor moved by container layou
     prepare(paths) {
       const folder = join(paths.plugins, 'primitive-fixture');
       mkdirSync(folder);
-      writeJson(join(folder, 'plugin.json'), {});
       writeFileSync(
         join(folder, 'web.js'),
         `
@@ -52,9 +50,9 @@ export function apply(ctx) {
 }
 `,
       );
-      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
-        plugins: [{ id: 'primitive-fixture', name: '../../plugins/primitive-fixture', client: true }],
-      });
+      addWebProfileEntries(paths, [
+        { id: 'primitive-fixture', browser: '../../plugins/primitive-fixture/web.js' },
+      ]);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);

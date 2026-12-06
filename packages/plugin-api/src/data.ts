@@ -2,12 +2,19 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { Service } from 'mini-harness/cordis';
-import { pluginEntryFiber } from '@mini-harness/plugin-api/plugin-configuration';
+import {
+  pluginConfiguration,
+  pluginEntryFiber,
+  type PluginConfiguration,
+} from './shared/plugin-configuration.ts';
 import { entryAddress } from './entry-address.ts';
+import type { ProfileConfigurationStore } from './profile.ts';
+import type { Paths } from '@mini-harness/platform/runtime-paths';
 import { protectLocal } from '@mini-harness/platform/local-secret';
 import { readJson, writeJson } from '@mini-harness/platform/json';
-import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
-import type { PluginData, PluginSecrets } from '@mini-harness/plugin-api/services';
+import type { ScopeAddress } from './configuration.ts';
+import type { PluginData, PluginSecrets } from './services.ts';
+import type { Context } from 'mini-harness/cordis';
 
 function storagePath(service: object, directory: string, name: string, secret = false) {
   const ctx = Service.caller(service);
@@ -32,7 +39,7 @@ function storagePath(service: object, directory: string, name: string, secret = 
   return file;
 }
 
-export function pluginData(directory: string): PluginData {
+function pluginData(directory: string): PluginData {
   return Service.track({
     read(name, fallback) {
       return readJson(storagePath(this, directory, name), fallback);
@@ -46,7 +53,7 @@ export function pluginData(directory: string): PluginData {
   });
 }
 
-export function pluginSecrets(directory: string): PluginSecrets {
+function pluginSecrets(directory: string): PluginSecrets {
   const windows = process.platform === 'win32';
   return Service.track({
     read(name) {
@@ -69,7 +76,54 @@ export function pluginSecrets(directory: string): PluginSecrets {
   });
 }
 
-export function removeScopeData(root: string, keys: ReadonlySet<ScopeAddress>) {
+export default {
+  inject: ['harnessProfile', 'harnessState'],
+  provide: ['harnessPluginData', 'harnessPluginSecrets', 'harnessPluginSettings'],
+  apply(ctx: Context & { harnessState: { paths: Paths }; harnessProfile: ProfileConfigurationStore }) {
+    const directory = join(ctx.harnessState.paths.home, 'plugin-data');
+    const profile = ctx.harnessProfile;
+    ctx.provide('harnessPluginData', pluginData(directory));
+    ctx.provide('harnessPluginSecrets', pluginSecrets(directory));
+    ctx.on('profile/scopes-forgotten', (keys) => removeScopeData(directory, keys));
+    const handles = new WeakMap<AbortSignal, PluginConfiguration>();
+    function configuration(caller: Context) {
+      const lifetime = caller.fiber.signal;
+      let handle = handles.get(lifetime);
+      if (!handle) {
+        const { id, scope } = entryAddress(pluginEntryFiber(caller).entry!.options.id);
+        handle = pluginConfiguration(
+          caller,
+          async (config, signal) => {
+            if (!scope) await profile.update({ plugins: [{ id, config }] }, signal);
+            else await profile.updateScopeEntry(scope, id, config, signal);
+          },
+          (notify) => profile.subscribe(notify),
+        );
+        handles.set(lifetime, handle);
+      }
+      return handle;
+    }
+    ctx.provide(
+      'harnessPluginSettings',
+      Service.track<PluginConfiguration>({
+        get<T>(key: string) {
+          return configuration(Service.caller(this)).get<T>(key);
+        },
+        patch(values) {
+          return configuration(Service.caller(this)).patch(values);
+        },
+        set(key, value) {
+          return configuration(Service.caller(this)).set(key, value);
+        },
+        subscribe<T>(key: string, listener: (value: T) => void) {
+          return configuration(Service.caller(this)).subscribe(key, listener);
+        },
+      }),
+    );
+  },
+};
+
+function removeScopeData(root: string, keys: readonly ScopeAddress[]) {
   const info = lstatSync(root, { throwIfNoEntry: false });
   if (!info) return;
   if (!info.isDirectory() || relative(root, realpathSync(root)))

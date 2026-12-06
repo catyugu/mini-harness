@@ -1,5 +1,5 @@
-import type {} from '@mini-harness/conversation/session-data';
 import type { ToolResult } from '@mini-harness/tools/api';
+import type { ConversationPermission } from '@mini-harness/conversation-execution/permissions';
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
@@ -10,6 +10,7 @@ import type { ShellDialect } from '../shared/dialects.ts';
 declare module 'mini-harness/cordis' {
   interface Events {
     'shell/approvals-cleared'(sessionId: string): void | Promise<void>;
+    'shell/approvals-changed'(sessionId: string): void;
   }
 }
 
@@ -24,7 +25,11 @@ type Decision = Grant | 'deny' | 'expired' | 'cancelled';
 
 export class ApprovalDenied extends Error {}
 
-export function toolPermission(caller: Context, sessionId: string, name: string) {
+export function toolPermission(
+  caller: Context,
+  sessionId: string,
+  name: string,
+): ConversationPermission | undefined {
   const mode = caller.get('harnessConversationPermissions')?.get(sessionId) ?? 'standard';
   if (mode === 'readOnly' || caller.get('harnessToolPolicy')?.(sessionId, { name }) === false) return;
   return mode;
@@ -35,7 +40,6 @@ type Authorize = () => ToolPermission;
 
 export function setupApprovals(ctx: Context, timeoutMs: number) {
   const sessions = ctx.harnessSessions;
-  const changes = ctx.harnessChanges;
   const pending = new Map<
     string,
     { kind: ApprovalKind; info: ShellApproval; settle: (decision: Decision) => void }
@@ -44,8 +48,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
   const approvedTerminals = new Set<string>();
 
   function approvalChanged(sessionId: string) {
-    changes.invalidate('shell-approvals', sessionId);
-    changes.invalidate('sessions', sessionId);
+    ctx.emit('shell/approvals-changed', sessionId);
+    ctx.emit('conversation/waiting-for-user-changed', sessionId);
   }
 
   ctx.on('conversation/waiting-for-user', (sessionId) => {
@@ -213,7 +217,6 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
   ctx.on('conversation/permission-changed', (id) => {
     if (ctx.get('harnessConversationPermissions')?.get(id) === 'fullAccess') settleSession(id, 'fullAccess');
   });
-  ctx.effect(() => changes.register('shell-approvals'));
   ctx.effect(() => {
     const logFault = (event: Event) => settleSession((event as CustomEvent<string>).detail, 'cancelled');
     sessions.events.addEventListener('log-fault', logFault);
@@ -231,37 +234,26 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     approvedTerminals.clear();
     for (const { settle } of pending.values()) settle('cancelled');
   });
-  ctx.inject(['harnessRoutes'], (web) => {
-    web.effect(() =>
-      web.harnessRoutes.register('GET', '/api/shell/approvals', () =>
-        [...pending.values()].map(({ info }) => info),
-      ),
-    );
-    web.effect(() =>
-      web.harnessRoutes.register('POST', '/api/shell/approvals', async ({ body }) => {
-        const input = (await body()) as { id?: unknown; choice?: unknown } | null;
-        if (typeof input?.id !== 'string')
-          throw new DomainError('invalid_input', 'Choose an approval decision');
-        const request = pending.get(input.id);
-        if (!request) throw new DomainError('conflict', 'Approval is no longer pending');
-        const choice = request.info.choices.find((choice) => choice === input.choice);
-        if (!choice) throw new DomainError('invalid_input', 'This approval does not allow that choice');
-        request.settle(choice);
-        return { ok: true };
-      }),
-    );
-    web.effect(() =>
-      web.harnessRoutes.register(
-        'DELETE',
-        '/api/sessions/:id/shell/approved-commands',
-        async ({ params }) => {
-          sessions.assertAvailable(params.id);
-          clearSession(params.id);
-          await ctx.parallel('shell/approvals-cleared', params.id);
-          return { ok: true };
-        },
-      ),
-    );
-  });
-  return { command, terminal, execute };
+  function decide(id: string, requested: unknown) {
+    const request = pending.get(id);
+    if (!request) throw new DomainError('conflict', 'Approval is no longer pending');
+    const choice = request.info.choices.find((choice) => choice === requested);
+    if (!choice) throw new DomainError('invalid_input', 'This approval does not allow that choice');
+    request.settle(choice);
+  }
+
+  async function revoke(sessionId: string) {
+    sessions.assertAvailable(sessionId);
+    clearSession(sessionId);
+    await ctx.parallel('shell/approvals-cleared', sessionId);
+  }
+
+  return {
+    command,
+    terminal,
+    execute,
+    list: () => [...pending.values()].map(({ info }) => info),
+    decide,
+    revoke,
+  };
 }

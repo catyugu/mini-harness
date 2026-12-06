@@ -4,18 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api-types": "./src/server/api-types.ts",
-    "./catalog": "./src/server/catalog.ts",
-    "./manager": "./src/server/manager.ts",
-    "./module-resolution": "./src/server/module-resolution.ts",
-    "./registry-client": "./src/server/registry-client.ts",
-    "./browser-assets": "./src/server/browser-assets.ts"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/plugins-runtime": "./src/server/runtime.ts",
-      "@mini-harness/ui-plugins": "./src/manifest.ts"
-    }
+    "./registry-client": "./src/server/registry-client.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

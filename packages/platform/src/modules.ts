@@ -1,0 +1,35 @@
+import { registerHooks } from 'node:module';
+import { isAbsolute } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+/** Use Node's ESM package exports and the declaring file's package environment. */
+export function resolveModule(name: string, source?: string) {
+  const specifier = isAbsolute(name) ? pathToFileURL(name).href : name;
+  if (!source || specifier.startsWith('mini-harness/')) return import.meta.resolve(specifier);
+  const parentURL = pathToFileURL(source).href;
+  const hook = registerHooks({
+    resolve(request, context, next) {
+      if (request === specifier && context.parentURL === import.meta.url)
+        return next(request, { ...context, parentURL });
+      return next(request, context);
+    },
+  });
+  try {
+    return import.meta.resolve(specifier);
+  } finally {
+    hook.deregister();
+  }
+}
+
+/** Plugins resolve the SDK through this installation, even outside its node_modules tree. */
+export function bindSdk() {
+  const hook = registerHooks({
+    resolve(name, context, next) {
+      return next(
+        name,
+        name.startsWith('mini-harness/') ? { ...context, parentURL: import.meta.url } : context,
+      );
+    },
+  });
+  return () => hook.deregister();
+}

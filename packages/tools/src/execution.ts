@@ -143,12 +143,12 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-export const executorMetadata = {
+export const metadata = {
   title: 'Tool Executor',
   description: 'Run tools requested by the model and return their results.',
 };
 
-export const executor = {
+export default {
   provide: ['harnessToolExecutor'],
   apply(ctx: Context) {
     ctx.provide('harnessToolExecutor', executeTools);

@@ -1,0 +1,13 @@
+{
+  "name": "@mini-harness/headless",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/platform": "workspace:*",
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*"
+  }
+}

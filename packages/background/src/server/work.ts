@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type {} from '@mini-harness/conversation-execution/api';
+import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
 import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions/records';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
@@ -27,10 +27,11 @@ interface ActiveWork {
 export class Background {
   private readonly active = new Map<string, ActiveWork>();
 
-  constructor(
-    private readonly ctx: Context,
-    private readonly change: (id: string) => void,
-  ) {}
+  constructor(private readonly ctx: Context & { harnessConversationExecution: ConversationExecutionPort }) {}
+
+  private change(sessionId: string) {
+    this.ctx.emit('background/changed', sessionId);
+  }
 
   private history(id: string, query?: PluginRecordQuery) {
     return this.ctx.harnessSessions.pluginRecords<Work>(id, namespace, query).map(({ data }) => data);
@@ -236,4 +237,13 @@ function projectResult({ content, summary, state, details, detailKeys }: ToolRes
     toolState: state,
     details: Object.fromEntries(Object.entries(details ?? {}).filter(([key]) => detailKeys?.includes(key))),
   };
+}
+
+declare module 'mini-harness/cordis' {
+  interface Context {
+    harnessBackground: Pick<Background, 'list' | 'output' | 'cancel'>;
+  }
+  interface Events {
+    'background/changed'(sessionId: string): void;
+  }
 }

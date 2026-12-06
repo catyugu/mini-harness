@@ -2,7 +2,9 @@
 
 Terminal contributes the `shell` tool and the persistent `terminal_*` tools. It owns interpreter selection, Shell approvals, command output capture and conversation terminal IDs. [Process](../process/README.md) owns the native resources.
 
-Both surfaces come from one plugin, so they share the interpreter table, the workspace, the output limit and the approval boundary. **Settings → Built-in plugins → Terminal** configures the default interpreter, per-interpreter executable paths, the command timeout, the approval timeout and the output byte limit. Disabling the entry removes both surfaces and drains the terminals it started.
+Both surfaces come from one plugin, so they share the interpreter table, the workspace, the output limit and the approval boundary. **Plugins → Terminal** configures the default interpreter, per-interpreter executable paths, the command timeout, the approval timeout and the output byte limit. Disabling the entry removes both surfaces and drains the terminals it started.
+
+The Web Profile mounts `terminal-web` for interpreter discovery and approval routes and adds tool cards, approval controls and settings to the `terminal` entry. Pending approvals emit `shell/approvals-changed` and a conversation waiting-state event. Command completion and coalesced terminal activity emit `workspace/files-changed`.
 
 ## One-shot commands
 
@@ -12,7 +14,7 @@ The platform default is CMD on Windows and `sh` on POSIX. Terminal discovers exe
 
 Commands run in the conversation's workspace and inherit the host environment. For uploads, pass `attachmentIds`. Copies are available under `MINI_HARNESS_ATTACHMENTS` during execution. Terminal decodes stdout and stderr independently as UTF-8 and puts output beyond the per-stream limit in temporary files. Results expose `stdoutOverflow` and `stderrOverflow` for those files. On Windows, CMD switches to code page 65001 and Terminal configures Python output as UTF-8. PowerShell also configures its console output for UTF-8. Programs that ignore their interpreter's encoding may need explicit configuration.
 
-Foreground calls follow their invocation signal and timeout. Use [Background](../background/README.md)'s `start_background` for independent work. Both paths use the same command tool and invalidate the workspace file view after execution.
+Foreground calls follow their invocation signal and timeout. Use [Background](../background/README.md)'s `start_background` for independent work. Both paths use the same command tool and request a workspace file refresh after execution.
 
 ## Persistent terminals
 

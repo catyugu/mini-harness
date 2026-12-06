@@ -4,7 +4,7 @@ Provides the Settings dialog, contribution registry and HTTP view of the active 
 
 ## Activation and public API
 
-The [web Profile](../../profiles/web.yml) enables `@mini-harness/ui-settings` as `settings`. Its server half injects `harnessProfileConfig`, `harnessRoutes` and `harnessChanges`. Its browser half injects `miniLayout`, `miniSlots` and `miniProjections`.
+The Web bundle enables `mini-harness/plugins/ui-settings` as `settings`. Its server half injects `harnessProfile`, `harnessRoutes` and `harnessChanges`. Its browser half injects `miniLayout`, `miniSlots` and `miniProjections`. See the [Web bundle](../../profiles/web.yml).
 
 Browser plugins import [`mini-harness/ui-settings`](src/browser/api.ts):
 
@@ -14,7 +14,7 @@ Browser plugins import [`mini-harness/ui-settings`](src/browser/api.ts):
 | `miniSettingsRegistry` | Define sections and register controls or plugin-detail renderers.                      |
 | `miniSettingsData`     | Read and subscribe to the browser's projection of the committed Profile configuration. |
 
-`GET /api/settings` reads the committed configuration; `PATCH /api/settings` delegates an update to `harnessProfileConfig`. Per-plugin configuration routes and the plugin catalog belong to [Plugins](../plugins/README.md). Settings itself has no configuration schema.
+`GET /api/settings` reads the committed configuration from `harnessProfile`. `PATCH /api/settings` forwards an update to the same service. UI Gateway owns the per-entry browser configuration endpoint. Plugin Manager owns the plugin catalog. See [UI Gateway](../ui-gateway/README.md) and [Plugin Manager](../plugins/README.md).
 
 ## Contributing controls
 
@@ -26,7 +26,7 @@ Contributions reference `sectionId`, have their own owner-local ID, and optional
 
 The renderer receives a `SettingsContext` with its own `signal`, `configuration`, and `bind`. `bind(control, key, { read, write })` initializes the control, subscribes to accepted updates and writes changes through the configuration owner. Append its returned element to show inline failures. While a write is pending it disables the control; on completion it rereads the accepted value, so rejected edits do not become a separate local setting.
 
-Use `ctx.effect(() => miniSettingsRegistry.registerPlugin(browserPluginId(ctx), render))` to own the configuration area on the Entry's Plugins page. The renderer receives the view's abort signal and returns the whole configuration area. It owns the controls, layout and save interaction. Declare styles in the plugin's browser metadata and use `browserPluginSettings(ctx)` for validated writes. The [Subagents configuration view](../subagents/src/browser/configuration.ts) is an example.
+Use `ctx.effect(() => miniSettingsRegistry.registerPlugin(browserPluginId(ctx), render))` to own the configuration area on the Entry's Plugins page. The renderer receives the view's abort signal and returns the whole configuration area. It owns the controls, layout and save interaction. Declare styles with the browser resources and use `browserPluginSettings(ctx)` for validated writes. The [Subagents configuration view](../subagents/src/browser/configuration.ts) is an example.
 
 ## Lifetime and configuration ownership
 
@@ -36,4 +36,4 @@ The browser data store is a projection, not another configuration owner. Entry i
 
 ## Verification
 
-[Configuration tests](../plugin-api/tests/selection.test.ts) cover bounds and preservation of unrelated sections. [Plugin lifecycle tests](../../test/plugins/lifecycle.test.ts) cover reconciliation and rollback; [Settings browser tests](../../test/browser/settings.spec.ts) cover live updates, persistence and responsive navigation.
+[Profile tests](../../test/system/profiles.test.ts) cover layer composition and persistence. [Plugin lifecycle tests](../../test/plugins/lifecycle.test.ts) cover reconciliation and rollback; [Settings browser tests](../../test/browser/settings.spec.ts) cover live updates, persistence and responsive navigation.

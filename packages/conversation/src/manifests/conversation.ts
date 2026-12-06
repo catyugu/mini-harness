@@ -1,61 +1,14 @@
-import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
-import { setup } from '../server/setup.ts';
-import { Type } from 'typebox';
-import { defaultMessageMode, messageModes } from '@mini-harness/conversation-execution/stream';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-
-export const sendingModeConfig = defineConfig(
-  Type.Object(
-    {
-      messageMode: Type.Union(
-        messageModes.map((mode) => Type.Literal(mode)),
-        { default: defaultMessageMode },
-      ),
-    },
-    { additionalProperties: false },
-  ),
-);
+import { setup } from '../server/setup.ts';
 
 export const metadata: PluginInfo = {
-  title: 'Conversation',
-  description: 'Conversation interface',
-
-  browserStyles: ['packages/conversation/src/browser/conversation/style.css'],
-  browser: 'packages/conversation/src/browser/conversation/setup.js',
-};
-
-export const stateMetadata: PluginInfo = {
   title: 'Conversation state',
   description: 'Selection and run projection',
   browser: 'packages/conversation/src/browser/conversation/state-setup.js',
 };
 
-export const state: Plugin.Object = {
+export default {
   inject: ['harnessChanges', 'harnessSessions', 'harnessConversationExecution', 'harnessRoutes'],
   apply: setup,
-};
-
-export const composerMetadata: PluginInfo = {
-  title: 'Composer',
-  description: 'Conversation input and drafts',
-  browser: 'packages/conversation/src/browser/conversation/composer-setup.js',
-};
-
-export const composerViewMetadata: PluginInfo = {
-  title: 'Composer view',
-  description: 'Default conversation editor',
-  browser: 'packages/conversation/src/browser/conversation/composer-view.js',
-};
-
-export const historyMetadata: PluginInfo = {
-  title: 'History',
-  description: 'Default conversation history view',
-  browser: 'packages/conversation/src/browser/conversation/history.js',
-};
-
-export const sendingModeMetadata: PluginInfo = {
-  title: 'Sending mode',
-  description: 'Choose how input is delivered during a conversation run',
-  browser: 'packages/conversation/src/browser/conversation/sending-mode.js',
-};
+} satisfies Plugin.Object;

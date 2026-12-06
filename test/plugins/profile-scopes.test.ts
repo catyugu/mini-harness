@@ -1,0 +1,300 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { initializeProfile, loadProfile } from '@mini-harness/host/profile';
+import { getPaths } from '@mini-harness/platform/paths';
+import { Context, EntryTree, pluginModule, type EntryOptions, type Plugin } from 'mini-harness/cordis';
+import {
+  defineConfig,
+  type ProfileConfiguration,
+  type ScopeResolver,
+} from '@mini-harness/plugin-api/configuration';
+import {
+  createScopeKey,
+  scopeChainOf,
+  scopeOf,
+  scopeTarget,
+  setScopeParent,
+  tagScope,
+} from '@mini-harness/plugin-api/scopes';
+
+const scopePlugin: EntryOptions = { id: 'profile-scopes', module: 'mini-harness/plugins/profile-scopes' };
+
+function fixture(t: TestContext, modules: Record<string, Plugin>, entries: EntryOptions[] = []) {
+  const ctx = new Context();
+  const tree = new EntryTree(ctx, async ({ module }) => ({
+    plugin: modules[module] ?? pluginModule(await import(module)),
+  }));
+  ctx.provide('harnessLoader', tree);
+  t.after(async () => {
+    await tree.close();
+    await ctx.fiber.dispose();
+  });
+  const root = [scopePlugin, ...entries];
+  let settings: ProfileConfiguration['scopes'] = {};
+  const emit = (scopes: ProfileConfiguration['scopes']) => ctx.parallel('profile/configure-scopes', scopes);
+  return {
+    ctx,
+    tree,
+    async start(scopes: ProfileConfiguration['scopes'] = {}) {
+      assert.deepEqual(await tree.update(root), new Map());
+      await emit((settings = scopes));
+    },
+    async configure(scopes: ProfileConfiguration['scopes'], entries = root) {
+      try {
+        await tree.update(entries, {
+          configure: () => emit(scopes),
+          restore: () => emit(settings),
+          commit() {
+            settings = scopes;
+          },
+        });
+      } finally {
+        ctx.emit('profile/graph-settled');
+      }
+    },
+  };
+}
+
+function domain(namespace: string, resolve: ScopeResolver): Plugin.Object {
+  return {
+    inject: ['harnessProfileScopes'],
+    apply(ctx) {
+      ctx.harnessProfileScopes.register(ctx, namespace, resolve);
+    },
+  };
+}
+
+const greeting: Plugin.Object<{ value: string; fail?: boolean }> = {
+  apply(ctx, { value, fail }) {
+    if (fail) throw new Error('Scoped setup failed');
+    ctx.provide('greeting', value);
+  },
+};
+
+const replacement = (value: string, fail = false) => ({
+  isolate: ['greeting'],
+  entries: { greeting: { module: 'greeting', config: { value, fail } } },
+});
+
+test('scope groups inherit the nearest configured ancestor and roll back a failed replacement', async (t) => {
+  const workspace = createScopeKey();
+  const parent = createScopeKey(workspace);
+  const child = createScopeKey(parent);
+  const sibling = createScopeKey(workspace);
+  const keys = new Map([
+    ['parent', parent],
+    ['child', child],
+    ['sibling', sibling],
+  ]);
+  const { ctx, tree, start, configure } = fixture(
+    t,
+    {
+      greeting,
+      checked: {
+        Config: defineConfig({
+          type: 'object',
+          properties: { expected: { type: 'string' } },
+          required: ['expected'],
+        }),
+        inject: ['greeting'],
+        apply(ctx: Context, config: Record<string, unknown>) {
+          if (config.expected !== ctx.get('greeting')) throw new Error('Wrong inherited greeting');
+        },
+      },
+      workspace: domain('workspace', (id) => (id === 'one' ? { key: workspace } : undefined)),
+      session: domain('session', (id) => {
+        const key = keys.get(id);
+        return key && { key, parent: id === 'child' ? 'session:parent' : 'workspace:one' };
+      }),
+    },
+    [
+      { id: 'workspace', module: 'workspace' },
+      { id: 'session', module: 'session' },
+    ],
+  );
+  ctx.provide('greeting', 'root');
+  await start();
+  const configured = {
+    'workspace:one': replacement('workspace'),
+    'session:parent': replacement('parent'),
+    'session:child': {
+      entries: { check: { module: 'checked', config: { expected: 'parent' } } },
+    },
+  };
+  await configure(configured);
+  const scopes = ctx.harnessProfileScopes;
+  const childContext = () => scopes.context('session:child');
+  assert.equal(childContext().get('greeting'), 'parent');
+  assert.equal(scopeOf(childContext()), child);
+  assert.deepEqual(scopes.address('session:child'), ['workspace:one', 'session:parent', 'session:child']);
+  assert.equal(scopes.context('session:sibling').get('greeting'), 'workspace');
+  assert.equal(ctx.get('greeting'), 'root');
+  assert.equal(tree.get('session:child/check')?.active, true);
+  await assert.rejects(
+    configure({ ...configured, 'session:parent': replacement('broken', true) }),
+    /Scoped setup failed/,
+  );
+  assert.equal(childContext().get('greeting'), 'parent');
+  assert.equal(tree.get('session:child/check')?.active, true);
+
+  await assert.rejects(
+    configure({
+      ...configured,
+      'session:child': { entries: { check: { module: 'checked', config: { expected: 'root' } } } },
+    }),
+    /Wrong inherited greeting/,
+  );
+  await configure({ 'workspace:one': configured['workspace:one'], 'session:parent': {} });
+  assert.equal(tree.get('session:parent/greeting'), undefined);
+  assert.equal(childContext().get('greeting'), 'workspace');
+  await configure({ 'workspace:one': { isolate: ['greeting'] } });
+  assert.equal(childContext().get('greeting'), undefined);
+  await configure({});
+  assert.equal(childContext().get('greeting'), 'root');
+});
+
+test('late members and namespace owners mount configured descendants without remounting siblings', async (t) => {
+  const beta = createScopeKey();
+  const task = createScopeKey();
+  const resources = new Map([['beta', beta]]);
+  const effects: string[] = [];
+  const configured = {
+    'project:alpha': { entries: { nested: { module: 'nested' } } },
+    'project:beta': replacement('sibling'),
+    'task:child': { isolate: ['greeting'], entries: { local: { module: 'local' } } },
+  };
+  const source: EntryOptions = { id: 'source', module: 'source' };
+  const { ctx, tree, start, configure } = fixture(
+    t,
+    {
+      source: domain('project', (id) => {
+        const key = resources.get(id);
+        return key && { key };
+      }),
+      nested: domain('task', (id) => (id === 'child' ? { key: task, parent: 'project:alpha' } : undefined)),
+      greeting,
+      local: {
+        inject: ['harnessProfileScopes'],
+        async apply(owner) {
+          await assert.rejects(
+            owner.harnessProfileScopes.prepare('task:child'),
+            /cannot wait for scope composition/,
+          );
+          await owner.harnessProfileScopes.changed('task:child');
+          owner.provide('greeting', 'nested');
+          effects.push('mounted');
+          return async () => {
+            await owner.harnessProfileScopes.changed('task:child');
+            effects.push('disposed');
+          };
+        },
+      },
+    },
+    [source],
+  );
+  await start(configured);
+  const scopes = ctx.harnessProfileScopes;
+  const model = () => scopes.context('task:child').get('greeting');
+  const sibling = tree.get('project:beta/greeting');
+  await assert.rejects(scopes.prepare('project:alpha'), /Plugin scope not found/);
+  assert.equal(tree.get('task:child/local'), undefined);
+
+  resources.set('alpha', createScopeKey());
+  const changed = scopes.changed('project:alpha');
+  await assert.rejects(scopes.prepare('task:child', AbortSignal.abort(new Error('Cancelled'))), /Cancelled/);
+  await changed;
+  await scopes.prepare('task:child');
+  assert.equal(model(), 'nested');
+  assert.deepEqual(effects, ['mounted']);
+  assert.equal(tree.get('project:beta/greeting'), sibling);
+
+  resources.delete('alpha');
+  await scopes.changed('project:alpha');
+  assert.equal(tree.get('task:child/local'), undefined);
+  assert.deepEqual(effects, ['mounted', 'disposed']);
+  assert.equal(tree.get('project:beta/greeting'), sibling);
+
+  resources.set('alpha', createScopeKey());
+  await scopes.changed('project:alpha');
+  assert.equal(model(), 'nested');
+  await configure(configured, [scopePlugin, { ...source, disabled: true }]);
+  assert.equal(tree.get('task:child/local'), undefined);
+  assert.deepEqual(effects, ['mounted', 'disposed', 'mounted', 'disposed']);
+  await configure(configured);
+  assert.equal(model(), 'nested');
+});
+
+test(
+  'a lazy scope lifecycle cannot change the Profile through another service',
+  { timeout: 5000 },
+  async (t) => {
+    const home = mkdtempSync(join(tmpdir(), 'mini-scope-lifecycle-'));
+    t.after(() => rmSync(home, { recursive: true, force: true }));
+    const paths = getPaths(home, { MINI_HARNESS_HOME: home });
+    initializeProfile('test', paths);
+    const records = new Map<string, object>();
+    const effects: string[] = [];
+    const { ctx, tree, start } = fixture(
+      t,
+      {
+        source: domain('resource', (id) => {
+          const key = records.get(id);
+          return key && { key };
+        }),
+        profileWriter: {
+          inject: ['harnessProfile'],
+          apply(owner) {
+            owner.provide('profileWriter', () => owner.harnessProfile.update({ scopes: {} }));
+          },
+        },
+        scoped: {
+          inject: ['profileWriter'],
+          async apply(owner) {
+            const write: () => Promise<unknown> = owner.get('profileWriter');
+            await assert.rejects(write(), /cannot wait for its own Profile update/);
+            effects.push('activated');
+            return async () => {
+              await assert.rejects(write(), /cannot wait for its own Profile update/);
+              effects.push('disposed');
+            };
+          },
+        },
+      },
+      [
+        { id: 'source', module: 'source' },
+        { id: 'writer', module: 'profileWriter' },
+      ],
+    );
+    const { profile } = loadProfile('test', paths, ctx);
+    ctx.provide('harnessProfile', profile);
+    await start({ 'resource:one': { entries: { scoped: { module: 'scoped' } } } });
+    records.set('one', createScopeKey());
+    await ctx.harnessProfileScopes.changed('resource:one');
+    assert.equal(tree.get('resource:one/scoped')?.active, true);
+    records.delete('one');
+    await ctx.harnessProfileScopes.changed('resource:one');
+    assert.deepEqual(effects, ['activated', 'disposed']);
+  },
+);
+
+test('runtime parent rebinding is acyclic and existing event targets use current ancestry', () => {
+  const ctx = new Context();
+  const left = createScopeKey();
+  const right = createScopeKey();
+  const child = createScopeKey(left);
+  const event = Symbol('scope-event');
+  const seen: string[] = [];
+  tagScope(ctx.extend(), left).on(event, () => seen.push('left'));
+  tagScope(ctx.extend(), right).on(event, () => seen.push('right'));
+  const target = scopeTarget(ctx, child);
+  target.emit(target, event);
+  setScopeParent(child, right);
+  target.emit(target, event);
+  assert.deepEqual(seen, ['left', 'right']);
+  assert.deepEqual(scopeChainOf(child), [child, right]);
+  assert.throws(() => setScopeParent(right, child), /Cyclic scope ancestry/);
+  assert.deepEqual(scopeChainOf(child), [child, right]);
+});

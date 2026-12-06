@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdtempSync, mkdirSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -29,36 +29,20 @@ test('--detached starts an independent, accessible server', { timeout: 30000 }, 
   const cli = resolve('dist/bin/mini-harness.js');
   const env = { ...process.env, MINI_HARNESS_HOME: home };
   const command = (...args: string[]) => execute(process.execPath, [cli, ...args], { env, timeout: 15000 });
-  mkdirSync(home);
+  mkdirSync(home, { mode: 0o700 });
   const statePath = join(home, 'server.json');
   writeFileSync(statePath, 'stale');
-  await assert.rejects(command('status'), (error: NodeJS.ErrnoException) => String(error.code) === '1');
-  assert.equal(existsSync(statePath), false);
-  const child = spawn(process.execPath, [cli, '--detached', '--cwd', cwd, '--port', String(port)], {
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    windowsHide: true,
-  });
-  let out = '',
-    err = '';
-  child.stdout.on('data', (data) => {
-    out += data.toString();
-  });
-  child.stderr.on('data', (data) => {
-    err += data.toString();
-  });
-  const exit = await new Promise<number | null>((resolve, reject) => {
-    child.on('error', reject);
-    child.on('close', (code) => resolve(code));
-  });
-  assert.equal(exit, 0, out + err);
-  assert.ok(existsSync(statePath), 'No detached server metadata: ' + out + err);
-  const state = JSON.parse(readFileSync(statePath, 'utf8'));
-  assert.ok(Number.isInteger(state.pid) && state.pid > 0);
-  const token = /#token=([a-f0-9]{64})/.exec(out)?.[1];
-  assert.ok(token);
-  assert.equal(state.token, undefined);
+  await assert.rejects(command('status'), { code: 1, stdout: 'mini-harness is not running\n' });
+  assert.equal(readFileSync(statePath, 'utf8'), 'stale');
+  const args = ['--detached', '--cwd', cwd, '--port', String(port)];
+  const { stdout } = await command(...args);
   try {
+    const state = JSON.parse(readFileSync(statePath, 'utf8'));
+    assert.ok(Number.isInteger(state.pid) && state.pid > 0);
+    const token = /#token=([a-f0-9]{64})/.exec(stdout)?.[1];
+    assert.ok(token);
+    assert.equal(state.token, undefined);
+    assert.ok(!readFileSync(join(home, 'server.log'), 'utf8').includes(token));
     const response = await fetch('http://127.0.0.1:' + port + '/api/bootstrap', {
       headers: { Authorization: 'Bearer ' + token },
     });
@@ -73,14 +57,47 @@ test('--detached starts an independent, accessible server', { timeout: 30000 }, 
     assert.match((await command('stop')).stdout, /stopped/);
     assert.equal(existsSync(statePath), false);
     await assert.rejects(command('status'), /Command failed/);
+    const restarted = await command(...args);
+    assert.match(restarted.stdout, new RegExp('#token=' + token));
+    await command('stop');
+    const reset = await command(...args, '--reset-token');
+    const replacement = /#token=([a-f0-9]{64})/.exec(reset.stdout)?.[1];
+    assert.ok(replacement);
+    assert.notEqual(replacement, token);
+    assert.equal(
+      (await fetch(state.url + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + token } })).status,
+      401,
+    );
   } finally {
-    if (existsSync(statePath))
-      await command('stop').catch(() => {
-        try {
-          process.kill(state.pid, 'SIGTERM');
-        } catch {}
-      });
+    await command('stop');
   }
+});
+
+test('--detached supports a Profile with no Web entries', { timeout: 20000 }, async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mini-harness-process-'));
+  const home = join(root, 'home');
+  const profile = join(home, 'profiles', 'independent');
+  mkdirSync(home, { mode: 0o700 });
+  mkdirSync(profile, { recursive: true, mode: 0o700 });
+  writeFileSync(join(profile, 'cordis.yml'), 'detached: true\nplugins: []\n');
+  const command = (...args: string[]) =>
+    execute(process.execPath, [resolve('dist/bin/mini-harness.js'), ...args], {
+      env: { ...process.env, MINI_HARNESS_HOME: home },
+      timeout: 15000,
+    });
+  t.after(async () => {
+    await command('stop');
+    rmSync(root, { recursive: true, force: true });
+  });
+  const { stdout } = await command('independent', '--detached', '--cwd', root);
+  const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
+  assert.ok(pid);
+  assert.doesNotMatch(stdout, /https?:/);
+  assert.match((await command('status')).stdout, new RegExp(`Profile independent, PID ${pid}`));
+  assert.equal(existsSync(join(home, 'server.json')), false);
+  assert.equal(existsSync(join(home, 'instance-credential.json')), false);
+  assert.match((await command('stop')).stdout, /stopped/);
+  await assert.rejects(command('status'), { code: 1 });
 });
 
 test('port collisions fail promptly and release the instance lock', { timeout: 20000 }, async (t) => {

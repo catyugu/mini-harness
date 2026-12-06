@@ -7,11 +7,6 @@
     "./message": "./src/message.ts",
     "./prepare": "./src/prepare.ts"
   },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/attachment-input": "./src/manifest.ts"
-    }
-  },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",

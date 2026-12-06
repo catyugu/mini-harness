@@ -65,17 +65,17 @@ for (const owner of readdirSync(vendor, { withFileTypes: true })) {
 
 const { exports: publicModules } = JSON.parse(
   readFileSync(new URL('../../../../package.json', import.meta.url), 'utf8'),
-) as { exports: Record<string, { default: string }> };
+) as { exports: Record<string, string | { default: string }> };
 const importMap = {
   imports: Object.fromEntries(
     Object.entries(publicModules).flatMap(([name, target]) => {
-      const path = target.default.replace(/^\.\/dist\//, '');
+      const path = (typeof target === 'string' ? target : target.default).replace(/^\.\/dist\//, '');
       return assets.has(path) ? [['mini-harness' + name.slice(1), '/' + path]] : [];
     }),
   ),
 };
 
-export function authorize(request: IncomingMessage, token: string) {
+function authorize(request: IncomingMessage, token: string) {
   const auth = request.headers.authorization;
   if (!auth?.startsWith('Bearer ')) return false;
   const expected = Buffer.from(token);
@@ -108,10 +108,10 @@ function openAsset(path: string) {
   }
 }
 
-export function webServer(ctx: Context, token: string, shutdown: () => void) {
+export function webServer(ctx: Context, token: () => string, shutdown: () => void) {
   const routes = ctx.harnessRoutes;
   const upgrades = ctx.harnessUpgrades;
-  const plugins = ctx.harnessPluginCatalog;
+  const gateway = ctx.harnessGateway;
   ctx.provide('harnessNetwork', {
     async forward(req, res, access) {
       if (access.signal.aborted) {
@@ -144,7 +144,7 @@ export function webServer(ctx: Context, token: string, shutdown: () => void) {
         } catch {
           throw new HttpError('invalid_input', 'Invalid URL encoding');
         }
-        const extension = plugins.browserAsset(pathname);
+        const extension = gateway.asset(pathname);
         const mime = extension?.mime ?? assets.get(requested);
         if (!mime) throw new HttpError('not_found', 'Not found');
         const path =
@@ -196,7 +196,7 @@ export function webServer(ctx: Context, token: string, shutdown: () => void) {
         else res.end();
         return;
       }
-      if (!remote && !authorize(req, token)) throw new HttpError('unauthorized', 'Unauthorized');
+      if (!remote && !authorize(req, token())) throw new HttpError('unauthorized', 'Unauthorized');
       if (
         !remote &&
         req.method !== 'GET' &&
@@ -239,7 +239,7 @@ export function webServer(ctx: Context, token: string, shutdown: () => void) {
   });
   server.on('upgrade', (request, socket, head) => {
     const reject = (status: string) => socket.end('HTTP/1.1 ' + status + '\r\nConnection: close\r\n\r\n');
-    if (!authorize(request, token)) {
+    if (!authorize(request, token())) {
       reject('401 Unauthorized');
       return;
     }
@@ -256,7 +256,9 @@ export function webServer(ctx: Context, token: string, shutdown: () => void) {
   let closing: Promise<void>;
   return {
     server,
-    token,
+    get token() {
+      return token();
+    },
     async listen(port: number) {
       await new Promise<void>((resolve, reject) => {
         server.once('error', reject);

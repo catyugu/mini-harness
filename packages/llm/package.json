@@ -9,11 +9,6 @@
     "./vocabulary": "./src/vocabulary.ts",
     "./request": "./src/request.ts"
   },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/llm": "./src/manifest.ts"
-    }
-  },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*"

@@ -3,11 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/session-fs": "./src/manifest.ts"
-    }
-  },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",

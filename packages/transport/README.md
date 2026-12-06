@@ -1,10 +1,10 @@
 # Transport
 
-Provides HTTP route and upgrade registration, request lifetimes, and projection-change notices. It owns transport mechanics; feature plugins own payload validation and domain operations. Host owns the listener and surrounding authentication policy.
+Provides HTTP route and upgrade registration, request lifetimes, and projection-change notices. Transport owns routing and request lifetimes. Feature plugins own payload validation and domain operations. [UI Gateway](../ui-gateway/README.md) owns the Web listener and authentication.
 
 ## Native composition and public API
 
-The base Profile enables `@mini-harness/transport-runtime` to provide `harnessChanges`. The web Profile adds `@mini-harness/http-routing` for `harnessRoutes` and `harnessUpgrades`. Both declarations are in [`runtime.ts`](src/runtime.ts); neither has configuration.
+The Web bundle enables [`mini-harness/plugins/transport-runtime`](src/runtime.ts) for `harnessChanges` and [`mini-harness/plugins/http-routing`](src/http-routing.ts) for `harnessRoutes` and `harnessUpgrades`.
 
 External server plugins import [`mini-harness/transport`](src/routes.ts) for `RoutePort`, `RouteRequest`, `HttpError`, `HttpReply`, upgrade contracts and the trusted network-forwarding contract. Register routes in Cordis effects:
 

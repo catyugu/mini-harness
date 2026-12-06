@@ -6,10 +6,5 @@
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/ui-theme": "./src/manifest.ts"
-    }
   }
 }

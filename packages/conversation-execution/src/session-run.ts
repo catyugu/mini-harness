@@ -20,7 +20,7 @@ import {
   type NativeUserMessage,
 } from '@mini-harness/llm/api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
-import type {} from './model-audit.ts';
+import type { audit as modelAudit } from './model-audit.ts';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
@@ -126,7 +126,7 @@ async function runAgent(
     while (await options.deliver({ mode: 'interrupt', prepare: prepareInput })) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
-  const audit = ctx.get('harnessModelAudit');
+  const audit: typeof modelAudit | undefined = ctx.get('harnessModelAudit');
   const publisher = ctx.harnessRunRecords;
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);

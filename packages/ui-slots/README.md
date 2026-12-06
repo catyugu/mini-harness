@@ -10,22 +10,25 @@ For example, a plugin can contribute a control to a Layout outlet:
 
 ```ts
 import type { Context } from 'mini-harness/cordis';
-import type {} from 'mini-harness/ui-layout';
-import type {} from 'mini-harness/ui-slots';
+import type { SlotRenderer } from 'mini-harness/ui-slots';
+
+declare module 'mini-harness/ui-slots' {
+  interface SlotMap {
+    'sidebar.actions': { kind: 'list' };
+  }
+}
 
 export const inject = ['miniSlots'];
 
+const renderStatus: SlotRenderer = () => {
+  const node = document.createElement('p');
+  node.textContent = 'Extension ready';
+  return node;
+};
+
 export function apply(ctx: Context) {
   ctx.effect(() =>
-    ctx.miniSlots.register(
-      'sidebar.actions',
-      () => {
-        const node = document.createElement('p');
-        node.textContent = 'Extension ready';
-        return node;
-      },
-      { key: 'example-status', order: 20 },
-    ),
+    ctx.miniSlots.register('sidebar.actions', renderStatus, { key: 'example-status', order: 20 }),
   );
 }
 ```

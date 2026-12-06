@@ -37,25 +37,18 @@ const plugin: Plugin.Object = {
   provide: ['harnessModels'],
   apply(ctx) {
     const contributions = new Set<Contribution>();
-    if (!scopeOf(ctx))
-      ctx.inject(['harnessChanges'], (scope) => {
-        scope.effect(() => scope.harnessChanges.register('models'));
-      });
-    const invalidate = () => ctx.get('harnessChanges')?.invalidate('models');
     let dirty: 'catalog' | 'auth' | undefined;
     const flush = () => {
-      if (!dirty || ctx.get('harnessProfileConfig')?.stable === false) return;
+      if (!dirty || ctx.get('harnessLoader')?.reconciling) return;
       const kind = dirty;
       dirty = undefined;
-      if (kind === 'catalog')
-        void ctx.parallel('models/catalog-changed').catch((error) => ctx.logger.warn(String(error)));
-      else invalidate();
+      const event = kind === 'catalog' ? 'models/catalog-changed' : 'models/auth-changed';
+      void ctx.parallel(event).catch((error) => ctx.logger.warn(String(error)));
     };
     const changed = (kind: 'catalog' | 'auth') => {
       if (dirty !== 'catalog') dirty = kind;
       flush();
     };
-    ctx.on('models/catalog-changed', invalidate);
     ctx.on('models/source-changed', changed);
     ctx.on('profile/graph-settled', flush);
 

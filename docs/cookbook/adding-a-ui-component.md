@@ -10,18 +10,18 @@ The example injects only the services it uses, builds controls with `miniPrimiti
 
 ## 2. Publish the browser entry
 
-Build the repository. The example's compiled directory contains `plugin.js`, `web.js`, metadata and the `web/` module directory. Add it to your [example Profile](creating-a-plugin.md):
+Build the repository and add the browser entry to your [example Profile](creating-a-plugin.md). The separate schema allows the Web Gateway to validate the panel's configuration without loading its browser module in Node.
 
 ```yaml
 plugins:
   - id: example-panel
-    name: /absolute/path/to/mini-harness/dist/docs/examples/browser-panel
-    client: true
+    browser: /absolute/path/to/mini-harness/dist/docs/examples/browser-panel/web.js
+    configSchema: /absolute/path/to/mini-harness/dist/docs/examples/browser-panel/plugin.js
     config:
       replaceComposer: false
 ```
 
-The [packaging reference](../plugins.md) describes explicit `browser`, `browserDirectory` and `browserStyles` metadata and the npm `./client` convention. Use dedicated browser output and public browser-safe SDK imports; server dependencies cannot be imported into the browser graph.
+`plugin.json` declares `web/` as the public build directory so the browser can import the panel's composer renderer. Use dedicated browser output and browser-safe SDK imports. See [SDK packaging](../plugins.md).
 
 ## 3. Exercise the contributions
 

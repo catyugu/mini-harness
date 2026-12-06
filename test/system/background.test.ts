@@ -18,7 +18,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.plugins.ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
   const { id } = sessions.create();
   seedInboxPause(sessions.log(id));
   const text = 'x'.repeat(1024 * 1024);
@@ -59,11 +59,11 @@ test('Background recovers unfinished work and delivers only missed durable repor
   for (let restart = 0; restart < 2; restart++) {
     await app.close();
     app = await createMiniHarnessServer(paths);
-    const { harnessSessions, harnessTasks, harnessConversationExecution } = app.runtime.plugins.ctx;
+    const { harnessSessions, harnessTasks, harnessConversationExecution } = app.runtime.ctx;
     assert.deepEqual(harnessTasks.list(), []);
     if (restart === 1) {
       const control = expectPresent(
-        app.runtime.plugins.ctx.harnessTools
+        app.runtime.ctx.harnessTools
           .list({ resourceId: id })
           .find(({ name }) => name === 'background_control'),
         'background control',
@@ -119,8 +119,8 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     await held;
     return 'Started';
   });
-  const ctx = app.runtime.plugins.ctx;
-  await app.runtime.configuration.update({ entries: { subagents: { disabled: true } } });
+  const ctx = app.runtime.ctx;
+  await app.runtime.configuration.update({ plugins: [{ id: 'subagents', disabled: true }] });
   ctx.harnessTools.register({
     name: 'fixture_work',
     description: 'Produce output until cancelled',

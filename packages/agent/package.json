@@ -7,13 +7,6 @@
     "./api": "./src/api.ts",
     "./prompt-api": "./src/prompt-api.ts"
   },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/agent": "./src/manifests/agent.ts",
-      "@mini-harness/agent-prompt": "./src/manifests/prompt.ts",
-      "@mini-harness/prompt-defaults": "./src/prompt-defaults.ts"
-    }
-  },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",

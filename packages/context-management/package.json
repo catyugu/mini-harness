@@ -3,11 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/context-management": "./src/server/manifest.ts"
-    }
-  },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",

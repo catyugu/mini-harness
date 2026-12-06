@@ -4,7 +4,7 @@ Provides read-only Git status and diff inspection at a registered workspace's re
 
 ## Activation and use
 
-The [web Profile](../../profiles/web.yml) enables the native `@mini-harness/git-diff` plugin as `git-diff`. Open the workspace panel and choose **Git changes**, then select a file to open its diff tab. The plugin has no configuration schema or public SDK module and can be disabled independently of file browsing and previews.
+The [web Profile](../../profiles/web.yml) enables `mini-harness/plugins/git-diff` as `git-diff`. Open the workspace panel and choose **Git changes**, then select a file to open its diff tab. The plugin has no configuration schema or public SDK module and can be disabled independently of file browsing and previews.
 
 The [manifest](src/manifest.ts) requires Routes, Workspaces, Profile Scopes and File Access on the server. The browser requires `miniTabs`, `miniProjections` and `miniPrimitives`. A local `git` executable must be available.
 

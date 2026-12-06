@@ -1,8 +1,7 @@
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeJson } from '@mini-harness/platform/json';
-import { browserTest as test, startIsolatedHost } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, startIsolatedHost } from '../support/browser.ts';
 
 test('live Markdown survives reconnection and history remounting, then finalizes from source', async ({
   page,
@@ -32,11 +31,10 @@ test('live Markdown survives reconnection and history remounting, then finalizes
         yield ending;
       })();
     },
-    prepare({ cwd, home, plugins }) {
-      writeFileSync(join(cwd, 'stream.txt'), 'Preview during generation');
-      const folder = join(plugins, 'stream-observer');
+    prepare(paths) {
+      writeFileSync(join(paths.cwd, 'stream.txt'), 'Preview during generation');
+      const folder = join(paths.plugins, 'stream-observer');
       mkdirSync(folder);
-      writeJson(join(folder, 'plugin.json'), {});
       writeFileSync(
         join(folder, 'web.js'),
         `
@@ -54,9 +52,9 @@ export function apply(ctx) {
 }
 `,
       );
-      writeJson(join(home, 'profiles', 'web', 'cordis.patch.yml'), {
-        plugins: [{ id: 'stream-observer', name: '../../plugins/stream-observer', client: true }],
-      });
+      addWebProfileEntries(paths, [
+        { id: 'stream-observer', browser: '../../plugins/stream-observer/web.js' },
+      ]);
     },
   });
   try {

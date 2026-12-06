@@ -2,14 +2,17 @@ import { rootedFileAccess, type RootedFileAccess } from '@mini-harness/file-acce
 import { realpath } from 'node:fs/promises';
 import { containsPath } from '@mini-harness/platform/paths';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { RouteRequest } from '@mini-harness/transport/routes';
 import type { Context } from 'mini-harness/cordis';
 
-/** Resolve the same scoped file policy for every authenticated workspace file route. */
-export async function workspaceFiles(ctx: Context, { params, url, signal }: RouteRequest) {
-  const workspace = ctx.harnessWorkspaces.get(params.id);
+/** Prepare the selected resource scope and exclude private harness state. */
+export async function workspaceFiles(
+  ctx: Context,
+  workspaceId: string,
+  session: string | null,
+  signal: AbortSignal,
+) {
+  const workspace = ctx.harnessWorkspaces.get(workspaceId);
   const scopes = ctx.harnessProfileScopes;
-  const session = url.searchParams.get('sessionId');
   const owner = `workspace:${workspace.id}` as const;
   const key = session ? (`session:${session}` as const) : owner;
   if (session && !scopes.address(key).includes(owner))
@@ -22,9 +25,5 @@ export async function workspaceFiles(ctx: Context, { params, url, signal }: Rout
   const files: RootedFileAccess = rootedFileAccess(access, root, {
     exclude: (path) => containsPath(state, path),
   });
-  return {
-    files,
-    root,
-    path: url.searchParams.get('path') ?? '.',
-  };
+  return { files, root };
 }

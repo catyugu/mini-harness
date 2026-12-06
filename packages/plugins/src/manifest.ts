@@ -10,8 +10,7 @@ export const metadata: PluginInfo = {
 };
 
 const plugin: Plugin.Object = {
-  inject: ['harnessPluginCatalog', 'harnessRoutes', 'harnessChanges'],
-  provide: [],
+  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes', 'harnessGateway'],
   apply: setup,
 };
 

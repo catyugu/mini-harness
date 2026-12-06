@@ -5,10 +5,5 @@
   "type": "module",
   "exports": {
     "./api": "./src/api.ts"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/tasks": "./src/manifest.ts"
-    }
   }
 }

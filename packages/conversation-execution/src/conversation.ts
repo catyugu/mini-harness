@@ -191,9 +191,8 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
-    const changes = this.ctx.get('harnessChanges');
     if (entry.type === 'plugin-record' && entry.namespace === inboxNamespace)
-      changes?.invalidate('queue', id);
+      this.ctx.emit('conversation/inbox-changed', id);
     const run = this.activeRuns.get(id);
     if (!run || entry.id !== leafId) return;
     let accepted: AcceptedInput | undefined;
@@ -210,7 +209,7 @@ export class ConversationExecution implements ConversationExecutionPort {
             runSource: (run.source ??= message.origin.source),
             model: message.selection?.model,
           };
-          if (message.inboxId) changes?.invalidate('queue', id);
+          if (message.inboxId) this.ctx.emit('conversation/inbox-changed', id);
           else run.takeRevisionReceipt()?.(this.projectRun(id, run));
         } else if (message.message.role === 'assistant') {
           run.answerEntryId = entry.id;

@@ -1,6 +1,6 @@
 import { defineConfig } from 'mini-harness/configuration';
 
-export const Config = defineConfig({
+export default defineConfig({
   type: 'object',
   properties: {
     replaceComposer: {

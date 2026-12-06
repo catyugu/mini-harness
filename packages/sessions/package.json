@@ -12,11 +12,6 @@
     "./persistence": "./src/persistence.ts",
     "./jsonl": "./src/jsonl.ts"
   },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/sessions": "./src/manifest.ts"
-    }
-  },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",

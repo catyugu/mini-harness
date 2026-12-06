@@ -1,4 +1,4 @@
-import type {} from '@mini-harness/conversation-execution/api';
+import type { AcceptedInput } from '@mini-harness/conversation-execution/api';
 import type { Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm/api';
@@ -16,7 +16,7 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     const sessions = ctx.harnessSessions;
     const scopes = ctx.harnessProfileScopes;
-    ctx.on('runs/input-accepted', (event) =>
+    ctx.on('runs/input-accepted', (event: AcceptedInput) =>
       ctx.fiber.run(async (signal) => {
         if (event.source !== 'user' || !event.model) return;
         const { sessionId, inputEntryId, model } = event;

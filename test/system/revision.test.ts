@@ -31,7 +31,7 @@ test('conversation edits branch the native session instead of appending and enfo
   );
   assert.ok(first?.id, 'Session Log identity must be present on persisted user messages');
   assert.ok(before.leafId, 'API must expose current branch leaf');
-  const { harnessConversationExecution: execution } = app.runtime.plugins.ctx;
+  const { harnessConversationExecution: execution } = app.runtime.ctx;
   const beforeProjection = execution.history(session.id)!;
   const invalid = [
     { message: 'Invalid model', model: { provider: 'unknown-provider', id: 'unknown-model' } },
@@ -64,7 +64,7 @@ test('conversation edits branch the native session instead of appending and enfo
     assert.deepEqual(unchanged.model, beforeProjection.model);
     assert.equal(unchanged.thinkingLevel, beforeProjection.thinkingLevel);
   }
-  const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
+  const log = app.runtime.ctx.harnessSessions.log(session.id);
   const priorRun = before.run;
   log.append({
     type: 'plugin-record',
@@ -122,7 +122,7 @@ test('conversation edits branch the native session instead of appending and enfo
     [undefined, after.run.id],
   );
   assert.equal(execution.history(session.id, before.leafId)?.timeline.at(-1)?.id, 'discarded-run');
-  const exportFile = app.runtime.plugins.ctx.harnessSessions.export([session.id])[0].log;
+  const exportFile = app.runtime.ctx.harnessSessions.export([session.id])[0].log;
   for (const message of ['Original first', 'Original second', 'Revised first'])
     assert.ok(exportFile.includes(message));
   assert.equal(

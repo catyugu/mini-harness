@@ -145,6 +145,7 @@ export const inject = ["harnessRoutes"];
 import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/extensions/npm-plugin/label', () => label)); };
 `,
+      'plugin.json': JSON.stringify({ browserDirectory: 'web' }),
       'web/main.js': "export const inject = ['miniPages']; export function apply() {}",
       'web/panel.css': '.panel { color: inherit; }',
       'private.js': 'export const privateValue = "not published";',
@@ -154,10 +155,11 @@ export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET
       'index.js': 'export const label = "From dependency";',
     });
     await publish(name, '1.0.0', files, { 'mini-setup-helper': '1.0.0' });
-    await run('add', name + '@latest', '--no-audit', '--no-fund');
     const directory = join(paths.home, 'profiles', 'web');
-    const added = parse(readFileSync(join(directory, 'cordis.patch.yml'), 'utf8'));
-    assert.deepEqual(added.plugins, []);
+    const profileFile = join(directory, 'cordis.yml');
+    const original = parse(readFileSync(profileFile, 'utf8'));
+    await run('add', name + '@latest', '--no-audit', '--no-fund');
+    assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
     let lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
     assert.equal(lock.packages['node_modules/mini-setup-helper'].version, '1.0.0');
     assert.equal(lock.packages['node_modules/' + name].version, '1.0.0');
@@ -167,13 +169,15 @@ export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET
     lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
     assert.equal(lock.packages['node_modules/' + name].version, '1.1.0');
     assert.ok(!existsSync(join(directory, 'node_modules', name, 'installed-by-npm')));
-    assert.deepEqual(parse(readFileSync(join(directory, 'cordis.patch.yml'), 'utf8')), added);
-    writeJson(join(directory, 'cordis.patch.yml'), {
+    assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
+    writeJson(profileFile, {
+      ...original,
       plugins: [
+        ...original.plugins,
         {
           id,
-          name,
-          client: true,
+          module: name,
+          browser: name + '/client',
           disabled: true,
           config: { greeting: 'preserved' },
         },
@@ -192,9 +196,9 @@ export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET
     const metadata = (await (await request('/plugins')).json()).find(
       (plugin: { id: string }) => plugin.id === id,
     );
-    assert.deepEqual(metadata.package, { name, version: '1.1.0' }, metadata.error);
+    assert.equal(metadata.module, name, metadata.error);
     assert.equal(metadata.state, 'disabled');
-    const response = await request('/settings', 'PATCH', { entries: { [id]: { disabled: false } } });
+    const response = await request('/settings', 'PATCH', { plugins: [{ id: id, disabled: false }] });
     assert.equal(response.status, 200, await response.text());
     assert.equal(await (await request('/extensions/' + id + '/label')).json(), 'From dependency');
     const bootstrap = await (await request('/bootstrap')).json();
@@ -211,7 +215,7 @@ export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET
       files['web/chunks/feature.mjs'],
     );
     assert.equal(
-      (await request('/settings', 'PATCH', { entries: { [id]: { disabled: true } } })).status,
+      (await request('/settings', 'PATCH', { plugins: [{ id: id, disabled: true }] })).status,
       200,
     );
     assert.equal((await asset(entry.browser)).status, 404);
@@ -220,9 +224,7 @@ export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET
     assert.equal(
       (
         await request('/settings', 'PATCH', {
-          entries: {
-            [standalone]: { name: name + '/client', config: { label: 'independent client' } },
-          },
+          plugins: [{ id: standalone, browser: name + '/client', config: { label: 'independent client' } }],
         })
       ).status,
       200,
@@ -237,7 +239,11 @@ export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET
     app = undefined;
     await run('remove', name, '--no-audit', '--no-fund');
     // npm dependency operations do not mutate the explicit Profile composition.
-    assert.equal(parse(readFileSync(join(directory, 'cordis.patch.yml'), 'utf8')).plugins[0].name, name);
+    assert.equal(
+      parse(readFileSync(profileFile, 'utf8')).plugins.find((entry: { id: string }) => entry.id === id)
+        .module,
+      name,
+    );
     const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
     assert.equal(manifest.dependencies?.[name], undefined);
     assert.ok(!existsSync(join(directory, 'node_modules', name)));
@@ -266,7 +272,13 @@ export function apply(ctx, config) {
   assert.equal(
     (
       await request('/settings', 'PATCH', {
-        entries: { [id]: { name: '../../plugins/local-module', disabled: false } },
+        plugins: [
+          {
+            id,
+            module: '../../plugins/local-module/plugin.js',
+            browser: '../../plugins/local-module/web.js',
+          },
+        ],
       })
     ).status,
     200,
@@ -276,11 +288,11 @@ export function apply(ctx, config) {
   ).browser;
   assert.equal((await fetch(base + browser)).status, 200);
   assert.deepEqual((await request(route, 'POST', { value: 1 })).body, { echo: { value: 1 } });
-  const failure = await request('/settings', 'PATCH', { entries: { [id]: { config: { fail: true } } } });
+  const failure = await request('/settings', 'PATCH', { plugins: [{ id: id, config: { fail: true } }] });
   assert.equal(failure.status, 400);
   assert.match(failure.body.error, /Setup failed after registering a route/);
   assert.deepEqual((await request(route, 'POST', { value: 2 })).body, { echo: { value: 2 } });
-  assert.equal((await request('/settings', 'PATCH', { entries: { [id]: { disabled: true } } })).status, 200);
+  assert.equal((await request('/settings', 'PATCH', { plugins: [{ id: id, disabled: true }] })).status, 200);
   assert.equal((await request(route, 'POST', { value: 2 })).status, 404);
   assert.equal((await fetch(base + browser)).status, 404);
   assert.ok(existsSync(folder));
@@ -293,7 +305,7 @@ test('browser entries receive and edit their configuration without a field allow
   writeFileSync(join(folder, 'web.js'), 'export default () => {}');
   writeFileSync(
     join(folder, 'plugin.js'),
-    "import { defineConfig } from 'mini-harness/configuration';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\n",
+    "import { defineConfig } from 'mini-harness/configuration';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nexport function apply() {}\n",
   );
   writeFileSync(
     join(folder, 'schema.json'),
@@ -309,7 +321,13 @@ test('browser entries receive and edit their configuration without a field allow
   assert.equal(
     (
       await request('/settings', 'PATCH', {
-        entries: { 'config-visibility': { name: '../../plugins/config-visibility', disabled: false } },
+        plugins: [
+          {
+            id: 'config-visibility',
+            module: '../../plugins/config-visibility/plugin.js',
+            browser: '../../plugins/config-visibility/web.js',
+          },
+        ],
       })
     ).status,
     200,

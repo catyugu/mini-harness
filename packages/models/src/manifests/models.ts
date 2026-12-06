@@ -4,7 +4,6 @@ import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import { setupAdministration } from '../server/administration.ts';
 
 const Config = defineConfig(
   Type.Object(
@@ -52,7 +51,7 @@ const plugin: Plugin.Object = {
       if (same(model, current)) return;
       current = model && { ...model };
       try {
-        ctx.get('harnessChanges')?.invalidate('models');
+        ctx.emit('models/recent-changed');
       } catch (error) {
         ctx.logger.warn(String(error));
       }
@@ -99,15 +98,3 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
-
-export const administrationMetadata: PluginInfo = {
-  title: 'Models',
-  description: 'Model endpoints and credentials',
-  browserStyles: ['packages/models/src/browser/style.css'],
-  browser: 'packages/models/src/browser/setup.js',
-};
-
-export const administration: Plugin.Object = {
-  inject: ['harnessModels', 'harnessRoutes'],
-  apply: setupAdministration,
-};

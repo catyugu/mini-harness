@@ -13,7 +13,7 @@ test(
   { timeout: 30000 },
   async (t) => {
     const { app } = await fixture(t);
-    const ctx = app.runtime.plugins.ctx;
+    const ctx = app.runtime.ctx;
     const { harnessModels: models, harnessConversationExecution: execution, harnessSessions: sessions } = ctx;
     const model = { provider: 'title-fixture', id: 'fixture' };
     const capabilities = {
@@ -84,7 +84,7 @@ test(
       },
     );
     const toggle = (disabled: boolean) =>
-      app.runtime.configuration.update({ entries: { 'conversation-title': { disabled } } });
+      app.runtime.configuration.update({ plugins: [{ id: 'conversation-title', disabled }] });
     const titleOf = (id: string) => sessions.get(id)?.title;
     const observedTitles = new Map<string, string | undefined>();
     ctx.on('runs/input-accepted', (event) => {

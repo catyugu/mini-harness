@@ -1,6 +1,6 @@
 # Host
 
-Host turns a named Profile into a running Cordis application. It owns Profile file loading and persistence, the application lifetime, the local HTTP listener and the process controls used by the CLI. Domain services are activated by Profile entries.
+Host turns a named Profile into a running Cordis application. It owns Profile loading and persistence, the application lifetime, and the instance lock and process controls used by the CLI. Profile entries activate domain services and optional interfaces such as the Web listener.
 
 ## Usage
 
@@ -17,20 +17,19 @@ The first command inspects the effective configuration without importing plugins
 
 ## Composition and ownership
 
-- [profile.ts](src/profile.ts) resolves the Profile's layers and module locations, creates its Cordis `EntryTree`, and persists accepted configuration to `cordis.patch.yml`. The [Plugins](../plugins/README.md) runtime validates and reconciles a candidate graph before asking this owner to commit it.
-- [application.ts](src/application.ts) creates the root `Context` and supplies `harnessState`, `harnessProfile` and `harnessLaunch`. It returns the context and an idempotent asynchronous `close()` operation for internal callers.
-- [web.ts](src/web.ts), [server.ts](src/server.ts) and [instance-credential.ts](src/instance-credential.ts) implement separately configured Web server and authentication entries. The listener delegates feature routes and upgrades to [Transport](../transport/README.md), and declared plugin assets to the plugin catalog.
-- [process.ts](src/process.ts) owns the configuration-directory instance lock and authenticated process-status/shutdown requests. Process metadata is an observation of the running instance, not the lock itself.
+- [profile.ts](src/profile.ts) provides `harnessProfile`. It composes YAML layers, asks the Loader to reconcile candidate edits and persists accepted edits to `cordis.yml`.
+- [application.ts](src/application.ts) creates the root Context and supplies runtime paths (`harnessState`) and launcher inputs (`harnessLaunch`). The server Loader (`harnessLoader`) owns root Entries and scoped groups. The application returns its Context and an idempotent asynchronous `close()` operation.
+- [process.ts](src/process.ts) owns the application-home instance lock and serves `status` and `stop` on a local control endpoint. It authenticates these requests using a private per-launch credential. The process controls work for any Profile.
 
 The root CLI owns terminal signals and detached child launch. A custom Profile can compose native plugins without the Web server or plugin-management UI; installing an npm dependency alone does not activate it.
 
 ## Lifecycle and failures
 
-Boot mounts the selected entries, emits `harness/start`, then emits `harness/open`. The plugin runtime uses `harness/ready` while preparing domain scopes. Failed entries can be exposed through plugin diagnostics when that runtime is available; otherwise initial entry failures reject boot. A failed boot closes its partial application.
+Boot mounts the selected entries, configures their scopes, and awaits `harness/ready`, `harness/start` and `harness/open` in order. The loader records entry activation failures. A startup hook failure closes the partial application and fails the launch.
 
-Shutdown emits `harness/seal`, awaits `harness/quiesce`, awaits `harness/drain`, and finally closes the Profile tree. Cleanup still advances to the later stages when an earlier stage fails. Feature plugins participate through these events and Cordis-owned effects; they do not independently close the shared root.
+Shutdown emits `harness/seal`, awaits `harness/quiesce` and `harness/drain`, and closes the Profile tree. Cleanup advances to later stages if an earlier stage fails. An application can call `harnessLaunch.shutdown(exitCode)` to initiate this sequence. The CLI aborts `harnessLaunch.signal` when shutdown starts so long-running startup hooks can stop promptly.
 
-The HTTP server binds to loopback, defaults to port `3837`, and supports the Web arguments `--port` and `--no-open`. Its live configuration handler rejects listener changes with a restart-required conflict. Detachment must be allowed by the Profile and reports success only after the child passes an authenticated readiness check. Port collisions and startup failures release the instance lock.
+Detachment must be allowed by the Profile. The child reports readiness and optional application announcements to the parent after boot completes. A failed startup releases the instance lock.
 
 ## Testing
 

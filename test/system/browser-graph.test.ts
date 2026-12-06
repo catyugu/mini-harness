@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
 import type { BrowserBootstrap } from '@mini-harness/ui-runtime/bootstrap';
@@ -6,20 +8,30 @@ import { moduleReferences } from '../../scripts/module-references.ts';
 import { fixture } from '../support/api-fixture.ts';
 
 test('the composed browser graph serves its runtime dependencies and excludes server code', async (t) => {
-  const { base, request } = await fixture(t);
+  const { app, base, request } = await fixture(t);
   const { body: snapshot }: { body: BrowserBootstrap } = await request('/bootstrap');
   const mounted = new Map(snapshot.ui.map((entry) => [entry.id, entry]));
   assert.equal(mounted.size, snapshot.ui.length);
   assert.ok(snapshot.ui.length);
-  for (const { id, browser, styles } of snapshot.ui) {
-    assert.ok(browser.startsWith('/plugin-assets/' + id + '/'), browser);
-    assert.ok(styles?.every((style) => style.startsWith('/plugin-assets/' + id + '/')));
+  assert.equal(snapshot.errors, undefined);
+  assert.equal(app.runtime.loader.get('theme'), undefined);
+  assert.equal(app.runtime.loader.get('sending-mode'), undefined);
+  assert.deepEqual(mounted.get('theme')?.config, { appearance: 'system' });
+  assert.deepEqual(mounted.get('sending-mode')?.config, { messageMode: 'interrupt' });
+  for (const { browser, styles } of snapshot.ui) {
+    assert.match(browser, /^\/packages\/[^/]+\/src\/browser\//);
+    assert.ok(styles?.every((style) => /^\/packages\/[^/]+\/src\/browser\/.+\.css$/.test(style)));
   }
   const files = mounted.get('files');
   assert.ok(files);
+  const declaredStyle = files.styles?.[0];
+  assert.ok(declaredStyle);
+  assert.equal((await fetch(base + declaredStyle)).status, 200);
 
   for (const asset of [
     '/packages/host/src/application.js',
+    '/packages/ui-theme/src/config.js',
+    '/packages/conversation/src/sending-mode-config.js',
     '/packages/platform/src/local-secret.js',
     '/packages/input/src/prepare.js',
     '/packages/settings/src/server/manager.js',
@@ -63,7 +75,10 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(
     (
       await request('/settings', 'PATCH', {
-        entries: { files: { disabled: true }, terminal: { disabled: false } },
+        plugins: [
+          { id: 'files', disabled: true },
+          { id: 'terminal', disabled: false },
+        ],
       })
     ).status,
     200,
@@ -73,7 +88,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     changed.ui.some(({ id }) => id === 'files'),
     false,
   );
-  assert.equal((await fetch(base + files.browser)).status, 404);
+  assert.equal((await fetch(base + files.browser)).status, 200);
+  assert.equal((await fetch(base + declaredStyle)).status, 404);
   const terminal = changed.ui.find(({ id }) => id === 'terminal');
   assert.ok(terminal);
   assert.equal((await fetch(base + terminal.browser)).status, 200);
@@ -85,8 +101,103 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(sheet.status, 200);
   assert.match(sheet.headers.get('content-type') ?? '', /^text\/css/);
   assert.equal(
-    (await request('/settings', 'PATCH', { entries: { terminal: { disabled: true } } })).status,
+    (await request('/settings', 'PATCH', { plugins: [{ id: 'terminal', disabled: true }] })).status,
     200,
   );
   assert.equal((await fetch(base + conversationStyle)).status, 200);
+});
+
+test('browser-only schema validation rejects a Profile proposal before publishing or saving it', async (t) => {
+  const { paths, request } = await fixture(t);
+  const saved = await request('/settings/plugins/theme', 'PATCH', { appearance: 'dark' });
+  assert.equal(saved.status, 200);
+  const profileFile = join(paths.home, 'profiles', 'web', 'cordis.yml');
+  const previous = readFileSync(profileFile, 'utf8');
+  const rejected = await request('/settings', 'PATCH', {
+    plugins: [
+      { id: 'theme', config: { appearance: 'light' } },
+      { id: 'sending-mode', config: { messageMode: 'invalid' } },
+    ],
+  });
+  assert.equal(rejected.status, 400);
+  const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
+  assert.equal(published.errors, undefined);
+  assert.deepEqual(published.ui.find(({ id }) => id === 'theme')?.config, { appearance: 'dark' });
+  assert.deepEqual(published.ui.find(({ id }) => id === 'sending-mode')?.config, {
+    messageMode: 'interrupt',
+  });
+  const { body: settings } = await request('/settings');
+  assert.deepEqual(settings.plugins.find(({ id }: { id: string }) => id === 'theme')?.config, {
+    appearance: 'dark',
+  });
+});
+
+test('browser publication is independent of server activation and limits external assets to the declared output', async (t) => {
+  const { app, base, request } = await fixture(t, undefined, (paths) => {
+    const profile = join(paths.home, 'profiles', 'web');
+    const plugin = join(profile, 'asset-fixture');
+    const output = join(plugin, 'web');
+    mkdirSync(output, { recursive: true });
+    writeFileSync(join(plugin, 'paired.mjs'), 'export function apply() {}');
+    writeFileSync(
+      join(plugin, 'server.mjs'),
+      "export const metadata = { browser: '../wrong.mjs' }; export function apply() {}",
+    );
+    writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
+    writeFileSync(
+      join(plugin, 'plugin.json'),
+      JSON.stringify({
+        browser: 'web/paired.mjs',
+        browserDirectory: 'web',
+        browserStyles: ['web/style.css'],
+      }),
+    );
+    writeFileSync(join(output, 'paired.mjs'), 'export function apply() {}');
+    writeFileSync(
+      join(output, 'standalone.mjs'),
+      "if (!globalThis.document) throw new Error('Browser module imported by Node'); export function apply() {}",
+    );
+    writeFileSync(join(output, 'style.css'), 'body { color: red; }');
+    writeFileSync(join(profile, 'metadata-free.mjs'), 'export function apply() {}');
+    writeFileSync(
+      join(profile, 'browser.yml'),
+      JSON.stringify({
+        plugins: [{ id: 'standalone', browser: './asset-fixture/web/standalone.mjs' }],
+      }),
+    );
+    writeFileSync(
+      join(profile, 'cordis.yml'),
+      JSON.stringify({
+        include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml', './browser.yml'],
+        plugins: [
+          { id: 'paired', module: './asset-fixture/paired.mjs' },
+          { id: 'invalid-assets', module: './asset-fixture/server.mjs' },
+          { id: 'metadata-free', module: './metadata-free.mjs' },
+        ],
+      }),
+    );
+  });
+  const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
+  assert.ok(app.runtime.loader.get('invalid-assets')?.active);
+  assert.ok(app.runtime.loader.get('metadata-free')?.active);
+  assert.equal(published.errors?.['metadata-free'], undefined);
+  assert.equal(app.runtime.loader.get('standalone'), undefined);
+  assert.ok(published.errors?.['invalid-assets']);
+  assert.equal(
+    published.ui.some(({ id }) => id === 'invalid-assets'),
+    false,
+  );
+  for (const id of ['paired', 'standalone']) {
+    const entry = published.ui.find((item) => item.id === id);
+    assert.ok(entry);
+    assert.match(entry.browser, new RegExp('^/plugin-assets/' + id + '/'));
+    assert.equal((await fetch(base + entry.browser)).status, 200);
+    assert.equal(entry.styles?.length, 1);
+    assert.equal((await fetch(base + entry.styles![0])).status, 200);
+    assert.equal((await fetch(new URL('../local.json', base + entry.browser))).status, 404);
+  }
+  const standalone = published.ui.find(({ id }) => id === 'standalone')!;
+  const response = await request('/settings', 'PATCH', { plugins: [{ id: 'standalone', disabled: true }] });
+  assert.equal(response.status, 200);
+  assert.equal((await fetch(base + standalone.browser)).status, 404);
 });

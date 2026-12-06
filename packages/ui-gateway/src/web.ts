@@ -18,7 +18,7 @@ const plugin: Plugin.Object = {
     'harnessWebToken',
     'harnessRoutes',
     'harnessUpgrades',
-    'harnessPluginCatalog',
+    'harnessGateway',
   ],
   provide: ['harnessWeb', 'harnessNetwork'],
   apply(ctx: Context, config: { port?: number }) {
@@ -27,37 +27,48 @@ const plugin: Plugin.Object = {
     });
     const launch = ctx.harnessLaunch;
     const paths = ctx.harnessState.paths;
-    let port = config.port ?? 3837;
-    let open = !launch.detached;
-    const flags = launch.flags ?? [];
-    const help = flags.includes('--help') || flags.includes('-h');
-    for (let index = 0; !help && index < flags.length; index++) {
-      if (flags[index] === '--no-open') open = false;
-      else if (flags[index] === '--port') port = Number(flags[++index]);
-      else throw new Error('Unknown Web option: ' + flags[index]);
-    }
-    if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
-    const web = webServer(ctx, ctx.harnessWebToken, launch.shutdown);
+    const web = webServer(ctx, () => ctx.harnessWebToken(), launch.shutdown);
     ctx.provide('harnessWeb', web);
+    let published = false;
     ctx.effect(() => async () => {
-      await web.close();
-      if (launch.interactive) rmSync(paths.pid, { force: true });
+      try {
+        await web.close();
+      } finally {
+        if (published) rmSync(paths.pid, { force: true });
+      }
     });
     ctx.on('harness/open', async () => {
       if (!launch.interactive) return;
-      if (help) {
-        console.log(
-          'Web options:\\n  --port <number>  Listen port (default 3837)\\n  --no-open        Do not open a browser',
-        );
+      const flags = launch.flags ?? [];
+      if (flags.includes('--help') || flags.includes('-h')) {
+        console.log(`Web options:
+  --port <number>  Listen port (default 3837)
+  --no-open        Do not open a browser
+  --reset-token    Replace the stored browser credential`);
         launch.shutdown();
         return;
       }
+      let port = config.port ?? 3837;
+      let open = !launch.detached;
+      let reset = false;
+      for (let index = 0; index < flags.length; index++) {
+        if (flags[index] === '--no-open') open = false;
+        else if (flags[index] === '--port') port = Number(flags[++index]);
+        else if (flags[index] === '--reset-token') reset = true;
+        else throw new Error('Unknown Web option: ' + flags[index]);
+      }
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
       try {
+        const token = ctx.harnessWebToken(reset);
         const listening = await web.listen(port);
         const url = 'http://127.0.0.1:' + listening;
-        const address = url + '/#token=' + web.token;
+        const address = url + '/#token=' + token;
         writeJson(paths.pid, { pid: process.pid, url, startedAt: new Date().toISOString() });
-        console.log('mini-harness listening at ' + (launch.detached ? url : address));
+        published = true;
+        if (launch.detached) {
+          console.log('mini-harness listening at ' + url);
+          launch.announce?.(address);
+        } else (launch.announce ?? console.log)('mini-harness listening at ' + address);
         if (open) {
           const command =
             process.platform === 'win32' ? 'rundll32' : process.platform === 'darwin' ? 'open' : 'xdg-open';

@@ -22,7 +22,7 @@ test('explicit reads use native paths while searches and writes use the workspac
   symlinkSync(privateDir, join(cwd, 'linked'), 'junction');
   writeFileSync(join(cwd, '.gitignore'), 'hidden.txt\n');
   writeFileSync(join(cwd, 'hidden.txt'), 'marked text');
-  const access = app.runtime.plugins.ctx.harnessFileAccess;
+  const access = app.runtime.ctx.harnessFileAccess;
   const workspace = rootedFileAccess(access, cwd, {
     exclude: (path) => containsPath(state, path),
   });

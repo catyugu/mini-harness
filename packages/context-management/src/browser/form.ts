@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type {} from '@mini-harness/models/browser/api';
+import type { ModelPicker } from '@mini-harness/models/browser/api';
 import { button, field, toggle } from '@mini-harness/ui-primitives/primitives';
 import { ratioIssue, type ContextSettings } from '../shared/state.ts';
 
@@ -42,7 +42,7 @@ export function settingsForm(
   const fields = document.createElement('fieldset');
   fields.className = 'context-fields';
   let choice: ModelChoice | null = null;
-  const picker = ctx.miniModels.createPicker(
+  const picker: ModelPicker = ctx.miniModels.createPicker(
     (value) => {
       choice = value;
       picker.update(choice);
