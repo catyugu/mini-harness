@@ -1,13 +1,14 @@
 import { execFile } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { constants } from 'node:os';
 import { Readable } from 'node:stream';
-import { spawn } from '@lydell/node-pty';
 import type { ProcessExit, RunningTerminal, TerminalCommand } from './api.ts';
 import { releaseConpty } from './conpty.ts';
 import { cancelWith } from './executor.ts';
 
 const exec = promisify(execFile);
+const require = createRequire(import.meta.url);
 
 async function terminateDescendants(pid: number) {
   const { stdout } = await exec('ps', ['-ax', '-o', 'pid=', '-o', 'ppid='], { timeout: 2000 });
@@ -35,6 +36,7 @@ async function terminateDescendants(pid: number) {
 
 export function startTerminal(command: TerminalCommand, signal: AbortSignal): RunningTerminal {
   signal.throwIfAborted();
+  const { spawn }: typeof import('@lydell/node-pty') = require('@lydell/node-pty');
   const { file, args = [], cwd, env = process.env, columns = 100, rows = 30 } = command;
   const windows = process.platform === 'win32';
   const pty = spawn(file, [...args], {

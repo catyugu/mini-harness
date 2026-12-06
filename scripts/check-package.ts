@@ -17,6 +17,7 @@ const execFile = promisify(exec);
 const mathPrompt = 'Render the installed fraction';
 const terminalPrompt = 'Open an installed terminal';
 const terminalReadPrompt = 'Read installed terminal ';
+const terminalClosePrompt = 'Close installed terminal ';
 const npmPath =
   process.env.MINI_HARNESS_NPM_CLI ??
   resolve(
@@ -50,6 +51,8 @@ async function checkPackage() {
         tool: 'terminal_read',
         args: { id: prompt.slice(terminalReadPrompt.length), timeoutMs: 5000 },
       };
+    if (prompt?.startsWith(terminalClosePrompt))
+      return { tool: 'terminal_close', args: { id: prompt.slice(terminalClosePrompt.length) } };
     if (prompt === mathPrompt) return String.raw`The fraction is $\frac{1}{2}$.`;
     return 'Mock response';
   });
@@ -436,8 +439,9 @@ async function checkPackage() {
     const terminal = await runTerminal(terminalPrompt);
     assert.equal(terminal.status, 'running');
     const prompt = await runTerminal(terminalReadPrompt + terminal.id);
-    assert.equal(prompt.status, 'output');
-    assert.match(prompt.output, /\S/);
+    assert.equal(prompt.status, 'output', JSON.stringify(prompt));
+    assert.ok(prompt.cursor > 0);
+    assert.equal((await runTerminal(terminalClosePrompt + terminal.id)).status, 'closed');
     await configure({ entries: { 'shell-terminal': { disabled: true } } });
     await configure({
       scopes: {
@@ -526,12 +530,15 @@ async function checkPackage() {
       await assert.rejects(access(join(profileDirectory, 'node_modules', name)));
     }
     console.log(filename + ' passed clean installation, CLI, browser assets and native agent smoke checks');
+  } catch (error) {
+    console.error(error);
+    throw error;
   } finally {
     if (started) await cli('stop').catch(() => {});
     await mock.close();
     await Promise.all([
       rm(work, { recursive: true, force: true }),
-      rm(root, { recursive: true, force: true }),
+      rm(root, { recursive: true, force: true, maxRetries: 8 }),
     ]);
   }
 }
