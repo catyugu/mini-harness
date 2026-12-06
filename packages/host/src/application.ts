@@ -10,7 +10,12 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
   const loader = new EntryTree(ctx, async ({ module, source }) => {
     const url = resolveModule(module, source);
     const namespace = await import(url);
-    return { url, plugin: pluginModule(namespace), metadata: namespace.metadata, composeEntries: namespace.composeEntries };
+    return {
+      url,
+      plugin: pluginModule(namespace),
+      metadata: namespace.metadata,
+      composeEntries: namespace.composeEntries,
+    };
   });
   let stopping: Promise<void> | undefined;
   const close = () =>
@@ -35,12 +40,15 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     ctx.provide('harnessState', { paths });
     ctx.provide('harnessLaunch', launch);
     ctx.provide('harnessLoader', loader);
-    const errors = await loader.update([{
-      id: '@profile',
-      module: 'mini-harness/plugins/profile-include',
-      config: { file: profileFile(name, paths), patches: launch.patches ?? [] },
-    }]);
-    if (!loader.get('@profile')?.active) throw errors.get('@profile') ?? new Error('Profile Include is inactive');
+    const errors = await loader.update([
+      {
+        id: '@profile',
+        module: 'mini-harness/plugins/profile-include',
+        config: { file: profileFile(name, paths), patches: launch.patches ?? [] },
+      },
+    ]);
+    if (!loader.get('@profile')?.active)
+      throw errors.get('@profile') ?? new Error('Profile Include is inactive');
     await ctx.parallel('harness/ready');
     await ctx.parallel('harness/start');
     await ctx.parallel('harness/open');

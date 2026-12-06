@@ -281,11 +281,13 @@ test(
       plugins: [scopePlugin, { id: 'source', module: 'source' }, { id: 'writer', module: 'profileWriter' }],
       scopes: { 'resource:one': { entries: [{ id: 'scoped', module: 'scoped' }] } },
     });
-    await tree.update([{
-      id: '@profile',
-      module: 'mini-harness/plugins/profile-include',
-      config: { file, patches: [] },
-    }]);
+    await tree.update([
+      {
+        id: '@profile',
+        module: 'mini-harness/plugins/profile-include',
+        config: { file, patches: [] },
+      },
+    ]);
     records.set('one', createScopeKey());
     await ctx.harnessProfileScopes.changed('resource:one');
     assert.equal(tree.get('resource:one/scoped')?.active, true);

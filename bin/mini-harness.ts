@@ -1,11 +1,6 @@
 #!/usr/bin/env node
 import { bootProfile } from '@mini-harness/host/application';
-import {
-  allowsDetachment,
-  dumpProfile,
-  ensureProfile,
-  recreateProfile,
-} from '@mini-harness/host/profile';
+import { allowsDetachment, dumpProfile, ensureProfile, recreateProfile } from '@mini-harness/host/profile';
 import { profileSchema } from '@mini-harness/plugin-api/plugin/profile-include';
 import { spawn } from 'node:child_process';
 import { openSync, closeSync, readFileSync } from 'node:fs';

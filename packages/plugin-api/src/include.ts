@@ -304,7 +304,6 @@ function exportEntry(entry: ProfileEntry): Record<string, unknown> {
   };
 }
 
-
 export function readProfile(file: string, patches: readonly string[] = [], defaults = false) {
   const layers = readLayers(file);
   return compose(
@@ -327,7 +326,6 @@ export function exportProfile(configuration: ProfileConfiguration) {
     ),
   });
 }
-
 
 /** The writable layer owns its declarations. The Loader serializes accepted changes. */
 function profileStore(file: string, ctx: Context, patches: readonly string[]) {
