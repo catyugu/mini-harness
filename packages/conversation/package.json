@@ -9,7 +9,21 @@
     "./browser/tool-record": "./src/browser/tool-record.ts",
     "./browser/history-api": "./src/browser/history-api.ts",
     "./browser/navigation-api": "./src/browser/navigation-api.ts",
-    "./session-data": "./src/shared/api.ts"
+    "./session-data": "./src/shared/api.ts",
+    "./plugin/conversation": "./src/browser/conversation/setup.ts",
+    "./plugin/conversation-composer": "./src/browser/conversation/composer-setup.ts",
+    "./plugin/conversation-composer-view": "./src/browser/conversation/composer-view.ts",
+    "./plugin/conversation-history": "./src/browser/conversation/history.ts",
+    "./plugin/conversation-navigation": "./src/browser/navigation/setup.ts",
+    "./plugin/conversation-sending-mode": "./src/manifests/sending-mode.ts",
+    "./plugin/conversation-state": "./src/manifests/conversation.ts",
+    "./plugin/sessions-data": "./src/manifests/session-data.ts",
+    "./plugin/workspace-navigation": "./src/browser/workspace/setup.ts",
+    "./sdk/conversation/composer": "./src/browser/composer-api.ts",
+    "./sdk/conversation/run-projection": "./src/browser/run-projection-api.ts",
+    "./sdk/conversation/tool-record": "./src/browser/tool-record.ts",
+    "./sdk/conversation/history": "./src/browser/history-api.ts",
+    "./sdk/conversation/navigation": "./src/browser/navigation-api.ts"
   },
   "dependencies": {
     "@mini-harness/file-preview": "workspace:*",

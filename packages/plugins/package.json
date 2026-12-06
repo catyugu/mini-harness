@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./registry-client": "./src/server/registry-client.ts"
+    "./registry-client": "./src/server/registry-client.ts",
+    "./plugin/ui-plugins": "./src/manifest.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

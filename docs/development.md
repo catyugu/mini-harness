@@ -29,7 +29,9 @@ Choose the suite according to [test ownership](code-style/testing.md) and follow
 
 ## Distribution
 
-The root build compiles strict TypeScript, resolves imports, copies assets, prunes SDK declarations and compiles the in-repository examples. The root package exports are the installed SDK contract. Package verification installs the tarball in a clean project, builds external plugins and runs a detached server against a local mock model. Private workspace packages are not separate releases.
+The build stages the publishable package in `dist/`. Workspace manifests declare plugins under `./plugin/<id>` and SDK entry points under `./sdk/<name>`. The staged manifest exposes them as `mini-harness/plugins/<id>` and `mini-harness/<name>`. The examples compile against that same manifest. Profiles, browser assets, SDK declarations, documentation and notices ship alongside the compiled code.
+
+Run `npm pack ./dist` to create the tarball. Release publishing uses `npm publish ./dist`. Package verification installs the tarball in a clean npm project and exercises external plugins, the Headless CLI and the Web application against a local mock model.
 
 ## CI
 

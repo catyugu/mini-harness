@@ -21,6 +21,12 @@ import type { Context } from 'mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport/routes';
 import { json } from '@mini-harness/transport/http';
 
+declare module 'mini-harness/cordis' {
+  interface Events {
+    'web/theme'(): 'system' | 'light' | 'dark' | undefined;
+  }
+}
+
 const FEATURE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const WEB_DIR = join(FEATURE_DIR, 'ui-runtime', 'src', 'assets');
 const assets = new Map([
@@ -64,12 +70,12 @@ for (const owner of readdirSync(vendor, { withFileTypes: true })) {
 }
 
 const { exports: publicModules } = JSON.parse(
-  readFileSync(new URL('../../../../package.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
 ) as { exports: Record<string, string | { default: string }> };
 const importMap = {
   imports: Object.fromEntries(
     Object.entries(publicModules).flatMap(([name, target]) => {
-      const path = (typeof target === 'string' ? target : target.default).replace(/^\.\/dist\//, '');
+      const path = (typeof target === 'string' ? target : target.default).slice(2);
       return assets.has(path) ? [['mini-harness' + name.slice(1), '/' + path]] : [];
     }),
   ),
@@ -160,7 +166,10 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
           (nonce ? " 'nonce-" + nonce + "'" : '') +
           "; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
         if (nonce) {
+          const theme = ctx.bail('web/theme');
+          const themeAttribute = theme === 'light' || theme === 'dark' ? ' data-theme="' + theme + '"' : '';
           const page = readFileSync(path, 'utf8')
+            .replace('<html lang="en">', '<html lang="en"' + themeAttribute + '>')
             .replace('EDITOR_STYLE_NONCE', nonce)
             .replace(
               '<!-- MINI_HARNESS_IMPORT_MAP -->',

@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./plugin/headless": "./src/plugin.ts"
+  },
   "dependencies": {
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/platform": "workspace:*",

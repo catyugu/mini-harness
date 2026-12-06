@@ -1,6 +1,6 @@
 # Package index
 
-These private source packages are built into a single npm package. Locate the owning capability here before changing behavior. The categories are navigation, not package namespaces or an import graph. For the global dependency direction see [architecture](architecture.md); installed imports are defined in [root exports](../package.json).
+These private source packages are built into a single npm package. Use this index to locate the owner of a capability before changing it. See [Architecture](architecture.md) for dependency direction and [Distribution](development.md#distribution) for the installed exports.
 
 ## Composition and platform
 

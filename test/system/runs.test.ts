@@ -339,6 +339,31 @@ test(
   },
 );
 
+test('the configured sending mode applies when a user submission omits its mode', async (t) => {
+  const entered = gate();
+  const held = gate();
+  const { request } = await fixture(t, async () => {
+    entered.release();
+    await held.promise;
+    return 'Done';
+  });
+  try {
+    const settings = await request('/settings/plugins/sending-mode', 'PATCH', { messageMode: 'queue' });
+    assert.equal(settings.status, 200);
+    const { body: session } = await request('/sessions', 'POST', {});
+    const runs = '/sessions/' + session.id + '/runs';
+    assert.equal((await request(runs, 'POST', { message: 'Start a run' })).status, 202);
+    await entered.promise;
+    const next = await request(runs, 'POST', { message: 'Wait for the active run' });
+    assert.equal(next.status, 202);
+    const { body: queue } = await request('/sessions/' + session.id + '/queue');
+    const queued = queue.find(({ id }: { id: string }) => id === next.body.messageId);
+    assert.equal(queued?.mode, 'queue');
+  } finally {
+    held.release();
+  }
+});
+
 test('startup durably interrupts runs and delivers pending inbox messages', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);

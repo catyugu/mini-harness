@@ -17,7 +17,7 @@ export function setup(ctx: Context) {
     ctx.effect(() =>
       ctx.harnessTools.register({
         name,
-        visible: (id) => Boolean(sessions.get(id)?.workspaceId),
+        visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
         resolve(id, caller = ctx) {
           const root = sessions.workspacePath(id);
           const workspaceId = sessions.get(id)?.workspaceId;

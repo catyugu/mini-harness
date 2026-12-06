@@ -34,8 +34,6 @@ declare module 'mini-harness/cordis' {
 export type EntryPatch = Partial<Omit<EntryOptions, 'id' | 'inject'>> & {
   browser?: string | false;
   browserSource?: string;
-  configSchema?: string;
-  configSchemaSource?: string;
   styles?: string[];
   stylesSource?: string;
 };

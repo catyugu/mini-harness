@@ -4,7 +4,7 @@ Owns the application's visual tokens and selected color scheme. Controls and fea
 
 ## Configuration and activation
 
-The [Web bundle](../../profiles/web.yml) enables `mini-harness/plugins/ui-theme` as the live browser Entry `theme`. The [configuration schema](src/config.ts) accepts `system`, `light`, and `dark` for `appearance` and defaults to `system`. Add an Entry fragment to the Profile's `plugins` list to select a scheme.
+The [Web bundle](../../profiles/web.yml) enables `mini-harness/plugins/ui-theme` as the live Entry `theme`. The [configuration schema](src/manifest.ts) accepts `system`, `light`, and `dark` for `appearance` and defaults to `system`. Add an Entry fragment to the Profile's `plugins` list to select a scheme.
 
 ```yaml
 - id: theme
@@ -16,7 +16,7 @@ See [Profiles](../../docs/profiles.md) for editing an existing Entry and layer p
 
 ## Browser behavior and ownership
 
-[`setup.ts`](src/browser/setup.ts) reads the Entry configuration, applies `data-theme` to the document root and subscribes to accepted updates. The [stylesheet](src/browser/style.css) defines the tokens and system-color-scheme behavior. There is no separate theme service or public SDK module. Tokens include semantic colors, typography, spacing, control and icon sizes, shadows and motion. Native CSS layers are ordered by the startup stylesheet; unlayered custom styles can override these defaults.
+The host plugin supplies the initial color scheme to the Web listener. [`setup.ts`](src/browser/setup.ts) applies `data-theme` to the document root and subscribes to accepted updates. The [stylesheet](src/browser/style.css) defines the tokens and system-color-scheme behavior. There is no separate theme service or public SDK module. Tokens include semantic colors, typography, spacing, control and icon sizes, shadows and motion. Native CSS layers are ordered by the startup stylesheet; unlayered custom styles can override these defaults.
 
 When `miniSettingsRegistry` is available, Theme contributes a selector to General and binds it to the same Entry configuration. Theme activation and changes also work without Settings. Unloading Theme releases the subscription, removes the document attribute and removes its Entry-owned stylesheet; the optional Settings contribution follows its injected lifetime.
 

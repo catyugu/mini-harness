@@ -42,18 +42,17 @@ Includes use the same resolution rules as modules. Give local file references an
 
 Includes apply in order before the file that declares them. CLI `--patch` files apply in argument order after the user file. Each ID identifies one entry, and later declarations override fields of earlier ones. `config` merges its top-level fields. A nested value replaces the entire earlier value at that key. The last declaration of `scopes` supplies that map. Cyclic includes, YAML aliases and executable tags are rejected.
 
-| Entry field    | Meaning                                                                     |
-| -------------- | --------------------------------------------------------------------------- |
-| `id`           | Required stable identity, unique within a layer                             |
-| `module`       | Server Cordis module specifier                                              |
-| `browser`      | Browser module specifier or `false` to suppress publication                 |
-| `styles`       | Ordered browser stylesheet specifiers                                       |
-| `configSchema` | Optional module exporting a native `Config` schema for a browser-only entry |
-| `disabled`     | Keep the declaration without loading the entry                              |
-| `live`         | Apply accepted configuration in place by default                            |
-| `config`       | Plugin-specific data validated by native `Config` when the plugin activates |
+| Entry field | Meaning                                                                     |
+| ----------- | --------------------------------------------------------------------------- |
+| `id`        | Required stable identity, unique within a layer                             |
+| `module`    | Server Cordis module specifier                                              |
+| `browser`   | Browser module specifier or `false` to suppress publication                 |
+| `styles`    | Ordered browser stylesheet specifiers                                       |
+| `disabled`  | Keep the declaration without loading the entry                              |
+| `live`      | Apply accepted configuration in place by default                            |
+| `config`    | Plugin-specific data validated by native `Config` when the plugin activates |
 
-An entry can use `module`, `browser`, or both. Paired entries share the same ID, configuration and enabled state. Metadata on a server module can declare its browser companion. Pure browser entries activate in the browser's own Cordis runtime. An override only needs its ID and the changed fields. See the SDK reference for browser build output and the scoped-provider reference for resource bindings. [Plugin SDK](plugins.md) · [Scoped providers](scoped-providers.md)
+An entry can use `module`, `browser`, or both. A server module's metadata can declare its browser companion. The pair shares one ID, configuration and enabled state. A browser-only entry runs in the browser's Cordis runtime. Editable plugin settings use a host module with a native `Config` and a browser companion. A later layer can select a Web variant under the same ID by changing `module`. See the [Plugin SDK](plugins.md) and [Scoped providers](scoped-providers.md).
 
 ## Install and update packages
 

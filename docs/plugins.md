@@ -6,13 +6,13 @@ Expose compiled JavaScript files in your npm package's `exports`. Declare a serv
 
 Use a package name, an exported package subpath, or an explicit path to a compiled file. Package authors can also export a YAML bundle and import it through `include`. Declare a compatible `mini-harness` peer dependency in npm plugins. See [Profiles](profiles.md), the [creation cookbook](cookbook/creating-a-plugin.md), and the [Task notes package](examples/task-notes/package.json).
 
-The root [exports](../package.json) define the installed SDK and the shipped entries under `mini-harness/plugins/*`. Use those exports in external plugins. The Host maps server SDK imports to the running installation. The browser uses an import map for the browser-safe SDK exports. For lifecycle and cleanup, see [Cordis](cordis.md).
+The installed `mini-harness` manifest defines the public SDK. The build collects shipped entries from the workspace packages and exports them under `mini-harness/plugins/*`. Host maps server SDK imports to the running installation, and the browser uses an import map for browser-safe SDK exports. See [Distribution](development.md#distribution) and [Cordis](cordis.md).
 
 ### Browser entries
 
 A paired entry may select its browser module explicitly or get its companion from the active server module's `metadata.browser`, `plugin.json`, or `package.json` `miniHarness.plugin`. Set `browser: false` to suppress its publication. The browser receives the paired entry's validated server configuration. Keep credentials in `harnessPluginSecrets`.
 
-A browser-only entry declares `browser` directly. To validate its configuration before a Profile edit commits, add an optional `configSchema` specifier for a local ESM module that default-exports a synchronous Standard Schema. Its output must be a configuration object. The Gateway uses that schema without importing the browser module in Node. The [Example panel](cookbook/adding-a-ui-component.md) demonstrates the split.
+A browser-only entry declares `browser` directly and runs wholly in the browser. For editable settings, declare one `module` that exports the native `Config` and metadata for its browser module and styles. Keep the host module, browser module and styles in the same plugin package. The host validates Profile edits and the browser receives the accepted configuration. See the [Example panel cookbook](cookbook/adding-a-ui-component.md) and [UI Theme](../packages/ui-theme/README.md).
 
 Optional presentation metadata (`title`, `description`, and `icon`) supplies labels for the Web catalog. For external browser assets, `browserDirectory` can designate a dedicated public build directory. Use an ordered `styles` list in YAML or `browserStyles` in browser metadata. With neither, CSS in the public directory is discovered. External assets use versioned URLs, while shipped modules use their canonical compiled URLs. See [UI Gateway](../packages/ui-gateway/README.md) for publication and [Settings](../packages/settings/README.md) for configuration views.
 

@@ -14,8 +14,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(mounted.size, snapshot.ui.length);
   assert.ok(snapshot.ui.length);
   assert.equal(snapshot.errors, undefined);
-  assert.equal(app.runtime.loader.get('theme'), undefined);
-  assert.equal(app.runtime.loader.get('sending-mode'), undefined);
+  assert.ok(app.runtime.loader.get('theme')?.active);
+  assert.ok(app.runtime.loader.get('sending-mode')?.active);
   assert.deepEqual(mounted.get('theme')?.config, { appearance: 'system' });
   assert.deepEqual(mounted.get('sending-mode')?.config, { messageMode: 'interrupt' });
   for (const { browser, styles } of snapshot.ui) {
@@ -30,8 +30,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
 
   for (const asset of [
     '/packages/host/src/application.js',
-    '/packages/ui-theme/src/config.js',
-    '/packages/conversation/src/sending-mode-config.js',
+    '/packages/ui-theme/src/manifest.js',
+    '/packages/conversation/src/manifests/sending-mode.js',
     '/packages/platform/src/local-secret.js',
     '/packages/input/src/prepare.js',
     '/packages/settings/src/server/manager.js',
@@ -107,8 +107,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal((await fetch(base + conversationStyle)).status, 200);
 });
 
-test('browser-only schema validation rejects a Profile proposal before publishing or saving it', async (t) => {
-  const { paths, request } = await fixture(t);
+test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {
+  const { base, paths, request } = await fixture(t);
   const saved = await request('/settings/plugins/theme', 'PATCH', { appearance: 'dark' });
   assert.equal(saved.status, 200);
   const profileFile = join(paths.home, 'profiles', 'web', 'cordis.yml');
@@ -120,6 +120,8 @@ test('browser-only schema validation rejects a Profile proposal before publishin
     ],
   });
   assert.equal(rejected.status, 400);
+  assert.equal(readFileSync(profileFile, 'utf8'), previous);
+  assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.equal(published.errors, undefined);
   assert.deepEqual(published.ui.find(({ id }) => id === 'theme')?.config, { appearance: 'dark' });

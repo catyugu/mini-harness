@@ -5,7 +5,12 @@
   "type": "module",
   "exports": {
     "./api": "./src/api.ts",
-    "./prompt-api": "./src/prompt-api.ts"
+    "./prompt-api": "./src/prompt-api.ts",
+    "./plugin/agent": "./src/manifests/agent.ts",
+    "./plugin/agent-prompt": "./src/manifests/prompt.ts",
+    "./plugin/prompt-defaults": "./src/prompt-defaults.ts",
+    "./sdk/agent": "./src/api.ts",
+    "./sdk/agent/prompt": "./src/prompt-api.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

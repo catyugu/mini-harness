@@ -68,27 +68,33 @@ async function checkPackage() {
     });
   const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
   try {
-    const packed = await npm(['pack', '--json', '--pack-destination', work], { cwd: resolve('.') });
+    const packed = await npm(['pack', '--json', '--pack-destination', work], { cwd: resolve('dist') });
     const { name, filename, files } = parseNpmPackResult(packed.stdout);
-    for (const profile of ['base', 'web', 'headless', 'defaults/web', 'defaults/headless'])
-      assert.ok(
-        files.some(({ path }: { path: string }) => path === 'profiles/' + profile + '.yml'),
-        'Missing shipped Profile: ' + profile,
-      );
     for (const path of [
-      'dist/vendor/cordis/LICENSE',
-      'dist/vendor/cordis-loader/LICENSE',
-      'dist/vendor/cosmokit/LICENSE',
-      'dist/vendor/cordis/src/index.js',
-      'dist/vendor/cordis-loader/src/index.js',
-      'dist/vendor/cordis-runtime/src/index.js',
-      'dist/vendor/cosmokit/src/index.js',
+      'README.md',
+      'SECURITY.md',
+      'LICENSE',
+      'THIRD_PARTY_NOTICES.md',
+      'docs/plugins.md',
+      'docs/examples/task-notes/package.json',
+      'profiles/base.yml',
+      'profiles/web.yml',
+      'profiles/headless.yml',
+      'profiles/defaults/web.yml',
+      'profiles/defaults/headless.yml',
+      'vendor/cordis/LICENSE',
+      'vendor/cordis-loader/LICENSE',
+      'vendor/cosmokit/LICENSE',
+      'vendor/cordis/src/index.js',
+      'vendor/cordis-loader/src/index.js',
+      'vendor/cordis-runtime/src/index.js',
+      'vendor/cosmokit/src/index.js',
     ])
       assert.ok(
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
-    const primitivesVendor = 'dist/packages/ui-primitives/src/browser/vendor/';
+    const primitivesVendor = 'packages/ui-primitives/src/browser/vendor/';
     for (const asset of [
       'katex.js',
       'katex.min.css',
@@ -112,9 +118,9 @@ async function checkPackage() {
     assert.ok(
       files.every(
         ({ path }: { path: string }) =>
-          !/^dist\/(?:scripts|test)\//.test(path) &&
-          !/^dist\/(?:packages|vendor)\/[^/]+\/package\.json$/.test(path) &&
-          !/^dist\/.*\/tests\//.test(path) &&
+          !/^((?:dist|scripts|test)\/|docs\/.*\.js$)/.test(path) &&
+          !/^(?:packages|vendor)\/[^/]+\/package\.json$/.test(path) &&
+          !/\/tests\//.test(path) &&
           !/\.(?:test|spec)\.js$/.test(path),
       ),
       'Published package must exclude private manifests and test artifacts',
@@ -156,6 +162,11 @@ async function checkPackage() {
       assert.doesNotMatch(JSON.stringify(manifest[section] ?? {}), /@mini-harness\/|workspace:\*/);
     const publicExports: Record<string, string | { types: string; default: string }> = manifest.exports;
     assert.equal(publicExports['./profiles/*'], './profiles/*');
+    assert.equal(manifest.bin['mini-harness'], './bin/mini-harness.js');
+    assert.equal(manifest.private, undefined);
+    for (const directory of ['devDependencies', 'scripts', 'packageManager']) {
+      assert.equal(manifest[directory], undefined, 'Published manifest includes ' + directory);
+    }
     for (const [specifier, target] of Object.entries(publicExports)) {
       if (specifier === './profiles/*') continue;
       for (const path of typeof target === 'string' ? [target] : [target.types, target.default]) {
@@ -280,6 +291,7 @@ async function checkPackage() {
       { cwd: installed },
     );
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
+    assert.equal((await cli('--version')).stdout.trim(), manifest.version);
     await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });
     await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: plugin });
     const examples = join(installed, 'sdk-examples');
@@ -320,9 +332,11 @@ async function checkPackage() {
           exports:
             id === 'model-provider'
               ? { '.': './plugin.js', './transport': './transport.js' }
-              : id === 'browser-panel' || id === 'workbench'
-                ? { './browser': './web.js' }
-                : './plugin.js',
+              : id === 'browser-panel'
+                ? { '.': './plugin.js', './browser': './web.js' }
+                : id === 'workbench'
+                  ? { './browser': './web.js' }
+                  : './plugin.js',
           peerDependencies: { 'mini-harness': '^0.4.0' },
         }),
       );
@@ -390,7 +404,7 @@ async function checkPackage() {
           { id: 'task-notes', module: pluginPack.name, browser: pluginPack.name + '/browser', live: true },
           ...additional.map(({ id, name }) => {
             if (id === 'browser-panel')
-              return { id, browser: name + '/browser', config: { replaceComposer: true } };
+              return { id, module: name, browser: name + '/browser', config: { replaceComposer: true } };
             if (id === 'workbench') return { id, browser: name + '/browser', disabled: true };
             return { id, module: name, disabled: true };
           }),

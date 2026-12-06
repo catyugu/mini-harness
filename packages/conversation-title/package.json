@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./plugin/conversation-title": "./src/manifest.ts",
+    "./plugin/default-conversation-title": "./src/default.ts"
+  },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/models": "workspace:*",

@@ -7,7 +7,14 @@
     "./api": "./src/server/api.ts",
     "./browser/api": "./src/browser/api.ts",
     "./catalog": "./src/shared/catalog.ts",
-    "./selection": "./src/server/selection.ts"
+    "./selection": "./src/server/selection.ts",
+    "./plugin/model-store": "./src/manifests/store.ts",
+    "./plugin/models": "./src/manifests/models.ts",
+    "./plugin/pi-adapter": "./src/manifests/pi-adapter.ts",
+    "./plugin/ui-models": "./src/manifests/administration.ts",
+    "./sdk/models": "./src/server/api.ts",
+    "./sdk/models/catalog": "./src/shared/catalog.ts",
+    "./sdk/models/selection": "./src/server/selection.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

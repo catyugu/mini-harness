@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts"
+    "./api": "./src/api.ts",
+    "./plugin/file-access": "./src/manifest.ts",
+    "./sdk/file-access": "./src/api.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

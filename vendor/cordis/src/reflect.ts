@@ -416,22 +416,19 @@ export class ReflectService {
     const self = this
     return this.ctx.fiber.effect(function* () {
       const entries = Array.isArray(mixins) ? mixins.map(key => [key, key]) : Object.entries(mixins)
-      const getTarget = (ctx: Context, _error: Error) => {
-        // TODO enhance error message
-        return Reflect.get(ctx, source)
-      }
+      const getTarget = (ctx: Context) => Reflect.get(ctx, source)
       for (const [key, value] of entries) {
         yield self.accessor(value, {
-          get(receiver, error) {
-            const service = getTarget(this, error)
+          get(receiver) {
+            const service = getTarget(this)
             if (isNullable(service)) return service
             const mixin = receiver ? withProps(receiver, service) : service
             const value = Reflect.get(service, key, mixin)
             if (typeof value !== 'function') return value
             return value.bind(mixin ?? service)
           },
-          set(value, receiver, error) {
-            const service = getTarget(this, error)
+          set(value, receiver) {
+            const service = getTarget(this)
             const mixin = receiver ? withProps(receiver, service) : service
             return Reflect.set(service, key, value, mixin)
           },

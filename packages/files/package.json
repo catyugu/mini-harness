@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./plugin/files": "./src/manifest.ts",
+    "./plugin/files-web": "./src/server/web.ts"
+  },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/file-access": "workspace:*",

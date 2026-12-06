@@ -1,6 +1,6 @@
 # Architecture
 
-mini-harness is a native agent harness distributed as one npm package. The application is a composition of Cordis plugins rather than a fixed product kernel. The private packages define source ownership; the root package.json defines the public installed SDK.
+mini-harness is a native agent harness distributed as one npm package. The application is a composition of Cordis plugins. The private workspace packages define source ownership. The build assembles the installed manifest and its public exports in `dist`. See [Distribution](development.md#distribution).
 
 ## Boundaries and dependency direction
 

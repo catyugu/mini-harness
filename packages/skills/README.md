@@ -36,7 +36,7 @@ Root and directory links are followed with physical-directory cycle detection an
 
 The server [manifest](src/manifest.ts) requires application paths, Sessions, Tools and Prompt. [setup.ts](src/server/setup.ts) contributes a prompt section, a user-only `runs/prepare-input` listener and the read-only `load_skill` tool. The listener does not interpret plugin- or agent-originated input as a user invocation.
 
-The `skills-web` adapter exposes `/api/workspaces/:id/skills` and lists the workspace's skills. A supplied session must belong to that workspace; the route prepares its scope first. The browser entry registers composer commands and a skill button, refreshes for the current workspace/conversation, and aborts obsolete requests. Cordis disposes these registrations with the plugin.
+The Web bundle selects the Web variant under the same `skills` Entry ID. It exposes `/api/workspaces/:id/skills` to list the workspace's skills. A supplied session must belong to that workspace; the route prepares its scope first. The browser entry registers composer commands and a skill button, refreshes for the current workspace/conversation, and aborts obsolete requests. Cordis disposes these registrations with the plugin.
 
 The shipped `skills` Profile entry has no Config schema or public SDK constructor. New skill instructions need a file, not application code. Plugins that need a different discovery mechanism can compose their own prompt, input and tool contributions using the owning public APIs.
 

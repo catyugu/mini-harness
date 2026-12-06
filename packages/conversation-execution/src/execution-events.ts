@@ -15,6 +15,7 @@ import type {
 } from '@mini-harness/llm/api';
 
 import type { ToolTurn } from '@mini-harness/tools/execution';
+import type { MessageMode } from './shared/stream.ts';
 
 export interface StepContext extends ToolTurn {
   readonly sessionId: string;
@@ -90,6 +91,8 @@ declare module 'mini-harness/cordis' {
     /** Repair the actual last attempt's prepared request, or return undefined to decline. */
     'runs/recover-request': Transform<ModelRequestSnapshot, RequestRecovery>;
     'runs/model-retry': ModelRetryHandler;
+    /** Select the default mode of a user submission without an explicit mode. */
+    'runs/default-message-mode'(this: Context): MessageMode | undefined;
   }
 }
 

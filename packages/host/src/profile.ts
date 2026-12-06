@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Check } from 'typebox/value';
 import { parseDocument, stringify } from 'yaml';
-import { FiberState, Service, ValidationError, type Context, type EntryOptions } from 'mini-harness/cordis';
+import { EntryUpdateError, FiberState, Service, type Context, type EntryOptions } from 'mini-harness/cordis';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeJson, writeText } from '@mini-harness/platform/json';
@@ -23,7 +23,6 @@ const text = { type: 'string', pattern: '\\S' };
 const entryFields = {
   module: text,
   browser: { anyOf: [text, { const: false }] },
-  configSchema: text,
   styles: { type: 'array', items: text },
   disabled: { type: 'boolean' },
   live: { type: 'boolean' },
@@ -80,7 +79,7 @@ export function profileDirectory(name: string, paths: Paths) {
 
 function defaultFile(name: string) {
   if (!profileName.test(name)) throw new Error('Invalid Profile template name: ' + name);
-  return fileURLToPath(new URL('../../../../profiles/defaults/' + name + '.yml', import.meta.url));
+  return fileURLToPath(new URL('../../../profiles/defaults/' + name + '.yml', import.meta.url));
 }
 
 export function initializeProfile(name: string, paths: Paths, include: readonly string[] = []) {
@@ -160,7 +159,6 @@ function declared(patch: EntryPatch, file: string): EntryPatch {
     ...patch,
     ...(patch.module ? { source: file } : {}),
     ...(patch.browser === undefined ? {} : { browserSource: file }),
-    ...(patch.configSchema ? { configSchemaSource: file } : {}),
     ...(patch.styles ? { stylesSource: file } : {}),
   };
 }
@@ -204,11 +202,6 @@ function compose(declarations: readonly Declaration[]): ProfileConfiguration {
     }
   }
   for (const plugin of plugins) {
-    if (plugin.configSchema && (plugin.module || typeof plugin.browser !== 'string'))
-      throw new DomainError(
-        'invalid_input',
-        'A separate Config schema requires a browser-only entry: ' + plugin.id,
-      );
     if (!(plugin.module || plugin.browser))
       throw new DomainError(
         'invalid_input',
@@ -217,7 +210,7 @@ function compose(declarations: readonly Declaration[]): ProfileConfiguration {
   }
   for (const [scope, settings] of Object.entries(scopes)) {
     for (const [id, entry] of Object.entries(settings.entries ?? {})) {
-      if (!entry.module || entry.browser !== undefined || entry.styles || entry.configSchema)
+      if (!entry.module || entry.browser !== undefined || entry.styles)
         throw new DomainError(
           'invalid_input',
           'Scoped entry requires only a server module: ' + scope + '/' + id,
@@ -234,14 +227,13 @@ function serverEntries(settings: ProfileConfiguration): EntryOptions[] {
 }
 
 function exportEntry<T extends EntryPatch>(entry: T) {
-  const { source, browserSource, configSchemaSource, stylesSource, ...rest } = entry;
+  const { source, browserSource, stylesSource, ...rest } = entry;
   const printable = (name: string, from?: string) =>
     name.startsWith('./') || name.startsWith('../') ? fileURLToPath(resolveModule(name, from)) : name;
   return {
     ...rest,
     ...(rest.module ? { module: printable(rest.module, source) } : {}),
     ...(rest.browser ? { browser: printable(rest.browser, browserSource) } : {}),
-    ...(rest.configSchema ? { configSchema: printable(rest.configSchema, configSchemaSource) } : {}),
     ...(rest.styles ? { styles: rest.styles.map((name) => printable(name, stylesSource)) } : {}),
   };
 }
@@ -289,7 +281,7 @@ export function loadProfile(name: string, paths: Paths, ctx: Context, patches: r
   const overlays = patches.flatMap((patch) => readLayers(resolve(patch)));
   const cliEntries = new Set(overlays.flatMap(({ layer }) => layer.plugins?.map(({ id }) => id) ?? []));
   const cliScopes = overlays.some(({ layer }) => layer.scopes !== undefined);
-  const derive = (candidate: Declaration) => compose([...layers, candidate, ...overlays]);
+  const derive = (candidate: Declaration) => structuredClone(compose([...layers, candidate, ...overlays]));
   const listeners = new Set<() => void>();
   let tail = Promise.resolve();
   let closing = false;
@@ -306,14 +298,8 @@ export function loadProfile(name: string, paths: Paths, ctx: Context, patches: r
         const candidate = derive(next);
         try {
           await ctx.harnessLoader.update(serverEntries(candidate), {
-            async configure() {
-              await ctx.parallel('profile/configure-scopes', candidate.scopes);
-              await ctx.parallel('profile/validate', candidate, previous);
-            },
-            async restore() {
-              await ctx.parallel('profile/configure-scopes', previous.scopes);
-              await ctx.parallel('profile/validate', previous);
-            },
+            configure: () => ctx.parallel('profile/configure-scopes', candidate.scopes),
+            restore: () => ctx.parallel('profile/configure-scopes', previous.scopes),
             commit() {
               writeText(user.file, stringify(next.layer));
               user = next;
@@ -343,9 +329,10 @@ export function loadProfile(name: string, paths: Paths, ctx: Context, patches: r
         error.errors[0] instanceof DomainError
       )
         throw error.errors[0];
-      if (error instanceof Error && error.cause instanceof DomainError) throw error.cause;
-      if (error instanceof Error && ValidationError.is(error.cause))
+      if (error instanceof EntryUpdateError) {
+        if (error.cause instanceof DomainError) throw error.cause;
         throw new DomainError('invalid_input', error.message, { cause: error });
+      }
       throw error;
     });
   }

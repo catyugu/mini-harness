@@ -184,8 +184,7 @@ export function apply(ctx) {
         { id: 'replace-new', browser: '../../plugins/replace-new/web.js' },
         {
           id: 'browser-panel',
-          browser: '../../plugins/browser-panel/web.js',
-          configSchema: '../../plugins/browser-panel/plugin.js',
+          module: '../../plugins/browser-panel/plugin.js',
           config: { replaceComposer: true },
         },
       ]);

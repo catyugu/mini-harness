@@ -190,7 +190,7 @@ function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
   return readBrowserAssets(id, root, entry, metadata, sheets);
 }
 
-export function browserPublication(ctx: Context, resolveConfig: (entry: ProfileEntry) => unknown) {
+export function browserPublication(ctx: Context) {
   const ui: BrowserBootstrap['ui'] = [];
   const errors: [string, string][] = [];
   const assets = new Map<string, Asset>();
@@ -202,7 +202,7 @@ export function browserPublication(ctx: Context, resolveConfig: (entry: ProfileE
     try {
       const published = locateBrowser(plugin, entry?.module);
       if (!published) continue;
-      const config: unknown = entry?.fiber?.effectiveConfig ?? resolveConfig(plugin);
+      const config: unknown = entry?.fiber?.effectiveConfig ?? plugin.config;
       const wireConfig: unknown = JSON.parse(JSON.stringify(record(config)));
       ui.push({ id, browser: published.browser, styles: published.styles, config: record(wireConfig), live });
       for (const [url, asset] of published.assets) assets.set(url, asset);

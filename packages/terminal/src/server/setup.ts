@@ -121,7 +121,7 @@ export function setup(ctx: Context) {
     ctx.harnessTools.register({
       name: 'shell',
       resolve: tool,
-      visible: (id) => Boolean(sessions.get(id)?.workspaceId),
+      visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
     }),
   );
 }

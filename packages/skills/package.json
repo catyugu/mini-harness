@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./plugin/skills": "./src/manifest.ts",
+    "./plugin/skills-web": "./src/server/web.ts"
+  },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",

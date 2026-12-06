@@ -247,7 +247,11 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
     if (inbox.has(messageId)) return messageId;
-    const mode = inbox.admit(origin, input.mode);
+    const preferredMode =
+      origin.source === 'user' && input.mode === undefined
+        ? this.ctx.bail(scopeTarget(this.ctx, this.registry.runScope(id)), 'runs/default-message-mode')
+        : input.mode;
+    const mode = inbox.admit(origin, preferredMode);
     validateModelOptions(input.model, input.thinkingLevel);
     inbox.enqueue({
       id: messageId,

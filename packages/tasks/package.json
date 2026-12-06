@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts"
+    "./api": "./src/api.ts",
+    "./plugin/tasks": "./src/manifest.ts",
+    "./sdk/tasks": "./src/api.ts"
   }
 }

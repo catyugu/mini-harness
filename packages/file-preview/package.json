@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     "./browser/api": "./src/browser/api.ts",
-    "./browser/navigation": "./src/browser/navigation.ts"
+    "./browser/navigation": "./src/browser/navigation.ts",
+    "./plugin/file-preview": "./src/manifest.ts",
+    "./sdk/file-preview": "./src/browser/api.ts"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",

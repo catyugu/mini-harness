@@ -14,68 +14,45 @@ plugins:
   - id: core:slots
     browser: mini-harness/plugins/ui-slots
   - id: theme
-    browser: mini-harness/plugins/ui-theme
-    configSchema: mini-harness/plugins/ui-theme-config
-    styles: [../dist/packages/ui-theme/src/browser/style.css]
+    module: mini-harness/plugins/ui-theme
     live: true
   - id: core:primitives
     browser: mini-harness/plugins/ui-primitives
     styles:
-      - ../dist/packages/ui-primitives/src/browser/style.css
-      - ../dist/packages/ui-primitives/src/browser/vendor/katex.min.css
+      - ../packages/ui-primitives/src/browser/style.css
+      - ../packages/ui-primitives/src/browser/vendor/katex.min.css
   - id: layout
     browser: mini-harness/plugins/ui-layout
     styles:
-      - ../dist/packages/ui-layout/src/browser/frame.css
-      - ../dist/packages/ui-layout/src/browser/responsive.css
-      - ../dist/packages/ui-layout/src/browser/panels.css
-  - id: workspaces-web
+      - ../packages/ui-layout/src/browser/frame.css
+      - ../packages/ui-layout/src/browser/responsive.css
+      - ../packages/ui-layout/src/browser/panels.css
+  - id: workspace
     module: mini-harness/plugins/workspaces-web
-  - id: workspaces-data
-    browser: mini-harness/plugins/workspaces-data
-  - id: sessions-web
+  - id: sessions
     module: mini-harness/plugins/sessions-web
-  - id: workspace-sessions-web
-    module: mini-harness/plugins/workspace-sessions-web
   - id: sessions-data
     module: mini-harness/plugins/sessions-data
-  - id: conversation-execution-web
+  - id: conversation-execution
     module: mini-harness/plugins/conversation-execution-web
-  - id: tool-policy-web
-    module: mini-harness/plugins/tool-policy-web
   - id: tool-policy
-    browser: mini-harness/plugins/tool-policy-browser
-    styles: [../dist/packages/conversation/src/browser/permissions.css]
+    module: mini-harness/plugins/tool-policy-web
   - id: agent-reasoning
     browser: mini-harness/plugins/agent-reasoning-browser
-    styles: [../dist/packages/conversation-execution/src/browser/reasoning.css]
-  - id: context-management-web
-    module: mini-harness/plugins/context-management-web
+    styles: [../packages/conversation-execution/src/browser/reasoning.css]
   - id: context-management
-    browser: mini-harness/plugins/context-management-browser
-    styles: [../dist/packages/context-management/src/browser/style.css]
-  - id: background-web
-    module: mini-harness/plugins/background-web
+    module: mini-harness/plugins/context-management-web
   - id: background
-    browser: mini-harness/plugins/background-browser
-    styles: [../dist/packages/background/src/browser/style.css]
+    module: mini-harness/plugins/background-web
   - id: subagents
     browser: mini-harness/plugins/subagents-browser
-    styles: [../dist/packages/subagents/src/browser/style.css]
-  - id: files-web
-    module: mini-harness/plugins/files-web
+    styles: [../packages/subagents/src/browser/style.css]
   - id: files
-    browser: mini-harness/plugins/files-browser
-    styles: [../dist/packages/files/src/browser/style.css]
-  - id: terminal-web
-    module: mini-harness/plugins/terminal-web
+    module: mini-harness/plugins/files-web
   - id: terminal
-    browser: mini-harness/plugins/terminal-browser
-    styles: [../dist/packages/terminal/src/browser/style.css]
-  - id: skills-web
-    module: mini-harness/plugins/skills-web
+    module: mini-harness/plugins/terminal-web
   - id: skills
-    browser: mini-harness/plugins/skills-browser
+    module: mini-harness/plugins/skills-web
   - id: settings
     module: mini-harness/plugins/ui-settings
   - id: model-admin
@@ -90,15 +67,15 @@ plugins:
     module: mini-harness/plugins/git-diff
   - id: navigation
     browser: mini-harness/plugins/conversation-navigation
-    styles: [../dist/packages/conversation/src/browser/navigation/style.css]
+    styles: [../packages/conversation/src/browser/navigation/style.css]
   - id: workspace-navigation
     browser: mini-harness/plugins/workspace-navigation
-    styles: [../dist/packages/conversation/src/browser/workspace/style.css]
+    styles: [../packages/conversation/src/browser/workspace/style.css]
   - id: conversation-state
     module: mini-harness/plugins/conversation-state
   - id: conversation
     browser: mini-harness/plugins/conversation
-    styles: [../dist/packages/conversation/src/browser/conversation/style.css]
+    styles: [../packages/conversation/src/browser/conversation/style.css]
     live: true
   - id: composer
     browser: mini-harness/plugins/conversation-composer
@@ -106,8 +83,7 @@ plugins:
   - id: composer-view
     browser: mini-harness/plugins/conversation-composer-view
   - id: sending-mode
-    browser: mini-harness/plugins/conversation-sending-mode
-    configSchema: mini-harness/plugins/conversation-sending-mode-config
+    module: mini-harness/plugins/conversation-sending-mode
     live: true
   - id: attachments
     browser: mini-harness/plugins/attachment-input

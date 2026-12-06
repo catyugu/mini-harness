@@ -10,7 +10,7 @@ The [Web Profile](../../profiles/web.yml) enables the Gateway as `core:ui`. The 
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/bootstrap`              | The browser entries and any per-entry publication errors in the [bootstrap format](../ui-runtime/src/shared/bootstrap.ts). |
 | `GET /api/changes`                | Newline-delimited JSON beginning with a revision snapshot and followed by projection change notices.                       |
-| `PATCH /api/settings/plugins/:id` | Apply a configuration patch to a published entry through the Profile.                                                      |
+| `PATCH /api/settings/plugins/:id` | Apply a Profile configuration patch for a published entry with a native host `Config`.                                     |
 
 The Web listener uses `harnessGateway.asset(pathname)` to look up published plugin resources. Transport handles response framing, heartbeats and slow clients.
 
@@ -22,7 +22,7 @@ Shipped browser modules use their canonical compiled URLs so their imports share
 
 Gateway refreshes publication when the Loader settles a Profile change or a top-level server entry changes activation state. An asset discovery failure appears as a browser diagnostic for that entry. The server entry can still activate and provide services.
 
-A paired entry publishes its effective server configuration. A browser-only entry can declare `configSchema` to apply defaults and validate proposed changes before the Profile commits them. The module must default-export a synchronous Standard Schema that yields a configuration object. Startup validation errors appear in the entry's browser diagnostics. Keep credentials in `harnessPluginSecrets`.
+A paired entry publishes the effective configuration of its host activation. A plugin that offers editable browser settings declares its native `Config` on the host module. The Profile validates edits before accepting them. Keep credentials in `harnessPluginSecrets`.
 
 ## Verification
 

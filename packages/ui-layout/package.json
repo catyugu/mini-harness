@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser/api": "./src/browser/api.ts"
+    "./browser/api": "./src/browser/api.ts",
+    "./plugin/ui-layout": "./src/browser/setup.ts",
+    "./sdk/ui-layout": "./src/browser/api.ts"
   },
   "dependencies": {
     "@mini-harness/ui-primitives": "workspace:*",

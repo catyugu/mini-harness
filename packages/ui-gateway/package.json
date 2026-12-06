@@ -3,6 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./plugin/web-authentication": "./src/instance-credential.ts",
+    "./plugin/web-gateway": "./src/manifest.ts",
+    "./plugin/web-server": "./src/web.ts"
+  },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",

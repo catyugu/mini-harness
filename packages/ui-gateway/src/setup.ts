@@ -5,7 +5,6 @@ import { Service, type Context, type Fiber, type Plugin } from 'mini-harness/cor
 import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
 import { eventStream } from '@mini-harness/transport/http';
 import { browserPublication, type Asset } from './browser-assets.ts';
-import { browserConfiguration } from './browser-config.ts';
 
 declare module 'mini-harness/cordis' {
   interface Context {
@@ -24,13 +23,12 @@ function projectionDomain(id: string) {
 export function setup(ctx: Context) {
   const loader = ctx.harnessLoader;
   const changes = ctx.harnessChanges;
-  const configuration = browserConfiguration();
   let publication: ReturnType<typeof browserPublication> = { bootstrap: { ui: [] }, assets: new Map() };
   let queued = false;
   const signal = ctx.fiber.signal;
   function refresh(graphSettled = false) {
     if (loader.reconciling || signal.aborted) return;
-    const next = browserPublication(ctx, configuration.resolve);
+    const next = browserPublication(ctx);
     const changed = !isDeepStrictEqual(publication.bootstrap, next.bootstrap);
     publication = next;
     if (changed || graphSettled) changes.invalidate('plugins');
@@ -67,7 +65,6 @@ export function setup(ctx: Context) {
   });
   ctx.on('internal/plugin', track, { global: true });
   ctx.on('internal/status', refreshAfterStatus, { global: true });
-  ctx.on('profile/validate', configuration.validate);
   ctx.on('profile/graph-settled', () => refresh(true));
   ctx.provide(
     'harnessPluginChanges',
@@ -82,11 +79,7 @@ export function setup(ctx: Context) {
   );
 
   const bootstrap = () => structuredClone(publication.bootstrap);
-  const schema = (id: string) => {
-    const entry = ctx.harnessProfile.settings.plugins.find((item) => item.id === id);
-    if (!entry || entry.disabled) return;
-    return entry.module ? loader.get(id)?.module?.plugin.Config : configuration.schema(entry);
-  };
+  const schema = (id: string) => loader.get(id)?.module?.plugin.Config;
   ctx.provide('harnessGateway', { bootstrap, asset: (pathname) => publication.assets.get(pathname), schema });
   ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/bootstrap', bootstrap));
   ctx.effect(() =>

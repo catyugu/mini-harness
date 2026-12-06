@@ -1,4 +1,5 @@
 {
   "title": "Example panel",
+  "browser": "web.js",
   "browserDirectory": "web"
 }

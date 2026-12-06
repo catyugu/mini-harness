@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./plugin/session-helper": "./src/browser/setup.ts"
+  },
   "dependencies": {
     "@mini-harness/ui-runtime": "workspace:*"
   }

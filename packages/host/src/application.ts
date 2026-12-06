@@ -43,7 +43,6 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
       for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
       const settings = profile.settings;
       await ctx.parallel('profile/configure-scopes', settings.scopes);
-      await ctx.parallel('profile/validate', settings);
     });
     await ctx.parallel('harness/ready');
     ctx.emit('profile/graph-settled');
