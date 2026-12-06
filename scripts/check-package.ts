@@ -49,7 +49,7 @@ async function checkPackage() {
     if (prompt?.startsWith(terminalReadPrompt))
       return {
         tool: 'terminal_read',
-        args: { id: prompt.slice(terminalReadPrompt.length), timeoutMs: 5000 },
+        args: { id: prompt.slice(terminalReadPrompt.length), revision: 0, timeoutMs: 5000 },
       };
     if (prompt?.startsWith(terminalClosePrompt))
       return { tool: 'terminal_close', args: { id: prompt.slice(terminalClosePrompt.length) } };
