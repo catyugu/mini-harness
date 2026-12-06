@@ -511,23 +511,31 @@ async function checkPackage() {
     assert.equal((await runTerminal(terminalClosePrompt + terminal.id)).status, 'closed');
     await configure({ plugins: [{ id: 'terminal', disabled: true }] });
     await configure({
-      plugins: [scopeComposition({
-        [scope]: {
-          isolate: ['harnessRunExecution'],
-          entries: [{ id: 'run-strategy', module: 'mini-harness-sdk-run-strategy' }],
-        },
-      })],
+      plugins: [
+        scopeComposition({
+          [scope]: {
+            isolate: ['harnessRunExecution'],
+            entries: [{ id: 'run-strategy', module: 'mini-harness-sdk-run-strategy' }],
+          },
+        }),
+      ],
     });
     const scopedRun = await runIn(scopedId, { message: 'Installed run strategy' });
     assert.match(scopedRun, /Scoped echo: Installed run strategy/);
     assert.match(scopedRun, /Echo complete/);
     await configure({
-      plugins: [{ id: 'model-provider', disabled: false }, scopeComposition({
-        [scope]: {
-          isolate: [],
-          entries: [{ id: 'run-strategy', remove: true }, { id: 'model-transport', module: 'mini-harness-sdk-model-provider/transport' }],
-        },
-      })]
+      plugins: [
+        { id: 'model-provider', disabled: false },
+        scopeComposition({
+          [scope]: {
+            isolate: [],
+            entries: [
+              { id: 'run-strategy', remove: true },
+              { id: 'model-transport', module: 'mini-harness-sdk-model-provider/transport' },
+            ],
+          },
+        }),
+      ],
     });
     assert.match(
       await runIn(scopedId, { message: 'Override adapter', model: { provider: 'example', id: 'echo' } }),
@@ -535,7 +543,8 @@ async function checkPackage() {
     );
     if (process.argv.includes('--browser')) {
       await configure({
-        plugins: [scopeComposition({ [scope]: null }), 
+        plugins: [
+          scopeComposition({ [scope]: null }),
           { id: 'model-provider', disabled: true },
           { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
         ],

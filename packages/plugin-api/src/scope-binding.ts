@@ -8,12 +8,7 @@ import {
 } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
-import type {
-  ProfileScopes,
-  ScopeAddress,
-  ScopeBinding,
-  ScopeResolver,
-} from './configuration.ts';
+import type { ProfileScopes, ScopeAddress, ScopeBinding, ScopeResolver } from './configuration.ts';
 import { inProfileLifecycle, runProfileLifecycle } from './profile.ts';
 import { applicationResources, tagScope } from './scopes.ts';
 import { scopeEntryPath } from './entry-address.ts';
@@ -74,7 +69,10 @@ export default {
               entries = [...(scope.entries ?? [])];
               children.push({
                 ...scope,
-                placement: { key, extend: (parent) => tagScope(parent.extend({ [scopeEntryPath]: scope.id }), key) },
+                placement: {
+                  key,
+                  extend: (parent) => tagScope(parent.extend({ [scopeEntryPath]: scope.id }), key),
+                },
                 entries,
               });
               groups.set(address, entries);

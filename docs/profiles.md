@@ -55,7 +55,7 @@ Includes apply in order before the file that declares them. CLI `--patch` files 
 | `config`     | Plugin-specific data validated by native `Config` on activation.          |
 | `inject`     | Additional Cordis service dependencies for a server plugin.               |
 | `isolate`    | Start the Entry in fresh Cordis slots for the named services.             |
-| `entries`    | Child server Entries for a group or composition-owning plugin.           |
+| `entries`    | Child server Entries for a group or composition-owning plugin.            |
 | `remove`     | Delete an Entry by ID, including its children.                            |
 
 The Web bundle adds adapters alongside the shared domain plugins. An adapter consumes the domain service through Cordis injection and can use `browserFor` to attach its browser UI to the domain's stable ID and settings. A browser-only entry runs in the browser's Cordis runtime. A paired entry exposes the server fields named by its configuration owner's `metadata.publicConfig`. See [Plugin SDK](plugins.md).

@@ -6,17 +6,8 @@ import test, { type TestContext } from 'node:test';
 import { initializeProfile } from '@mini-harness/host/profile';
 import { writeJson } from '@mini-harness/platform/json';
 import { getPaths } from '@mini-harness/platform/paths';
-import {
-  Context,
-  EntryTree,
-  pluginModule,
-  type EntryOptions,
-  type Plugin,
-} from 'mini-harness/cordis';
-import {
-  defineConfig,
-  type ScopeResolver,
-} from '@mini-harness/plugin-api/configuration';
+import { Context, EntryTree, pluginModule, type EntryOptions, type Plugin } from 'mini-harness/cordis';
+import { defineConfig, type ScopeResolver } from '@mini-harness/plugin-api/configuration';
 import {
   createScopeKey,
   scopeChainOf,
@@ -42,7 +33,20 @@ function fixture(t: TestContext, modules: Record<string, Plugin>, entries: Entry
   });
   const root = [scopePlugin, ...entries];
   type Groups = Record<string, { isolate?: string[]; entries?: EntryOptions[] }>;
-  const declaration = (groups: Groups, entries: EntryOptions[]) => entries.map((entry) => entry.id !== scopePlugin.id ? entry : ({ ...entry, entries: Object.entries(groups).map(([id, group]) => ({ id: `profile-scopes/${id}`, module: 'cordis:group', ...group, entries: group.entries?.map((child) => ({ ...child, id: `profile-scopes/${id}/${child.id}` })) })) }));
+  const declaration = (groups: Groups, entries: EntryOptions[]) =>
+    entries.map((entry) =>
+      entry.id !== scopePlugin.id
+        ? entry
+        : {
+            ...entry,
+            entries: Object.entries(groups).map(([id, group]) => ({
+              id: `profile-scopes/${id}`,
+              module: 'cordis:group',
+              ...group,
+              entries: group.entries?.map((child) => ({ ...child, id: `profile-scopes/${id}/${child.id}` })),
+            })),
+          },
+    );
   return {
     ctx,
     tree,
@@ -266,7 +270,16 @@ test(
       ],
     );
     writeJson(file, {
-      plugins: [{ ...scopePlugin, entries: [{ id: 'resource:one', module: 'cordis:group', entries: [{ id: 'scoped', module: 'scoped' }] }] }, { id: 'source', module: 'source' }, { id: 'writer', module: 'profileWriter' }],
+      plugins: [
+        {
+          ...scopePlugin,
+          entries: [
+            { id: 'resource:one', module: 'cordis:group', entries: [{ id: 'scoped', module: 'scoped' }] },
+          ],
+        },
+        { id: 'source', module: 'source' },
+        { id: 'writer', module: 'profileWriter' },
+      ],
     });
     await tree.update([
       {

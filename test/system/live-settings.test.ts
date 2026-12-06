@@ -137,12 +137,14 @@ test(
     const other = runtime.ctx.harnessSessions.create({ workspaceId: otherWorkspace.id });
     const workspace = `workspace:${target.workspaceId}` as const;
     const updating = runtime.configuration.update({
-      plugins: [scopeComposition({
-        [workspace]: {
-          entries: [{ id: 'staged', module: '../../plugins/staged/plugin.js', disabled: false }],
-        },
-        [obsoleteScope]: obsoleteConfig,
-      })],
+      plugins: [
+        scopeComposition({
+          [workspace]: {
+            entries: [{ id: 'staged', module: '../../plugins/staged/plugin.js', disabled: false }],
+          },
+          [obsoleteScope]: obsoleteConfig,
+        }),
+      ],
     });
     let targetRun: Promise<string>;
     let sibling: Promise<string>;
@@ -158,9 +160,14 @@ test(
     }
     await updating;
     assert.deepEqual(await deletion, [obsolete.id]);
-    assert.equal(scopeDeclarations(await storedProfile(paths)).find(({ id }) => id === obsoleteScope), undefined);
     assert.equal(
-      scopeDeclarations(await storedProfile(paths)).find(({ id }) => id === workspace)?.entries?.find(({ id }) => id === 'staged')?.disabled,
+      scopeDeclarations(await storedProfile(paths)).find(({ id }) => id === obsoleteScope),
+      undefined,
+    );
+    assert.equal(
+      scopeDeclarations(await storedProfile(paths))
+        .find(({ id }) => id === workspace)
+        ?.entries?.find(({ id }) => id === 'staged')?.disabled,
       false,
     );
     assert.equal(await sibling, 'Mock response');

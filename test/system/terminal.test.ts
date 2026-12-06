@@ -387,12 +387,14 @@ test(
     `,
     );
     await app.runtime.configuration.update({
-      plugins: [scopeComposition({
-        [scoped]: {
-          isolate: ['harnessProcess'],
-          entries: [{ id: 'pipes-only', module: '../../plugins/pipes-only/plugin.js' }],
-        },
-      })],
+      plugins: [
+        scopeComposition({
+          [scoped]: {
+            isolate: ['harnessProcess'],
+            entries: [{ id: 'pipes-only', module: '../../plugins/pipes-only/plugin.js' }],
+          },
+        }),
+      ],
     });
     await ctx.harnessProfileScopes.prepare(scoped);
     assert.ok(!terminalNames(ctx, id).includes('terminal_open'));

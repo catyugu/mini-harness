@@ -104,7 +104,12 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
   );
   writeJson(fragment, {
     plugins: [
-      { id: 'removable', module: 'cordis:group', isolate: ['profileValue'], entries: [{ id: 'provider', module: './provider.mjs', config: { value: 'scoped' } }] },
+      {
+        id: 'removable',
+        module: 'cordis:group',
+        isolate: ['profileValue'],
+        entries: [{ id: 'provider', module: './provider.mjs', config: { value: 'scoped' } }],
+      },
       { id: 'consumer', module: 'profile-bundle/consumer', config: { suffix: '!' } },
       { id: 'provider', module: './provider.mjs', config: { value: 'base' } },
       { id: 'disabled', module: './disabled.mjs', disabled: true },
@@ -146,10 +151,19 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     const scopeEdit = { entries: [{ id: 'provider', config: { value: 'local' } }] };
     await profile.update({ plugins: [{ id: 'removable', ...scopeEdit }] });
-    assert.equal(profile.settings.plugins.find(({ id }) => id === 'removable')?.entries?.[0].module, './provider.mjs');
-    assert.deepEqual(parse(readFileSync(file, 'utf8')).plugins.find(({ id }: { id: string }) => id === 'removable'), { id: 'removable', ...scopeEdit });
+    assert.equal(
+      profile.settings.plugins.find(({ id }) => id === 'removable')?.entries?.[0].module,
+      './provider.mjs',
+    );
+    assert.deepEqual(
+      parse(readFileSync(file, 'utf8')).plugins.find(({ id }: { id: string }) => id === 'removable'),
+      { id: 'removable', ...scopeEdit },
+    );
     await profile.update({ plugins: [{ id: 'removable', remove: true }] });
-    assert.equal(profile.settings.plugins.some(({ id }) => id === 'removable'), false);
+    assert.equal(
+      profile.settings.plugins.some(({ id }) => id === 'removable'),
+      false,
+    );
     assert.equal(loader.get('removable/provider'), undefined);
 
     await profile.update({ plugins: [{ id: 'group', entries: [{ id: 'provider', config: null }] }] });

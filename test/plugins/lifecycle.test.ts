@@ -387,13 +387,16 @@ export const apply = (ctx) => {
   const scope = `session:${session.id}` as const;
   const toggle = (active: boolean) =>
     request('/settings', 'PATCH', {
-      plugins: [{ id: 'drain', module: '../../plugins/drain/plugin.js', disabled: !active }, scopeComposition({
-        [scope]: {
-          entries: [
-            { id: 'scoped-drain', module: '../../plugins/scoped-drain/plugin.js', disabled: !active },
-          ],
-        },
-      })]
+      plugins: [
+        { id: 'drain', module: '../../plugins/drain/plugin.js', disabled: !active },
+        scopeComposition({
+          [scope]: {
+            entries: [
+              { id: 'scoped-drain', module: '../../plugins/scoped-drain/plugin.js', disabled: !active },
+            ],
+          },
+        }),
+      ],
     });
   assert.equal((await toggle(true)).status, 200);
   await app.runtime.ctx.harnessProfileScopes.prepare(scope);

@@ -31,12 +31,14 @@ test('configured scopes share application resource owners', async (t) => {
   ] as const) {
     await assert.rejects(
       app.runtime.configuration.update({
-        plugins: [scopeComposition({
-          [address]: {
-            isolate: [service],
-            entries: [{ id: 'duplicate', module: 'mini-harness/plugins/' + name, disabled: false }],
-          },
-        })],
+        plugins: [
+          scopeComposition({
+            [address]: {
+              isolate: [service],
+              entries: [{ id: 'duplicate', module: 'mini-harness/plugins/' + name, disabled: false }],
+            },
+          }),
+        ],
       }),
       /has been registered/,
     );
@@ -260,20 +262,22 @@ export const apply = (ctx, config) => {
   assert.ok(JSON.stringify(mock.requests).includes(parent.workspaceId + ':' + parent.id));
 
   const rejected = await request('/settings', 'PATCH', {
-    plugins: [scopeComposition({
-      ...scopes,
-      [workspaceKey]: {
-        ...scopes[workspaceKey],
-        entries: [
-          {
-            id: 'workspace-greeting',
-            module: '../../plugins/workspace-greeting/plugin.js',
-            disabled: false,
-            config: { fail: true },
-          },
-        ],
-      },
-    })],
+    plugins: [
+      scopeComposition({
+        ...scopes,
+        [workspaceKey]: {
+          ...scopes[workspaceKey],
+          entries: [
+            {
+              id: 'workspace-greeting',
+              module: '../../plugins/workspace-greeting/plugin.js',
+              disabled: false,
+              config: { fail: true },
+            },
+          ],
+        },
+      }),
+    ],
   });
   assert.equal(rejected.status, 400);
   assert.match(rejected.body.error, /workspace-greeting: Scoped setup failed/);
@@ -319,11 +323,15 @@ export const apply = (ctx) => {
   assert.equal(
     (
       await request('/settings', 'PATCH', {
-        plugins: [scopeComposition({
-          ['session:' + child.id]: {
-            entries: [{ id: 'replacement', module: '../../plugins/replacement/plugin.js', disabled: false }],
-          },
-        })],
+        plugins: [
+          scopeComposition({
+            ['session:' + child.id]: {
+              entries: [
+                { id: 'replacement', module: '../../plugins/replacement/plugin.js', disabled: false },
+              ],
+            },
+          }),
+        ],
       })
     ).status,
     200,
@@ -480,10 +488,12 @@ export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessModels.regis
   assert.equal(
     (
       await request('/settings', 'PATCH', {
-        plugins: [scopeComposition({
-          ['session:' + parent.id]: scopes['session:' + parent.id],
-          ['session:' + child.id]: null,
-        })],
+        plugins: [
+          scopeComposition({
+            ['session:' + parent.id]: scopes['session:' + parent.id],
+            ['session:' + child.id]: null,
+          }),
+        ],
       })
     ).status,
     200,
@@ -544,20 +554,26 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
     plugins: [
       { id: 'terminal', disabled: false },
       { id: 'process', disabled: true },
-      { id: 'application-process', module: '../../plugins/application-process/plugin.js', disabled: false }, scopeComposition({
-      ['session:' + parent.id]: {
-        isolate: ['harnessFileAccess', 'harnessProcess'],
-        entries: [
-          { id: 'scoped-environment', module: '../../plugins/scoped-environment/plugin.js', disabled: false },
-        ],
-      },
-      ['session:' + child.id]: {
-        isolate: ['harnessProcess'],
-        entries: [
-          { id: 'scoped-process', module: '../../plugins/scoped-process/plugin.js', disabled: false },
-        ],
-      },
-    })]
+      { id: 'application-process', module: '../../plugins/application-process/plugin.js', disabled: false },
+      scopeComposition({
+        ['session:' + parent.id]: {
+          isolate: ['harnessFileAccess', 'harnessProcess'],
+          entries: [
+            {
+              id: 'scoped-environment',
+              module: '../../plugins/scoped-environment/plugin.js',
+              disabled: false,
+            },
+          ],
+        },
+        ['session:' + child.id]: {
+          isolate: ['harnessProcess'],
+          entries: [
+            { id: 'scoped-process', module: '../../plugins/scoped-process/plugin.js', disabled: false },
+          ],
+        },
+      }),
+    ],
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   const preview = (id: string) =>
@@ -654,15 +670,17 @@ export const apply = (ctx) => {
   const applicationChoice = app.runtime.ctx.harnessModelPreference.recent();
   assert.equal(app.runtime.ctx.harnessModels.resolve(scopedChoice), undefined);
   const configured = await request('/settings', 'PATCH', {
-    plugins: [scopeComposition({
-      ['session:' + parent.id]: {
-        isolate: ['harnessModels', 'harnessModelSelection'],
-        entries: [
-          { id: 'scoped-model-runtime', module: 'mini-harness/plugins/llm', disabled: false },
-          { id: 'scoped-models', module: '../../plugins/scoped-models/plugin.js', disabled: false },
-        ],
-      },
-    })],
+    plugins: [
+      scopeComposition({
+        ['session:' + parent.id]: {
+          isolate: ['harnessModels', 'harnessModelSelection'],
+          entries: [
+            { id: 'scoped-model-runtime', module: 'mini-harness/plugins/llm', disabled: false },
+            { id: 'scoped-models', module: '../../plugins/scoped-models/plugin.js', disabled: false },
+          ],
+        },
+      }),
+    ],
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
 
@@ -762,12 +780,14 @@ export function apply(ctx) {
   const session = root.harnessSessions.create();
   const sibling = root.harnessSessions.create();
   const configured = await request('/settings', 'PATCH', {
-    plugins: [scopeComposition({
-      ['session:' + session.id]: {
-        isolate: ['harnessAgent', 'agentMarker'],
-        entries: [{ id: 'custom-agent', module: '../../plugins/custom-agent/plugin.js', disabled: false }],
-      },
-    })],
+    plugins: [
+      scopeComposition({
+        ['session:' + session.id]: {
+          isolate: ['harnessAgent', 'agentMarker'],
+          entries: [{ id: 'custom-agent', module: '../../plugins/custom-agent/plugin.js', disabled: false }],
+        },
+      }),
+    ],
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   assert.equal(await sendRun(root, session.id, 'success'), 'Custom answer');
@@ -810,15 +830,17 @@ export function apply(ctx) {
   const second = root.harnessSessions.create({ workspaceId: null });
   const workspace = expectPresent(first.workspaceId, 'startup workspace');
   const replaced = await request('/settings', 'PATCH', {
-    plugins: [scopeComposition({
-      [`workspace:${workspace}`]: {
-        isolate: ['harnessTools', 'harnessPrompt'],
-        entries: [
-          { id: 'tools', module: 'mini-harness/plugins/tools', disabled: false },
-          { id: 'prompt', module: 'mini-harness/plugins/agent-prompt', disabled: false },
-        ],
-      },
-    })],
+    plugins: [
+      scopeComposition({
+        [`workspace:${workspace}`]: {
+          isolate: ['harnessTools', 'harnessPrompt'],
+          entries: [
+            { id: 'tools', module: 'mini-harness/plugins/tools', disabled: false },
+            { id: 'prompt', module: 'mini-harness/plugins/agent-prompt', disabled: false },
+          ],
+        },
+      }),
+    ],
   });
   assert.equal(replaced.status, 200, JSON.stringify(replaced.body));
   await sendRun(root, first.id, 'First run');
@@ -858,13 +880,15 @@ export function apply(ctx) {
   const workspaceKey = ctx.harnessWorkspaces.scope(parent.workspaceId!);
   const childKey = ctx.harnessSessions.runScope(child.id);
   const configured = await request('/settings', 'PATCH', {
-    plugins: [scopeComposition({
-      [scope]: {
-        entries: [
-          { id: 'workspace-reload', module: '../../plugins/workspace-reload/plugin.js', disabled: false },
-        ],
-      },
-    })],
+    plugins: [
+      scopeComposition({
+        [scope]: {
+          entries: [
+            { id: 'workspace-reload', module: '../../plugins/workspace-reload/plugin.js', disabled: false },
+          ],
+        },
+      }),
+    ],
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   const tools = () =>

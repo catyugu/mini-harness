@@ -164,11 +164,15 @@ function compact(entries: readonly EntryPatch[], inherited: readonly EntryPatch[
 
 function resolved(entries: readonly EntryPatch[]): ProfileEntry[] {
   return entries.flatMap(({ remove, config, entries, ...entry }) =>
-    remove ? [] : [{
-      ...entry,
-      ...(config ? { config } : {}),
-      ...(entries ? { entries: resolved(entries) } : {}),
-    }],
+    remove
+      ? []
+      : [
+          {
+            ...entry,
+            ...(config ? { config } : {}),
+            ...(entries ? { entries: resolved(entries) } : {}),
+          },
+        ],
   );
 }
 
@@ -177,8 +181,10 @@ function assertNotOverridden(patch: readonly EntryPatch[], overlay: readonly Ent
   for (const row of patch) {
     const prior = locked.get(row.id);
     if (!prior) continue;
-    if (Object.keys(prior).some((key) => key !== 'id' && key !== 'entries') ||
-        Object.keys(row).some((key) => key !== 'id' && key !== 'entries'))
+    if (
+      Object.keys(prior).some((key) => key !== 'id' && key !== 'entries') ||
+      Object.keys(row).some((key) => key !== 'id' && key !== 'entries')
+    )
       throw new DomainError('conflict', 'CLI patch overrides plugin: ' + prefix + row.id);
     assertNotOverridden(row.entries ?? [], prior.entries ?? [], prefix + row.id + '/');
   }
@@ -243,7 +249,17 @@ function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
       entries: (entries ?? []).map((child) => serverEntry(child, id + '/')),
     };
   }
-  return { id, module, source, disabled, live, inject, config, isolate, entries: entries?.map((child) => serverEntry(child, id + '/')) };
+  return {
+    id,
+    module,
+    source,
+    disabled,
+    live,
+    inject,
+    config,
+    isolate,
+    entries: entries?.map((child) => serverEntry(child, id + '/')),
+  };
 }
 
 function serverEntries(settings: ProfileConfiguration): EntryOptions[] {
@@ -300,7 +316,10 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
   const layers = readLayers(file);
   let user = layers.pop()!;
   const overlays = patches.flatMap((patch) => readLayers(resolve(patch)));
-  const inherited = layers.reduce<EntryPatch[]>((entries, { layer }) => mergeEntries(entries, layer.plugins ?? []), []);
+  const inherited = layers.reduce<EntryPatch[]>(
+    (entries, { layer }) => mergeEntries(entries, layer.plugins ?? []),
+    [],
+  );
   const derive = (candidate: Declaration) => compose([...layers, candidate, ...overlays]);
   let accepted = derive(user);
   const listeners = new Set<() => void>();
@@ -371,7 +390,10 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
       return change(() => {
         const entries = patch.plugins ?? [];
         for (const { layer } of overlays) assertNotOverridden(entries, layer.plugins ?? []);
-        return { ...user.layer, plugins: compact(mergeEntries(user.layer.plugins ?? [], entries), inherited) };
+        return {
+          ...user.layer,
+          plugins: compact(mergeEntries(user.layer.plugins ?? [], entries), inherited),
+        };
       }, signal);
     },
     subscribe(listener) {
@@ -401,11 +423,13 @@ export default {
     const profile = profileStore(file, ctx, patches);
     const loader = ctx.harnessLoader;
     ctx.provide('harnessProfile', profile);
-    loader.compose(ctx, (_, composition) => runProfileLifecycle(loader, async () => {
-      const settings = profile.settings;
-      const errors = await composition.children(ctx, serverEntries(settings));
-      for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
-      checkRequiredEntries(ctx, settings);
-    }));
+    loader.compose(ctx, (_, composition) =>
+      runProfileLifecycle(loader, async () => {
+        const settings = profile.settings;
+        const errors = await composition.children(ctx, serverEntries(settings));
+        for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
+        checkRequiredEntries(ctx, settings);
+      }),
+    );
   },
 } satisfies Plugin.Object<IncludeConfig>;
