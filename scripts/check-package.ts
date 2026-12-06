@@ -10,10 +10,12 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { readServerInfo } from '@mini-harness/host/process';
 import { parseNpmPackResult } from './npm-pack.ts';
+import { toolRecords } from '../test/support/runs.ts';
 import { createFixturePaths, createMockProvider } from '../test/support/mock-provider.ts';
 
 const execFile = promisify(exec);
 const mathPrompt = 'Render the installed fraction';
+const terminalPrompt = 'Open an installed terminal';
 const npmPath =
   process.env.MINI_HARNESS_NPM_CLI ??
   resolve(
@@ -41,6 +43,7 @@ async function checkPackage() {
     const prompt = messages.at(-1)?.content;
     if (prompt === 'Pack smoke test')
       return { tool: 'save_task_note', args: { note: 'Installed SDK recorded progress' } };
+    if (prompt === terminalPrompt) return { tool: 'terminal_open', args: {} };
     if (prompt === mathPrompt) return String.raw`The fraction is $\frac{1}{2}$.`;
     return 'Mock response';
   });
@@ -159,6 +162,7 @@ async function checkPackage() {
       import { createScopeKey } from 'mini-harness/scopes';
       import type {} from 'mini-harness/sessions';
       import type {} from 'mini-harness/transport';
+      import type { ProcessPort } from 'mini-harness/process';
       import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
       import type { InputContext } from 'mini-harness/conversation-execution/events';
       import type { ModelSelectionPolicy } from 'mini-harness/conversation-execution/strategy';
@@ -187,6 +191,8 @@ async function checkPackage() {
       const key = createScopeKey();
       ctx.effect(() => ctx.harnessProfileScopes.register(ctx, 'example', id => id === 'resource' ? { key } : undefined));
       void ctx.harnessProfileScopes.changed('example:resource');
+      const processes: ProcessPort = ctx.harnessProcess;
+      processes.checkTerminal();
       const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
       const messageId: string = execution.send('session', { message: 'Hello' });
       execution.stop('session', 'run');
@@ -403,6 +409,20 @@ async function checkPackage() {
       const response = await write('/api/settings', 'PATCH', patch);
       assert.equal(response.status, 200, await response.text());
     };
+    await configure({ entries: { 'shell-terminal': { disabled: false } } });
+    assert.equal(
+      (await write('/api/sessions/' + scopedId + '/permissions', 'PATCH', { permission: 'fullAccess' }))
+        .status,
+      200,
+    );
+    await runIn(scopedId, { message: terminalPrompt });
+    const terminalHistory = (await (await get('/api/sessions/' + scopedId + '/history')).json()).timeline;
+    const terminalResult = toolRecords(terminalHistory).at(-1)?.content;
+    const output = terminalResult?.content?.[0];
+    assert.equal(terminalResult?.state, 'finished');
+    if (output?.type !== 'text') throw new Error('Missing installed terminal tool result');
+    assert.equal(JSON.parse(output.text).status, 'running');
+    await configure({ entries: { 'shell-terminal': { disabled: true } } });
     await configure({
       scopes: {
         [scope]: {

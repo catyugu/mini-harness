@@ -1,39 +1,25 @@
 # Shell
 
-Shell contributes the `shell` tool and its command-result renderer. It owns workspace command construction, command timeout and output capture. [Process Execution](../process-execution/README.md) owns the child process.
+Shell contributes the `shell` tool and the optional `shell-terminal` Profile entry. It owns interpreter selection, Shell approvals, command output capture and conversation terminal IDs. [Process](../process/README.md) owns the native resources.
 
-## Activation and configuration
+## One-shot commands
 
-Shell is enabled by default in the base Profile and can be disabled in Settings → Built-in plugins. Commands use the host environment, working directory and network with your user permissions. Standard mode requests approval for detected dangerous commands and denies them if approval expires. Full access skips the detection; read-only conversations and descendants cannot use Shell. Detection is heuristic accident prevention, not a sandbox or protection against arbitrary programs. See [SECURITY.md](../../SECURITY.md).
+Shell is enabled in the base Profile. In **Settings → Built-in plugins → Shell**, choose the default interpreter and configure command timeouts, approval timeouts and the byte limit per output stream. The platform default is CMD on Windows and `sh` on POSIX. Shell discovers executable interpreters on the host, including Bash, PowerShell 7 (`pwsh`) and Windows PowerShell where installed. The tool lists what it found. Pass the optional `shell` argument to select an interpreter explicitly. An unavailable interpreter produces an error.
 
-Choose **Allow once** to authorize one invocation, **Allow for session** to remember the exact command and working directory in the current conversation, or **Deny** to refuse it. The allowlist is in memory: it is not inherited by children or exported, and ends on session deletion, Shell unload or harness restart. Choose **Clear approved commands** in the composer controls to revoke the current conversation's remembered grants. Revocation does not stop already running commands. Full access does not add grants to the allowlist. If the conversation log becomes unavailable, Shell cancels pending approvals for that conversation.
+Commands run in the conversation's workspace and inherit the host environment. For uploads, pass `attachmentIds`. Copies are available under `MINI_HARNESS_ATTACHMENTS` during execution. Shell decodes stdout and stderr independently as UTF-8 and puts output beyond the per-stream limit in temporary files. Results expose `stdoutOverflow` and `stderrOverflow` for those files. On Windows, CMD switches to code page 65001 and Shell configures Python output as UTF-8. PowerShell also configures its console output for UTF-8. Programs that ignore their interpreter's encoding may need explicit configuration.
 
-The [configuration schema](src/manifest.ts) defines:
+Foreground calls follow their invocation signal and timeout. Use [Background](../background/README.md)'s `start_background` for independent work. Both paths use the same command tool and invalidate the workspace file view after execution.
 
-| Setting             | Behavior                                                                           |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| `timeoutMs`         | Default command timeout in milliseconds (120000).                                  |
-| `approvalTimeoutMs` | Time to wait for dangerous-command approval before denial (300000).                |
-| `maxOutputBytes`    | Maximum captured bytes per stream (64000). Remaining bytes go to a temporary file. |
+## Persistent terminals
 
-The `shell` tool accepts a nonempty `command` and an optional `timeoutMs` override, including when invoked independently through `start_background`. For long builds or tests, an agent can submit:
+Enable **Persistent terminals** in Built-in plugins. It uses the default interpreter and the same workspace and output limit as Shell. Open a terminal with `terminal_open`, which returns an ID and an initial cursor. Send raw text with `terminal_send`, using `\r` for Enter. Pass the last cursor to `terminal_read` or `terminal_send` to observe new output. `terminal_interrupt` sends Ctrl+C. Use `terminal_list` to see the conversation's terminals and `terminal_close` to release them.
 
-```json
-{ "tool": "shell", "arguments": { "command": "pnpm run build", "timeoutMs": 600000 } }
-```
+The terminal stores one bounded text stream, combining stdout and stderr. It removes ANSI display controls and measures cursors in UTF-8 bytes. A stale cursor returns the retained tail and sets `truncated`. Reads distinguish output, wait timeout and terminal exit. Input may still be running when a wait ends. Cancelling the wait leaves the terminal and already-written input in place.
 
-Shell uses `/bin/sh` on POSIX or `cmd.exe` on Windows. On Windows, each command selects code page 65001 and sets `PYTHONIOENCODING=utf-8` in its environment. Programs that ignore these settings must be configured to emit UTF-8 themselves. Use the optional `attachmentIds` array to select committed uploads for a command. `MINI_HARNESS_ATTACHMENTS` points to a temporary directory containing those copies, with filenames matching their lowercase SHA-256 IDs. Shell removes the directory when the command settles. A missing or corrupt requested upload prevents the command from starting. The selected scoped `harnessProcess` provider determines how a command runs; there is no built-in isolation layer.
+A conversation can hold up to eight running or exited terminals. An exited terminal releases its native process and retains its final output until closed. Terminals survive Runs and browser disconnects. Session deletion, plugin or provider unload, and harness shutdown drain affected resources. The owning conversation alone can access its IDs. Terminal state is process-local and disappears on restart. Shells, REPLs and line-oriented debuggers are the intended interactive workflows.
 
-## Danger detection
+## Approvals
 
-Standard mode recognizes simple literal command names and options for recursive removal, destructive Git operations, disk operations and shutdown. Quoted text, command arguments and common help/dry-run options are distinguished from executable commands. Complex shell syntax (including substitutions, groups, redirections beyond the first simple command and here-documents), expanded variables, aliases and arbitrary script bodies are outside the detector's scope. Only a simple literal PowerShell Remove-Item invocation is recognized. Unrecognized commands run normally; this is not an execution boundary.
+Standard mode asks before a recognized dangerous command. Detection handles simple literal commands and options, including selected recursive removal, Git and disk operations. It is an accident-prevention heuristic. **Allow for session** remembers the exact interpreter, working directory and command in the conversation. Full access runs commands without approval. Read-only conversations and their descendants cannot execute Shell or terminal tools.
 
-## Output and lifetime
-
-Shell decodes stdout and stderr as UTF-8 streams, retaining up to the configured byte limit independently for each stream without splitting a Unicode character. The remaining text is saved as UTF-8 in separate files under the system temporary directory. Invalid UTF-8 is represented by replacement characters. The result exposes `stdoutOverflow` and `stderrOverflow` paths when applicable. Output limits do not terminate the command. Temporary files remain available for inspection until removed by the user or system temporary-file cleanup.
-
-Foreground calls follow their caller's signal. Independent tasks stream output through their task channels and retain compact process status and overflow paths in the task result. Timeout, cancellation or plugin unload terminates the process through the Process Execution provider. Shell invalidates the workspace file projection after execution.
-
-[Shell integration tests](../../test/system/shell.test.ts) cover tool permissions, native execution and independent calls. [Command tests](tests/command.test.ts) cover cancellation, timeouts, Unicode and overflow files. [Process tests](../process-execution/tests/execution.test.ts) cover concurrent streams.
-
-The pending Shell approvals are the source of the conversation’s waiting-for-user indicator.
+In Standard mode, each terminal needs its own explicit grant to run programs interactively. **Revoke Shell approvals** clears remembered command grants and closes terminals opened with explicit approval. A terminal opened under Full access closes if it loses that access. Read-only closes all affected terminals. See [the security model](../../SECURITY.md).
