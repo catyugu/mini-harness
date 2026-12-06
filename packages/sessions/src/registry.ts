@@ -1,10 +1,22 @@
-import { recordIn, referencedAttachments, type PluginEntry, type SessionCommit, type SessionLogPort, type SessionLogReader } from './log-api.ts';
+import {
+  recordIn,
+  referencedAttachments,
+  type PluginEntry,
+  type SessionCommit,
+  type SessionLogPort,
+  type SessionLogReader,
+} from './log-api.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import { randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
 import type { PluginRecordQuery, RecordOwner, SessionChange, SessionRecords, Sessions } from './records.ts';
-import { createScopeKey, scopeParentOf, setScopeParent, type ScopeKey } from '@mini-harness/plugin-api/scopes';
+import {
+  createScopeKey,
+  scopeParentOf,
+  setScopeParent,
+  type ScopeKey,
+} from '@mini-harness/plugin-api/scopes';
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
 import type { SessionRecord } from './shared/identity.ts';
 import { SessionHistory, type HistoryIndex } from './history.ts';
@@ -281,16 +293,20 @@ export class SessionRegistry implements Sessions {
     const record = this.assertAvailable(id);
     if (this.logErrors.has(id) && [...this.participants].some(({ busy }) => busy?.(id)))
       throw new DomainError('unavailable', 'The conversation must finish before reopening its log');
-    const log = this.accessHistory(id, () => new SessionLog(
-      record,
-      this.persistence,
-      (commit) => this.notify(id, false, commit),
-      (error) => {
-        this.logs.delete(id);
-        this.indexes.delete(id);
-        this.fault(id, error);
-      },
-    ));
+    const log = this.accessHistory(
+      id,
+      () =>
+        new SessionLog(
+          record,
+          this.persistence,
+          (commit) => this.notify(id, false, commit),
+          (error) => {
+            this.logs.delete(id);
+            this.indexes.delete(id);
+            this.fault(id, error);
+          },
+        ),
+    );
     this.logs.set(id, log);
     this.indexes.set(id, log.index);
     if (this.logErrors.delete(id)) this.notify(id);
@@ -440,10 +456,15 @@ export class SessionRegistry implements Sessions {
       this.logErrors.delete(id);
       this.indexes.delete(id);
       this.runtimeScopes.delete(id);
-      this.events.dispatchEvent(new CustomEvent('membership', { detail: id }));
-      this.notify(id, true);
     }
-    await this.recoverDeletion();
+    try {
+      await this.recoverDeletion();
+    } finally {
+      for (const id of all) {
+        this.events.dispatchEvent(new CustomEvent('membership', { detail: id }));
+        this.notify(id, true);
+      }
+    }
   }
 
   async recoverDeletion() {

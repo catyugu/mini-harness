@@ -72,7 +72,9 @@ export class SessionHistory implements SessionLogReader {
 
   private validate(entry: SessionEntry) {
     if (
+      !entry ||
       entry.seq !== this.records.length + 1 ||
+      typeof entry.id !== 'string' ||
       !entryId.test(entry.id) ||
       this.index.entries.has(entry.id) ||
       (entry.parentId !== null && !this.index.entries.has(entry.parentId)) ||

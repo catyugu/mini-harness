@@ -9,12 +9,7 @@ import type { RunInfo } from './shared/stream.ts';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { userContent } from './user-content.ts';
 
-export function prepareSubmission(
-  registry: Sessions,
-  id: string,
-  text: string,
-  attachments?: Attachment[],
-) {
+export function prepareSubmission(registry: Sessions, id: string, text: string, attachments?: Attachment[]) {
   const { files, ...prepared } = prepareInput(text, attachments);
   registry.storeAttachments(id, files);
   return prepared;

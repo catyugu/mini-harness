@@ -53,7 +53,9 @@ export function setup(ctx: Context) {
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
         const attachments = sessions.inspectLog(sessionId, (log) => referencedAttachments(log.entries()));
-        const directory = attachments.size ? await mkdtemp(join(tmpdir(), 'mini-harness-attachments-')) : undefined;
+        const directory = attachments.size
+          ? await mkdtemp(join(tmpdir(), 'mini-harness-attachments-'))
+          : undefined;
         const { maxOutputBytes } = options;
         const timeoutMs = args.timeoutMs ?? options.timeoutMs;
         const env = { ...process.env };

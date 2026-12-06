@@ -122,6 +122,7 @@ export class HistoryFile implements SessionWriter {
     session: SessionRecord,
     flags: number,
     validate: (entries: readonly SessionEntry[]) => void,
+    acknowledgedLength?: number,
   ) {
     // Windows append handles cannot truncate a torn tail. Use checked explicit write offsets.
     this.handle = openSync(file, flags | constants.O_RDWR | noFollow, 0o600);
@@ -138,6 +139,9 @@ export class HistoryFile implements SessionWriter {
         ftruncateSync(this.handle, end);
         fsyncSync(this.handle);
         this.index.length = end;
+      } else if (acknowledgedLength !== undefined && size !== acknowledgedLength) {
+        // A complete append may have reached the file before its acknowledgement failed.
+        fsyncSync(this.handle);
       }
     } catch (error) {
       this.close();
@@ -149,7 +153,13 @@ export class HistoryFile implements SessionWriter {
     checkFile(this.handle, this.file, this.index.length);
     const bytes = Buffer.from(JSON.stringify(value) + '\n');
     for (let offset = 0; offset < bytes.length; ) {
-      const written = writeSync(this.handle, bytes, offset, bytes.length - offset, this.index.length + offset);
+      const written = writeSync(
+        this.handle,
+        bytes,
+        offset,
+        bytes.length - offset,
+        this.index.length + offset,
+      );
       if (written <= 0) throw new Error('Session log write made no progress');
       offset += written;
     }

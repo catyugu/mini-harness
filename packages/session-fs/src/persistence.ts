@@ -63,9 +63,9 @@ export class SessionFS implements SessionPersistence {
   }
 
   openWriter(session: SessionRecord, validate: Parameters<SessionPersistence['openWriter']>[1]) {
-    const known = this.histories.has(session.id);
-    const file = nativeFile(this.paths, session, !known);
-    const log = new HistoryFile(file, session, known ? 0 : constants.O_CREAT, validate);
+    const previous = this.histories.get(session.id);
+    const file = nativeFile(this.paths, session, !previous);
+    const log = new HistoryFile(file, session, previous ? 0 : constants.O_CREAT, validate, previous?.length);
     this.histories.set(session.id, log.index);
     return log;
   }

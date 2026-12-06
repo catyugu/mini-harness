@@ -65,8 +65,7 @@ export type SessionLogReader = Pick<SessionLogPort, 'entries' | 'entry' | 'lates
 export function referencedAttachments(entries: readonly SessionEntry[]) {
   const ids = new Set<string>();
   for (const entry of entries) {
-    if (entry.type === 'plugin-record')
-      for (const id of entry.attachments ?? []) ids.add(id);
+    if (entry.type === 'plugin-record') for (const id of entry.attachments ?? []) ids.add(id);
   }
   return ids;
 }

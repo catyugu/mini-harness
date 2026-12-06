@@ -12,12 +12,14 @@ export function validateCatalog(catalog: SessionCatalog, workspaces?: WorkspaceP
   for (const record of sessions) {
     if (
       !record ||
+      typeof record.id !== 'string' ||
       !validSessionId.test(record.id) ||
       records.has(record.id) ||
       (record.workspaceId !== null && typeof record.workspaceId !== 'string') ||
       (record.parentId !== null && typeof record.parentId !== 'string') ||
       typeof record.title !== 'string' ||
       !['auto', 'manual'].includes(record.titleSource) ||
+      typeof record.createdAt !== 'string' ||
       !Number.isFinite(Date.parse(record.createdAt))
     )
       throw new Error('Invalid conversation index');

@@ -12,13 +12,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 
 export const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
-export function sessionDirectory(paths: Paths, workspaceId: string | null, create = true) {
+function sessionDirectory(paths: Paths, workspaceId: string | null, create = true) {
   if (workspaceId !== null && !/^[a-f0-9]{32}$/.test(workspaceId))
     throw new Error('Invalid workspace identity');
   const expected = join(paths.home, 'sessions', workspaceId?.slice(0, 16) ?? 'unbound');
@@ -34,43 +34,24 @@ export function sessionDirectory(paths: Paths, workspaceId: string | null, creat
 }
 
 /** Never follows a user-controlled session symlink or an aliased hardlink. */
-export function checkedStoredFile(
-  paths: Paths,
-  workspaceId: string | null,
-  candidate: string,
-  create = true,
-) {
-  const expected = sessionDirectory(paths, workspaceId, create);
-  const file = resolve(candidate);
-  if (
-    !isAbsolute(candidate) ||
-    relative(expected, dirname(file)) ||
-    !/^[a-z0-9_.-]+\.jsonl$/i.test(basename(file))
-  )
-    throw new Error('Session file outside managed storage');
+export function nativeFile(paths: Paths, record: Pick<SessionRecord, 'id' | 'workspaceId'>, create = true) {
+  if (!/^[a-f0-9-]{36}$/i.test(record.id)) throw new Error('Invalid conversation ID');
+  const directory = sessionDirectory(paths, record.workspaceId, create);
+  const name = record.id + '.jsonl';
+  const file = join(directory, name);
   try {
     const info = lstatSync(file);
     if (
       !info.isFile() ||
       info.isSymbolicLink() ||
       info.nlink !== 1 ||
-      relative(join(realpathSync(expected), basename(file)), realpathSync(file))
+      relative(join(realpathSync(directory), name), realpathSync(file))
     )
       throw new Error('Session file outside managed storage');
   } catch (error) {
     if (!missing(error)) throw error;
   }
   return file;
-}
-
-export function nativeFile(paths: Paths, record: Pick<SessionRecord, 'id' | 'workspaceId'>, create = true) {
-  if (!/^[a-f0-9-]{36}$/i.test(record.id)) throw new Error('Invalid conversation ID');
-  return checkedStoredFile(
-    paths,
-    record.workspaceId,
-    join(sessionDirectory(paths, record.workspaceId, create), record.id + '.jsonl'),
-    create,
-  );
 }
 
 /** A native conversation owns this directory next to its JSONL log. */
