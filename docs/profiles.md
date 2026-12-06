@@ -6,14 +6,14 @@ A Profile is a private npm project in `~/.mini-harness/profiles/<name>/` under t
 
 `mini-harness` selects `web` by default. The first launch of `web` or `headless` copies its shipped template. To use an independent composition, create a Profile directory and write its `cordis.yml`.
 
-| Command | Effect |
-| --- | --- |
-| `mini-harness web --no-open` | Start the default Web application without opening a browser |
-| `mini-harness headless --prompt "Summarize this workspace"` | Run one Agent request using the recent model |
+| Command                                                        | Effect                                                                   |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `mini-harness web --no-open`                                   | Start the default Web application without opening a browser              |
+| `mini-harness headless --prompt "Summarize this workspace"`    | Run one Agent request using the recent model                             |
 | `mini-harness rescue --from-default-profile web --dump-config` | Replace `rescue` with the shipped Web template and print its composition |
-| `mini-harness rescue --patch ./extra.yml` | Apply a temporary overlay for one launch |
-| `mini-harness rescue --dump-default-config` | Print the included bundles before applying the user file or CLI overlays |
-| `mini-harness --dump-config-schema` | Print the YAML envelope schema |
+| `mini-harness rescue --patch ./extra.yml`                      | Apply a temporary overlay for one launch                                 |
+| `mini-harness rescue --dump-default-config`                    | Print the included bundles before applying the user file or CLI overlays |
+| `mini-harness --dump-config-schema`                            | Print the YAML envelope schema                                           |
 
 `--from-default-profile` replaces the selected Profile directory and its local dependencies. Session data and credentials outside that directory survive. `--dump-config` reads declarations without importing plugin modules or applying their native schema defaults. `--detached` requires `detached: true` in the composition.
 
@@ -42,16 +42,16 @@ Includes use the same resolution rules as modules. Give local file references an
 
 Includes apply in order before the file that declares them. CLI `--patch` files apply in argument order after the user file. Each ID identifies one entry, and later declarations override fields of earlier ones. `config` merges its top-level fields. A nested value replaces the entire earlier value at that key. The last declaration of `scopes` supplies that map. Cyclic includes, YAML aliases and executable tags are rejected.
 
-| Entry field | Meaning |
-| --- | --- |
-| `id` | Required stable identity, unique within a layer |
-| `module` | Server Cordis module specifier |
-| `browser` | Browser module specifier or `false` to suppress publication |
-| `styles` | Ordered browser stylesheet specifiers |
+| Entry field    | Meaning                                                                     |
+| -------------- | --------------------------------------------------------------------------- |
+| `id`           | Required stable identity, unique within a layer                             |
+| `module`       | Server Cordis module specifier                                              |
+| `browser`      | Browser module specifier or `false` to suppress publication                 |
+| `styles`       | Ordered browser stylesheet specifiers                                       |
 | `configSchema` | Optional module exporting a native `Config` schema for a browser-only entry |
-| `disabled` | Keep the declaration without loading the entry |
-| `live` | Apply accepted configuration in place by default |
-| `config` | Plugin-specific data validated by native `Config` when the plugin activates |
+| `disabled`     | Keep the declaration without loading the entry                              |
+| `live`         | Apply accepted configuration in place by default                            |
+| `config`       | Plugin-specific data validated by native `Config` when the plugin activates |
 
 An entry can use `module`, `browser`, or both. Paired entries share the same ID, configuration and enabled state. Metadata on a server module can declare its browser companion. Pure browser entries activate in the browser's own Cordis runtime. An override only needs its ID and the changed fields. See the SDK reference for browser build output and the scoped-provider reference for resource bindings. [Plugin SDK](plugins.md) · [Scoped providers](scoped-providers.md)
 

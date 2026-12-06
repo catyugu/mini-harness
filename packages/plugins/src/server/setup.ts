@@ -7,7 +7,11 @@ import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import type { PluginMetadata } from '../shared/metadata.ts';
 
-function presentation(declaration: ProfileEntry, entry: Entry | undefined, config: Plugin.Base['Config']): PluginInfo {
+function presentation(
+  declaration: ProfileEntry,
+  entry: Entry | undefined,
+  config: Plugin.Base['Config'],
+): PluginInfo {
   const module = declaration.module ?? declaration.browser;
   const description = module || '';
   const fallback = {

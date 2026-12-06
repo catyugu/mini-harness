@@ -58,7 +58,10 @@ declare module 'mini-harness/cordis' {
     'harness/quiesce'(): void | Promise<void>;
     'harness/drain'(): void | Promise<void>;
     'profile/configure-scopes'(scopes: ProfileConfiguration['scopes']): void | Promise<void>;
-    'profile/validate'(candidate: ProfileConfiguration, previous?: ProfileConfiguration): void | Promise<void>;
+    'profile/validate'(
+      candidate: ProfileConfiguration,
+      previous?: ProfileConfiguration,
+    ): void | Promise<void>;
     'profile/scopes-forgotten'(keys: readonly ScopeAddress[]): void;
     'profile/graph-settled'(): void;
   }

@@ -10,7 +10,11 @@ import { writeJson, writeText } from '@mini-harness/platform/json';
 import { resolveModule } from '@mini-harness/platform/modules';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import type { EntryPatch, ProfileConfiguration, ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import { inProfileLifecycle, runProfileLifecycle, type ProfileConfigurationStore } from '@mini-harness/plugin-api/profile';
+import {
+  inProfileLifecycle,
+  runProfileLifecycle,
+  type ProfileConfigurationStore,
+} from '@mini-harness/plugin-api/profile';
 import { pluginIdPattern } from '@mini-harness/plugin-api/selection';
 
 const configFile = 'cordis.yml';
@@ -201,7 +205,10 @@ function compose(declarations: readonly Declaration[]): ProfileConfiguration {
   }
   for (const plugin of plugins) {
     if (plugin.configSchema && (plugin.module || typeof plugin.browser !== 'string'))
-      throw new DomainError('invalid_input', 'A separate Config schema requires a browser-only entry: ' + plugin.id);
+      throw new DomainError(
+        'invalid_input',
+        'A separate Config schema requires a browser-only entry: ' + plugin.id,
+      );
     if (!(plugin.module || plugin.browser))
       throw new DomainError(
         'invalid_input',
@@ -330,7 +337,11 @@ export function loadProfile(name: string, paths: Paths, ctx: Context, patches: r
       () => {},
     );
     return waitFor(operation, signal).catch((error: unknown) => {
-      if (error instanceof AggregateError && error.errors.length === 1 && error.errors[0] instanceof DomainError)
+      if (
+        error instanceof AggregateError &&
+        error.errors.length === 1 &&
+        error.errors[0] instanceof DomainError
+      )
         throw error.errors[0];
       if (error instanceof Error && error.cause instanceof DomainError) throw error.cause;
       if (error instanceof Error && ValidationError.is(error.cause))
