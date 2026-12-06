@@ -30,7 +30,7 @@ const plugin: Plugin.Object = {
         return own(startProcess(command, lifetime(signal)));
       },
       terminal: {
-        startTerminal(command, signal) {
+        start(command, signal) {
           return own(startTerminal(command, lifetime(signal)));
         },
       },

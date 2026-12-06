@@ -3,7 +3,7 @@ import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { button, field } from '@mini-harness/ui-primitives/primitives';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
-import { defaultShell, shellDialects, type ShellDialect } from '../shared/dialects.ts';
+import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '../shared/dialects.ts';
 import { shellLimits } from '../shared/limits.ts';
 import { registerApprovals } from './approval.ts';
 
@@ -18,21 +18,45 @@ function registerConfiguration(ctx: Context) {
       note.textContent =
         'Commands run with your user permissions. Standard mode asks before detected dangerous commands; Full access skips this check. This is not a sandbox.';
       form.append(note);
+      const current = configuration.get<ShellSetting>('shell');
+      const configured = configuration.get<Partial<Record<ShellDialect, string>>>('executables') ?? {};
       const shell = document.createElement('select');
       shell.name = 'shell';
-      const current = configuration.get<ShellDialect | typeof defaultShell>('shell');
       shell.add(new Option('Platform default', defaultShell));
-      if (current !== defaultShell) shell.add(new Option(shellDialects[current], current));
+      if (current !== defaultShell) shell.add(new Option(current, current));
       shell.value = current;
       form.append(field('Default interpreter', shell));
-      void browserRequest<ShellDialect[]>(ctx, '/shell/dialects', { signal }).then(
-        (available) => {
+      const interpreters = document.createElement('div');
+      interpreters.className = 'ui-stack';
+      form.append(interpreters);
+      const paths = new Map<ShellDialect, HTMLInputElement>();
+      let loaded = false;
+      void browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal }).then(
+        (shells) => {
+          loaded = true;
           const selected = shell.value;
           shell.length = 1;
-          for (const id of available) shell.add(new Option(shellDialects[id], id));
-          if (current !== defaultShell && !available.includes(current))
-            shell.add(new Option(shellDialects[current] + ' (unavailable)', current));
+          for (const info of shells)
+            shell.add(new Option(info.title + (info.available ? '' : ' (unavailable)'), info.id));
+          if (current !== defaultShell && !shells.some(({ id }) => id === current))
+            shell.add(new Option(current + ' (unavailable)', current));
           shell.value = selected;
+          for (const info of shells) {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.value = configured[info.id] ?? '';
+            input.placeholder = info.executable ?? 'Not found';
+            paths.set(info.id, input);
+            const caption = document.createElement('span');
+            const name = document.createElement('strong');
+            name.textContent = info.title;
+            const hint = document.createElement('small');
+            hint.textContent = info.available
+              ? 'Detected executable, or type a path to use instead'
+              : 'Not found';
+            caption.append(name, hint);
+            interpreters.append(field(caption, input));
+          }
         },
         (error) => {
           if (!signal.aborted) status.textContent = String(error);
@@ -71,6 +95,13 @@ function registerConfiguration(ctx: Context) {
         try {
           await configuration.patch({
             shell: shell.value,
+            ...(loaded
+              ? {
+                  executables: Object.fromEntries(
+                    [...paths].map(([id, input]) => [id, input.value.trim()]).filter(([, file]) => file),
+                  ),
+                }
+              : {}),
             timeoutMs: timeout.valueAsNumber,
             approvalTimeoutMs: approvalTimeout.valueAsNumber,
             maxOutputBytes: output.valueAsNumber,

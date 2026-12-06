@@ -7,14 +7,20 @@ Process owns subprocess and native terminal creation, I/O and termination. Calle
 Import [`mini-harness/process`](src/api.ts) and inject `harnessProcess`.
 
 - `start(command, signal?)` returns writable stdin, independent readable stdout and stderr, and `finished`. Consume both output streams concurrently and end stdin when input is complete. Direct executable and stream access also supports clients using stdio protocols.
-- When the provider's optional `terminal` capability is available, `terminal.startTerminal(command, signal?)` returns a native PTY with one UTF-8 output stream, `write`, `interrupt`, `resize`, `terminate` and `finished`. Drain the output as the process runs. Interrupt sends Ctrl+C through the terminal. Interactive programs in raw input mode decide how to handle it.
+- When the provider's optional `terminal` capability is available, `terminal.start(command, signal?)` returns a native PTY with one UTF-8 output stream, `write`, `resize`, `terminate` and `finished`. Drain the output as the process runs. Write `\x03` to interrupt the foreground program.
 
 In both APIs, supplying `env` replaces the inherited environment. `finished` settles after I/O closes and returns the exit code or signal. Pipe spawn errors reject. The [Process preview example](../../docs/examples/process-preview/plugin.ts) replaces the scoped provider for ordinary processes.
 
-## Lifetime and installation
+## Lifetime and termination
 
-The base Profile mounts the provider as `process`. Its Fiber aborts and drains owned processes on unload. Caller signals can shorten resource lifetime. Ordinary process cancellation terminates its process group on POSIX or uses Windows tree termination. Windows terminal termination closes the pseudoconsole and its attached jobs.
+The base Profile mounts the provider as `process`. Its Fiber aborts and drains owned processes on unload. Caller signals can shorten resource lifetime. Ordinary process cancellation terminates its process group on POSIX or uses Windows tree termination. Windows terminal termination closes the pseudoconsole, which ends the jobs attached to it.
 
-On POSIX, explicit termination takes a snapshot of the shell's descendant processes across job-control groups, signals those jobs and terminates the shell. Jobs that detach, are reparented or start after the snapshot can survive. On natural shell exit, remaining jobs depend on the shell and OS hangup behavior.
+On POSIX, ending a terminal lists the shell's descendants, signals them from the leaves up and then terminates the shell. The listing is required because job control puts every job in its own process group and the kernel signals only the foreground group when the session leader exits, so a background job would otherwise outlive its terminal. The listing is a snapshot: a job that detaches, is reparented or starts during the sweep survives, and a host without `ps` loses only the shell. Terminal termination is therefore best-effort cleanup of what a terminal started, not containment.
 
-The shipped provider always supplies PTY through its required `@lydell/node-pty` dependency. A standard npm install selects the prebuilt binary for Linux, macOS or Windows on x64 or arm64. Keep optional _transitive_ dependencies enabled so npm installs that binary. The provider loads it on the first terminal start and surfaces any installation error. Windows uses the ConPTY runtime shipped with the dependency. [Upstream platform and installation details](https://github.com/lydell/node-pty).
+## Installation
+
+The shipped provider always supplies PTY through its required `@lydell/node-pty` dependency. A standard npm install selects the prebuilt binary for Linux, macOS or Windows on x64 or arm64. Keep optional _transitive_ dependencies enabled so npm installs that binary. The provider loads it on the first terminal start and surfaces any installation error. [Upstream platform and installation details](https://github.com/lydell/node-pty).
+
+## Windows ConPTY release
+
+With the bundled `conpty.dll`, node-pty 1.2.0-beta.18 reports terminal exit before it releases its input socket and conout worker thread, and those handles keep the Node.js event loop alive. [`conpty.ts`](src/conpty.ts) releases them through the agent's private fields, which the pinned dependency makes stable. Delete that module, and the `useConptyDll` option it serves, once an upstream release disposes those handles on exit.

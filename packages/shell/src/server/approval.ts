@@ -1,10 +1,11 @@
 import type {} from '@mini-harness/conversation/session-data';
-import type {} from '@mini-harness/conversation-execution/permissions';
+import type { ConversationPermission } from '@mini-harness/conversation-execution/permissions';
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
 import { approvalChoices, type ApprovalChoice, type ShellApproval } from '../shared/approval.ts';
 import { dangerousCommand } from './risk.ts';
+import type { TerminalAccess } from './api.ts';
 import type { ShellDialect } from '../shared/dialects.ts';
 
 declare module 'mini-harness/cordis' {
@@ -118,8 +119,9 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     interpreter: string,
     signal: AbortSignal,
     caller: Context,
-  ) {
-    if (permission(sessionId, 'terminal_open', signal, caller) === 'fullAccess') return 'fullAccess';
+    mode: ConversationPermission,
+  ): Promise<TerminalAccess> {
+    if (mode === 'fullAccess') return 'fullAccess';
     const grant = await request(
       {
         sessionId,
@@ -131,9 +133,9 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       },
       signal,
     );
-    const mode = permission(sessionId, 'terminal_open', signal, caller);
     if (grant !== 'fullAccess') return 'explicit';
-    if (mode !== 'fullAccess') throw new ApprovalDenied('Full access was revoked');
+    if (permission(sessionId, 'terminal_open', signal, caller) !== 'fullAccess')
+      throw new ApprovalDenied('Full access was revoked');
     return 'fullAccess';
   }
 

@@ -81,7 +81,10 @@ test('Shell preserves native workspace and environment', async (t) => {
     assert.match(String(native.details?.stdout), /65001/);
     assert.ok(String(native.details?.stdout).includes(name));
   }
-  const available: string[] = (await request('/shell/dialects')).body;
+  const dialects: { id: string; title: string; available: boolean; executable?: string }[] = (
+    await request('/shell/dialects')
+  ).body;
+  const available = dialects.filter((shell) => shell.available).map(({ id }) => id);
   for (const id of available) {
     const command =
       id === 'cmd'
@@ -99,6 +102,88 @@ test('Shell preserves native workspace and environment', async (t) => {
       runTool(tool, 'unavailable-dialect', { shell: unavailable, command: 'echo unreachable' }),
       /unavailable on this host/,
     );
+});
+
+test('configured interpreter paths replace discovery and a missing path fails explicitly', async (t) => {
+  const { app, request } = await fixture(t);
+  await app.runtime.configuration.update({ entries: { shell: { disabled: false } } });
+  const ctx = app.runtime.plugins.ctx;
+  const list = async () =>
+    (await request('/shell/dialects')).body as {
+      id: string;
+      title: string;
+      available: boolean;
+      executable?: string;
+    }[];
+  const detected = (await list()).find((shell) => shell.available);
+  assert.ok(detected?.executable);
+  assert.ok((await list()).filter((shell) => shell.available).length > 1, 'Needs two interpreters');
+  const { id } = ctx.harnessSessions.create();
+  const shellTool = () =>
+    expectPresent(
+      ctx.harnessTools
+        .list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) })
+        .find(({ name }) => name === 'shell'),
+      'shell',
+    );
+  await app.runtime.configuration.update({
+    entries: { shell: { config: { executables: { [detected.id]: detected.executable } } } },
+  });
+  const explicit = await runTool(shellTool(), 'configured-path', {
+    shell: detected.id,
+    command: 'echo configured',
+  });
+  assert.equal(explicit.state, 'finished', JSON.stringify(explicit.content));
+
+  const missing = join(process.cwd(), 'missing-interpreter');
+  await app.runtime.configuration.update({
+    entries: { shell: { config: { executables: { [detected.id]: missing } } } },
+  });
+  const after = (await list()).find((shell) => shell.id === detected.id);
+  assert.equal(after?.available, false);
+  assert.equal(after?.executable, undefined);
+  assert.ok(after?.title);
+  await assert.rejects(
+    runTool(shellTool(), 'missing-path', { shell: detected.id, command: 'echo unreachable' }),
+    /unavailable on this host/,
+  );
+});
+
+test('terminal tools appear only when they have a resource or a way to create one', async (t) => {
+  const { app } = await fixture(t);
+  const ctx = app.runtime.plugins.ctx;
+  const session = ctx.harnessSessions.create();
+  ctx.harnessConversationPermissions.set(session.id, 'fullAccess');
+  const tool = (name: string) =>
+    expectPresent(
+      ctx.harnessTools
+        .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
+        .find((candidate) => candidate.name === name),
+      name,
+    );
+  const names = () =>
+    ctx.harnessTools
+      .list({ resourceId: session.id, scope: ctx.harnessSessions.runScope(session.id) })
+      .map(({ name }) => name)
+      .filter((name) => name.startsWith('terminal_'))
+      .sort();
+  assert.deepEqual(names(), ['terminal_list', 'terminal_open']);
+  const opened = await runTool(tool('terminal_open'), 'open', {});
+  assert.equal(opened.state, 'finished');
+  const message = opened.content[0];
+  if (message?.type !== 'text') assert.fail('Missing terminal result');
+  assert.deepEqual(names(), [
+    'terminal_close',
+    'terminal_list',
+    'terminal_open',
+    'terminal_read',
+    'terminal_send',
+  ]);
+  assert.equal(
+    (await runTool(tool('terminal_close'), 'close', { id: JSON.parse(message.text).id })).state,
+    'finished',
+  );
+  assert.deepEqual(names(), ['terminal_list', 'terminal_open']);
 });
 
 test('independent shell calls use one task, retain output channels and do not duplicate process output', async (t) => {
@@ -367,10 +452,24 @@ test(
       assert.equal(message.type, 'text');
       return JSON.parse(message.text);
     };
+    const siblingTools = ctx.harnessTools.list({
+      resourceId: sibling,
+      scope: ctx.harnessSessions.runScope(sibling),
+    });
+    assert.ok(
+      !siblingTools.some(({ name }) => name === 'terminal_read'),
+      'terminal_read requires a terminal in this conversation',
+    );
+    const opened = await runTool(tool('terminal_open', sibling), 'open-sibling', {});
+    assert.equal(opened.state, 'finished');
+    const openedMessage = opened.content[0];
+    if (openedMessage?.type !== 'text') assert.fail('Missing sibling terminal result');
+    const foreignTerminal = JSON.parse(openedMessage.text);
     await assert.rejects(
       runTool(tool('terminal_read', sibling), 'foreign', { id: terminal.id }),
       /not found/,
     );
+    await runTool(tool('terminal_close', sibling), 'close-sibling', { id: foreignTerminal.id });
 
     const scoped = `session:${id}` as const;
     const providers = new URL('../support/scoped-providers.js', import.meta.url).href;
@@ -465,7 +564,7 @@ test(
     setImmediate(() => controller.abort());
     await assert.rejects(waiting, { name: 'AbortError' });
     seen = '';
-    await call('terminal_interrupt', {});
+    await call('terminal_send', { input: '\u0003', timeoutMs: 0 });
     await read(shellPrompt);
     await call('terminal_send', { input: 'exit\r', timeoutMs: 0 });
     let final = await call('terminal_read', { cursor, timeoutMs: 500 });
@@ -585,7 +684,9 @@ test(
       assert.fail('Expected terminal output in: ' + seen.slice(-1000));
     }
 
-    const available: string[] = (await request('/shell/dialects')).body;
+    const available = ((await request('/shell/dialects')).body as { id: string; available: boolean }[])
+      .filter((shell) => shell.available)
+      .map(({ id }) => id);
     for (const shell of ['bash', 'pwsh', 'powershell'].filter((dialect) => available.includes(dialect))) {
       const terminal = await call('terminal_open', { shell });
       if (shell !== 'bash') await observe(terminal.id, (output) => /PS [^\r\n]*> /.test(output));

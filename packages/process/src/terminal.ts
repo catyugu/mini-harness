@@ -10,6 +10,16 @@ import { cancelWith } from './executor.ts';
 const exec = promisify(execFile);
 const require = createRequire(import.meta.url);
 
+/**
+ * End the jobs a POSIX terminal started before ending its shell.
+ *
+ * Job control puts every job in its own process group, and the kernel only
+ * signals the foreground group when the session leader exits, so a background
+ * job outlives its shell. List the descendants first, then signal them from the
+ * leaves up. The listing is a snapshot: a job that detaches, is reparented or
+ * starts during the sweep survives. Without a process listing, only the shell
+ * itself is terminated.
+ */
 async function terminateDescendants(pid: number) {
   const { stdout } = await exec('ps', ['-ax', '-o', 'pid=', '-o', 'ppid='], { timeout: 2000 });
   const children = new Map<number, number[]>();
@@ -64,14 +74,15 @@ export function startTerminal(command: TerminalCommand, signal: AbortSignal): Ru
     state = 'terminating';
     pty.resume();
     if (windows) {
+      // Closing the pseudoconsole ends the jobs attached to it.
       pty.kill();
       return;
     }
-    // Interactive shells put jobs in separate process groups.
-    termination = terminateDescendants(pty.pid).finally(() => {
-      if (state !== 'exited') pty.kill('SIGKILL');
-    });
-    void termination.catch(() => {});
+    termination = terminateDescendants(pty.pid)
+      .catch(() => undefined)
+      .finally(() => {
+        if (state !== 'exited') pty.kill('SIGKILL');
+      });
   }
   function write(input: string) {
     if (state !== 'running') throw new Error('Terminal is no longer running');
@@ -101,7 +112,6 @@ export function startTerminal(command: TerminalCommand, signal: AbortSignal): Ru
     }),
     signal,
     write,
-    interrupt: () => write('\x03'),
     resize(columns, rows) {
       if (state !== 'running') throw new Error('Terminal is no longer running');
       pty.resize(columns, rows);

@@ -205,7 +205,7 @@ async function checkPackage() {
       ctx.effect(() => ctx.harnessProfileScopes.register(ctx, 'example', id => id === 'resource' ? { key } : undefined));
       void ctx.harnessProfileScopes.changed('example:resource');
       const processes: ProcessPort = ctx.harnessProcess;
-      processes.terminal?.startTerminal({ file: 'sh', cwd: '.' });
+      processes.terminal?.start({ file: 'sh', cwd: '.' });
       const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
       const messageId: string = execution.send('session', { message: 'Hello' });
       execution.stop('session', 'run');

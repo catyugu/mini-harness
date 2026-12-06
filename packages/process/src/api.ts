@@ -37,13 +37,12 @@ export interface RunningTerminal {
   /** Settles after the terminal exits and its I/O resources are released. */
   readonly finished: Promise<ProcessExit>;
   write(input: string): void;
-  interrupt(): void;
   resize(columns: number, rows: number): void;
   terminate(): void;
 }
 
 export interface TerminalPort {
-  startTerminal(command: TerminalCommand, signal?: AbortSignal): RunningTerminal;
+  start(command: TerminalCommand, signal?: AbortSignal): RunningTerminal;
 }
 
 export interface ProcessPort {

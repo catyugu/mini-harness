@@ -15,6 +15,9 @@
 .shell-config input[type='number'] {
   max-inline-size: 16rem;
 }
+.shell-config input[type='text'] {
+  max-inline-size: 32rem;
+}
 .shell-config > .ui-button {
   align-self: start;
   margin-block-start: var(--space);

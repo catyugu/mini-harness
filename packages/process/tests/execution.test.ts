@@ -62,7 +62,7 @@ test(
       'console.log((process.stdin.isTTY ? "tty-ready " : "pipe-ready ") + process.pid); setInterval(() => {}, 1000)';
     const child = processes.start(node(code));
     assert.ok(processes.terminal);
-    const terminal = processes.terminal.startTerminal(node(code));
+    const terminal = processes.terminal.start(node(code));
     const pids = await Promise.all([
       readyPid(child.stdout, 'pipe-ready'),
       readyPid(terminal.output, 'tty-ready'),

@@ -2,12 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ProcessExit, RunningTerminal, TerminalCommand } from '@mini-harness/process/api';
-import type { ConversationPermission } from '@mini-harness/conversation-execution/permissions';
 import type { ShellDialect } from '../shared/dialects.ts';
-import { ApprovalDenied } from './approval.ts';
+import type { TerminalAccess } from './api.ts';
 import { TerminalOutput } from './terminal-output.ts';
 
-type Access = 'explicit' | 'fullAccess';
 type State = { status: 'running' } | { status: 'exited'; exit: ProcessExit } | { status: 'closing' };
 
 const maxTerminals = 8;
@@ -24,7 +22,7 @@ class Terminal {
     readonly sessionId: string,
     readonly shell: ShellDialect,
     readonly cwd: string,
-    readonly access: Access,
+    readonly access: TerminalAccess,
     private readonly child: RunningTerminal,
     limit: number,
     callbacks: { changed(): void; released(terminal: Terminal): void },
@@ -42,6 +40,10 @@ class Terminal {
       this.notify();
       callbacks.changed();
     });
+  }
+
+  get status() {
+    return this.state.status;
   }
 
   info() {
@@ -62,11 +64,6 @@ class Terminal {
     this.output.assertCursor(from);
     this.child.write(input);
     return this.read(from, timeoutMs, signal);
-  }
-
-  interrupt() {
-    this.requireRunning();
-    this.child.interrupt();
   }
 
   async read(cursor: number, timeoutMs: number, signal: AbortSignal) {
@@ -122,12 +119,10 @@ export function manageTerminals(ctx: Context) {
     void close(terminal).catch((error) => ctx.logger.error(error));
   }
 
-  function requireTerminal(id: string, terminalId: string, mode: ConversationPermission) {
+  function requireTerminal(id: string, terminalId: string) {
     const terminal = terminals.get(terminalId);
-    if (terminal?.sessionId !== id || terminal.info().status === 'closing')
+    if (terminal?.sessionId !== id || terminal.status === 'closing')
       throw new DomainError('not_found', 'Terminal not found in this conversation');
-    if (mode !== 'fullAccess' && terminal.access === 'fullAccess')
-      throw new ApprovalDenied('Full access was revoked');
     return terminal;
   }
 
@@ -157,7 +152,7 @@ export function manageTerminals(ctx: Context) {
     if (!terminals.size) return;
     const affected = new Set(sessions.descendants([id]));
     for (const terminal of terminals.values()) {
-      if (!affected.has(terminal.sessionId) || terminal.info().status === 'closing') continue;
+      if (!affected.has(terminal.sessionId) || terminal.status === 'closing') continue;
       const caller = standing(terminal.sessionId);
       const mode = caller.get('harnessConversationPermissions')?.get(terminal.sessionId) ?? 'standard';
       if (
@@ -179,6 +174,7 @@ export function manageTerminals(ctx: Context) {
 
   return {
     standing,
+    has: (id: string) => mine(id).some(({ status }) => status !== 'closing'),
     requireTerminal,
     invalidate,
     list: (id: string) =>
@@ -186,18 +182,20 @@ export function manageTerminals(ctx: Context) {
         .map((terminal) => terminal.info())
         .filter(({ status }) => status !== 'closing'),
     close,
-    open(id: string, shell: ShellDialect, command: TerminalCommand, access: Access, signal: AbortSignal) {
+    open(
+      id: string,
+      shell: ShellDialect,
+      command: TerminalCommand,
+      access: TerminalAccess,
+      signal: AbortSignal,
+    ) {
       signal.throwIfAborted();
       if (mine(id).length >= maxTerminals)
         throw new DomainError('conflict', 'Close a terminal before opening another in this conversation');
-      const caller = standing(id);
-      const mode = ctx.harnessShell.approvals.permission(id, 'terminal_open', signal, caller);
-      if (mode !== 'fullAccess' && access === 'fullAccess')
-        throw new ApprovalDenied('Full access was revoked');
-      const provider = caller.get('harnessProcess')?.terminal;
+      const provider = standing(id).get('harnessProcess')?.terminal;
       if (!provider)
         throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
-      const child = provider.startTerminal(command, owner);
+      const child = provider.start(command, owner);
       const terminal = new Terminal(id, shell, command.cwd, access, child, ctx.harnessShell.maxOutputBytes, {
         changed: () => invalidate(id),
         released: retire,

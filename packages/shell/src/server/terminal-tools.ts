@@ -22,6 +22,15 @@ export function registerTerminalTools(ctx: Context) {
   const sessions = ctx.harnessSessions;
   const terminals = manageTerminals(ctx);
 
+  const canOpen = (id: string) =>
+    Boolean(
+      sessions.get(id)?.workspaceId &&
+        shells.available.length &&
+        terminals.standing(id).get('harnessProcess')?.terminal,
+    );
+  /** Terminal tools other than open and list need a resource this conversation owns. */
+  const ownsTerminals = (id: string) => terminals.has(id);
+
   function register<Schema extends TSchema>(
     name: string,
     description: string,
@@ -35,7 +44,7 @@ export function registerTerminalTools(ctx: Context) {
         mode: ConversationPermission;
       },
     ) => unknown,
-    visible = (id: string) => Boolean(sessions.get(id)),
+    visible: (id: string) => boolean,
   ) {
     ctx.effect(() =>
       ctx.harnessTools.register({
@@ -67,22 +76,17 @@ export function registerTerminalTools(ctx: Context) {
       shells.available.join(', ') +
       '.',
     Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
-    async (args, { id, caller, signal }) => {
+    async (args, { id, caller, signal, mode }) => {
       const cwd = sessions.workspacePath(id);
       if (!cwd) throw new DomainError('unavailable', 'Terminal requires a workspace');
       const dialect = shells.select(args.shell);
-      const access = await approvals.terminal(id, cwd, dialect.file, signal, caller);
+      const access = await approvals.terminal(id, cwd, dialect.file, signal, caller, mode);
       return {
         ...terminals.open(id, dialect.id, dialect.terminal(cwd, shellEnvironment()), access, signal),
         cursor: 0,
       };
     },
-    (id) =>
-      Boolean(
-        sessions.get(id)?.workspaceId &&
-          shells.available.length &&
-          terminals.standing(id).get('harnessProcess')?.terminal,
-      ),
+    canOpen,
   );
 
   register(
@@ -97,43 +101,47 @@ export function registerTerminalTools(ctx: Context) {
       },
       { additionalProperties: false },
     ),
-    async (args, { id, mode, signal }) => {
-      const terminal = terminals.requireTerminal(id, args.id, mode);
+    async (args, { id, signal }) => {
+      const terminal = terminals.requireTerminal(id, args.id);
       try {
         return await terminal.send(args.input, args.cursor, args.timeoutMs ?? 250, signal);
       } finally {
         terminals.invalidate(id);
       }
     },
+    ownsTerminals,
   );
 
   register(
     'terminal_read',
     'Read terminal output from a UTF-8 byte cursor (default 0). Reuse the returned cursor for the next read. A stale cursor returns the retained tail.',
     Type.Object({ id: terminalId, cursor, timeoutMs }, { additionalProperties: false }),
-    (args, { id, mode, signal }) =>
-      terminals.requireTerminal(id, args.id, mode).read(args.cursor ?? 0, args.timeoutMs ?? 0, signal),
+    async (args, { id, signal }) => {
+      const result = await terminals
+        .requireTerminal(id, args.id)
+        .read(args.cursor ?? 0, args.timeoutMs ?? 0, signal);
+      if (result.output) terminals.invalidate(id);
+      return result;
+    },
+    ownsTerminals,
   );
 
   const byId = Type.Object({ id: terminalId }, { additionalProperties: false });
-  register(
-    'terminal_interrupt',
-    'Send Ctrl+C to the terminal foreground program.',
-    byId,
-    (args, { id, mode }) => {
-      terminals.requireTerminal(id, args.id, mode).interrupt();
-      terminals.invalidate(id);
-      return { id: args.id, status: 'interruptSent' };
-    },
-  );
   register(
     'terminal_list',
     'List the open and exited terminals owned by this conversation.',
     Type.Object({}, { additionalProperties: false }),
     (_args, { id }) => terminals.list(id),
+    (id) => canOpen(id) || ownsTerminals(id),
   );
-  register('terminal_close', 'Close a terminal and discard its output.', byId, async (args, { id, mode }) => {
-    await terminals.close(terminals.requireTerminal(id, args.id, mode));
-    return { id: args.id, status: 'closed' };
-  });
+  register(
+    'terminal_close',
+    'Close a terminal and discard its output.',
+    byId,
+    async (args, { id }) => {
+      await terminals.close(terminals.requireTerminal(id, args.id));
+      return { id: args.id, status: 'closed' };
+    },
+    ownsTerminals,
+  );
 }

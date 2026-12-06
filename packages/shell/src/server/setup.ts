@@ -9,32 +9,25 @@ import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
 import { ApprovalDenied, setupApprovals } from './approval.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
-import { defaultShell, shellDialects, type ShellDialect } from '../shared/dialects.ts';
-
-declare module 'mini-harness/cordis' {
-  interface Context {
-    harnessShell: {
-      shells: ReturnType<typeof discoverShells>;
-      approvals: ReturnType<typeof setupApprovals>;
-      maxOutputBytes: number;
-    };
-  }
-}
+import type { ShellService } from './api.ts';
+import type { ShellDialect, ShellSetting } from '../shared/dialects.ts';
 
 export function setup(ctx: Context) {
   ctx.effect(() => ctx.harnessChanges.register('files'));
   const sessions = ctx.harnessSessions;
   const options = ctx.fiber.effectiveConfig as {
-    shell: ShellDialect | typeof defaultShell;
+    shell: ShellSetting;
+    executables: Partial<Record<ShellDialect, string>>;
     timeoutMs: number;
     approvalTimeoutMs: number;
     maxOutputBytes: number;
   };
   const approvals = setupApprovals(ctx, options.approvalTimeoutMs);
-  const shells = discoverShells(options.shell);
-  ctx.provide('harnessShell', { shells, approvals, maxOutputBytes: options.maxOutputBytes });
+  const shells = discoverShells(options.shell, options.executables);
+  const service: ShellService = { shells, approvals, maxOutputBytes: options.maxOutputBytes };
+  ctx.provide('harnessShell', service);
   ctx.inject(['harnessRoutes'], (web) => {
-    web.effect(() => web.harnessRoutes.register('GET', '/api/shell/dialects', () => shells.available));
+    web.effect(() => web.harnessRoutes.register('GET', '/api/shell/dialects', () => shells.list()));
   });
   if (!shells.available.length) return;
   const tool = (sessionId: string, caller = ctx) =>
@@ -43,7 +36,7 @@ export function setup(ctx: Context) {
       label: 'Shell',
       description:
         'Run a one-shot command in the workspace. Configured default: ' +
-        shellDialects[shells.defaultId] +
+        shells.info(shells.defaultId).title +
         '. Available interpreters: ' +
         shells.available.join(', ') +
         '. For long builds or tests, use start_background and set timeoutMs as needed.',
