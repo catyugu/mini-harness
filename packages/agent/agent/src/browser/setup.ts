@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { bindFormSubmit, button, field } from '@mini-harness/ui-primitives/primitives';
+import { bindFormSubmit, button, field } from '@mini-harness/ui-components';
 import { turnLimit } from '../shared/limits.ts';
 
 function registerConfiguration(ctx: Context) {

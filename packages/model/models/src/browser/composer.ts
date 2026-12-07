@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
-import { choicePicker } from '@mini-harness/ui-primitives/primitives';
+import { choicePicker } from '@mini-harness/ui-components';
 import { thinkingPreference } from '../shared/selection.ts';
 
 import { createModelPicker } from './model-picker.ts';

@@ -3,8 +3,8 @@ import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversa
 import { registerConfiguration } from './configuration.ts';
 import type { Context } from 'mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation-execution/stream';
-import { icon } from '@mini-harness/ui-primitives/icons';
-import { bindPopover, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
+import { icon } from '@mini-harness/ui-components';
+import { bindPopover, fromMarkup, required } from '@mini-harness/ui-components';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean) {
   return waitingForUser ? 'Waiting for user' : run ? run.state[0].toUpperCase() + run.state.slice(1) : 'Idle';

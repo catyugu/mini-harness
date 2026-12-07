@@ -4,8 +4,8 @@ import {
   type WorkspaceView,
 } from '@mini-harness/workspaces/browser/file-views';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
-import { icon } from '@mini-harness/ui-primitives/icons';
-import { button as control, iconButton } from '@mini-harness/ui-primitives/primitives';
+import { icon } from '@mini-harness/ui-components';
+import { button as control, iconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
 interface FileEntry {

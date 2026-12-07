@@ -1,7 +1,7 @@
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import { workspaceRoute } from '@mini-harness/workspaces/browser/route';
-import { iconButton } from '@mini-harness/ui-primitives/primitives';
+import { iconButton } from '@mini-harness/ui-components';
 
 const setup = (ctx: Context) => {
   const signal = ctx.fiber.signal;

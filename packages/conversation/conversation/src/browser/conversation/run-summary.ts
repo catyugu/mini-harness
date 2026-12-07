@@ -1,5 +1,5 @@
 import { type RunInfo, isRunning } from '@mini-harness/conversation-execution/stream';
-import { required } from '@mini-harness/ui-primitives/primitives';
+import { required } from '@mini-harness/ui-components';
 
 export function createRunSummary(root: HTMLElement, onDispose: (cleanup: () => void) => void) {
   const status = required(root.querySelector('span'));

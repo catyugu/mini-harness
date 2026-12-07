@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { icon } from '@mini-harness/ui-primitives/icons';
+import { icon } from '@mini-harness/ui-components';
 
 export function registerWorkspaceBadges(ctx: Context) {
   const signal = ctx.fiber.signal;

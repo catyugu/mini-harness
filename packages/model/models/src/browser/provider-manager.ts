@@ -6,8 +6,8 @@ import {
   fromMarkup,
   iconButton,
   required,
-} from '@mini-harness/ui-primitives/primitives';
-import { icon } from '@mini-harness/ui-primitives/icons';
+} from '@mini-harness/ui-components';
+import { icon } from '@mini-harness/ui-components';
 import type { ProviderInfo, ProtocolInfo } from '../shared/pi-provider.ts';
 import { providerEditor } from './provider-editor.ts';
 
