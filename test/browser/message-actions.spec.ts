@@ -91,9 +91,26 @@ test('editing, switching branches and forking preserve the selected attachments'
   const branches = page.getByRole('button', { name: 'Branches', exact: true });
   await edit.click();
   await prompt.fill('Keep this edit');
-  await branches.click();
-  await page.getByRole('button', { name: /Branch 1 · Original prompt/ }).click();
+  let releaseBranch!: () => void;
+  const heldBranch = new Promise<void>((resolve) => {
+    releaseBranch = resolve;
+  });
+  const branchRoute = '**/api/sessions/*/branches/select';
+  await page.route(branchRoute, async (route) => {
+    await heldBranch;
+    await route.continue();
+  });
+  const switching = page.waitForRequest((request) => request.url().endsWith('/branches/select'));
+  try {
+    await branches.click();
+    await page.getByRole('button', { name: /Branch 1 · Original prompt/ }).click();
+    await switching;
+    await expect(send).toBeDisabled();
+  } finally {
+    releaseBranch();
+  }
   await expect(assistant).toHaveText('Response: Original prompt');
+  await page.unroute(branchRoute);
   await expect(prompt).toHaveText('Keep this edit');
   await expect(page.getByText(/Editing another branch/)).toBeVisible();
   await expect(send).toBeDisabled();

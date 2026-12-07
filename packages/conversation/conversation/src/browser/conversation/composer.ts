@@ -20,13 +20,13 @@ export function createSendButton(ctx: Context, signal: AbortSignal, label = () =
       draft.loading ||
       draft.awaitingAcceptance ||
       state.status === 'loading' ||
-      !!state.mutation ||
+      state.mutating ||
       (!!draft.revision && draft.revision.expectedLeafId !== state.history?.leafId);
     node.title = label();
     node.setAttribute('aria-label', node.title);
   };
   model.subscribe(render, signal);
-  runs.subscribe(['run', 'status', 'mutation', 'history'], render, signal);
+  runs.subscribe(['run', 'status', 'mutating', 'history'], render, signal);
   render();
   return { node, render };
 }

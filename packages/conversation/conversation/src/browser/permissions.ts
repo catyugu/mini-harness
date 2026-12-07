@@ -37,8 +37,8 @@ function setup(ctx: Context) {
       if (!visit.aborted) await refresh();
     } else if (selection.selectedWorkspace) {
       draftModes.set(selection.selectedWorkspace, mode);
+      changed();
     }
-    changed();
   }
   async function refresh() {
     const id = selection.activeConversation;

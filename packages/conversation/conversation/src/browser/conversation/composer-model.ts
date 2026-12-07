@@ -46,7 +46,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
   const entry = () => entryFor(key());
   const draft = () => entry().edit ?? entry().input;
-  const busy = () => runs.get().status === 'loading' || runs.get().mutation || entry().submitting;
+  const busy = () => runs.get().status === 'loading' || runs.get().mutating || entry().submitting;
   let pendingEdit: { controller: AbortController; leafId: string | null } | undefined;
   runs.subscribe(
     ['history'],
@@ -345,8 +345,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
     send,
     async retry() {
       const id = selection.activeConversation;
-      const { run } = runs.get();
-      if (!id || run?.state !== 'failed' || busy()) return;
+      const { run, history } = runs.get();
+      if (!id || !history || run?.state !== 'failed' || busy()) return;
       const owner = entry();
       const current = draft();
       if (current.failedRun === run.id) return send();
@@ -355,7 +355,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const version = current.version;
       await withSubmission(owner, current, async () => {
         const input = await readFailedInput(ctx, id, run.id, visit);
-        if (visit.aborted || runs.get().run?.id !== run.id) return;
+        if (visit.aborted) return;
+        const state = runs.get();
+        if (state.mutating || state.history?.leafId !== history.leafId || state.run?.id !== run.id) return;
         if (!input) throw new Error('This run did not accept a message. Check the draft and send it again.');
         const { missing, ...submission } = input;
         if (missing.length) {

@@ -19,7 +19,7 @@ import {
 import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { observeRun } from '../run-client.ts';
 
-type ProjectionContent = Omit<RunProjectionState, 'status' | 'mutation'>;
+type ProjectionContent = Omit<RunProjectionState, 'status' | 'mutating'>;
 
 const resetPartial = (partial = '') => ({ partial, partialId: Symbol() });
 const emptyProjection = (): ProjectionContent => ({ ...resetPartial(), records: [], queue: [] });
@@ -53,10 +53,10 @@ export function createRunProjection(ctx: Context): RunProjection {
     parts: readonly (keyof RunProjectionState)[];
     listener: () => void;
   }>();
-  const mutations = new Map<string, NonNullable<RunProjectionState['mutation']>>();
+  const mutations = new Set<string>();
   let visit = selectedVisit();
   const initial = emptyProjection();
-  let state: RunProjectionState = { ...initial, status: status(visit, initial) };
+  let state: RunProjectionState = { ...initial, status: status(visit, initial), mutating: false };
 
   function selectedVisit(): Visit | undefined {
     const id = selection.activeConversation;
@@ -75,7 +75,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     const next = {
       ...content,
       status: status(visit, content),
-      mutation: visit && mutations.get(visit.id),
+      mutating: !!visit && mutations.has(visit.id),
     };
     state = next;
     for (const { parts, listener } of subscriptions) {
@@ -191,13 +191,9 @@ export function createRunProjection(ctx: Context): RunProjection {
     }));
   }
 
-  async function mutate<T>(
-    id: string,
-    kind: NonNullable<RunProjectionState['mutation']>,
-    operation: () => Promise<T>,
-  ): Promise<T> {
+  async function mutate<T>(id: string, operation: () => Promise<T>): Promise<T> {
     if (mutations.has(id)) throw new Error('Wait for the current conversation operation to finish.');
-    mutations.set(id, kind);
+    mutations.add(id);
     replace(state);
     try {
       const result = await operation();
@@ -258,11 +254,11 @@ export function createRunProjection(ctx: Context): RunProjection {
     },
     refresh,
     async submit(id, input) {
-      await mutate(id, 'submit', () => sendInput(id, input));
+      await mutate(id, () => sendInput(id, input));
     },
-    revise: (id, input) => mutate(id, 'submit', () => reviseInput(id, input)),
+    revise: (id, input) => mutate(id, () => reviseInput(id, input)),
     async selectBranch(id, input) {
-      await mutate(id, 'select-branch', () => selectBranch(id, input));
+      await mutate(id, () => selectBranch(id, input));
     },
     async cancel() {
       const current = visit;

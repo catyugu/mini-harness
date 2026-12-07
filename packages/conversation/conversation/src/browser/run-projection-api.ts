@@ -18,7 +18,7 @@ export interface RunProjectionState extends RunActivity {
   queue: readonly QueueEntry[];
   status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
   /** The selected session has an unconfirmed input or branch change. */
-  mutation?: 'submit' | 'select-branch';
+  mutating: boolean;
   loadError?: string;
   connectionError?: string;
 }

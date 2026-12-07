@@ -15,7 +15,7 @@ export function mountBranchPicker(ctx: Context, signal: AbortSignal) {
   trigger.setAttribute('aria-controls', panel.id);
   trigger.setAttribute('aria-expanded', 'false');
   node.append(trigger, panel);
-  const show = bindPopover(trigger, panel, signal, { width: 220, maxHeight: 320, align: 'end' });
+  const show = bindPopover(trigger, panel, signal, { width: 300, maxHeight: 320, align: 'end' });
   const status = document.createElement('p');
   status.className = 'hint';
   status.setAttribute('role', 'status');
@@ -24,11 +24,11 @@ export function mountBranchPicker(ctx: Context, signal: AbortSignal) {
 
   function update() {
     const id = selection.activeConversation;
-    const { history, queue, status, mutation } = runs.get();
-    node.hidden = !id || !history?.leafId;
+    const { history, queue, status, mutating } = runs.get();
+    node.hidden = !id || !history;
     trigger.disabled =
       status === 'loading' ||
-      !!mutation ||
+      mutating ||
       runs.running() ||
       queue.some(({ state }) => state === 'pending') ||
       !!sessions.find(id)?.waitingForUser;
@@ -41,13 +41,21 @@ export function mountBranchPicker(ctx: Context, signal: AbortSignal) {
     const { leafId, branches } = await readBranches(id, lifetime);
     if (lifetime.aborted) return;
     const options = branches.map(({ leafId: head, summary, timestamp }, index) => {
-      const item = button('Branch ' + (index + 1) + ' · ' + (summary || 'Untitled history'), 'quiet');
+      const label = 'Branch ' + (index + 1) + ' · ' + (summary || 'Untitled history');
+      const item = button('', 'quiet');
       item.classList.add('ui-option');
-      if (timestamp) {
-        const time = document.createElement('small');
-        time.textContent = new Date(timestamp).toLocaleString();
-        item.append(time);
-      }
+      item.title = label;
+      const content = document.createElement('span');
+      content.className = 'ui-stack ui-fill';
+      const name = document.createElement('span');
+      name.className = 'ui-truncate';
+      name.textContent = label;
+      const detail = document.createElement('small');
+      detail.textContent = [head === leafId ? 'Current' : '', timestamp ? new Date(timestamp).toLocaleString() : '']
+        .filter(Boolean)
+        .join(' · ');
+      content.append(name, detail);
+      item.append(content);
       if (head === leafId) item.setAttribute('aria-current', 'true');
       item.disabled = head === leafId;
       item.onclick = async () => {
@@ -96,7 +104,7 @@ export function mountBranchPicker(ctx: Context, signal: AbortSignal) {
     if (open()) panel.hidePopover();
     update();
   }, signal);
-  runs.subscribe(['history', 'run', 'queue', 'status', 'mutation'], update, signal);
+  runs.subscribe(['history', 'run', 'queue', 'status', 'mutating'], update, signal);
   sessions.subscribe(update, signal);
   update();
   return node;

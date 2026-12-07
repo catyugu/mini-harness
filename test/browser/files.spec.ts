@@ -2,7 +2,7 @@ import { expect, type Locator } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { browserTest as test } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test } from '../support/browser.ts';
 
 test('workspace previews follow relative links and restore canonical tabs', async ({ page, launch }) => {
   const guideText = [
@@ -27,7 +27,9 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   const clipboardText = () =>
     page.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n'));
   const { host, paths } = await launch({
-    prepare({ cwd }) {
+    prepare(paths) {
+      const { cwd } = paths;
+      addWebProfileEntries(paths, [{ id: 'workspace-navigation', disabled: true }]);
       mkdirSync(join(cwd, 'docs'));
       writeFileSync(join(cwd, 'docs', 'guide.md'), '\uFEFF' + guideText);
       writeFileSync(join(cwd, 'docs', 'detail file.txt'), largeText);

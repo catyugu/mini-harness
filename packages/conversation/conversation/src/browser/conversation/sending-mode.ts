@@ -1,6 +1,6 @@
 import { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
-import { defaultMessageMode, isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
+import { isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
 import type { Context } from 'mini-harness/cordis';
 
 export interface SendingModeData {
@@ -32,9 +32,7 @@ const setup = (ctx: Context) => {
   function get() {
     const id = selection.activeConversation;
     return (
-      (id ? choices.get(id) : undefined) ??
-      configuration.get<MessageMode>('messageMode') ??
-      defaultMessageMode
+      (id ? choices.get(id) : undefined) ?? configuration.get<MessageMode>('messageMode')
     );
   }
   ctx.on('composer/delivery', () => (isRunning(runs.get().run) ? get() : undefined));
