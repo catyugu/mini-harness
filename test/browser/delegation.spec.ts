@@ -57,7 +57,10 @@ test('child conversations can be opened, exported and deleted with their parent'
   const history = page.getByRole('region', { name: 'Messages' });
   await expect(history.getByText(/^Run failed/)).toBeVisible();
   await chooseModel(page, 'local-mock mock-model');
-  await history.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(history.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+  const retry = page.getByRole('button', { name: /^Retry queued message:/ });
+  await retry.click();
+  await expect(retry).toHaveCount(0);
   await expect(history.getByText('Leaf task', { exact: true })).toBeVisible();
   await expect(history.locator('.message.assistant')).toHaveText('Leaf result');
 

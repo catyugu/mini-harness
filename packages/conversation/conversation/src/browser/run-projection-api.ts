@@ -1,3 +1,4 @@
+import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type {
   BranchSelectionInput,
   RevisionInput,
@@ -32,6 +33,7 @@ export interface RunProjection {
   revise(id: string, input: RevisionInput): Promise<RunInfo>;
   selectBranch(id: string, input: BranchSelectionInput): Promise<void>;
   cancel(): Promise<void>;
+  retryQueue(id: string, options: ModelOptions): Promise<void> | undefined;
   cancelQueue(id?: string): Promise<void> | undefined;
 }
 

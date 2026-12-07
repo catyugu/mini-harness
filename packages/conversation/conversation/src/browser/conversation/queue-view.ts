@@ -11,6 +11,7 @@ export function renderQueue(
   panel: HTMLElement,
   queue: readonly QueueEntry[],
   cancel: (id?: string) => void | Promise<void>,
+  retry: (id: string) => void | Promise<void>,
 ) {
   panel.replaceChildren();
   let pendingCount = 0;
@@ -25,7 +26,13 @@ export function renderQueue(
       const reason = document.createElement('span');
       reason.textContent = item.reason ?? 'Could not deliver';
       reason.setAttribute('role', 'status');
-      row.append(reason);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'small-button';
+      button.textContent = 'Retry';
+      button.setAttribute('aria-label', 'Retry queued message: ' + summary);
+      button.onclick = () => void retry(item.id);
+      row.append(reason, button);
     } else {
       pendingCount++;
       const button = document.createElement('button');

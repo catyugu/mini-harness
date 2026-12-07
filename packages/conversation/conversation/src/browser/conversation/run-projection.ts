@@ -12,6 +12,7 @@ import {
   readProjection,
   readQueue,
   reviseInput,
+  retryQueuedInput,
   selectBranch,
   sendInput,
   stopRun,
@@ -283,6 +284,11 @@ export function createRunProjection(ctx: Context): RunProjection {
           throw error;
         }
       }
+    },
+    retryQueue(item, options) {
+      const current = visit;
+      if (current && !current.signal.aborted)
+        return syncQueue(current, () => retryQueuedInput(current.id, item, options));
     },
     cancelQueue(item) {
       const current = visit;
