@@ -48,7 +48,7 @@ The shipped `sessions` entry requires `harnessProfileScopes`, `harnessProfile`, 
 
 Providers register `beforeDelete` participants to quiesce their work before removal. Workspace removal uses the same recursive conversation-deletion path. Deletion from a Profile lifecycle callback fails with a conflict before it reserves any conversation.
 
-`create()` synchronously adds a conversation with empty history. Use `createInitialized()` to commit initial records and uploads before the conversation becomes visible. Pass `null` as the origin for a fresh conversation. For a fork, the caller projects the source branch and Sessions validates the projected entries against that branch. The projection callback receives the destination identity before publication.
+`create()` synchronously adds a conversation with empty history. Use `createInitialized()` to commit initial records and uploads before the conversation becomes visible. Pass `null` for a fresh conversation. For a fork, supply a source position and a projection of its branch prefix. Sessions validates the prefix and records its final entry in the destination's origin. The initialization callback receives the resulting destination before publication.
 
 Initialized creation and deletion share a resource transaction queue. Sessions journals the unpublished destination, writes its history and original uploads, and then publishes it in the catalog with its history index ready to read. Recovery removes any destination left in the journal.
 

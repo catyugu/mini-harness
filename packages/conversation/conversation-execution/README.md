@@ -77,9 +77,9 @@ See [execution](../../../docs/subsystems/execution.md) and [the Session Log form
 
 ## Branch and fork
 
-`selectBranch(id, { leafId, expectedLeafId })` updates the active history position and leaves the session idle. Branch selection and revision share admission checks for the execution lane, user waits, pending input, and the expected history position. `fork(id, { sourceEntryId, ownerId, title })` builds the inheritable history and opens an independent session. Use a null `ownerId` for an independently owned fork and a null `sourceEntryId` for empty history.
+`selectBranch(id, { leafId, expectedLeafId })` updates the active history position and leaves the session idle. Branch selection and revision share admission checks for the execution lane, user waits, pending input, and the expected history position. `fork(id, { sourceEntryId, ownerId, title })` opens an independent session from the [complete history prefix](../../../docs/session-log.md#independent-forks) through the requested position. Use a null `ownerId` for an independently owned fork and a null `sourceEntryId` for empty history.
 
-`toolCallPosition(id, runId, callId)` returns the Assistant node that issued the tool call and its parent. It searches the active Run on the selected branch and raises `not_found` if the call is absent. Use `entryId` to track whether the call remains on a branch or `parentId` to fork before the tool-call batch. A null parent denotes empty history.
+`toolCallPosition(id, runId, callId)` returns the history entry ID of the Assistant message that issued the tool call. It searches the active Run on the selected branch and raises `not_found` if the call is absent.
 
 | Method and route                            | Contract                                                                                                  |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------- |

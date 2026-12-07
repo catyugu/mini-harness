@@ -4,7 +4,7 @@ import { freezeJson } from '@mini-harness/platform/json';
 import type {
   SessionCommit,
   SessionHistoryPosition,
-  SessionSnapshot,
+  SessionInitialization,
   Sessions,
 } from '@mini-harness/sessions/records';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
@@ -563,7 +563,7 @@ export class ConversationExecution implements ConversationExecutionPort {
   selectBranch(id: string, { leafId, expectedLeafId }: BranchSelectionInput) {
     assertHistoryPointer(leafId);
     this.withHistoryChange(id, expectedLeafId, (log) => {
-      if (leafId !== log.leafId) assertCompleteHistory(log, log.branch(leafId), leafId);
+      if (leafId !== log.leafId) assertCompleteHistory(log, leafId);
     });
     if (leafId !== expectedLeafId) this.registry.log(id).select(leafId, expectedLeafId);
   }
@@ -575,31 +575,27 @@ export class ConversationExecution implements ConversationExecutionPort {
   private createSession(
     input: { ownerId: string | null; title?: string },
     origin: SessionOrigin | null,
-    initialize?: (session: Readonly<SessionRecord>) => Omit<SessionSnapshot, 'entries'>,
+    initialize?: (session: Readonly<SessionRecord>) => SessionInitialization,
   ) {
     this.assertOpen();
     const { title } = input;
     if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
       throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
-    if (origin === null)
-      return this.registry.createInitialized(input, null, (session) => {
+    if (origin) assertHistoryPointer(origin.entryId);
+    return this.registry.createInitialized(
+      input,
+      origin && { ...origin, project: snapshotEntries },
+      (session) => {
         this.assertOpen();
-        return { ...initialize?.(session), entries: [] };
-      });
-    const { sessionId, entryId } = origin;
-    assertHistoryPointer(entryId);
-    return this.registry.createInitialized(input, { sessionId, entryId }, (log, branch, session) => {
-      this.assertOpen();
-      assertCompleteHistory(log, branch, entryId);
-      const target = scopeTarget(this.ctx, this.registry.runScope(sessionId));
-      const permission = this.ctx.bail(target, 'conversation/fork-initialization', sessionId);
-      const { initialization = [], attachments } = initialize?.(session) ?? {};
-      return {
-        entries: snapshotEntries(log, branch),
-        initialization: permission ? [...initialization, permission] : initialization,
-        attachments,
-      };
-    });
+        const initial = initialize?.(session);
+        if (!origin) return initial;
+        const { sessionId } = origin;
+        const target = scopeTarget(this.ctx, this.registry.runScope(sessionId));
+        const permission = this.ctx.bail(target, 'conversation/fork-initialization', sessionId);
+        if (!permission) return initial;
+        return { ...initial, initialization: [...(initial?.initialization ?? []), permission] };
+      },
+    );
   }
 
   toolCallPosition(id: string, runId: string, callId: string) {
@@ -614,7 +610,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           message.message.role === 'assistant' &&
           message.message.content.some((part) => part.type === 'toolCall' && part.id === callId)
         )
-          return { entryId: entry.id, parentId: entry.parentId };
+          return entry.id;
         entryId = entry.parentId;
       }
       throw new DomainError('not_found', 'Tool call not found in active conversation history');

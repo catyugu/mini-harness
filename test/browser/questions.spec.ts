@@ -36,6 +36,7 @@ test('questions and terminal approvals share panels and preserve a paged draft',
   const approval = page.getByText('Interactive terminal', { exact: true });
   await expect(question).toBeVisible();
   await expect(approval).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fork conversation here' })).toBeVisible();
   const custom = page.getByRole('textbox', { name: 'Your own answer' });
   if (!(await custom.isVisible())) await question.click();
   const stable = page.getByRole('radio', { name: 'Stable' });

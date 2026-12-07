@@ -11,12 +11,12 @@ import { freezeJson } from '@mini-harness/platform/json';
 import { randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
 import type {
-  EmptySessionInitialization,
-  ForkSessionInitialization,
   PluginRecordQuery,
   RecordOwner,
   SessionChange,
   SessionHistoryPosition,
+  SessionHistorySource,
+  SessionInitialization,
   SessionRecords,
   Sessions,
 } from './records.ts';
@@ -215,37 +215,39 @@ export class SessionRegistry implements Sessions {
     return this.publish(this.newSession(input, null));
   }
 
-  createInitialized(...initialization: EmptySessionInitialization): Promise<SessionRecord>;
-  createInitialized(...initialization: ForkSessionInitialization): Promise<SessionRecord>;
-  createInitialized(...[input, origin, project]: EmptySessionInitialization | ForkSessionInitialization) {
+  createInitialized(
+    input: Parameters<Sessions['createInitialized']>[0],
+    from: SessionHistorySource | null,
+    initialize?: (destination: Readonly<SessionRecord>) => SessionInitialization | undefined,
+  ) {
     return this.transactResources(async () => {
       await this.cleanResources();
-      const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
+      const source = from && this.assertAvailable(from.sessionId);
+      const entries = from
+        ? this.inspectLog(from.sessionId, (log) => {
+            const branch = Object.freeze(log.branch(from.entryId));
+            const entries = from.project(log, branch);
+            if (
+              entries.length > branch.length ||
+              entries.some(
+                (entry, index) =>
+                  !isHistoryNode(entry) ||
+                  entry.id !== branch[index].id ||
+                  entry.parentId !== branch[index].parentId ||
+                  entry.timestamp !== branch[index].timestamp,
+              )
+            )
+              throw new DomainError('invalid_input', 'Snapshot must match a prefix of the source branch');
+            return entries;
+          })
+        : [];
+      const origin = source && { sessionId: source.id, entryId: entries.at(-1)?.id ?? null };
       const session = Object.freeze(
         this.newSession(source ? { ...input, workspaceId: source.workspaceId } : input, origin),
       );
-      const { branch, snapshot } =
-        origin === null
-          ? { branch: [], snapshot: project(session) }
-          : this.inspectLog(origin.sessionId, (log) => {
-              const branch = Object.freeze(log.branch(origin.entryId));
-              return { branch, snapshot: project(log, branch, session) };
-            });
-      const { entries, initialization = [], attachments = [] } = snapshot;
-      if (
-        entries.length !== branch.length ||
-        entries.some(
-          (entry, index) =>
-            !isHistoryNode(entry) ||
-            entry.id !== branch[index].id ||
-            entry.parentId !== branch[index].parentId ||
-            entry.timestamp !== branch[index].timestamp,
-        )
-      )
-        throw new DomainError('invalid_input', 'Snapshot does not match the source branch');
-
       const history = new SessionHistory(session.id);
       history.loadEntries(structuredClone(entries).map((entry, index) => ({ ...entry, seq: index + 1 })));
+      const { initialization = [], attachments = [] } = initialize?.(session) ?? {};
       for (const event of initialization) {
         if (event.type !== 'plugin-record' || event.scope !== 'session')
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');

@@ -5,7 +5,7 @@ Subagents is an optional Cordis plugin for cooperation between conversations in 
 ## Tools
 
 - `spawn` starts a child with an empty history and submits the requested task.
-- `fork` starts a child with inherited history and submits the requested task. It copies the committed history through the position immediately before the assistant message that opened the active tool-call batch. This excludes the whole batch, including any sibling tool results already committed. The child shares the workspace but has independent history and execution.
+- `fork` starts a child with inherited history and submits the requested task. The calling tool's Assistant message is the requested position for the [history snapshot](../../docs/session-log.md#independent-forks). The child shares the workspace and has independent history and execution.
 - `list_agents` lists every other Session in the caller's ownership tree with its title and available Run status. This includes ancestors, siblings and descendants.
 - `send_message` delivers to another Session in the same tree. It defaults to Steer and also accepts Interrupt and Queue. Sending leaves the sender's Run active. An idle recipient wakes automatically unless paused.
 - `subagent_control` supports `status`, `wait` and `stop`. Status and wait can target another Session in the same tree. Stop is limited to a direct child and requires a matching active Run. It pauses automatic delivery in that child before requesting cancellation.

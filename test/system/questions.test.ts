@@ -65,6 +65,17 @@ test('blocking questions validate a whole batch, settle once and resume the orig
   assert.equal((await request(base)).body[0].requestId, requestId);
   assert.doesNotMatch(JSON.stringify(mock.requests[0].tools), /"name":"shell"/);
 
+  const active = execution.currentRun(id);
+  assert.ok(active);
+  const fork = await execution.fork(id, { sourceEntryId: origin.entryId, ownerId: null });
+  assert.equal(execution.currentRun(id), active);
+  assert.equal(active.signal.aborted, false);
+  assert.equal(execution.history(id).leafId, origin.entryId);
+  assert.deepEqual(questions.get(id, requestId), opening.request);
+  assert.deepEqual(questions.list(fork.id), []);
+  assert.deepEqual(execution.queue(fork.id), []);
+  assert.equal(execution.info(fork.id), undefined);
+
   const opened = sessions.pluginRecords<QuestionEvent>(id, 'questions')[0];
   assert.equal(opened.data.type, 'question.opened');
   assert.ok(Math.abs(expiresAt - Date.parse(opened.timestamp) - 300000) <= 1000);
@@ -107,8 +118,8 @@ test('blocking questions validate a whole batch, settle once and resume the orig
   assert.equal(await timed.work, 'Continued');
 
   const stopped = await run('Ask before stop');
-  const active = execution.currentRun(id);
-  assert.ok(active && execution.stop(id, active.id));
+  const stoppedRun = execution.currentRun(id);
+  assert.ok(stoppedRun && execution.stop(id, stoppedRun.id));
   await stopped.work.catch(() => {});
   assert.deepEqual(questions.get(id, stopped.request.requestId)?.end, {
     type: 'question.closed',

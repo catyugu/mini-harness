@@ -26,6 +26,7 @@ function setup(ctx: Context) {
   const timers = new Map<string, NodeJS.Timeout>();
   const waiters = new Map<string, Set<Waiter>>();
   const listeners = new Set<Listener>();
+  // Session Log change listeners run synchronously before the committed event reaches this projection.
   const committing = new Set<string>();
   let stopping = false;
 
@@ -35,7 +36,7 @@ function setup(ctx: Context) {
       () => {
         try {
           if (Date.now() < expiresAt) schedule(request);
-          else finish(presentation, requestId, { type: 'question.closed', requestId, reason: 'timeout' });
+          else finish(presentation, { type: 'question.closed', requestId, reason: 'timeout' });
         } catch (error) {
           timers.delete(requestId);
           ctx.logger.warn('Could not expire question %s: %s', requestId, String(error));
@@ -125,7 +126,8 @@ function setup(ctx: Context) {
     });
   }
 
-  function finish(id: string, requestId: string, decision: QuestionEnd) {
+  function finish(id: string, decision: QuestionEnd) {
+    const { requestId } = decision;
     const request = requireRequest(id, requestId);
     if (request.end) return request.end;
     const end: QuestionEnd =
@@ -174,7 +176,7 @@ function setup(ctx: Context) {
         for (const request of requests.values()) {
           if (request.end) continue;
           try {
-            finish(id, request.requestId, {
+            finish(id, {
               type: 'question.closed',
               requestId: request.requestId,
               reason: 'plugin_disabled',
@@ -221,12 +223,11 @@ function setup(ctx: Context) {
       },
       get: (id, requestId) => projection(id).get(requestId),
       list: (id) => [...projection(id).values()],
-      answer: (id, requestId, answers) =>
-        finish(id, requestId, { type: 'question.answered', requestId, answers }),
+      answer: (id, requestId, answers) => finish(id, { type: 'question.answered', requestId, answers }),
       close(id, requestId, reason) {
         if (!closeReasons.includes(reason))
           throw new DomainError('invalid_input', 'Invalid question close reason');
-        return finish(id, requestId, { type: 'question.closed', requestId, reason });
+        return finish(id, { type: 'question.closed', requestId, reason });
       },
       async wait(id, requestId, signal) {
         signal.throwIfAborted();

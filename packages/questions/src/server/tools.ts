@@ -50,7 +50,6 @@ function setup(ctx: Context) {
     harnessConversationExecution: execution,
   } = ctx;
   const producer = producerId(ctx);
-  const blocked = new Map<string, number>();
   // The Session Log and Inbox own delivery state. These IDs only schedule retries when capacity frees.
   const retry = new Map<string, Set<string>>();
   let stopping = false;
@@ -79,32 +78,28 @@ function setup(ctx: Context) {
     return false;
   }
 
-  function deliver(request: QuestionRequest, end: QuestionEnd) {
-    const { presentation: id, requestId } = request;
-    const pending = retry.get(id) ?? new Set<string>();
+  function deliver(request: QuestionRequest) {
+    const { presentation: id, requestId, end } = request;
+    if (stopping || !end || (end.type === 'question.closed' && end.reason !== 'declined')) return;
+    const pending = retry.get(id);
     try {
-      const messageId = 'question:' + requestId;
-      if (!execution.hasInbox(id, messageId) && onBranch(request)) {
+      if (sessions.get(id) && onBranch(request)) {
         execution.send(id, {
-          messageId,
+          messageId: 'question:' + requestId,
           mode: 'steer',
           origin: { source: 'plugin', label: 'User question' },
           message: 'User response to a question\n' + JSON.stringify(inboxReply(request, end)),
         });
       }
-      pending.delete(requestId);
-      if (!pending.size) retry.delete(id);
     } catch (error) {
-      if (!pending.has(requestId))
-        ctx.logger.warn('Could not deliver question %s: %s', requestId, String(error));
-      pending.add(requestId);
-      retry.set(id, pending);
+      if (pending?.has(requestId)) return;
+      ctx.logger.warn('Could not deliver question %s: %s', requestId, String(error));
+      if (pending) pending.add(requestId);
+      else retry.set(id, new Set([requestId]));
+      return;
     }
-  }
-
-  function deliverReply(request: QuestionRequest, end: QuestionEnd) {
-    if (stopping || !sessions.get(request.presentation)) return;
-    if (end.type === 'question.answered' || end.reason === 'declined') deliver(request, end);
+    pending?.delete(requestId);
+    if (pending?.size === 0) retry.delete(id);
   }
 
   function close(request: QuestionRequest, reason: CloseReason) {
@@ -124,7 +119,7 @@ function setup(ctx: Context) {
         const call = owned(request);
         if (!call) continue;
         if (request.end) {
-          if (call.mode === 'non_blocking') deliverReply(request, request.end);
+          if (call.mode === 'non_blocking') deliver(request);
         } else if (call.mode === 'blocking' && execution.currentRun(id)?.id !== call.runId) {
           close(request, 'interrupted');
         } else if (!onBranch(request)) close(request, 'branch_changed');
@@ -137,23 +132,19 @@ function setup(ctx: Context) {
   ctx.on('harness/seal', () => {
     stopping = true;
   });
-  ctx.on('conversation/waiting-for-user', (id) => {
-    if (blocked.has(id)) return true;
-  });
   ctx.on('conversation/inbox-changed', (id) => {
     if (!retry.has(id)) return;
     queueMicrotask(() => {
       if (ctx.fiber.signal.aborted || stopping || sessions.logError(id) || !sessions.get(id)) return;
       for (const requestId of [...(retry.get(id) ?? [])]) {
         const request = questions.get(id, requestId);
-        if (request?.end) deliverReply(request, request.end);
+        if (request) deliver(request);
       }
     });
   });
   ctx.effect(() =>
     questions.subscribe((event, request) => {
-      if (event.type !== 'question.opened' && owned(request)?.mode === 'non_blocking')
-        deliverReply(request, event);
+      if (event.type !== 'question.opened' && owned(request)?.mode === 'non_blocking') deliver(request);
     }),
   );
   ctx.effect(() => {
@@ -204,7 +195,7 @@ function setup(ctx: Context) {
             authorize(caller, id, askName, signal);
             if (!executionId)
               throw new DomainError('invalid_input', 'Questions require an active conversation Run');
-            const { entryId } = execution.toolCallPosition(id, executionId, callId);
+            const entryId = execution.toolCallPosition(id, executionId, callId);
             const request = questions.open({
               presentation: id,
               origin: { sessionId: id, entryId },
@@ -214,16 +205,16 @@ function setup(ctx: Context) {
             });
             const { requestId, expiresAt } = request;
             if (mode === 'non_blocking') return result({ requestId, status: 'pending', expiresAt });
-            blocked.set(id, (blocked.get(id) ?? 0) + 1);
-            ctx.emit('conversation/waiting-for-user-changed', id);
+            const stopWaiting = ctx.on('conversation/waiting-for-user', (sessionId) => {
+              if (sessionId === id) return true;
+            });
             try {
+              ctx.emit('conversation/waiting-for-user-changed', id);
               return result(questionResult(await questions.wait(id, requestId, signal)));
             } finally {
+              stopWaiting();
               if (signal.aborted && !stopping)
                 close(request, ctx.fiber.signal.aborted ? 'plugin_disabled' : 'cancelled');
-              const count = blocked.get(id)! - 1;
-              if (count) blocked.set(id, count);
-              else blocked.delete(id);
               ctx.emit('conversation/waiting-for-user-changed', id);
             }
           },
