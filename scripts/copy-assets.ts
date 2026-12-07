@@ -1,21 +1,30 @@
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, posix } from 'node:path';
+import { workspaceExport, workspacePackages } from './workspace.ts';
 
 const require = createRequire(import.meta.url);
-for (const { name, parentPath } of readdirSync('packages', { withFileTypes: true })) {
-  const source = join(parentPath, name, 'src');
-  for (const asset of readdirSync(source, { recursive: true, withFileTypes: true })) {
+const workspace = workspacePackages();
+for (const { directory } of workspace.values()) {
+  if (directory.startsWith('vendor/')) {
+    for (const notice of ['LICENSE', 'README.md']) {
+      const source = join(directory, notice);
+      if (existsSync(source)) copyFileSync(source, join('dist', source));
+    }
+    continue;
+  }
+  for (const asset of readdirSync(join(directory, 'src'), { recursive: true, withFileTypes: true })) {
     if (!asset.isFile() || asset.name.endsWith('.ts')) continue;
     const file = join(asset.parentPath, asset.name);
-    const target = join('dist/packages', name, 'src', relative(source, file));
+    const target = join('dist', file);
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(file, target);
   }
 }
 
-const primitivesVendor = 'packages/ui-primitives/src/browser/vendor';
+const { target: primitives } = workspaceExport(workspace, '@mini-harness/ui-primitives/plugin/ui-primitives');
+const primitivesVendor = posix.join(posix.dirname(primitives), 'vendor');
 const vendorOutput = join('dist', primitivesVendor);
 mkdirSync(vendorOutput, { recursive: true });
 copyFileSync(join(dirname(require.resolve('marked')), 'marked.esm.js'), join(vendorOutput, 'marked.js'));
@@ -46,17 +55,11 @@ for (const font of readdirSync(join(katex, 'fonts'))) {
   if (font.endsWith('.woff2')) copyFileSync(join(katex, 'fonts', font), join(fonts, font));
 }
 
-for (const owner of readdirSync('vendor', { withFileTypes: true })) {
-  if (!owner.isDirectory()) continue;
-  for (const notice of ['LICENSE', 'README.md']) {
-    const source = join('vendor', owner.name, notice);
-    if (existsSync(source)) copyFileSync(source, join('dist/vendor', owner.name, notice));
-  }
-}
-
+const { target: conversation } = workspaceExport(workspace, '@mini-harness/conversation/plugin/conversation');
+const editorEntry = join(dirname(conversation), 'editor-vendor.ts');
 const editor = await build({
-  entryPoints: ['packages/conversation/src/browser/conversation/editor-vendor.ts'],
-  outfile: 'dist/packages/conversation/src/browser/conversation/editor-vendor.js',
+  entryPoints: [editorEntry],
+  outfile: join('dist', editorEntry.replace(/\.ts$/, '.js')),
   bundle: true,
   format: 'esm',
   minify: true,
@@ -64,7 +67,7 @@ const editor = await build({
   metafile: true,
 });
 
-const notices = 'dist/packages/conversation/src/browser/vendor';
+const notices = join('dist', dirname(conversation), '..', 'vendor');
 mkdirSync(notices, { recursive: true });
 for (const path of Object.keys(editor.metafile.inputs)) {
   if (!path.split(/[\\/]/).includes('node_modules')) continue;

@@ -1,6 +1,6 @@
 # Application composition
 
-[Host](../../packages/host/README.md) selects the [YAML Profile](../profiles.md), creates the root Context and provides launch resources. It mounts the Profile Include as an ordinary plugin. The server Loader owns its application Entries and scoped Entry groups. The module resolver uses Node ESM and maps SDK imports to the running installation.
+[Host](../../packages/app/host/README.md) selects the [YAML Profile](../profiles.md), creates the root Context and provides launch resources. It mounts the Profile Include as an ordinary plugin. The server Loader owns its application Entries and scoped Entry groups. The module resolver uses Node ESM and maps SDK imports to the running installation.
 
 1. The launcher acquires the instance lock. The Profile Include owns its YAML and mounts enabled Entries in one subtree. [Cordis](../cordis.md) activates consumers as their injected services become available.
 2. The scope binding plugin maps its child Entry declarations to Cordis groups using domain-owned identities and ancestry. The Loader applies one recursive Entry composition and Cordis Fibers own its lifetime. See [scoped providers](../scoped-providers.md).

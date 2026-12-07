@@ -1,6 +1,6 @@
 # Scoped service composition
 
-Application, workspace and session entries use the same Cordis plugin contract. The configuration selects which services a resource inherits and where a replacement is mounted. Runtime scope identity and persistent Profile addresses are separate contracts; [Plugin API](../packages/plugin-api/README.md#scope-contracts) owns their helper types and functions.
+Application, workspace and session entries use the same Cordis plugin contract. The configuration selects which services a resource inherits and where a replacement is mounted. Runtime scope identity and persistent Profile addresses are separate contracts; [Plugin API](../packages/plugins/plugin-api/README.md#scope-contracts) owns their helper types and functions.
 
 ## Configure a replacement
 
@@ -60,4 +60,4 @@ The built-in workspace catalog, session registry and model store are application
 
 Runtime scope keys are opaque objects. Sessions exposes standing and execution identities through `scope(id)` and `runScope(id)`; workspace ancestry follows the optional Workspace provider's lifetime. The Web plugin editor manages top-level entries only. These are contribution-routing mechanisms, not access boundaries: read-only conversation policy and File Access retain their own contracts; the Process provider controls where commands run.
 
-See [composition](subsystems/composition.md), [Plugins](../packages/plugins/README.md) and the [scoped example](examples/scoped-tool/plugin.ts) for the cooperating owners.
+See [composition](subsystems/composition.md), [Plugins](../packages/plugins/plugins/README.md) and the [scoped example](examples/scoped-tool/plugin.ts) for the cooperating owners.

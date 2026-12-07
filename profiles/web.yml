@@ -20,14 +20,14 @@ plugins:
   - id: core:primitives
     browser: mini-harness/plugins/ui-primitives
     styles:
-      - ../packages/ui-primitives/src/browser/style.css
-      - ../packages/ui-primitives/src/browser/vendor/katex.min.css
+      - ../packages/ui/ui-primitives/src/browser/style.css
+      - ../packages/ui/ui-primitives/src/browser/vendor/katex.min.css
   - id: layout
     browser: mini-harness/plugins/ui-layout
     styles:
-      - ../packages/ui-layout/src/browser/frame.css
-      - ../packages/ui-layout/src/browser/responsive.css
-      - ../packages/ui-layout/src/browser/panels.css
+      - ../packages/ui/ui-layout/src/browser/frame.css
+      - ../packages/ui/ui-layout/src/browser/responsive.css
+      - ../packages/ui/ui-layout/src/browser/panels.css
   - id: workspace-web
     module: mini-harness/plugins/workspaces-web
     browserFor: workspace
@@ -42,7 +42,10 @@ plugins:
     browserFor: tool-policy
   - id: agent-reasoning
     browser: mini-harness/plugins/agent-reasoning-browser
-    styles: [../packages/conversation-execution/src/browser/reasoning.css]
+    styles: [../packages/conversation/conversation/src/browser/reasoning.css]
+  - id: agent
+    browser: mini-harness/plugins/agent-web
+    styles: [../packages/agent/agent-web/src/browser/style.css]
   - id: context-management-web
     module: mini-harness/plugins/context-management-web
     browserFor: context-management
@@ -75,15 +78,15 @@ plugins:
     module: mini-harness/plugins/git-diff
   - id: navigation
     browser: mini-harness/plugins/conversation-navigation
-    styles: [../packages/conversation/src/browser/navigation/style.css]
+    styles: [../packages/conversation/conversation/src/browser/navigation/style.css]
   - id: workspace-navigation
     browser: mini-harness/plugins/workspace-navigation
-    styles: [../packages/conversation/src/browser/workspace/style.css]
+    styles: [../packages/conversation/conversation/src/browser/workspace/style.css]
   - id: conversation-state
     module: mini-harness/plugins/conversation-state
   - id: conversation
     browser: mini-harness/plugins/conversation
-    styles: [../packages/conversation/src/browser/conversation/style.css]
+    styles: [../packages/conversation/conversation/src/browser/conversation/style.css]
     live: true
   - id: composer
     browser: mini-harness/plugins/conversation-composer

@@ -1,0 +1,345 @@
+import type { Context } from 'mini-harness/cordis';
+import { attachmentLimits } from '@mini-harness/input/attachment';
+import { decodedSize } from './attachment-card.ts';
+import type { ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { Attachment } from '@mini-harness/input/message';
+import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
+import { readFailedInput, reviseInput, sendInput } from '../inbox-client.ts';
+import { isRunning } from '@mini-harness/conversation-execution/stream';
+import type { Completer, ComposerDraft, ComposerModel } from '../composer-api.ts';
+import { CommandRegistry } from './commands.ts';
+
+interface Draft {
+  text: string;
+  attachments: (Attachment & { originalIndex?: number })[];
+  options: ModelOptions;
+  revision?: { title: string; target: RevisionTarget; imageCount: number };
+  cursor?: { start: number; end: number };
+  version: number;
+  loading: number;
+  failedRun?: string;
+  attachmentError?: string;
+  submissionError?: string;
+}
+
+interface Drafts {
+  input: Draft;
+  edit?: Draft;
+  submitting?: true;
+}
+
+export function createComposerModel(ctx: Context): ComposerModel {
+  const signal = ctx.fiber.signal;
+  const {
+    miniConversation: control,
+    miniSelection: selection,
+    miniRunProjection: runs,
+    miniSessions: sessions,
+  } = ctx;
+  const changes = new EventTarget();
+  const commands = new CommandRegistry(),
+    completions = new Map<string, Completer>();
+  const blank = (): Draft => ({ options: {}, text: '', attachments: [], version: 0, loading: 0 });
+  const drafts = new Map<string, Drafts>();
+  const key = () => selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
+  function entryFor(key: string) {
+    let entry = drafts.get(key);
+    if (!entry) {
+      entry = { input: blank() };
+      drafts.set(key, entry);
+    }
+    return entry;
+  }
+  const entry = () => entryFor(key());
+  const draft = () => entry().edit ?? entry().input;
+  const busy = () => runs.get().status === 'loading' || entry().submitting;
+  let snapshot: { owner: Draft; value: ComposerDraft } | undefined;
+  function change(focus = false) {
+    snapshot = undefined;
+    changes.dispatchEvent(new CustomEvent('change', { detail: focus }));
+  }
+  function changed(current: Draft, focus = false) {
+    current.version++;
+    if (current === draft()) change(focus);
+  }
+  function edited(current: Draft, focus = false) {
+    delete current.failedRun;
+    delete current.submissionError;
+    changed(current, focus);
+  }
+  let selected = key();
+  selection.subscribe(() => {
+    const next = key();
+    if (next !== selected) {
+      selected = next;
+      change();
+    }
+  }, signal);
+  function clearAccepted(owner: Drafts, current: Draft, version: number) {
+    if (current.version === version) {
+      if (owner.edit === current) delete owner.edit;
+      else if (owner.input === current) owner.input = blank();
+    }
+    if (entry() === owner) change();
+  }
+  const register: ComposerModel['command'] = (command) => {
+    const dispose = commands.register(command);
+    change();
+    return () => {
+      dispose();
+      change();
+    };
+  };
+  async function submit(
+    input: RunSubmission,
+    options: ModelOptions,
+    revision?: RevisionTarget & { removedImages: number[] },
+  ) {
+    let id = selection.activeConversation;
+    let visit = selection.signal;
+    const workspace = selection.selectedWorkspace;
+    const running = isRunning(runs.get().run);
+    if (revision && running) throw new Error('Wait for the current operation to finish.');
+    input = { ...input, ...options, mode: ctx.bail('composer/delivery') ?? input.mode };
+    const reason = ctx.bail('composer/before-send', input);
+    if (reason !== undefined) throw new Error(reason);
+    if (!id) {
+      if (!workspace) throw new Error('Add a workspace before starting a conversation.');
+      const origin = 'workspace:' + workspace;
+      const owner = entryFor(origin);
+      id = (await sessions.create(workspace)).id;
+      drafts.set(id, owner);
+      drafts.delete(origin);
+      await ctx.parallel('conversation/initialize', workspace, id);
+      if (!visit.aborted) {
+        void control.activate(id);
+        visit = selection.signal;
+      }
+    }
+    if (revision) {
+      const run = await reviseInput(ctx, id, { ...input, ...revision });
+      if (!visit.aborted) await runs.refresh();
+      return run;
+    }
+    await sendInput(ctx, id, input);
+    if (!visit.aborted) void runs.refresh();
+  }
+
+  async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
+    const version = current.version;
+    delete current.submissionError;
+    owner.submitting = true;
+    change();
+    try {
+      await work();
+    } catch (error) {
+      if (version === current.version && !(error instanceof DOMException && error.name === 'AbortError'))
+        current.submissionError = error instanceof Error ? error.message : String(error);
+    } finally {
+      delete owner.submitting;
+      if (entry() === owner) change();
+    }
+  }
+
+  async function send() {
+    const owner = entry();
+    const current = owner.edit ?? owner.input;
+    if (busy() || current.loading) return;
+    const { revision, version, text } = current;
+    const attachments = current.attachments
+      .filter(({ originalIndex }) => originalIndex === undefined)
+      .map(({ name, mimeType, data }) => ({ name, mimeType, data }));
+    const originalImages = current.attachments.flatMap(({ originalIndex }) =>
+      originalIndex === undefined ? [] : [originalIndex],
+    );
+    const removedImages = revision
+      ? Array.from({ length: revision.imageCount }, (_, index) => index).filter(
+          (index) => !originalImages.includes(index),
+        )
+      : [];
+    if (!text.trim() && !attachments.length && (revision?.imageCount ?? 0) === removedImages.length) return;
+    const input = { message: text, attachments };
+    await withSubmission(owner, current, async () => {
+      const run = await submit(input, current.options, revision && { ...revision.target, removedImages });
+      if (!run || run.inputEntryId !== null) clearAccepted(owner, current, version);
+      else if (version === current.version && run.state === 'failed') current.failedRun = run.id;
+    });
+  }
+
+  return {
+    draft(): ComposerDraft {
+      const current = draft();
+      if (snapshot?.owner === current) return snapshot.value;
+      const value = Object.freeze({
+        text: current.text,
+        editTitle: current.revision?.title,
+        loading: current.loading > 0,
+        awaitingAcceptance: Boolean(entry().submitting),
+        attachmentError: current.attachmentError,
+        submissionError: current.submissionError,
+        options: Object.freeze({ ...current.options }),
+        attachments: Object.freeze(
+          current.attachments.map(({ name, mimeType, data }) => Object.freeze({ name, mimeType, data })),
+        ),
+      });
+      snapshot = { owner: current, value };
+      return value;
+    },
+    subscribe(listener, signal) {
+      changes.addEventListener(
+        'change',
+        (event) => {
+          if (event instanceof CustomEvent) listener(event.detail === true);
+        },
+        { signal },
+      );
+    },
+    setOptions(options) {
+      const current = draft();
+      current.options = structuredClone(options);
+      delete current.submissionError;
+      changed(current);
+    },
+    setText(text, start = text.length, end = start) {
+      const current = draft();
+      current.cursor = { start, end };
+      if (current.text !== text) {
+        current.text = text;
+        edited(current);
+      }
+    },
+    insert(text) {
+      const current = draft(),
+        position = current.cursor ?? { start: current.text.length, end: current.text.length };
+      const before = current.text.slice(0, position.start);
+      if (text.startsWith('/') && /\S$/.test(before)) text = ' ' + text;
+      current.text = before + text + current.text.slice(position.end);
+      const cursor = before.length + text.length;
+      current.cursor = { start: cursor, end: cursor };
+      edited(current, true);
+    },
+    cursor() {
+      const current = draft();
+      return current.cursor?.start ?? current.text.length;
+    },
+    async addFiles(incoming) {
+      if (!incoming.length) return;
+      const current = draft();
+      if (current.attachments.length + current.loading + incoming.length > attachmentLimits.count) {
+        current.attachmentError = 'Attach at most eight files';
+        change();
+        return;
+      }
+      delete current.attachmentError;
+      current.loading += incoming.length;
+      edited(current);
+      try {
+        const added = await Promise.all(
+          incoming.map(async (file) => {
+            if (file.size > attachmentLimits.fileBytes) throw new Error('Files: up to 6 MiB each');
+            const data = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result).split(',')[1]);
+              reader.onerror = () => reject(new Error('Could not read ' + file.name));
+              reader.readAsDataURL(file);
+            });
+            signal.throwIfAborted();
+            return { name: file.name, mimeType: file.type || 'application/octet-stream', data };
+          }),
+        );
+        if (
+          [...current.attachments, ...added].reduce((total, file) => total + decodedSize(file.data), 0) >
+          attachmentLimits.totalBytes
+        )
+          throw new Error('Attachments exceed 12 MiB per message');
+        current.attachments = [...current.attachments, ...added];
+        delete current.submissionError;
+        current.version++;
+      } catch (error) {
+        current.attachmentError = error instanceof Error ? error.message : String(error);
+      } finally {
+        current.loading -= incoming.length;
+        if (!signal.aborted && current === draft()) change();
+      }
+    },
+    removeAttachment(index) {
+      const current = draft();
+      if (Number.isInteger(index) && index >= 0 && index < current.attachments.length) {
+        current.attachments = current.attachments.filter((_, i) => i !== index);
+        delete current.attachmentError;
+        edited(current);
+      }
+    },
+    cancelEdit() {
+      delete entry().edit;
+      change(true);
+    },
+    beginEdit({ title, text, images, attachments, revision }) {
+      if (!selection.activeConversation) throw new Error('Open a conversation before editing a message.');
+      if (isRunning(runs.get().run) || busy()) throw new Error('Wait for the current operation to finish.');
+      const owner = entry();
+      const edit: Draft = {
+        ...blank(),
+        text,
+        revision: { title, target: structuredClone(revision), imageCount: images.length },
+        attachments: [
+          ...structuredClone(images).map((file, originalIndex) => ({ ...file, originalIndex })),
+          ...structuredClone(attachments),
+        ],
+      };
+      owner.edit = edit;
+      change(true);
+      return () => {
+        if (owner.edit !== edit) return;
+        delete owner.edit;
+        if (owner === entry() && !signal.aborted) change();
+      };
+    },
+    matchCommands: (query) => commands.match(query),
+    completer: (trigger) => completions.get(trigger),
+    command: register,
+    completion(trigger, complete) {
+      if (trigger === '/' || !/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
+        throw new Error('Invalid or duplicate completion trigger: ' + trigger);
+      completions.set(trigger, complete);
+      change();
+      return () => {
+        completions.delete(trigger);
+        change();
+      };
+    },
+    send,
+    async retry() {
+      const id = selection.activeConversation;
+      const { run } = runs.get();
+      if (!id || run?.state !== 'failed' || busy()) return;
+      const owner = entry();
+      const current = draft();
+      if (run.inputEntryId === null && current.failedRun === run.id) return send();
+      const visit = selection.signal;
+      const version = current.version;
+      await withSubmission(owner, current, async () => {
+        const input = await readFailedInput(ctx, id, run.id, visit);
+        if (visit.aborted || runs.get().run?.id !== run.id) return;
+        if (!input) throw new Error('This run did not accept a message. Check the draft and send it again.');
+        const { missing, ...submission } = input;
+        if (missing.length) {
+          if (version !== current.version) return;
+          if (current === draft() && !current.text && !current.attachments.length && !current.revision) {
+            current.text = submission.message;
+            current.attachments = submission.attachments;
+            current.options = {
+              model: submission.model,
+              thinkingLevel: submission.thinkingLevel,
+              ...current.options,
+            };
+            edited(current, true);
+          }
+          current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';
+          return;
+        }
+        await submit(submission, current.options);
+      });
+    },
+  };
+}

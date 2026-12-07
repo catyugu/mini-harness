@@ -2,7 +2,16 @@
 
 mini-harness is a native agent harness distributed as one npm package. The application is a composition of Cordis plugins. The private workspace packages define source ownership. The build assembles the installed manifest and its public exports in `dist`. See [Distribution](development.md#distribution).
 
-## Boundaries and dependency direction
+## Source, composition and lifetime
+
+| Relationship        | Defined by                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| Source ownership    | Workspace manifests and [package directories](packages.md) grouped by related capabilities. |
+| Module dependencies | Declared package dependencies and public exports.                                           |
+| Plugin composition  | YAML Profiles and Cordis service declarations, including scoped replacements.               |
+| Runtime lifetime    | The Fiber owning a service, effect or child composition.                                    |
+
+## Dependency direction
 
 ```mermaid
 flowchart TD
@@ -73,10 +82,12 @@ A Run is a Task with a conversation-specific lane and durable projection. Conver
 
 | State or resource                                                           | Owner                        |
 | --------------------------------------------------------------------------- | ---------------------------- |
-| Profile layers, module resolution and accepted YAML persistence             | Host                         |
+| Profile selection and launch resources                                      | Host                         |
+| Layer reconciliation and accepted YAML persistence                          | Profile Include              |
 | Entry Tree, module activation, reconciliation and scoped groups             | Cordis Loader                |
 | Service injection and Fiber effects                                         | Cordis                       |
-| Persistent resource scope bindings and plugin-private data                  | Plugin API                   |
+| Persistent resource scope bindings                                          | Profile Scopes               |
+| Plugin-private data and secrets                                             | Plugin Data                  |
 | Browser bootstrap, assets, Web listener and instance credential             | UI Gateway                   |
 | Workspace identity and canonical roots                                      | Workspaces                   |
 | Conversation identity, titles, ancestry, branch history and attachments     | Sessions                     |

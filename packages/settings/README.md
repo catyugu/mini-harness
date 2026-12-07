@@ -13,7 +13,7 @@ Browser plugins import [`mini-harness/ui-settings`](src/browser/api.ts):
 | `miniSettings`         | Open the dialog by section ID and observe closure.                |
 | `miniSettingsRegistry` | Define sections and register controls or plugin-detail renderers. |
 
-`PATCH /api/settings` forwards a Profile edit and acknowledges the accepted change. UI Gateway owns the per-entry browser configuration endpoint. Plugin Manager owns the plugin catalog. See [UI Gateway](../ui-gateway/README.md) and [Plugin Manager](../plugins/README.md).
+`PATCH /api/settings` forwards a Profile edit and acknowledges the accepted change. UI Gateway owns the per-entry browser configuration endpoint. Plugin Manager owns the plugin catalog. See [UI Gateway](../web/ui-gateway/README.md) and [Plugin Manager](../plugins/plugins/README.md).
 
 ## Contributing controls
 

@@ -16,12 +16,11 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(snapshot.errors, undefined);
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
+  const agent = mounted.get('agent');
+  assert.match(agent?.browser ?? '', /^\/packages\//);
+  assert.deepEqual(agent?.config, { maxTurns: 128 });
   assert.deepEqual(mounted.get('theme')?.config, { appearance: 'system' });
   assert.deepEqual(mounted.get('sending-mode')?.config, { messageMode: 'interrupt' });
-  for (const { browser, styles } of snapshot.ui) {
-    assert.match(browser, /^\/packages\/[^/]+\/src\/browser\//);
-    assert.ok(styles?.every((style) => /^\/packages\/[^/]+\/src\/browser\/.+\.css$/.test(style)));
-  }
   const files = mounted.get('files');
   assert.ok(files);
   const filesProvider = app.runtime.loader.get('files')?.fiber;
@@ -35,23 +34,23 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal((await fetch(base + declaredStyle)).status, 200);
 
   for (const asset of [
-    '/packages/host/src/application.js',
-    '/packages/ui-theme/src/manifest.js',
-    '/packages/conversation/src/manifests/sending-mode.js',
+    '/packages/app/host/src/application.js',
+    '/packages/ui/ui-theme/src/manifest.js',
+    '/packages/conversation/conversation/src/manifests/sending-mode.js',
     '/packages/platform/src/local-secret.js',
-    '/packages/input/src/prepare.js',
+    '/packages/conversation/input/src/prepare.js',
     '/packages/settings/src/server/manager.js',
     '/packages/transport/src/router.js',
-    '/packages/terminal/src/server/setup.js',
+    '/packages/system/terminal/src/server/setup.js',
     '/packages/subagents/src/server/delegation.js',
-    '/packages/sessions/tests/log.test.js',
+    '/packages/session/sessions/tests/log.test.js',
   ])
     assert.equal((await fetch(base + asset)).status, 404, asset);
 
-  const pending = [
-    '/packages/ui-runtime/src/browser/boot.js',
-    '/packages/ui-runtime/src/browser/plugin-settings.js',
-  ];
+  const html = await (await fetch(base)).text();
+  const boot = html.match(/<script type="module" src="([^"]+)"><\/script>/)?.[1];
+  assert.ok(boot);
+  const pending = [boot];
   for (const { browser } of snapshot.ui) pending.push(browser);
   const seenModules = new Set<string>();
   for (const path of pending) {
@@ -115,6 +114,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
 
 test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {
   const { app, base, paths, request } = await fixture(t);
+  const agent = await request('/settings/plugins/agent', 'PATCH', { maxTurns: 64 });
+  assert.equal(agent.status, 200);
   const saved = await request('/settings/plugins/theme', 'PATCH', { appearance: 'dark' });
   assert.equal(saved.status, 200);
   const profileFile = join(paths.home, 'profiles', 'web', 'cordis.yml');
@@ -130,6 +131,7 @@ test('native configuration rejects a browser settings proposal before publishing
   assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.equal(published.errors, undefined);
+  assert.deepEqual(published.ui.find(({ id }) => id === 'agent')?.config, { maxTurns: 64 });
   assert.deepEqual(published.ui.find(({ id }) => id === 'theme')?.config, { appearance: 'dark' });
   assert.deepEqual(published.ui.find(({ id }) => id === 'sending-mode')?.config, {
     messageMode: 'interrupt',

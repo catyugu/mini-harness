@@ -1,6 +1,6 @@
 # Transport
 
-Provides HTTP route and upgrade registration, request lifetimes, and projection-change notices. Transport owns routing and request lifetimes. Feature plugins own payload validation and domain operations. [UI Gateway](../ui-gateway/README.md) owns the Web listener and authentication.
+Provides HTTP route and upgrade registration, request lifetimes, and projection-change notices. Transport owns routing and request lifetimes. Feature plugins own payload validation and domain operations. [UI Gateway](../web/ui-gateway/README.md) owns the Web listener and authentication.
 
 ## Native composition and public API
 
@@ -41,10 +41,10 @@ Handler work ends when its returned promise settles. A stream or upgraded connec
 
 The native [`harnessChanges` contract](src/projection-api.ts) registers domains, increments revisions on invalidation and publishes snapshots or change notices with an optional resource ID. Registering a domain and subscribing to notices both return disposers. Revision counters remain process-local; notices carry no authoritative feature payload and are not durable history.
 
-Features own the corresponding snapshot routes. [UI Gateway](../ui-gateway/README.md) streams notices, and [UI Runtime](../ui-runtime/README.md) routes them to browser projection owners. The internal [`eventStream`](src/http.ts) helper uses newline-delimited JSON with heartbeats and closes slow readers when buffered output exceeds its limit. It is not a separate public SDK export.
+Features own the corresponding snapshot routes. [UI Gateway](../web/ui-gateway/README.md) streams notices, and [UI Runtime](../web/ui-runtime/README.md) routes them to browser projection owners. The internal [`eventStream`](src/http.ts) helper uses newline-delimited JSON with heartbeats and closes slow readers when buffered output exceeds its limit. It is not a separate public SDK export.
 
 ## Verification
 
 [Plugin lifecycle tests](../../test/plugins/lifecycle.test.ts) cover route and upgrade disposal, body cancellation and self-removal. [Navigation/shutdown tests](../../test/system/navigation-shutdown.test.ts) verify active-request cancellation and projection-stream closure. [API tests](../../test/system/api-features.test.ts) cover trusted forwarding through the common route registry.
 
-See [Host](../host/README.md), [Platform](../platform/README.md), [security](../../SECURITY.md), and the [transport subsystem](../../docs/subsystems/transport.md).
+See [Host](../app/host/README.md), [Platform](../platform/README.md), [security](../../SECURITY.md), and the [transport subsystem](../../docs/subsystems/transport.md).

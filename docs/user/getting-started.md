@@ -24,7 +24,7 @@ Configuration and conversation data live in `~/.mini-harness`, or the directory 
 
 An open tab reconnects after restart on the same port and application home if the credential is unchanged. After rotating it, open the new launch URL. Closing the terminal does not stop a detached instance.
 
-To run one prompt without a browser, use `mini-harness headless --prompt 'Summarize this workspace'`. Headless uses configured providers and remembers its model selection separately from Web. See [Headless](../../packages/headless/README.md).
+To run one prompt without a browser, use `mini-harness headless --prompt 'Summarize this workspace'`. Headless uses configured providers and remembers its model selection separately from Web. See [Headless](../../packages/app/headless/README.md).
 
 ## Configure a model and workspace
 
@@ -36,7 +36,7 @@ The workspace panel has separate **Workspace files** and **Git changes** entries
 
 ## Send messages and attachments
 
-A new conversation stays a draft until its first send. Paste images, drop files, choose the attachment button or type `/file` to add uploads. A message accepts up to 8 files, 6 MiB each and 12 MiB total. Image-capable models receive supported images; eligible UTF-8 text files up to 1 MiB are included in model context. [Input](../../packages/input/README.md) defines the file eligibility rules. Shell commands can request uploads by ID in `attachmentIds` and read the copies from `MINI_HARNESS_ATTACHMENTS`. Uploads belong to the conversation and are deleted with it.
+A new conversation stays a draft until its first send. Paste images, drop files, choose the attachment button or type `/file` to add uploads. A message accepts up to 8 files, 6 MiB each and 12 MiB total. Image-capable models receive supported images; eligible UTF-8 text files up to 1 MiB are included in model context. [Input](../../packages/conversation/input/README.md) defines the file eligibility rules. Shell commands can request uploads by ID in `attachmentIds` and read the copies from `MINI_HARNESS_ATTACHMENTS`. Uploads belong to the conversation and are deleted with it.
 
 Use `@` to reference a workspace file without copying it, and `/` to discover skills and commands. Click an attachment or workspace reference to preview it. Reference text remains in the message; a workspace reference opens the current file rather than a stored snapshot.
 
@@ -66,7 +66,7 @@ Choose permissions from the left side of the composer:
 | Standard    | Run enabled tools with normal plugin policies.                                                                    |
 | Full access | Release pending plugin confirmations that opt into Full access, while retaining inherited read-only restrictions. |
 
-Permissions persist per conversation. Choose an installed interpreter for one-shot commands under **Plugins → Terminal**. Use the terminal tools for commands that need shared state across turns, such as a REPL. Standard mode asks for each interactive terminal. **Revoke Shell approvals** clears remembered command grants and closes explicitly approved terminals in the current conversation. Read-only closes active terminals and prevents new ones, including in descendants. See [Terminal configuration and tools](../../packages/terminal/README.md) and [the security model](../../SECURITY.md).
+Permissions persist per conversation. Choose an installed interpreter for one-shot commands under **Plugins → Terminal**. Use the terminal tools for commands that need shared state across turns, such as a REPL. Standard mode asks for each interactive terminal. **Revoke Shell approvals** clears remembered command grants and closes explicitly approved terminals in the current conversation. Read-only closes active terminals and prevents new ones, including in descendants. See [Terminal configuration and tools](../../packages/system/terminal/README.md) and [the security model](../../SECURITY.md).
 
 ## Load skills and instructions
 

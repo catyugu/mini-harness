@@ -48,7 +48,7 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
         sanitized: target.querySelector('img, .overlay') === null,
       },
     };
-  }, '/packages/ui-primitives/src/browser/markdown.js');
+  }, '/packages/ui/ui-primitives/src/browser/markdown.js');
   expect(result).toEqual({
     preview: {
       heading: 'Heading',

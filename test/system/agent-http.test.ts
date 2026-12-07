@@ -51,7 +51,7 @@ test(
     assert.equal((await fetch(base + '/api/bootstrap')).status, 401);
     const home = await fetch(base + '/');
     assert.equal(home.status, 200);
-    const bundle = await fetch(base + '/packages/ui-runtime/src/browser/http.js');
+    const bundle = await fetch(base + '/packages/web/ui-runtime/src/browser/http.js');
     assert.equal(bundle.status, 200);
 
     const bootstrap = await (await get('/api/models')).json();
