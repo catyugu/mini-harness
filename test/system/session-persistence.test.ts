@@ -38,12 +38,9 @@ test('the web Profile runs end to end with a replacement session backend', async
   const log = sessions.log(id);
   const original = log.leafId;
   assert.ok(original);
-  const revision = log.fork({ type: 'branch' }, null, original);
+  log.select(null, original);
   log.append({ type: 'plugin-record', namespace: 'notes', scope: 'session', key: 'note', data: 'retained' });
-  assert.deepEqual(
-    log.branch().map((entry) => entry.id),
-    [revision.id],
-  );
+  assert.deepEqual(log.branch(), []);
   assert.deepEqual(
     sessions.pluginRecords(id, 'notes', { key: 'note' }).map((entry) => entry.data),
     ['retained'],
@@ -82,7 +79,7 @@ test('the web Profile runs end to end with a replacement session backend', async
     .trimEnd()
     .split('\n')
     .map((line: string) => JSON.parse(line));
-  assert.deepEqual(header, { type: 'session', version: 1, id, createdAt: sessions.get(id)?.createdAt });
+  assert.deepEqual(header, { type: 'session', version: 2, id, createdAt: sessions.get(id)?.createdAt });
   const parentEntries = log.entries();
   assert.deepEqual(
     records.map(({ checksum, ...record }: { checksum: string }) => {
@@ -122,8 +119,8 @@ test('a corrupt log remains in the catalog, is isolated from healthy history and
   const sessions = app.runtime.ctx.harnessSessions;
   const damaged = sessions.create({ workspaceId: null, title: 'Damaged' });
   const healthy = sessions.create({ workspaceId: null, title: 'Healthy' });
-  sessions.log(damaged.id).append({ type: 'branch' });
-  const intact = sessions.log(healthy.id).append({ type: 'branch' });
+  sessions.log(damaged.id).append({ type: 'plugin-record', namespace: 'fixture', data: null });
+  const intact = sessions.log(healthy.id).append({ type: 'plugin-record', namespace: 'fixture', data: null });
   const file = join(paths.home, 'sessions', 'unbound', damaged.id + '.jsonl');
   await app.runtime.stop();
   appendFileSync(file, '{"checksum":"invalid"}\n');

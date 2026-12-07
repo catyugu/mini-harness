@@ -54,7 +54,7 @@ export class SessionRegistry implements Sessions {
     this.state = persistence.loadCatalog();
     validateCatalog(this.state, workspaceService());
     for (const record of this.state.sessions) {
-      const history = new SessionHistory();
+      const history = new SessionHistory(record.id);
       try {
         persistence.recoverHistory(record, (entries) => history.loadEntries(entries));
         this.indexes.set(record.id, history.index);
@@ -269,7 +269,7 @@ export class SessionRegistry implements Sessions {
 
   private readHistory(record: SessionRecord) {
     return this.accessHistory(record.id, () => {
-      const history = new SessionHistory();
+      const history = new SessionHistory(record.id);
       history.loadEntries(this.persistence.readHistory(record));
       return history;
     });
@@ -357,8 +357,9 @@ export class SessionRegistry implements Sessions {
   }
 
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T {
+    const record = this.assertAvailable(id);
     this.assertLogReadable(id);
-    return read(this.logs.get(id) ?? this.readHistory(this.assertAvailable(id)));
+    return read(this.logs.get(id) ?? this.readHistory(record));
   }
 
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data> {

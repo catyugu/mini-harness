@@ -84,7 +84,7 @@ export const apply = (ctx) => {
     false,
   );
   const log = app.runtime.ctx.harnessSessions.log(session.id);
-  log.fork({ type: 'branch' }, beforePluginRecords, conversationHistory(app.runtime.ctx, session.id).leafId);
+  log.select(beforePluginRecords, conversationHistory(app.runtime.ctx, session.id).leafId);
   assert.deepEqual((await request(notes)).body, []);
   assert.deepEqual(
     (await request('/sessions/' + session.id + '/history')).body.timeline.filter(

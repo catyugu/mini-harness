@@ -87,10 +87,10 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
     const commit = (event as CustomEvent<SessionChange>).detail.commit;
     if (commit) commits.push(commit.entry);
   });
-  assert.throws(() => log.append({ type: 'branch' }), /session diagnostics/);
+  assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /session diagnostics/);
   assert.equal(log.leafId, null);
   assert.deepEqual(commits, []);
-  assert.throws(() => log.append({ type: 'branch' }), /closed/);
+  assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
   assert.throws(() => sessions.inspectLog(session.id, () => {}), /unavailable/);
   const [recovered] = sessions.log(session.id).branch();
   assert.equal(recovered.seq, 1);

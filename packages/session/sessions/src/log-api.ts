@@ -19,7 +19,7 @@ export interface PluginRecord<Data = unknown> {
   attachments?: readonly string[];
 }
 
-export type LogRecord<Data = unknown> = (PluginRecord<Data> | { type: 'branch' }) & {
+export type LogRecord<Data = unknown> = (PluginRecord<Data> | { type: 'branch-selection' }) & {
   displays?: readonly RecordPresentation[];
 };
 
@@ -47,18 +47,21 @@ export function recordIn<Data>(
   if (entry?.type === 'plugin-record' && entry.namespace === namespace) return entry as PluginEntry<Data>;
 }
 
-export interface SessionLogPort {
+export interface SessionLogReader {
   readonly sessionId: string;
   readonly leafId: string | null;
   entries(after?: number): SessionEntry[];
   branch(leafId?: string | null): SessionEntry[];
-  /** Returns the immutable committed entry after flushing it to durable storage. */
-  append(event: LogRecord, expectedLeafId?: string | null): SessionEntry;
-  /** Commits a branch record and makes its branch active in one record. */
-  fork(event: LogRecord, parentId: string | null, expectedLeafId: string | null): SessionEntry;
+  heads(): string[];
   entry(id: string): SessionEntry | undefined;
+  /** Latest indexed record across the physical log. */
   latest(namespace: string, key: string): PluginEntry<unknown> | undefined;
 }
 
-/** Non-mutating operations available while inspecting a closed conversation log. */
-export type SessionLogReader = Pick<SessionLogPort, 'entries' | 'entry' | 'latest' | 'branch' | 'leafId'>;
+export interface SessionLogPort extends SessionLogReader {
+  /** Returns the immutable entry after flushing it to durable storage. */
+  append(event: LogRecord, expectedLeafId?: string | null): SessionEntry;
+  /** Appends a history node at the given parent and selects it in one commit. */
+  appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null): SessionEntry;
+  select(leafId: string | null, expectedLeafId: string | null): void;
+}

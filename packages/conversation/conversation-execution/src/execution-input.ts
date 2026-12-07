@@ -54,7 +54,7 @@ export async function withExecutionInput(
       inboxId,
       origin,
     });
-    if (edit) log.fork(event, edit.parentId, edit.expectedLeafId);
+    if (edit) log.appendAt(event, edit.parentId, edit.expectedLeafId);
     else log.append(event);
   }
   const input: RunExecutionInput = {

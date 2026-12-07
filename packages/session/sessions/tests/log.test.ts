@@ -40,11 +40,11 @@ test('native records survive reopen and reads cannot mutate the log', (t) => {
   assert.deepEqual(restored.inspectLog(id, notes), ['question', { nested: { value: 'answer' } }]);
 });
 
-test('operational entries keep the transcript leaf stable and revision uses compare-and-swap', (t) => {
-  const { sessions, id } = fixture(t);
+test('selection restores a history node without changing the heads', (t) => {
+  const { sessions, id, reopen } = fixture(t);
   const log = sessions.log(id);
   const first = log.append(note('original'));
-  log.append({
+  const operational = log.append({
     type: 'plugin-record',
     namespace: 'plugin:fixture',
     scope: 'session',
@@ -52,14 +52,28 @@ test('operational entries keep the transcript leaf stable and revision uses comp
   });
   assert.equal(log.leafId, first.id);
   assert.equal(log.entries().length, 2);
-  const second = log.fork(note('revised'), null, first.id);
+  assert.throws(() => log.appendAt(note('invalid'), operational.id, first.id), /Unknown session branch/);
+  assert.throws(() => log.branch(operational.id), /Unknown session branch/);
+  const tail = log.append(note('continued'));
+  const second = log.appendAt(note('revised'), null, tail.id);
   assert.deepEqual(notes(log), ['revised']);
-  assert.throws(() => log.fork(note('stale revision'), null, first.id), /Conversation changed/);
+  assert.throws(() => log.appendAt(note('stale revision'), null, first.id), /Conversation changed/);
   assert.equal(log.leafId, second.id);
   assert.equal(log.branch(first.id)[0].id, first.id);
   assert.deepEqual(notes(log, first.id), ['original']);
   assert.deepEqual(log.branch(null), []);
-  assert.equal(log.leafId, second.id);
+  log.select(null, second.id);
+  log.select(first.id, null);
+  log.select(first.id, first.id);
+  assert.equal(log.entries().length, 6);
+  const selection = log.entries().at(-1)!;
+  assert.equal(selection.type, 'branch-selection');
+  assert.throws(() => log.select(selection.id, first.id), /Unknown session branch/);
+  reopen().inspectLog(id, (restored) => {
+    assert.equal(restored.leafId, first.id);
+    assert.deepEqual(restored.heads(), [tail.id, second.id]);
+    assert.deepEqual(notes(restored), ['original']);
+  });
 });
 
 test('display records resolve explicitly selected content on the committed branch', (t) => {

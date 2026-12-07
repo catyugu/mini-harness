@@ -1,10 +1,9 @@
 import { DomainError } from '@mini-harness/platform/errors';
-import { SessionHistory, advancesBranch } from './history.ts';
+import { SessionHistory, isHistoryNode } from './history.ts';
 import type { LogRecord, SessionCommit, SessionLogPort } from './log-api.ts';
 import type { SessionPersistence, SessionRecord, SessionWriter } from './persistence.ts';
 
 export class SessionLog extends SessionHistory implements SessionLogPort {
-  readonly sessionId: string;
   private readonly writer: SessionWriter;
   private closed = false;
 
@@ -14,18 +13,24 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
     private readonly changed: (commit: SessionCommit) => void,
     private readonly writeFailed: (error: unknown) => void,
   ) {
-    super();
-    this.sessionId = session.id;
+    super(session.id);
     this.writer = persistence.openWriter(session, (entries) => this.loadEntries(entries));
   }
 
   append(event: LogRecord, expectedLeafId?: string | null) {
+    if (event.type === 'branch-selection')
+      throw new DomainError('invalid_input', 'Use select to change branches');
     return this.persist(event, this.leafId, expectedLeafId);
   }
 
-  fork(event: LogRecord, parentId: string | null, expectedLeafId: string | null) {
-    if (!advancesBranch(event)) throw new Error('Cannot fork with a session-scoped record');
+  appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null) {
+    if (!isHistoryNode(event)) throw new DomainError('invalid_input', 'Expected a history record');
     return this.persist(event, parentId, expectedLeafId);
+  }
+
+  select(leafId: string | null, expectedLeafId: string | null) {
+    this.assertLeaf(expectedLeafId);
+    if (leafId !== this.leafId) this.persist({ type: 'branch-selection' }, leafId, expectedLeafId);
   }
 
   private persist(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {

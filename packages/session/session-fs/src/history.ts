@@ -12,7 +12,7 @@ import {
   type Stats,
 } from 'node:fs';
 import { dirname } from 'node:path';
-import { logHeader, checkedEntry, digest } from '@mini-harness/sessions/jsonl';
+import { logHeader, checkedEntry, digest, sessionLogVersion } from '@mini-harness/sessions/jsonl';
 import type { SessionEntry, SessionRecord, SessionWriter } from '@mini-harness/sessions/persistence';
 import { syncDirectory } from './storage.ts';
 
@@ -91,9 +91,10 @@ function readFile(handle: number, file: string, id: string, descriptor: Stats) {
   if (!end) throw new Error('Invalid session log header');
   const first = bytes.indexOf(10);
   const header = JSON.parse(bytes.toString('utf8', 0, first));
+  if (header?.type === 'session' && header.version !== sessionLogVersion)
+    throw new Error('Unsupported session log version');
   if (
     header?.type !== 'session' ||
-    header.version !== 1 ||
     header.id !== id ||
     typeof header.createdAt !== 'string'
   )

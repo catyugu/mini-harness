@@ -615,10 +615,10 @@ test(
     const { output: running } = await read(terminal.id, (output) => marks.test(output) && front.test(output));
     const pids = [Number(marks.exec(running)?.[1]), Number(front.exec(running)?.[1])];
     const log = sessions.log(id);
-    log.append({ type: 'branch' });
+    log.append({ type: 'plugin-record', namespace: 'fixture', data: null });
     assert.ok(workspaceId);
     truncateSync(join(paths.home, 'sessions', workspaceId.slice(0, 16), id + '.jsonl'), 0);
-    assert.throws(() => log.append({ type: 'branch' }), /Could not write conversation log/);
+    assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /Could not write conversation log/);
     await assert.rejects(
       runTool(tool(ctx, id, 'terminal_open'), 'faulted', {}),
       /Conversation log is unavailable/,

@@ -137,7 +137,7 @@ test('compaction and context edits change model context without deleting convers
   );
   assert.equal(modelContext(log).entries[1].entryId, keep.id);
   const compacted = modelContext(log);
-  log.fork(
+  log.appendAt(
     messageRecord({
       runId: 'historical-run',
       message: user('new branch'),

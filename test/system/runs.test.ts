@@ -508,7 +508,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
       mocked.mock.restore();
       syncBuiltinESMExports();
     }
-    assert.throws(() => log.append({ type: 'branch' }), /closed/);
+    assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
     assert.equal(Boolean(app.runtime.ctx.harnessConversationExecution.currentRun(session.id)), false);
     const damaged = readFileSync(file);
     if (fault === 'append') assert.deepEqual(damaged, original);
@@ -593,7 +593,7 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   } = app.runtime.ctx;
   const deleted = sessions.create();
   const log = sessions.log(deleted.id);
-  log.append({ type: 'branch' });
+  log.append({ type: 'plugin-record', namespace: 'fixture', data: null });
   const file = sessionLogFile(paths.home, deleted.id);
   const survivor = sessions.create();
   execution.send(survivor.id, { message: 'Already running' });
@@ -615,7 +615,7 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   assert.equal((await send(survivor.id)).status, 503);
   assert.equal((await request('/sessions/' + survivor.id + '/context', 'PUT', null)).status, 503);
   assert.throws(() => sessions.log(deleted.id), /Restart the Profile/);
-  assert.throws(() => log.append({ type: 'branch' }), /closed/);
+  assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
   assert.equal(readFileSync(file, 'utf8').trim().split('\n').length, 2);
 
   const cancelled = assert.rejects(run.result, /Stopped by the user/);
