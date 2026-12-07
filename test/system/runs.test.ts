@@ -94,6 +94,20 @@ test(
       namespace: 'plugin:fixture',
       data: 'private record',
     });
+    const selectRoute = base + '/api/sessions/' + item.id + '/branches/select';
+    assert.equal(
+      (
+        await fetch(selectRoute, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ leafId: null, expectedLeafId: record.id }),
+        })
+      ).status,
+      409,
+    );
+    const fork = await execution.fork(item.id, { sourceEntryId: record.id, ownerId: null });
+    assert.equal(execution.history(fork.id).leafId, record.id);
+    assert.equal(execution.info(fork.id), undefined);
     const branch = observed.find((event) => event.type === 'branch');
     assert.equal(branch?.leafId, record.id);
     assert.deepEqual(branch?.entries, []);
@@ -383,6 +397,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     key: 'active:fixture-run',
     data: {
       id: 'fixture-run',
+      inputEntryId: null,
       sessionId: child.id,
       state: 'running',
       sequence: 1,
@@ -698,6 +713,17 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   const session = registry.create();
   await sendRun(app.runtime.ctx, session.id, 'Earlier user message');
   const log = registry.log(session.id);
+  const beforeFailure = log.leafId;
+  seedInbox(log, { id: 'pending', mode: 'queue', text: 'pending', images: [] });
+  assert.throws(
+    () => execution.selectBranch(session.id, { leafId: null, expectedLeafId: beforeFailure }),
+    /pending input/,
+  );
+  assert.deepEqual(
+    execution.queue(session.id).map(({ id }) => id),
+    ['pending'],
+  );
+  execution.cancelQueue(session.id, 'pending');
   seedInbox(log, { id: 'recover-this', mode: 'queue', text: 'fail this queued input', images: [] });
   const failed = execution.send(session.id, { message: 'Manual input waiting for delivery', mode: 'queue' });
   execution.cancelQueue(session.id, failed);
@@ -719,6 +745,20 @@ test('retry looks up the failed delivery by its native entry identity', async (t
     model: { provider: 'local-mock', id: 'mock-model' },
     thinkingLevel: undefined,
   });
+  const failedLeaf = log.leafId;
+  assert.throws(
+    () => execution.selectBranch(session.id, { leafId: beforeFailure, expectedLeafId: null }),
+    /Conversation changed/,
+  );
+  execution.selectBranch(session.id, { leafId: beforeFailure, expectedLeafId: failedLeaf });
+  assert.equal(execution.info(session.id)?.state, 'completed');
+  assert.equal(
+    execution.history(session.id).timeline.some(({ type }) => type === 'termination'),
+    false,
+  );
+  assert.throws(() => execution.retryInput(session.id, failedId), /no longer the failed/);
+  execution.selectBranch(session.id, { leafId: failedLeaf, expectedLeafId: beforeFailure });
+  assert.equal(execution.info(session.id)?.id, failedId);
   const attachment = {
     name: 'fixture.txt',
     mimeType: 'text/plain',

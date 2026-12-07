@@ -16,7 +16,14 @@ import { projectTool, type ToolContentProjection } from './tool-projection.ts';
 import { recordRun, runAnswer, runRecords, runOnBranch, settlement, settledPrefix } from './run-records.ts';
 import { withExecutionInput, type PreparedRevision } from './execution-input.ts';
 import { assertCompleteHistory, assertHistoryPointer, snapshotEntries } from './fork.ts';
-import type { AcceptedInput, BranchSelectionInput, ConversationExecutionPort, ForkInput, RevisionInput, RunSubmission } from './api.ts';
+import type {
+  AcceptedInput,
+  BranchSelectionInput,
+  ConversationExecutionPort,
+  ForkInput,
+  RevisionInput,
+  RunSubmission,
+} from './api.ts';
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
@@ -191,7 +198,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (!records.length) return;
     return this.registry.inspectLog(id, (log) => {
       const branchIds = new Set(log.branch().map(({ id }) => id));
-      return records.reverse().find((record) => runOnBranch(record, branchIds, log.leafId))?.data;
+      return records.reverse().find((record) => runOnBranch(record, branchIds))?.data;
     });
   }
 
@@ -364,13 +371,17 @@ export class ConversationExecution implements ConversationExecutionPort {
     assertHistoryPointer(sourceEntryId);
     if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
       throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
-    return this.registry.createFromSnapshot({ ownerId, title }, { sessionId: id, entryId: sourceEntryId }, (log, branch) => {
-      this.assertOpen();
-      assertCompleteHistory(log, branch, sourceEntryId);
-      const target = scopeTarget(this.ctx, this.registry.runScope(id));
-      const permission = this.ctx.bail(target, 'conversation/fork-initialization', id);
-      return { entries: snapshotEntries(log, branch), initialization: permission ? [permission] : [] };
-    });
+    return this.registry.createFromSnapshot(
+      { ownerId, title },
+      { sessionId: id, entryId: sourceEntryId },
+      (log, branch) => {
+        this.assertOpen();
+        assertCompleteHistory(log, branch, sourceEntryId);
+        const target = scopeTarget(this.ctx, this.registry.runScope(id));
+        const permission = this.ctx.bail(target, 'conversation/fork-initialization', id);
+        return { entries: snapshotEntries(log, branch), initialization: permission ? [permission] : [] };
+      },
+    );
   }
 
   retryInput(id: string, runId: string) {

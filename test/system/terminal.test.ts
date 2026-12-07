@@ -618,7 +618,10 @@ test(
     log.append({ type: 'plugin-record', namespace: 'fixture', data: null });
     assert.ok(workspaceId);
     truncateSync(join(paths.home, 'sessions', workspaceId.slice(0, 16), id + '.jsonl'), 0);
-    assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /Could not write conversation log/);
+    assert.throws(
+      () => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }),
+      /Could not write conversation log/,
+    );
     await assert.rejects(
       runTool(tool(ctx, id, 'terminal_open'), 'faulted', {}),
       /Conversation log is unavailable/,

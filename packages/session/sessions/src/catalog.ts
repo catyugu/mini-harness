@@ -18,7 +18,8 @@ export function validateCatalog(catalog: SessionCatalog, workspaces?: WorkspaceP
       !validSessionId.test(record.id) ||
       records.has(record.id) ||
       (record.workspaceId !== null && typeof record.workspaceId !== 'string') ||
-      (record.ownerId !== null && (typeof record.ownerId !== 'string' || !validSessionId.test(record.ownerId))) ||
+      (record.ownerId !== null &&
+        (typeof record.ownerId !== 'string' || !validSessionId.test(record.ownerId))) ||
       typeof record.title !== 'string' ||
       !['auto', 'manual'].includes(record.titleSource) ||
       typeof record.createdAt !== 'string' ||

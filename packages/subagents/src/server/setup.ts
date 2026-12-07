@@ -23,9 +23,7 @@ export function setup(ctx: Context) {
   // Provider contributions can arrive after setup. The child run resolves the saved default on delivery.
   const pool = new TaskPool(policy().maxParallel);
   const delegation = new Delegation(sessions, execution, policy);
-  ctx.on('runs/policy', (id) =>
-    ctx.harnessSessions.get(id)?.ownerId ? { pool, provider: ctx } : undefined,
-  );
+  ctx.on('runs/policy', (id) => (ctx.harnessSessions.get(id)?.ownerId ? { pool, provider: ctx } : undefined));
   ctx.on('internal/update', (next) => {
     const config = next as unknown as SubagentPolicy;
     validate(config);

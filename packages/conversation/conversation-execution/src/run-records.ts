@@ -10,14 +10,11 @@ export function runRecords(sessions: Sessions, id: string, query?: PluginRecordQ
   return sessions.pluginRecords<RunInfo>(id, namespace, query);
 }
 
-export function runOnBranch(
-  { parentId, data: run }: PluginEntry<RunInfo>,
-  branchIds: ReadonlySet<string>,
-  leafId: string | null,
-) {
-  return run.inputEntryId === null
-    ? parentId === leafId
-    : branchIds.has(run.inputEntryId) && (parentId === null || branchIds.has(parentId));
+export function runOnBranch({ parentId, data: run }: PluginEntry<RunInfo>, branchIds: ReadonlySet<string>) {
+  return (
+    (run.inputEntryId === null || branchIds.has(run.inputEntryId)) &&
+    (parentId === null || branchIds.has(parentId))
+  );
 }
 
 export function settlement(sessions: Sessions, id: string, runId: string) {

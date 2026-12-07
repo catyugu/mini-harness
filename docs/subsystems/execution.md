@@ -12,4 +12,6 @@ Conversation Execution admits inputs and projects the transcript. The default ex
 
 Interrupt durably accepts input, requests cancellation of the current Run and starts its replacement after settlement. Stop pauses automatic admission before cancelling the identified Run. Queue waits for the current Run to end, and Steer uses model and tool boundaries. See [Conversation Execution](../../packages/conversation/conversation-execution/README.md) for the API and delivery modes.
 
+Branch selection uses the existing conversation lane and requires an idle session with no pending Inbox deliveries. An independent fork may read a complete committed history position while the source continues running.
+
 On restart, Conversation Execution and Background mark their unfinished executions interrupted. Pending Inbox messages can start fresh Runs. Both reporting plugins use stable Inbox IDs to deduplicate completion delivery. Conversation deletion drains resources for the whole requested subtree before removing its logs.

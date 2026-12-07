@@ -23,9 +23,9 @@ export function projectTimeline(
 ) {
   const branch = log.branch(leafId);
   const branchIds = new Set(branch.map(({ id }) => id));
-  const settlements = records.filter(({ data }) => !isRunning(data)).filter((record) =>
-    runOnBranch(record, branchIds, leafId),
-  );
+  const settlements = records
+    .filter(({ data }) => !isRunning(data))
+    .filter((record) => runOnBranch(record, branchIds));
   const visibleRuns = new Set(settlements.map(({ data }) => data.id));
   if (activeRunId && leafId === log.leafId) visibleRuns.add(activeRunId);
   const timeline: RunHistoryEntry[] = [];

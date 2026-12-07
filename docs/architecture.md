@@ -90,7 +90,7 @@ A Run is a Task with a conversation-specific lane and durable projection. Conver
 | Plugin-private data and secrets                                             | Plugin Data                  |
 | Browser bootstrap, assets, Web listener and instance credential             | UI Gateway                   |
 | Workspace identity and canonical roots                                      | Workspaces                   |
-| Conversation identity, titles, ancestry, branch history and attachments     | Sessions                     |
+| Conversation identity, ownership, history, and attachments                  | Sessions                     |
 | Physical conversation storage                                               | Session Persistence provider |
 | Live task state, exclusive lanes, capacity and settlement                   | Tasks                        |
 | Run admission, settlement, replay, inbox delivery, revisions and transcript | Conversation Execution       |

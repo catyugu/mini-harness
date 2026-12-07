@@ -220,11 +220,13 @@ export class SessionRegistry implements Sessions {
       const { entries, initialization = [] } = structuredClone(snapshot);
       if (
         entries.length !== branch.length ||
-        entries.some((entry, index) =>
-          !isHistoryNode(entry) ||
-          entry.id !== branch[index].id ||
-          entry.parentId !== branch[index].parentId ||
-          entry.timestamp !== branch[index].timestamp)
+        entries.some(
+          (entry, index) =>
+            !isHistoryNode(entry) ||
+            entry.id !== branch[index].id ||
+            entry.parentId !== branch[index].parentId ||
+            entry.timestamp !== branch[index].timestamp,
+        )
       )
         throw new DomainError('invalid_input', 'Snapshot does not match the source branch');
 
@@ -583,7 +585,10 @@ export class SessionRegistry implements Sessions {
 
   private transactResources<T>(operation: () => Promise<T>) {
     const result = this.resourceTransaction.then(operation);
-    this.resourceTransaction = result.then(() => {}, () => {});
+    this.resourceTransaction = result.then(
+      () => {},
+      () => {},
+    );
     return result;
   }
 

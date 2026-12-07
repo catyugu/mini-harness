@@ -432,7 +432,7 @@ export function createMessageView(
         case 'record':
           return record(row);
         case 'termination': {
-          const retry = run?.id === row.id && run.state === 'failed';
+          const retry = run?.id === row.id && run.state === 'failed' && run.inputEntryId !== null;
           return retain('run:' + row.id, retry, () => terminalNode(row, retry));
         }
         case 'message':

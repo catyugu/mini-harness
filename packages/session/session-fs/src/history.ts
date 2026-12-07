@@ -93,11 +93,7 @@ function readFile(handle: number, file: string, id: string, descriptor: Stats) {
   const header = JSON.parse(bytes.toString('utf8', 0, first));
   if (header?.type === 'session' && header.version !== sessionLogVersion)
     throw new Error('Unsupported session log version');
-  if (
-    header?.type !== 'session' ||
-    header.id !== id ||
-    typeof header.createdAt !== 'string'
-  )
+  if (header?.type !== 'session' || header.id !== id || typeof header.createdAt !== 'string')
     throw new Error('Invalid session log header');
   for (let offset = first + 1; offset < end; ) {
     const newline = bytes.indexOf(10, offset);

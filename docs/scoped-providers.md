@@ -22,7 +22,7 @@ plugins:
 
 Inheritance follows application → workspace → ancestor session → session. Only the named services are masked. If an isolated replacement is unavailable, the child does not fall back to its parent; removing the isolation declaration restores inheritance. Sibling scopes are unaffected. The `entries` list follows the same Entry and layer rules as the top-level `plugins` list. See [Profiles](profiles.md#compose-bundles-and-entries).
 
-The scope plugin binds configured resource addresses to Cordis groups. A scoped Entry's runtime ID follows its declaration path, including the scope binding Entry and resource address. Runtime ancestry is derived from the domain rather than duplicated in YAML. Only configured scopes and the resource bindings they depend on are tracked. A rejected update reconciles the groups back to the accepted configuration.
+The scope plugin binds configured resource addresses to Cordis groups. A scoped Entry's runtime ID follows its declaration path, including the scope binding Entry and resource address. Runtime ancestry follows session ownership and workspace membership. Fork provenance does not participate in scope resolution. Only configured scopes and the resource bindings they depend on are tracked. A rejected update reconciles the groups back to the accepted configuration.
 
 ## Resolve a configured composition
 

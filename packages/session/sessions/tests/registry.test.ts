@@ -17,11 +17,18 @@ const record = (workspaceId: string | null, overrides: Partial<SessionRecord> = 
   ...overrides,
 });
 
-test('catalog startup rejects duplicate identities, invalid ancestry, and malformed deletion entries', () => {
+test('catalog startup rejects old formats, invalid identity and ownership, and malformed cleanup', () => {
   const persistence = new MemorySessionPersistence();
+  const previous = { version: 1, sessions: [record(null)] };
+  persistence.commitCatalog(previous as unknown as SessionCatalog);
+  assert.throws(() => new SessionRegistry(persistence), /Unsupported conversation catalog version/);
+  assert.deepEqual(persistence.loadCatalog(), previous);
   persistence.commitCatalog({ version: 2, sessions: [record(null), record(null)] });
   assert.throws(() => new SessionRegistry(persistence), /Invalid conversation index/);
-  persistence.commitCatalog({ version: 2, sessions: [record(null, { ownerId: '22222222-2222-4222-8222-222222222222' })] });
+  persistence.commitCatalog({
+    version: 2,
+    sessions: [record(null, { ownerId: '22222222-2222-4222-8222-222222222222' })],
+  });
   assert.throws(() => new SessionRegistry(persistence), /Invalid conversation ancestry/);
   persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)] });
   assert.throws(() => new SessionRegistry(persistence), /Invalid session cleanup journal/);
@@ -87,7 +94,10 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
     const commit = (event as CustomEvent<SessionChange>).detail.commit;
     if (commit) commits.push(commit.entry);
   });
-  assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /session diagnostics/);
+  assert.throws(
+    () => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }),
+    /session diagnostics/,
+  );
   assert.equal(log.leafId, null);
   assert.deepEqual(commits, []);
   assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
@@ -162,4 +172,64 @@ test('Sessions verifies attachment identities for every backend', (t) => {
   persistence.storeAttachments(session, [{ id, bytes: wrong }]);
   assert.throws(() => sessions.readAttachment(session.id, id), /does not match its identity/);
   assert.throws(() => sessions.export([session.id]), /does not match its identity/);
+});
+
+test('snapshot initialization failures are cleaned and an uncertain publication is resolved from the catalog', async (t) => {
+  class InterruptedSnapshot extends MemorySessionPersistence {
+    failAttachments = false;
+    failPublication = false;
+    override storeAttachments(...args: Parameters<MemorySessionPersistence['storeAttachments']>) {
+      super.storeAttachments(...args);
+      if (this.failAttachments) throw new Error('Interrupted attachment copy');
+    }
+    override commitCatalog(catalog: SessionCatalog) {
+      super.commitCatalog(catalog);
+      if (this.failPublication && !catalog.pendingCleanup) {
+        this.failPublication = false;
+        throw new Error('Lost snapshot publication acknowledgement');
+      }
+    }
+  }
+  const persistence = new InterruptedSnapshot();
+  const sessions = new SessionRegistry(persistence);
+  t.after(() => sessions.dispose());
+  const source = sessions.create();
+  const bytes = Buffer.from('original upload');
+  const id = createHash('sha256').update(bytes).digest('hex');
+  sessions.storeAttachments(source.id, [{ id, bytes }]);
+  const leaf = sessions.log(source.id).append({
+    type: 'plugin-record',
+    namespace: 'notes',
+    data: 'history',
+    attachments: [id],
+  });
+  const origin = { sessionId: source.id, entryId: leaf.id };
+  const published: string[] = [];
+  sessions.events.addEventListener('membership', (event) =>
+    published.push((event as CustomEvent<string>).detail),
+  );
+  const createFork = () => sessions.createFromSnapshot({}, origin, (_log, entries) => ({ entries }));
+
+  persistence.failAttachments = true;
+  await assert.rejects(createFork(), /Could not persist the conversation snapshot/);
+  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [source] });
+  assert.deepEqual(published, []);
+
+  persistence.failAttachments = false;
+  persistence.failPublication = true;
+  await assert.rejects(createFork(), /Restart the Profile/);
+  assert.deepEqual(sessions.list(), [source]);
+  assert.deepEqual(published, []);
+
+  sessions.dispose();
+  const restored = new SessionRegistry(persistence);
+  t.after(() => restored.dispose());
+  await restored.recoverCleanup();
+  const fork = restored.list().find(({ id }) => id !== source.id)!;
+  assert.deepEqual(fork.origin, origin);
+  assert.deepEqual(restored.readAttachment(fork.id, id), bytes);
+  assert.equal(
+    restored.inspectLog(fork.id, (log) => log.leafId),
+    leaf.id,
+  );
 });
