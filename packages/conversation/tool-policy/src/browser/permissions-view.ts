@@ -40,7 +40,10 @@ export function registerPermissionsView(ctx: Context) {
             icon('chevron'),
           );
           permissionButton.setAttribute('aria-label', 'Tool access: ' + label);
-          permissionButton.title = current === 'inheritedReadOnly' ? 'Tool access: Read-only (parent conversation)' : 'Tool access: ' + label;
+          permissionButton.title =
+            current === 'inheritedReadOnly'
+              ? 'Tool access: Read-only (parent conversation)'
+              : 'Tool access: ' + label;
           if (current === undefined) {
             if (permissionPopup.matches(':popover-open')) permissionPopup.hidePopover();
             permissionResults.replaceChildren();
@@ -58,7 +61,8 @@ export function registerPermissionsView(ctx: Context) {
               const name = document.createElement('strong');
               name.textContent = permissionLabels[value];
               const details = document.createElement('small');
-              details.textContent = inherited && value === 'normal' ? 'Restricted by a parent conversation' : description;
+              details.textContent =
+                inherited && value === 'normal' ? 'Restricted by a parent conversation' : description;
               option.append(name, details);
               option.onclick = async () => {
                 permissionPopup.hidePopover();

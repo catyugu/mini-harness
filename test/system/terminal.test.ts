@@ -77,7 +77,6 @@ async function shellCatalog(request: Request) {
   return body as { id: string; executable?: string }[];
 }
 
-
 test('read-only ancestry hides Shell even for a child with automatic approval', async (t) => {
   const { app, mock } = await fixture(t);
   const ctx = app.runtime.ctx;
@@ -277,8 +276,6 @@ test('dangerous Shell commands start only after approval and grants match exact 
   const fourth = await pendingApproval(request);
   await decideApproval(request, fourth.id, 'deny');
   assert.equal((await different).state, 'denied');
-
-
 });
 
 test(
@@ -602,4 +599,3 @@ test(
     assert.equal(stopped, true);
   },
 );
-

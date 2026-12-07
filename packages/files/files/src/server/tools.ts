@@ -44,7 +44,8 @@ interface FileToolBinding {
 }
 
 export const fileTools = {
-  read: ({ explicit }: FileToolBinding) => defineTool({
+  read: ({ explicit }: FileToolBinding) =>
+    defineTool({
       name: 'read',
       access: 'always',
       label: 'Read',
@@ -88,7 +89,8 @@ export const fileTools = {
         );
       },
     }),
-  write: ({ cwd, access, changed }: FileToolBinding) => defineTool({
+  write: ({ cwd, access, changed }: FileToolBinding) =>
+    defineTool({
       name: 'write',
       access: 'normal',
       label: 'Write',
@@ -111,7 +113,8 @@ export const fileTools = {
         return textResult(`Wrote ${Buffer.byteLength(content)} bytes to ${path}`);
       },
     }),
-  edit: ({ access, changed }: FileToolBinding) => defineTool({
+  edit: ({ access, changed }: FileToolBinding) =>
+    defineTool({
       name: 'edit',
       access: 'normal',
       label: 'Edit',
@@ -151,7 +154,8 @@ export const fileTools = {
         return textResult(`Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} to ${path}`);
       },
     }),
-  ls: ({ explicit }: FileToolBinding) => defineTool({
+  ls: ({ explicit }: FileToolBinding) =>
+    defineTool({
       name: 'ls',
       access: 'always',
       label: 'List',
@@ -173,7 +177,8 @@ export const fileTools = {
         );
       },
     }),
-  find: ({ cwd, access }: FileToolBinding) => defineTool({
+  find: ({ cwd, access }: FileToolBinding) =>
+    defineTool({
       name: 'find',
       access: 'always',
       label: 'Find',
@@ -196,7 +201,8 @@ export const fileTools = {
         return textResult(matches.join('\n') || 'No matches found');
       },
     }),
-  grep: ({ cwd, access }: FileToolBinding) => defineTool({
+  grep: ({ cwd, access }: FileToolBinding) =>
+    defineTool({
       name: 'grep',
       access: 'always',
       label: 'Search',

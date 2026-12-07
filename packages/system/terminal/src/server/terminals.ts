@@ -99,7 +99,13 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
         .filter(isOperable)
         .map((terminal) => terminal.info()),
     close,
-    open(id: string, shell: ShellDialect, command: ProcessLaunch, access: ApprovalGrant, start: NonNullable<ProcessPort['startTerminal']>) {
+    open(
+      id: string,
+      shell: ShellDialect,
+      command: ProcessLaunch,
+      access: ApprovalGrant,
+      start: NonNullable<ProcessPort['startTerminal']>,
+    ) {
       if (mine(id).length >= maxTerminals)
         throw new DomainError('conflict', 'Close a terminal before opening another in this conversation');
       const child = start(command, owner);

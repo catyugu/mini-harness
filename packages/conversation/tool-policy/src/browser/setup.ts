@@ -20,7 +20,12 @@ export default {
   apply(ctx: Context) {
     ctx.provide(
       'miniPermissions',
-      conversationMode<ConversationPermission, EffectivePermission>(ctx, 'permissions', 'conversation-permissions', 'normal'),
+      conversationMode<ConversationPermission, EffectivePermission>(
+        ctx,
+        'permissions',
+        'conversation-permissions',
+        'normal',
+      ),
     );
     ctx.inject(['miniSlots'], registerPermissionsView);
   },

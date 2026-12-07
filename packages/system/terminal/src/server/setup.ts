@@ -93,11 +93,23 @@ export function setup(ctx: Context) {
             assertAllowed();
             const startedAt = performance.now();
             try {
-              const output = await runShellCommand(execution, command, timeoutMs, options.maxOutputBytes, signal, write);
+              const output = await runShellCommand(
+                execution,
+                command,
+                timeoutMs,
+                options.maxOutputBytes,
+                signal,
+                write,
+              );
               return {
                 content: [{ type: 'text', text: JSON.stringify(output) }],
                 summary: output.reason ?? 'Exit ' + output.code,
-                state: output.reason === 'cancelled' ? 'cancelled' : output.reason || output.code !== 0 ? 'error' : 'finished',
+                state:
+                  output.reason === 'cancelled'
+                    ? 'cancelled'
+                    : output.reason || output.code !== 0
+                      ? 'error'
+                      : 'finished',
                 detailKeys: ['exitCode', 'timeoutMs', 'stdoutOverflow', 'stderrOverflow'],
                 details: { ...output, timeoutMs, exitCode: output.code },
                 elapsedMs: performance.now() - startedAt,

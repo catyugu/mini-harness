@@ -17,14 +17,20 @@ const plugin: Plugin.Object = {
       return { type: 'plugin-record', namespace, category: 'state', key, data };
     }
     function effective(id: string): EffectivePermission {
-      return sessions.ancestors(id).some((owner) => get(owner.id) === 'readOnly') ? 'inheritedReadOnly' : get(id);
+      return sessions.ancestors(id).some((owner) => get(owner.id) === 'readOnly')
+        ? 'inheritedReadOnly'
+        : get(id);
     }
     function set(id: string, permission: ConversationPermission) {
       sessions.assertAvailable(id);
       if (get(id) === permission) return;
       sessions.log(id).append(permissionRecord(permission));
       for (const affected of sessions.descendants([id]))
-        ctx.emit('conversation/permission-changed', affected, effective(affected) === 'normal' ? 'normal' : 'readOnly');
+        ctx.emit(
+          'conversation/permission-changed',
+          affected,
+          effective(affected) === 'normal' ? 'normal' : 'readOnly',
+        );
     }
     ctx.provide('harnessConversationPermissions', { get, effective, set });
     ctx.provide('harnessToolPolicy', (id, tool) => tool.access === 'always' || effective(id) === 'normal');

@@ -26,7 +26,12 @@ test('explicit reads use native paths while searches and writes use the workspac
   const workspace = rootedFileAccess(access, cwd, {
     exclude: (path) => containsPath(state, path),
   });
-  const binding = { cwd, access: () => workspace, explicit: () => explicitFileReader(access, cwd), changed() {} };
+  const binding = {
+    cwd,
+    access: () => workspace,
+    explicit: () => explicitFileReader(access, cwd),
+    changed() {},
+  };
   const execute = (name: keyof typeof fileTools, value: object, assertAllowed = () => {}) => {
     const tool: ToolDefinition = fileTools[name](binding);
     return tool.execute(value, {
@@ -42,9 +47,12 @@ test('explicit reads use native paths while searches and writes use the workspac
     /wrote/i,
   );
   await execute('edit', { path: 'src/note.txt', edits: [{ oldText: 'good', newText: 'marked' }] });
-  await assert.rejects(execute('edit', { path: 'src/note.txt', edits: [{ oldText: 'marked', newText: 'denied' }] }, () => {
-    throw new ToolDenied('Access changed');
-  }), ToolDenied);
+  await assert.rejects(
+    execute('edit', { path: 'src/note.txt', edits: [{ oldText: 'marked', newText: 'denied' }] }, () => {
+      throw new ToolDenied('Access changed');
+    }),
+    ToolDenied,
+  );
   assert.match(JSON.stringify(await execute('read', { path: 'src/note.txt' })), /marked text/);
   assert.match(
     JSON.stringify(await execute('grep', { path: '.', pattern: 'marked text', glob: '*.txt' })),

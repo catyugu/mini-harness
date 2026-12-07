@@ -19,12 +19,17 @@ function registerApprovalTool(ctx: Context) {
         description: 'An independently provided operation',
         parameters: { type: 'object' },
         async execute(args, context) {
-          return ctx.harnessApprovals.request(id, {
-            key: 'fixture/' + (args.key ?? 'operation'),
-            source: 'Fixture',
-            title: 'Approve fixture',
-            message: 'Perform the fixture operation',
-          }, context, () => ({ state: 'finished', content: [] }));
+          return ctx.harnessApprovals.request(
+            id,
+            {
+              key: 'fixture/' + (args.key ?? 'operation'),
+              source: 'Fixture',
+              title: 'Approve fixture',
+              message: 'Perform the fixture operation',
+            },
+            context,
+            () => ({ state: 'finished', content: [] }),
+          );
         },
       };
     },
@@ -32,7 +37,10 @@ function registerApprovalTool(ctx: Context) {
 }
 
 function approvalTool(ctx: Context, id: string) {
-  return expectPresent(ctx.harnessTools.list({ resourceId: id }).find(({ name }) => name === 'approval_fixture'), 'approval tool');
+  return expectPresent(
+    ctx.harnessTools.list({ resourceId: id }).find(({ name }) => name === 'approval_fixture'),
+    'approval tool',
+  );
 }
 
 test('Approval owns decisions, grants, revocation, expiry and cancellation without Terminal', async (t) => {
@@ -203,4 +211,3 @@ test('an internal interrupt takes effect once approval clears', { timeout: 15000
   );
   assert.deepEqual(execution.queue(id), []);
 });
-

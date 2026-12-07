@@ -33,7 +33,9 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     );
 
   function register<Schema extends TSchema>({
-    visible, execute, ...definition
+    visible,
+    execute,
+    ...definition
   }: {
     name: string;
     description: string;
@@ -80,7 +82,8 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
           key: 'terminal/open',
           title: 'Interactive terminal',
           source: dialect.file + ' · ' + cwd,
-          message: 'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
+          message:
+            'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
         },
         invocation,
         (grant) => ({ ...terminals.open(id, dialect.id, command, grant, start), revision: 0 }),
@@ -90,7 +93,8 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
   register({
     name: 'terminal_send',
     access: 'normal',
-    description: 'Write raw input to a terminal, then observe the screen or exit. Include \\r to press Enter. A timeout does not indicate command completion or failure.',
+    description:
+      'Write raw input to a terminal, then observe the screen or exit. Include \\r to press Enter. A timeout does not indicate command completion or failure.',
     parameters: Type.Object(
       { id: terminalId, input: Type.String({ minLength: 1, maxLength: 16000 }), timeoutMs },
       { additionalProperties: false },
@@ -102,7 +106,8 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
   register({
     name: 'terminal_read',
     access: 'always',
-    description: 'Read the terminal screen as text. Pass the previous revision to wait for newer output; the result replaces the earlier text instead of extending it.',
+    description:
+      'Read the terminal screen as text. Pass the previous revision to wait for newer output; the result replaces the earlier text instead of extending it.',
     parameters: Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
     visible: terminals.has,
     execute: (args, { signal }, id) =>
