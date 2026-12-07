@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./api": "./src/api.ts",
+    "./limits": "./src/shared/limits.ts",
     "./prompt-api": "./src/prompt-api.ts",
     "./plugin/agent": "./src/manifests/agent.ts",
     "./plugin/agent-prompt": "./src/manifests/prompt.ts",
@@ -15,8 +16,6 @@
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/tools": "workspace:*",
-    "@mini-harness/ui-primitives": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*"
+    "@mini-harness/tools": "workspace:*"
   }
 }

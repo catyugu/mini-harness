@@ -16,6 +16,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(snapshot.errors, undefined);
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
+  assert.deepEqual(mounted.get('agent')?.config, { maxTurns: 128 });
   assert.deepEqual(mounted.get('theme')?.config, { appearance: 'system' });
   assert.deepEqual(mounted.get('sending-mode')?.config, { messageMode: 'interrupt' });
   const files = mounted.get('files');
@@ -111,6 +112,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
 
 test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {
   const { app, base, paths, request } = await fixture(t);
+  const agent = await request('/settings/plugins/agent', 'PATCH', { maxTurns: 64 });
+  assert.equal(agent.status, 200);
   const saved = await request('/settings/plugins/theme', 'PATCH', { appearance: 'dark' });
   assert.equal(saved.status, 200);
   const profileFile = join(paths.home, 'profiles', 'web', 'cordis.yml');
@@ -126,6 +129,7 @@ test('native configuration rejects a browser settings proposal before publishing
   assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.equal(published.errors, undefined);
+  assert.deepEqual(published.ui.find(({ id }) => id === 'agent')?.config, { maxTurns: 64 });
   assert.deepEqual(published.ui.find(({ id }) => id === 'theme')?.config, { appearance: 'dark' });
   assert.deepEqual(published.ui.find(({ id }) => id === 'sending-mode')?.config, {
     messageMode: 'interrupt',

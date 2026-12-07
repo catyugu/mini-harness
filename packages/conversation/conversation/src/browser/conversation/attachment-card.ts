@@ -1,8 +1,6 @@
 import type { ViewAttachment } from '@mini-harness/conversation-execution/message';
 import { icon } from '@mini-harness/ui-primitives/icons';
 
-export const imageMime = /^image\/(?:png|jpeg|gif|webp)$/;
-
 export function decodedSize(data: string) {
   return (data.length / 4) * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
 }

@@ -92,7 +92,7 @@ export function requestSnapshot(log: SessionLogReader, id: string) {
   return snapshot;
 }
 
-export const audit = {
+const audit = {
   request: auditRequest,
   diagnostic: recordModelDiagnostic,
 };

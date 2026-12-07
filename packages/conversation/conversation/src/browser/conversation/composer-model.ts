@@ -1,4 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
+import { attachmentLimits } from '@mini-harness/input/attachment';
+import { decodedSize } from './attachment-card.ts';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
@@ -223,7 +225,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     async addFiles(incoming) {
       if (!incoming.length) return;
       const current = draft();
-      if (current.attachments.length + current.loading + incoming.length > 8) {
+      if (current.attachments.length + current.loading + incoming.length > attachmentLimits.count) {
         current.attachmentError = 'Attach at most eight files';
         change();
         return;
@@ -234,7 +236,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       try {
         const added = await Promise.all(
           incoming.map(async (file) => {
-            if (file.size > 6 * 1024 * 1024) throw new Error('Files: up to 6 MiB each');
+            if (file.size > attachmentLimits.fileBytes) throw new Error('Files: up to 6 MiB each');
             const data = await new Promise<string>((resolve, reject) => {
               const reader = new FileReader();
               reader.onload = () => resolve(String(reader.result).split(',')[1]);
@@ -246,8 +248,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
           }),
         );
         if (
-          [...current.attachments, ...added].reduce((total, file) => total + file.data.length * 0.75, 0) >
-          12 * 1024 * 1024
+          [...current.attachments, ...added].reduce((total, file) => total + decodedSize(file.data), 0) >
+          attachmentLimits.totalBytes
         )
           throw new Error('Attachments exceed 12 MiB per message');
         current.attachments = [...current.attachments, ...added];

@@ -10,6 +10,8 @@
     "./browser/history-api": "./src/browser/history-api.ts",
     "./browser/navigation-api": "./src/browser/navigation-api.ts",
     "./session-data": "./src/shared/api.ts",
+    "./plugin/agent-reasoning-browser": "./src/browser/reasoning.ts",
+    "./plugin/attachment-input": "./src/browser/conversation/attachment-input.ts",
     "./plugin/conversation": "./src/browser/conversation/setup.ts",
     "./plugin/conversation-composer": "./src/browser/conversation/composer-setup.ts",
     "./plugin/conversation-composer-view": "./src/browser/conversation/composer-view.ts",

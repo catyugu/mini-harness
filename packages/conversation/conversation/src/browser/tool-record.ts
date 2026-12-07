@@ -2,7 +2,7 @@ import type { Context } from 'mini-harness/cordis';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
-import { imageMime } from './conversation/attachment-card.ts';
+import { imageMimeType } from '@mini-harness/input/attachment';
 import type { RecordRenderer } from './history-api.ts';
 import { textOf } from './conversation/timeline.ts';
 
@@ -88,7 +88,7 @@ export function toolCard(
           body.append(result);
         }
         for (const block of data.content ?? []) {
-          if (block.type !== 'image' || !imageMime.test(block.mimeType) || !block.data) continue;
+          if (block.type !== 'image' || !imageMimeType.test(block.mimeType) || !block.data) continue;
           const img = document.createElement('img');
           img.alt = 'Tool output';
           img.loading = 'lazy';

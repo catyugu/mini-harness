@@ -3,12 +3,12 @@ import { attachmentId, type SessionAttachment } from '@mini-harness/sessions/per
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Attachment, StoredAttachment } from './message.ts';
 
-export const imageMimeType = /^image\/(png|jpeg|gif|webp)$/;
+import { attachmentLimits, imageMimeType } from './shared/attachment.ts';
 
 export function prepareInput(text: unknown, attachments: Attachment[] = []) {
   if (typeof text !== 'string' || text.length > 200000 || (!text.trim() && !attachments?.length))
     throw new DomainError('invalid_input', 'Invalid message');
-  if (!Array.isArray(attachments) || attachments.length > 8)
+  if (!Array.isArray(attachments) || attachments.length > attachmentLimits.count)
     throw new DomainError('invalid_input', 'Attach at most eight files');
   const userText = text.trim();
   let modelText = text;
@@ -24,7 +24,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
       file.name.length > 200 ||
       /[\x00-\x1f]/.test(file.name) ||
       typeof file.data !== 'string' ||
-      file.data.length > 8 * 1024 * 1024 ||
+      file.data.length > (attachmentLimits.fileBytes / 3) * 4 ||
       /[^A-Za-z0-9+/=]/.test(file.data)
     )
       throw new DomainError('invalid_input', 'Invalid attachment');
@@ -32,7 +32,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
     if (bytes.toString('base64') !== file.data)
       throw new DomainError('invalid_input', 'Invalid attachment encoding');
     total += bytes.length;
-    if (total > 12 * 1024 * 1024 || bytes.length > 6 * 1024 * 1024)
+    if (total > attachmentLimits.totalBytes || bytes.length > attachmentLimits.fileBytes)
       throw new DomainError('invalid_input', 'Attachments exceed 6 MiB per file or 12 MiB per message');
     const id = attachmentId(bytes);
     files.push({ id, bytes });

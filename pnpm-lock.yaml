@@ -44,7 +44,7 @@ importers:
         version: 6.43.15
       '@mini-harness/agent':
         specifier: workspace:*
-        version: link:packages/agent
+        version: link:packages/agent/agent
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:packages/conversation/conversation-execution
@@ -106,23 +106,29 @@ importers:
         specifier: ~5.9.3
         version: 5.9.3
 
-  packages/agent:
+  packages/agent/agent:
     dependencies:
       '@mini-harness/llm':
         specifier: workspace:*
-        version: link:../model/llm
+        version: link:../../model/llm
       '@mini-harness/plugin-api':
         specifier: workspace:*
-        version: link:../plugins/plugin-api
+        version: link:../../plugins/plugin-api
       '@mini-harness/tools':
         specifier: workspace:*
-        version: link:../tools
+        version: link:../../tools
+
+  packages/agent/agent-web:
+    dependencies:
+      '@mini-harness/agent':
+        specifier: workspace:*
+        version: link:../agent
       '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui/ui-primitives
+        version: link:../../ui/ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
-        version: link:../web/ui-runtime
+        version: link:../../web/ui-runtime
 
   packages/app/headless:
     dependencies:
@@ -269,7 +275,7 @@ importers:
     dependencies:
       '@mini-harness/agent':
         specifier: workspace:*
-        version: link:../../agent
+        version: link:../../agent/agent
       '@mini-harness/input':
         specifier: workspace:*
         version: link:../input
@@ -347,7 +353,7 @@ importers:
     dependencies:
       '@mini-harness/agent':
         specifier: workspace:*
-        version: link:../../agent
+        version: link:../../agent/agent
       '@mini-harness/file-access':
         specifier: workspace:*
         version: link:../file-access
@@ -517,7 +523,7 @@ importers:
     dependencies:
       '@mini-harness/agent':
         specifier: workspace:*
-        version: link:../agent
+        version: link:../agent/agent
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../conversation/conversation-execution

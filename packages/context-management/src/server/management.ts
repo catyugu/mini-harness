@@ -1,5 +1,4 @@
 import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
-import type { audit as modelAudit } from '@mini-harness/conversation-execution/model-audit';
 import { recordModelRequests } from '@mini-harness/conversation-execution/model-requests';
 import {
   assistantFailed,
@@ -52,7 +51,7 @@ export class ContextManagement {
     private readonly models: ModelCatalogPort,
     private readonly binding: ModelBinding,
     private readonly retry: (failure: ModelFailure) => Promise<number | undefined>,
-    private readonly audit?: typeof modelAudit,
+    private readonly auditRequest?: Parameters<typeof recordModelRequests>[2],
   ) {}
 
   private measure(log: SessionLogPort, request: LlmRequest) {
@@ -131,7 +130,7 @@ export class ContextManagement {
       maxTokens: capabilities.maxTokens,
       signal: request.signal,
     };
-    const onRequest = recordModelRequests(log, { purpose: 'summary', taskId }, this.audit?.request);
+    const onRequest = recordModelRequests(log, { purpose: 'summary', taskId }, this.auditRequest);
     const summary = await checkpoint(
       summaryRequest,
       binding,

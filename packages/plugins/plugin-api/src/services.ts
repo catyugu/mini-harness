@@ -17,6 +17,5 @@ declare module 'mini-harness/cordis' {
     harnessPluginData: PluginData;
     harnessPluginSecrets: PluginSecrets;
     harnessPluginSettings: PluginConfiguration;
-    harnessPluginChanges: { invalidate(): void };
   }
 }

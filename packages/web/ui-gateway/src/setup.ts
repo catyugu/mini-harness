@@ -1,8 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { BrowserBootstrap } from '@mini-harness/ui-runtime/bootstrap';
-import { Service, type Context, type Fiber } from 'mini-harness/cordis';
-import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
+import type { Context, Fiber } from 'mini-harness/cordis';
 import { eventStream } from '@mini-harness/transport/http';
 import { browserPublication, publicConfig, type Asset } from './browser-assets.ts';
 
@@ -13,10 +12,6 @@ declare module 'mini-harness/cordis' {
       asset(pathname: string): Asset | undefined;
     };
   }
-}
-
-function projectionDomain(id: string) {
-  return 'plugin:' + id.slice(id.lastIndexOf('/') + 1);
 }
 
 export function setup(ctx: Context) {
@@ -43,39 +38,9 @@ export function setup(ctx: Context) {
     });
   }
 
-  const projections = new Map<Fiber, () => void>();
-  function track(fiber: Fiber) {
-    const id = fiber.entry?.options.id;
-    if (id === undefined || id.startsWith('@')) return;
-    if (fiber.uid === null) {
-      projections.get(fiber)?.();
-      projections.delete(fiber);
-    } else if (!projections.has(fiber)) {
-      projections.set(fiber, changes.register(projectionDomain(id)));
-    }
-  }
   ctx.effect(() => changes.register('plugins'));
-  ctx.effect(() => {
-    for (const { fiber } of loader.values()) if (fiber) track(fiber);
-    return () => {
-      for (const release of projections.values()) release();
-      projections.clear();
-    };
-  });
-  ctx.on('internal/plugin', track, { global: true });
   ctx.on('internal/status', refreshAfterStatus, { global: true });
   ctx.on('loader/settled', () => refresh(true));
-  ctx.provide(
-    'harnessPluginChanges',
-    Service.track({
-      invalidate() {
-        const caller = Service.caller(this);
-        caller.fiber.signal.throwIfAborted();
-        const id = entryFiber(caller)?.entry?.options.id;
-        if (id !== undefined) changes.invalidate(projectionDomain(id));
-      },
-    }),
-  );
 
   const bootstrap = () => structuredClone(publication.bootstrap);
   ctx.provide('harnessGateway', { bootstrap, asset: (pathname) => publication.assets.get(pathname) });

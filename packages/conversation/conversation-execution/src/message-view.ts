@@ -1,4 +1,4 @@
-import { userContent } from './user-content.ts';
+import { originalAttachments } from './original-attachments.ts';
 import type { NativeMessage } from '@mini-harness/llm/api';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import type { ViewMessage } from './shared/message.ts';
@@ -22,7 +22,8 @@ export function displayMessage(
       return {
         ...fields,
         role: 'user',
-        ...userContent(message.content, data.presentation),
+        content: [{ type: 'text', text: data.presentation.userText }],
+        attachments: originalAttachments(message.content, data.presentation),
         inboxId: data.inboxId,
         origin: data.origin,
       };

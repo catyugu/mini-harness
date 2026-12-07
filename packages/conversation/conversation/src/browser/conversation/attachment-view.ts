@@ -1,12 +1,13 @@
 import { attachmentPlacement, type PreviewResource } from '@mini-harness/file-preview/browser/api';
 import type { ViewAttachment } from '@mini-harness/conversation-execution/message';
 import type { Context } from 'mini-harness/cordis';
-import { fileCard, imageMime } from './attachment-card.ts';
+import { fileCard } from './attachment-card.ts';
+import { imageMimeType } from '@mini-harness/input/attachment';
 
 export function attachmentView(ctx: Context, file: ViewAttachment, resource?: PreviewResource) {
   const preview = resource && ctx.get('miniFilePreview');
   let node: HTMLElement;
-  if (file.data && imageMime.test(file.mimeType)) {
+  if (file.data && imageMimeType.test(file.mimeType)) {
     const image = document.createElement('img');
     image.alt = file.name;
     image.src = 'data:' + file.mimeType + ';base64,' + file.data;

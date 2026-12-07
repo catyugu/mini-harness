@@ -17,7 +17,6 @@
     "./transcript": "./src/transcript.ts",
     "./model-requests": "./src/model-requests.ts",
     "./plugin/agent-reasoning": "./src/reasoning.ts",
-    "./plugin/agent-reasoning-browser": "./src/browser/reasoning.ts",
     "./plugin/conversation-execution": "./src/conversation-manifest.ts",
     "./plugin/conversation-execution-web": "./src/conversation-web.ts",
     "./plugin/model-audit": "./src/model-audit.ts",

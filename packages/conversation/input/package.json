@@ -6,7 +6,7 @@
   "exports": {
     "./message": "./src/message.ts",
     "./prepare": "./src/prepare.ts",
-    "./plugin/attachment-input": "./src/browser/setup.ts",
+    "./attachment": "./src/shared/attachment.ts",
     "./sdk/input": "./src/message.ts"
   },
   "dependencies": {

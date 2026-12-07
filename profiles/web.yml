@@ -42,7 +42,10 @@ plugins:
     browserFor: tool-policy
   - id: agent-reasoning
     browser: mini-harness/plugins/agent-reasoning-browser
-    styles: [../packages/conversation/conversation-execution/src/browser/reasoning.css]
+    styles: [../packages/conversation/conversation/src/browser/reasoning.css]
+  - id: agent
+    browser: mini-harness/plugins/agent-web
+    styles: [../packages/agent/agent-web/src/browser/style.css]
   - id: context-management-web
     module: mini-harness/plugins/context-management-web
     browserFor: context-management

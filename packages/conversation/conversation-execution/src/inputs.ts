@@ -7,7 +7,7 @@ import type { RevisionInput } from './api.ts';
 import type { PreparedRevision } from './execution-input.ts';
 import type { RunInfo } from './shared/stream.ts';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
-import { userContent } from './user-content.ts';
+import { originalAttachments } from './original-attachments.ts';
 
 export function prepareSubmission(registry: Sessions, id: string, text: string, attachments?: Attachment[]) {
   const { files, ...prepared } = prepareInput(text, attachments);
@@ -35,7 +35,7 @@ function revisionTarget(
     if (!source) return;
     const data = transcriptMessage(source);
     if (!isUserRecord(data)) return;
-    const { attachments } = userContent(data.message.content, data.presentation);
+    const attachments = originalAttachments(data.message.content, data.presentation);
     return {
       parentId: source.parentId,
       images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),

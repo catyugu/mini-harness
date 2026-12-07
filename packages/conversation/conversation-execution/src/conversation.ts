@@ -12,7 +12,7 @@ import { Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
 import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
-import { projectTool, type ToolContentProjection } from './tool-presentation.ts';
+import { projectTool, type ToolContentProjection } from './tool-projection.ts';
 import { recordRun, runAnswer, runRecords, settlement, settledPrefix } from './run-records.ts';
 import { withExecutionInput, type PreparedRevision } from './execution-input.ts';
 import type { AcceptedInput, ConversationExecutionPort, RevisionInput, RunSubmission } from './api.ts';

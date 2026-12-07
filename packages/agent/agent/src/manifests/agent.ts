@@ -18,8 +18,6 @@ export const metadata: PluginInfo = {
   publicConfig: ['maxTurns'],
   title: 'Agent',
   description: 'Model and tool execution loop',
-  browser: 'packages/agent/src/browser/setup.js',
-  browserStyles: ['packages/agent/src/browser/style.css'],
 };
 
 const plugin: Plugin.Object = {
