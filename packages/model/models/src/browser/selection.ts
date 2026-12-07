@@ -5,12 +5,7 @@ import { modelCandidates } from '../shared/selection.ts';
 export function previewModel(ctx: Context, options: ModelOptions, mode: string | undefined) {
   const { history } = ctx.miniRunProjection.get();
   const { models, recent } = ctx.miniModels.get();
-  const choices = modelCandidates(
-    options.model,
-    history?.model,
-    recent ?? undefined,
-    mode === 'steer',
-  );
+  const choices = modelCandidates(options.model, history?.model, recent ?? undefined, mode === 'steer');
   for (const choice of choices) {
     const model = models.find(
       (model) =>
