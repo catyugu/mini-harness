@@ -45,9 +45,10 @@
     outline-offset: -2px;
   }
   .right-panel > header {
-    display: flex;
     --tab-height: var(--space-8);
-    min-height: var(--tab-height);
+    display: flex;
+    align-items: center;
+    min-height: var(--header-row-height);
     border-bottom: 1px solid var(--border);
   }
   .right-panel > header button {
@@ -153,6 +154,7 @@
     box-shadow: -10px 0 40px #0002;
   }
   .panel-drawer .right-panel > header {
+    min-height: 0;
     padding-top: env(safe-area-inset-top);
   }
 

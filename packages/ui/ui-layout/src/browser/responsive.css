@@ -11,12 +11,17 @@
     transform: translateX(-100%);
     transition: transform var(--motion-sidebar) ease-out;
   }
+  .navigation-drawer .sidebar-top {
+    min-height: 0;
+    margin-bottom: 0;
+    padding-block: 5px 14px;
+  }
   .navigation-drawer .sidebar.open {
     transform: translateX(0);
   }
   .navigation-drawer .topbar {
     padding-inline: 10px;
-    gap: 7px;
+    column-gap: 7px;
   }
   .sidebar-collapsed .sidebar {
     padding-inline: 8px;
