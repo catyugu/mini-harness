@@ -142,16 +142,20 @@ test('Entry children follow dependency-driven activation and reactivation withou
             apply(owner: Context) {
               const value = owner.get('childService');
               effects.push('start:' + value);
-              return () => { effects.push('stop:' + value); };
+              return () => {
+                effects.push('stop:' + value);
+              };
             },
           },
   }));
   try {
-    await tree.update([{
-      id: 'parent',
-      module: 'parent',
-      entries: [{ id: 'parent/child', module: 'child' }],
-    }]);
+    await tree.update([
+      {
+        id: 'parent',
+        module: 'parent',
+        entries: [{ id: 'parent/child', module: 'child' }],
+      },
+    ]);
     const parent = tree.get('parent')!.fiber!;
     assert.equal(parent.state, FiberState.PENDING);
     assert.equal(tree.get('parent/child'), undefined);
