@@ -17,7 +17,10 @@ export function createSendButton(ctx: Context, signal: AbortSignal, label = () =
     const draft = model.draft();
     const state = runs.get();
     node.disabled =
-      draft.loading || draft.awaitingAcceptance || state.status === 'loading' || !!state.mutation ||
+      draft.loading ||
+      draft.awaitingAcceptance ||
+      state.status === 'loading' ||
+      !!state.mutation ||
       (!!draft.revision && draft.revision.expectedLeafId !== state.history?.leafId);
     node.title = label();
     node.setAttribute('aria-label', node.title);

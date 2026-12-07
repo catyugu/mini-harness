@@ -48,9 +48,13 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const draft = () => entry().edit ?? entry().input;
   const busy = () => runs.get().status === 'loading' || runs.get().mutation || entry().submitting;
   let pendingEdit: { controller: AbortController; leafId: string | null } | undefined;
-  runs.subscribe(['history'], () => {
-    if (pendingEdit && pendingEdit.leafId !== runs.get().history?.leafId) pendingEdit.controller.abort();
-  }, signal);
+  runs.subscribe(
+    ['history'],
+    () => {
+      if (pendingEdit && pendingEdit.leafId !== runs.get().history?.leafId) pendingEdit.controller.abort();
+    },
+    signal,
+  );
   let snapshot: { owner: Draft; value: ComposerDraft } | undefined;
   function change(focus = false) {
     snapshot = undefined;

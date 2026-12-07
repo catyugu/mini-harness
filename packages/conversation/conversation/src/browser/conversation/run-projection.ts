@@ -7,7 +7,15 @@ import {
   type RunEvent,
   type RunProjection as ReplaySnapshot,
 } from '@mini-harness/conversation-execution/stream';
-import { discardQueuedInput, readProjection, readQueue, reviseInput, selectBranch, sendInput, stopRun } from '../execution-client.ts';
+import {
+  discardQueuedInput,
+  readProjection,
+  readQueue,
+  reviseInput,
+  selectBranch,
+  sendInput,
+  stopRun,
+} from '../execution-client.ts';
 import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { observeRun } from '../run-client.ts';
 

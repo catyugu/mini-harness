@@ -26,8 +26,12 @@ export function mountBranchPicker(ctx: Context, signal: AbortSignal) {
     const id = selection.activeConversation;
     const { history, queue, status, mutation } = runs.get();
     node.hidden = !id || !history?.leafId;
-    trigger.disabled = status === 'loading' || !!mutation || runs.running() ||
-      queue.some(({ state }) => state === 'pending') || !!sessions.find(id)?.waitingForUser;
+    trigger.disabled =
+      status === 'loading' ||
+      !!mutation ||
+      runs.running() ||
+      queue.some(({ state }) => state === 'pending') ||
+      !!sessions.find(id)?.waitingForUser;
     if ((node.hidden || trigger.disabled) && open()) panel.hidePopover();
   }
 

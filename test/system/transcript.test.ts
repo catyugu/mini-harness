@@ -322,10 +322,16 @@ test('fork inherits complete context, accepted tool results and original uploads
 
   const branches = (await request(route + '/branches')).body;
   assert.equal(branches.leafId, other.id);
-  assert.deepEqual(branches.branches.map(({ leafId }: { leafId: string }) => leafId), [leaf.id, other.id]);
-  assert.ok(branches.branches.every(({ summary, timestamp }: { summary: string; timestamp: string }) =>
-    typeof summary === 'string' && typeof timestamp === 'string',
-  ));
+  assert.deepEqual(
+    branches.branches.map(({ leafId }: { leafId: string }) => leafId),
+    [leaf.id, other.id],
+  );
+  assert.ok(
+    branches.branches.every(
+      ({ summary, timestamp }: { summary: string; timestamp: string }) =>
+        typeof summary === 'string' && typeof timestamp === 'string',
+    ),
+  );
   assert.equal((await request(route + '/history?leafId=' + leaf.id)).body.leafId, leaf.id);
   assert.deepEqual(
     (
