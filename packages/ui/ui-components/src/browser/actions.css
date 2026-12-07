@@ -1,0 +1,47 @@
+@layer components {
+  .ui-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space);
+  }
+
+  .ui-action-items {
+    flex: none;
+    gap: inherit;
+  }
+  .ui-action-items:not(:has(> .ui-action-item > :not([hidden]))) {
+    display: none;
+  }
+  .ui-action-item {
+    flex: none;
+    inline-size: max-content;
+    max-inline-size: calc(100vw - 32px);
+  }
+  .ui-action-item:has(> [hidden]) {
+    display: none;
+  }
+  .ui-action-more {
+    flex: none;
+    width: 32px;
+    min-height: 32px;
+    padding: 4px;
+  }
+  .ui-action-more[aria-expanded='true'] {
+    background: var(--hover);
+  }
+  .ui-action-overflow {
+    font: inherit;
+    white-space: inherit;
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space);
+    width: max-content;
+  }
+  .ui-action-overflow:not(:popover-open) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}

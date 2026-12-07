@@ -15,7 +15,10 @@ export const Config = defineConfig(
 
 export const metadata = {
   publicConfig: ['appearance'],
-  browserStyles: ['packages/ui/ui-theme/src/browser/style.css'],
+  browserStyles: [
+    'packages/ui/ui-theme/src/browser/style.css',
+    'packages/ui/ui-theme/src/browser/foundation.css',
+  ],
   browser: 'packages/ui/ui-theme/src/browser/setup.js',
 };
 

@@ -1,0 +1,96 @@
+@layer components {
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .icon-button,
+  .link-button {
+    border: 0;
+    background: transparent;
+    border-radius: 6px;
+  }
+  .icon-button {
+    min-width: var(--control);
+    min-height: var(--control);
+    font-size: 18px;
+    color: var(--muted);
+  }
+  .link-button {
+    padding: 4px 6px;
+    font-size: var(--font-ui);
+    line-height: var(--line-ui);
+  }
+  .link-button:hover {
+    background: var(--hover);
+  }
+  .icon-button:hover {
+    background: var(--hover);
+  }
+  .small-button {
+    margin-top: 7px;
+    font-size: var(--font-meta);
+    line-height: var(--line-ui);
+    padding: 5px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface);
+  }
+
+  .ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space);
+    min-height: var(--control);
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--control-radius);
+    background: var(--surface);
+    font-size: var(--font-ui);
+    line-height: var(--line-ui);
+  }
+  .ui-button:hover:not(:disabled, [data-variant='primary']) {
+    background: var(--hover);
+  }
+  .ui-button[data-variant='primary'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+  .ui-button[data-variant='primary']:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+  .ui-button[data-variant='quiet'] {
+    border-color: transparent;
+    background: transparent;
+  }
+  .ui-button[data-variant='danger'] {
+    color: var(--danger);
+  }
+
+  :where(button) {
+    transition:
+      background-color var(--motion-button) ease-out,
+      border-color var(--motion-button) ease-out,
+      color var(--motion-button) ease-out,
+      opacity var(--motion-button) ease-out;
+  }
+  :where(.ui-button, .icon-button):active:enabled {
+    background: var(--selected);
+  }
+
+  @media (max-width: 560px) {
+    .ui-button {
+      min-height: var(--control-touch);
+    }
+  }
+
+  @media (max-width: 860px) {
+    .icon-button,
+    .link-button,
+    .small-button {
+      min-height: var(--control-touch);
+    }
+  }
+}

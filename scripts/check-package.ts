@@ -97,11 +97,11 @@ async function checkPackage() {
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
-    const { target: primitives } = workspaceExport(
+    const { target: markdown } = workspaceExport(
       workspacePackages(),
-      '@mini-harness/ui-primitives/plugin/ui-primitives',
+      '@mini-harness/ui-markdown',
     );
-    const primitivesVendor = primitives.slice(0, primitives.lastIndexOf('/') + 1) + 'vendor/';
+    const markdownVendor = markdown.slice(0, markdown.lastIndexOf('/') + 1) + 'vendor/';
     for (const asset of [
       'katex.js',
       'katex.min.css',
@@ -110,7 +110,7 @@ async function checkPackage() {
       'KaTeX-fonts.OFL',
     ])
       assert.ok(
-        files.some((file) => file.path === primitivesVendor + asset),
+        files.some((file) => file.path === markdownVendor + asset),
         'Missing KaTeX asset: ' + asset,
       );
     assert.ok(

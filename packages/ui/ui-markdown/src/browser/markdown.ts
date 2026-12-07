@@ -1,5 +1,4 @@
-import { icon } from './icons.ts';
-import { actionFeedbackMs } from './primitives.ts';
+import { actionFeedbackMs, icon } from '@mini-harness/ui-components';
 import katex from './vendor/katex.ts';
 import { Marked, type Token } from './vendor/marked.ts';
 import purify from './vendor/purify.ts';
