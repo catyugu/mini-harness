@@ -1,4 +1,4 @@
-import { button, disclosurePane, field, icon, iconButton, status } from '@mini-harness/ui-components';
+import { button, disclosurePane, field, icon, iconButton, status as feedback } from '@mini-harness/ui-components';
 import { fromMarkup, required } from '@mini-harness/ui-components';
 import { type QuestionBatch, callKey, maxCustomLength } from '../shared/questions.ts';
 import type { Answer } from '../shared/schema.ts';
@@ -62,7 +62,7 @@ export function createPane(
   const skipAll = button('Skip all', 'quiet');
   const send = button('Submit', 'primary');
   actions.append(skipAll, recommended, send);
-  const error = status('', 'alert');
+  const error = feedback('', 'alert');
   footer.before(error);
 
   let deadline = 0;

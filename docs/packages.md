@@ -51,7 +51,8 @@ The source tree keeps related private packages together at any workspace depth. 
 - [ui-runtime](../packages/web/ui-runtime/README.md): Browser Cordis graph and projection client.
 - [ui-slots](../packages/ui/ui-slots/README.md): Outlets, ordered contributions and renderer lifetimes.
 - [ui-layout](../packages/ui/ui-layout/README.md): Responsive frame, pages, tabs and dialogs.
-- [ui-primitives](../packages/ui/ui-primitives/README.md): Controls, icons and safe Markdown.
+- [ui-components](../packages/ui/ui-components/README.md): Shared native controls and icons.
+- [ui-markdown](../packages/ui/ui-markdown/README.md): Safe Markdown, math and streaming rendering.
 - [ui-theme](../packages/ui/ui-theme/README.md): Visual tokens and appearance.
 
 ## Interaction features

@@ -20,10 +20,14 @@ The host plugin supplies the initial color scheme to the Web listener. [`setup.t
 
 When `miniSettingsRegistry` is available, Theme contributes a selector to General and binds it to the same Entry configuration. Theme activation and changes also work without Settings. Unloading Theme releases the subscription, removes the document attribute and removes its Entry-owned stylesheet; the optional Settings contribution follows its injected lifetime.
 
+## Design foundation
+
+`style.css` defines the static palette and semantic roles. `foundation.css` defines the native reset and shared layout utilities. Components consume semantic tokens, never palette entries directly. Each role has one light/dark mapping, resolved by `color-scheme`. Keep component-specific geometry beside the component; use theme tokens for shared typography, spacing, color, radius, elevation and motion.
+
 ## Typography
 
 Use `--font-body` and `--line-body` for readable prose, `--font-ui` and `--line-ui` for controls and navigation, `--font-meta` for secondary information, `--font-caption` for timestamps and compact annotations, and `--font-code` with `--font-mono` for code. The default title scale is `--font-title`, `--font-heading`, and `--font-section`. These are shared defaults; contributed views may override them locally. Text sizing is independent of control and icon sizing.
 
 ## Verification
 
-[Settings tests](../../../test/browser/settings.spec.ts) cover live theme changes, persistence and reachable controls across viewport sizes. [File-view tests](../../../test/browser/files.spec.ts) exercise themed responsive panels. See [UI Primitives](../ui-primitives/README.md) for shared controls and [Settings](../../settings/README.md) for the contribution contract.
+[Settings tests](../../../test/browser/settings.spec.ts) cover live theme changes, persistence and reachable controls across viewport sizes. [File-view tests](../../../test/browser/files.spec.ts) exercise themed responsive panels. See [UI Components](../ui-components/README.md) for shared controls and [Settings](../../settings/README.md) for the contribution contract.

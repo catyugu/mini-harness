@@ -5,17 +5,20 @@ The Web interface is a separate Cordis graph. Server services publish a bootstra
 | Layer                                                          | Owner                                                              |
 | -------------------------------------------------------------- | ------------------------------------------------------------------ |
 | Visual tokens and scheme                                       | [UI Theme](../../packages/ui/ui-theme/README.md)                   |
-| Controls, icons and sanitized Markdown                         | [UI Primitives](../../packages/ui/ui-primitives/README.md)         |
+| Shared controls and icons | [UI Components](../../packages/ui/ui-components/README.md) |
+| Markdown and math rendering | [UI Markdown](../../packages/ui/ui-markdown/README.md) |
 | Outlet registry and renderer selection                         | [UI Slots](../../packages/ui/ui-slots/README.md)                   |
 | Responsive frame, pages, dialogs and workspace tabs            | [UI Layout](../../packages/ui/ui-layout/README.md)                 |
 | Conversation selection, drafts, history and composer contracts | [Conversation](../../packages/conversation/conversation/README.md) |
 | Configuration UI contributions                                 | [Settings](../../packages/settings/README.md)                      |
 
-The Web Profile composes shared browser services separately from default views. A feature can contribute a page, replace a keyed renderer, or use the same services from its own view. A keyed renderer can replace presentation while keeping drafts, selection and the Run projection. Mounting and disposal belong to the appropriate activation or view lifetime; do not retain a removed view's signal or listeners. Shared primitives and tokens are optional building blocks; features can supply arbitrary native DOM and their own styles. The startup stylesheet declares the reset, theme, primitives and layout layers. Unlayered feature styles override these defaults regardless of activation order. Verify narrow and wide layouts.
+The Web Profile composes shared browser services separately from default views. A feature can contribute a page, replace a keyed renderer, or use the same services from its own view. A keyed renderer can replace presentation while keeping drafts, selection and the Run projection. Mounting and disposal belong to the appropriate activation or view lifetime; do not retain a removed view's signal or listeners. Shared components and tokens are optional building blocks; features can supply arbitrary native DOM and their own styles. The startup stylesheet declares the reset, theme, primitives, components and layout layers. Unlayered feature styles override these defaults regardless of activation order. Verify narrow and wide layouts.
+
+See the [UI design rules](../code-style/ui-design.md) for visual ownership and component reuse.
 
 ## Ownership in the browser
 
-Right Tabs owns workspace panel visibility, ordered resource descriptors and selection. The conversation services synchronize its scope with Selection independently of the workspace badges and navigation. It persists them locally per workspace and lets each feature define restoration data. The frame owns desktop width preferences. It derives the docking and drawer modes from available space, projects them to CSS and ARIA, and keeps the active tab mounted across transitions. Header and Composer place their mounted slot contributions through the shared action primitive. Each feature retains its own controls, state and styling. Settings navigation uses stable section IDs and metadata owned by the defining Entry.
+Right Tabs owns workspace panel visibility, ordered resource descriptors and selection. The conversation services synchronize its scope with Selection independently of the workspace badges and navigation. It persists them locally per workspace and lets each feature define restoration data. The frame owns desktop width preferences. It derives the docking and drawer modes from available space, projects them to CSS and ARIA, and keeps the active tab mounted across transitions. Header and Composer place their mounted slot contributions through the shared action component. Each feature retains its own controls, state and styling. Settings navigation uses stable section IDs and metadata owned by the defining Entry.
 
 ## Workspace resources
 
