@@ -300,8 +300,19 @@ test('fork inherits complete context, accepted tool results and original uploads
   const privateNote = await sessions.records(source.id, scopedOwner).append({ text: 'source instance' });
   const leaf = log.append({ type: 'plugin-record', namespace: 'plugin:notes', data: { text: 'copied' } });
   permissions.set(source.id, 'readOnly');
-  log.append({ type: 'plugin-record', namespace: 'fixture/settings', key: 'current', category: 'state', data: 'after-history' });
-  log.append({ type: 'plugin-record', namespace: 'fixture/execution', category: 'execution', data: 'active' });
+  log.append({
+    type: 'plugin-record',
+    namespace: 'fixture/settings',
+    key: 'current',
+    category: 'state',
+    data: 'after-history',
+  });
+  log.append({
+    type: 'plugin-record',
+    namespace: 'fixture/execution',
+    category: 'execution',
+    data: 'active',
+  });
   const unused = Buffer.from('only on another branch');
   const unusedId = createHash('sha256').update(unused).digest('hex');
   sessions.storeAttachments(source.id, [{ id: unusedId, bytes: unused }]);
@@ -329,7 +340,10 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal(scopeParentOf(sessions.scope(fork.id)!), undefined);
   assert.equal(permissions.get(fork.id), 'readOnly');
   assert.deepEqual(sessions.ancestors(fork.id), []);
-  assert.equal(sessions.pluginRecords(fork.id, 'fixture/settings', { key: 'current' })[0]?.data, 'after-history');
+  assert.equal(
+    sessions.pluginRecords(fork.id, 'fixture/settings', { key: 'current' })[0]?.data,
+    'after-history',
+  );
   assert.deepEqual(sessions.pluginRecords(fork.id, 'fixture/execution'), []);
   permissions.set(source.id, 'standard');
   assert.equal(permissions.get(fork.id), 'readOnly');
