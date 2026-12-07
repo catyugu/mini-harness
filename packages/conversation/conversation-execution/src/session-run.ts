@@ -23,7 +23,6 @@ import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
-import type { MessageMode } from './shared/stream.ts';
 import {
   prepareModelMessages,
   resolveThinking,
@@ -75,12 +74,8 @@ async function runAgent(
   signal.throwIfAborted();
   const log = sessions.log(id);
   if (revisionParentId === undefined) closeUnfinishedTools(log);
-  const selection = (item: PreparedInput, mode?: MessageMode, leafId = log.leafId) => {
-    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId), {
-      source: item.origin.source,
-      mode,
-      ownerId: record.ownerId,
-    });
+  const selection = (item: PreparedInput, leafId = log.leafId) => {
+    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
     const { capabilities } = selectModel(models, [selected.model]);
     resolveThinking(capabilities, selected.thinkingLevel);
     assertImageInput(capabilities, item.images.length);
@@ -115,7 +110,7 @@ async function runAgent(
     return { selection: selected, content };
   };
 
-  const prepareInput = (item: PreparedInput, mode?: MessageMode) => prepare(item, selection(item, mode));
+  const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
   const deliver: RunExecutionInput['deliver'] = async (delivery) => {
     const item = await options.deliver(delivery);
     if (item?.origin.source === 'user' && item.model) {
@@ -128,7 +123,7 @@ async function runAgent(
     return item;
   };
   const first = await deliver({
-    prepare: (item, mode) => prepare(item, selection(item, mode, revisionParentId)),
+    prepare: (item) => prepare(item, selection(item, revisionParentId)),
   });
   if (!first) return;
   if (revisionParentId !== undefined) closeUnfinishedTools(log);
@@ -221,7 +216,7 @@ async function runAgent(
         },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
-          if (options.checkSteering((item) => selection(item, 'steer')))
+          if (options.checkSteering((item) => selection(item)))
             return { state: 'skipped', reason: 'Skipped because a steering message arrived.' };
           const tool = advertisedTools.get(call.name);
           if (tool && ctx.get('harnessToolPolicy')?.(id, tool) === false)
