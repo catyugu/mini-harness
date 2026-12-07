@@ -151,7 +151,9 @@ import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/extensions/npm-plugin/label', () => label)); };
 `,
       'plugin.json': JSON.stringify({ browserDirectory: 'web' }),
-      'locale/en.json': JSON.stringify({ meta: { title: 'Fixture plugin', description: 'Static package text' } }),
+      'locale/en.json': JSON.stringify({
+        meta: { title: 'Fixture plugin', description: 'Static package text' },
+      }),
       'locale/client/en.json': JSON.stringify({ meta: { title: 'Fixture client' } }),
       'web/main.js': "export const inject = ['miniPages']; export function apply() {}",
       'web/panel.css': '.panel { color: inherit; }',
