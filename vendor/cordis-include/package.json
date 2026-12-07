@@ -1,0 +1,13 @@
+{
+  "name": "@mini-harness/cordis-include",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/profile-include": "./src/index.ts",
+    "./profile": "./src/profile.ts"
+  },
+  "dependencies": {
+    "@mini-harness/platform": "workspace:*"
+  }
+}

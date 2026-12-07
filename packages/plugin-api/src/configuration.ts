@@ -1,4 +1,4 @@
-import type { Context, EntryOptions } from 'mini-harness/cordis';
+import type { Context } from 'mini-harness/cordis';
 import type { ScopeKey } from './scopes.ts';
 import { Check } from 'typebox/value';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
@@ -35,21 +35,7 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'entries' | 'resources' | 'placement'>> & {
-  id: string;
-  entries?: readonly ProfileEntry[];
-  required?: boolean;
-  browser?: string | false;
-  browserFor?: string;
-  browserSource?: string;
-  styles?: string[];
-  stylesSource?: string;
-};
-
-export interface ProfileConfiguration {
-  detached?: boolean;
-  plugins: ProfileEntry[];
-}
+export type { ProfileConfiguration, ProfileEntry } from '@mini-harness/cordis-include/profile';
 
 /** A synchronous native Cordis configuration schema backed by JSON Schema. */
 export function defineConfig(

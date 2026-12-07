@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { stringify } from 'yaml';
 import { writeJson, writeText } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
-import { exportProfile, readProfile } from '@mini-harness/plugin-api/plugin/profile-include';
+import { exportProfile, readProfile } from '@mini-harness/cordis-include/plugin/profile-include';
 
 const configFile = 'cordis.yml';
 const profileName = /^[a-z0-9][a-z0-9._-]*$/i;

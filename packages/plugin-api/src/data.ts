@@ -8,7 +8,7 @@ import {
   type PluginConfiguration,
 } from './shared/plugin-configuration.ts';
 import { entryAddress } from './entry-address.ts';
-import type { ProfileConfigurationStore } from './profile.ts';
+import type { ProfileConfigurationStore } from '@mini-harness/cordis-include/profile';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import { protectLocal } from '@mini-harness/platform/local-secret';
 import { readJson, writeJson } from '@mini-harness/platform/json';
@@ -93,13 +93,7 @@ export default {
         const { path } = entryAddress(pluginEntryFiber(caller));
         handle = pluginConfiguration(
           caller,
-          async (config, signal) => {
-            const [id, ...parents] = [...path].reverse();
-            type Edit = { id: string; config?: typeof config; entries?: Edit[] };
-            let entries: Edit[] = [{ id, config }];
-            for (const parent of parents) entries = [{ id: parent, entries }];
-            await profile.update({ plugins: entries }, signal);
-          },
+          (config, signal) => profile.patchConfig(path, config, signal),
           (notify) => profile.subscribe(notify),
         );
         handles.set(lifetime, handle);

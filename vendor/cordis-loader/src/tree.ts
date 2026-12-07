@@ -220,7 +220,7 @@ export class EntryTree {
 
   /** Wait for current import and lifecycle work, optionally restricted to selected entry subtrees. */
   async settle(ids?: readonly string[]) {
-    await this.waitForEntries(ids ? ids.flatMap(id => this.get(id) ?? []) : [...this.values()])
+    await this.waitForEntries(ids ? ids.flatMap(id => this.get(id) ?? []) : [...this.root.values()])
   }
 
   private async waitForEntries(entries: Entry[]) {

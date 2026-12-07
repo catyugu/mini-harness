@@ -8,10 +8,11 @@ workspace packages are built into the single `mini-harness` npm package.
 | `@mini-harness/cosmokit` | [cosmokit](../cosmokit/) | Shared utility types and functions |
 | `@mini-harness/cordis` | [cordis](./) | Context, services, injection, events and fibers |
 | `@mini-harness/cordis-loader` | [cordis-loader](../cordis-loader/) | Entry identity, reconciliation and scope groups |
+| `@mini-harness/cordis-include` | [cordis-include](../cordis-include/) | YAML layering and Profile persistence |
 | `@mini-harness/cordis-runtime` | [cordis-runtime](../cordis-runtime/) | The public `mini-harness/cordis` export |
 
 The Loader depends on core. Core reads the fiber's entry metadata through a
-core-owned type. YAML and Profile persistence stay in the host adapter.
+core-owned type. The Node-only Include owns YAML layering and Profile persistence.
 
 ## Origin
 
@@ -39,7 +40,8 @@ retain the Shigma and DeepSeek MIT notices.
   configuration, context tracing, service isolation, and typed events.
 - Bind an abort signal and tracked asynchronous calls to each fiber activation.
 - Use a small in-memory Entry Tree with module resolution supplied by each
-  host. The Profile adapter supplies parsed configuration and owns persistence.
+  host. Include supplies parsed configuration and owns persistence.
+- Child composition mounts after its owning Fiber becomes active and is released with that activation.
 - Treat config key order as immaterial, replace entries when injection
   requirements change, and report setup failures to the caller.
 - Use one listener selection path for priority and scope filtering. Cancel

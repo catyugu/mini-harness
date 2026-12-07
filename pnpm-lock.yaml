@@ -45,6 +45,9 @@ importers:
       '@mini-harness/agent':
         specifier: workspace:*
         version: link:packages/agent
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:vendor/cordis-include
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:packages/conversation-execution
@@ -390,6 +393,9 @@ importers:
 
   packages/host:
     dependencies:
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../vendor/cordis-include
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
@@ -440,6 +446,9 @@ importers:
 
   packages/plugin-api:
     dependencies:
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../vendor/cordis-include
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
@@ -703,6 +712,12 @@ importers:
       '@standard-schema/spec':
         specifier: 1.1.0
         version: 1.1.0
+
+  vendor/cordis-include:
+    dependencies:
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
 
   vendor/cordis-loader:
     dependencies:

@@ -1,6 +1,6 @@
 # Plugin API
 
-Plugin API defines configuration, runtime scopes and plugin-private services. It supplies the Profile Include, Profile Scopes and Plugin Data entries. Profile Include owns Profile persistence, and Cordis owns service injection, events and activation lifetimes. See [Host](../host/README.md) and [Cordis](../../docs/cordis.md).
+Plugin API defines configuration, runtime scopes and plugin-private services. It supplies Profile Scopes and Plugin Data. The vendored [Include](../../vendor/cordis-include/src/index.ts) owns Profile persistence, and Cordis owns service injection, events and activation lifetimes. See [Host](../host/README.md) and [Cordis](../../docs/cordis.md).
 
 ## Public SDK
 
@@ -35,6 +35,6 @@ The Web Gateway supplies `harnessPluginChanges.invalidate()` for notifying brows
 
 ## Internal composition contracts and tests
 
-[descriptor.ts](src/descriptor.ts) defines presentation and browser resource metadata. [profile.ts](src/profile.ts) defines the internal Profile service, Loader binding and launch contracts. [include.ts](src/include.ts) implements the file-backed configuration service and mounts its Entries as a Loader subtree.
+[descriptor.ts](src/descriptor.ts) defines presentation and browser resource metadata. [profile.ts](src/profile.ts) defines launch contracts. The [Include contract](../../vendor/cordis-include/src/profile.ts) owns the Profile service and Loader binding.
 
 [Composition tests](../../test/plugins/composition.test.ts), [lifecycle tests](../../test/plugins/lifecycle.test.ts) and [live-settings tests](../../test/system/live-settings.test.ts) cover scope selection, configuration rollback and lifetime. [Plugin development](../../docs/plugins.md) documents module packaging; the [Task notes example](../../docs/examples/task-notes/README.md) consumes these contracts from an external package.

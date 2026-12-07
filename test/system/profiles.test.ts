@@ -111,14 +111,14 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
         entries: [{ id: 'provider', module: './provider.mjs', config: { value: 'scoped' } }],
       },
       { id: 'consumer', module: 'profile-bundle/consumer', config: { suffix: '!' } },
-      { id: 'provider', module: './provider.mjs', config: { value: 'base' } },
+      { id: 'provider', module: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
       { id: 'disabled', module: './disabled.mjs', disabled: true },
       {
         id: 'group',
         module: 'cordis:group',
         isolate: ['profileValue', 'profileResult'],
         entries: [
-          { id: 'provider', module: './provider.mjs', config: { value: 'group' } },
+          { id: 'provider', module: './provider.mjs', config: { value: 'group', inheritedOnly: true } },
           {
             id: 'nested',
             module: 'cordis:group',
@@ -137,6 +137,7 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
   const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
   try {
     assert.equal(app.ctx.get('profileResult'), 'temporary!');
+    assert.deepEqual(app.ctx.harnessProfile.settings.plugins.find(({ id }) => id === 'provider')?.config, { value: 'temporary' });
     const loader = app.ctx.harnessLoader;
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');
@@ -165,8 +166,26 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
       false,
     );
     assert.equal(loader.get('removable/provider'), undefined);
+    assert.deepEqual(
+      parse(readFileSync(file, 'utf8')).plugins.find(({ id }: { id: string }) => id === 'removable'),
+      { id: 'removable', remove: true },
+    );
+    await profile.update({ plugins: [{ id: 'local-only', module: 'cordis:group' }] });
+    await profile.update({ plugins: [{ id: 'local-only', remove: true }] });
+    assert.equal(
+      parse(readFileSync(file, 'utf8')).plugins.find(({ id }: { id: string }) => id === 'local-only'),
+      undefined,
+    );
 
-    await profile.update({ plugins: [{ id: 'group', entries: [{ id: 'provider', config: null }] }] });
+    const groupConfig = () =>
+      profile.settings.plugins.find(({ id }) => id === 'group')?.entries?.find(({ id }) => id === 'provider')?.config;
+    await profile.update({ plugins: [{ id: 'group', entries: [{ id: 'provider', config: { value: 'changed' } }] }] });
+    assert.deepEqual(groupConfig(), { value: 'changed' });
+    assert.equal(nested(), 'changed.');
+    await profile.update({ plugins: [{ id: 'group', entries: [{ id: 'provider', config: {} }] }] });
+    assert.equal(nested(), 'default.');
+    await profile.patchConfig(['group', 'provider'], { note: 'edited' });
+    assert.deepEqual(groupConfig(), { note: 'edited' });
     assert.equal(nested(), 'default.');
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     await profile.update({ plugins: [{ id: 'group', disabled: true }] });
@@ -179,6 +198,8 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
   const reopened = await bootProfile('custom', paths, launch);
   try {
     assert.equal(reopened.ctx.get('profileResult'), 'user?');
+    assert.equal(reopened.ctx.harnessProfile.settings.plugins.some(({ id }) => id === 'removable'), false);
+    assert.deepEqual(reopened.ctx.harnessProfile.settings.plugins.find(({ id }) => id === 'group')?.entries?.find(({ id }) => id === 'provider')?.config, { note: 'edited' });
   } finally {
     await reopened.close();
   }

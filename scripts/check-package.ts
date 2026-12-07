@@ -88,6 +88,7 @@ async function checkPackage() {
       'vendor/cosmokit/LICENSE',
       'vendor/cordis/src/index.js',
       'vendor/cordis-loader/src/index.js',
+      'vendor/cordis-include/src/index.js',
       'vendor/cordis-runtime/src/index.js',
       'vendor/cosmokit/src/index.js',
     ])

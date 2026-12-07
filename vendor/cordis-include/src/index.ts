@@ -15,9 +15,9 @@ import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeText } from '@mini-harness/platform/json';
 import { resolveModule } from '@mini-harness/platform/modules';
-import type { ProfileConfiguration, ProfileEntry } from './configuration.ts';
-import { inProfileLifecycle, runProfileLifecycle, type ProfileConfigurationStore } from './profile.ts';
-import { pluginIdPattern } from './selection.ts';
+import { inProfileLifecycle, runProfileLifecycle, type ProfileConfigurationStore, type ProfileConfiguration, type ProfileEntry } from './profile.ts';
+
+const pluginIdPattern = /^(?:core:)?[a-z][a-z0-9-]{0,63}$/;
 
 const text = { type: 'string', pattern: '\\S' };
 const entryId = { type: 'string', pattern: pluginIdPattern.source };
@@ -28,7 +28,7 @@ const serverFields = {
   inject: { type: 'array', items: text },
   isolate: { type: 'array', items: text },
   entries: { type: 'array', items: { $ref: '#/$defs/serverEntry' } },
-  config: { type: ['object', 'null'] },
+  config: { type: 'object' },
   remove: { const: true },
 };
 function entriesSchema(properties: object, id = entryId) {
@@ -73,8 +73,7 @@ export const profileSchema = {
   },
 };
 
-type EntryPatch = Omit<ProfileEntry, 'config' | 'entries'> & {
-  config?: ProfileEntry['config'] | null;
+type EntryPatch = Omit<ProfileEntry, 'entries'> & {
   entries?: readonly EntryPatch[];
   remove?: true;
 };
@@ -145,7 +144,6 @@ function mergeEntries(previous: readonly EntryPatch[], next: readonly EntryPatch
     entries.set(row.id, {
       ...prior,
       ...row,
-      ...(row.config ? { config: { ...prior?.config, ...row.config } } : {}),
       ...(row.entries ? { entries: mergeEntries(prior?.entries ?? [], row.entries) } : {}),
     });
   }
@@ -163,16 +161,8 @@ function compact(entries: readonly EntryPatch[], inherited: readonly EntryPatch[
 }
 
 function resolved(entries: readonly EntryPatch[]): ProfileEntry[] {
-  return entries.flatMap(({ remove, config, entries, ...entry }) =>
-    remove
-      ? []
-      : [
-          {
-            ...entry,
-            ...(config ? { config } : {}),
-            ...(entries ? { entries: resolved(entries) } : {}),
-          },
-        ],
+  return entries.flatMap(({ remove, entries, ...entry }) =>
+    remove ? [] : [{ ...entry, ...(entries ? { entries: resolved(entries) } : {}) }],
   );
 }
 
@@ -378,6 +368,14 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     return signal ?? fiber.signal;
   }
 
+  function editEntries(entries: readonly EntryPatch[]): Layer {
+    for (const { layer } of overlays) assertNotOverridden(entries, layer.plugins ?? []);
+    return {
+      ...user.layer,
+      plugins: compact(mergeEntries(user.layer.plugins ?? [], entries), inherited),
+    };
+  }
+
   const profile = Service.track<ProfileConfigurationStore>({
     directory,
     assertWritable,
@@ -387,13 +385,26 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     async update(input, signal) {
       signal = callerSignal(this, signal);
       const patch = checkLayer(structuredClone(input), compositionSchema);
-      return change(() => {
-        const entries = patch.plugins ?? [];
-        for (const { layer } of overlays) assertNotOverridden(entries, layer.plugins ?? []);
-        return {
-          ...user.layer,
-          plugins: compact(mergeEntries(user.layer.plugins ?? [], entries), inherited),
-        };
+      return change(() => editEntries(patch.plugins ?? []), signal);
+    },
+    async patchConfig(path, fields, signal) {
+      signal = callerSignal(this, signal);
+      const address = [...path];
+      const values = structuredClone(fields);
+      if (!values || typeof values !== 'object' || Array.isArray(values))
+        throw new DomainError('invalid_input', 'Invalid plugin configuration patch');
+      await change(() => {
+        let entries: readonly ProfileEntry[] = accepted.plugins;
+        let target: ProfileEntry | undefined;
+        for (const id of address) {
+          target = entries.find((entry) => entry.id === id);
+          if (!target) break;
+          entries = target.entries ?? [];
+        }
+        if (!target) throw new DomainError('not_found', 'Plugin entry not found: ' + address.join('/'));
+        let patch: EntryPatch = { id: target.id, config: { ...target.config, ...values } };
+        for (const id of address.slice(0, -1).reverse()) patch = { id, entries: [patch] };
+        return editEntries([patch]);
       }, signal);
     },
     subscribe(listener) {

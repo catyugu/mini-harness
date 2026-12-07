@@ -9,6 +9,7 @@
     "./profile": "./src/profile.ts"
   },
   "dependencies": {
+    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*"
   }
