@@ -321,9 +321,9 @@ importers:
 
   packages/conversation/conversation-title:
     dependencies:
-      '@mini-harness/conversation-execution':
+      '@mini-harness/default-conversation-title':
         specifier: workspace:*
-        version: link:../conversation-execution
+        version: link:../default-conversation-title
       '@mini-harness/input':
         specifier: workspace:*
         version: link:../input
@@ -333,6 +333,18 @@ importers:
       '@mini-harness/models':
         specifier: workspace:*
         version: link:../../model/models
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../../session/sessions
+
+  packages/conversation/default-conversation-title:
+    dependencies:
+      '@mini-harness/conversation-execution':
+        specifier: workspace:*
+        version: link:../conversation-execution
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../input
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions

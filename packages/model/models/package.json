@@ -17,7 +17,6 @@
     "./browser/model-picker": "./src/browser/model-picker.ts",
     "./sdk/models/browser": "./src/browser/api.ts",
     "./sdk/models/model-picker": "./src/browser/model-picker.ts",
-    "./plugin/models-view": "./src/browser/view.ts",
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {

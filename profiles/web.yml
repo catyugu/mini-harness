@@ -68,8 +68,6 @@ plugins:
     module: mini-harness/plugins/ui-settings
   - id: model-admin
     module: mini-harness/plugins/ui-models
-  - id: models-view
-    browser: mini-harness/plugins/models-view
     styles: [../packages/model/models/src/browser/style.css]
   - id: plugins
     module: mini-harness/plugins/ui-plugins

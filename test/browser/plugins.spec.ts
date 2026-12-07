@@ -58,6 +58,8 @@ export function apply(ctx) {
   expect(catalog.get('conversation-services')).toMatchObject({
     description: 'Display the selected conversation and its controls',
   });
+  expect(catalog.get('default-conversation-title')).toMatchObject({ title: 'Conversation Titles' });
+  expect(catalog.get('conversation-title')).toMatchObject({ title: 'AI Conversation Titles' });
   expect(catalog.get('session-helper')).toMatchObject({
     description: 'Copy messages, revise input and fork conversation history',
     state: 'disabled',

@@ -6,7 +6,8 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 
 - `conversation-services`: session catalog and replay routes, session data, selection, Run projection, message extensions and composer state, with independent workspace tab synchronization.
 - `conversation`: default frame, history, composer, attachments and navigation.
-  [Sending Mode](../sending-mode/README.md) supplies delivery strategy and controls.
+
+[Sending Mode](../sending-mode/README.md) supplies delivery strategy and controls.
 
 The `conversation-execution-web` adapter serves execution commands. The `tool-policy-web` adapter serves permissions and publishes its browser service and default picker. The shared services remain available without the conversation view.
 

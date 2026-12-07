@@ -3,7 +3,7 @@ import type { Plugin } from 'mini-harness/cordis';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm/api';
 import { thinkingLevels } from '@mini-harness/llm/vocabulary';
 import { selectModel } from '@mini-harness/models/selection';
-import { firstInputText } from './input.ts';
+import { firstInputText } from '@mini-harness/default-conversation-title/first-input';
 
 const plugin: Plugin.Object = {
   inject: ['harnessSessions', 'harnessProfileScopes'],

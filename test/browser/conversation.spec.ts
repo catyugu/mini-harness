@@ -231,7 +231,6 @@ export function apply(ctx) {
       );
       addWebProfileEntries(paths, [
         { id: 'conversation', disabled: true },
-        { id: 'models-view', disabled: true },
         { id: 'simple-conversation', browser: '../../plugins/simple-conversation/web.js' },
       ]);
     },
