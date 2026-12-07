@@ -241,12 +241,16 @@ function mountStats(ctx: Context) {
       const { turns, steps, tokensPerSecond, modelMs, toolMs, ttftMs, occupancy, usage: totals } = state;
       speed.textContent = tokensPerSecond ? ' · ' + number.format(tokensPerSecond) + ' tok/s' : '';
       run.trigger.replaceChildren(
-        turns + (turns === 1 ? ' turn' : ' turns') + ' · ' + steps + (steps === 1 ? ' step' : ' steps'),
+        turns +
+          (turns === 1 ? ' turn' : ' turns') +
+          ' · ' +
+          steps +
+          (steps === 1 ? ' model step' : ' model steps'),
         speed,
       );
       rows(runList, [
         ['Turns', String(turns)],
-        ['Steps', String(steps)],
+        ['Model steps', String(steps)],
         ['Model time', modelMs === undefined ? undefined : seconds(modelMs)],
         ['Tool time', toolMs === undefined ? undefined : seconds(toolMs)],
         ['Average time to first token', ttftMs === undefined ? undefined : seconds(ttftMs)],

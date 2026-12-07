@@ -182,20 +182,17 @@ Below display math`,
   const shell = toolHeading('shell');
   const execution = history.locator('.execution-group');
   const executionHeader = execution.locator(':scope > summary');
-  const processes = execution.locator('.process-group');
-  const toolGroup = processes.filter({ has: list });
-  const toolGroupHeader = toolGroup.locator(':scope > summary');
   const reasoning = page.locator('.assistant-reasoning');
   const reasonHeader = reasoning.locator('summary');
-  const reasoningGroup = processes.filter({ has: reasonHeader });
   try {
     await expect(execution.locator(':scope > .ui-record-body > *')).toHaveText([
-      /1 process step.*Reasoning/,
+      /Reasoning/,
       'Checking the workspace (intermediate file).',
-      /2 process steps/,
+      'Tool progress record',
+      /ls/,
     ]);
     const intermediateLink = execution.getByRole('link', { name: 'intermediate file' });
-    await expect(executionHeader).toHaveText('3 process steps');
+    await expect(executionHeader).toHaveText('Execution details');
     await expect(intermediateLink).toBeHidden();
     await executionHeader.click();
     await intermediateLink.click();
@@ -203,26 +200,18 @@ Below display math`,
       page.getByRole('complementary', { name: 'Workspace panel' }).getByText('Assistant link preview'),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Close workspace panel' }).click();
-    await expect(list).toBeHidden();
-    await expect(reasonHeader).toBeHidden();
-    await toolGroupHeader.click();
     await list.click();
   } finally {
     continueTools();
   }
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
-  await expect(toolGroupHeader).toHaveText('3 process steps');
   await expect(execution).toHaveJSProperty('open', true);
   await executionHeader.click();
   await expect(list).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
   await executionHeader.click();
   await expect(list.locator('..')).toHaveJSProperty('open', true);
-  await toolGroupHeader.click();
-  await expect(list).toBeHidden();
-  await expect(shell).toBeHidden();
-  await toolGroupHeader.click();
-  await expect(list.locator('..')).toHaveJSProperty('open', true);
+  await expect(shell).toBeVisible();
   await list.click();
   const markdown = page.locator('.message.markdown').filter({
     has: page.getByRole('heading', { name: 'Workspace', exact: true }),
@@ -287,7 +276,6 @@ Below display math`,
   await expect(tasks.last()).toBeDisabled();
   await expect(page.locator('.message input')).toHaveCount(2);
   await expect(list).toContainText('Done');
-  await reasoningGroup.locator(':scope > summary').click();
   await expect(reasonHeader).toHaveText('Reasoning');
   await expect(reasoning.locator('p')).toBeHidden();
   await reasonHeader.click();
@@ -307,11 +295,10 @@ Below display math`,
   await markdown.getByRole('link', { name: 'Same file', exact: true }).click();
   await expect(sampleTab).toHaveCount(1);
   await expect(sampleTab).toHaveAttribute('aria-selected', 'true');
-  await expect(executionHeader).toHaveText('4 process steps');
   await page.reload();
   await expect(markdown).toBeVisible();
   await expect(execution).toHaveJSProperty('open', false);
-  await expect(executionHeader).toHaveText('4 process steps');
+  await expect(executionHeader).toHaveText('Execution details');
   await executionHeader.click();
   await expect(execution.getByRole('link', { name: 'intermediate file' })).toBeVisible();
 
@@ -320,7 +307,6 @@ Below display math`,
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText('Added notes', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
-  await expect(executionHeader).toHaveText('4 process steps');
   await prompt.fill('  /compact  ');
   await prompt.press('Enter');
   const checkpoint = page.getByText('Context compacted', { exact: true });
@@ -380,19 +366,17 @@ test('keeps process cards open when parallel tools finish out of order', async (
   await page.getByRole('textbox', { name: 'Message' }).fill('Run the parallel checks');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const execution = page.locator('.execution-group');
-  const group = execution.locator('.process-group');
-  const cards = group.locator('.tool-card');
+  const cards = execution.locator('.tool-card');
   const namesInOrder = cards.locator('summary > strong');
   const first = cards.filter({ has: page.getByText('first probe', { exact: true }) });
   try {
     await expect(cards.filter({ hasText: 'Running' })).toHaveCount(2);
     await expect(namesInOrder).toHaveText(['first probe', 'second probe']);
     await execution.locator(':scope > summary').click();
-    await group.locator(':scope > summary').click();
     await first.locator('summary').click();
     writeFileSync(join(root, 'second_probe'), '');
     await expect(namesInOrder).toHaveText(['second probe', 'first probe']);
-    await expect(group).toHaveJSProperty('open', true);
+    await expect(execution).toHaveJSProperty('open', true);
     await expect(first).toHaveJSProperty('open', true);
   } finally {
     for (const name of names) writeFileSync(join(root, name), '');
