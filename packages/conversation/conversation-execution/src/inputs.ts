@@ -9,6 +9,7 @@ import type { RevisionSubmission } from './execution-input.ts';
 import type { RunInfo } from './shared/stream.ts';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { originalAttachments } from './original-attachments.ts';
+import { failedSubmission } from './inbox.ts';
 
 export function prepareSubmission(registry: Sessions, id: string, text: string, attachments?: Attachment[]) {
   const { files, ...prepared } = prepareInput(text, attachments);
@@ -59,7 +60,8 @@ export function prepareRevision(
 
 function retrySubmission(registry: Sessions, run: RunInfo) {
   const { sessionId, inputEntryId } = run;
-  if (inputEntryId === null) return;
+  if (inputEntryId === null)
+    return registry.inspectLog(sessionId, (log) => failedSubmission(log, run.id));
   const input = transcriptMessage(registry.entry(sessionId, inputEntryId));
   if (isUserRecord(input) && input.runId === run.id)
     return { original: input.presentation, ...input.selection };

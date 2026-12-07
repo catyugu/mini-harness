@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { validateModelOptions } from '@mini-harness/llm/options';
 import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, recoverInput } from './inputs.ts';
-import { assertNoPendingInput, Inbox, inboxNamespace, inboxProjection, inboxRecord } from './inbox.ts';
+import { assertNoPendingInput, failedSubmission, Inbox, inboxNamespace, inboxProjection, inboxRecord } from './inbox.ts';
 import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
@@ -236,7 +236,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     const runs = this.runHistory(id, position);
     if (!runs) return;
     const latest = runs.latest(position);
-    if (latest?.state === 'failed' && latest.inputEntryId !== null)
+    if (latest?.state === 'failed' && (latest.inputEntryId !== null || this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined)))
       return { ...latest, retryable: true } as const;
     return latest;
   }
