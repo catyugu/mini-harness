@@ -244,10 +244,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const first = await pendingApproval(request);
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   assert.equal(first.message, command);
-  assert.equal(
-    (await request('/approvals', 'POST', { id: first.id, choice: 'automatic' })).status,
-    400,
-  );
+  assert.equal((await request('/approvals', 'POST', { id: first.id, choice: 'automatic' })).status, 400);
   await decideApproval(request, first.id, 'deny');
   assert.equal((await denied).state, 'denied');
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, false);
@@ -525,10 +522,7 @@ test(
     const fork = await ctx.harnessSessions.fork({ sessionId: session.id, entryId: null });
     assert.deepEqual(await list(fork.id), []);
     assert.equal((await open(fork.id)).state, 'finished');
-    assert.equal(
-      (await request('/sessions/' + session.id + '/approvals', 'DELETE')).status,
-      200,
-    );
+    assert.equal((await request('/sessions/' + session.id + '/approvals', 'DELETE')).status, 200);
     assert.deepEqual(await list(), []);
     assert.equal((await openWith('deny')).state, 'denied');
     const revokedFork = await ctx.harnessSessions.fork({ sessionId: session.id, entryId: null });

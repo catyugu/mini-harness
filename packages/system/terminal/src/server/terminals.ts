@@ -73,12 +73,18 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
     }),
   );
   ctx.on('conversation/permission-changed', (id) => {
-    if (!standing(id).harnessTools.list({ resourceId: id }).some(({ name }) => name === 'terminal_open'))
+    if (
+      !standing(id)
+        .harnessTools.list({ resourceId: id })
+        .some(({ name }) => name === 'terminal_open')
+    )
       mine(id).filter(isOperable).forEach(retire);
   });
   ctx.on('approval/mode-changed', (id, mode) => {
     if (mode === 'standard')
-      mine(id).filter((terminal) => isOperable(terminal) && terminal.access === 'automatic').forEach(retire);
+      mine(id)
+        .filter((terminal) => isOperable(terminal) && terminal.access === 'automatic')
+        .forEach(retire);
   });
   ctx.effect(() => {
     const logFault = (event: Event) => mine((event as CustomEvent<string>).detail).forEach(retire);

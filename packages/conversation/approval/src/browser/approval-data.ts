@@ -88,8 +88,7 @@ export async function setupApprovalData(ctx: Context) {
   );
   ctx.on('conversation/initialize', async (workspace, id) => {
     const mode = draftModes.get(workspace);
-    if (mode && mode !== 'standard')
-      await browserRequest(ctx, path(id), payload('PATCH', { mode }));
+    if (mode && mode !== 'standard') await browserRequest(ctx, path(id), payload('PATCH', { mode }));
     draftModes.delete(workspace);
   });
   ctx.provide('miniApprovals', {

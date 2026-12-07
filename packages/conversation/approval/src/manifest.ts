@@ -7,7 +7,13 @@ import { ToolDenied } from '@mini-harness/tools/api';
 import type {} from '@mini-harness/conversation-execution/api';
 import type {} from '@mini-harness/sessions/records';
 import type { ApprovalService } from './api.ts';
-import { approvalChoices, approvalTimeout, type ApprovalChoice, type ApprovalMode, type PendingApproval } from './shared/approval.ts';
+import {
+  approvalChoices,
+  approvalTimeout,
+  type ApprovalChoice,
+  type ApprovalMode,
+  type PendingApproval,
+} from './shared/approval.ts';
 
 type Decision = ApprovalChoice | 'automatic' | 'expired' | 'cancelled';
 const modeNamespace = 'approval/mode';
@@ -24,7 +30,9 @@ function setup(ctx: Context) {
   const grants = (id: string): readonly string[] =>
     sessions.pluginRecords<string[]>(id, grantsNamespace, { key: 'grants' })[0]?.data ?? [];
   const save = (id: string, data: readonly string[]) =>
-    sessions.log(id).append({ type: 'plugin-record', namespace: grantsNamespace, key: 'grants', category: 'state', data });
+    sessions
+      .log(id)
+      .append({ type: 'plugin-record', namespace: grantsNamespace, key: 'grants', category: 'state', data });
 
   function changed(id: string) {
     ctx.emit('conversation/input-restriction-changed', id);
@@ -37,18 +45,22 @@ function setup(ctx: Context) {
   const hasPending = (id: string) => [...pending.values()].some(({ info }) => info.sessionId === id);
   ctx.on('conversation/waiting-for-user', (id) => hasPending(id) || undefined);
   ctx.on('conversation/input-restriction', (id) =>
-    hasPending(id) ? 'A tool approval is pending. Resolve it or stop the response before sending input.' : undefined,
+    hasPending(id)
+      ? 'A tool approval is pending. Resolve it or stop the response before sending input.'
+      : undefined,
   );
   ctx.effect(() => {
     const fault = (event: Event) => settleSession((event as CustomEvent<string>).detail, 'cancelled');
     sessions.events.addEventListener('log-fault', fault);
     return () => sessions.events.removeEventListener('log-fault', fault);
   });
-  ctx.effect(() => sessions.beforeDelete({
-    async quiesce(ids) {
-      for (const id of ids) settleSession(id, 'cancelled');
-    },
-  }));
+  ctx.effect(() =>
+    sessions.beforeDelete({
+      async quiesce(ids) {
+        for (const id of ids) settleSession(id, 'cancelled');
+      },
+    }),
+  );
   ctx.effect(() => () => {
     for (const entry of pending.values()) entry.settle('cancelled');
   });
@@ -59,7 +71,11 @@ function setup(ctx: Context) {
       sessions.assertAvailable(id);
       if (getMode(id) === mode) return;
       sessions.log(id).append({
-        type: 'plugin-record', namespace: modeNamespace, key: 'mode', category: 'state', data: mode,
+        type: 'plugin-record',
+        namespace: modeNamespace,
+        key: 'mode',
+        category: 'state',
+        data: mode,
       });
       if (mode === 'automatic') settleSession(id, 'automatic');
       ctx.emit('approval/mode-changed', id, mode);
@@ -118,7 +134,9 @@ function setup(ctx: Context) {
       if (!choice) throw new DomainError('invalid_input', 'This approval does not allow that choice');
       sessions.assertAvailable(entry.info.sessionId);
       sessions.log(entry.info.sessionId).append({
-        type: 'plugin-record', namespace: 'approval/decision', data: { approval: entry.info, choice },
+        type: 'plugin-record',
+        namespace: 'approval/decision',
+        data: { approval: entry.info, choice },
       });
       entry.settle(choice);
     },
@@ -133,7 +151,9 @@ function setup(ctx: Context) {
 }
 
 export default {
-  Config: defineConfig(Type.Object({ timeoutMs: Type.Integer(approvalTimeout) }, { additionalProperties: false })),
+  Config: defineConfig(
+    Type.Object({ timeoutMs: Type.Integer(approvalTimeout) }, { additionalProperties: false }),
+  ),
   inject: ['harnessSessions'],
   provide: ['harnessApprovals'],
   apply: setup,

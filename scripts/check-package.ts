@@ -501,8 +501,7 @@ async function checkPackage() {
       assert.equal(response.status, 200, await response.text());
     };
     assert.equal(
-      (await write('/api/sessions/' + scopedId + '/approval-mode', 'PATCH', { mode: 'automatic' }))
-        .status,
+      (await write('/api/sessions/' + scopedId + '/approval-mode', 'PATCH', { mode: 'automatic' })).status,
       200,
     );
     const runTerminal = async (message: string) => {

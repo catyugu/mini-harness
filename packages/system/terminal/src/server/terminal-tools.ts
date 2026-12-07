@@ -21,11 +21,7 @@ const timeoutMs = Type.Optional(
   }),
 );
 
-export function registerTerminalTools(
-  ctx: Context,
-  shells: Shells,
-  maxOutputBytes: number,
-) {
+export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputBytes: number) {
   const sessions = ctx.harnessSessions;
   const terminals = manageTerminals(ctx, maxOutputBytes);
 
@@ -40,10 +36,7 @@ export function registerTerminalTools(
     name: string,
     description: string,
     parameters: Schema,
-    execute: (
-      args: Static<Schema>,
-      invocation: ToolContext & { id: string; caller: Context },
-    ) => unknown,
+    execute: (args: Static<Schema>, invocation: ToolContext & { id: string; caller: Context }) => unknown,
     visible: (id: string) => boolean,
     access?: 'normal',
   ) {
@@ -77,15 +70,21 @@ export function registerTerminalTools(
       if (!cwd) throw new DomainError('unavailable', 'Terminal requires a workspace');
       const dialect = shells.select(args.shell);
       const command = { file: dialect.file, cwd, env: shellEnvironment(), args: dialect.terminal };
-      return caller.harnessApprovals.request(id, {
-        key: 'terminal/open',
-        title: 'Interactive terminal',
-        source: dialect.file + ' · ' + cwd,
-        message: 'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
-      }, invocation, (grant) => ({
-        ...terminals.open(id, dialect.id, command, grant, caller),
-        revision: 0,
-      }));
+      return caller.harnessApprovals.request(
+        id,
+        {
+          key: 'terminal/open',
+          title: 'Interactive terminal',
+          source: dialect.file + ' · ' + cwd,
+          message:
+            'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
+        },
+        invocation,
+        (grant) => ({
+          ...terminals.open(id, dialect.id, command, grant, caller),
+          revision: 0,
+        }),
+      );
     },
     canOpen,
     'normal',

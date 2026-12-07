@@ -102,7 +102,7 @@ A Run is a Task with a conversation-specific lane and durable projection. Conver
 | Tool registrations and invocation contract                                  | Tools                        |
 | Provider credentials/catalog, recent application model                      | Models                       |
 | Approval mode, requests and durable grants                                  | Approval                     |
-| Conversation terminal IDs and command output                               | Terminal                     |
+| Conversation terminal IDs and command output                                | Terminal                     |
 | Subprocess and PTY resources                                                | Process                      |
 | HTTP registrations and projection revisions                                 | Transport                    |
 | Selected workspace and conversation IDs                                     | Selection                    |
