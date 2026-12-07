@@ -78,14 +78,9 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   assert.notEqual(queue.runId, run.id);
   await execution.currentRun(id)?.result;
 
-  const invalidations: string[] = [];
-  t.after(
-    ctx.harnessChanges.subscribe((notice) => {
-      if (notice.type === 'change' && notice.domain === 'questions') invalidations.push(notice.domain);
-    }),
-  );
+  const before = (await request(path)).body.batches;
   await sendRun(ctx, id, 'Unrelated follow-up');
-  assert.deepEqual(invalidations, []);
+  assert.deepEqual((await request(path)).body.batches, before);
 });
 
 test('interrupt replaces the Run while a question is waiting', { timeout: 10000 }, async (t) => {
