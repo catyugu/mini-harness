@@ -7,11 +7,11 @@ import {
   type RunEvent,
   type RunProjection as ReplaySnapshot,
 } from '@mini-harness/conversation-execution/stream';
-import { discardQueuedInput, readProjection, readQueue, stopRun } from '../execution-client.ts';
+import { discardQueuedInput, readProjection, readQueue, reviseInput, selectBranch, sendInput, stopRun } from '../execution-client.ts';
 import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { observeRun } from '../run-client.ts';
 
-type ProjectionContent = Omit<RunProjectionState, 'status'>;
+type ProjectionContent = Omit<RunProjectionState, 'status' | 'mutation'>;
 
 const resetPartial = (partial = '') => ({ partial, partialId: Symbol() });
 const emptyProjection = (): ProjectionContent => ({ ...resetPartial(), records: [], queue: [] });
@@ -45,6 +45,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     parts: readonly (keyof RunProjectionState)[];
     listener: () => void;
   }>();
+  const mutations = new Map<string, NonNullable<RunProjectionState['mutation']>>();
   let visit = selectedVisit();
   const initial = emptyProjection();
   let state: RunProjectionState = { ...initial, status: status(visit, initial) };
@@ -63,7 +64,11 @@ export function createRunProjection(ctx: Context): RunProjection {
 
   function replace(content: ProjectionContent) {
     const previous = state;
-    const next = { ...content, status: status(visit, content) };
+    const next = {
+      ...content,
+      status: status(visit, content),
+      mutation: visit && mutations.get(visit.id),
+    };
     state = next;
     for (const { parts, listener } of subscriptions) {
       if (!parts.some((part) => next[part] !== previous[part])) continue;
@@ -178,6 +183,24 @@ export function createRunProjection(ctx: Context): RunProjection {
     }));
   }
 
+  async function mutate<T>(
+    id: string,
+    kind: NonNullable<RunProjectionState['mutation']>,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    if (mutations.has(id)) throw new Error('Wait for the current conversation operation to finish.');
+    mutations.set(id, kind);
+    replace(state);
+    try {
+      const result = await operation();
+      if (visit?.id === id) await refresh();
+      return result;
+    } finally {
+      mutations.delete(id);
+      replace(state);
+    }
+  }
+
   async function syncQueue(current: Visit, request: () => Promise<QueueEntry[]>) {
     const revision = ++current.queueRevision;
     try {
@@ -226,6 +249,13 @@ export function createRunProjection(ctx: Context): RunProjection {
       signal.addEventListener('abort', () => subscriptions.delete(entry), { once: true });
     },
     refresh,
+    async submit(id, input) {
+      await mutate(id, 'submit', () => sendInput(id, input));
+    },
+    revise: (id, input) => mutate(id, 'submit', () => reviseInput(id, input)),
+    async selectBranch(id, input) {
+      await mutate(id, 'select-branch', () => selectBranch(id, input));
+    },
     async cancel() {
       const current = visit;
       const run = state.run;

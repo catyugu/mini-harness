@@ -1,6 +1,28 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { HttpError, HttpReply, type RouteHandler } from '@mini-harness/transport/routes';
-import type { ConversationExecutionPort } from './api.ts';
+import type { Branches, ConversationExecutionPort } from './api.ts';
+import type { SessionLogReader } from '@mini-harness/sessions/log-api';
+import { isUserRecord, transcriptMessage } from './transcript.ts';
+
+function branches(log: SessionLogReader): Branches {
+  return {
+    leafId: log.leafId,
+    branches: [...new Set([...log.heads(), log.leafId])].map((leafId) => {
+      let summary = '';
+      for (let id = leafId; id !== null; ) {
+        const entry = log.entry(id)!;
+        const message = transcriptMessage(entry);
+        if (isUserRecord(message)) {
+          const { userText, attachments } = message.presentation;
+          summary = (userText.trim().replace(/\s+/g, ' ') || attachments[0]?.name || '').slice(0, 120);
+          break;
+        }
+        id = entry.parentId;
+      }
+      return { leafId, summary, timestamp: leafId === null ? null : log.entry(leafId)!.timestamp };
+    }),
+  };
+}
 
 export default {
   inject: ['harnessRoutes', 'harnessChanges', 'harnessConversationExecution', 'harnessSessions'],
@@ -17,14 +39,14 @@ function setupRoutes(ctx: Context) {
     ctx.effect(() => routes.register(method, path, handler));
   add('GET', '/api/sessions/:id/branches', ({ params: { id } }) => {
     sessions.assertAvailable(id);
-    return sessions.inspectLog(id, (log) => ({ leafId: log.leafId, heads: log.heads() }));
+    return sessions.inspectLog(id, branches);
   });
   add('POST', '/api/sessions/:id/branches/select', async ({ params: { id }, body }) => {
     const input = await body();
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new HttpError('invalid_input', 'Invalid branch selection');
     execution.selectBranch(id, input);
-    return sessions.inspectLog(id, (log) => ({ leafId: log.leafId, heads: log.heads() }));
+    return sessions.inspectLog(id, branches);
   });
   add('POST', '/api/sessions/:id/fork', async ({ params: { id }, body }) => {
     const input = await body();
@@ -68,7 +90,7 @@ function setupRoutes(ctx: Context) {
     const input = await body(20 * 1024 * 1024);
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new HttpError('invalid_input', 'Invalid run request');
-    const { message, model, attachments, thinkingLevel, mode, messageId } = input;
+    const { message, model, attachments, thinkingLevel, mode, messageId, target } = input;
     return new HttpReply(202, {
       messageId: execution.send(params.id, {
         message,
@@ -77,6 +99,7 @@ function setupRoutes(ctx: Context) {
         thinkingLevel,
         mode,
         messageId,
+        target,
         origin: { source: 'user' },
       }),
     });

@@ -89,9 +89,16 @@ test('editing, switching branches and forking preserve the selected attachments'
   expect(JSON.stringify(mock.requests.at(-1))).not.toContain('image_url');
 
   const branches = page.getByRole('button', { name: 'Branches', exact: true });
+  await edit.click();
+  await prompt.fill('Keep this edit');
   await branches.click();
-  await page.getByRole('button', { name: 'Branch 1', exact: true }).click();
+  await page.getByRole('button', { name: /Branch 1 · Original prompt/ }).click();
   await expect(assistant).toHaveText('Response: Original prompt');
+  await expect(prompt).toHaveText('Keep this edit');
+  await expect(page.getByText(/Editing another branch/)).toBeVisible();
+  await expect(send).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel editing' }).click();
+  await expect(send).toBeEnabled();
   await expect(thumbnail).toBeVisible();
 
   const forkResponse = page.waitForResponse((response) => response.url().endsWith('/fork'));

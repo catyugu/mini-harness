@@ -5,11 +5,11 @@ import type {
   RunSubmission,
   RetryInput,
   BranchSelectionInput,
+  Branches,
 } from '@mini-harness/conversation-execution/api';
 import type { QueueEntry, RunHistory, RunInfo } from '@mini-harness/conversation-execution/stream';
 
 import type { SessionRecord } from '@mini-harness/sessions/identity';
-import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { RunSnapshot } from '../shared/api.ts';
 
 const path = (id: string) => '/sessions/' + encodeURIComponent(id);
@@ -43,11 +43,6 @@ export const readProjection = (id: string, signal: AbortSignal) =>
 
 export const readHistory = (id: string, leafId: string | null, signal: AbortSignal) =>
   data<RunHistory>(path(id) + '/history?' + new URLSearchParams({ leafId: leafId ?? '' }), { signal });
-
-export interface Branches {
-  leafId: string | null;
-  heads: ReturnType<SessionLogReader['heads']>;
-}
 
 export const readBranches = (id: string, signal: AbortSignal) =>
   data<Branches>(path(id) + '/branches', { signal });

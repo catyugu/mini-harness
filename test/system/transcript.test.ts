@@ -320,10 +320,12 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal(permissions.get(fork.id), 'readOnly');
   assert.deepEqual(sessions.ancestors(fork.id), []);
 
-  assert.deepEqual((await request(route + '/branches')).body, {
-    leafId: other.id,
-    heads: [leaf.id, other.id],
-  });
+  const branches = (await request(route + '/branches')).body;
+  assert.equal(branches.leafId, other.id);
+  assert.deepEqual(branches.branches.map(({ leafId }: { leafId: string }) => leafId), [leaf.id, other.id]);
+  assert.ok(branches.branches.every(({ summary, timestamp }: { summary: string; timestamp: string }) =>
+    typeof summary === 'string' && typeof timestamp === 'string',
+  ));
   assert.equal((await request(route + '/history?leafId=' + leaf.id)).body.leafId, leaf.id);
   assert.deepEqual(
     (
@@ -332,7 +334,7 @@ test('fork inherits complete context, accepted tool results and original uploads
         expectedLeafId: other.id,
       })
     ).body,
-    { leafId: leaf.id, heads: [leaf.id, other.id] },
+    { ...branches, leafId: leaf.id },
   );
   const expected = modelContext(log, leaf.id);
   const forkLog = sessions.log(fork.id);

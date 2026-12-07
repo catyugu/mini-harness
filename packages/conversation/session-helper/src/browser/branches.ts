@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { readBranches, selectBranch } from '@mini-harness/conversation/browser/execution-client';
+import { readBranches } from '@mini-harness/conversation/browser/execution-client';
 import { bindPopover, button } from '@mini-harness/ui-primitives/primitives';
 import { icon } from '@mini-harness/ui-primitives/icons';
 
@@ -24,28 +24,33 @@ export function mountBranchPicker(ctx: Context, signal: AbortSignal) {
 
   function update() {
     const id = selection.activeConversation;
-    const { history, queue } = runs.get();
+    const { history, queue, status, mutation } = runs.get();
     node.hidden = !id || !history?.leafId;
-    trigger.disabled = runs.running() || queue.length > 0 || !!sessions.find(id)?.waitingForUser;
+    trigger.disabled = status === 'loading' || !!mutation || runs.running() ||
+      queue.some(({ state }) => state === 'pending') || !!sessions.find(id)?.waitingForUser;
     if ((node.hidden || trigger.disabled) && open()) panel.hidePopover();
   }
 
   async function load(id: string, lifetime: AbortSignal) {
     status.textContent = 'Loading branches…';
     panel.replaceChildren(status);
-    const { leafId, heads } = await readBranches(id, lifetime);
+    const { leafId, branches } = await readBranches(id, lifetime);
     if (lifetime.aborted) return;
-    const options = heads.map((head, index) => {
-      const item = button('Branch ' + (index + 1), 'quiet');
+    const options = branches.map(({ leafId: head, summary, timestamp }, index) => {
+      const item = button('Branch ' + (index + 1) + ' · ' + (summary || 'Untitled history'), 'quiet');
       item.classList.add('ui-option');
+      if (timestamp) {
+        const time = document.createElement('small');
+        time.textContent = new Date(timestamp).toLocaleString();
+        item.append(time);
+      }
       if (head === leafId) item.setAttribute('aria-current', 'true');
       item.disabled = head === leafId;
       item.onclick = async () => {
         for (const option of options) option.disabled = true;
         const visit = selection.signal;
         try {
-          await selectBranch(id, { leafId: head, expectedLeafId: leafId });
-          if (!visit.aborted) await runs.refresh();
+          await runs.selectBranch(id, { leafId: head, expectedLeafId: leafId });
         } catch (error) {
           if (!visit.aborted) ctx.emit('conversation/feedback', error);
         } finally {
@@ -87,7 +92,7 @@ export function mountBranchPicker(ctx: Context, signal: AbortSignal) {
     if (open()) panel.hidePopover();
     update();
   }, signal);
-  runs.subscribe(['history', 'run', 'queue'], update, signal);
+  runs.subscribe(['history', 'run', 'queue', 'status', 'mutation'], update, signal);
   sessions.subscribe(update, signal);
   update();
   return node;

@@ -3,7 +3,7 @@ import { attachmentLimits, decodedSize, imageMimeType } from '@mini-harness/inpu
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
-import { readFailedInput, reviseInput, sendInput } from '../execution-client.ts';
+import { readFailedInput } from '../execution-client.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import type { Completer, ComposerDraft, ComposerModel } from '../composer-api.ts';
 import { CommandRegistry } from './commands.ts';
@@ -46,7 +46,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
   const entry = () => entryFor(key());
   const draft = () => entry().edit ?? entry().input;
-  const busy = () => runs.get().status === 'loading' || entry().submitting;
+  const busy = () => runs.get().status === 'loading' || runs.get().mutation || entry().submitting;
+  let pendingEdit: { controller: AbortController; leafId: string | null } | undefined;
+  runs.subscribe(['history'], () => {
+    if (pendingEdit && pendingEdit.leafId !== runs.get().history?.leafId) pendingEdit.controller.abort();
+  }, signal);
   let snapshot: { owner: Draft; value: ComposerDraft } | undefined;
   function change(focus = false) {
     snapshot = undefined;
@@ -95,10 +99,14 @@ export function createComposerModel(ctx: Context): ComposerModel {
     revision?: RevisionTarget & { removedImages: number[] },
   ) {
     let id = selection.activeConversation;
-    let visit = selection.signal;
+    const visit = selection.signal;
     const workspace = selection.selectedWorkspace;
-    const running = isRunning(runs.get().run);
-    if (revision && running) throw new Error('Wait for the current operation to finish.');
+    const { run, history } = runs.get();
+    if (revision && isRunning(run)) throw new Error('Wait for the current operation to finish.');
+    if (revision && history?.leafId !== revision.expectedLeafId)
+      throw new Error('Return to the original branch or cancel editing.');
+    if (id && !history) throw new Error('Conversation history is unavailable.');
+    const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
     input = { ...input, ...options, mode: ctx.bail('composer/delivery') ?? input.mode };
     const reason = ctx.bail('composer/before-send', input);
     if (reason !== undefined) throw new Error(reason);
@@ -112,18 +120,12 @@ export function createComposerModel(ctx: Context): ComposerModel {
       drafts.delete(origin);
       if (!visit.aborted) {
         selection.selectConversation(id);
-        visit = selection.signal;
       } else if (key() === origin) {
         change();
       }
     }
-    if (revision) {
-      const run = await reviseInput(id, { ...input, ...revision });
-      if (!visit.aborted) await runs.refresh();
-      return run;
-    }
-    await sendInput(id, input);
-    if (!visit.aborted) void runs.refresh();
+    if (revision) return runs.revise(id, { ...input, ...revision });
+    await runs.submit(id, { ...input, target });
   }
 
   async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
@@ -146,6 +148,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const owner = entry();
     const current = owner.edit ?? owner.input;
     if (busy() || current.loading) return;
+    pendingEdit?.controller.abort();
     const { revision, version, text } = current;
     const attachments = current.attachments
       .filter(({ originalIndex }) => originalIndex === undefined)
@@ -173,7 +176,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (snapshot?.owner === current) return snapshot.value;
       const value = Object.freeze({
         text: current.text,
-        revision: current.revision && { missingAttachments: current.revision.missingAttachments },
+        revision: current.revision && {
+          expectedLeafId: current.revision.target.expectedLeafId,
+          missingAttachments: current.revision.missingAttachments,
+        },
         loading: current.loading > 0,
         awaitingAcceptance: Boolean(entry().submitting),
         attachmentError: current.attachmentError,
@@ -272,42 +278,52 @@ export function createComposerModel(ctx: Context): ComposerModel {
       }
     },
     cancelEdit() {
+      pendingEdit?.controller.abort();
       delete entry().edit;
       change(true);
     },
     async beginEdit({ sessionId, message, text, expectedLeafId }, caller) {
       if (selection.activeConversation !== sessionId) return;
-      const request = AbortSignal.any([signal, caller, selection.signal]);
       function assertEditable() {
         if (runs.running() || busy()) throw new Error('Wait for the current operation to finish.');
         if (runs.get().history?.leafId !== expectedLeafId)
           throw new Error('Conversation changed; refresh before editing.');
       }
       assertEditable();
-      const missingAttachments: string[] = [];
-      let imageCount = 0;
-      const attachments = await Promise.all(
-        message.attachments.flatMap(({ id, data, name, mimeType }) => {
-          if (imageMimeType.test(mimeType)) {
-            return data ? [Promise.resolve({ name, mimeType, data, originalIndex: imageCount++ })] : [];
-          }
-          if (id)
-            return [
-              sessions.readAttachment(sessionId, id, request).then((data) => ({ name, mimeType, data })),
-            ];
-          missingAttachments.push(name);
-          return [];
-        }),
-      );
-      if (request.aborted) return;
-      assertEditable();
-      entry().edit = {
-        ...blank(),
-        text,
-        attachments,
-        revision: { target: { sourceEntryId: message.id, expectedLeafId }, imageCount, missingAttachments },
-      };
-      change(true);
+      pendingEdit?.controller.abort();
+      const controller = new AbortController();
+      pendingEdit = { controller, leafId: expectedLeafId };
+      const request = AbortSignal.any([signal, caller, selection.signal, controller.signal]);
+      try {
+        const missingAttachments: string[] = [];
+        let imageCount = 0;
+        const attachments = await Promise.all(
+          message.attachments.flatMap(({ id, data, name, mimeType }) => {
+            if (imageMimeType.test(mimeType)) {
+              return data ? [Promise.resolve({ name, mimeType, data, originalIndex: imageCount++ })] : [];
+            }
+            if (id)
+              return [
+                sessions.readAttachment(sessionId, id, request).then((data) => ({ name, mimeType, data })),
+              ];
+            missingAttachments.push(name);
+            return [];
+          }),
+        );
+        if (request.aborted) return;
+        assertEditable();
+        entry().edit = {
+          ...blank(),
+          text,
+          attachments,
+          revision: { target: { sourceEntryId: message.id, expectedLeafId }, imageCount, missingAttachments },
+        };
+        change(true);
+      } catch (error) {
+        if (!request.aborted) throw error;
+      } finally {
+        if (pendingEdit?.controller === controller) pendingEdit = undefined;
+      }
     },
     matchCommands: (query) => commands.match(query),
     completer: (trigger) => completions.get(trigger),

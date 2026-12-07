@@ -122,6 +122,13 @@ test('conversation edits branch the native session instead of appending and enfo
     [undefined, after.run.id],
   );
   assert.equal(execution.history(session.id, before.leafId)?.timeline.at(-1)?.id, 'discarded-run');
+  const rejected = await request('/sessions/' + session.id + '/runs', 'POST', {
+    message: 'Stale branch input',
+    target: { leafId: before.leafId },
+  });
+  assert.equal(rejected.status, 409);
+  assert.equal(execution.history(session.id).leafId, after.leafId);
+  assert.deepEqual(execution.queue(session.id), []);
   const exportFile = app.runtime.ctx.harnessSessions.export([session.id])[0].log;
   for (const message of ['Original first', 'Original second', 'Revised first'])
     assert.ok(exportFile.includes(message));

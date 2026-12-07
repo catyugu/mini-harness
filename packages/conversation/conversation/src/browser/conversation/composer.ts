@@ -15,12 +15,15 @@ export function createSendButton(ctx: Context, signal: AbortSignal, label = () =
   ) as HTMLButtonElement;
   const render = () => {
     const draft = model.draft();
-    node.disabled = draft.loading || draft.awaitingAcceptance || runs.get().status === 'loading';
+    const state = runs.get();
+    node.disabled =
+      draft.loading || draft.awaitingAcceptance || state.status === 'loading' || !!state.mutation ||
+      (!!draft.revision && draft.revision.expectedLeafId !== state.history?.leafId);
     node.title = label();
     node.setAttribute('aria-label', node.title);
   };
   model.subscribe(render, signal);
-  runs.subscribe(['run', 'status'], render, signal);
+  runs.subscribe(['run', 'status', 'mutation', 'history'], render, signal);
   render();
   return { node, render };
 }
