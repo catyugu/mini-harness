@@ -95,7 +95,7 @@ A Run is a Task with a conversation-specific lane and durable projection. Conver
 | Live task state, exclusive lanes, capacity and settlement                   | Tasks                        |
 | Run admission, settlement, replay, inbox delivery, revisions and transcript | Conversation Execution       |
 | Independent tool work, output and completion delivery                       | Background                   |
-| Child delegation, concurrency policy and completion delivery                | Subagents                    |
+| Child creation, cooperation, concurrency and initial Run notices            | Subagents                    |
 | Context preparation policy, token meter and derived usage statistics        | Context Management           |
 | Tool registrations and invocation contract                                  | Tools                        |
 | Provider credentials/catalog, recent application model                      | Models                       |

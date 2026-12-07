@@ -32,19 +32,13 @@ const Config = defineConfig({
 export const metadata: PluginInfo = {
   publicConfig: ['maxDepth', 'maxParallel', 'model'],
   title: 'Subagents',
-  description: 'Delegate tasks to child conversations.',
+  description: 'Create child agents and cooperate within the session ownership tree.',
   icon: 'delegate',
 };
 
 const plugin: Plugin.Object = {
   Config,
-  inject: [
-    'harnessTools',
-    'harnessSessions',
-    'harnessModels',
-    'harnessTasks',
-    'harnessConversationExecution',
-  ],
+  inject: ['harnessTools', 'harnessSessions', 'harnessModels', 'harnessConversationExecution'],
   apply: setup,
 };
 

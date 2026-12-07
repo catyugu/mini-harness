@@ -435,6 +435,24 @@ export class ConversationExecution implements ConversationExecutionPort {
     );
   }
 
+  toolCallParent(id: string, runId: string, callId: string) {
+    const entry = this.registry.inspectLog(id, (log) =>
+      log
+        .entries()
+        .reverse()
+        .find((entry) => {
+          const message = transcriptMessage(entry);
+          return (
+            message?.runId === runId &&
+            message.message.role === 'assistant' &&
+            message.message.content.some((part) => part.type === 'toolCall' && part.id === callId)
+          );
+        }),
+    );
+    if (!entry) throw new DomainError('not_found', 'Tool call not found in conversation history');
+    return entry.parentId;
+  }
+
   retryInput(id: string, runId: string) {
     const run = this.info(id);
     if (run?.id !== runId || run.state !== 'failed')

@@ -73,6 +73,8 @@ See [execution](../../../docs/subsystems/execution.md) and [the Session Log form
 
 `selectBranch(id, { leafId, expectedLeafId })` updates the active history position and leaves the session idle. Branch selection and revision share admission checks for the execution lane, user waits, pending input, and the expected history position. `fork(id, { sourceEntryId, ownerId, title })` builds the inheritable history and opens an independent session. Use a null `ownerId` for an independently owned fork and a null `sourceEntryId` for empty history.
 
+`toolCallParent(id, runId, callId)` reads the committed parent position of the assistant message containing the specified tool call. It throws `not_found` if the call is missing from the Run's history. Pass the returned position as `sourceEntryId` to fork before the entire tool-call batch. A null position denotes empty history. `fork` validates that the chosen history is complete.
+
 | Method and route                            | Contract                                                                                                  |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | GET `/api/sessions/:id/branches`            | Read `leafId` and `heads`.                                                                                |

@@ -1,12 +1,12 @@
 # Run a child agent with a selected provider
 
-Child agents use ordinary sessions, Conversation Execution and model providers. The current SDK has no separate subagent-provider registry. To supply another backend, first [register a model provider](adding-a-model-provider.md), then select it for delegation or an explicitly submitted child run.
+Child agents use ordinary Sessions, Conversation Execution and model providers. To supply another backend, [register a model provider](adding-a-model-provider.md), then select it for a child Run.
 
 ## Configure model-driven delegation
 
-Enable Subagents in Plugins. An explicit `provider` in a `delegate` call selects that provider and its optional requested `model`. Otherwise, the configured child model takes precedence over the parent model, and an explicit `model` changes the ID within that inherited provider. See [Subagents](../../packages/subagents/README.md) for provider-default resolution and depth/concurrency limits.
+Enable Subagents in Plugins. Ask a tool-capable model to call `spawn` with a task and the registered provider and model. For the echo example, use `provider: "example"` and `model: "echo"`. Use `fork` with the same arguments if the child needs the parent's prior conversation history. See [Subagents](../../packages/subagents/README.md#configuration) for model selection and limits.
 
-Ask a tool-capable model to delegate a task using the registered choice. For the echo example, specify both `provider: "example"` and `model: "echo"`: a provider-only call supplies an empty model ID, and default-model resolution depends on that provider's implementation. Delegation returns a child session ID and task ID immediately, including while queued. Open the child in the conversation tree to inspect its work. Parent-run cancellation does not cancel this independently owned child; deleting the parent conversation removes the descendant tree.
+Use the returned `sessionId` to find the child in the conversation tree and the `runId` to identify its initial Run, even if the child later accepts more work.
 
 ## Submit a child from a plugin
 
@@ -16,12 +16,12 @@ The complete [Task notes follow-up endpoint](../examples/task-notes/plugin.ts) d
 2. Validate the parent and message; prepare `session:<parentId>` before resolving scoped model services.
 3. Read the parent's committed model and verify it resolves in that composition.
 4. Create the child with `harnessSessions.create({ ownerId: parentId, title })` and send `harnessConversationExecution.send(child.id, { message, model, origin })`.
-5. Observe the returned Task Handle and report the child ID, run ID and result.
+5. Capture the handle from `currentRun(child.id)`, wait for it and use its Run ID to retrieve the saved result.
 
-After enabling Task notes and sending a parent message with a configured model, call its authenticated `POST /api/extensions/task-notes/follow-up` endpoint with `parentId` and `message`. The response waits for the result. Disconnecting ends the wait. The child run continues independently.
+After enabling Task notes and sending a parent message with a configured model, call its authenticated `POST /api/extensions/task-notes/follow-up` endpoint with `parentId` and `message`. The response waits for the result. Disconnecting ends the wait. The child Run continues independently.
 
-For independent work, return the IDs after admission, select a provider Context that outlives the request, and leave request cancellation out of the submission. Observe task failure and settlement through the [Tasks contract](../../packages/tasks/README.md). If several children share a capacity limit, use one task pool owned by the delegating plugin; follow the built-in [delegation implementation](../../packages/subagents/src/server/delegation.ts).
+For an endpoint that returns after admission, select a provider Context that outlives the request and return the child and Run IDs. Observe task failure and settlement through the [Tasks contract](../../packages/tasks/README.md). If several children share a capacity limit, use a task pool owned by the plugin.
 
 ## Check lifecycle behavior
 
-Verify model selection, queued admission, cancellation, plugin removal and parent deletion. A serial `subagent_control` wait yields the enclosing run's pool capacity while retaining its exclusive session lane. The [execution reference](../subsystems/execution.md) explains the relationship between independent child Runs and ordinary tool calls. Keep delegation policy in the delegating plugin, with generic scheduling in Tasks.
+Verify model selection, queued admission, cancellation, plugin removal and parent deletion. To wait from a model tool, use the execution's cooperative wait capability. A request waiting from an HTTP route has no enclosing Run. See [Execution](../subsystems/execution.md) for how cooperative waits use pool capacity.
