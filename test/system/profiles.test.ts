@@ -280,7 +280,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
       }
       ctx.effect(() => ctx.harnessTools.register(defineTool({
         name: 'read_model',
-        access: 'readOnly',
+        access: 'always',
         description: 'Read subprocess output',
         parameters: { type: 'object', properties: {} },
         async execute(_args, { signal }) {

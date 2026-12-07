@@ -17,7 +17,7 @@ test('a scoped replacement invalidates already selected definitions and removal 
   const make = (text: string) =>
     defineTool({
       name: 'inspect',
-      access: 'readOnly',
+      access: 'always',
       description: text,
       parameters: Type.Object({}),
       async execute() {
@@ -50,7 +50,7 @@ test('Tools activates and registers a definition without Sessions or a policy pr
     const remove = tools.register(
       defineTool({
         name: 'example',
-        access: 'readOnly',
+        access: 'always',
         description: 'Standalone tool',
         parameters: Type.Object({}),
         async execute() {
@@ -97,7 +97,7 @@ test('unregister cancels immediately and provider disposal drains before resourc
       unregister = plugin.harnessTools.register(
         defineTool({
           name: 'inspect',
-          access: 'readOnly',
+          access: 'always',
           description: 'Inspect',
           parameters: Type.Object({}),
           async execute(_args, { signal }) {

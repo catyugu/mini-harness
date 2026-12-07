@@ -19,7 +19,7 @@ test('a concurrent cancellation does not hide a genuine tool failure', async () 
   const controller = new AbortController();
   const tool = defineTool({
     name: 'fail',
-    access: 'readOnly',
+    access: 'always',
     description: 'Fail independently of cancellation',
     parameters: Type.Object({}),
     async execute() {
@@ -40,7 +40,7 @@ test('a concurrent cancellation does not hide a genuine tool failure', async () 
 test('a fatal pipeline failure stops dispatch and drains active calls', async () => {
   const tool = defineTool({
     name: 'parallel',
-    access: 'readOnly',
+    access: 'always',
     description: 'Parallel',
     parameters: Type.Object({}),
     isConcurrencySafe: () => true,

@@ -22,7 +22,7 @@ export const provide = ['harnessToolPolicy'];
 export function apply(ctx: Context) {
   ctx.provide('harnessToolPolicy', (_sessionId: string, tool: Pick<ToolDefinition, 'access'>) => {
     const { mode } = ctx.fiber.effectiveConfig as { mode: string };
-    return mode === 'standard' || tool.access === 'readOnly';
+    return mode === 'standard' || tool.access === 'always';
   });
   ctx.on('runs/project-messages', (messages: NativeMessage[], { signal }: StepContext) => {
     signal.throwIfAborted();

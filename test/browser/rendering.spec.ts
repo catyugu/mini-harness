@@ -344,7 +344,7 @@ test('keeps process cards open when parallel tools finish out of order', async (
             const release = join(${JSON.stringify(root)}, name);
             ctx.effect(() => ctx.harnessTools.register({
               name,
-              access: 'readOnly',
+              access: 'always',
               description: 'Wait for the browser test to release this call.',
               parameters: { type: 'object', properties: {} },
               isConcurrencySafe: () => true,

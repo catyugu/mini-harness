@@ -302,7 +302,7 @@ test('read-only tool declarations follow the same policy for every plugin', asyn
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
       for (const name of ['read', 'custom', 'write_like']) ctx.effect(() => ctx.harnessTools.register({
-        name, access: name === 'write_like' ? 'normal' : 'readOnly', description: 'replacement', parameters: { type: 'object' },
+        name, access: name === 'write_like' ? 'normal' : 'always', description: 'replacement', parameters: { type: 'object' },
         async execute() { return { state: 'finished', content: [{ type: 'text', text: 'Authorized local read' }] }; }
       }));
     };
@@ -805,7 +805,7 @@ export function apply(ctx) {
     const prompt = run.get('harnessPrompt');
     yield tools.register({
       name: 'run_marker',
-      access: 'readOnly',
+      access: 'always',
       description: 'A run-local tool',
       parameters: { type: 'object', properties: {} },
       async execute() { return { state: 'finished', content: [{ type: 'text', text: id }] }; }
@@ -863,7 +863,7 @@ export const inject = ['harnessPrompt', 'harnessTools'];
 export function apply(ctx) {
   ctx.effect(() => ctx.harnessPrompt.register({ id: 'workspace-reload', order: 500, render: () => '[Workspace contribution]' }));
   ctx.effect(() => ctx.harnessTools.register({
-    name: 'workspace_contribution', access: 'readOnly', description: 'Workspace contribution', parameters: { type: 'object' },
+    name: 'workspace_contribution', access: 'always', description: 'Workspace contribution', parameters: { type: 'object' },
     async execute() { return { state: 'finished', content: [{ type: 'text', text: 'Workspace contribution' }] }; }
   }));
 }

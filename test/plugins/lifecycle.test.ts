@@ -155,7 +155,7 @@ import { appendFileSync } from 'node:fs';
 export const apply = (ctx, config) => {
         appendFileSync(${JSON.stringify(log)}, 'start ${id}\\n');
         ctx.effect(() => () => appendFileSync(${JSON.stringify(log)}, 'stop ${id}\\n'));
-        ctx.effect(() => ctx.harnessTools.register({ name: '${id}_tool', access: 'readOnly', description: 'Fixture', parameters: {type: 'object', properties: {}},
+        ctx.effect(() => ctx.harnessTools.register({ name: '${id}_tool', access: 'always', description: 'Fixture', parameters: {type: 'object', properties: {}},
           execute: async () => ({state: 'finished', content: [{type: 'text', text: String(config.value ?? 'original')}]}) }));
         if (config.fail) throw new Error('Partial setup failed');
         if ('${id}' === 'base') ctx.provide('fixtureBase', config.value ?? 'original');

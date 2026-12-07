@@ -346,7 +346,7 @@ test('malformed tool arguments become durable error results without invoking the
   tools.register(
     defineTool({
       name: 'inspect',
-      access: 'readOnly',
+      access: 'always',
       description: 'Inspect',
       parameters: Type.Object({ path: Type.String() }),
       async execute() {
@@ -380,7 +380,7 @@ test('cancellation closes the whole tool batch durably and never executes later 
   tools.register(
     defineTool({
       name: 'first',
-      access: 'readOnly',
+      access: 'always',
       description: 'First',
       parameters: Type.Object({}),
       async execute(_args, { signal }) {
@@ -394,7 +394,7 @@ test('cancellation closes the whole tool batch durably and never executes later 
   tools.register(
     defineTool({
       name: 'second',
-      access: 'readOnly',
+      access: 'always',
       description: 'Second',
       parameters: Type.Object({}),
       async execute() {
@@ -512,7 +512,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
   tools.register(
     defineTool({
       name: 'first',
-      access: 'readOnly',
+      access: 'always',
       description: 'Should be skipped',
       parameters: Type.Object({}),
       async execute() {
@@ -612,7 +612,7 @@ test(
     tools.register(
       defineTool({
         name: 'parallel',
-        access: 'readOnly',
+        access: 'always',
         description: 'Parallel',
         parameters: Type.Object({ wait: Type.Boolean() }),
         isConcurrencySafe: ({ wait }) => typeof wait === 'boolean',
@@ -633,7 +633,7 @@ test(
     tools.register(
       defineTool({
         name: 'serial',
-        access: 'readOnly',
+        access: 'always',
         description: 'Serial',
         parameters: Type.Object({}),
         async execute(_args, { callId: id }) {
