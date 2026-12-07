@@ -35,7 +35,9 @@ test('recent main model survives child overrides and a restart through the nativ
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   assert.deepEqual(conversationHistory(runtime.ctx, old.id).timeline, original.timeline);
   assert.deepEqual(conversationHistory(runtime.ctx, old.id).model, original.model);
-  await sendRun(runtime.ctx, old.id, 'Switch the recent model');
+  await sendRun(runtime.ctx, old.id, 'Retain the branch model');
+  assert.equal(mock.requests.at(-1)?.model, 'mock-model');
+  await sendRun(runtime.ctx, runtime.ctx.harnessSessions.create().id, 'Use the application model');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
   await runtime.configuration.update({
     plugins: [{ id: 'subagents', config: { model: { provider: 'local-mock', id: 'mock-model' } } }],
@@ -71,13 +73,13 @@ test('recent main model survives child overrides and a restart through the nativ
   assert.ok(mock.requests.some(({ model }) => model === 'mock-model'));
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   await sendRun(runtime.ctx, other.id, 'Other conversation');
-  assert.equal(mock.requests.at(-1)?.model, 'second-model');
+  assert.equal(mock.requests.at(-1)?.model, 'mock-model');
   await runtime.stop();
   runtime = new MiniHarnessRuntime(paths);
   await runtime.start();
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   await sendRun(runtime.ctx, old.id, 'After restart');
-  assert.equal(mock.requests.at(-1)?.model, 'second-model');
+  assert.equal(mock.requests.at(-1)?.model, 'mock-model');
   await runtime.configuration.update({ plugins: [{ id: 'pi-adapter', disabled: true }] });
   assert.deepEqual(runtime.ctx.harnessModelPreference.recent(), null);
 });

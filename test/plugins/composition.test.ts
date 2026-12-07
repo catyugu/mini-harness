@@ -651,10 +651,9 @@ export const apply = (ctx) => {
         }
       };
       ctx.effect(() => ctx.harnessModels.register(source, adapter));
-      ctx.provide('harnessModelSelection', (scope, requested, previous, { ownerId, mode, source }) => {
-        const preferPrevious = ownerId !== null || mode === 'steer' || source !== 'user';
+      ctx.provide('harnessModelSelection', (scope, requested, previous) => {
         const selected = selectModel(scope.harnessModels, [
-          requested.model ?? (preferPrevious ? previous?.model : undefined) ?? { provider, id: 'child-model' },
+          requested.model ?? previous?.model ?? { provider, id: 'child-model' },
         ]);
         return {
           model: selected.model,
