@@ -197,6 +197,7 @@ export function createRightTabs(
     const selected = panel?.active;
     const active = selected && (tabs.includes(selected) ? selected : tabs.at(-1));
     const scrollLeft = bar.scrollLeft;
+    const scrollWidth = bar.scrollWidth;
     const focused = document.activeElement;
     const restoreFocusId = focused && bar.contains(focused) ? focused.id : undefined;
     activeItem = undefined;
@@ -261,7 +262,8 @@ export function createRightTabs(
       revealed?.dispatchEvent(new Event('tab-activate'));
     }
     bar.scrollLeft = scrollLeft;
-    if (changed || focus) revealActiveTab();
+    // A restored tab type can grow the strip after the active view is mounted.
+    if (changed || focus || bar.scrollWidth !== scrollWidth) revealActiveTab();
     if (focus)
       (active
         ? document.getElementById(active.id + '-select')
