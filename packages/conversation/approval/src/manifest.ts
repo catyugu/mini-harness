@@ -24,7 +24,7 @@ export const metadata = { publicConfig: ['timeoutMs'] };
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
   const { timeoutMs } = ctx.fiber.effectiveConfig as { timeoutMs: number };
-  const pending = new Map<string, { info: PendingApproval; settle(decision: Decision): void }>();
+  const pending = new Map<string, { key: string; info: PendingApproval; settle(decision: Decision): void }>();
   const getMode = (id: string): ApprovalMode =>
     sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' })[0]?.data ?? 'standard';
   const grants = (id: string): readonly string[] =>
@@ -40,7 +40,9 @@ function setup(ctx: Context) {
     ctx.emit('approval/changed', id);
   }
   function settleSession(id: string, decision: Decision) {
-    for (const entry of pending.values()) if (entry.info.sessionId === id) entry.settle(decision);
+    const entries = [...pending.values()].filter(({ info }) => info.sessionId === id);
+    for (const entry of entries) entry.settle(decision);
+    if (entries.length) changed(id);
   }
   const hasPending = (id: string) => [...pending.values()].some(({ info }) => info.sessionId === id);
   ctx.on('conversation/waiting-for-user', (id) => hasPending(id) || undefined);
@@ -62,7 +64,8 @@ function setup(ctx: Context) {
     }),
   );
   ctx.effect(() => () => {
-    for (const entry of pending.values()) entry.settle('cancelled');
+    for (const id of new Set([...pending.values()].map(({ info }) => info.sessionId)))
+      settleSession(id, 'cancelled');
   });
 
   const service: ApprovalService = {
@@ -92,7 +95,8 @@ function setup(ctx: Context) {
       if (grants(sessionId).includes(request.key)) return execute('explicit');
 
       return new Promise((resolve, reject) => {
-        const info: PendingApproval = { ...request, id: randomUUID(), sessionId, choices: approvalChoices };
+        const { key, ...presentation } = request;
+        const info: PendingApproval = { ...presentation, id: randomUUID(), sessionId };
         function settle(decision: Decision) {
           pending.delete(info.id);
           clearTimeout(timer);
@@ -102,27 +106,29 @@ function setup(ctx: Context) {
             if (decision === 'deny') throw new ToolDenied('Execution denied by user');
             if (decision === 'expired') throw new ToolDenied('User approval expired');
             validate();
-            if (decision === 'session') save(sessionId, [...grants(sessionId), info.key]);
+            if (decision === 'session') save(sessionId, [...grants(sessionId), key]);
             try {
               resolve(execute(decision === 'automatic' ? 'automatic' : 'explicit'));
             } finally {
               if (decision === 'session') {
                 for (const entry of pending.values()) {
-                  if (entry.info.sessionId === sessionId && entry.info.key === info.key) entry.settle('once');
+                  if (entry.info.sessionId === sessionId && entry.key === key) entry.settle('once');
                 }
               }
             }
           } catch (error) {
             reject(error);
-          } finally {
-            changed(sessionId);
           }
         }
-        const abort = () => settle('cancelled');
-        const timer = setTimeout(() => settle('expired'), timeoutMs);
+        function finish(decision: Decision) {
+          settle(decision);
+          changed(sessionId);
+        }
+        const abort = () => finish('cancelled');
+        const timer = setTimeout(() => finish('expired'), timeoutMs);
         timer.unref();
         signal.addEventListener('abort', abort, { once: true });
-        pending.set(info.id, { info, settle });
+        pending.set(info.id, { key, info, settle });
         changed(sessionId);
       });
     },
@@ -130,7 +136,7 @@ function setup(ctx: Context) {
     decide(id, requested) {
       const entry = pending.get(id);
       if (!entry) throw new DomainError('conflict', 'Approval is no longer pending');
-      const choice = entry.info.choices.find((choice) => choice === requested);
+      const choice = approvalChoices.find((choice) => choice === requested);
       if (!choice) throw new DomainError('invalid_input', 'This approval does not allow that choice');
       sessions.assertAvailable(entry.info.sessionId);
       sessions.log(entry.info.sessionId).append({
@@ -139,6 +145,7 @@ function setup(ctx: Context) {
         data: { approval: entry.info, choice },
       });
       entry.settle(choice);
+      changed(entry.info.sessionId);
     },
     async revoke(id) {
       sessions.assertAvailable(id);

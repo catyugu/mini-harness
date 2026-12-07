@@ -486,7 +486,7 @@ test(
       const opening = open(id);
       const approval = await pendingApproval(request);
       assert.equal(approval.sessionId, id);
-      assert.deepEqual(approval.choices, ['deny', 'session', 'once']);
+
       await decideApproval(request, approval.id, choice);
       return opening;
     };

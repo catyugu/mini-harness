@@ -1,5 +1,13 @@
 import type { ToolContext } from '@mini-harness/tools/api';
-import type { ApprovalGrant, ApprovalMode, ApprovalRequest, PendingApproval } from './shared/approval.ts';
+import type { ApprovalGrant, ApprovalMode, PendingApproval } from './shared/approval.ts';
+
+export interface ApprovalRequest {
+  /** Provider-owned key identifying equivalent operations. */
+  key: string;
+  title: string;
+  source: string;
+  message: string;
+}
 
 export interface ApprovalService {
   getMode(sessionId: string): ApprovalMode;

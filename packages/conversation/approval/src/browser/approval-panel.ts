@@ -1,6 +1,6 @@
 import { button, iconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import type { PendingApproval } from '../shared/approval.ts';
+import { approvalChoices, type PendingApproval } from '../shared/approval.ts';
 
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 
@@ -48,7 +48,7 @@ export function mountApprovals(ctx: Context, signal: AbortSignal) {
     message.textContent = approval.message;
     const actions = document.createElement('div');
     actions.className = 'approval-actions';
-    for (const choice of approval.choices) {
+    for (const choice of approvalChoices) {
       const action = button(choiceLabels[choice], choice === 'once' ? 'primary' : 'secondary');
       action.onclick = async () => {
         if (selection.activeConversation !== approval.sessionId) return;

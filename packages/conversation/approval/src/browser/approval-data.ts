@@ -31,13 +31,11 @@ export async function setupApprovalData(ctx: Context) {
     subscribe: store.subscribe,
     async decide(id, choice) {
       await browserRequest(ctx, '/approvals', payload('POST', { id, choice }));
-      await store.refresh();
     },
     async revoke(sessionId) {
       await browserRequest(ctx, '/sessions/' + encodeURIComponent(sessionId) + '/approvals', {
         method: 'DELETE',
       });
-      await store.refresh();
     },
   });
 }
