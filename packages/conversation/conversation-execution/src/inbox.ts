@@ -109,7 +109,10 @@ class InboxProjection {
   queue() {
     return [
       ...Array.from(this.pending.values(), queueEntry),
-      ...Array.from(this.failures.values(), ({ item, reason }): QueueEntry => ({ ...queueEntry(item), state: 'failed', reason })),
+      ...Array.from(
+        this.failures.values(),
+        ({ item, reason }): QueueEntry => ({ ...queueEntry(item), state: 'failed', reason }),
+      ),
     ];
   }
 }

@@ -11,13 +11,7 @@ import { validateModelOptions } from '@mini-harness/llm/options';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, recoverInput } from './inputs.ts';
-import {
-  assertNoPendingInput,
-  Inbox,
-  inboxNamespace,
-  inboxProjection,
-  inboxRecord,
-} from './inbox.ts';
+import { assertNoPendingInput, Inbox, inboxNamespace, inboxProjection, inboxRecord } from './inbox.ts';
 import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
