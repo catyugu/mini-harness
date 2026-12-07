@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Model selection",
-    "description": "Select the model and thinking level for conversation input."
+    "mini-harness/plugins/model-selection": {
+      "title": "Model selection",
+      "description": "Select the model and thinking level for conversation input."
+    }
   }
 }

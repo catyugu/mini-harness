@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Headless",
-    "description": "Run a single prompt from the command line"
+    "mini-harness/plugins/headless": {
+      "title": "Headless",
+      "description": "Run a single prompt from the command line"
+    }
   }
 }

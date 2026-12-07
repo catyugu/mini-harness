@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Transport",
-    "description": "Notify the browser when server data changes."
+    "mini-harness/plugins/transport-runtime": {
+      "title": "Transport",
+      "description": "Notify the browser when server data changes."
+    }
   }
 }

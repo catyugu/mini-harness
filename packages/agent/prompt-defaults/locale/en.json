@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Default Prompt",
-    "description": "Add built-in guidance, tool guidance, and user and workspace instructions to the agent prompt."
+    "mini-harness/plugins/prompt-defaults": {
+      "title": "Default Prompt",
+      "description": "Add built-in guidance, tool guidance, and user and workspace instructions to the agent prompt."
+    }
   }
 }

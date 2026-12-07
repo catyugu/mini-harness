@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Prompt",
-    "description": "System prompt composition"
+    "mini-harness/plugins/agent-prompt": {
+      "title": "Prompt",
+      "description": "System prompt composition"
+    }
   }
 }

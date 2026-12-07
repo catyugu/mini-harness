@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Task notes",
-    "description": "Record progress and run a follow-up in a child conversation."
+    "mini-harness-task-notes": {
+      "title": "Task notes",
+      "description": "Record progress and run a follow-up in a child conversation."
+    }
   }
 }

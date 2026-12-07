@@ -121,8 +121,8 @@ test(
               ...(files['server/entry.mjs'] ? { '.': './server/entry.mjs' } : {}),
               ...(files['web/main.js'] ? { './client': './web/main.js' } : {}),
               ...(files['locale/en.json'] ? { './locale/en.json': './locale/en.json' } : {}),
-              ...(files['locale/client/en.json']
-                ? { './client/locale/en.json': './locale/client/en.json' }
+              ...(files['locale/en.json'] && files['web/main.js']
+                ? { './client/locale/en.json': './locale/en.json' }
                 : {}),
             },
         scripts: { postinstall: "node -e \"require('node:fs').writeFileSync('installed-by-npm', 'yes')\"" },
@@ -152,9 +152,11 @@ export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET
 `,
       'plugin.json': JSON.stringify({ browserDirectory: 'web' }),
       'locale/en.json': JSON.stringify({
-        meta: { title: 'Fixture plugin', description: 'Static package text' },
+        meta: {
+          [name]: { title: 'Fixture plugin', description: 'Static package text' },
+          [name + '/client']: { title: 'Fixture client' },
+        },
       }),
-      'locale/client/en.json': JSON.stringify({ meta: { title: 'Fixture client' } }),
       'web/main.js': "export const inject = ['miniPages']; export function apply() {}",
       'web/panel.css': '.panel { color: inherit; }',
       'private.js': 'export const privateValue = "not published";',
@@ -240,6 +242,10 @@ export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET
       ).status,
       200,
     );
+    const clientMetadata = (await (await request('/plugins')).json()).find(
+      (plugin: { id: string }) => plugin.id === standalone,
+    );
+    assert.equal(clientMetadata.title, 'Fixture client');
     const independent = (await (await request('/bootstrap')).json()).ui.find(
       (item: { id: string }) => item.id === standalone,
     );

@@ -31,11 +31,17 @@ function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?:
       throw error;
     }
     const path = fileURLToPath(url);
-    const { meta } = JSON.parse(readFileSync(path, 'utf8')) as { meta?: Partial<PluginInfo> };
+    const { meta } = JSON.parse(readFileSync(path, 'utf8')) as {
+      meta?: Record<string, Partial<PluginInfo>>;
+    };
     if (meta === undefined) return fallback;
     if (!meta || typeof meta !== 'object' || Array.isArray(meta))
       throw new Error('Invalid plugin locale metadata: ' + path);
-    const { title = fallback.title, description = fallback.description, icon } = meta;
+    if (!Object.hasOwn(meta, specifier)) return fallback;
+    const info = meta[specifier];
+    if (!info || typeof info !== 'object' || Array.isArray(info))
+      throw new Error('Invalid plugin locale metadata: ' + path);
+    const { title = fallback.title, description = fallback.description, icon } = info;
     if (typeof title !== 'string' || !title.trim() || typeof description !== 'string')
       throw new Error('Invalid plugin locale display text: ' + path);
     return { title, description, icon };

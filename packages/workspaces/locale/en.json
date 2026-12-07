@@ -1,6 +1,12 @@
 {
   "meta": {
-    "title": "Workspaces",
-    "description": "Workspace identity and registry"
+    "mini-harness/plugins/workspaces": {
+      "title": "Workspaces",
+      "description": "Workspace identity and registry"
+    },
+    "mini-harness/plugins/workspaces-web": {
+      "title": "Workspace UI",
+      "description": "Expose workspace navigation and management to the browser."
+    }
   }
 }

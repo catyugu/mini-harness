@@ -1,7 +1,14 @@
 {
   "meta": {
-    "title": "Terminal",
-    "description": "Run commands and persistent interactive terminals with the host user’s permissions.",
-    "icon": "terminal"
+    "mini-harness/plugins/terminal": {
+      "title": "Terminal",
+      "description": "Run commands and persistent interactive terminals with the host user’s permissions.",
+      "icon": "terminal"
+    },
+    "mini-harness/plugins/terminal-web": {
+      "title": "Terminal UI",
+      "description": "Inspect and interact with persistent terminals in the browser.",
+      "icon": "terminal"
+    }
   }
 }

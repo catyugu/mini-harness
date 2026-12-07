@@ -429,8 +429,13 @@ async function checkPackage() {
     const get = (path: string) => fetch(origin + path, { headers });
     const write = (path: string, method: string, body: unknown) =>
       fetch(origin + path, { method, headers, body: JSON.stringify(body) });
-    const catalog = await (await get('/api/plugins')).json();
-    assert.equal(catalog.find(({ id }: { id: string }) => id === 'task-notes')?.title, 'Task notes');
+    const catalog: { id: string; title: string; description: string; external: boolean }[] = await (
+      await get('/api/plugins')
+    ).json();
+    assert.equal(catalog.find(({ id }) => id === 'task-notes')?.title, 'Task notes');
+    const builtins = catalog.filter(({ external }) => !external);
+    assert.equal(new Set(builtins.map(({ title }) => title)).size, builtins.length);
+    for (const { id, description } of builtins) assert.ok(description.trim(), id);
     const patchLabel = (label: string) => write('/api/settings/plugins/task-notes', 'PATCH', { label });
     assert.equal((await patchLabel('Progress update')).status, 200);
     const secret = 'installed-fixture-token';

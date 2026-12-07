@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Model Audit",
-    "description": "Record replayable model requests and execution diagnostics"
+    "mini-harness/plugins/model-audit": {
+      "title": "Model Audit",
+      "description": "Record replayable model requests and execution diagnostics"
+    }
   }
 }

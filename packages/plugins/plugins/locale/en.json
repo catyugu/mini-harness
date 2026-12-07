@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Plugins",
-    "description": "Plugin management"
+    "mini-harness/plugins/ui-plugins": {
+      "title": "Plugins",
+      "description": "Plugin management"
+    }
   }
 }

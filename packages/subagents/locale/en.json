@@ -1,7 +1,14 @@
 {
   "meta": {
-    "title": "Subagents",
-    "description": "Create child agents and cooperate within the session ownership tree.",
-    "icon": "delegate"
+    "mini-harness/plugins/subagents": {
+      "title": "Subagents",
+      "description": "Create child agents and cooperate within the session ownership tree.",
+      "icon": "delegate"
+    },
+    "mini-harness/plugins/subagents-browser": {
+      "title": "Subagents UI",
+      "description": "Configure and inspect child agents in the browser.",
+      "icon": "delegate"
+    }
   }
 }
