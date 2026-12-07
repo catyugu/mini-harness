@@ -130,6 +130,9 @@
 .composer-wrap > :not(.ui-pane-list) {
   flex: none;
 }
+.composer-wrap > .ui-pane-list:has(> :not([hidden])) {
+  margin-block-end: var(--space);
+}
 .status {
   padding: 0 8px 7px;
   color: var(--muted);

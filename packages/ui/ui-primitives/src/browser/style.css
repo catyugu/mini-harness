@@ -34,7 +34,7 @@
   .link-button {
     color: var(--focus);
   }
-  input[type='checkbox'] {
+  input:is([type='checkbox'], [type='radio']) {
     accent-color: var(--accent);
   }
 }
@@ -765,8 +765,15 @@
   .ui-list-row:is(:hover, :focus-within) {
     background-color: var(--hover);
   }
-  .ui-list-row:has(> [aria-current]) {
+  .ui-list-row:has(> [aria-current], > input:checked) {
     background-color: var(--selected);
+  }
+  label.ui-list-row {
+    padding: var(--space);
+    cursor: pointer;
+  }
+  label.ui-list-row > input {
+    margin: 0;
   }
   .ui-meta {
     color: var(--muted);
@@ -822,7 +829,7 @@
       min-block-size: var(--row-size, var(--control-touch));
     }
   }
-  .ui-pane-list:not(:empty) {
+  .ui-pane-list:has(> :not([hidden])) {
     display: grid;
     gap: var(--space);
     grid-auto-rows: max-content;
@@ -832,8 +839,18 @@
   }
   .ui-pane {
     min-inline-size: 0;
-    padding: var(--space-1) var(--space-2);
+    padding: var(--space);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    font-size: var(--font-ui);
+    line-height: var(--line-ui);
     overflow-wrap: anywhere;
+  }
+  .ui-pane > summary strong {
+    font-weight: 600;
+  }
+  .ui-pane > :not(summary) {
+    padding: var(--space);
   }
   .ui-record {
     min-width: 0;

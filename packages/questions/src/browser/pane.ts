@@ -30,24 +30,23 @@ export function createPane(
   );
   const heading = required(title.querySelector('strong'));
   const countdown = required(title.querySelector<HTMLElement>('[role=timer]'));
-  const body = fromMarkup(`<div class="question-body ui-stack">
+  const body = fromMarkup(`<div class="ui-stack">
     <span class="ui-meta" role="status" hidden></span>
     <fieldset class="question-page ui-stack"></fieldset>
-    <div class="question-footer ui-row ui-wrap">
+    <footer class="question-footer ui-row ui-wrap">
       <div class="ui-row ui-wrap">
         <div class="question-navigation ui-row"><span class="ui-meta"></span></div>
       </div>
-      <div class="question-actions ui-row ui-wrap"></div>
-    </div>
+      <div class="ui-actions"></div>
+    </footer>
   </div>`);
   const status = required(body.querySelector<HTMLElement>('[role=status]'));
   const page = required(body.querySelector('fieldset'));
   const footer = required(body.querySelector<HTMLElement>('.question-footer'));
-  const nav = required(body.querySelector<HTMLElement>('.question-navigation'));
+  const nav = required(footer.querySelector<HTMLElement>('.question-navigation'));
   const position = required(nav.firstElementChild);
-  const actions = required(body.querySelector<HTMLElement>('.question-actions'));
+  const actions = required(footer.querySelector<HTMLElement>('.ui-actions'));
   const pane = ui.disclosurePane(title, body);
-  pane.classList.add('question-pane');
   pane.open = draft.open;
   pane.ontoggle = () => (draft.open = pane.open);
 
@@ -66,6 +65,7 @@ export function createPane(
   const send = ui.button('Submit', 'primary');
   actions.append(skipAll, recommended, send);
   const error = ui.status('', 'alert');
+  error.classList.add('form-error');
   footer.before(error);
 
   let deadline = 0;
@@ -107,7 +107,8 @@ export function createPane(
     const value = draft.answers[index];
     const legend = document.createElement('legend');
     legend.textContent = text;
-    const hint = ui.status(value === null ? 'Skipped' : single ? 'Select one answer' : 'Select one or more');
+    const hint = fromMarkup('<span class="ui-meta"></span>');
+    hint.textContent = value === null ? 'Skipped' : single ? 'Select one answer' : 'Select one or more';
     skip.textContent = value === null ? 'Undo skip' : 'Skip question';
     skip.onclick = () => {
       draft.answers[index] = value === null ? undefined : null;
@@ -119,9 +120,10 @@ export function createPane(
       const custom = fromMarkup<HTMLInputElement>('<input type="text">');
       custom.maxLength = maxCustomLength;
       custom.value = value?.custom ?? '';
+      const list = fromMarkup('<div class="question-options ui-stack"></div>');
       const inputs = options.map(({ label, description }, index) => {
         const row = fromMarkup<HTMLLabelElement>(
-          '<label class="question-option ui-row"><input class="ui-fixed"><span class="ui-fill"></span></label>',
+          '<label class="ui-list-row"><input class="ui-fixed"><span class="ui-fill"></span></label>',
         );
         const control = required(row.querySelector('input'));
         control.type = single ? 'radio' : 'checkbox';
@@ -129,21 +131,22 @@ export function createPane(
         control.value = String(index);
         control.checked = value?.options.includes(index) ?? false;
         const caption = required(row.querySelector('span'));
-        caption.textContent = label;
-        if (recommended.includes(index)) {
-          const marker = fromMarkup('<span class="ui-meta question-recommended">Recommended</span>');
-          caption.append(marker);
-        }
+        const labelRow = fromMarkup('<span class="ui-row ui-wrap"><span></span></span>');
+        required(labelRow.firstElementChild).textContent = label;
+        if (recommended.includes(index))
+          labelRow.append(fromMarkup('<small class="ui-meta">Recommended</small>'));
+        caption.append(labelRow);
         if (description) {
           const detail = fromMarkup('<small class="ui-meta"></small>');
           detail.textContent = description;
           caption.append(detail);
         }
-        page.append(row);
+        list.append(row);
         return control;
       });
       const customField = ui.field('Custom answer', custom);
       const addCustom = ui.button('Add a custom answer', 'quiet');
+      addCustom.prepend(ui.icon('plus'));
       customField.hidden = !custom.value;
       addCustom.hidden = !customField.hidden;
       addCustom.onclick = () => {
@@ -151,7 +154,7 @@ export function createPane(
         customField.hidden = false;
         custom.focus();
       };
-      page.append(addCustom, customField);
+      page.append(list, addCustom, customField);
       page.oninput = ({ target }) => {
         if (target !== custom && single) custom.value = '';
         const text = custom.value.trim();
