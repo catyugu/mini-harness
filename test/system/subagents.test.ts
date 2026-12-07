@@ -494,7 +494,7 @@ test('tool call lookup ignores other branches even for the active Run', async (t
   );
   log.select(leaf, outside.id);
   assert.throws(
-    () => execution.toolCallPosition(id, run.id, 'other-branch'),
+    () => execution.toolCallParent(id, run.id, 'other-branch'),
     /not found in active conversation history/,
   );
   release.release();

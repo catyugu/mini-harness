@@ -10,13 +10,13 @@ export function assertHistoryPointer(value: unknown): asserts value is string | 
     throw new DomainError('invalid_input', 'Invalid history position');
 }
 
-export function assertCompleteHistory(log: SessionLogReader, leafId: string | null) {
-  if (pendingToolCalls(log, log.branch(leafId)).size)
+export function assertCompleteHistory(
+  log: SessionLogReader,
+  branch: readonly SessionEntry[],
+  leafId: string | null,
+) {
+  if (pendingToolCalls(log, branch).size)
     throw new DomainError('invalid_input', 'History position has unfinished tool calls');
-  assertContinuable(log, leafId);
-}
-
-function assertContinuable(log: SessionLogReader, leafId: string | null) {
   const messages = modelMessages(log, leafId);
   try {
     const checker = new RequestMessages();
@@ -28,11 +28,7 @@ function assertContinuable(log: SessionLogReader, leafId: string | null) {
 }
 
 export function snapshotEntries(log: SessionLogReader, branch: readonly SessionEntry[]) {
-  const unfinished = new Set(Array.from(pendingToolCalls(log, branch).values(), ({ entryId }) => entryId));
-  const boundary = branch.findIndex(({ id }) => unfinished.has(id));
-  const prefix = boundary === -1 ? branch : branch.slice(0, boundary);
-  assertContinuable(log, prefix.at(-1)?.id ?? null);
-  return prefix.map((entry): SessionEntry => {
+  return branch.map((entry): SessionEntry => {
     const data = transcriptMessage(entry);
     if (isUserRecord(data) && data.inboxId !== undefined) {
       const { inboxId, ...message } = data;

@@ -57,20 +57,22 @@ test('blocking questions validate a whole batch, settle once and resume the orig
     return { work, request };
   };
   const opening = await run('Ask');
-  const { requestId, expiresAt, origin } = opening.request;
+  const { requestId, expiresAt } = opening.request;
   const base = '/sessions/' + id + '/questions';
   const target = base + '/' + requestId;
-  assert.equal(origin.entryId, execution.history(id).leafId);
   assert.equal((await request('/session-summaries?id=' + id)).body[0].waitingForUser, true);
   assert.equal((await request(base)).body[0].requestId, requestId);
   assert.doesNotMatch(JSON.stringify(mock.requests[0].tools), /"name":"shell"/);
 
   const active = execution.currentRun(id);
   assert.ok(active);
-  const fork = await execution.fork(id, { sourceEntryId: origin.entryId, ownerId: null });
+  const leafId = execution.history(id).leafId;
+  assert.ok(leafId);
+  const sourceEntryId = sessions.entry(id, leafId)!.parentId;
+  const fork = await execution.fork(id, { sourceEntryId, ownerId: null });
   assert.equal(execution.currentRun(id), active);
   assert.equal(active.signal.aborted, false);
-  assert.equal(execution.history(id).leafId, origin.entryId);
+  assert.equal(execution.history(id).leafId, leafId);
   assert.deepEqual(questions.get(id, requestId), opening.request);
   assert.deepEqual(questions.list(fork.id), []);
   assert.deepEqual(execution.queue(fork.id), []);
@@ -141,7 +143,7 @@ test('blocking questions validate a whole batch, settle once and resume the orig
   );
 });
 
-test('non-blocking questions survive their Run, follow branch ancestry and close from a later Run', async (t) => {
+test('non-blocking questions survive their Run and branch changes and close from a later Run', async (t) => {
   let toClose = '';
   const { app, mock } = await fixture(t, ({ messages }) => {
     const last = messages.at(-1);
@@ -220,29 +222,9 @@ test('non-blocking questions survive their Run, follow branch ancestry and close
   const branch = latest();
   const branchLeaf = execution.history(id).leafId;
   execution.selectBranch(id, { leafId, expectedLeafId: branchLeaf });
-  assert.deepEqual(latest().end, {
-    type: 'question.closed',
-    requestId: branch.requestId,
-    reason: 'branch_changed',
-  });
-  execution.selectBranch(id, { leafId: branchLeaf, expectedLeafId: leafId });
-  assert.ok(latest().end);
-
-  await sendRun(ctx, id, 'Ask later');
-  const revised = latest();
-  const history = execution.history(id);
-  const run = execution.info(id);
-  assert.ok(run?.inputEntryId && history.leafId);
-  await execution.reviseAndStart(id, {
-    sourceEntryId: run.inputEntryId,
-    expectedLeafId: history.leafId,
-    message: 'Revised prompt',
-  });
-  assert.deepEqual(latest().end, {
-    type: 'question.closed',
-    requestId: revised.requestId,
-    reason: 'branch_changed',
-  });
+  assert.equal(questions.get(id, branch.requestId)?.end, undefined);
+  questions.answer(id, branch.requestId, answers);
+  await waitUntil(() => execution.hasInbox(id, 'question:' + branch.requestId), Boolean);
 });
 
 test('startup rebuilds deadlines and recovers a durable answer missing from Inbox exactly once', async (t) => {
@@ -333,7 +315,7 @@ test('a replacement plugin can ask from a child while Sessions and Questions own
           async execute() {
             const pending = ctx.harnessQuestions.open({
               presentation: ctx.harnessSessions.get(id).ownerId,
-              origin: { sessionId: id, entryId: null },
+              metadata: { sessionId: id },
               timeout: 300,
               questions: [{ id: 'child', text: 'Message from child', selection: 'single', options: [] }],
             });
@@ -366,7 +348,7 @@ test('a replacement plugin can ask from a child while Sessions and Questions own
   const result = await runTool(tool, 'child-call', {});
   assert.equal(result.state, 'finished');
   const [replacement] = questions.list(root.id).filter(({ end }) => !end);
-  assert.deepEqual(replacement.origin, { sessionId: child.id, entryId: null });
+  assert.deepEqual(replacement.metadata, { sessionId: child.id });
   assert.deepEqual(questions.list(child.id), []);
 
   const reloaded = () => ctx.harnessQuestions as typeof questions;

@@ -99,8 +99,8 @@ export interface ConversationExecutionPort {
   retryInput(id: string, runId: string): RetryInput | undefined;
   selectBranch(id: string, input: BranchSelectionInput): void;
   fork(id: string, input: ForkInput): Promise<SessionRecord>;
-  /** Read the history entry ID of the Assistant message that issued the active tool call. */
-  toolCallPosition(id: string, runId: string, callId: string): string;
+  /** Read the history position immediately before the Assistant message that issued a tool call. */
+  toolCallParent(id: string, runId: string, callId: string): string | null;
   history(id: string, leafId?: string | null): RunHistory;
   snapshot(id: string): RunProjection;
   /** Read one settled run and its answer from the original Assistant message. */

@@ -10,7 +10,3 @@ export interface ToolDisplay {
 }
 
 export const toolRecordOwner = 'tool-presentation';
-
-export function toolRecordId(runId: string, callId: string) {
-  return toolRecordOwner + ':' + JSON.stringify([runId, callId]);
-}

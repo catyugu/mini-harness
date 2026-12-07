@@ -1,5 +1,3 @@
-import type { SessionOrigin } from '@mini-harness/sessions/identity';
-
 export interface QuestionOption {
   readonly label: string;
   readonly description?: string;
@@ -22,14 +20,12 @@ export const closeReasons = [
   'model',
   'cancelled',
   'interrupted',
-  'branch_changed',
   'plugin_disabled',
 ] as const;
 export type CloseReason = (typeof closeReasons)[number];
 
 export interface OpenQuestion {
   readonly presentation: string;
-  readonly origin: SessionOrigin;
   readonly questions: readonly Question[];
   /** Lifetime in seconds. */
   readonly timeout: number;

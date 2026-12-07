@@ -87,15 +87,14 @@ export function storedMessage(
 }
 
 export function pendingToolCalls(log: SessionLogReader, branch: readonly SessionEntry[]) {
-  const pending = new Map<string, { entryId: string; runId: string; call: ToolCallPart }>();
+  const pending = new Map<string, { runId: string; call: ToolCallPart }>();
   for (const entry of branch) {
     const stored = storedMessage(log, entry, true);
     if (!stored) continue;
     const { message, runId } = stored;
     if (message.role === 'assistant') {
       for (const call of message.content)
-        if (call.type === 'toolCall')
-          pending.set(callKey(runId, call.id), { entryId: entry.id, call, runId });
+        if (call.type === 'toolCall') pending.set(callKey(runId, call.id), { call, runId });
     } else if (message.role === 'toolResult') pending.delete(callKey(runId, message.toolCallId));
   }
   return pending;

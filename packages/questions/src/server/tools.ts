@@ -63,19 +63,7 @@ function setup(ctx: Context) {
   }
 
   function owned(request: QuestionRequest) {
-    if (request.producer === producer && request.origin.sessionId === request.presentation)
-      return questionCall(request.metadata);
-  }
-
-  function onBranch(request: QuestionRequest) {
-    const { origin } = request;
-    if (sessions.logError(origin.sessionId))
-      throw new DomainError('unavailable', 'Question origin log is unavailable');
-    const ancestors = sessions.historyPosition(origin.sessionId)?.ancestors();
-    if (ancestors) {
-      for (const id of ancestors) if (id === origin.entryId) return true;
-    }
-    return false;
+    if (request.producer === producer) return questionCall(request.metadata);
   }
 
   function deliver(request: QuestionRequest) {
@@ -83,7 +71,7 @@ function setup(ctx: Context) {
     if (stopping || !end || (end.type === 'question.closed' && end.reason !== 'declined')) return;
     const pending = retry.get(id);
     try {
-      if (sessions.get(id) && onBranch(request)) {
+      if (sessions.get(id)) {
         execution.send(id, {
           messageId: 'question:' + requestId,
           mode: 'steer',
@@ -122,7 +110,7 @@ function setup(ctx: Context) {
           if (call.mode === 'non_blocking') deliver(request);
         } else if (call.mode === 'blocking' && execution.currentRun(id)?.id !== call.runId) {
           close(request, 'interrupted');
-        } else if (!onBranch(request)) close(request, 'branch_changed');
+        }
       }
     }
   }
@@ -149,13 +137,8 @@ function setup(ctx: Context) {
   );
   ctx.effect(() => {
     const change = (event: Event) => {
-      const { id, deleted, commit } = (event as CustomEvent<SessionChange>).detail;
+      const { id, deleted } = (event as CustomEvent<SessionChange>).detail;
       if (deleted) retry.delete(id);
-      if (!commit || commit.leafId === commit.previousLeafId) return;
-      if (commit.entry.type !== 'branch-selection' && commit.entry.parentId === commit.previousLeafId) return;
-      for (const request of questions.list(id)) {
-        if (!request.end && owned(request) && !onBranch(request)) close(request, 'branch_changed');
-      }
     };
     sessions.events.addEventListener('change', change);
     return () => sessions.events.removeEventListener('change', change);
@@ -190,18 +173,16 @@ function setup(ctx: Context) {
           ),
           async execute(
             { mode = 'blocking', timeout = 300, questions: batch },
-            { executionId, callId, signal },
+            { executionId, signal },
           ) {
             authorize(caller, id, askName, signal);
             if (!executionId)
               throw new DomainError('invalid_input', 'Questions require an active conversation Run');
-            const entryId = execution.toolCallPosition(id, executionId, callId);
             const request = questions.open({
               presentation: id,
-              origin: { sessionId: id, entryId },
               questions: batch,
               timeout,
-              metadata: { runId: executionId, callId, mode } satisfies QuestionCall,
+              metadata: { runId: executionId, mode } satisfies QuestionCall,
             });
             const { requestId, expiresAt } = request;
             if (mode === 'non_blocking') return result({ requestId, status: 'pending', expiresAt });

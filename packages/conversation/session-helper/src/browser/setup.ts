@@ -1,4 +1,5 @@
 import { forkConversation } from '@mini-harness/conversation/browser/execution-client';
+import type { MessageActionTarget } from '@mini-harness/conversation/browser/history-api';
 import type { Context } from 'mini-harness/cordis';
 
 const setup = (ctx: Context) => {
@@ -37,17 +38,24 @@ const setup = (ctx: Context) => {
       label: 'Fork conversation here',
       icon: 'copy',
       order: 30,
-      visible: ({ target }) => target.type === 'assistant-turn',
+      visible: ({ target }) => forkPoint(target) !== undefined,
       async run({ sessionId, target }) {
-        if (target.type !== 'assistant-turn') return;
+        const source = forkPoint(target);
+        if (!source) return;
         const visit = ctx.miniSelection.signal;
-        const fork = await forkConversation(sessionId, target.messages.at(-1)!.id);
+        const fork = await forkConversation(sessionId, source);
         await ctx.miniSessions.refresh(fork.id);
         if (!visit.aborted && !ctx.fiber.signal.aborted) ctx.miniSelection.selectConversation(fork.id);
       },
     }),
   );
 };
+
+function forkPoint(target: MessageActionTarget) {
+  if (target.type !== 'assistant-turn') return;
+  const last = target.messages.at(-1);
+  if (last?.role === 'assistant' && !last.content.some(({ type }) => type === 'toolCall')) return last.id;
+}
 
 export default {
   inject: ['miniMessages', 'miniComposer', 'miniSelection', 'miniSessions'],

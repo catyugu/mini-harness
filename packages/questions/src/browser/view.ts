@@ -12,7 +12,6 @@ const closedLabels: Record<CloseReason, string> = {
   model: 'Closed by the agent',
   cancelled: 'Run cancelled',
   interrupted: 'Run interrupted',
-  branch_changed: 'Conversation branch changed',
   plugin_disabled: 'Plugin disabled',
 };
 
@@ -94,10 +93,7 @@ function setup(ctx: Context) {
         toolCard({
           output(tool, signal) {
             const requestId = tool.details?.requestId;
-            const lookup = () =>
-              name === 'ask_user_question'
-                ? data.forTool(context.sessionId, record.id)
-                : data.list(context.sessionId).find((request) => request.requestId === requestId);
+            const lookup = () => data.list(context.sessionId).find((request) => request.requestId === requestId);
             const node = document.createElement('div');
             node.className = 'question-history ui-stack';
             const render = () => {

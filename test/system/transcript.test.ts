@@ -262,16 +262,12 @@ test('fork inherits complete context, accepted tool results and original uploads
   );
   const original = (await finish(source.id)).body.run;
   const log = sessions.log(source.id);
-  const beforeCall = log.leafId;
   const call = log.append({
     ...messageRecord({
       runId: original.id,
       message: {
         role: 'assistant',
-        content: [
-          { type: 'toolCall', id: 'read-1', name: 'read', arguments: { file: 'input.txt' } },
-          { type: 'toolCall', id: 'read-2', name: 'read', arguments: { file: 'another.txt' } },
-        ],
+        content: [{ type: 'toolCall', id: 'read-1', name: 'read', arguments: { file: 'input.txt' } }],
         timestamp: 1,
         stopReason: 'toolUse',
       },
@@ -294,31 +290,10 @@ test('fork inherits complete context, accepted tool results and original uploads
     timestamp: 2,
   });
   const visible = acceptToolResult(log, original.id, raw.id, [{ type: 'text', text: 'accepted output' }]);
-  const sourceEntries = log.entries();
-  const partial = await request(route + '/fork', 'POST', { sourceEntryId: visible.id });
-  assert.equal(partial.status, 201);
-  assert.deepEqual(partial.body.origin, { sessionId: source.id, entryId: beforeCall });
-  assert.deepEqual(modelContext(sessions.log(partial.body.id)), modelContext(log, beforeCall));
-  assert.equal(sessions.entry(partial.body.id, call.id), undefined);
-  assert.equal(sessions.entry(partial.body.id, visible.id), undefined);
-  assert.deepEqual(log.entries(), sourceEntries);
-  assert.equal(log.leafId, visible.id);
-
-  const rawSecond = recordToolExecution(log, original.id, {
-    role: 'toolResult',
-    toolCallId: 'read-2',
-    toolName: 'read',
-    content: [{ type: 'text', text: 'second output' }],
-    state: 'finished',
-    timestamp: 3,
-  });
-  const completed = acceptToolResult(log, original.id, rawSecond.id, [
-    { type: 'text', text: 'second output' },
-  ]);
   replaceContext(
     log,
     { replacements: [{ start: 0, deleteCount: 1, insert: [user('summary')] }] },
-    completed.id,
+    visible.id,
   );
   const scopedOwner = { pluginId: 'notes', instanceId: 'session:' + source.id + '/notes' };
   const privateNote = await sessions.records(source.id, scopedOwner).append({ text: 'source instance' });
@@ -337,6 +312,7 @@ test('fork inherits complete context, accepted tool results and original uploads
     leaf.id,
   );
 
+  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: call.id })).status, 400);
   assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: raw.id })).status, 400);
   assert.equal(
     (await request(route + '/fork', 'POST', { sourceEntryId: leaf.id, ownerId: owner.id })).status,

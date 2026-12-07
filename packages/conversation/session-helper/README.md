@@ -8,7 +8,7 @@ The Web Profile declares `session-helper` as a browser-only entry. Toggle it in 
 
 - **Copy message** copies the action target's raw text through the browser clipboard API. The target is an original user message or a complete assistant turn, as defined by Conversation.
 - **Edit message** is available for a persisted user message with a known current leaf. It opens a composer draft with the branch notice above the original attachments and text, and records `sourceEntryId` and `expectedLeafId`.
-- **Fork conversation here** opens a new root conversation from the selected assistant turn's [complete history prefix](../../../docs/session-log.md#independent-forks). Retained attachments remain available in the fork.
+- **Fork conversation here** copies history through a complete assistant turn into a new root conversation and opens it. Retained attachments remain available in the fork.
 
 Editing submits a new branch through the normal conversation workflow. It does not overwrite the original message or delete other branches. The expected leaf prevents a stale editor from silently revising a branch that has moved. If the history changes, the draft remains available but cannot be submitted against the new history position.
 

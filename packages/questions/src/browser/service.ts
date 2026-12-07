@@ -1,9 +1,7 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
-import { toolRecordId } from '@mini-harness/conversation-execution/tool-record';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import type { Answer, QuestionEnd, QuestionRequest } from '../shared/api.ts';
-import { questionCall } from '../shared/tool-result.ts';
 
 interface Draft {
   page: number;
@@ -12,7 +10,6 @@ interface Draft {
 
 interface QuestionsData {
   list(sessionId: string): readonly QuestionRequest[];
-  forTool(sessionId: string, recordId: string): QuestionRequest | undefined;
   draft(request: QuestionRequest): Draft;
   subscribe(listener: () => void, signal: AbortSignal): void;
   answer(request: QuestionRequest, answers: readonly Answer[]): Promise<void>;
@@ -100,14 +97,6 @@ export default {
 
     ctx.provide('miniQuestions', {
       list,
-      forTool(id, recordId) {
-        return list(id).find((request) => {
-          const call = questionCall(request.metadata);
-          return (
-            call && toolRecordId(call.runId, call.callId) === recordId && request.origin.sessionId === id
-          );
-        });
-      },
       draft({ presentation, requestId }) {
         let state = drafts.get(requestId);
         if (!state) {

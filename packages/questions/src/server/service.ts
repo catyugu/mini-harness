@@ -194,7 +194,7 @@ function setup(ctx: Context) {
   ctx.provide(
     'harnessQuestions',
     Service.track<Questions>({
-      open({ presentation, origin, questions, timeout, metadata }) {
+      open({ presentation, questions, timeout, metadata }) {
         const caller = Service.caller(this);
         caller.fiber.signal.throwIfAborted();
         if (stopping) throw new DomainError('unavailable', 'Questions service is stopping');
@@ -205,9 +205,6 @@ function setup(ctx: Context) {
           throw new DomainError('invalid_input', 'Provide questions with distinct IDs');
         if (!Check(timeoutSchema, timeout))
           throw new DomainError('invalid_input', 'Invalid question timeout');
-        sessions.assertAvailable(origin.sessionId);
-        if (origin.entryId !== null && !sessions.entry(origin.sessionId, origin.entryId))
-          throw new DomainError('not_found', 'Question origin entry not found');
         const producer = producerId(caller);
         projection(presentation);
         const requestId = randomUUID();
@@ -215,7 +212,6 @@ function setup(ctx: Context) {
           type: 'question.opened',
           requestId,
           producer,
-          origin,
           questions,
           metadata,
           expiresAt: Date.now() + Math.ceil(timeout * 1000),
