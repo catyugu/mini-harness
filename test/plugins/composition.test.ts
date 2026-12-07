@@ -805,6 +805,7 @@ export function apply(ctx) {
     const prompt = run.get('harnessPrompt');
     yield tools.register({
       name: 'run_marker',
+      access: 'readOnly',
       description: 'A run-local tool',
       parameters: { type: 'object', properties: {} },
       async execute() { return { state: 'finished', content: [{ type: 'text', text: id }] }; }
@@ -862,7 +863,7 @@ export const inject = ['harnessPrompt', 'harnessTools'];
 export function apply(ctx) {
   ctx.effect(() => ctx.harnessPrompt.register({ id: 'workspace-reload', order: 500, render: () => '[Workspace contribution]' }));
   ctx.effect(() => ctx.harnessTools.register({
-    name: 'workspace_contribution', description: 'Workspace contribution', parameters: { type: 'object' },
+    name: 'workspace_contribution', access: 'readOnly', description: 'Workspace contribution', parameters: { type: 'object' },
     async execute() { return { state: 'finished', content: [{ type: 'text', text: 'Workspace contribution' }] }; }
   }));
 }
