@@ -75,9 +75,7 @@ class InboxProjection {
         }
       }
       const message = transcriptMessage(entry);
-      if (message?.inboxId) {
-        if (!this.pending.delete(message.inboxId)) throw new Error('Inbox input is not pending');
-      }
+      if (message?.inboxId) this.pending.delete(message.inboxId);
       this.seq = entry.seq;
     }
     return this;
@@ -114,7 +112,7 @@ export class Inbox {
     this.log.append({
       type: 'plugin-record',
       namespace: inboxNamespace,
-      scope: 'session',
+      category: 'execution',
       data: event,
       attachments: event.type === 'enqueue' ? event.item.original.attachments.map(({ id }) => id) : undefined,
     });

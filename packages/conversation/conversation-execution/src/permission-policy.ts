@@ -20,7 +20,7 @@ const plugin: Plugin.Object = {
       return sessions.pluginRecords<ConversationPermission>(id, namespace, { key })[0]?.data ?? 'standard';
     }
     function permissionRecord(data: ConversationPermission): PluginRecord<ConversationPermission> {
-      return { type: 'plugin-record', namespace, scope: 'session', key, data };
+      return { type: 'plugin-record', namespace, category: 'state', key, data };
     }
     function restricted(id: string) {
       return get(id) === 'readOnly' || sessions.ancestors(id).some((owner) => get(owner.id) === 'readOnly');

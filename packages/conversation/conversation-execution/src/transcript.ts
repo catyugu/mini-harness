@@ -115,7 +115,7 @@ export function transcriptMessage(entry: SessionEntry | undefined): StoredData<M
   if (!record) return;
   const { data } = record;
   try {
-    if (record.scope) throw new Error('Transcript messages must belong to a branch');
+    if (record.category) throw new Error('Transcript messages must belong to a branch');
     validate(data);
   } catch (error) {
     throw new InvalidTranscript('Invalid transcript entry ' + entry.id, { cause: error });

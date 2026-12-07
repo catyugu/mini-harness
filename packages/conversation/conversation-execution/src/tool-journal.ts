@@ -36,7 +36,7 @@ export function recordToolExecution(log: SessionLogPort, runId: string, result: 
   if (!runId || result.role !== 'toolResult' || result.state !== 'finished')
     throw new Error('Invalid completed tool execution');
   const data: ToolRecord = { type: 'execution', runId, result };
-  return log.append({ type: 'plugin-record', namespace, scope: 'session', data });
+  return log.append({ type: 'plugin-record', namespace, data });
 }
 
 function execution(log: SessionLogReader, id: string) {

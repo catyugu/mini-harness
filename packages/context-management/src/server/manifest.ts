@@ -128,7 +128,7 @@ function setup(ctx: Context) {
     sessions.assertAvailable(id);
     const log = sessions.log(id);
     if (custom || settings(id) != null)
-      log.append({ type: 'plugin-record', scope: 'session', namespace, key, data: custom });
+      log.append({ type: 'plugin-record', category: 'state', namespace, key, data: custom });
   }
 
   ctx.provide('harnessContextManagement', { compact, inspect, configure });

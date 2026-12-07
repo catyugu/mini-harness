@@ -411,7 +411,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
   registry.log(child.id).append({
     type: 'plugin-record',
     namespace: 'runs/history',
-    scope: 'session',
+    category: 'execution',
     key: 'active:fixture-run',
     data: {
       id: 'fixture-run',

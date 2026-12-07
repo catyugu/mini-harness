@@ -177,8 +177,9 @@ function validateEvent(event: StoredData<LogRecord>) {
     case 'plugin-record': {
       if (typeof event.namespace !== 'string' || !event.namespace.trim())
         throw new Error('Invalid record namespace');
-      if (event.scope !== undefined && (event.scope !== 'session' || event.displays?.length))
-        throw new Error('Invalid plugin record scope');
+      if (event.category !== undefined && ((event.category !== 'state' && event.category !== 'execution') || event.displays?.length))
+        throw new Error('Invalid plugin record category');
+      if (event.category === 'state' && !event.key) throw new Error('Session state requires a key');
       if (
         event.attachments !== undefined &&
         (!Array.isArray(event.attachments) ||
@@ -204,5 +205,5 @@ function ownsRecord(pluginId: string, instanceId: string) {
 }
 
 export function isHistoryNode(entry: LogRecord) {
-  return entry.type === 'plugin-record' && entry.scope !== 'session';
+  return entry.type === 'plugin-record' && entry.category === undefined;
 }

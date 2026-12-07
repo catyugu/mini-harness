@@ -247,7 +247,7 @@ export class SessionRegistry implements Sessions {
       const history = new SessionHistory(session.id);
       history.loadEntries(structuredClone(entries).map((entry, index) => ({ ...entry, seq: index + 1 })));
       for (const event of initialization) {
-        if (event.type !== 'plugin-record' || event.scope !== 'session')
+        if (event.type !== 'plugin-record' || event.category === undefined)
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
         history.loadEntries([history.prepare(event, history.leafId)]);
       }

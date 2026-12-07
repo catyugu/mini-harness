@@ -22,7 +22,7 @@ export function openingRecord(runId: string, input: PreparedInput): PluginRecord
   return {
     type: 'plugin-record',
     namespace: openingNamespace,
-    scope: 'session',
+    category: 'execution',
     key: openingKey,
     data: { runId, input },
     attachments: input.original.attachments.map(({ id }) => id),
@@ -111,7 +111,7 @@ export function runStateRecord(run: RunInfo): PluginRecord<RunInfo> {
   return {
     type: 'plugin-record',
     namespace: runNamespace,
-    scope: 'session',
+    category: 'execution',
     key: (isRunning(run) ? activePrefix : settledPrefix) + run.id,
     data: run,
   };

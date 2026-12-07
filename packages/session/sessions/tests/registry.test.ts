@@ -199,7 +199,7 @@ test('fresh initialization publishes committed records and original uploads toge
         initialization: [
           {
             type: 'plugin-record',
-            scope: 'session',
+            category: 'execution',
             key: 'initial',
             namespace,
             data: { sessionId: destination.id, createdAt: destination.createdAt },

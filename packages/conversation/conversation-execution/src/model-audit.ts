@@ -69,14 +69,14 @@ function auditRequest(
 ) {
   const messagesPatch = messagePatch(modelMessages(log, parentId), snapshot.messages);
   const data: AuditedRequest = { type: 'request-replay', messagesPatch };
-  log.append({ type: 'plugin-record', namespace, scope: 'session', key: id, data });
+  log.append({ type: 'plugin-record', namespace, category: 'execution', key: id, data });
 }
 
 function recordModelDiagnostic(log: SessionLogPort, diagnostic: Omit<ModelDiagnostic, 'type'>) {
   log.append({
     type: 'plugin-record',
     namespace,
-    scope: 'session',
+    category: 'execution',
     data: { type: 'diagnostic', ...diagnostic },
   });
 }

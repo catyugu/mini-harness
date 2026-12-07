@@ -104,7 +104,7 @@ export function setup(ctx: Context) {
           {
             type: 'plugin-record',
             namespace: initialRunNamespace,
-            scope: 'session',
+            category: 'execution',
             key: initialRunKey,
             data: runId,
           },
