@@ -631,10 +631,7 @@ test(
       () => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }),
       /Could not write conversation log/,
     );
-    await assert.rejects(
-      runTool(opening, 'faulted', {}),
-      /Conversation log is unavailable/,
-    );
+    await assert.rejects(runTool(opening, 'faulted', {}), /Conversation log is unavailable/);
     // The shell may hand reaping of jobs over to the system after it exits.
     const stopped = await waitUntil(
       () =>
@@ -780,15 +777,20 @@ test('approval requests and access restrictions remain independent without Termi
     description: 'An independently provided operation',
     parameters: { type: 'object' },
     async execute(_args, context) {
-      return ctx.harnessApprovals.request(id, {
-        key: 'fixture/operation',
-        source: 'Fixture',
-        title: 'Approve fixture',
-        message: 'Perform the fixture operation',
-      }, context, () => {
-        executions++;
-        return { state: 'finished' as const, content: [] };
-      });
+      return ctx.harnessApprovals.request(
+        id,
+        {
+          key: 'fixture/operation',
+          source: 'Fixture',
+          title: 'Approve fixture',
+          message: 'Perform the fixture operation',
+        },
+        context,
+        () => {
+          executions++;
+          return { state: 'finished' as const, content: [] };
+        },
+      );
     },
   });
   t.after(remove);

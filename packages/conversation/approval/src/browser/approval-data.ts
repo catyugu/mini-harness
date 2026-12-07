@@ -2,7 +2,10 @@ import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import type { ApprovalChoice, ApprovalMode, PendingApproval } from '../shared/approval.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
-import { conversationMode, type ConversationMode } from '@mini-harness/conversation/browser/conversation-mode';
+import {
+  conversationMode,
+  type ConversationMode,
+} from '@mini-harness/conversation/browser/conversation-mode';
 
 export interface ApprovalsData {
   get(): readonly PendingApproval[];

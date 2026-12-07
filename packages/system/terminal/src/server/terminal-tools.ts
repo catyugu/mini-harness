@@ -81,7 +81,13 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
         },
         invocation,
         (grant) => ({
-          ...terminals.open(id, dialect.id, command, grant, ctx.harnessProfileScopes.context(`session:${id}`)),
+          ...terminals.open(
+            id,
+            dialect.id,
+            command,
+            grant,
+            ctx.harnessProfileScopes.context(`session:${id}`),
+          ),
           revision: 0,
         }),
       );
