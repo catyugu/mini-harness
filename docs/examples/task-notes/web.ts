@@ -9,16 +9,14 @@ import type { SettingsContribution } from 'mini-harness/ui-settings';
 export const inject = ['miniMessages', 'miniSettingsRegistry'];
 
 export function apply(ctx: Context) {
-  const renderRecord: RecordRenderer = (record) =>
-    status(record.title + ': ' + String(record.content ?? ''));
+  const renderRecord: RecordRenderer = (record) => status(record.title + ': ' + String(record.content ?? ''));
   ctx.effect(() => ctx.miniMessages.registerRecord(browserPluginId(ctx), 'note', renderRecord));
   ctx.effect(() =>
     ctx.miniMessages.registerRecord(
       toolRecordOwner,
       'save_task_note',
       toolCard({
-        output: ({ state }) =>
-          state === 'finished' ? status('Saved to task notes') : undefined,
+        output: ({ state }) => (state === 'finished' ? status('Saved to task notes') : undefined),
       }),
     ),
   );

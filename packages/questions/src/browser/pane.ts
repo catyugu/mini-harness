@@ -1,4 +1,11 @@
-import { button, disclosurePane, field, icon, iconButton, status as feedback } from '@mini-harness/ui-components';
+import {
+  button,
+  disclosurePane,
+  field,
+  icon,
+  iconButton,
+  status as feedback,
+} from '@mini-harness/ui-components';
 import { fromMarkup, required } from '@mini-harness/ui-components';
 import { type QuestionBatch, callKey, maxCustomLength } from '../shared/questions.ts';
 import type { Answer } from '../shared/schema.ts';
@@ -17,11 +24,7 @@ export interface Draft {
   open: boolean;
 }
 
-export function createPane(
-  batch: QuestionBatch,
-  draft: Draft,
-  submit: (answers: Answer[]) => Promise<void>,
-) {
+export function createPane(batch: QuestionBatch, draft: Draft, submit: (answers: Answer[]) => Promise<void>) {
   const { questions } = batch;
   const title = fromMarkup(
     '<span class="ui-row ui-fill"><strong class="ui-fill"></strong><span class="ui-meta ui-fixed" role="timer" hidden></span></span>',

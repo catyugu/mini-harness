@@ -1,11 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { icon } from '@mini-harness/ui-components';
-import {
-  closeOnBackdrop,
-  fromMarkup,
-  required,
-  scopedElements,
-} from '@mini-harness/ui-components';
+import { closeOnBackdrop, fromMarkup, required, scopedElements } from '@mini-harness/ui-components';
 
 import { SettingsRegistry } from './registry.ts';
 

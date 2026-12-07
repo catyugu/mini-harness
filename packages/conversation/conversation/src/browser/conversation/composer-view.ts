@@ -38,11 +38,7 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
   );
   const prompt = editor.element;
   const ui = createComposer(ctx, composer, editor, signal);
-  const tools = overflowActions(
-    element('composerTools'),
-    'More composer controls',
-    signal,
-  );
+  const tools = overflowActions(element('composerTools'), 'More composer controls', signal);
   for (const [slot, outlet] of [
     ['conversation.composer-policy', 'composerPolicy'],
     ['conversation.composer-delivery', 'composerDelivery'],

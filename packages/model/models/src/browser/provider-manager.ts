@@ -1,12 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { data, payload } from '@mini-harness/ui-runtime/http';
-import {
-  button,
-  confirmAction,
-  fromMarkup,
-  iconButton,
-  required,
-} from '@mini-harness/ui-components';
+import { button, confirmAction, fromMarkup, iconButton, required } from '@mini-harness/ui-components';
 import { icon } from '@mini-harness/ui-components';
 import type { ProviderInfo, ProtocolInfo } from '../shared/pi-provider.ts';
 import { providerEditor } from './provider-editor.ts';

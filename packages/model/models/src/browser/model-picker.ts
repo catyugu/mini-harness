@@ -1,10 +1,5 @@
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import {
-  bindPopover,
-  button as createButton,
-  fromMarkup,
-  required,
-} from '@mini-harness/ui-components';
+import { bindPopover, button as createButton, fromMarkup, required } from '@mini-harness/ui-components';
 import { icon } from '@mini-harness/ui-components';
 import type { ModelsData } from './api.ts';
 import type { ModelSummary } from '../shared/catalog.ts';

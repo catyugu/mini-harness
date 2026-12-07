@@ -5,8 +5,8 @@ The Web interface is a separate Cordis graph. Server services publish a bootstra
 | Layer                                                          | Owner                                                              |
 | -------------------------------------------------------------- | ------------------------------------------------------------------ |
 | Visual tokens and scheme                                       | [UI Theme](../../packages/ui/ui-theme/README.md)                   |
-| Shared controls and icons | [UI Components](../../packages/ui/ui-components/README.md) |
-| Markdown and math rendering | [UI Markdown](../../packages/ui/ui-markdown/README.md) |
+| Shared controls and icons                                      | [UI Components](../../packages/ui/ui-components/README.md)         |
+| Markdown and math rendering                                    | [UI Markdown](../../packages/ui/ui-markdown/README.md)             |
 | Outlet registry and renderer selection                         | [UI Slots](../../packages/ui/ui-slots/README.md)                   |
 | Responsive frame, pages, dialogs and workspace tabs            | [UI Layout](../../packages/ui/ui-layout/README.md)                 |
 | Conversation selection, drafts, history and composer contracts | [Conversation](../../packages/conversation/conversation/README.md) |

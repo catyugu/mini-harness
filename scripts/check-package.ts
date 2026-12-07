@@ -97,10 +97,7 @@ async function checkPackage() {
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
-    const { target: markdown } = workspaceExport(
-      workspacePackages(),
-      '@mini-harness/ui-markdown',
-    );
+    const { target: markdown } = workspaceExport(workspacePackages(), '@mini-harness/ui-markdown');
     const markdownVendor = markdown.slice(0, markdown.lastIndexOf('/') + 1) + 'vendor/';
     for (const asset of [
       'katex.js',

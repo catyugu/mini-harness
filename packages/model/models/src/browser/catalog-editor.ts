@@ -1,12 +1,4 @@
-import {
-  button,
-  dialog,
-  field,
-  fromMarkup,
-  iconButton,
-  required,
-  toggle,
-} from '@mini-harness/ui-components';
+import { button, dialog, field, fromMarkup, iconButton, required, toggle } from '@mini-harness/ui-components';
 import { icon } from '@mini-harness/ui-components';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '../shared/pi-provider.ts';
 

@@ -14,17 +14,17 @@ Mount nodes through a page, dialog or slot contribution. The caller owns busines
 
 ## Component families
 
-| Family | Controls and styles |
-| --- | --- |
-| Button | `button`, `iconButton`, `setIconButtonContent` |
-| Field | `field`, `toggle`, `saveToggle`, `bindFormSubmit`, `ui-input` |
-| Selection | `choicePicker`, `ui-option`, `ui-list-row` |
-| Dialog | `dialog`, `confirmAction`, `closeOnBackdrop` |
-| Disclosure | `disclosurePane`, `recordRow`, `ui-card`, `ui-pane-list` |
-| Popover | `bindPopover`, `positionFloating`, `ui-popover` |
-| Actions | `overflowActions`, `ui-actions` |
-| Feedback | `status`, `ui-status-dot` |
-| Code | `diffBlock`, `code-block` |
+| Family        | Controls and styles                                             |
+| ------------- | --------------------------------------------------------------- |
+| Button        | `button`, `iconButton`, `setIconButtonContent`                  |
+| Field         | `field`, `toggle`, `saveToggle`, `bindFormSubmit`, `ui-input`   |
+| Selection     | `choicePicker`, `ui-option`, `ui-list-row`                      |
+| Dialog        | `dialog`, `confirmAction`, `closeOnBackdrop`                    |
+| Disclosure    | `disclosurePane`, `recordRow`, `ui-card`, `ui-pane-list`        |
+| Popover       | `bindPopover`, `positionFloating`, `ui-popover`                 |
+| Actions       | `overflowActions`, `ui-actions`                                 |
+| Feedback      | `status`, `ui-status-dot`                                       |
+| Code          | `diffBlock`, `code-block`                                       |
 | Icons and DOM | `icon`, `fileLabel`, `fromMarkup`, `required`, `scopedElements` |
 
 The component stylesheet owns its geometry, states and responsive behavior. Use the [Theme](../ui-theme/README.md) semantic tokens and native layout classes. Feature layouts can supply arbitrary native elements and their own local styles. See [UI design rules](../../../docs/code-style/ui-design.md).
