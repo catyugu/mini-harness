@@ -167,7 +167,11 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
     const manifest = readManifest(join(root, 'vendor', name, 'package.json'));
     declared.set(
       name,
-      new Set(Object.keys(manifest.dependencies ?? {}).filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length))),
+      new Set(
+        Object.keys(manifest.dependencies ?? {})
+          .filter((key) => key.startsWith(prefix))
+          .map((key) => key.slice(prefix.length)),
+      ),
     );
   }
   checkCycles(declared);

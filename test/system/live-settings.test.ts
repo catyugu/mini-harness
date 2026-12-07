@@ -53,7 +53,9 @@ test('appearance, parallelism and child defaults update without interrupting a r
     /Unknown child model/,
   );
   await assert.rejects(
-    runtime.configuration.patchConfig(['subagents'], { model: { provider: 'local-mock', id: 'unavailable' } }),
+    runtime.configuration.patchConfig(['subagents'], {
+      model: { provider: 'local-mock', id: 'unavailable' },
+    }),
     /Unknown child model/,
   );
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);

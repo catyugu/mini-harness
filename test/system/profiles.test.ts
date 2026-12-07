@@ -137,7 +137,9 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
   const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
   try {
     assert.equal(app.ctx.get('profileResult'), 'temporary!');
-    assert.deepEqual(app.ctx.harnessProfile.settings.plugins.find(({ id }) => id === 'provider')?.config, { value: 'temporary' });
+    assert.deepEqual(app.ctx.harnessProfile.settings.plugins.find(({ id }) => id === 'provider')?.config, {
+      value: 'temporary',
+    });
     const loader = app.ctx.harnessLoader;
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');
@@ -178,8 +180,11 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
     );
 
     const groupConfig = () =>
-      profile.settings.plugins.find(({ id }) => id === 'group')?.entries?.find(({ id }) => id === 'provider')?.config;
-    await profile.update({ plugins: [{ id: 'group', entries: [{ id: 'provider', config: { value: 'changed' } }] }] });
+      profile.settings.plugins.find(({ id }) => id === 'group')?.entries?.find(({ id }) => id === 'provider')
+        ?.config;
+    await profile.update({
+      plugins: [{ id: 'group', entries: [{ id: 'provider', config: { value: 'changed' } }] }],
+    });
     assert.deepEqual(groupConfig(), { value: 'changed' });
     assert.equal(nested(), 'changed.');
     await profile.update({ plugins: [{ id: 'group', entries: [{ id: 'provider', config: {} }] }] });
@@ -198,8 +203,16 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
   const reopened = await bootProfile('custom', paths, launch);
   try {
     assert.equal(reopened.ctx.get('profileResult'), 'user?');
-    assert.equal(reopened.ctx.harnessProfile.settings.plugins.some(({ id }) => id === 'removable'), false);
-    assert.deepEqual(reopened.ctx.harnessProfile.settings.plugins.find(({ id }) => id === 'group')?.entries?.find(({ id }) => id === 'provider')?.config, { note: 'edited' });
+    assert.equal(
+      reopened.ctx.harnessProfile.settings.plugins.some(({ id }) => id === 'removable'),
+      false,
+    );
+    assert.deepEqual(
+      reopened.ctx.harnessProfile.settings.plugins
+        .find(({ id }) => id === 'group')
+        ?.entries?.find(({ id }) => id === 'provider')?.config,
+      { note: 'edited' },
+    );
   } finally {
     await reopened.close();
   }

@@ -15,7 +15,13 @@ import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeText } from '@mini-harness/platform/json';
 import { resolveModule } from '@mini-harness/platform/modules';
-import { inProfileLifecycle, runProfileLifecycle, type ProfileConfigurationStore, type ProfileConfiguration, type ProfileEntry } from './profile.ts';
+import {
+  inProfileLifecycle,
+  runProfileLifecycle,
+  type ProfileConfigurationStore,
+  type ProfileConfiguration,
+  type ProfileEntry,
+} from './profile.ts';
 
 const pluginIdPattern = /^(?:core:)?[a-z][a-z0-9-]{0,63}$/;
 
