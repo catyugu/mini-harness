@@ -15,7 +15,6 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
   const sessions = ctx.harnessSessions;
   const terminals = new Map<string, Terminal>();
   const owner = ctx.fiber.signal;
-  const standing = (id: string) => ctx.harnessProfileScopes.context(`session:${id}`);
   const mine = (id: string) => [...terminals.values()].filter(({ sessionId }) => sessionId === id);
   const isOperable = (terminal: Terminal) => terminal.status !== 'closing';
 
@@ -72,13 +71,8 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
       },
     }),
   );
-  ctx.on('conversation/permission-changed', (id) => {
-    if (
-      !standing(id)
-        .harnessTools.list({ resourceId: id })
-        .some(({ name }) => name === 'terminal_open')
-    )
-      mine(id).filter(isOperable).forEach(retire);
+  ctx.on('conversation/permission-changed', (id, mode) => {
+    if (mode === 'readOnly') mine(id).filter(isOperable).forEach(retire);
   });
   ctx.on('approval/mode-changed', (id, mode) => {
     if (mode === 'standard')

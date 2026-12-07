@@ -102,14 +102,14 @@ function setup(ctx: Context) {
             if (decision === 'deny') throw new ToolDenied('Execution denied by user');
             if (decision === 'expired') throw new ToolDenied('User approval expired');
             validate();
-            if (decision === 'session') {
-              const current = grants(sessionId);
-              if (!current.includes(info.key)) save(sessionId, [...current, info.key]);
-            }
-            resolve(execute(decision === 'automatic' ? 'automatic' : 'explicit'));
-            if (decision === 'session') {
-              for (const entry of pending.values()) {
-                if (entry.info.sessionId === sessionId && entry.info.key === info.key) entry.settle('once');
+            if (decision === 'session') save(sessionId, [...grants(sessionId), info.key]);
+            try {
+              resolve(execute(decision === 'automatic' ? 'automatic' : 'explicit'));
+            } finally {
+              if (decision === 'session') {
+                for (const entry of pending.values()) {
+                  if (entry.info.sessionId === sessionId && entry.info.key === info.key) entry.settle('once');
+                }
               }
             }
           } catch (error) {

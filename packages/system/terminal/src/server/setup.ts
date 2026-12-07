@@ -91,7 +91,7 @@ export function setup(ctx: Context) {
           const startedAt = performance.now();
           const launch = () => runShellCommand(execution, command, timeoutMs, maxOutputBytes, signal, write);
           const risk = dangerousCommand(args.command, dialect.id);
-          assertAllowed();
+          if (!risk) assertAllowed();
           const output = risk
             ? await caller.harnessApprovals.request(
                 sessionId,

@@ -258,6 +258,9 @@ importers:
 
   packages/conversation/approval:
     dependencies:
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../conversation
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../conversation-execution
@@ -432,6 +435,9 @@ importers:
 
   packages/conversation/tool-policy:
     dependencies:
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../conversation
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
@@ -441,9 +447,6 @@ importers:
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../../ui/ui-components
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../web/ui-runtime
 
   packages/files/file-access:
     dependencies:

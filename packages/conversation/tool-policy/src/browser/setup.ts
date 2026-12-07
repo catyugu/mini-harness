@@ -1,13 +1,9 @@
 import { registerPermissionsView } from './permissions-view.ts';
 import type { Context } from 'mini-harness/cordis';
 import type { ConversationPermission } from '../shared/permissions.ts';
-import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
+import { conversationMode, type ConversationMode } from '@mini-harness/conversation/browser/conversation-mode';
 
-export interface PermissionsData {
-  get(): ConversationPermission | undefined;
-  set(mode: ConversationPermission): Promise<void>;
-  subscribe(listener: () => void, signal: AbortSignal): void;
-}
+export type PermissionsData = ConversationMode<ConversationPermission>;
 
 declare module 'mini-harness/cordis' {
   interface Context {
@@ -15,88 +11,11 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-function setup(ctx: Context) {
-  const selection = ctx.miniSelection;
-  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
-  const draftModes = new Map<string, ConversationPermission>();
-  const changes = new EventTarget();
-  let persisted: ConversationPermission | undefined;
-  let revision = 0;
-  const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/permissions';
-  const changed = () => changes.dispatchEvent(new Event('change'));
-  function permission() {
-    const id = selection.activeConversation;
-    if (id) return persisted;
-    const workspace = selection.selectedWorkspace;
-    return (workspace && draftModes.get(workspace)) || 'normal';
-  }
-  async function setPermission(mode: ConversationPermission) {
-    const id = selection.activeConversation;
-    if (id) {
-      if (permission() === undefined) throw new Error('Conversation permissions are unavailable');
-      const visit = selection.signal;
-      await browserRequest(ctx, path(id), payload('PATCH', { permission: mode }));
-      if (!visit.aborted) await refresh();
-    } else if (selection.selectedWorkspace) {
-      draftModes.set(selection.selectedWorkspace, mode);
-      changed();
-    }
-  }
-  async function refresh() {
-    const id = selection.activeConversation;
-    if (!id) return;
-    const visit = selection.signal;
-    const signal = AbortSignal.any([ctx.fiber.signal, visit]);
-    const request = ++revision;
-    try {
-      const mode = await browserRequest<ConversationPermission>(ctx, path(id), { signal });
-      if (!signal.aborted && request === revision) {
-        persisted = mode;
-        changed();
-      }
-    } catch (error) {
-      if (!signal.aborted && request === revision) {
-        persisted = undefined;
-        changed();
-        throw error;
-      }
-    }
-  }
-  function selected() {
-    const current = selection.signal;
-    persisted = undefined;
-    changed();
-    void refresh().catch((error) => {
-      if (current === selection.signal && error?.name !== 'AbortError') report(error);
-    });
-  }
-  selection.subscribe(selected, ctx.fiber.signal);
-  selected();
-  ctx.effect(() =>
-    ctx.miniProjections.register('conversation-permissions', {
-      async sync(_revision, reconnect, id) {
-        if (reconnect || !id || selection.activeConversation === id) await refresh();
-      },
-    }),
-  );
-  ctx.on('conversation/initialize', async (workspace, id) => {
-    const mode = draftModes.get(workspace);
-    if (mode && mode !== 'normal')
-      await browserRequest(ctx, path(id), payload('PATCH', { permission: mode }));
-    draftModes.delete(workspace);
-  });
-  ctx.provide('miniPermissions', {
-    get: permission,
-    set: setPermission,
-    subscribe(listener, signal) {
-      changes.addEventListener('change', listener, { signal });
-    },
-  });
-  ctx.inject(['miniSlots'], registerPermissionsView);
-}
-
 export default {
   inject: ['miniSelection', 'miniProjections'],
   provide: ['miniPermissions'],
-  apply: setup,
+  apply(ctx: Context) {
+    ctx.provide('miniPermissions', conversationMode<ConversationPermission>(ctx, 'permissions', 'conversation-permissions', 'normal'));
+    ctx.inject(['miniSlots'], registerPermissionsView);
+  },
 };

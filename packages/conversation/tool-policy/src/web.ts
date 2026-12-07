@@ -26,7 +26,7 @@ function setupRoutes(ctx: Context) {
   );
   ctx.effect(() =>
     routes.register('PATCH', path, async ({ params, body }) => {
-      const permission: unknown = (await body())?.permission;
+      const permission: unknown = (await body())?.mode;
       if (permission !== 'normal' && permission !== 'readOnly')
         throw new HttpError('invalid_input', 'Choose Normal or Read-only tool access');
       permissions.set(params.id, permission);

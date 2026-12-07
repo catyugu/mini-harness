@@ -564,7 +564,7 @@ test(
     const session = ctx.harnessSessions.create();
     const child = ctx.harnessSessions.create({ ownerId: session.id });
     const downgrade = (permission: string) =>
-      request('/sessions/' + session.id + '/permissions', 'PATCH', { permission });
+      request('/sessions/' + session.id + '/permissions', 'PATCH', { mode: permission });
     for (const subject of [session.id, child.id]) {
       const opening = runTool(tool(ctx, subject, 'terminal_open'), 'open-terminal', {});
       const approval = await pendingApproval(request);

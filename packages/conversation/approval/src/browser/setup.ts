@@ -43,7 +43,7 @@ function registerControl(ctx: Context) {
           choice.title = description;
           choice.onclick = () => {
             menu.hidePopover();
-            void approvals.setMode(mode).catch(report);
+            void approvals.mode.set(mode).catch(report);
           };
           return { mode, choice };
         });
@@ -58,7 +58,7 @@ function registerControl(ctx: Context) {
         const open = bindPopover(toggle, menu, signal, { width: 240, prefer: 'above' });
         toggle.onclick = () => (menu.matches(':popover-open') ? menu.hidePopover() : open());
         function render() {
-          const mode = approvals.mode();
+          const mode = approvals.mode.get();
           const label =
             mode === undefined ? 'Unavailable' : options.find((option) => option.mode === mode)!.label;
           setIconButtonContent(toggle, 'Approval: ' + label, 'shield');
@@ -67,7 +67,7 @@ function registerControl(ctx: Context) {
           for (const item of choices) item.choice.setAttribute('aria-pressed', String(item.mode === mode));
           revoke.disabled = !selection.activeConversation;
         }
-        approvals.subscribeMode(render, signal);
+        approvals.mode.subscribe(render, signal);
         selection.subscribe(render, signal);
         render();
         return node;
