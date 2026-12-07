@@ -704,12 +704,9 @@ export const apply = (ctx) => {
   );
   assert.equal(
     await sendRun(app.runtime.ctx, parent.id, 'Continue without an explicit model'),
-    'Scoped child-model',
+    'Scoped parent-model',
   );
-  assert.deepEqual(conversationHistory(app.runtime.ctx, parent.id).model, {
-    provider: 'scoped-only',
-    id: 'child-model',
-  });
+  assert.deepEqual(conversationHistory(app.runtime.ctx, parent.id).model, scopedChoice);
   const children = app.runtime.ctx.harnessSessions.list().filter(({ ownerId }) => ownerId === parent.id);
   await Promise.all(
     children.map(({ id }) => app.runtime.ctx.harnessConversationExecution.currentRun(id)?.result),

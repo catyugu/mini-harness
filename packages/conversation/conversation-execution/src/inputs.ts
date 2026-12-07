@@ -5,8 +5,7 @@ import { prepareInput } from '@mini-harness/input/prepare';
 import { validateModelOptions } from '@mini-harness/llm/options';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RetryInput, RevisionInput } from './api.ts';
-import { savedOpening } from './run-records.ts';
-import type { OpeningInput } from './execution-input.ts';
+import type { RevisionSubmission } from './execution-input.ts';
 import type { RunInfo } from './shared/stream.ts';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { originalAttachments } from './original-attachments.ts';
@@ -35,7 +34,7 @@ export function prepareRevision(
   registry: Sessions,
   log: SessionLogReader,
   input: RevisionInput,
-): OpeningInput {
+): RevisionSubmission {
   const target = revisionTarget(log, input.sourceEntryId);
   const removed = input.removedImages ?? [];
   if (
@@ -60,7 +59,7 @@ export function prepareRevision(
 
 function retrySubmission(registry: Sessions, run: RunInfo) {
   const { sessionId, inputEntryId } = run;
-  if (inputEntryId === null) return savedOpening(registry, sessionId, run.id);
+  if (inputEntryId === null) return;
   const input = transcriptMessage(registry.entry(sessionId, inputEntryId));
   if (isUserRecord(input) && input.runId === run.id)
     return { original: input.presentation, ...input.selection };

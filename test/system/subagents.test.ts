@@ -5,7 +5,6 @@ import test from 'node:test';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { messageRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 import type { ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
-import type { RunInfo } from '@mini-harness/conversation-execution/api';
 import { runTool } from '@mini-harness/tools/execution';
 import type { Context } from 'mini-harness/cordis';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
@@ -78,7 +77,6 @@ test(
             ],
           };
         }
-        if (last?.content === 'At publication') return 'Follow-up answer';
         if (input?.endsWith('] Continue with inherited context')) {
           inheritedContext = messages;
           forkEntered.release();
@@ -97,35 +95,10 @@ test(
     const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
     const root = sessions.create();
     await sendRun(ctx, root.id, 'Remember this context');
-    const published = new Map<
-      string,
-      {
-        association?: string;
-        info?: RunInfo;
-        snapshot?: RunInfo;
-        beforeWake?: string;
-        stopped: boolean;
-        active?: string;
-      }
-    >();
+    const published = new Map<string, string[]>();
     const observe = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
-      if (sessions.get(id)?.ownerId !== root.id) return;
-      const association = sessions.pluginRecords<string>(id, 'subagents/initial-run', { key: 'run' })[0]
-        ?.data;
-      const info = execution.info(id);
-      const snapshot = execution.snapshot(id).run;
-      const beforeWake = execution.currentRun(id)?.id;
-      const stopped = execution.stop(id, association ?? 'unknown');
-      execution.send(id, { message: 'At publication', mode: 'queue', origin: { source: 'user' } });
-      published.set(id, {
-        association,
-        info,
-        snapshot,
-        beforeWake,
-        stopped,
-        active: execution.currentRun(id)?.id,
-      });
+      if (sessions.get(id)?.ownerId === root.id) published.set(id, execution.queue(id).map(({ summary }) => summary));
     };
     sessions.events.addEventListener('membership', observe);
     t.after(() => sessions.events.removeEventListener('membership', observe));
@@ -158,15 +131,9 @@ test(
     );
     assert.deepEqual(sessions.get(fork.sessionId)?.origin, { sessionId: root.id, entryId: boundary.id });
     assert.equal(sessions.get(spawned.sessionId)?.origin, null);
-    for (const { sessionId, runId } of [fork, spawned]) {
-      assert.partialDeepStrictEqual(published.get(sessionId), {
-        association: runId,
-        info: { id: runId, sessionId, state: 'queued', inputEntryId: null },
-        snapshot: { id: runId, sessionId, state: 'queued', inputEntryId: null },
-        beforeWake: undefined,
-        stopped: false,
-        active: runId,
-      });
+    assert.deepEqual(published.get(fork.sessionId), ['Continue with inherited context']);
+    assert.deepEqual(published.get(spawned.sessionId), ['Start with no context']);
+    for (const { sessionId } of [fork, spawned]) {
       assert.equal(sessions.get(sessionId)?.ownerId, root.id);
       assert.equal(sessions.get(sessionId)?.workspaceId, root.workspaceId);
       assert.deepEqual(toolRecords(execution.history(sessionId).timeline), []);
@@ -179,12 +146,6 @@ test(
     );
     assert.equal(execution.result(fork.sessionId, fork.runId)?.answer, 'Forked answer');
     assert.equal(execution.result(spawned.sessionId, spawned.runId)?.answer, 'Spawned answer');
-    for (const { sessionId, runId } of [fork, spawned]) {
-      const [task, followUp] = inputs(ctx, sessionId).slice(-2);
-      assert.equal(transcriptMessage(sessions.entry(sessionId, task.id))?.runId, runId);
-      assert.equal(followUp?.content[0].text, 'At publication');
-      assert.notEqual(transcriptMessage(sessions.entry(sessionId, followUp.id))?.runId, runId);
-    }
     assert.deepEqual(
       inheritedContext
         .filter(({ role }) => role !== 'system')
@@ -253,8 +214,8 @@ test('invalid input and failed initialization never publish a child', async (t) 
     return {
       close: () => writer.close(),
       append(entry: Parameters<typeof writer.append>[0]) {
-        if (entry.type === 'plugin-record' && entry.namespace === 'subagents/initial-run')
-          throw new Error('Could not persist the initial Run association');
+        if (entry.type === 'plugin-record' && entry.namespace === 'runs/inbox')
+          throw new Error('Could not persist the initial input');
         writer.append(entry);
       },
     };
@@ -274,84 +235,7 @@ test('invalid input and failed initialization never publish a child', async (t) 
   assert.equal(mock.requests.length, 0);
 });
 
-test('an opening that fails before input acceptance stays with its original Run', async (t) => {
-  const { app, mock } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-  const parent = sessions.create();
-  seedInboxPause(sessions.log(parent.id));
-  const child = receipt(
-    await runTool(agentTool(ctx, parent.id, 'spawn'), 'bad-model', {
-      task: 'Opening with an unknown model',
-      provider: 'missing-provider',
-    }),
-  );
-  await execution.currentRun(child.sessionId)?.result.catch(() => {});
-  const failed = expectPresent(execution.result(child.sessionId, child.runId), 'opening failure');
-  assert.equal(failed.run.state, 'failed');
-  assert.equal(failed.run.inputEntryId, null);
-  assert.equal(execution.snapshot(child.sessionId).run?.retryable, true);
-  assert.deepEqual(execution.retryInput(child.sessionId, child.runId), {
-    message: 'Opening with an unknown model',
-    model: { provider: 'missing-provider' },
-    thinkingLevel: undefined,
-    attachments: [],
-    missing: [],
-  });
-  assert.deepEqual(inputs(ctx, child.sessionId), []);
-  assert.equal(mock.requests.length, 0);
-  assert.equal(await sendRun(ctx, child.sessionId, 'Follow-up after failure'), 'Mock response');
-  const [followUp] = inputs(ctx, child.sessionId);
-  const followUpRunId = expectPresent(
-    transcriptMessage(sessions.entry(child.sessionId, followUp.id))?.runId,
-    'follow-up Run',
-  );
-  assert.notEqual(followUpRunId, child.runId);
-  assert.equal(followUp.content[0].text, 'Follow-up after failure');
-  assert.equal(execution.result(child.sessionId, followUpRunId)?.run.state, 'completed');
-  assert.deepEqual(inputs(ctx, child.sessionId), [followUp]);
-  assert.deepEqual(execution.queue(child.sessionId), []);
-  assert.equal(mock.requests.length, 1);
-  assert.deepEqual(
-    execution.queue(parent.id).map(({ id }) => id),
-    [child.runId + ':settled'],
-  );
-});
-
-test('an Interrupt at publication cancels the opening Run and starts a separate Run', async (t) => {
-  const { app, mock } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-  const parent = sessions.create();
-  seedInboxPause(sessions.log(parent.id));
-  const observe = (event: Event) => {
-    const id = (event as CustomEvent<string>).detail;
-    if (sessions.get(id)?.ownerId !== parent.id) return;
-    execution.send(id, {
-      message: 'Interrupt on publication',
-      mode: 'interrupt',
-      origin: { source: 'user' },
-    });
-  };
-  sessions.events.addEventListener('membership', observe);
-  t.after(() => sessions.events.removeEventListener('membership', observe));
-  const child = await spawn(ctx, parent.id, 'Interrupted before input');
-  const [input] = await waitUntil(
-    () => inputs(ctx, child.sessionId),
-    (messages) => messages.length === 1,
-  );
-  await execution.currentRun(child.sessionId)?.result;
-  assert.partialDeepStrictEqual(execution.result(child.sessionId, child.runId), {
-    run: { id: child.runId, state: 'cancelled', inputEntryId: null },
-  });
-  assert.equal(input.content[0].text, 'Interrupt on publication');
-  const replacement = transcriptMessage(sessions.entry(child.sessionId, input.id))?.runId;
-  assert.ok(replacement && replacement !== child.runId);
-  assert.equal(execution.result(child.sessionId, replacement)?.run.state, 'completed');
-  assert.equal(mock.requests.length, 1);
-});
-
-test('reopening a log after a failed settlement does not replay the opening input', async (t) => {
+test('reopening a log after a failed settlement does not replay accepted input', async (t) => {
   const entered = gate();
   const release = gate();
   t.after(release.release);
@@ -408,7 +292,7 @@ test('reopening a log after a failed settlement does not replay the opening inpu
   }
 });
 
-test('startup settles an opening published just before catalog acknowledgement was lost', async (t) => {
+test('startup delivers an initial Inbox input after uncertain session publication', async (t) => {
   const { app, mock } = await fixture(t);
   const { runtime } = app;
   const ctx = runtime.ctx;
@@ -416,50 +300,31 @@ test('startup settles an opening published just before catalog acknowledgement w
   const parent = sessions.create();
   seedInboxPause(sessions.log(parent.id));
   const commit = storage.commitCatalog.bind(storage);
-  const loseAcknowledgement = t.mock.method(
-    storage,
-    'commitCatalog',
-    (catalog: Parameters<typeof commit>[0]) => {
-      commit(catalog);
-      if (catalog.sessions.some(({ ownerId }) => ownerId === parent.id))
-        throw new Error('Lost publication acknowledgement');
-    },
-  );
+  const loseAcknowledgement = t.mock.method(storage, 'commitCatalog', (catalog: Parameters<typeof commit>[0]) => {
+    commit(catalog);
+    if (catalog.sessions.some(({ ownerId }) => ownerId === parent.id))
+      throw new Error('Lost publication acknowledgement');
+  });
   try {
-    await assert.rejects(spawn(ctx, parent.id, 'Opening must not replay'), /Restart the Profile/);
+    await assert.rejects(spawn(ctx, parent.id, 'Deliver committed input'), /Restart the Profile/);
   } finally {
     loseAcknowledgement.mock.restore();
   }
   assert.deepEqual(sessions.descendants([parent.id]), [parent.id]);
-  const child = expectPresent(
-    storage.loadCatalog().sessions.find(({ ownerId }) => ownerId === parent.id),
-    'published child',
-  );
-  const initial = expectPresent(
-    storage
-      .readHistory(child)
-      .find((entry) => entry.type === 'plugin-record' && entry.namespace === 'subagents/initial-run'),
-    'persisted initial Run',
-  );
-  assert.equal(initial.type, 'plugin-record');
-  const runId = initial.data;
-  assert.ok(typeof runId === 'string');
-
+  const child = expectPresent(storage.loadCatalog().sessions.find(({ ownerId }) => ownerId === parent.id), 'published child');
   for (let restart = 0; restart < 2; restart++) {
     await runtime.stop();
     await runtime.start();
     const execution = runtime.ctx.harnessConversationExecution;
-    assert.partialDeepStrictEqual(execution.result(child.id, runId), {
-      run: { id: runId, state: 'interrupted', inputEntryId: null },
-    });
+    await waitUntil(() => execution.settlements(child.id), (runs) => runs.length === 1);
+    const [run] = execution.settlements(child.id);
+    assert.equal(run.state, 'completed');
     assert.deepEqual(execution.queue(child.id), []);
-    assert.deepEqual(inputs(runtime.ctx, child.id), []);
-    const [notice] = execution.queue(parent.id);
-    assert.equal(execution.queue(parent.id).length, 1);
-    assert.equal(notice.id, runId + ':settled');
-    assert.equal(notice.origin.senderSessionId, child.id);
+    assert.equal(inputs(runtime.ctx, child.id).length, 1);
+    const notices = await waitUntil(() => execution.queue(parent.id), (items) => items.length === 1);
+    assert.equal(notices[0].id, run.id + ':settled');
   }
-  assert.equal(mock.requests.length, 0);
+  assert.equal(mock.requests.length, 1);
 });
 
 test('tool call lookup ignores other branches even for the active Run', async (t) => {
@@ -846,15 +711,12 @@ test(
     const child = await spawn(ctx, parent.id, 'Start before disabling');
     await entered.promise;
     const childRun = expectPresent(execution.currentRun(child.sessionId), 'initial child run');
-    const disabled = runtime.configuration.update({ plugins: [{ id: 'subagents', disabled: true }] });
-    try {
-      await waitUntil(() => childRun.signal.aborted, Boolean);
-    } finally {
-      held.release();
-      await disabled;
-    }
+    await runtime.configuration.update({ plugins: [{ id: 'subagents', disabled: true }] });
+    assert.equal(childRun.signal.aborted, false);
+    held.release();
+    await childRun.result;
     const saved = expectPresent(execution.result(child.sessionId, child.runId), 'initial settlement');
-    assert.equal(saved.run.state, 'cancelled');
+    assert.equal(saved.run.state, 'completed');
     assert.ok(
       sessionTools(ctx, parent.id).every(
         ({ name }) => !['spawn', 'fork', 'list_agents', 'send_message', 'subagent_control'].includes(name),
@@ -870,7 +732,7 @@ test(
     );
     assert.equal(notice.origin.senderSessionId, child.sessionId);
     assert.equal(notice.origin.taskId, child.runId);
-    assert.match(notice.content[0].text, /^Child run cancelled/);
+    assert.match(notice.content[0].text, /^Child run completed/);
     await sendRun(ctx, child.sessionId, 'Follow-up after enabling');
     await waitUntil(
       () => activeRunCount(ctx),
@@ -896,6 +758,7 @@ test(
       sessionId: child.sessionId,
       title: 'Start before disabling',
       run: saved.run,
+      answer: saved.answer,
     });
   },
 );

@@ -1,7 +1,7 @@
 import type { ModelChoice, ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
-import type { SessionOrigin } from '@mini-harness/sessions/identity';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
+import type { SessionAttachment } from '@mini-harness/sessions/persistence';
 import type { Context } from 'mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
 import type {
@@ -53,17 +53,10 @@ export interface Branches {
   heads: string[];
 }
 
-export interface RunReceipt {
-  sessionId: string;
-  runId: string;
-}
-
-export interface ConversationStart {
-  ownerId: string | null;
-  origin: SessionOrigin | null;
-  title: string;
-  input: MessageInput & ModelOptions & { origin?: MessageOrigin };
-  initialize?: (receipt: Readonly<RunReceipt>) => readonly PluginRecord[];
+export interface PreparedSubmission {
+  messageId: string;
+  record: PluginRecord;
+  attachments: readonly SessionAttachment[];
 }
 
 type RunPolicy = Pick<TaskOptions, 'pool'>;
@@ -72,7 +65,7 @@ export interface ConversationExecutionPort {
   readonly events: EventTarget;
   /** Live Task handle, available after the admitted Run launches. */
   currentRun(id: string): TaskHandle<void> | undefined;
-  /** Live Run, queued initial admission, or latest settlement on the selected branch. */
+  /** Live Run or latest settlement on the selected branch. */
   info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
@@ -84,8 +77,10 @@ export interface ConversationExecutionPort {
   ): TaskHandle<T>;
   /** Accept an input and return its stable message ID, including on an idempotent retry. */
   send(id: string, input: RunSubmission): string;
-  /** Publish a Session with its initial Run and opening input already saved. */
-  createAndStart(input: ConversationStart): Promise<RunReceipt>;
+  /** Prepare an ordinary Inbox record for atomic session initialization. */
+  prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): PreparedSubmission;
+  /** Admit committed pending input, or return the live Run. */
+  wake(id: string): TaskHandle<void> | undefined;
   /** Pause the Inbox and cancel only the matching live Run. */
   stop(id: string, runId: string): boolean;
   reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;

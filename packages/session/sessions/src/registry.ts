@@ -253,7 +253,7 @@ export class SessionRegistry implements Sessions {
           }
         });
       }
-      const { initialization = [], attachments = [] } = initialize?.(session) ?? {};
+      const { initialization = [], attachments = [] } = initialize ?? {};
       for (const event of initialization) {
         if (event.type !== 'plugin-record' || event.category === undefined)
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');

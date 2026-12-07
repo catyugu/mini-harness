@@ -192,21 +192,18 @@ test('fresh initialization publishes committed records and original uploads toge
     });
   });
   const create = (attachmentBytes: Buffer) =>
-    sessions.createInitialized({ ownerId: owner.id, title: 'Child' }, null, (destination) => {
-      assert.equal(sessions.get(destination.id), undefined);
-      return {
+    sessions.createInitialized({ ownerId: owner.id, title: 'Child' }, null, {
         initialization: [
           {
             type: 'plugin-record',
             category: 'execution',
             key: 'initial',
             namespace,
-            data: { sessionId: destination.id, createdAt: destination.createdAt },
+            data: 'initial',
             attachments: [id],
           },
         ],
         attachments: [{ id, bytes: attachmentBytes }],
-      };
     });
 
   await assert.rejects(create(Buffer.from('incorrect upload')), /Invalid attachment content identity/);
@@ -217,7 +214,7 @@ test('fresh initialization publishes committed records and original uploads toge
   assert.equal(child.origin, null);
   assert.equal(child.ownerId, owner.id);
   assert.deepEqual(publications, [
-    { id: child.id, data: { sessionId: child.id, createdAt: child.createdAt }, bytes },
+    { id: child.id, data: 'initial', bytes },
   ]);
   assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner, child] });
   assert.deepEqual(
@@ -227,12 +224,16 @@ test('fresh initialization publishes committed records and original uploads toge
 });
 
 test('snapshot initialization failures are cleaned and an uncertain publication is resolved from the catalog', async (t) => {
+  let destination: SessionIdentity | undefined;
   class InterruptedSnapshot extends MemorySessionPersistence {
     failAttachments = false;
     failPublication = false;
     override storeAttachments(...args: Parameters<MemorySessionPersistence['storeAttachments']>) {
       super.storeAttachments(...args);
-      if (this.failAttachments) throw new Error('Interrupted attachment copy');
+      if (this.failAttachments) {
+        destination = args[0];
+        throw new Error('Interrupted attachment copy');
+      }
     }
     override commitCatalog(catalog: SessionCatalog) {
       super.commitCatalog(catalog);
@@ -263,12 +264,7 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   sessions.events.addEventListener('membership', (event) =>
     published.push((event as CustomEvent<string>).detail),
   );
-  let destination: Readonly<SessionRecord> | undefined;
-  const createFork = () =>
-    sessions.createInitialized({}, origin, (session) => {
-      destination = session;
-      return {};
-    });
+  const createFork = () => sessions.fork(origin);
 
   persistence.failAttachments = true;
   await assert.rejects(createFork(), /Could not persist the conversation snapshot/);

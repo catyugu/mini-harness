@@ -1,5 +1,5 @@
 import { transcriptMessage } from './transcript.ts';
-import { recordIn, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
+import { recordIn, type PluginRecord, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
 
 import { DomainError } from '@mini-harness/platform/errors';
@@ -18,6 +18,16 @@ type InboxEvent =
   | { type: 'fail'; id: string; reason: string };
 
 export const inboxNamespace = 'runs/inbox';
+
+export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
+  return {
+    type: 'plugin-record',
+    namespace: inboxNamespace,
+    category: 'execution',
+    data: event,
+    attachments: event.type === 'enqueue' ? event.item.original.attachments.map(({ id }) => id) : undefined,
+  };
+}
 
 function queueEntry(item: InboxItem): QueueEntry {
   return {
@@ -109,13 +119,7 @@ export class Inbox {
   }
 
   private append(event: InboxEvent) {
-    this.log.append({
-      type: 'plugin-record',
-      namespace: inboxNamespace,
-      category: 'execution',
-      data: event,
-      attachments: event.type === 'enqueue' ? event.item.original.attachments.map(({ id }) => id) : undefined,
-    });
+    this.log.append(inboxRecord(event));
   }
 
   enqueue(item: InboxItem) {

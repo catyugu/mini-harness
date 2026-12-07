@@ -221,8 +221,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     for (const { kind, info, settle } of pending.values()) {
       if (info.sessionId !== id) continue;
       const mode = toolPermission(caller, id, kind === 'command' ? 'shell' : 'terminal_open');
-      if (!mode) settle('cancelled');
-      else if (mode === 'fullAccess') settle('fullAccess');
+      if (mode === 'fullAccess') settle('fullAccess');
     }
   });
   ctx.effect(() => {

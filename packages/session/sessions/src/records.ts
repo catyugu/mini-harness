@@ -34,7 +34,7 @@ interface SessionCreation {
   workspaceId?: string | null;
 }
 
-export interface SessionSnapshot {
+export interface SessionInitialization {
   /** Initial records to append after inherited data, in order. */
   initialization?: readonly LogRecord[];
   /** Original uploads supplied with the initialization records. */
@@ -78,7 +78,7 @@ export interface Sessions {
   createInitialized(
     input: SessionCreation,
     origin: SessionOrigin | null,
-    initialize?: (destination: Readonly<SessionRecord>) => SessionSnapshot,
+    initialize?: SessionInitialization,
   ): Promise<SessionRecord>;
   fork(origin: SessionOrigin, input?: Pick<SessionCreation, 'ownerId' | 'title'>): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
