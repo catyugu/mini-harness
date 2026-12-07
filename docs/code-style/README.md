@@ -7,3 +7,4 @@ Apply these rules when writing or reviewing code. They complement the [engineeri
 
 - [Tests](testing.md): ownership, observable contracts, fixtures, and synchronization.
 - [Module imports](module-imports.md): workspace boundaries, exports, and SDK imports.
+- [UI design](ui-design.md): design tokens, common components and visual composition.

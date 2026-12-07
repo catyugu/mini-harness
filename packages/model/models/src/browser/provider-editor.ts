@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { browserRequest, data, payload } from '@mini-harness/ui-runtime/http';
-import { button, confirmAction, field, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
-import { icon } from '@mini-harness/ui-primitives/icons';
+import { button, confirmAction, field, fromMarkup, required } from '@mini-harness/ui-components';
+import { icon } from '@mini-harness/ui-components';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
 import { catalogEditor } from './catalog-editor.ts';
 

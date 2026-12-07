@@ -1,4 +1,4 @@
-@layer reset, theme, primitives, layout;
+@layer reset, theme, primitives, components, layout;
 
 @layer theme {
   :root[data-theme='dark'] {

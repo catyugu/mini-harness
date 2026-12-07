@@ -33,9 +33,9 @@ for (const { directory } of workspace.values()) {
   }
 }
 
-const { target: primitives } = workspaceExport(workspace, '@mini-harness/ui-primitives/plugin/ui-primitives');
-const primitivesVendor = posix.join(posix.dirname(primitives), 'vendor');
-const vendorOutput = join('dist', primitivesVendor);
+const { target: markdown } = workspaceExport(workspace, '@mini-harness/ui-markdown');
+const markdownVendor = posix.join(posix.dirname(markdown), 'vendor');
+const vendorOutput = join('dist', markdownVendor);
 mkdirSync(vendorOutput, { recursive: true });
 copyFileSync(join(dirname(require.resolve('marked')), 'marked.esm.js'), join(vendorOutput, 'marked.js'));
 copyFileSync(join(dirname(require.resolve('dompurify')), 'purify.es.mjs'), join(vendorOutput, 'purify.js'));
@@ -55,7 +55,7 @@ await build({
 });
 const mathStyles = readFileSync(join(katex, 'katex.min.css'), 'utf8').replace(
   /src:\s*url\(fonts\/([^)]*\.woff2)\)[^;}]*/g,
-  'src:url(/' + primitivesVendor + '/fonts/$1) format("woff2")',
+  'src:url(/' + markdownVendor + '/fonts/$1) format("woff2")',
 );
 writeFileSync(join(vendorOutput, 'katex.min.css'), mathStyles);
 copyFileSync(join(katex, '..', 'LICENSE'), join(vendorOutput, 'katex.LICENSE'));

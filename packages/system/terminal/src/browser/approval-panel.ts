@@ -1,3 +1,4 @@
+import { button, iconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { ShellApproval } from '../shared/approval.ts';
 
@@ -10,12 +11,12 @@ const choiceLabels = {
 };
 
 export function mountApprovals(ctx: Context, signal: AbortSignal) {
-  const { miniSelection: selection, miniShellApprovals: approvals, miniPrimitives: primitives } = ctx;
+  const { miniSelection: selection, miniShellApprovals: approvals } = ctx;
   const runs = ctx.miniRunProjection;
   const panel = document.createElement('section');
   panel.className = 'shell-approval-composer ui-stack';
   const list = document.createElement('div');
-  const stop = primitives.iconButton('Stop response', 'stop');
+  const stop = iconButton('Stop response', 'stop');
   const footer = document.createElement('div');
   footer.className = 'ui-row approval-actions';
   footer.append(stop);
@@ -48,7 +49,7 @@ export function mountApprovals(ctx: Context, signal: AbortSignal) {
     const actions = document.createElement('div');
     actions.className = 'approval-actions';
     for (const choice of approval.choices) {
-      const action = primitives.button(choiceLabels[choice], choice === 'once' ? 'primary' : 'secondary');
+      const action = button(choiceLabels[choice], choice === 'once' ? 'primary' : 'secondary');
       action.onclick = async () => {
         if (selection.activeConversation !== approval.sessionId) return;
         for (const item of actions.querySelectorAll('button')) item.disabled = true;

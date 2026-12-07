@@ -1,0 +1,52 @@
+@layer components {
+  .code-block {
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--ink);
+    background: var(--code);
+    overflow: hidden;
+  }
+  pre.code-block,
+  .code-block pre {
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    font: var(--font-code) / 1.5 var(--font-mono);
+  }
+  .code-block pre > code,
+  pre.code-block > code {
+    font: inherit;
+  }
+  .ui-diff > span {
+    display: block;
+    min-height: 1lh;
+    width: max-content;
+    min-width: 100%;
+  }
+  .ui-diff > [data-tone='added'] {
+    color: var(--diff-added-text);
+    background: var(--diff-added-fill);
+  }
+  .ui-diff > [data-tone='removed'] {
+    color: var(--danger);
+    background: var(--diff-removed-fill);
+  }
+  .ui-diff > [data-tone='muted'] {
+    color: var(--muted);
+  }
+  .syntax-string {
+    color: var(--syntax-string);
+  }
+  .syntax-comment {
+    color: var(--muted);
+  }
+  .syntax-keyword {
+    color: var(--syntax-keyword);
+  }
+  .syntax-number {
+    color: var(--syntax-number);
+  }
+}

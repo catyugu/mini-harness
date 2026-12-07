@@ -1,7 +1,7 @@
 import { fileRoute, refreshOnFileChange } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import type { DiffPart } from '@mini-harness/ui-primitives/api';
-import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
+import { diffBlock, type DiffPart } from '@mini-harness/ui-components';
+import { button, iconButton } from '@mini-harness/ui-components';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 
@@ -80,7 +80,7 @@ function setup(ctx: Context) {
             return { text };
           });
           if (truncated || lines.length > 5000) rows.push({ text: '… Diff is truncated.', tone: 'muted' });
-          body.append(ctx.miniPrimitives.diffBlock(rows));
+          body.append(diffBlock(rows));
         },
       );
       refreshOnFileChange(ctx, scope, root, signal, load);
@@ -132,4 +132,4 @@ function setup(ctx: Context) {
   });
 }
 
-export default { inject: ['miniTabs', 'miniProjections', 'miniPrimitives'], provide: [], apply: setup };
+export default { inject: ['miniTabs', 'miniProjections'], provide: [], apply: setup };

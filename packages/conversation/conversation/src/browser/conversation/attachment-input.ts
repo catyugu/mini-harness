@@ -1,3 +1,4 @@
+import { iconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
 export function registerAttachments(ctx: Context) {
@@ -17,7 +18,7 @@ export function registerAttachments(ctx: Context) {
           input.value = '';
         };
         const open = () => input.click();
-        const button = ctx.miniPrimitives.iconButton('Attach files', 'attach');
+        const button = iconButton('Attach files', 'attach');
         button.onclick = open;
         const remove = ctx.miniComposer.command({
           name: 'file',

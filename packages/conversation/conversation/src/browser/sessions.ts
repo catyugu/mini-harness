@@ -1,7 +1,7 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import type { SessionSummary } from '../shared/api.ts';
 import { sessionHierarchy } from './navigation-tree.ts';
-import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
+import { button, iconButton } from '@mini-harness/ui-components';
 
 function highlight(node: HTMLElement, text: string, start: number, end: number) {
   const mark = document.createElement('mark');

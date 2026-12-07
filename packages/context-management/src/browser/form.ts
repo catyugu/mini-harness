@@ -1,7 +1,7 @@
 import { createModelPicker } from '@mini-harness/models/browser/model-picker';
 import type { Context } from 'mini-harness/cordis';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import { button, field, toggle } from '@mini-harness/ui-primitives/primitives';
+import { button, field, toggle } from '@mini-harness/ui-components';
 import { ratioIssue, type ContextSettings } from '../shared/state.ts';
 
 export function settingsForm(

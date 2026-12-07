@@ -1,7 +1,7 @@
 import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { hasContent } from './timeline.ts';
 import type { Context } from 'mini-harness/cordis';
-import { scopedElements, fromMarkup } from '@mini-harness/ui-primitives/primitives';
+import { scopedElements, fromMarkup } from '@mini-harness/ui-components';
 import { createRunSummary } from './run-summary.ts';
 import { renderQueue } from './queue-view.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';

@@ -1,13 +1,5 @@
-import {
-  button,
-  dialog,
-  field,
-  fromMarkup,
-  iconButton,
-  required,
-  toggle,
-} from '@mini-harness/ui-primitives/primitives';
-import { icon } from '@mini-harness/ui-primitives/icons';
+import { button, dialog, field, fromMarkup, iconButton, required, toggle } from '@mini-harness/ui-components';
+import { icon } from '@mini-harness/ui-components';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '../shared/pi-provider.ts';
 
 export function catalogEditor() {

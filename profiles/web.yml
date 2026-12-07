@@ -15,11 +15,23 @@ plugins:
   - id: theme
     module: mini-harness/plugins/ui-theme
     live: true
-  - id: core:primitives
-    browser: mini-harness/plugins/ui-primitives
+  - id: core:components
+    browser: mini-harness/plugins/ui-components
     styles:
-      - ../packages/ui/ui-primitives/src/browser/style.css
-      - ../packages/ui/ui-primitives/src/browser/vendor/katex.min.css
+      - ../packages/ui/ui-components/src/browser/button.css
+      - ../packages/ui/ui-components/src/browser/field.css
+      - ../packages/ui/ui-components/src/browser/dialog.css
+      - ../packages/ui/ui-components/src/browser/feedback.css
+      - ../packages/ui/ui-components/src/browser/selection.css
+      - ../packages/ui/ui-components/src/browser/popover.css
+      - ../packages/ui/ui-components/src/browser/disclosure.css
+      - ../packages/ui/ui-components/src/browser/actions.css
+      - ../packages/ui/ui-components/src/browser/code.css
+  - id: core:markdown
+    browser: mini-harness/plugins/ui-markdown
+    styles:
+      - ../packages/ui/ui-markdown/src/browser/style.css
+      - ../packages/ui/ui-markdown/src/browser/vendor/katex.min.css
   - id: layout
     browser: mini-harness/plugins/ui-layout
     styles:

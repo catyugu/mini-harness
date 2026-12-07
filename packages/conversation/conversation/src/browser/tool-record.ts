@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
-import { icon } from '@mini-harness/ui-primitives/icons';
-import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
+import { icon } from '@mini-harness/ui-components';
+import { fromMarkup, required } from '@mini-harness/ui-components';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import type { RecordRenderer } from './history-api.ts';
 import { textOf } from './conversation/timeline.ts';

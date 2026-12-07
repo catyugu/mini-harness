@@ -65,7 +65,6 @@ export default {
     'miniSlots',
     'miniComposer',
     'miniMessages',
-    'miniPrimitives',
     'miniWorkspaces',
     'miniDialogs',
   ],

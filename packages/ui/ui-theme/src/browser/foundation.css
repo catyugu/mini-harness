@@ -1,0 +1,92 @@
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  a,
+  .link-button {
+    color: var(--focus);
+  }
+  input:is([type='checkbox'], [type='radio']) {
+    accent-color: var(--accent);
+  }
+}
+
+@layer primitives {
+  .ui-row {
+    display: flex;
+    align-items: center;
+    gap: var(--gap, var(--space));
+    min-inline-size: 0;
+  }
+
+  .ui-wrap {
+    flex-wrap: wrap;
+  }
+
+  .ui-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap, var(--space));
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+  .ui-fill {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+  .ui-fixed {
+    flex: none;
+  }
+  .ui-truncate {
+    min-inline-size: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ui-scroll {
+    min-block-size: 0;
+    min-inline-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .ui-content-width {
+    width: min(100%, calc(var(--content-width, 960px) + 2 * var(--content-gutter, 16px)));
+    margin-inline: auto;
+    padding-inline: var(--content-gutter, 16px);
+  }
+
+  .ui-meta {
+    color: var(--muted);
+    font-size: var(--font-meta);
+    font-variant-numeric: tabular-nums;
+  }
+}

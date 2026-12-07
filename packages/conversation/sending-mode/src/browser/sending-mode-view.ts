@@ -1,6 +1,6 @@
 import { browserPluginId } from '@mini-harness/ui-runtime/plugin-settings';
 import { messageModes, isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
-import { choicePicker, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
+import { choicePicker, fromMarkup, required } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { modeLabel } from '@mini-harness/conversation/browser/queue-view';
 import { createSendButton } from '@mini-harness/conversation/browser/composer-controls';

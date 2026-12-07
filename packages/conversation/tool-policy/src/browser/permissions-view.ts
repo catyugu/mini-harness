@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ConversationPermission } from '../shared/permissions.ts';
-import { bindPopover, fromMarkup, scopedElements } from '@mini-harness/ui-primitives/primitives';
-import { icon } from '@mini-harness/ui-primitives/icons';
+import { bindPopover, fromMarkup, scopedElements } from '@mini-harness/ui-components';
+import { icon } from '@mini-harness/ui-components';
 
 export function registerPermissionsView(ctx: Context) {
   const permissions = ctx.miniPermissions;

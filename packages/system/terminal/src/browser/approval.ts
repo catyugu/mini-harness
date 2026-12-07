@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { mountApprovals } from './approval-panel.ts';
-import { iconButton } from '@mini-harness/ui-primitives/primitives';
+import { iconButton } from '@mini-harness/ui-components';
 
 function registerClearCommands(ctx: Context) {
   const { miniSelection: selection, miniShellApprovals: approvals } = ctx;

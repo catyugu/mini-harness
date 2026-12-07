@@ -1,4 +1,5 @@
-import { bindPopover, iconButton } from './primitives.ts';
+import { bindPopover } from './popover.ts';
+import { iconButton } from './button.ts';
 
 let nextId = 0;
 

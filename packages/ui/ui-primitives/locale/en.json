@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "mini-harness/plugins/ui-primitives": {
-      "title": "UI primitives",
-      "description": "Provide shared controls, icons and styles"
-    }
-  }
-}

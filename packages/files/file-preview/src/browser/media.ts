@@ -1,4 +1,4 @@
-import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
+import { button, iconButton } from '@mini-harness/ui-components';
 import { imageMime } from '../shared/content.ts';
 import { blobUrl } from './content.ts';
 

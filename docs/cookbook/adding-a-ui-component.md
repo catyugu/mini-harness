@@ -6,7 +6,7 @@ The browser runs its own Cordis graph. Start with the build-checked [Example pan
 
 Use [UI Layout](../../packages/ui/ui-layout/README.md) for pages, dialogs and workspace tabs; [Conversation](../../packages/conversation/conversation/README.md) for message actions, history renderers and composer state; and [UI Slots](../../packages/ui/ui-slots/README.md) for a declared outlet. The [frontend reference](../subsystems/frontend.md) maps these owners.
 
-The example injects only the services it uses, builds controls with `miniPrimitives`, and registers contributions inside `ctx.effect`. Its page and dialog live with the browser plugin. A slot renderer receives a fresh signal for each render; bind view listeners and subscriptions to that signal so replacement releases them.
+The example injects only the services it uses, imports controls from `mini-harness/ui-components`, and registers contributions inside `ctx.effect`. Its page and dialog live with the browser plugin. A slot renderer receives a fresh signal for each render; bind view listeners and subscriptions to that signal so replacement releases them.
 
 ## 2. Publish the browser entry
 

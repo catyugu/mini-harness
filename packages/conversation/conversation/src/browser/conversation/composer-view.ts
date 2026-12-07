@@ -1,5 +1,6 @@
+import { overflowActions } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import { fromMarkup, required, scopedElements } from '@mini-harness/ui-primitives/primitives';
+import { fromMarkup, required, scopedElements } from '@mini-harness/ui-components';
 import { promptEditor } from './prompt-editor.ts';
 import { createComposer, createSendButton } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
@@ -20,7 +21,7 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
               <div id="composerPrimary" class="ui-row"></div>
               <div id="composerDelivery"></div>
               <div class="ui-row ui-fixed">
-                <button id="stop" type="button" aria-label="Stop response" hidden data-icon="stop"></button>
+                <button id="stop" class="icon-button" data-variant="primary" type="button" aria-label="Stop response" hidden data-icon="stop"></button>
                 <div id="composerSubmit"></div>
               </div>
             </div>
@@ -37,11 +38,7 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
   );
   const prompt = editor.element;
   const ui = createComposer(ctx, composer, editor, signal);
-  const tools = ctx.miniPrimitives.overflowActions(
-    element('composerTools'),
-    'More composer controls',
-    signal,
-  );
+  const tools = overflowActions(element('composerTools'), 'More composer controls', signal);
   for (const [slot, outlet] of [
     ['conversation.composer-policy', 'composerPolicy'],
     ['conversation.composer-delivery', 'composerDelivery'],
