@@ -2,22 +2,11 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 import { moduleReferences } from './module-references.ts';
+import { workspaceExport, workspacePackages } from './workspace.ts';
 
 const prefix = '@mini-harness/';
 const cordis = 'mini-harness/cordis';
-const exportsByPackage = new Map(
-  ['packages', 'vendor'].flatMap((directory) =>
-    readdirSync(directory, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map(({ name }) => [
-        name,
-        {
-          directory,
-          exports: JSON.parse(readFileSync(resolve(directory, name, 'package.json'), 'utf8')).exports,
-        },
-      ]),
-  ),
-);
+const workspace = workspacePackages();
 
 function rewrite(file: string) {
   const original = readFileSync(file, 'utf8');
@@ -35,12 +24,11 @@ function rewrite(file: string) {
       continue;
     }
     if (literal.text !== cordis && !literal.text.startsWith(prefix)) continue;
-    const [name, ...subpath] =
-      literal.text === cordis ? ['cordis-runtime'] : literal.text.slice(prefix.length).split('/');
-    const owner = exportsByPackage.get(name);
-    const entry = owner?.exports?.[subpath.length ? './' + subpath.join('/') : '.'];
-    if (!entry) throw new Error('Missing workspace export ' + literal.text + ' in ' + file);
-    const target = resolve(output, owner.directory, name, entry.replace(/\.ts$/, '.js'));
+    const { target: source } = workspaceExport(
+      workspace,
+      literal.text === cordis ? '@mini-harness/cordis-runtime' : literal.text,
+    );
+    const target = resolve(output, source.replace(/\.ts$/, '.js'));
     const emitted = declaration ? target.replace(/\.js$/, '.d.ts') : target;
     if (!existsSync(emitted)) throw new Error('Missing build output ' + emitted);
     const path = relative(dirname(file), target).split(sep).join('/');

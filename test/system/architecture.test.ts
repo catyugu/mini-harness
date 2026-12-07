@@ -6,24 +6,14 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { moduleReferences } from '../../scripts/module-references.ts';
-
-interface Manifest {
-  exports?: Record<string, string>;
-  dependencies?: Record<string, string>;
-}
+import { readManifest, workspaceExport, workspacePackages } from '../../scripts/workspace.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const packages = join(root, 'packages');
+const vendor = join(root, 'vendor') + sep;
 const prefix = '@mini-harness/';
-const manifests = new Map(
-  readdirSync(packages, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map(({ name }) => [name, readManifest(join(packages, name, 'package.json'))]),
-);
-
-function readManifest(file: string): Manifest {
-  return JSON.parse(readFileSync(file, 'utf8'));
-}
+const workspace = workspacePackages(root);
+const features = [...workspace.values()].filter(({ directory }) => directory.startsWith('packages/'));
 
 function sources(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -60,22 +50,17 @@ function references(file: string) {
 }
 
 function workspaceTarget(specifier: string, file: string) {
-  const [owner, ...parts] = specifier.slice(prefix.length).split('/');
-  const directory = manifests.has(owner) ? join(packages, owner) : join(root, 'vendor', owner);
-  const manifest = manifests.get(owner) ?? readManifest(join(directory, 'package.json'));
-  const entry = manifest.exports?.[parts.length ? './' + parts.join('/') : '.'];
-  const target = entry && resolve(directory, entry);
-  assert.ok(
-    target && target.startsWith(directory + sep) && existsSync(target),
-    file + ' references ' + specifier,
-  );
-  return { owner, target };
+  const { owner, target } = workspaceExport(workspace, specifier);
+  const directory = resolve(root, workspace.get(owner)!.directory);
+  const absolute = resolve(root, target);
+  assert.ok(absolute.startsWith(directory + sep) && existsSync(absolute), file + ' references ' + specifier);
+  return { owner, target: absolute };
 }
 
 test('workspace boundaries include tests and build scripts', () => {
   const support = join(root, 'test', 'support') + sep;
   for (const [directory, owner] of [
-    ...[...manifests.keys()].map((name) => [join(packages, name), name]),
+    ...features.map(({ name, directory }) => [join(root, directory), name]),
     ...['test', 'scripts', 'bin'].map((name) => [join(root, name), '']),
   ]) {
     for (const file of sources(directory)) {
@@ -91,7 +76,7 @@ test('workspace boundaries include tests and build scripts', () => {
             const isTest = relative(directory, file).split(sep)[0] === 'tests';
             assert.ok(target.startsWith(directory + sep) || (isTest && target.startsWith(support)), reason);
           } else {
-            assert.ok(!target.startsWith(packages + sep), reason);
+            assert.ok(!target.startsWith(packages + sep) && !target.startsWith(vendor), reason);
           }
         } else if (specifier.startsWith(prefix)) {
           const dependency = workspaceTarget(specifier, file);
@@ -104,15 +89,18 @@ test('workspace boundaries include tests and build scripts', () => {
 
 test('workspace dependencies are acyclic and browser imports are browser-safe', () => {
   const browserModules = new Map<string, string[]>();
+  const browserFiles = new Set<string>();
   const browserRoots: string[] = [];
   const declared = new Map<string, Set<string>>();
-  for (const [name, manifest] of manifests) {
-    const directory = join(packages, name);
+  for (const manifest of features) {
+    const { name } = manifest;
+    const directory = join(root, manifest.directory);
     const actual = new Set<string>();
     for (const file of sources(join(directory, 'src'))) {
       const imports: string[] = [];
       browserModules.set(file, imports);
       const area = relative(directory, file).split(sep)[1];
+      if (area === 'browser' || area === 'shared') browserFiles.add(file.replace(/\.d\.ts$/, '.ts'));
       if (area === 'browser' && !file.endsWith('.d.ts')) browserRoots.push(file);
       for (const {
         literal: { text: specifier },
@@ -137,7 +125,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
     }
     assert.deepEqual(
       manifest.dependencies ?? {},
-      Object.fromEntries([...actual].map((owner) => [prefix + owner, 'workspace:*'])),
+      Object.fromEntries([...actual].map((owner) => [owner, 'workspace:*'])),
       name,
     );
     declared.set(name, actual);
@@ -147,13 +135,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
   function checkBrowser(file: string, importer?: string) {
     if (visited.has(file)) return;
     visited.add(file);
-    if (importer) {
-      const path = relative(packages, file).split(sep);
-      assert.ok(
-        path[1] === 'src' && (path[2] === 'browser' || path[2] === 'shared'),
-        'Browser module loads ' + file + ' from ' + importer,
-      );
-    }
+    if (importer) assert.ok(browserFiles.has(file), 'Browser module loads ' + file + ' from ' + importer);
     const imports = browserModules.get(file);
     if (!imports) {
       assert.ok(existsSync(file.replace(/\.ts$/, '.d.ts')), 'Missing browser module ' + file);
@@ -163,16 +145,9 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
   }
   for (const file of browserRoots) checkBrowser(file);
 
-  for (const { name } of readdirSync(join(root, 'vendor'), { withFileTypes: true })) {
-    const manifest = readManifest(join(root, 'vendor', name, 'package.json'));
-    declared.set(
-      name,
-      new Set(
-        Object.keys(manifest.dependencies ?? {})
-          .filter((key) => key.startsWith(prefix))
-          .map((key) => key.slice(prefix.length)),
-      ),
-    );
+  for (const { name, directory, dependencies } of workspace.values()) {
+    if (directory.startsWith('vendor/'))
+      declared.set(name, new Set(Object.keys(dependencies ?? {}).filter((key) => key.startsWith(prefix))));
   }
   checkCycles(declared);
   assert.ok(

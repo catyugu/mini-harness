@@ -1,5 +1,6 @@
-import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { workspacePackages } from './workspace.ts';
 
 const { name, version, description, license, type, engines, dependencies, repository, keywords } = JSON.parse(
   readFileSync('package.json', 'utf8'),
@@ -7,24 +8,17 @@ const { name, version, description, license, type, engines, dependencies, reposi
 const exports: Record<string, string | { types: string; default: string }> = {
   './profiles/*': './profiles/*',
 };
-for (const area of ['packages', 'vendor']) {
-  for (const owner of readdirSync(area, { withFileTypes: true })) {
-    if (!owner.isDirectory()) continue;
-    const directory = area + '/' + owner.name;
-    const manifest: { exports?: Record<string, string> } = JSON.parse(
-      readFileSync(join(directory, 'package.json'), 'utf8'),
-    );
-    for (const [key, target] of Object.entries(manifest.exports ?? {})) {
-      const match = /^\.\/(plugin|sdk)\/(.+)$/.exec(key);
-      if (!match) continue;
-      const [, kind, alias] = match;
-      const specifier = kind === 'plugin' ? './plugins/' + alias : './' + alias;
-      if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
-      const path = directory + '/' + target.slice(2, -3);
-      const js = './' + path + '.js';
-      if (!existsSync(join('dist', js))) throw new Error('Missing compiled export: ' + js);
-      exports[specifier] = kind === 'plugin' ? js : { types: './types/' + path + '.d.ts', default: js };
-    }
+for (const { directory, exports: entries } of workspacePackages().values()) {
+  for (const [key, target] of Object.entries(entries ?? {})) {
+    const match = /^\.\/(plugin|sdk)\/(.+)$/.exec(key);
+    if (!match) continue;
+    const [, kind, alias] = match;
+    const specifier = kind === 'plugin' ? './plugins/' + alias : './' + alias;
+    if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
+    const path = directory + '/' + target.slice(2, -3);
+    const js = './' + path + '.js';
+    if (!existsSync(join('dist', js))) throw new Error('Missing compiled export: ' + js);
+    exports[specifier] = kind === 'plugin' ? js : { types: './types/' + path + '.d.ts', default: js };
   }
 }
 
@@ -48,6 +42,8 @@ const manifest = {
     'types/packages/',
     'docs/',
     '!**/tests/**',
+    '!packages/**/package.json',
+    '!vendor/**/package.json',
     '!**/*.test.js',
     '!**/*.spec.js',
     '!docs/**/*.js',

@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import type { ProfileConfiguration } from '@mini-harness/plugin-api/configuration';
 import { parseNpmPackResult } from './npm-pack.ts';
+import { workspaceExport, workspacePackages } from './workspace.ts';
 import { toolRecords } from '../test/support/runs.ts';
 import { createFixturePaths, createMockProvider } from '../test/support/mock-provider.ts';
 
@@ -96,7 +97,11 @@ async function checkPackage() {
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
-    const primitivesVendor = 'packages/ui-primitives/src/browser/vendor/';
+    const { target: primitives } = workspaceExport(
+      workspacePackages(),
+      '@mini-harness/ui-primitives/plugin/ui-primitives',
+    );
+    const primitivesVendor = primitives.slice(0, primitives.lastIndexOf('/') + 1) + 'vendor/';
     for (const asset of [
       'katex.js',
       'katex.min.css',
@@ -121,7 +126,7 @@ async function checkPackage() {
       files.every(
         ({ path }: { path: string }) =>
           !/^((?:dist|scripts|test)\/|docs\/.*\.js$)/.test(path) &&
-          !/^(?:packages|vendor)\/[^/]+\/package\.json$/.test(path) &&
+          !/^(?:packages|vendor)\/.+\/package\.json$/.test(path) &&
           !/\/tests\//.test(path) &&
           !/\.(?:test|spec)\.js$/.test(path),
       ),

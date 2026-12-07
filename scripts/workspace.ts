@@ -1,0 +1,44 @@
+import { globSync, readFileSync } from 'node:fs';
+import { posix } from 'node:path';
+import { parse } from 'yaml';
+
+export interface WorkspaceManifest {
+  name: string;
+  exports?: Record<string, string>;
+  dependencies?: Record<string, string>;
+}
+
+export function readManifest(file: string): WorkspaceManifest {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export function workspacePackages(cwd = '.') {
+  const { packages }: { packages: string[] } = parse(
+    readFileSync(posix.join(cwd, 'pnpm-workspace.yaml'), 'utf8'),
+  );
+  const manifests = globSync(
+    packages.map((pattern) => pattern + '/package.json'),
+    {
+      cwd,
+      exclude: ['**/node_modules', '**/node_modules/**'],
+    },
+  )
+    .map((file) => file.replaceAll('\\', '/'))
+    .sort();
+  const workspace = new Map<string, WorkspaceManifest & { directory: string }>();
+  for (const file of manifests) {
+    const manifest = readManifest(posix.join(cwd, file));
+    if (workspace.has(manifest.name)) throw new Error('Duplicate workspace package: ' + manifest.name);
+    workspace.set(manifest.name, { ...manifest, directory: posix.dirname(file) });
+  }
+  return workspace;
+}
+
+export function workspaceExport(workspace: ReturnType<typeof workspacePackages>, specifier: string) {
+  const [scope, name, ...parts] = specifier.split('/');
+  const owner = scope + '/' + name;
+  const manifest = workspace.get(owner);
+  const target = manifest?.exports?.[parts.length ? './' + parts.join('/') : '.'];
+  if (!manifest || !target) throw new Error('Missing workspace export: ' + specifier);
+  return { owner, target: posix.join(manifest.directory, target) };
+}
