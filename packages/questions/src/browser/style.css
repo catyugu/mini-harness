@@ -1,9 +1,3 @@
-.question-pane {
-  padding: var(--space-2);
-}
-.question-body {
-  padding: var(--space-2);
-}
 .question-page {
   padding: 0;
   margin: 0;
@@ -14,28 +8,11 @@
   padding: 0;
   font-weight: 600;
   font-size: var(--font-body);
-  margin-bottom: var(--space);
+  line-height: var(--line-ui);
+  margin-block-end: var(--space-1);
 }
-.question-option {
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--control-radius);
-  cursor: pointer;
-}
-.question-option:hover {
-  background: var(--hover);
-}
-.question-option:has(:checked) {
-  background: var(--selected);
-}
-.question-option input {
-  accent-color: var(--accent);
-}
-.question-option small {
-  display: block;
-}
-.question-recommended {
-  margin-inline-start: var(--space);
+.question-options {
+  --gap: var(--space-1);
 }
 .question-page > .ui-button {
   align-self: flex-start;
@@ -45,11 +22,14 @@
   bottom: 0;
   background: var(--surface);
   border-top: 1px solid var(--border);
-  padding-block: var(--space-2);
+  padding-block-start: var(--space);
   justify-content: space-between;
 }
-.question-actions {
+.question-footer > .ui-actions {
   margin-inline-start: auto;
+}
+.question-navigation {
+  --gap: var(--space-1);
 }
 .question-reply {
   white-space: pre-wrap;

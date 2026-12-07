@@ -117,6 +117,7 @@ async function setup(ctx: Context) {
           view.pane.remove();
           panes.delete(key);
         }
+        list.hidden = !panes.size;
       }
       store.subscribe(render, signal);
       selection.subscribe(render, signal);
