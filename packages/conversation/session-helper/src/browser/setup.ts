@@ -36,7 +36,7 @@ const setup = (ctx: Context) => {
     ctx.miniMessages.registerAction({
       id: 'session-helper:fork',
       label: 'Fork conversation here',
-      icon: 'copy',
+      icon: 'git-branch',
       order: 30,
       visible: ({ target }) => forkPoint(target) !== undefined,
       async run({ sessionId, target }) {
