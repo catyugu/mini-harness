@@ -27,10 +27,7 @@ const plugin: Plugin.Object = {
         ctx.emit('conversation/permission-changed', affected);
     }
     ctx.provide('harnessConversationPermissions', { get, set });
-    ctx.provide(
-      'harnessToolPolicy',
-      (id, tool) => tool.access !== 'normal' || !restricted(id),
-    );
+    ctx.provide('harnessToolPolicy', (id, tool) => tool.access !== 'normal' || !restricted(id));
   },
 };
 
