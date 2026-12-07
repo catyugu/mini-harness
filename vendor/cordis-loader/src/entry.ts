@@ -1,5 +1,5 @@
 import { FiberState, Inject, isObject, type Context, type Fiber, type FiberEntry, type Plugin } from '@mini-harness/cordis'
-import type { EntryComposition } from './tree.ts'
+import type { EntryComposition, EntryTree } from './tree.ts'
 
 // Profile configs are data. Object key order has no effect on activation.
 export function sameData(left: unknown, right: unknown): boolean {
@@ -40,11 +40,13 @@ export class Entry implements FiberEntry {
   composer?: (entries: readonly EntryOptions[], composition: EntryComposition) => void | Promise<void>
   module?: LoadedModule
   private failure?: unknown
+  private compositionFailure?: unknown
   _initTask?: Promise<void>
+  _compositionTask?: Promise<void>
 
   readonly context: Context
 
-  constructor(public options: EntryOptions, parent: Context) {
+  constructor(public options: EntryOptions, parent: Context, readonly tree: EntryTree) {
     const context = (options.isolate ?? []).reduce((ctx, name) => ctx.isolate(name), parent)
     this.context = options.placement?.extend(context) ?? context
   }
@@ -54,11 +56,41 @@ export class Entry implements FiberEntry {
   }
 
   get error() {
-    return this.failure ?? this.fiber?.error
+    return this.failure ?? this.compositionFailure ?? this.fiber?.error
   }
 
   prepare(ctx: Context) {
+    ctx.effect(() => async () => {
+      await this._compositionTask
+      this.children.clear()
+      this.composer = undefined
+      this.compositionFailure = undefined
+    })
     return this.module?.prepare?.(ctx)
+  }
+
+  // Child consumers can require services provided by this activation. Start
+  // their composition only after the parent has published those services.
+  activate(ctx: Context) {
+    void this.refreshChildren(ctx)
+  }
+
+  refreshChildren(ctx: Context): Promise<void> | undefined {
+    if (!this.composer && this.options.module !== 'cordis:group' && !this.options.entries) return
+    if (this._compositionTask) return this._compositionTask
+    const signal = ctx.fiber.signal
+    this.compositionFailure = undefined
+    const task = Promise.resolve().then(async () => {
+      if (!signal.aborted) await this.tree.mountChildren(this, ctx)
+    }).catch(error => {
+      if (!signal.aborted) {
+        this.compositionFailure = error ?? new Error('Child composition failed')
+        ctx.logger.error(this.compositionFailure)
+      }
+    }).finally(() => {
+      this._compositionTask = undefined
+    })
+    return this._compositionTask = task
   }
 
   matches(options: EntryOptions) {
@@ -81,8 +113,10 @@ export class Entry implements FiberEntry {
 
   private async _init(resolve: ModuleResolver) {
     this.failure = undefined
+    const signal = this.context.fiber.signal
     try {
       this.module = await resolve(this.options)
+      if (signal.aborted) return
       this.fiber = this.context.registry.plugin(this.module.plugin, this.options.config ?? {}, undefined, this).ctx.fiber
     } catch (error) {
       this.failure = error ?? new Error('Plugin import failed')

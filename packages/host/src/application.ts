@@ -46,7 +46,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
         config: { file: profileFile(name, paths), patches: launch.patches ?? [] },
       },
     ]);
-    if (!loader.get('@profile')?.active)
+    if (errors.has('@profile') || !loader.get('@profile')?.active)
       throw errors.get('@profile') ?? new Error('Profile Include is inactive');
     await ctx.parallel('harness/ready');
     await ctx.parallel('harness/start');

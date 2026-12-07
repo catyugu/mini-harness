@@ -17,6 +17,7 @@ declare module './context.ts' {
 export interface FiberEntry {
   readonly options: { id: string, inject?: Inject, live?: boolean }
   prepare?(ctx: Context): void | Promise<void>
+  activate?(ctx: Context): void
 }
 
 const kValidationError = Symbol.for('ValidationError')
@@ -769,6 +770,7 @@ export class Fiber {
         return FiberState.UNLOADING
       }
     })
+    if (this.state === FiberState.ACTIVE && !this.signal.aborted) this.entry?.activate?.(this.ctx)
   }
 
   private async _unload() {

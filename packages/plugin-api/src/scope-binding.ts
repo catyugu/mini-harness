@@ -122,7 +122,7 @@ export default {
       }
       settings = next;
       dirty = true;
-      return track(refresh(composition));
+      return track(runProfileLifecycle(loader, () => refresh(composition)));
     });
     ctx.on('loader/settled', () => {
       if (dirty) refreshInBackground();
