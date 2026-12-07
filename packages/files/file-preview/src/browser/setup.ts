@@ -1,7 +1,7 @@
 import { refreshOnFileChange, type WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
-import { button, iconButton, setIconButtonContent } from '@mini-harness/ui-primitives/primitives';
+import { renderMarkdown } from '@mini-harness/ui-markdown';
+import { button, iconButton, setIconButtonContent } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '../shared/content.ts';
 import { type PreviewPlacement, type PreviewResource } from './api.ts';

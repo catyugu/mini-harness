@@ -2,8 +2,8 @@ import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversa
 import type { Context } from 'mini-harness/cordis';
 import type { Work, WorkOutput } from '../shared/work.ts';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
-import { icon } from '@mini-harness/ui-primitives/icons';
-import { bindPopover, button, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
+import { icon } from '@mini-harness/ui-components';
+import { bindPopover, button, fromMarkup, required } from '@mini-harness/ui-components';
 
 const statusTone = {
   queued: 'info',

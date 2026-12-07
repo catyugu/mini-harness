@@ -1,5 +1,5 @@
-import { fromMarkup, scopedElements } from '@mini-harness/ui-primitives/primitives';
-import { icon } from '@mini-harness/ui-primitives/icons';
+import { fromMarkup, scopedElements } from '@mini-harness/ui-components';
+import { icon } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { Attachment } from '@mini-harness/input/message';
 import type { PreviewResource } from '@mini-harness/file-preview/browser/api';

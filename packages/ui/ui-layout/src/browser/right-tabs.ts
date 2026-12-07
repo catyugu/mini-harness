@@ -1,5 +1,5 @@
-import { icon } from '@mini-harness/ui-primitives/icons';
-import { button, iconButton } from '@mini-harness/ui-primitives/primitives';
+import { icon } from '@mini-harness/ui-components';
+import { button, iconButton } from '@mini-harness/ui-components';
 import { Service } from 'mini-harness/cordis';
 import type { JsonValue, RightPanelEntry, RightTab, RightTabType } from './api.ts';
 

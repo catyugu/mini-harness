@@ -1,5 +1,5 @@
 import type { ViewAttachment } from '@mini-harness/conversation-execution/message';
-import { icon } from '@mini-harness/ui-primitives/icons';
+import { icon } from '@mini-harness/ui-components';
 
 function sizeLabel(size: number) {
   if (size < 1024) return size + ' B';

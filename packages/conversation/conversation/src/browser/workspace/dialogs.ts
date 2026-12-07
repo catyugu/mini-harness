@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
-import { button, field, confirmAction } from '@mini-harness/ui-primitives/primitives';
-import { fileLabel } from '@mini-harness/ui-primitives/icons';
+import { button, field, confirmAction } from '@mini-harness/ui-components';
+import { fileLabel } from '@mini-harness/ui-components';
 
 export function workspaceDialogs(ctx: Context, sessions: () => readonly { workspaceId: string | null }[]) {
   const signal = ctx.fiber.signal;

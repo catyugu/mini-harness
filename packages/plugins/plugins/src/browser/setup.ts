@@ -3,8 +3,8 @@ import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime
 import type { Context } from 'mini-harness/cordis';
 import type { PluginMetadata } from '../shared/metadata.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
-import { icon } from '@mini-harness/ui-primitives/icons';
-import { button, fromMarkup, saveToggle, toggle, required } from '@mini-harness/ui-primitives/primitives';
+import { icon } from '@mini-harness/ui-components';
+import { button, fromMarkup, saveToggle, toggle, required } from '@mini-harness/ui-components';
 
 type CatalogPlugin = PluginMetadata;
 const optional = (plugin: CatalogPlugin) => !plugin.id.startsWith('core:');

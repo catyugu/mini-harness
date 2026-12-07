@@ -6,8 +6,8 @@ import {
   iconButton,
   required,
   toggle,
-} from '@mini-harness/ui-primitives/primitives';
-import { icon } from '@mini-harness/ui-primitives/icons';
+} from '@mini-harness/ui-components';
+import { icon } from '@mini-harness/ui-components';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '../shared/pi-provider.ts';
 
 export function catalogEditor() {

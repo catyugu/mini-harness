@@ -7,15 +7,15 @@ import type {
   MessageActionTarget,
   TurnFooterRenderer,
 } from '../history-api.ts';
-import { icon } from '@mini-harness/ui-primitives/icons';
+import { icon } from '@mini-harness/ui-components';
 import {
   actionFeedbackMs,
   iconButton,
   recordRow,
   required,
   setIconButtonContent,
-} from '@mini-harness/ui-primitives/primitives';
-import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-primitives/markdown';
+} from '@mini-harness/ui-components';
+import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';

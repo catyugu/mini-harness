@@ -5,8 +5,8 @@ import type { RecordRenderer } from '@mini-harness/conversation/browser/history-
 import type { SettingsContribution } from '@mini-harness/settings/browser/api';
 import type { SlotRenderer } from '@mini-harness/ui-slots/browser/api';
 import type { BrowserProjection } from '@mini-harness/ui-runtime/projection-api';
-import { bindPopover, iconButton, recordRow } from '@mini-harness/ui-primitives/primitives';
-import { renderMarkdown } from '@mini-harness/ui-primitives/markdown';
+import { bindPopover, iconButton, recordRow } from '@mini-harness/ui-components';
+import { renderMarkdown } from '@mini-harness/ui-markdown';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import {

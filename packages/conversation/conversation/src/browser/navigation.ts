@@ -12,11 +12,11 @@ import {
   iconButton,
   confirmAction,
   bindPopover,
-} from '@mini-harness/ui-primitives/primitives';
+} from '@mini-harness/ui-components';
 import { workspaceDialogs } from './workspace/dialogs.ts';
 import { workspaceTree } from './navigation-tree.ts';
 import { sessionTree } from './sessions.ts';
-import { fileLabel, icon } from '@mini-harness/ui-primitives/icons';
+import { fileLabel, icon } from '@mini-harness/ui-components';
 
 export function sessionNavigation(ctx: Context) {
   const signal = ctx.fiber.signal;
