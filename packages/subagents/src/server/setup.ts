@@ -74,7 +74,7 @@ export function setup(ctx: Context) {
     ownerId: string,
     kind: keyof typeof creationTools,
     request: ChildRequest,
-    { signal, executionId, callId }: ToolContext,
+    { signal, executionId, callId, assertAllowed }: ToolContext,
   ) {
     signal.throwIfAborted();
     sessions.assertAvailable(ownerId);
@@ -113,6 +113,7 @@ export function setup(ctx: Context) {
         attachments: prepared.attachments,
       },
     );
+    assertAllowed();
     const run = execution.wake(sessionId);
     if (!run) throw new DomainError('unavailable', 'Could not admit child input');
     return { sessionId, runId: run.id };

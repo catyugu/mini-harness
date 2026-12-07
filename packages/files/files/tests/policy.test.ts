@@ -1,6 +1,6 @@
 import { explicitFileReader, rootedFileAccess } from '@mini-harness/file-access/api';
 import { containsPath } from '@mini-harness/platform/paths';
-import { expectPresent } from '../../../../test/support/required.ts';
+import { ToolDenied, type ToolDefinition } from '@mini-harness/tools/api';
 import test from 'node:test';
 import { fileTools } from '../src/server/tools.ts';
 import assert from 'node:assert/strict';
@@ -26,27 +26,25 @@ test('explicit reads use native paths while searches and writes use the workspac
   const workspace = rootedFileAccess(access, cwd, {
     exclude: (path) => containsPath(state, path),
   });
-  const definitions = fileTools(
-    cwd,
-    () => workspace,
-    () => explicitFileReader(access, cwd),
-  );
-  const execute = async (name: string, value: object) =>
-    expectPresent(
-      definitions.find((tool) => tool.name === name),
-      'file tool ' + name,
-    ).execute(value as Record<string, unknown>, {
+  const binding = { cwd, access: () => workspace, explicit: () => explicitFileReader(access, cwd), changed() {} };
+  const execute = (name: keyof typeof fileTools, value: object, assertAllowed = () => {}) => {
+    const tool: ToolDefinition = fileTools[name](binding);
+    return tool.execute(value, {
       callId: 'test',
       signal: new AbortController().signal,
-      assertAllowed() {},
+      assertAllowed,
       update() {},
       write() {},
     });
+  };
   assert.match(
     JSON.stringify(await execute('write', { path: 'src/note.txt', content: 'good text' })),
     /wrote/i,
   );
   await execute('edit', { path: 'src/note.txt', edits: [{ oldText: 'good', newText: 'marked' }] });
+  await assert.rejects(execute('edit', { path: 'src/note.txt', edits: [{ oldText: 'marked', newText: 'denied' }] }, () => {
+    throw new ToolDenied('Access changed');
+  }), ToolDenied);
   assert.match(JSON.stringify(await execute('read', { path: 'src/note.txt' })), /marked text/);
   assert.match(
     JSON.stringify(await execute('grep', { path: '.', pattern: 'marked text', glob: '*.txt' })),

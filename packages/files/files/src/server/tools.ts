@@ -6,7 +6,6 @@ import { FileTypeError, type FileReader, type RootedFileAccess } from '@mini-har
 import { DomainError } from '@mini-harness/platform/errors';
 import { WorkspaceSearch, readLimited } from './search.ts';
 
-export const fileToolNames = ['read', 'write', 'edit', 'ls', 'find', 'grep'] as const;
 const outputLimit = 48 * 1024;
 const pathSchema = Type.String({ minLength: 1, maxLength: 4096 });
 const limitSchema = Type.Optional(Type.Integer({ minimum: 1, maximum: 2000 }));
@@ -37,13 +36,15 @@ function imageType(prefix: Buffer) {
   return null;
 }
 
-export function fileTools(
-  cwd: string,
-  access: () => RootedFileAccess,
-  explicit: () => FileReader,
-): ToolDefinition[] {
-  return [
-    defineTool({
+interface FileToolBinding {
+  cwd: string;
+  access(): RootedFileAccess;
+  explicit(): FileReader;
+  changed(): void;
+}
+
+export const fileTools = {
+  read: ({ explicit }: FileToolBinding) => defineTool({
       name: 'read',
       access: 'readOnly',
       label: 'Read',
@@ -87,7 +88,7 @@ export function fileTools(
         );
       },
     }),
-    defineTool({
+  write: ({ cwd, access, changed }: FileToolBinding) => defineTool({
       name: 'write',
       access: 'normal',
       label: 'Write',
@@ -100,13 +101,17 @@ export function fileTools(
       async execute({ path, content }, { signal, assertAllowed }) {
         const files = access();
         assertAllowed();
-        await files.mkdir(dirname(resolve(cwd, path)));
-        assertAllowed();
-        await files.writeFile(path, content, true, signal);
+        try {
+          await files.mkdir(dirname(resolve(cwd, path)));
+          assertAllowed();
+          await files.writeFile(path, content, true, signal);
+        } finally {
+          changed();
+        }
         return textResult(`Wrote ${Buffer.byteLength(content)} bytes to ${path}`);
       },
     }),
-    defineTool({
+  edit: ({ access, changed }: FileToolBinding) => defineTool({
       name: 'edit',
       access: 'normal',
       label: 'Edit',
@@ -142,10 +147,11 @@ export function fileTools(
         }
         assertAllowed();
         await files.writeFile(path, text, false, signal);
+        changed();
         return textResult(`Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} to ${path}`);
       },
     }),
-    defineTool({
+  ls: ({ explicit }: FileToolBinding) => defineTool({
       name: 'ls',
       access: 'readOnly',
       label: 'List',
@@ -167,7 +173,7 @@ export function fileTools(
         );
       },
     }),
-    defineTool({
+  find: ({ cwd, access }: FileToolBinding) => defineTool({
       name: 'find',
       access: 'readOnly',
       label: 'Find',
@@ -190,7 +196,7 @@ export function fileTools(
         return textResult(matches.join('\n') || 'No matches found');
       },
     }),
-    defineTool({
+  grep: ({ cwd, access }: FileToolBinding) => defineTool({
       name: 'grep',
       access: 'readOnly',
       label: 'Search',
@@ -218,5 +224,4 @@ export function fileTools(
         );
       },
     }),
-  ];
-}
+} satisfies Record<string, (binding: FileToolBinding) => ToolDefinition>;

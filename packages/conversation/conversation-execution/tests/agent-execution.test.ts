@@ -61,6 +61,7 @@ async function fixture(
     { id: 'sessions', module: 'mini-harness/plugins/sessions' },
     { id: 'tasks', module: 'mini-harness/plugins/tasks' },
     { id: 'tools', module: 'mini-harness/plugins/tools' },
+    { id: 'tool-policy', module: 'mini-harness/plugins/tool-policy' },
     { id: 'llm', module: 'mini-harness/plugins/llm' },
     { id: 'model-selection', module: 'mini-harness/plugins/model-selection' },
     { id: 'model-audit', module: 'mini-harness/plugins/model-audit' },
