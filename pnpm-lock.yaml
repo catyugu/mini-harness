@@ -488,9 +488,6 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation/conversation
-      '@mini-harness/conversation-execution':
-        specifier: workspace:*
-        version: link:../conversation/conversation-execution
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
