@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { messageRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
+import { modelMessages } from '@mini-harness/conversation-execution/model-context';
 import type { ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
 import { runTool } from '@mini-harness/tools/execution';
 import type { Context } from 'mini-harness/cordis';
@@ -780,7 +781,7 @@ test(
   },
 );
 
-test('restart closes an unknown creation call without starting another child', async (t) => {
+test('restart projects an unknown creation outcome without starting another child', async (t) => {
   const { app } = await fixture(t);
   const { runtime } = app;
   const parent = runtime.ctx.harnessSessions.create();
@@ -807,9 +808,10 @@ test('restart closes an unknown creation call without starting another child', a
   await runtime.start();
   const ctx = runtime.ctx;
   assert.equal(await sendRun(ctx, parent.id, 'Continue after restart'), 'Mock response');
-  const [recovered] = toolRecords(ctx.harnessConversationExecution.history(parent.id).timeline);
-  assert.equal(recovered?.content.name, 'spawn');
-  assert.equal(recovered.content.state, 'cancelled');
+  const recovered = modelMessages(ctx.harnessSessions.log(parent.id)).find((message) => message.role === 'toolResult');
+  assert.equal(recovered?.toolName, 'spawn');
+  assert.equal(recovered?.state, 'cancelled');
+  assert.deepEqual(toolRecords(ctx.harnessConversationExecution.history(parent.id).timeline), []);
   assert.deepEqual(ctx.harnessSessions.descendants([parent.id]), [parent.id, existing.id]);
 });
 

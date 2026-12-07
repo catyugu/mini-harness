@@ -556,7 +556,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
     new Inbox(log).queue().map(({ id, state }) => [id, state]),
     [['stale-level', 'failed']],
   );
-  assert.equal(log.entries().filter((entry) => transcriptMessage(entry)?.inboxId).length, 4);
+  assert.equal(log.entries().filter((entry) => transcriptMessage(entry)?.messageId).length, 4);
 });
 
 test(

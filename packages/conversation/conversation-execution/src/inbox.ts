@@ -90,7 +90,7 @@ class InboxProjection {
         }
       }
       const message = transcriptMessage(entry);
-      if (message?.inboxId) this.pending.delete(message.inboxId);
+      if (message?.messageId) this.pending.delete(message.messageId);
       this.seq = entry.seq;
     }
     return this;

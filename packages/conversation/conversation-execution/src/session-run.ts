@@ -1,5 +1,5 @@
 import { modelMessages, transcriptSelection } from './model-context.ts';
-import { closeUnfinishedTools, recordToolExecution } from './tool-journal.ts';
+import { recordToolExecution } from './tool-journal.ts';
 import { FiberState, type Context, type Plugin } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { AgentTurn } from '@mini-harness/agent/api';
@@ -73,7 +73,6 @@ async function runAgent(
   const protocol = ctx.get('harnessToolProtocol');
   signal.throwIfAborted();
   const log = sessions.log(id);
-  if (revisionParentId === undefined) closeUnfinishedTools(log);
   const selection = (item: PreparedInput, leafId = log.leafId) => {
     const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
     const { capabilities } = selectModel(models, [selected.model]);
@@ -129,8 +128,7 @@ async function runAgent(
     prepare: (item) => prepare(item, selection(item, revisionParentId)),
   });
   if (!first) return;
-  if (revisionParentId !== undefined) closeUnfinishedTools(log);
-  else
+  if (revisionParentId === undefined)
     while (await deliver({ mode: 'interrupt', prepare: prepareInput })) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
@@ -292,10 +290,6 @@ async function runAgent(
       },
       afterTurn: async () => (await deliver({ mode: 'steer', prepare: prepareInput })) !== undefined,
       prepare: prepareTurn,
-    })
-    .catch((error) => {
-      if (signal.aborted) closeUnfinishedTools(log, true);
-      throw error;
     });
 }
 

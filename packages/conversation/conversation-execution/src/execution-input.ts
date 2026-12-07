@@ -35,7 +35,7 @@ export async function withExecutionInput(
     { origin, original, images }: PreparedInput,
     content: NativeUserMessage['content'],
     selection?: ResolvedModelOptions,
-    inboxId?: string,
+    messageId?: string,
     edit?: RevisionSubmission['revision'],
   ) {
     signal.throwIfAborted();
@@ -50,7 +50,7 @@ export async function withExecutionInput(
         ? original
         : { ...original, images },
       selection,
-      inboxId,
+      messageId,
       origin,
     });
     if (edit) log.appendAt(event, edit.parentId, edit.expectedLeafId);

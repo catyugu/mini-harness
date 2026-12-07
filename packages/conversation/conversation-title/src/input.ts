@@ -6,7 +6,7 @@ export function firstInputText(sessions: Sessions, id: string, entryId: string) 
   return sessions.inspectLog(id, (log) => {
     for (const entry of log.entries()) {
       const input = transcriptMessage(entry);
-      if (!isUserRecord(input) || !input.inboxId || input.origin.source !== 'user') continue;
+      if (!isUserRecord(input) || !input.messageId || input.origin.source !== 'user') continue;
       if (entry.id !== entryId) return;
       return input.presentation.userText || input.presentation.attachments[0]?.name;
     }

@@ -1,5 +1,5 @@
 import { modelMessages } from '@mini-harness/conversation-execution/model-context';
-import { closeUnfinishedTools, storedMessage } from '@mini-harness/conversation-execution/tool-journal';
+import { storedMessage } from '@mini-harness/conversation-execution/tool-journal';
 import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
 import { latestRequestSettings } from '@mini-harness/conversation-execution/model-requests';
 import type { Context, Plugin } from 'mini-harness/cordis';
@@ -62,7 +62,6 @@ function setup(ctx: Context) {
   async function compact(id: string) {
     const task = execution.runTask(ctx, id, async (scoped, { signal, id: taskId }) => {
       const log = sessions.log(id);
-      closeUnfinishedTools(log);
       const messages = modelMessages(log);
       if (!messages.length) throw new DomainError('invalid_input', 'Nothing to compact in this conversation');
       const settingsForRequest = latestRequestSettings(log);

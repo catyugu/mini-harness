@@ -179,12 +179,13 @@ test(
 );
 
 test(
-  'replay includes a recovered tool result while the next model request is active',
+  'incomplete history is completed for the model without rewriting the transcript',
   { timeout: 15000 },
   async (t) => {
     const entered = gate();
     const held = gate();
-    const mock = await createMockProvider(async () => {
+    const mock = await createMockProvider(async ({ messages }) => {
+      assert.ok(messages.some(({ role, content }) => role === 'tool' && content.includes('Tool result unavailable in this history.')));
       entered.release();
       await held.promise;
       return 'Recovered';
@@ -246,30 +247,8 @@ test(
     assert.equal(inputIdentities.length, 1);
     assert.equal(inputIdentities[0].inputEntryId, inputIdentities[0].leafId);
     const entries = events.flatMap((event) => (event.type === 'branch' ? event.entries : []));
-    assert.deepEqual(
-      entries.map((entry) => (entry.type === 'record' ? entry.kind : entry.role)),
-      ['write_once', 'user'],
-    );
-    const [recovered] = toolRecords(entries);
-    assert.equal(recovered.runId, 'earlier-run');
-    assert.equal(recovered.content.state, 'cancelled');
-    assert.deepEqual(recovered.content.arguments, { path: 'fixture.txt' });
-    assert.deepEqual(
-      recovered,
-      execution.history(id)?.timeline.find(({ id }) => id === recovered.id),
-    );
-    const replayed: RunEvent[] = [];
-    const cursor = expectPresent(
-      events.find((event) => event.type === 'run'),
-      'run start',
-    ).sequence;
-    execution.watch(id, run.id, cursor, (event) => replayed.push(event))();
-    assert.equal(
-      replayed
-        .flatMap((event) => (event.type === 'branch' ? event.entries : []))
-        .filter(({ id }) => id === recovered.id).length,
-      1,
-    );
+    assert.deepEqual(entries.map((entry) => entry.type === 'record' ? entry.kind : entry.role), ['user']);
+    assert.deepEqual(toolRecords(execution.history(id).timeline), []);
     const outsider = sessions.log(id).append(
       messageRecord({
         runId: 'earlier-run',
@@ -762,7 +741,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user')
     .find(({ id }) => id === execution.info(session.id)?.inputEntryId);
-  assert.equal(delivered?.inboxId, 'recover-this');
+  assert.equal(delivered?.messageId, 'recover-this');
   assert.deepEqual(execution.retryInput(session.id, failedId), {
     message: 'fail this queued input',
     attachments: [],
@@ -802,7 +781,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
       .history(session.id)!
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user')
-      .find(({ id }) => id === execution.info(session.id)?.inputEntryId)?.inboxId,
+      .find(({ id }) => id === execution.info(session.id)?.inputEntryId)?.messageId,
     accepted,
   );
   assert.deepEqual(execution.retryInput(session.id, acceptedId)?.missing, []);
@@ -985,7 +964,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
     users.map(({ id }) => id === original.inputEntryId),
     [true, false],
   );
-  assert.equal(users.at(-1)?.inboxId, queued);
+  assert.equal(users.at(-1)?.messageId, queued);
   assert.ok(log.branch().some(({ id }) => id === originalLeaf));
 });
 

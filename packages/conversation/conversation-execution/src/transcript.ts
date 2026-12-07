@@ -19,7 +19,7 @@ interface UserMessageRecord {
   runId: string;
   presentation: PreparedMessage;
   origin: MessageOrigin;
-  inboxId?: string;
+  messageId?: string;
   selection?: ResolvedModelOptions;
 }
 
@@ -30,7 +30,7 @@ type MessageRecord =
       runId: string;
       presentation?: never;
       origin?: never;
-      inboxId?: never;
+      messageId?: never;
       selection?: never;
     };
 
@@ -56,14 +56,14 @@ export function isInputOrigin(origin: unknown): origin is MessageOrigin {
 
 function validate(data: unknown): asserts data is StoredData<MessageRecord> {
   if (!object(data) || !object(data.message)) throw new Error('Invalid transcript message');
-  const { message, presentation, origin, inboxId, selection, runId } = data;
+  const { message, presentation, origin, messageId, selection, runId } = data;
   if (typeof runId !== 'string' || !runId) throw new Error('Invalid transcript run ID');
   validateNativeMessage(message as unknown as NativeMessage);
   if (message.role !== 'user') {
     if (
       presentation !== undefined ||
       origin !== undefined ||
-      inboxId !== undefined ||
+      messageId !== undefined ||
       selection !== undefined
     )
       throw new Error('Non-user message carries user input metadata');
@@ -88,7 +88,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
       (!isTextImageContent(presentation.images) || presentation.images.some((part) => part.type !== 'image')))
   )
     throw new Error('Invalid transcript input presentation');
-  if (!isInputOrigin(origin) || (inboxId !== undefined && (typeof inboxId !== 'string' || !inboxId)))
+  if (!isInputOrigin(origin) || (messageId !== undefined && (typeof messageId !== 'string' || !messageId)))
     throw new Error('Invalid transcript input origin');
   if (
     selection !== undefined &&

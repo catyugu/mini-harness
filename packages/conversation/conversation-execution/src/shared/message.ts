@@ -23,7 +23,7 @@ interface UserViewMessage extends MessageFields {
   role: 'user';
   content: TextPart[];
   attachments: ViewAttachment[];
-  inboxId?: string;
+  messageId?: string;
   origin: MessageOrigin;
 }
 

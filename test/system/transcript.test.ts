@@ -359,8 +359,8 @@ test('fork inherits complete context, accepted tool results and original uploads
     { type: 'text', text: 'accepted output' },
   ]);
   assert.equal(
-    transcriptMessage(forkLog.entry(original.inputEntryId))?.inboxId,
-    transcriptMessage(log.entry(original.inputEntryId))?.inboxId,
+    transcriptMessage(forkLog.entry(original.inputEntryId))?.messageId,
+    transcriptMessage(log.entry(original.inputEntryId))?.messageId,
   );
   assert.deepEqual(execution.queue(fork.id), []);
   assert.equal(execution.result(fork.id, original.id), undefined);

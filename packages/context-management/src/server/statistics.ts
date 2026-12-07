@@ -1,7 +1,6 @@
 import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
-import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 import { contextSplice } from '@mini-harness/conversation-execution/model-context';
-import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
+import { storedMessage } from '@mini-harness/conversation-execution/tool-journal';
 import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm/api';
 import type { SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { ContextOccupancy, ContextState, TokenTotals } from '../shared/state.ts';
@@ -72,7 +71,7 @@ function observe(log: StatisticsLog, entry: SessionEntry): Observation | undefin
       type: 'context-replace',
       occupancy: occupancy(splice.measurement, splice.measurement.model),
     };
-  const transcript = transcriptMessage(entry);
+  const transcript = storedMessage(log, entry, true);
   if (!transcript) return;
   const { message, runId } = transcript;
   switch (message.role) {
@@ -171,7 +170,6 @@ type StatisticsLog = Pick<SessionLogPort, 'entries' | 'entry'>;
 export class Statistics {
   private cursor = 0;
   private readonly links = new Map<string, { seq: number; parentId: string | null }>();
-  private readonly toolDurations = new Map<string, number>();
   private readonly observations: Observation[] = [];
   private aggregate = new BranchStatistics();
   private leaf: string | null = null;
@@ -187,13 +185,6 @@ export class Statistics {
       this.cursor = seq;
       const observation = observe(this.log, entry);
       if (observation) this.observations.push(observation);
-      const tool = toolRecord(entry);
-      if (tool?.type === 'execution' && tool.result.elapsedMs !== undefined)
-        this.toolDurations.set(id, tool.result.elapsedMs);
-      if (tool?.type === 'accepted') {
-        const elapsedMs = this.toolDurations.get(tool.executionId);
-        if (elapsedMs !== undefined) this.observations.push({ id, parentId, type: 'tool', elapsedMs });
-      }
     }
     const ancestry = new Set<string | null>();
     let ancestor = leaf;

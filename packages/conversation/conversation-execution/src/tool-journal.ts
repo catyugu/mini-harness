@@ -1,12 +1,10 @@
-import { toolFailure } from '@mini-harness/tools/execution';
 import { freezeJson } from '@mini-harness/platform/json';
 import {
   validateNativeMessage,
   type NativeMessage,
   type NativeToolMessage,
-  type ToolCallPart,
 } from '@mini-harness/llm/api';
-import { messageRecord, transcriptMessage } from './transcript.ts';
+import { transcriptMessage } from './transcript.ts';
 import {
   recordIn,
   type SessionLogPort,
@@ -39,7 +37,7 @@ export function recordToolExecution(log: SessionLogPort, runId: string, result: 
   return log.append({ type: 'plugin-record', namespace, data });
 }
 
-function execution(log: SessionLogReader, id: string) {
+function execution(log: Pick<SessionLogReader, 'entry'>, id: string) {
   const record = toolRecord(log.entry(id));
   if (record?.type !== 'execution') throw new Error('Tool acceptance references a missing execution');
   return record;
@@ -67,7 +65,7 @@ export function acceptToolResult(
 }
 
 export function storedMessage(
-  log: SessionLogReader,
+  log: Pick<SessionLogReader, 'entry'>,
   entry: SessionEntry | undefined,
   raw = false,
 ): { message: NativeMessage; runId: string } | undefined {
@@ -86,58 +84,3 @@ export function storedMessage(
   return { message: Object.freeze({ ...result, content, state: accepted.state ?? result.state }), runId };
 }
 
-export function pendingToolCalls(log: SessionLogReader, branch: readonly SessionEntry[]) {
-  const pending = new Map<string, { runId: string; call: ToolCallPart }>();
-  for (const entry of branch) {
-    const stored = storedMessage(log, entry, true);
-    if (!stored) continue;
-    const { message, runId } = stored;
-    if (message.role === 'assistant') {
-      for (const call of message.content)
-        if (call.type === 'toolCall') pending.set(callKey(runId, call.id), { call, runId });
-    } else if (message.role === 'toolResult') pending.delete(callKey(runId, message.toolCallId));
-  }
-  return pending;
-}
-
-/** Never retry an unknown tool outcome after restart or provider failure. */
-export function closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
-  const branch = log.branch();
-  const pending = pendingToolCalls(log, branch);
-  if (!pending.size) return;
-  const executed = new Map(
-    branch.flatMap((entry) => {
-      const record = toolRecord(entry);
-      return record?.type === 'execution'
-        ? [[callKey(record.runId, record.result.toolCallId), record] as const]
-        : [];
-    }),
-  );
-  for (const [key, { call, runId }] of pending) {
-    const execution = executed.get(key);
-    if (execution)
-      acceptToolResult(
-        log,
-        runId,
-        execution.id,
-        [
-          {
-            type: 'text',
-            text: 'Tool execution completed before its model-visible result could be saved.',
-          },
-        ],
-        'cancelled',
-      );
-    else
-      log.append(
-        messageRecord({
-          runId,
-          message: toolFailure(
-            call,
-            cancelled ? 'Tool call interrupted' : 'Execution stopped before a durable result was recorded.',
-            'cancelled',
-          ),
-        }),
-      );
-  }
-}
