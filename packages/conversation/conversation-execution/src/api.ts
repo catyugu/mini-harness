@@ -72,7 +72,7 @@ export interface ConversationStart {
   initialize?: (receipt: Readonly<RunReceipt>) => readonly PluginRecord[];
 }
 
-type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
+type RunPolicy = Pick<TaskOptions, 'pool'>;
 
 export interface ConversationExecutionPort {
   readonly events: EventTarget;

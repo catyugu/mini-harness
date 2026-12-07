@@ -93,7 +93,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     provider: Context,
     id: string,
     work: (ctx: Context, task: TaskContext) => Promise<T>,
-    options?: Pick<TaskOptions, 'id' | 'pool' | 'provider'>,
+    options?: Pick<TaskOptions, 'id' | 'pool'>,
   ) {
     this.assertIdle(id);
     const lane = lanePrefix + id;
@@ -102,7 +102,8 @@ export class ConversationExecution implements ConversationExecutionPort {
         owner: lane,
         lane,
         ...options,
-        provider: options?.provider ?? provider,
+        onEvent: (event) => this.taskChanged(id, event),
+        provider,
         signal: AbortSignal.any([provider.fiber.signal, this.ctx.fiber.signal]),
       },
       (task) => this.withRunContext(id, task, (ctx) => work(ctx, task)),
@@ -184,11 +185,9 @@ export class ConversationExecution implements ConversationExecutionPort {
     };
   }
 
-  taskChanged({ type, task }: TaskEvent) {
-    if (!task.lane?.startsWith(lanePrefix) || type === 'cancelling') return;
-    const id = task.lane.slice(lanePrefix.length);
-    const active = this.activeRuns.get(id);
-    const run = active?.handle.id === task.id ? active : undefined;
+  private taskChanged(id: string, { type, task }: TaskEvent) {
+    if (type === 'cancelling') return;
+    const run = this.activeRuns.get(id);
     const ended = terminal(task.state);
     try {
       if (run && type === 'transition') {
@@ -545,9 +544,6 @@ export class ConversationExecution implements ConversationExecutionPort {
   ) {
     this.assertIdle(id);
     assertHistoryPointer(expectedLeafId);
-    const target = scopeTarget(this.ctx, this.registry.runScope(id));
-    if (this.ctx.bail(target, 'conversation/waiting-for-user', id))
-      throw new DomainError('conflict', 'Conversation is waiting for the user');
     return this.registry.inspectLog(id, (log) => {
       this.assertNoOpening(log);
       assertNoPendingInput(log);

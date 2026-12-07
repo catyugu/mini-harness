@@ -59,7 +59,9 @@ export function setup(ctx: Context) {
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   const policy = () => ctx.fiber.effectiveConfig as unknown as SubagentPolicy;
   const pool = new TaskPool(policy().maxParallel);
-  ctx.on('runs/policy', (id) => (sessions.get(id)?.ownerId ? { pool, provider: ctx } : undefined));
+  ctx.on('runs/policy', (id) => {
+    if (sessions.pluginRecords(id, initialRunNamespace, { key: initialRunKey }).length) return { pool };
+  });
   ctx.on('internal/update', (next) => {
     const { model, maxParallel } = next as unknown as SubagentPolicy;
     if (model && !ctx.harnessModels.resolve(model))
