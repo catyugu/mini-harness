@@ -60,8 +60,7 @@ export function prepareRevision(
 
 function retrySubmission(registry: Sessions, run: RunInfo) {
   const { sessionId, inputEntryId } = run;
-  if (inputEntryId === null)
-    return registry.inspectLog(sessionId, (log) => failedSubmission(log, run.id));
+  if (inputEntryId === null) return registry.inspectLog(sessionId, (log) => failedSubmission(log, run.id));
   const input = transcriptMessage(registry.entry(sessionId, inputEntryId));
   if (isUserRecord(input) && input.runId === run.id)
     return { original: input.presentation, ...input.selection };
