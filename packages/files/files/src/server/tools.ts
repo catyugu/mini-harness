@@ -46,7 +46,7 @@ interface FileToolBinding {
 export const fileTools = {
   read: ({ explicit }: FileToolBinding) => defineTool({
       name: 'read',
-      access: 'readOnly',
+      access: 'always',
       label: 'Read',
       description:
         'Read the contents of a UTF-8 file or image. Use ls to list a directory. Text offsets are 1-based line numbers.',
@@ -153,7 +153,7 @@ export const fileTools = {
     }),
   ls: ({ explicit }: FileToolBinding) => defineTool({
       name: 'ls',
-      access: 'readOnly',
+      access: 'always',
       label: 'List',
       description: 'List directory entries by absolute or workspace-relative path.',
       parameters: Type.Object(
@@ -175,7 +175,7 @@ export const fileTools = {
     }),
   find: ({ cwd, access }: FileToolBinding) => defineTool({
       name: 'find',
-      access: 'readOnly',
+      access: 'always',
       label: 'Find',
       description:
         'Find workspace-relative paths matching a glob. Directories end with /. Respects .gitignore and skips links.',
@@ -198,7 +198,7 @@ export const fileTools = {
     }),
   grep: ({ cwd, access }: FileToolBinding) => defineTool({
       name: 'grep',
-      access: 'readOnly',
+      access: 'always',
       label: 'Search',
       description:
         'Search workspace text files with a literal or RE2 pattern. Respects .gitignore and skips links.',

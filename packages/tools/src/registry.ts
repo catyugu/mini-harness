@@ -9,7 +9,7 @@ import {
   type ToolSelection,
 } from './api.ts';
 function assertAccess(tool: ToolDefinition) {
-  if (tool.access !== 'normal' && tool.access !== 'readOnly')
+  if (tool.access !== 'normal' && tool.access !== 'always')
     throw new Error('Tool must declare its access: ' + tool.name);
 }
 

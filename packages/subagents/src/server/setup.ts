@@ -95,7 +95,7 @@ export function setup(ctx: Context) {
       mode: 'queue',
       origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
     });
-    signal.throwIfAborted();
+    assertAllowed();
     const { id: sessionId } = await sessions.createInitialized(
       { ownerId, title: childTitle(request.task) },
       origin,
@@ -113,7 +113,6 @@ export function setup(ctx: Context) {
         attachments: prepared.attachments,
       },
     );
-    assertAllowed();
     const run = execution.wake(sessionId);
     if (!run) throw new DomainError('unavailable', 'Could not admit child input');
     return { sessionId, runId: run.id };
@@ -158,7 +157,7 @@ export function setup(ctx: Context) {
       resolve: (id) =>
         defineTool({
           name: 'list_agents',
-          access: 'readOnly',
+          access: 'always',
           label: 'List agents',
           description:
             'List the other agents in your ownership tree, with their sessions and latest run status.',

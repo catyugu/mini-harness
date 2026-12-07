@@ -38,7 +38,7 @@ export function setup(ctx: Context) {
       resolve: (sessionId) =>
         defineTool({
           name: 'load_skill',
-          access: 'readOnly',
+          access: 'always',
           label: 'Load skill',
           description: 'Read the instructions for an available skill by name.',
           parameters: Type.Object(

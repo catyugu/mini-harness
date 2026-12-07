@@ -19,10 +19,10 @@ export interface ToolResult {
   details?: Record<string, unknown>;
   elapsedMs?: number;
 }
-export type ToolAccess = 'normal' | 'readOnly';
+export type ToolAccess = 'normal' | 'always';
 
 export interface ToolDefinition<Arguments = Record<string, any>> extends ToolSchema {
-  /** readOnly permits both access modes; normal requires Normal mode. */
+  /** always permits both access modes; normal requires Normal mode. */
   access: ToolAccess;
   /** Tags are interpreted by the tool consumer. */
   tags?: readonly string[];

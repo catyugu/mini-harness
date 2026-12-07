@@ -101,7 +101,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
   });
   register({
     name: 'terminal_read',
-    access: 'readOnly',
+    access: 'always',
     description: 'Read the terminal screen as text. Pass the previous revision to wait for newer output; the result replaces the earlier text instead of extending it.',
     parameters: Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
     visible: terminals.has,
@@ -110,7 +110,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
   });
   register({
     name: 'terminal_list',
-    access: 'readOnly',
+    access: 'always',
     description: 'List the open and exited terminals owned by this conversation.',
     parameters: Type.Object({}, { additionalProperties: false }),
     visible: (id) => canOpen(id) || terminals.has(id),

@@ -135,7 +135,7 @@ function setup(ctx: Context) {
       resolve: (id) =>
         defineTool({
           name: 'read_context',
-          access: 'readOnly',
+          access: 'always',
           label: 'Read original context',
           description:
             'Read an original message, attachment or tool result by its session entry ID. Large text results are paged.',
