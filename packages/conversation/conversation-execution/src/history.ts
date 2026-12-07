@@ -9,7 +9,7 @@ import { projectToolResult, type ToolContentProjection } from './tool-projection
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isRunning, type RunHistoryEntry } from './shared/stream.ts';
 
-import type { runRecords } from './run-records.ts';
+import { runOnBranch, type runRecords } from './run-records.ts';
 
 const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
 
@@ -19,9 +19,15 @@ export function projectTimeline(
   records: ReturnType<typeof runRecords> = [],
   leafId = log.leafId,
   projectContent?: ToolContentProjection,
+  activeRunId?: string,
 ) {
   const branch = log.branch(leafId);
   const branchIds = new Set(branch.map(({ id }) => id));
+  const settlements = records.filter(({ data }) => !isRunning(data)).filter((record) =>
+    runOnBranch(record, branchIds, leafId),
+  );
+  const visibleRuns = new Set(settlements.map(({ data }) => data.id));
+  if (activeRunId && leafId === log.leafId) visibleRuns.add(activeRunId);
   const timeline: RunHistoryEntry[] = [];
   const calls = new Map<string, unknown>();
   const toolArguments = ({ toolCallId }: NativeToolMessage, owner: string) =>
@@ -31,13 +37,11 @@ export function projectTimeline(
   let runId: string | undefined;
   function advance(before: number) {
     for (; records[index] && records[index].seq < before; index++) {
-      const { parentId, data: run } = records[index];
+      const { data: run } = records[index];
+      if (!visibleRuns.has(run.id)) continue;
       runId = isRunning(run) ? run.id : undefined;
       const { id, state, error, createdAt, finishedAt } = run;
-      if (
-        (parentId === null || branchIds.has(parentId)) &&
-        (state === 'failed' || state === 'cancelled' || state === 'interrupted')
-      )
+      if (state === 'failed' || state === 'cancelled' || state === 'interrupted')
         timeline.push({ type: 'termination', id, state, error, createdAt, finishedAt });
     }
   }
@@ -53,7 +57,7 @@ export function projectTimeline(
     }
   }
   advance(Infinity);
-  return { timeline, leafId, model, thinkingLevel };
+  return { timeline, leafId, model, thinkingLevel, settled: settlements.at(-1)?.data };
 }
 
 /** Project the same committed entry for history and incremental replay. */

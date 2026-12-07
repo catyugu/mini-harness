@@ -13,7 +13,7 @@ import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo }
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { projectTool, type ToolContentProjection } from './tool-projection.ts';
-import { recordRun, runAnswer, runRecords, settlement, settledPrefix } from './run-records.ts';
+import { recordRun, runAnswer, runRecords, runOnBranch, settlement, settledPrefix } from './run-records.ts';
 import { withExecutionInput, type PreparedRevision } from './execution-input.ts';
 import { assertCompleteHistory, assertHistoryPointer, snapshotEntries } from './fork.ts';
 import type { AcceptedInput, BranchSelectionInput, ConversationExecutionPort, ForkInput, RevisionInput, RunSubmission } from './api.ts';
@@ -187,8 +187,12 @@ export class ConversationExecution implements ConversationExecutionPort {
     const run = this.activeRuns.get(id);
     if (run) return this.projectRun(id, run);
     if (this.registry.logError(id)) return;
-    const latest = runRecords(this.registry, id, { limit: 1 })[0]?.data;
-    if (latest && !isRunning(latest)) return latest;
+    const records = runRecords(this.registry, id, { keyPrefix: settledPrefix });
+    if (!records.length) return;
+    return this.registry.inspectLog(id, (log) => {
+      const branchIds = new Set(log.branch().map(({ id }) => id));
+      return records.reverse().find((record) => runOnBranch(record, branchIds, log.leafId))?.data;
+    });
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
@@ -386,17 +390,25 @@ export class ConversationExecution implements ConversationExecutionPort {
       });
   }
 
-  history(id: string, leafId?: string | null) {
+  private projectHistory(id: string, leafId?: string | null, activeRunId?: string) {
+    this.registry.assertAvailable(id);
     return this.registry.inspectLog(id, (log) =>
-      projectTimeline(log, runRecords(this.registry, id), leafId, this.toolContent(id)),
+      projectTimeline(log, runRecords(this.registry, id), leafId, this.toolContent(id), activeRunId),
     );
   }
 
+  history(id: string, leafId?: string | null) {
+    const { settled, ...history } = this.projectHistory(id, leafId, this.currentRun(id)?.id);
+    return history;
+  }
+
   snapshot(id: string) {
+    const active = this.activeRuns.get(id);
+    const { settled, ...history } = this.projectHistory(id, undefined, active?.handle.id);
     return {
-      ...this.history(id),
-      ...(this.activeRuns.get(id)?.activity() ?? { partial: '', records: [] }),
-      run: this.info(id),
+      ...history,
+      ...(active?.activity() ?? { partial: '', records: [] }),
+      run: active ? this.projectRun(id, active) : settled,
     };
   }
 

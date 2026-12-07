@@ -68,7 +68,7 @@ test('the web Profile runs end to end with a replacement session backend', async
   );
 
   const exported = await request('/sessions/export', 'POST', { ids: [id] });
-  assert.equal(exported.body.version, 3);
+  assert.equal(exported.body.version, 4);
   assert.deepEqual(
     exported.body.sessions.map((session: { id: string }) => session.id),
     [id, child.id],

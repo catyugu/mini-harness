@@ -49,7 +49,7 @@ function setupRoutes(ctx: Context) {
     if (!Array.isArray(input?.ids) || input.ids.length > 200)
       return new HttpReply(400, { error: 'Invalid selection' });
     const document = {
-      version: 3,
+      version: 4,
       exportedAt: new Date().toISOString(),
       sessions: sessions.export(input.ids),
     };

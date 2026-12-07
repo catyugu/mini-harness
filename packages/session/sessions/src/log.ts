@@ -29,6 +29,7 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
   }
 
   select(leafId: string | null, expectedLeafId: string | null) {
+    if (this.closed) throw new Error('Session log is closed');
     this.assertLeaf(expectedLeafId);
     if (leafId !== this.leafId) this.persist({ type: 'branch-selection' }, leafId, expectedLeafId);
   }

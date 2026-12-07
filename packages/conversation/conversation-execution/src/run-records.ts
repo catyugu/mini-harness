@@ -1,3 +1,4 @@
+import type { PluginEntry } from '@mini-harness/sessions/log-api';
 import type { PluginRecordQuery, Sessions } from '@mini-harness/sessions/records';
 import { transcriptMessage } from './transcript.ts';
 import { isRunning, type RunInfo } from './shared/stream.ts';
@@ -7,6 +8,16 @@ const namespace = 'runs/history';
 
 export function runRecords(sessions: Sessions, id: string, query?: PluginRecordQuery) {
   return sessions.pluginRecords<RunInfo>(id, namespace, query);
+}
+
+export function runOnBranch(
+  { parentId, data: run }: PluginEntry<RunInfo>,
+  branchIds: ReadonlySet<string>,
+  leafId: string | null,
+) {
+  return run.inputEntryId === null
+    ? parentId === leafId
+    : branchIds.has(run.inputEntryId) && (parentId === null || branchIds.has(parentId));
 }
 
 export function settlement(sessions: Sessions, id: string, runId: string) {
