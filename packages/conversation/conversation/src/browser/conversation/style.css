@@ -350,24 +350,19 @@ button.file-card:hover {
   border-radius: var(--radius-lg);
 }
 .message-actions {
+  --message-action-size: 24px;
   display: flex;
   align-items: center;
   gap: 2px;
   padding-top: 3px;
-  min-height: 28px;
+  min-height: var(--message-action-size);
 }
 .message-actions .message-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  padding: 5px;
-  border: 0;
+  flex: none;
+  min-width: var(--message-action-size);
+  min-height: var(--message-action-size);
+  padding: 4px;
   border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
 }
 .message-actions .message-action:is(:hover, :focus-visible) {
   background: var(--hover);
@@ -391,10 +386,8 @@ button.file-card:hover {
   margin: 0 8px 0 0;
 }
 @media (max-width: 860px) {
-  .message-actions .message-action {
-    flex-basis: 36px;
-    min-width: 36px;
-    min-height: 36px;
+  .message-actions {
+    --message-action-size: var(--control);
   }
 }
 .tool-arguments {
