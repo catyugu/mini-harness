@@ -54,6 +54,12 @@ With Subagents enabled, ask the model to spawn a child for a fresh task or fork 
 
 Expand the conversation tree to view descendants. Use checkboxes for bulk export or permanent deletion; selecting a parent includes its descendants. Stop active conversations before exporting. Exports contain metadata, the complete native JSONL histories and original attachments. Deletion drains affected work and removes the selected trees and their owned files. There is no archive state.
 
+## Answer questions from the agent
+
+When the agent asks a question, a panel appears above the message box. Pick an option or enter your own answer. For multiple-choice questions, you can add text alongside your selections. Use **Previous** and **Next** to move through a batch, then select **Submit answers**. You can skip any question or decline the batch.
+
+You can collapse a question while you handle a Terminal approval or switch conversations. Your draft stays available in the current browser page until the question ends. The deadline continues to run, and Terminal approvals still require their own decision.
+
 ## Enable tools and set permissions
 
 Use **Settings → Built-in plugins → Optional plugins** to toggle Files, Skills, Subagents, Terminal, Session helper and other optional bundled capabilities. Configure Agent and enabled Subagents or Terminal from the Plugins page, which also manages local plugins. Built-in infrastructure is listed for reference in Settings. Session helper supplies message copy and edit/resend actions. Tool availability updates at the next model turn. Unloading a tool revokes its outstanding invocations while unrelated work can continue.

@@ -35,3 +35,5 @@ Standard mode asks before a recognized dangerous command. Detection handles simp
 Standard mode asks for explicit approval to open an interactive terminal. **Allow once** applies to the requested terminal. **Allow for session** covers this conversation's pending and future terminal requests, including after the current terminal closes or the Run ends. Child conversations need their own grants. Full access can open terminals directly. Terminal grants cover interactive program execution, including future raw input to an open terminal.
 
 The conversation's permissions are checked again before startup. **Revoke Shell approvals** clears remembered command and terminal grants and closes explicitly approved terminals. A terminal opened under Full access closes if it loses that access. Read-only closes all affected terminals. See [the security model](../../../SECURITY.md).
+
+The Web view contributes active approvals to the [composer panel stack](../../ui/ui-primitives/README.md#disclosure-stack). Collapsing a panel leaves the approval deadline running.

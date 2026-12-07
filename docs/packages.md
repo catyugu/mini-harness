@@ -49,6 +49,8 @@ The source tree keeps related private packages together at any workspace depth. 
 
 ## Interaction features
 
+- [questions](../packages/questions/README.md) owns user questions, answer validation, deadlines and the default tools.
+
 - [agent-web](../packages/agent/agent-web/README.md) renders and submits Agent settings in the Web Profile.
 - [conversation](../packages/conversation/conversation/README.md): Conversation views, browser projections, composer and navigation.
 - [conversation-title](../packages/conversation/conversation-title/README.md): Optional model-generated titles.

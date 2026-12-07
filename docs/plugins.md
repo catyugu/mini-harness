@@ -29,4 +29,6 @@ Optional presentation metadata (`title`, `description`, and `icon`) supplies lab
 | HTTP and projection updates                                      | [Transport](../packages/transport/README.md), [UI Runtime](../packages/web/ui-runtime/README.md)                                                                                                                                                                      |
 | Browser contributions                                            | [UI Slots](../packages/ui/ui-slots/README.md), [UI Layout](../packages/ui/ui-layout/README.md), [Conversation](../packages/conversation/conversation/README.md), [File Preview](../packages/files/file-preview/README.md), [Settings](../packages/settings/README.md) |
 
+For user input through a custom tool or across sessions, use the [Questions service](../packages/questions/README.md#service-and-persistence).
+
 The [package index](packages.md) lists the rest of the shipped capabilities. The [examples](examples/README.md) use the public SDK; use them instead of importing private workspace modules.

@@ -9,7 +9,9 @@
     "./markdown": "./src/browser/markdown.ts",
     "./primitives": "./src/browser/primitives.ts",
     "./plugin/ui-primitives": "./src/browser/setup.ts",
-    "./sdk/ui-primitives": "./src/browser/api.ts"
+    "./sdk/ui-primitives": "./src/browser/api.ts",
+    "./disclosure-stack": "./src/browser/disclosure-stack.ts",
+    "./sdk/ui-primitives/disclosure-stack": "./src/browser/disclosure-stack.ts"
   },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*"

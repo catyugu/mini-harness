@@ -856,3 +856,22 @@
     overflow-wrap: anywhere;
   }
 }
+
+@layer primitives {
+  .ui-disclosure-stack:not([hidden]) {
+    display: grid;
+    gap: 0.35rem;
+    margin-bottom: 0.5rem;
+    max-height: 48dvh;
+    overflow: auto;
+  }
+  .ui-disclosure-panel {
+    min-width: 0;
+  }
+  .ui-disclosure-panel-body {
+    padding: 0.25rem 0.65rem 0.65rem;
+    max-height: 38dvh;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+}

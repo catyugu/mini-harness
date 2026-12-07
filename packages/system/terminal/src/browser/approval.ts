@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { mountApprovals } from './approval-panel.ts';
+import { approvalPanel } from './approval-panel.ts';
 import { iconButton } from '@mini-harness/ui-primitives/primitives';
 
 function registerClearCommands(ctx: Context) {
@@ -33,8 +33,35 @@ function registerClearCommands(ctx: Context) {
 }
 
 export function registerApprovals(ctx: Context) {
-  ctx.effect(() =>
-    ctx.miniSlots.register('conversation.composer-header', (signal) => mountApprovals(ctx, signal)),
-  );
+  const { miniSelection: selection, miniShellApprovals: approvals, miniSlots: slots } = ctx;
+  const signal = ctx.fiber.signal;
+  const panels = new Map<string, () => void>();
+  function render() {
+    const pending = approvals.get().filter(({ sessionId }) => sessionId === selection.activeConversation);
+    const ids = new Set(pending.map(({ id }) => id));
+    for (const [id, remove] of panels) {
+      if (ids.has(id)) continue;
+      remove();
+      panels.delete(id);
+    }
+    for (const approval of pending) {
+      if (panels.has(approval.id)) continue;
+      panels.set(
+        approval.id,
+        slots.register(
+          'conversation.composer-panels',
+          (panelSignal) => approvalPanel(ctx, approval, panelSignal),
+          { order: -10 },
+        ),
+      );
+    }
+  }
+  ctx.effect(() => () => {
+    for (const remove of panels.values()) remove();
+    panels.clear();
+  });
+  approvals.subscribe(render, signal);
+  selection.subscribe(render, signal);
+  render();
   registerClearCommands(ctx);
 }

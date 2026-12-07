@@ -2,6 +2,7 @@ import type { RunProjection, RunProjectionState } from '../run-projection-api.ts
 import { hasContent } from './timeline.ts';
 import type { Context } from 'mini-harness/cordis';
 import { scopedElements, fromMarkup } from '@mini-harness/ui-primitives/primitives';
+import { DisclosureStack } from '@mini-harness/ui-primitives/disclosure-stack';
 import { createRunSummary } from './run-summary.ts';
 import { renderQueue } from './queue-view.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
@@ -21,6 +22,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
       <div id="runSummary" class="run-summary ui-content-width" aria-label="Latest run" hidden><span></span><time></time></div>
       <div class="composer-wrap ui-content-width">
         <div id="composerHeader"></div>
+        <div id="composerPanels"></div>
         <div id="queuedMessages" class="queued-messages" hidden></div>
         <div id="status" class="status" role="status"></div>
         <div id="runError" class="status error" role="status"></div>
@@ -38,6 +40,9 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-footer', element('composerFooter')));
   ctx.effect(() => ctx.miniSlots.define('conversation.history', element('conversationHistory'), 'single'));
   ctx.effect(() => ctx.miniSlots.define('conversation.composer-header', element('composerHeader')));
+  const panels = new DisclosureStack();
+  element('composerPanels').append(panels.node);
+  ctx.effect(() => ctx.miniSlots.define('conversation.composer-panels', panels.place));
   ctx.effect(() => ctx.miniSlots.define('workspace.welcome', element('workspaceWelcome'), 'single'));
   const showRun = createRunSummary(element('runSummary'), (dispose) => ctx.effect(() => dispose));
   let previous: ReturnType<typeof runs.get> | undefined;

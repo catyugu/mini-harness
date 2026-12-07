@@ -47,6 +47,7 @@
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/plugins": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/questions": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*",

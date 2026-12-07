@@ -61,6 +61,16 @@ plugins:
   - id: files-web
     module: mini-harness/plugins/files-web
     browserFor: files
+  - id: questions
+    module: mini-harness/plugins/questions
+  - id: question-tools
+    module: mini-harness/plugins/question-tools
+  - id: questions-web
+    module: mini-harness/plugins/questions-web
+  - id: questions-view
+    browser: mini-harness/plugins/questions-view
+    browserFor: questions
+    styles: [../packages/questions/src/browser/style.css]
   - id: terminal-web
     module: mini-harness/plugins/terminal-web
   - id: terminal-view

@@ -93,6 +93,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.composer-submit': { kind: 'single' };
     'conversation.composer-primary': { kind: 'single' };
     'conversation.composer-header': { kind: 'list' };
+    'conversation.composer-panels': { kind: 'list' };
     'conversation.composer-footer': { kind: 'list' };
     'conversation.composer-view': { kind: 'single' };
   }

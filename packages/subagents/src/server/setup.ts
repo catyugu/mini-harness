@@ -82,7 +82,10 @@ export function setup(ctx: Context) {
     if (kind === 'fork') {
       if (!executionId)
         throw new DomainError('invalid_input', 'Fork requires a recorded conversation tool call');
-      origin = { sessionId: ownerId, entryId: execution.toolCallParent(ownerId, executionId, callId) };
+      origin = {
+        sessionId: ownerId,
+        entryId: execution.toolCallPosition(ownerId, executionId, callId).parentId,
+      };
     }
     return execution.createAndStart({
       ownerId,

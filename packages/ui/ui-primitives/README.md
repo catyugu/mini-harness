@@ -33,6 +33,10 @@ The built-in composer uses the same choice picker for sending mode and thinking 
 
 Use `bindPopover(trigger, panel, signal, options)` for native popovers. The returned function opens the panel with the trigger as its source. The binding tracks the trigger's position and the panel's size while open and reflects native visibility in `aria-expanded`.
 
+## Disclosure stack
+
+Use `disclosurePanel(title, body)` from `mini-harness/ui-primitives/disclosure-stack` for a panel in an ordered stack. Pass the contributed panels to `DisclosureStack.place` in display order. It manages which panel is expanded as contributions appear or leave. The Conversation view connects the stack to the `conversation.composer-panels` slot. `revealDisclosure` expands and focuses a panel from another control.
+
 ## Markdown and lifecycle
 
 The internal [`renderMarkdown`](src/browser/markdown.ts) helper parses with the pinned Marked distribution and sanitizes the result with DOMPurify. It allows a defined subset of elements and attributes, removes arbitrary classes, gives external links safe new-window attributes, and wraps tables for horizontal scrolling. Links use a theme color, and callers can supply decorative icons for destinations they recognize. Task lists display disabled checkboxes that preserve the checked state from the Markdown source. Code blocks include copy controls. These helpers are internal to native views.

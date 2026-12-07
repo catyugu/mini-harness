@@ -602,7 +602,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     });
   }
 
-  toolCallParent(id: string, runId: string, callId: string) {
+  toolCallPosition(id: string, runId: string, callId: string) {
     if (this.currentRun(id)?.id !== runId)
       throw new DomainError('not_found', 'Tool call not found in active conversation history');
     return this.registry.inspectLog(id, (log) => {
@@ -614,7 +614,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           message.message.role === 'assistant' &&
           message.message.content.some((part) => part.type === 'toolCall' && part.id === callId)
         )
-          return entry.parentId;
+          return { entryId: entry.id, parentId: entry.parentId };
         entryId = entry.parentId;
       }
       throw new DomainError('not_found', 'Tool call not found in active conversation history');
