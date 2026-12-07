@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
+import { data, payload } from '@mini-harness/ui-runtime/http';
 import {
   button,
   confirmAction,
@@ -134,10 +134,7 @@ export function providerManager(
                 return;
               remove.disabled = true;
               try {
-                await browserRequest(ctx, '/providers', {
-                  ...payload('DELETE', { id: provider.id }),
-                  signal,
-                });
+                await data('/providers', payload('DELETE', { id: provider.id }));
                 await refreshAfterCommit('Provider removed.');
                 add.focus();
               } catch (error) {

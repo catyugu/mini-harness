@@ -7,6 +7,6 @@
     "./plugin/session-helper": "./src/browser/setup.ts"
   },
   "dependencies": {
-    "@mini-harness/ui-runtime": "workspace:*"
+    "@mini-harness/conversation": "workspace:*"
   }
 }

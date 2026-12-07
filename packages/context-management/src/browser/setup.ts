@@ -2,7 +2,6 @@ import type { Context } from 'mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/conversation/browser/composer-api';
 import type { RunProjection } from '@mini-harness/conversation/browser/run-projection-api';
 import type { RecordRenderer } from '@mini-harness/conversation/browser/history-api';
-import type { ConversationBrowserPort } from '@mini-harness/conversation/browser/navigation-api';
 import type { SettingsContribution } from '@mini-harness/settings/browser/api';
 import type { SlotRenderer } from '@mini-harness/ui-slots/browser/api';
 import type { BrowserProjection } from '@mini-harness/ui-runtime/projection-api';
@@ -125,13 +124,13 @@ function profileSettings(ctx: Context) {
 }
 
 function mountStats(ctx: Context) {
-  const browser: ConversationBrowserPort = ctx.harnessBrowser;
+  const selection = ctx.miniSelection;
   const runs: RunProjection = ctx.miniRunProjection;
   const signal = ctx.fiber.signal;
   const updates = new EventTarget();
   const drafts = new Map<string, ContextSettings>();
   const { read: defaults } = profileSettings(ctx);
-  const workspace = () => browser.workspace()?.workspaceId;
+  const workspace = () => selection.selectedWorkspace;
   let draftWorkspace = workspace();
   let state: ContextState | undefined;
   let id: string | undefined;
@@ -165,7 +164,7 @@ function mountStats(ctx: Context) {
   }
 
   function select() {
-    const next = browser.session()?.id;
+    const next = selection.activeConversation;
     if (id === next) return;
     controller.abort();
     controller = new AbortController();
@@ -175,7 +174,7 @@ function mountStats(ctx: Context) {
     void refresh();
   }
   runs.subscribe(['status'], publish, signal);
-  browser.onConversationChange(() => {
+  selection.subscribe(() => {
     select();
     const next = workspace();
     if (next !== draftWorkspace) {
@@ -286,7 +285,7 @@ function mountStats(ctx: Context) {
       '/sessions/' + encodeURIComponent(sessionId) + '/compact',
       { method: 'POST' },
     );
-    if (!compacted && id === sessionId) browser.report('Nothing to compact.');
+    if (!compacted && id === sessionId) ctx.emit('conversation/feedback', 'Nothing to compact.');
   };
 
   ctx.effect(() =>
@@ -385,7 +384,7 @@ function setup(ctx: Context) {
     history.effect(() => history.miniMessages.registerRecord('context-management', 'checkpoint', checkpoint));
   });
   ctx.inject(
-    ['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'harnessBrowser'],
+    ['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'miniSelection'],
     mountStats,
   );
   ctx.inject(['miniSettingsRegistry', 'miniModels'], (settings) => {

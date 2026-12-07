@@ -14,7 +14,12 @@
     "./plugin/ui-models": "./src/manifests/administration.ts",
     "./sdk/models": "./src/server/api.ts",
     "./sdk/models/catalog": "./src/shared/catalog.ts",
-    "./sdk/models/selection": "./src/server/selection.ts"
+    "./sdk/models/selection": "./src/server/selection.ts",
+    "./browser/model-picker": "./src/browser/model-picker.ts",
+    "./sdk/models/browser": "./src/browser/api.ts",
+    "./sdk/models/model-picker": "./src/browser/model-picker.ts",
+    "./plugin/model-controls": "./src/browser/composer.ts",
+    "./plugin/model-settings": "./src/browser/administration.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

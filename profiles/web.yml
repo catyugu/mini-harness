@@ -60,7 +60,10 @@ plugins:
     browserFor: files
   - id: terminal-web
     module: mini-harness/plugins/terminal-web
+  - id: terminal-view
+    browser: mini-harness/plugins/terminal-view
     browserFor: terminal
+    styles: [../packages/system/terminal/src/browser/style.css]
   - id: skills-web
     module: mini-harness/plugins/skills-web
     browserFor: skills
@@ -68,6 +71,12 @@ plugins:
     module: mini-harness/plugins/ui-settings
   - id: model-admin
     module: mini-harness/plugins/ui-models
+  - id: model-controls
+    browser: mini-harness/plugins/model-controls
+    styles: [../packages/model/models/src/browser/style.css]
+  - id: model-settings
+    browser: mini-harness/plugins/model-settings
+    styles: [../packages/model/models/src/browser/style.css]
   - id: plugins
     module: mini-harness/plugins/ui-plugins
   - id: core:ui
@@ -82,8 +91,14 @@ plugins:
   - id: workspace-navigation
     browser: mini-harness/plugins/workspace-navigation
     styles: [../packages/conversation/conversation/src/browser/workspace/style.css]
-  - id: conversation-state
-    module: mini-harness/plugins/conversation-state
+  - id: conversation-replay-web
+    module: mini-harness/plugins/conversation-replay-web
+  - id: selection
+    browser: mini-harness/plugins/conversation-selection
+  - id: run-projection
+    browser: mini-harness/plugins/conversation-run-projection
+  - id: message-extensions
+    browser: mini-harness/plugins/conversation-messages
   - id: conversation
     browser: mini-harness/plugins/conversation
     styles: [../packages/conversation/conversation/src/browser/conversation/style.css]

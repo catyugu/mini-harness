@@ -1,7 +1,10 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { choicePicker } from '@mini-harness/ui-primitives/primitives';
-import { modelCandidates, thinkingPreference } from '../shared/selection.ts';
+import { thinkingPreference } from '../shared/selection.ts';
+
+import { createModelPicker } from './model-picker.ts';
+import { previewModel } from './selection.ts';
 
 const thinkingLabels: Record<ThinkingLevel, string> = {
   off: 'Off',
@@ -13,31 +16,12 @@ const thinkingLabels: Record<ThinkingLevel, string> = {
   max: 'Max',
 };
 
-export function previewModel(ctx: Context, options: ModelOptions, mode: string | undefined) {
-  const { history } = ctx.miniRunProjection.get();
-  const { models, recent } = ctx.miniModels.get();
-  const choices = modelCandidates(
-    options.model,
-    history?.model,
-    recent ?? undefined,
-    Boolean(ctx.harnessBrowser.session()?.ownerId) || mode === 'steer',
-  );
-  for (const choice of choices) {
-    const model = models.find(
-      (model) =>
-        model.configured &&
-        model.provider === choice.provider &&
-        (choice.id === undefined || model.id === choice.id),
-    );
-    if (model) return model;
-  }
-}
-
-export function mountModelControls(ctx: Context, signal: AbortSignal) {
+function mountModelControls(ctx: Context, signal: AbortSignal) {
   const { miniComposer: model, miniRunProjection: runs } = ctx;
   const root = document.createElement('div');
   root.className = 'model-controls ui-row';
-  const modelPicker = ctx.miniModels.createPicker(
+  const modelPicker = createModelPicker(
+    ctx.miniModels,
     (choice) => {
       const old = model.draft().options.model;
       if (old?.provider !== choice?.provider || old?.id !== choice?.id)
@@ -92,3 +76,14 @@ export function mountModelControls(ctx: Context, signal: AbortSignal) {
   render();
   return root;
 }
+
+export default {
+  inject: ['miniModels', 'miniComposer', 'miniRunProjection', 'miniSelection', 'miniSessions', 'miniSlots'],
+  apply(ctx: Context) {
+    ctx.effect(() =>
+      ctx.miniSlots.register('conversation.composer-primary', (signal) => mountModelControls(ctx, signal), {
+        key: 'primary',
+      }),
+    );
+  },
+};

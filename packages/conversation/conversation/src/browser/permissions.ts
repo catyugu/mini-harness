@@ -5,7 +5,8 @@ import { icon } from '@mini-harness/ui-primitives/icons';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 
 function setup(ctx: Context) {
-  const { harnessBrowser: browser, miniSelection: selection } = ctx;
+  const selection = ctx.miniSelection;
+  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const draftModes = new Map<string, ConversationPermission>();
   const changes = new EventTarget();
   let persisted: { id: string; mode: ConversationPermission } | undefined;
@@ -43,7 +44,7 @@ function setup(ctx: Context) {
     const current = (visit = selection.signal);
     changed();
     void refresh().catch((error) => {
-      if (current === selection.signal && error?.name !== 'AbortError') browser.report(error);
+      if (current === selection.signal && error?.name !== 'AbortError') report(error);
     });
   }
   selection.subscribe(selected, ctx.fiber.signal);
@@ -121,7 +122,7 @@ function setup(ctx: Context) {
                 permissionButton.focus();
                 if (value === permission()) return;
                 permissionButton.disabled = true;
-                await setPermission(value).catch(browser.report);
+                await setPermission(value).catch(report);
                 permissionButton.disabled = false;
               };
               return option;
@@ -149,6 +150,6 @@ function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['harnessBrowser', 'miniSelection', 'miniSlots', 'miniProjections'],
+  inject: ['miniSelection', 'miniSlots', 'miniProjections'],
   apply: setup,
 };

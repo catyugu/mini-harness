@@ -7,7 +7,7 @@ const setup = (ctx: Context) => {
   mountConversationLayout(ctx, ctx.miniRunProjection);
   function focusDraft() {
     layout.closeDrawer();
-    state.dispatchEvent(new Event('focus-composer'));
+    window.dispatchEvent(new Event('mini-harness:focus-composer'));
   }
   ctx.effect(() =>
     ctx.miniSlots.register(
@@ -33,21 +33,21 @@ const setup = (ctx: Context) => {
       { key: 'new-conversation', order: -1 },
     ),
   );
-  state.addEventListener(
-    'open',
-    () => {
+  let active = state.activeConversation;
+  state.subscribe(() => {
+    if (state.activeConversation === active) return;
+    active = state.activeConversation;
+    if (active) {
       pages.open();
       layout.closeDrawer();
-    },
-    { signal },
-  );
-  state.addEventListener('draft', focusDraft, { signal });
+    }
+  }, signal);
 };
 
 export default {
   inject: [
     'miniSelection',
-    'harnessBrowser',
+    'miniSessions',
     'miniLayout',
     'miniPages',
     'miniHeader',

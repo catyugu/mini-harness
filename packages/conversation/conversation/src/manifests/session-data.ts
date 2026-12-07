@@ -3,7 +3,7 @@ import { setupSessionData } from '../server/setup.ts';
 
 export const metadata: PluginInfo = {
   title: 'Session data',
-  description: 'Live conversation selection and navigation',
+  description: 'Live conversation catalog and search',
   browser: 'packages/conversation/conversation/src/browser/session-data/setup.js',
 };
 

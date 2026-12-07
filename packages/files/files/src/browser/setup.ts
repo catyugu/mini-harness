@@ -34,7 +34,7 @@ function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['harnessBrowser', 'miniProjections', 'miniTabs', 'miniComposer'],
+  inject: ['miniSelection', 'miniWorkspaces', 'miniProjections', 'miniTabs', 'miniComposer'],
   provide: ['miniFileTree'],
   apply: setup,
 };

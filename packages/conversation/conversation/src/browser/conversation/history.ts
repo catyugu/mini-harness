@@ -3,7 +3,7 @@ import { createMessageView } from './messages.ts';
 
 function mountHistory(ctx: Context, signal: AbortSignal) {
   const {
-    harnessBrowser: browser,
+    miniSelection: selection,
     miniRunProjection: runs,
     miniComposer: composer,
     miniMessages: extensions,
@@ -22,11 +22,10 @@ function mountHistory(ctx: Context, signal: AbortSignal) {
     messages,
     extensions,
     () => {
-      const session = browser.session();
       const { history } = runs.get();
       return {
-        workspaceId: session?.workspaceId ?? undefined,
-        sessionId: session?.id,
+        workspaceId: selection.selectedWorkspace,
+        sessionId: selection.activeConversation,
         leafId: history?.leafId,
       };
     },
@@ -53,7 +52,7 @@ function mountHistory(ctx: Context, signal: AbortSignal) {
 }
 
 export default {
-  inject: ['harnessBrowser', 'miniRunProjection', 'miniComposer', 'miniMessages', 'miniSlots'],
+  inject: ['miniSelection', 'miniSessions', 'miniRunProjection', 'miniComposer', 'miniMessages', 'miniSlots'],
   apply(ctx: Context) {
     ctx.effect(() =>
       ctx.miniSlots.register('conversation.history', (signal) => mountHistory(ctx, signal), {

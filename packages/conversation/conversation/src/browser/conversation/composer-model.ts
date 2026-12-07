@@ -1,10 +1,9 @@
 import type { Context } from 'mini-harness/cordis';
-import { attachmentLimits } from '@mini-harness/input/attachment';
-import { decodedSize } from './attachment-card.ts';
+import { attachmentLimits, decodedSize, imageMimeType } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
-import { readFailedInput, reviseInput, sendInput } from '../inbox-client.ts';
+import { readFailedInput, reviseInput, sendInput } from '../execution-client.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import type { Completer, ComposerDraft, ComposerModel } from '../composer-api.ts';
 import { CommandRegistry } from './commands.ts';
@@ -13,7 +12,7 @@ interface Draft {
   text: string;
   attachments: (Attachment & { originalIndex?: number })[];
   options: ModelOptions;
-  revision?: { title: string; target: RevisionTarget; imageCount: number };
+  revision?: { target: RevisionTarget; imageCount: number; missingAttachments: readonly string[] };
   cursor?: { start: number; end: number };
   version: number;
   loading: number;
@@ -30,12 +29,7 @@ interface Drafts {
 
 export function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
-  const {
-    miniConversation: control,
-    miniSelection: selection,
-    miniRunProjection: runs,
-    miniSessions: sessions,
-  } = ctx;
+  const { miniSelection: selection, miniRunProjection: runs, miniSessions: sessions } = ctx;
   const changes = new EventTarget();
   const commands = new CommandRegistry(),
     completions = new Map<string, Completer>();
@@ -75,6 +69,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
       change();
     }
   }, signal);
+  sessions.subscribe(() => {
+    for (const id of drafts.keys()) {
+      if (!id.startsWith('workspace:') && !sessions.find(id)) drafts.delete(id);
+    }
+  }, signal);
   function clearAccepted(owner: Drafts, current: Draft, version: number) {
     if (current.version === version) {
       if (owner.edit === current) delete owner.edit;
@@ -108,20 +107,22 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const origin = 'workspace:' + workspace;
       const owner = entryFor(origin);
       id = (await sessions.create(workspace)).id;
+      await ctx.parallel('conversation/initialize', workspace, id);
       drafts.set(id, owner);
       drafts.delete(origin);
-      await ctx.parallel('conversation/initialize', workspace, id);
       if (!visit.aborted) {
-        void control.activate(id);
+        selection.selectConversation(id);
         visit = selection.signal;
+      } else if (key() === origin) {
+        change();
       }
     }
     if (revision) {
-      const run = await reviseInput(ctx, id, { ...input, ...revision });
+      const run = await reviseInput(id, { ...input, ...revision });
       if (!visit.aborted) await runs.refresh();
       return run;
     }
-    await sendInput(ctx, id, input);
+    await sendInput(id, input);
     if (!visit.aborted) void runs.refresh();
   }
 
@@ -172,7 +173,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (snapshot?.owner === current) return snapshot.value;
       const value = Object.freeze({
         text: current.text,
-        editTitle: current.revision?.title,
+        revision: current.revision && { missingAttachments: current.revision.missingAttachments },
         loading: current.loading > 0,
         awaitingAcceptance: Boolean(entry().submitting),
         attachmentError: current.attachmentError,
@@ -274,26 +275,39 @@ export function createComposerModel(ctx: Context): ComposerModel {
       delete entry().edit;
       change(true);
     },
-    beginEdit({ title, text, images, attachments, revision }) {
-      if (!selection.activeConversation) throw new Error('Open a conversation before editing a message.');
-      if (isRunning(runs.get().run) || busy()) throw new Error('Wait for the current operation to finish.');
-      const owner = entry();
-      const edit: Draft = {
+    async beginEdit({ sessionId, message, text, expectedLeafId }, caller) {
+      if (selection.activeConversation !== sessionId) return;
+      const request = AbortSignal.any([signal, caller, selection.signal]);
+      function assertEditable() {
+        if (runs.running() || busy()) throw new Error('Wait for the current operation to finish.');
+        if (runs.get().history?.leafId !== expectedLeafId)
+          throw new Error('Conversation changed; refresh before editing.');
+      }
+      assertEditable();
+      const missingAttachments: string[] = [];
+      let imageCount = 0;
+      const attachments = await Promise.all(
+        message.attachments.flatMap(({ id, data, name, mimeType }) => {
+          if (imageMimeType.test(mimeType)) {
+            return data ? [Promise.resolve({ name, mimeType, data, originalIndex: imageCount++ })] : [];
+          }
+          if (id)
+            return [
+              sessions.readAttachment(sessionId, id, request).then((data) => ({ name, mimeType, data })),
+            ];
+          missingAttachments.push(name);
+          return [];
+        }),
+      );
+      if (request.aborted) return;
+      assertEditable();
+      entry().edit = {
         ...blank(),
         text,
-        revision: { title, target: structuredClone(revision), imageCount: images.length },
-        attachments: [
-          ...structuredClone(images).map((file, originalIndex) => ({ ...file, originalIndex })),
-          ...structuredClone(attachments),
-        ],
+        attachments,
+        revision: { target: { sourceEntryId: message.id, expectedLeafId }, imageCount, missingAttachments },
       };
-      owner.edit = edit;
       change(true);
-      return () => {
-        if (owner.edit !== edit) return;
-        delete owner.edit;
-        if (owner === entry() && !signal.aborted) change();
-      };
     },
     matchCommands: (query) => commands.match(query),
     completer: (trigger) => completions.get(trigger),

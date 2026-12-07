@@ -1,32 +1,28 @@
-import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
-import type { ShellApproval } from '../shared/approval.ts';
-import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { mountApprovals } from './approval-panel.ts';
 import { iconButton } from '@mini-harness/ui-primitives/primitives';
 
 function registerClearCommands(ctx: Context) {
-  const browser = ctx.harnessBrowser;
+  const { miniSelection: selection, miniShellApprovals: approvals } = ctx;
   ctx.effect(() =>
     ctx.miniSlots.register('conversation.composer', (signal) => {
       const clear = iconButton('Revoke Shell approvals', 'shield');
       const render = () => {
-        clear.hidden = !browser.session();
+        clear.hidden = !selection.activeConversation;
       };
-      browser.onConversationChange(render, signal);
+      selection.subscribe(render, signal);
       render();
       clear.onclick = async () => {
-        const session = browser.session();
-        if (!session) return;
+        const id = selection.activeConversation;
+        const visit = selection.signal;
+        if (!id) return;
         clear.disabled = true;
         try {
-          await browserRequest(ctx, '/sessions/' + session.id + '/shell/approved-commands', {
-            method: 'DELETE',
-            signal,
-          });
-          browser.report('Shell approvals revoked.');
+          await approvals.revoke(id);
+          if (!signal.aborted && !visit.aborted)
+            ctx.emit('conversation/feedback', 'Shell approvals revoked.');
         } catch (error) {
-          if (!signal.aborted) browser.report(error instanceof Error ? error : new Error(String(error)));
+          if (!signal.aborted && !visit.aborted) ctx.emit('conversation/feedback', error);
         } finally {
           clear.disabled = false;
         }
@@ -36,16 +32,9 @@ function registerClearCommands(ctx: Context) {
   );
 }
 
-export const registerApprovals = async (ctx: Context) => {
-  const store = new RemoteStore(() => browserRequest<ShellApproval[]>(ctx, '/shell/approvals'));
-  await store.refresh();
-  ctx.effect(() => ctx.miniProjections.register('shell-approvals', store));
-  ctx.inject(['harnessBrowser', 'miniSlots', 'miniPrimitives'], (view) => {
-    view.effect(() =>
-      view.miniSlots.register('conversation.composer-header', (signal) =>
-        mountApprovals(view, store, signal),
-      ),
-    );
-    registerClearCommands(view);
-  });
-};
+export function registerApprovals(ctx: Context) {
+  ctx.effect(() =>
+    ctx.miniSlots.register('conversation.composer-header', (signal) => mountApprovals(ctx, signal)),
+  );
+  registerClearCommands(ctx);
+}

@@ -7,9 +7,9 @@ import {
   type RunEvent,
   type RunProjection as ReplaySnapshot,
 } from '@mini-harness/conversation-execution/stream';
-import { discardQueuedInput, readQueue, stopRun } from '../inbox-client.ts';
+import { discardQueuedInput, readProjection, readQueue, stopRun } from '../execution-client.ts';
 import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
-import { observeRun, readProjection } from '../run-client.ts';
+import { observeRun } from '../run-client.ts';
 
 type ProjectionContent = Omit<RunProjectionState, 'status'>;
 
@@ -39,7 +39,7 @@ function snapshotState({ timeline, leafId, model, thinkingLevel, partial, record
 }
 
 export function createRunProjection(ctx: Context): RunProjection {
-  const { miniSelection: selection, harnessBrowser: browser } = ctx;
+  const { miniSelection: selection, miniSessions: sessions } = ctx;
   const lifetime = ctx.fiber.signal;
   const subscriptions = new Set<{
     parts: readonly (keyof RunProjectionState)[];
@@ -192,9 +192,10 @@ export function createRunProjection(ctx: Context): RunProjection {
     if (visit ? !visit.signal.aborted : !selection.activeConversation) return;
     visit = selectedVisit();
     replace(emptyProjection());
+    void refresh();
   }, lifetime);
-  ctx.miniSessions.subscribe(() => {
-    const latest = browser.session()?.run;
+  sessions.subscribe(() => {
+    const latest = sessions.find(selection.activeConversation)?.run;
     if (latest && latest.id !== state.run?.id) void refresh();
   }, lifetime);
   ctx.effect(() =>
@@ -214,6 +215,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     }),
   );
 
+  void refresh();
   return {
     get: () => state,
     running: () => isRunning(state.run),
@@ -237,7 +239,7 @@ export function createRunProjection(ctx: Context): RunProjection {
       current.cancelling = request;
       replace(state);
       try {
-        const { cancelled } = await stopRun(ctx, current.id, run.id);
+        const { cancelled } = await stopRun(current.id, run.id);
         if (!currentRequest()) return;
         if (!cancelled) clear();
         if (!current.observing) await refresh();
@@ -251,7 +253,15 @@ export function createRunProjection(ctx: Context): RunProjection {
     cancelQueue(item) {
       const current = visit;
       if (current && !current.signal.aborted)
-        return syncQueue(current, () => discardQueuedInput(ctx, current.id, item));
+        return syncQueue(current, () => discardQueuedInput(current.id, item));
     },
   };
 }
+
+export default {
+  inject: ['miniSelection', 'miniSessions', 'miniProjections'],
+  provide: ['miniRunProjection'],
+  apply(ctx: Context) {
+    ctx.provide('miniRunProjection', createRunProjection(ctx));
+  },
+};

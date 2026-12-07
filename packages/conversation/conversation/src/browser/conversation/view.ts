@@ -8,7 +8,8 @@ import { isRunning } from '@mini-harness/conversation-execution/stream';
 
 export function mountConversationLayout(ctx: Context, runs: RunProjection) {
   const signal = ctx.fiber.signal;
-  const browser = ctx.harnessBrowser;
+  const { miniSelection: selection, miniSessions: sessions } = ctx;
+  const session = () => sessions.find(selection.activeConversation);
   const view = fromMarkup(`
     <div class="conversation">
       <section id="welcome" class="welcome">
@@ -43,23 +44,19 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
   const welcome = element('welcome');
   const history = element('conversationHistory');
   const feedback = element('operationFeedback');
-  const selection = ctx.miniSelection;
   const clearFeedback = () => feedback.replaceChildren();
-  selection.addEventListener(
-    'feedback',
-    (event) => {
-      const message = (event as CustomEvent<string | Error>).detail;
-      feedback.classList.toggle('error', message instanceof Error);
-      feedback.textContent = message instanceof Error ? message.message : message;
-      selection.signal.addEventListener('abort', clearFeedback, { once: true, signal });
-    },
-    { signal },
-  );
+  const report = (message: unknown) => {
+    feedback.classList.toggle('error', typeof message !== 'string');
+    feedback.textContent = message instanceof Error ? message.message : String(message);
+  };
+  ctx.on('conversation/feedback', report);
+  window.addEventListener('mini-harness:error', (event) => report((event as CustomEvent).detail), { signal });
+  selection.subscribe(clearFeedback, signal);
 
   function runStatus(state: RunProjectionState) {
     if (state.status === 'loading') return 'Loading conversation…';
     if (state.status === 'cancelling') return 'Cancelling…';
-    if (browser.session()?.waitingForUser) return 'Waiting for user…';
+    if (session()?.waitingForUser) return 'Waiting for user…';
     if (state.status === 'reconnecting') return 'Reconnecting…';
     if (state.run?.state === 'queued') return 'Queued…';
     const activity = [...state.records].reverse().find((record) => record.activity)?.activity;
@@ -70,11 +67,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
     const state = runs.get();
     if (previous?.run !== state.run) showRun(state.run);
     if (previous?.queue !== state.queue)
-      renderQueue(
-        element('queuedMessages'),
-        state.queue,
-        (id) => void runs.cancelQueue(id)?.catch(browser.report),
-      );
+      renderQueue(element('queuedMessages'), state.queue, (id) => void runs.cancelQueue(id)?.catch(report));
     const composer = ctx.get('miniComposer');
     const draft = composer?.draft();
     const busy = state.status === 'loading' || draft?.awaitingAcceptance;
@@ -84,7 +77,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
     for (const [id, text] of [
       ['status', runStatus(state)],
       ['runError', state.loadError ?? state.connectionError ?? ''],
-      ['logError', browser.session()?.logError ?? ''],
+      ['logError', session()?.logError ?? ''],
       ['attachmentError', draft?.attachmentError ?? ''],
       ['submissionError', draft?.submissionError ?? ''],
     ]) {
@@ -94,10 +87,11 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
     previous = state;
   }
   function renderSelection() {
-    ctx.miniHeader.setTitle(browser.session()?.title ?? 'New conversation');
+    ctx.miniHeader.setTitle(session()?.title ?? 'New conversation');
     render();
   }
-  browser.onConversationChange(renderSelection, signal);
+  selection.subscribe(renderSelection, signal);
+  sessions.subscribe(renderSelection, signal);
   runs.subscribe(
     ['history', 'run', 'queue', 'status', 'records', 'loadError', 'connectionError'],
     render,

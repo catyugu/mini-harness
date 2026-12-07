@@ -5,7 +5,7 @@ function workspacePath(path: string) {
   return /^(?:[a-z]:|\\\\)/i.test(path) ? path.replaceAll('\\', '/').toLowerCase() : path;
 }
 
-function hierarchy(workspaces: WorkspaceRecord[]) {
+function hierarchy(workspaces: readonly WorkspaceRecord[]) {
   const paths = new Map(workspaces.map((record) => [record.id, workspacePath(record.path)]));
   const parents = new Map<string, string>();
   for (const record of workspaces) {
@@ -25,7 +25,10 @@ function hierarchy(workspaces: WorkspaceRecord[]) {
   }
   return parents;
 }
-export function workspaceTree(workspaces: WorkspaceRecord[], sessions: readonly SessionSummary[] = []) {
+export function workspaceTree(
+  workspaces: readonly WorkspaceRecord[],
+  sessions: readonly SessionSummary[] = [],
+) {
   const parents = hierarchy(workspaces);
   const children = new Map<string | undefined, WorkspaceRecord[]>();
   for (const record of workspaces) {

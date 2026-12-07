@@ -6,8 +6,7 @@ import type { RoutePort } from '@mini-harness/transport/routes';
 export const metadata: PluginInfo = {
   title: 'Terminal Web',
   description: 'Expose terminal in the Web application.',
-  browser: 'packages/system/terminal/src/browser/setup.js',
-  browserStyles: ['packages/system/terminal/src/browser/style.css'],
+  browser: 'packages/system/terminal/src/browser/approval-data.js',
 };
 
 export default {

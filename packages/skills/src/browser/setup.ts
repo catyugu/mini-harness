@@ -5,7 +5,7 @@ import { iconButton } from '@mini-harness/ui-primitives/primitives';
 
 const setup = (ctx: Context) => {
   const signal = ctx.fiber.signal;
-  const services = ctx.harnessBrowser;
+  const selection = ctx.miniSelection;
   const button = iconButton('Choose skill', 'skills');
   let workspaceId: string | undefined;
   let sessionId: string | undefined;
@@ -13,9 +13,8 @@ const setup = (ctx: Context) => {
   let commands: (() => void | Promise<void>)[] = [];
 
   async function update(force = false) {
-    const workspace = services.workspace()?.workspaceId;
-    const session = services.session();
-    const conversation = session?.workspaceId === workspace ? session?.id : undefined;
+    const workspace = selection.selectedWorkspace;
+    const conversation = selection.activeConversation;
     if (!force && workspaceId === workspace && sessionId === conversation) return;
     workspaceId = workspace;
     sessionId = conversation;
@@ -46,8 +45,7 @@ const setup = (ctx: Context) => {
           ),
         );
     } catch (error) {
-      if (!controller.signal.aborted && !signal.aborted)
-        services.report(error instanceof Error ? error : new Error(String(error)));
+      if (!controller.signal.aborted && !signal.aborted) ctx.emit('conversation/feedback', error);
     }
   }
 
@@ -61,11 +59,11 @@ const setup = (ctx: Context) => {
   };
   ctx.effect(() => ctx.miniSlots.register('conversation.composer', button));
   ctx.effect(() => ctx.miniProjections.register('plugins', { sync: () => update(true) }));
-  services.onConversationChange(() => void update(), signal);
+  selection.subscribe(() => void update(), signal);
   void update();
 };
 export default {
-  inject: ['harnessBrowser', 'miniProjections', 'miniComposer', 'miniSlots'],
+  inject: ['miniSelection', 'miniProjections', 'miniComposer', 'miniSlots'],
   provide: [],
   apply: setup,
 };

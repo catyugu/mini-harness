@@ -5,9 +5,9 @@ import type { Context } from 'mini-harness/cordis';
 import { readDirectory } from './tree.ts';
 
 export function fileCompletion(ctx: Context) {
-  const services = ctx.harnessBrowser;
+  const selection = ctx.miniSelection;
   return ctx.miniComposer.completion('@', async ({ query, signal, show, replace }) => {
-    const scope = services.workspace();
+    const scope = selection.scope();
     if (!scope) return;
     if (query.startsWith('"')) return;
     const reference = (path: string) => replace('@' + JSON.stringify(path));
@@ -47,7 +47,7 @@ export function fileCompletion(ctx: Context) {
               draw();
             } else
               void expand(entry.path).catch((error) => {
-                if (!signal.aborted) services.report(error);
+                if (!signal.aborted) ctx.emit('conversation/feedback', error);
               });
           },
         };
