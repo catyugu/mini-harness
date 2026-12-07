@@ -4,8 +4,9 @@ import type { Attachment } from '@mini-harness/input/message';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { validateModelOptions } from '@mini-harness/llm/options';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { RevisionInput } from './api.ts';
-import type { PreparedRevision } from './execution-input.ts';
+import type { RetryInput, RevisionInput } from './api.ts';
+import { savedOpening } from './run-records.ts';
+import type { OpeningInput } from './execution-input.ts';
 import type { RunInfo } from './shared/stream.ts';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { originalAttachments } from './original-attachments.ts';
@@ -34,7 +35,7 @@ export function prepareRevision(
   registry: Sessions,
   log: SessionLogReader,
   input: RevisionInput,
-): PreparedRevision {
+): OpeningInput {
   const target = revisionTarget(log, input.sourceEntryId);
   const removed = input.removedImages ?? [];
   if (
@@ -53,28 +54,34 @@ export function prepareRevision(
       model: input.model,
       thinkingLevel: input.thinkingLevel,
     },
-    parentId: target.parentId,
-    expectedLeafId: input.expectedLeafId,
+    revision: { parentId: target.parentId, expectedLeafId: input.expectedLeafId },
   };
 }
 
-export function recoverInput(registry: Sessions, run: RunInfo) {
-  const id = run.sessionId;
-  const input = run.inputEntryId && transcriptMessage(registry.entry(id, run.inputEntryId));
-  if (!input || !isUserRecord(input)) return;
-  const { presentation, selection } = input;
+function retrySubmission(registry: Sessions, run: RunInfo) {
+  const { sessionId, inputEntryId } = run;
+  if (inputEntryId === null) return savedOpening(registry, sessionId, run.id);
+  const input = transcriptMessage(registry.entry(sessionId, inputEntryId));
+  if (isUserRecord(input) && input.runId === run.id)
+    return { original: input.presentation, ...input.selection };
+}
+
+export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | undefined {
+  const submission = retrySubmission(registry, run);
+  if (!submission) return;
+  const { original, model, thinkingLevel } = submission;
   const attachments: Attachment[] = [],
     missing: string[] = [];
-  for (const { name, mimeType, id: attachmentId } of presentation.attachments) {
-    const bytes = registry.readAttachment(id, attachmentId);
+  for (const { name, mimeType, id } of original.attachments) {
+    const bytes = registry.readAttachment(run.sessionId, id);
     if (bytes) attachments.push({ name, mimeType, data: bytes.toString('base64') });
     else missing.push(name);
   }
   return {
-    message: presentation.userText,
+    message: original.userText,
     attachments,
     missing,
-    model: selection?.model,
-    thinkingLevel: selection?.thinkingLevel,
+    model,
+    thinkingLevel,
   };
 }

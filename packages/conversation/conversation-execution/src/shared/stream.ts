@@ -15,6 +15,8 @@ export interface RunInfo {
   startedAt?: string;
   finishedAt?: string;
   error?: string;
+  /** The latest failed Run has input available for explicit resubmission. */
+  retryable?: true;
 }
 
 export interface RunTermination {

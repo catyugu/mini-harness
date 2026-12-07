@@ -9,10 +9,9 @@ import { assertNoPendingInput, Inbox } from './inbox.ts';
 import type { RunStreamEvent } from './shared/stream.ts';
 import { acceptToolResult } from './tool-journal.ts';
 
-export interface PreparedRevision {
+export interface OpeningInput {
   input: PreparedInput;
-  parentId: string | null;
-  expectedLeafId: string | null;
+  revision?: { parentId: string | null; expectedLeafId: string | null };
 }
 
 const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
@@ -25,19 +24,19 @@ export async function withExecutionInput(
   task: TaskContext,
   emit: (event: RunStreamEvent) => void,
   execute: (input: RunExecutionInput) => Promise<void>,
-  revision?: PreparedRevision,
+  opening?: OpeningInput,
 ): Promise<void> {
   const submissions = new AbortController();
   const signal = AbortSignal.any([submissions.signal, task.signal]);
   const assertActive = () => submissions.signal.throwIfAborted();
-  let pendingRevision = revision;
+  let pendingOpening = opening;
   const inbox = new Inbox(log);
   function commit(
     { origin, original, images }: PreparedInput,
     content: NativeUserMessage['content'],
     selection?: ResolvedModelOptions,
     inboxId?: string,
-    edit?: PreparedRevision,
+    edit?: OpeningInput['revision'],
   ) {
     signal.throwIfAborted();
     const message = { role: 'user', content, timestamp: Date.now() } as const;
@@ -59,22 +58,23 @@ export async function withExecutionInput(
   }
   const input: RunExecutionInput = {
     task,
-    revisionParentId: revision?.parentId,
+    revisionParentId: opening?.revision?.parentId,
     checkSteering(validate) {
       signal.throwIfAborted();
       return inbox.findValidSteering(validate);
     },
     async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();
-      if (pendingRevision) {
-        if (mode) throw new Error('Deliver the revision before draining pending input');
-        const edit = pendingRevision;
-        const { content, selection } = await prepare(edit.input);
-        if (pendingRevision !== edit) throw new Error('Revision was already delivered');
-        assertNoPendingInput(log);
-        commit(edit.input, content, selection, undefined, edit);
-        pendingRevision = undefined;
-        return edit.input;
+      if (pendingOpening) {
+        if (mode) throw new Error('Deliver the opening input before draining the Inbox');
+        const opening = pendingOpening;
+        const { input, revision } = opening;
+        const { content, selection } = await prepare(input);
+        if (pendingOpening !== opening) throw new Error('Opening input was already delivered');
+        if (revision) assertNoPendingInput(log);
+        commit(input, content, selection, undefined, revision);
+        pendingOpening = undefined;
+        return input;
       }
       return inbox.deliver(
         mode,

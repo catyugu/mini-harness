@@ -35,10 +35,29 @@ interface SessionCreation {
 }
 
 export interface SessionSnapshot {
+  /** Projected source branch entries. Empty when creating without an origin. */
   entries: readonly SessionEntry[];
-  /** Initialization records supplied by the policy that owns them. */
+  /** Session-scoped plugin records to append after the projected branch, in order. */
   initialization?: readonly LogRecord[];
+  /** Original uploads supplied with the initialization records. */
+  attachments?: readonly SessionAttachment[];
 }
+
+export type EmptySessionInitialization = [
+  input: SessionCreation,
+  origin: null,
+  project: (destination: Readonly<SessionRecord>) => SessionSnapshot,
+];
+
+export type ForkSessionInitialization = [
+  input: Pick<SessionCreation, 'ownerId' | 'title'>,
+  origin: SessionOrigin,
+  project: (
+    log: SessionLogReader,
+    branch: readonly SessionEntry[],
+    destination: Readonly<SessionRecord>,
+  ) => SessionSnapshot,
+];
 
 /** In-memory topology of the selected path. */
 export interface SessionHistoryPosition {
@@ -73,11 +92,9 @@ export interface Sessions {
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
   create(input?: SessionCreation): SessionRecord;
-  createFromSnapshot(
-    input: Pick<SessionCreation, 'ownerId' | 'title'>,
-    origin: SessionOrigin,
-    project: (log: SessionLogReader, branch: readonly SessionEntry[]) => SessionSnapshot,
-  ): Promise<SessionRecord>;
+  /** Prepare the initial history and uploads before publishing a fresh or forked session. */
+  createInitialized(...initialization: EmptySessionInitialization): Promise<SessionRecord>;
+  createInitialized(...initialization: ForkSessionInitialization): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
   beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;

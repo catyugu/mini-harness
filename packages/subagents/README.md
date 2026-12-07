@@ -1,17 +1,33 @@
 # Subagents
 
-Subagents is an optional Cordis plugin that creates child conversations and supplies their concurrency policy. Each child is a Session with its own Inbox and Runs.
+Subagents is an optional Cordis plugin for cooperation between conversations in an ownership tree. A child has its own Session, Inbox and Runs. Subagents owns child creation policy, concurrency limits and initial Run completion notices.
 
-## Tools and configuration
+## Tools
 
-`delegate` accepts a task and optional provider/model override. It returns the child Session and Run IDs immediately. The chosen provider/model takes precedence over the configured child model, with the parent model as the fallback. Child Runs resolve the resulting selection when they accept the delegated task, after model providers have had a chance to register. The [plugin schema](src/manifest.ts) defaults to one level of recursion and up to four concurrent child Runs. The dynamic pool also applies to follow-up Runs and automatic wakeups.
+- `spawn` starts a child with an empty history and submits the requested task.
+- `fork` starts a child with inherited history and submits the requested task. It copies the committed history through the position immediately before the assistant message that opened the active tool-call batch. This excludes the whole batch, including any sibling tool results already committed. The child shares the workspace but has independent history and execution.
+- `list_agents` lists every other Session in the caller's ownership tree with its title and available Run status. This includes ancestors, siblings and descendants.
+- `send_message` delivers to another Session in the same tree. It defaults to Steer and also accepts Interrupt and Queue. Sending leaves the sender's Run active. An idle recipient wakes automatically unless paused.
+- `subagent_control` supports `status`, `wait` and `stop`. Status and wait can target another Session in the same tree. Stop is limited to a direct child and requires a matching active Run. It pauses automatic delivery in that child before requesting cancellation.
 
-`send_message` sends to a parent or direct child Session. It defaults to Steer and accepts an explicit delivery mode. Both sides can send progress or follow-up requests while their own Run continues. An idle recipient wakes automatically unless it is paused. A child's terminal Run status is sent to its parent with Queue delivery. Child conversations stay available for further work.
+Both creation tools return the same receipt with `sessionId` and `runId` once the child Run is admitted, including when queued. The child continues if the caller's Run ends or is cancelled. Ownership is independent of fork provenance. An unowned conversation that only inherits history belongs to a separate tree. Deleting an owner Session drains and removes its descendants.
 
-Use `subagent_control` to list direct children or inspect, wait for, or stop their latest Run by session ID. Status and wait include the completed answer. Supply `runId` with status to inspect an earlier Run. Stop and Interrupt affect the current Run in the selected conversation. Deleting an owner Session drains and deletes its descendants and their tasks. Ownership controls delegation limits, direct communication and completion delivery. A session that only inherits history is outside that delegation tree.
+Pass `sessionId` to identify the target of a control action and an optional `runId` to select a specific Run. If you omit `runId`, the tool uses the live Run, the queued initial admission, or the latest settlement on the selected branch. When the Session has no Run, status can still return its identity and title. Status and wait include the selected Run's outcome and saved answer when available.
 
-The Web Profile adds a browser contribution to the `subagents` entry. It lists direct child conversations beside the working directory with their latest Run status and duration. Opening a row navigates to the child; Stop in that conversation cancels its active Run. It reads the existing session projection, independently of the background jobs panel.
+Wait returns immediately for a settled Run. Waiting for a live Run requires the caller's cooperative wait capability, which yields pool capacity while retaining its exclusive Session lane. Wait captures the target Run ID before suspending, so a follow-up Run cannot replace the result. Cancelling the wait leaves the target Run active.
 
-Use Plugins → Subagents to edit the run limits and select a child model from the configured catalog. Choosing **Inherit parent model** clears the override.
+## Configuration
 
-Subagents consumes the Conversation Execution settlement event after the terminal record is committed. It sends a stable, deduplicated completion message to the parent Inbox and uses Run records and existing assistant messages to retry delivery on startup.
+Use **Plugins → Subagents** to set the maximum child depth, concurrent child Runs and optional default child model. Choosing **Inherit parent model** clears the override. The defaults are one child level and four concurrent Runs. The same pool applies to initial Runs, follow-ups and automatic wakeups. Lowering the limit lets active Runs finish before admitting more work. See the [plugin schema](src/manifest.ts).
+
+Both creation tools accept optional `provider` and `model` overrides. An explicit provider selects that provider and uses its default model if no model ID is supplied. Without a provider override, the configured child model takes precedence over the parent model, and an explicit model ID uses that selected provider. The child resolves the selection when it accepts the task.
+
+## Completion and recovery
+
+Subagents includes the initial Run ID in the child's [session initialization](../conversation/conversation-execution/README.md#public-api). The first task is bound to that Run before the child is published. After Conversation Execution commits that Run's terminal result, Subagents queues one completion notice in the direct parent's Inbox. Automatic notices cover only the initial Run. Follow-up Runs can report results through `send_message`.
+
+At startup and when the plugin is re-enabled, Subagents uses the initial Run record and saved settlement to retry delivery. The notice has a stable Inbox ID, so recovery can deduplicate it even after the parent has consumed it.
+
+## Web views
+
+The Web Profile lists direct children beside the working directory with their latest Run status and duration. Open a row or a successful creation receipt to navigate to the child. Stop in the child conversation cancels its active Run. The list uses the session projection independently of the background jobs panel.

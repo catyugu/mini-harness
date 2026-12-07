@@ -37,19 +37,28 @@ test('recent main model survives child overrides and a restart through the nativ
   assert.deepEqual(conversationHistory(runtime.ctx, old.id).model, original.model);
   await sendRun(runtime.ctx, old.id, 'Switch the recent model');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
-  const delegate = expectPresent(
+  await runtime.configuration.update({
+    plugins: [{ id: 'subagents', config: { model: { provider: 'local-mock', id: 'mock-model' } } }],
+  });
+  const spawn = expectPresent(
     runtime.ctx.harnessTools
       .list({ resourceId: old.id, scope: runtime.ctx.harnessSessions.runScope(old.id) })
-      .find(({ name }) => name === 'delegate'),
-    'delegate tool',
+      .find(({ name }) => name === 'spawn'),
+    'spawn tool',
   );
-  const child = await runTool(delegate, 'override', {
-    task: 'Child override',
-    provider: 'local-mock',
-    model: 'mock-model',
-  });
-  await runtime.ctx.harnessConversationExecution.currentRun(String(child.details?.sessionId))?.result;
-  assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
+  for (const [task, model, expected] of [
+    ['Use the configured child model', undefined, 'mock-model'],
+    ['Override the configured child model', 'second-model', 'second-model'],
+  ] as const) {
+    const child = await runTool(spawn, task, { task, ...(model && { provider: 'local-mock', model }) });
+    const sessionId = String(child.details?.sessionId);
+    await runtime.ctx.harnessConversationExecution.currentRun(sessionId)?.result;
+    assert.deepEqual(conversationHistory(runtime.ctx, sessionId).model, {
+      provider: 'local-mock',
+      id: expected,
+    });
+    assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
+  }
   seedInbox(runtime.ctx.harnessSessions.log(other.id), {
     id: 'recovered',
     mode: 'queue',

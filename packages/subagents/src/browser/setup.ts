@@ -1,4 +1,6 @@
-import { toolCard, toolRecordOwner } from '@mini-harness/conversation/browser/tool-record';
+import type { RecordRenderer } from '@mini-harness/conversation/browser/history-api';
+import type { ConversationBrowserPort } from '@mini-harness/conversation/browser/navigation-api';
+import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import { registerConfiguration } from './configuration.ts';
 import type { Context } from 'mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation-execution/stream';
@@ -15,6 +17,53 @@ function duration(run: RunSummary) {
     Math.floor((Date.parse(run.finishedAt ?? new Date().toISOString()) - Date.parse(run.createdAt)) / 1000),
   );
   return seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
+}
+
+function childReceipt({ details }: ToolView) {
+  const sessionId = details?.sessionId;
+  const runId = details?.runId;
+  if (typeof sessionId === 'string' && typeof runId === 'string') return { sessionId, runId };
+}
+
+function childToolCard(services: ConversationBrowserPort): RecordRenderer {
+  return (record, context) =>
+    toolCard({
+      output: (tool, lifetime) => {
+        const receipt = childReceipt(tool);
+        if (!receipt) return;
+        const output = document.createElement('div');
+        const text = document.createElement('span');
+        text.className = 'subagent-receipt';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'link-button';
+        button.append(icon('chevron'), document.createTextNode(' Open child conversation'));
+        const ownedChild = () => {
+          const child = services.session(receipt.sessionId);
+          return child?.ownerId === context.sessionId ? child : undefined;
+        };
+        button.onclick = () => {
+          if (ownedChild()) services.openConversation(receipt.sessionId);
+        };
+        const update = () => {
+          const child = ownedChild();
+          text.textContent = child
+            ? child.title + ' · ' + runStatus(child.run, child.waitingForUser)
+            : `Session ${receipt.sessionId} · Run ${receipt.runId}`;
+          button.hidden = !child;
+        };
+        output.append(text, button);
+        services.onConversationChange(update, lifetime);
+        update();
+        return output;
+      },
+      status: (tool) => {
+        if (!childReceipt(tool)) return;
+        const node = document.createElement('span');
+        node.textContent = 'Accepted';
+        return node;
+      },
+    })(record, context);
 }
 
 const setup = (ctx: Context) => {
@@ -130,45 +179,10 @@ const setup = (ctx: Context) => {
     if (panel.matches(':popover-open')) tick();
   }, 1000);
   ctx.effect(() => () => clearInterval(timer));
-  ctx.effect(() =>
-    ctx.miniMessages.registerRecord(
-      toolRecordOwner,
-      'delegate',
-      toolCard({
-        output: ({ details }, lifetime) => {
-          const sessionId = details?.sessionId;
-          if (typeof sessionId !== 'string') return;
-          const text = document.createElement('span');
-          text.className = 'subagent-receipt';
-          const update = () => {
-            const child = services.session(sessionId);
-            text.textContent = child
-              ? child.title + ' · ' + runStatus(child.run, child.waitingForUser)
-              : 'Accepted';
-          };
-          services.onConversationChange(update, lifetime);
-          update();
-          return text;
-        },
-        action: ({ details }) => {
-          const sessionId = details?.sessionId;
-          if (typeof sessionId !== 'string') return;
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'link-button';
-          button.append(icon('chevron'), document.createTextNode(' Open child conversation'));
-          button.onclick = () => services.openConversation(sessionId);
-          return button;
-        },
-        status: ({ details }) => {
-          if (details?.state !== 'accepted') return;
-          const node = document.createElement('span');
-          node.textContent = 'Accepted';
-          return node;
-        },
-      }),
-    ),
-  );
+  const renderChildTool = childToolCard(services);
+  for (const name of ['spawn', 'fork']) {
+    ctx.effect(() => ctx.miniMessages.registerRecord(toolRecordOwner, name, renderChildTool));
+  }
 };
 export default {
   inject: ['harnessBrowser', 'miniSessions', 'miniMessages', 'miniSlots'],

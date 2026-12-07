@@ -48,7 +48,9 @@ The shipped `sessions` entry requires `harnessProfileScopes`, `harnessProfile`, 
 
 Providers register `beforeDelete` participants to quiesce their work before removal. Workspace removal uses the same recursive conversation-deletion path. Deletion from a Profile lifecycle callback fails with a conflict before it reserves any conversation.
 
-Snapshot creation and deletion share a resource transaction queue. `createFromSnapshot()` validates the copied history and prepares the destination before catalog publication. Its caller projects inheritable business records.
+`create()` synchronously adds a conversation with empty history. Use `createInitialized()` to commit initial records and uploads before the conversation becomes visible. Pass `null` as the origin for a fresh conversation. For a fork, the caller projects the source branch and Sessions validates the projected entries against that branch. The projection callback receives the destination identity before publication.
+
+Initialized creation and deletion share a resource transaction queue. Sessions journals the unpublished destination, writes its history and original uploads, and then publishes it in the catalog with its history index ready to read. Recovery removes any destination left in the journal.
 
 Deletion first blocks affected conversations and descendants, then drains participants. It commits catalog removal and a cleanup journal before removing scoped Profile configuration and persisted data. Startup completes a committed cleanup journal. Export refuses busy conversations and includes all branches and original uploads. Neither export nor deletion changes project directories.
 
@@ -68,7 +70,7 @@ plugins:
 
 The plugin declares and provides `harnessSessionPersistence` through normal Cordis service injection. Import `SessionPersistence`, `SessionWriter`, and their data types from `mini-harness/sessions/persistence`. Assign one provider to the application Profile and restart the Profile to change providers.
 
-The [persistence contract](src/persistence.ts) is synchronous. Catalog replacement includes the complete deletion journal. If a catalog commit throws, Sessions rejects new work and catalog changes until a Profile restart reloads the persisted catalog. Existing work can stop and settle through its open writer. A successful append confirms durability before Sessions advances the branch and publishes its commit. On an append error, Sessions closes the writer and recovers from the persisted history before accepting another write. A provider passes recovered entries to the supplied validator before applying any repairs. Indexed reads use record sequence numbers. Attachment references use lowercase SHA-256 digests. Sessions verifies original bytes before passing them to a provider and again when reading them. Public attachment reads require a committed reference in the conversation. Physical deletion can be retried after an interruption.
+The [persistence contract](src/persistence.ts) is synchronous. Catalog replacement includes the complete cleanup journal. If a catalog commit throws, Sessions rejects new work and catalog changes until a Profile restart reloads the persisted catalog. Existing work can stop and settle through its open writer. A successful append confirms durability before Sessions advances the branch and publishes its commit. On an append error, Sessions closes the writer and recovers from the persisted history before accepting another write. A provider passes recovered entries to the supplied validator before applying any repairs. Indexed reads use record sequence numbers. Attachment references use lowercase SHA-256 digests. Sessions verifies original bytes before passing them to a provider and again when reading them. Public attachment reads require a committed reference in the conversation. Physical deletion can be retried after an interruption.
 
 ## Implementation and testing
 

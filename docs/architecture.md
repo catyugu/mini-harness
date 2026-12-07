@@ -76,7 +76,7 @@ flowchart TD
   Replay --> UI
 ```
 
-A Run is a Task with a conversation-specific lane and durable projection. Conversation Execution resolves the scoped execution strategy from Cordis. The Inbox owns input admission. Model selection is a scoped policy. The default strategy prepares inputs and orchestrates Agent turns. Agent executes native model turns; the LLM adapter translates the protocol and Tools invokes the selected tool provider through its Cordis Fiber. Subagents submit independent child conversation runs through the same contracts. The client reads durable history and transient replay. Foreground tools publish through the same Run record service as other contributors. See [execution](subsystems/execution.md) and [sessions](subsystems/sessions.md).
+A Run is a Task with a conversation-specific lane and durable projection. Conversation Execution resolves the scoped execution strategy from Cordis. The Inbox admits messages to existing conversations. A new Session can be published with an opening input already bound to its initial Run. Model selection is a scoped policy. The default strategy prepares inputs and orchestrates Agent turns. Agent executes native model turns; the LLM adapter translates the protocol and Tools invokes the selected tool provider through its Cordis Fiber. Subagents submit independent child conversation runs through the same contracts. The client reads durable history and transient replay. Foreground tools publish through the same Run record service as other contributors. See [execution](subsystems/execution.md) and [sessions](subsystems/sessions.md).
 
 ## State ownership
 
@@ -95,7 +95,7 @@ A Run is a Task with a conversation-specific lane and durable projection. Conver
 | Live task state, exclusive lanes, capacity and settlement                   | Tasks                        |
 | Run admission, settlement, replay, inbox delivery, revisions and transcript | Conversation Execution       |
 | Independent tool work, output and completion delivery                       | Background                   |
-| Child delegation, concurrency policy and completion delivery                | Subagents                    |
+| Child creation, cooperation, concurrency and initial Run notices            | Subagents                    |
 | Context preparation policy, token meter and derived usage statistics        | Context Management           |
 | Tool registrations and invocation contract                                  | Tools                        |
 | Provider credentials/catalog, recent application model                      | Models                       |

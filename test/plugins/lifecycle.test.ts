@@ -284,7 +284,7 @@ test('disabled optional builtins cannot block boot or reload because their confi
         resourceId: conversation.id,
         scope: restored.ctx.harnessSessions.runScope(conversation.id),
       })
-      .some(({ name }) => name === 'delegate'),
+      .some(({ name }) => name === 'spawn'),
   );
 });
 

@@ -124,6 +124,52 @@ test('owner removal rejects new work immediately and drains until cleanup', asyn
   assert.equal(events.at(-1), 'transition');
 });
 
+test('preallocated IDs identify tasks and are reserved until settlement', async () => {
+  const ctx = new Context();
+  const runtime = new TaskRuntime(ctx);
+  ctx.provide('harnessTasks', runtime.service());
+  const tasks = ctx.harnessTasks;
+  const id = 'preallocated';
+  const events: string[] = [];
+  let terminalCollision: unknown;
+  const task = tasks.start(
+    {
+      id,
+      owner: 'one',
+      onEvent(event) {
+        events.push(event.task.id);
+        if (event.task.state === 'completed') {
+          try {
+            tasks.start({ id, owner: 'two' }, async () => {});
+          } catch (error) {
+            terminalCollision = error;
+          }
+        }
+      },
+    },
+    async (context) => context.id,
+  );
+  assert.equal(task.id, id);
+  assert.equal(tasks.get(id)?.state, 'queued');
+  assert.throws(() => tasks.start({ id, owner: 'two' }, async () => {}), /Task ID is already in use/);
+  assert.equal(await task.result, id);
+  assert.equal(events[0], id);
+  assert.ok(events.every((eventId) => eventId === id));
+  assert.match(String(terminalCollision), /Task ID is already in use/);
+  assert.equal(tasks.get(id), undefined);
+
+  const next = tasks.start({ id, owner: 'two' }, async () => 'next');
+  const generated = tasks.start({ owner: 'two' }, async () => {});
+  assert.equal(next.id, id);
+  assert.match(generated.id, /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+  assert.throws(
+    () => tasks.start({ id: generated.id, owner: 'one' }, async () => {}),
+    /Task ID is already in use/,
+  );
+  assert.equal(await next.result, 'next');
+  await generated.result;
+});
+
 test('arbitrary results are delivered without retaining arbitrary objects', async () => {
   const runtime = new TaskRuntime(new Context());
   const value = () => 42;
@@ -256,6 +302,40 @@ test('task waits release capacity and reject circular waits', async () => {
   });
   await Promise.all([first.result, second.result]);
   assert.equal(pool.active, 0);
+});
+
+test('a wait follows its original task when that task ID is reused', async () => {
+  const runtime = new TaskRuntime(new Context());
+  const hold = gate();
+  const id = 'reusable';
+  const waiterId = 'waiter';
+  let next: TaskHandle<string> | undefined;
+  runtime.start(
+    {
+      id,
+      owner: 'one',
+      onEvent({ task }) {
+        if (task.state !== 'completed') return;
+        queueMicrotask(() => {
+          next = runtime.start({ id, owner: 'two' }, async (task) => (await task.waitFor(waiterId)).id);
+        });
+      },
+    },
+    () => hold.promise,
+  );
+  const waiter = runtime.start(
+    {
+      id: waiterId,
+      owner: 'one',
+      onEvent({ task }) {
+        if (task.state === 'waiting') hold.release();
+      },
+    },
+    (task) => task.waitFor(id),
+  );
+  assert.equal((await waiter.result).state, 'completed');
+  assert.ok(next);
+  assert.equal(await next.result, waiterId);
 });
 
 test('a lane stays exclusive while its task releases pool capacity', async () => {

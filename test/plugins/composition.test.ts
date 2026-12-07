@@ -636,11 +636,11 @@ export const apply = (ctx) => {
           const last = request.messages.at(-1);
           const text = last.content.filter(part => part.type === 'text').map(part => part.text).join('');
           if (last.role === 'user' && (text === 'Delegate inherited' || text === 'Delegate explicit' || text === 'Delegate provider')) {
-            if (!request.tools.some(tool => tool.name === 'delegate')) throw new Error('Delegation tool unavailable');
+            if (!request.tools.some(tool => tool.name === 'spawn')) throw new Error('Spawn tool unavailable');
             const explicit = text === 'Delegate explicit';
             const providerOnly = text === 'Delegate provider';
             yield { type: 'done', message: { role: 'assistant', provider, model: model.id, timestamp: Date.now(), stopReason: 'toolUse',
-              content: [{ type: 'toolCall', id: providerOnly ? 'delegate-provider' : explicit ? 'delegate-explicit' : 'delegate-inherited', name: 'delegate',
+              content: [{ type: 'toolCall', id: providerOnly ? 'delegate-provider' : explicit ? 'delegate-explicit' : 'delegate-inherited', name: 'spawn',
                 arguments: { task: providerOnly ? 'Provider child task' : explicit ? 'Explicit child task' : 'Inherited child task', ...(providerOnly ? { provider } : explicit ? { provider, model: 'child-model' } : {}) } }] } };
           } else {
             const answer = 'Scoped ' + model.id;

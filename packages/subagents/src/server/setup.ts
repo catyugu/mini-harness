@@ -1,57 +1,184 @@
 import { createHash } from 'node:crypto';
-import { TaskPool } from '@mini-harness/tasks/api';
 import type { Context } from 'mini-harness/cordis';
-import { isRunning, type RunInfo } from '@mini-harness/conversation-execution/stream';
-import { defineTool } from '@mini-harness/tools/api';
-import { Type } from 'typebox';
+import { isRunning } from '@mini-harness/conversation-execution/api';
+import { transcriptSelection } from '@mini-harness/conversation-execution/model-context';
+import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
-import { Delegation, type SubagentPolicy } from './delegation.ts';
+import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
+import { TaskPool } from '@mini-harness/tasks/api';
+import { defineTool, type ToolContext } from '@mini-harness/tools/api';
+import { Type, type Static } from 'typebox';
 
+interface SubagentPolicy {
+  maxDepth: number;
+  maxParallel: number;
+  model: ModelChoice | null;
+}
+
+const creationTools = {
+  spawn: { label: 'Spawn', context: 'Start a child agent with empty history.' },
+  fork: { label: 'Fork', context: 'Start a child agent with your history from before this tool call batch.' },
+};
+const childParameters = Type.Object({
+  task: Type.String({ minLength: 1, maxLength: 12000 }),
+  provider: Type.Optional(Type.String({ maxLength: 160 })),
+  model: Type.Optional(Type.String({ maxLength: 160 })),
+});
+
+type ChildRequest = Static<typeof childParameters>;
+
+const initialRunNamespace = 'subagents/initial-run';
+const initialRunKey = 'run';
 const response = (value: unknown) => ({
   state: 'finished' as const,
   content: [{ type: 'text' as const, text: JSON.stringify(value) }],
 });
 
-/** Optional plugin: delegation, scheduling and child-model rules exist only while mounted. */
+function childModel(
+  { provider, model }: ChildRequest,
+  inherited: () => ModelChoice | undefined,
+): ModelSelection {
+  const explicitProvider = provider?.trim();
+  const explicitModel = model?.trim();
+  if (explicitProvider)
+    return explicitModel ? { provider: explicitProvider, id: explicitModel } : { provider: explicitProvider };
+  const choice = inherited();
+  if (!choice) throw new DomainError('invalid_input', 'Configure a model before starting a child agent');
+  return { provider: choice.provider, id: explicitModel || choice.id };
+}
+
+function childTitle(task: string) {
+  const action = task
+    .trim()
+    .replace(/^in the workspace at [^,\n]+,\s*/i, '')
+    .trim();
+  return (action.split(/\r?\n/, 1)[0] || 'Subagent task').slice(0, 72);
+}
+
 export function setup(ctx: Context) {
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   const policy = () => ctx.fiber.effectiveConfig as unknown as SubagentPolicy;
-  const validate = ({ model }: SubagentPolicy) => {
+  const pool = new TaskPool(policy().maxParallel);
+  ctx.on('runs/policy', (id) => (sessions.get(id)?.ownerId ? { pool, provider: ctx } : undefined));
+  ctx.on('internal/update', (next) => {
+    const { model, maxParallel } = next as unknown as SubagentPolicy;
     if (model && !ctx.harnessModels.resolve(model))
       throw new DomainError('invalid_input', 'Unknown child model: ' + model.provider + '/' + model.id);
-  };
-  // Provider contributions can arrive after setup. The child run resolves the saved default on delivery.
-  const pool = new TaskPool(policy().maxParallel);
-  const delegation = new Delegation(sessions, execution, policy);
-  ctx.on('runs/policy', (id) => (ctx.harnessSessions.get(id)?.ownerId ? { pool, provider: ctx } : undefined));
-  ctx.on('internal/update', (next) => {
-    const config = next as unknown as SubagentPolicy;
-    validate(config);
-    pool.limit = config.maxParallel;
+    pool.limit = maxParallel;
   });
-  const tool = (id: string) =>
-    defineTool({
-      name: 'delegate',
-      label: 'Delegate',
-      description:
-        'Start a child agent asynchronously. Returns its session ID and task ID immediately; the child continues independently. Use subagent_control with its session ID to inspect, await or stop it. Set provider/model to override the default; specifying only a provider selects its first model.',
-      parameters: Type.Object({
-        task: Type.String({ minLength: 1, maxLength: 12000 }),
-        provider: Type.Optional(Type.String({ maxLength: 160 })),
-        model: Type.Optional(Type.String({ maxLength: 160 })),
-      }),
-      isConcurrencySafe: () => true,
-      execute: async (args, { signal, executionId }) => {
-        const child = delegation.delegate(id, args, signal, executionId);
-        return {
-          ...response(child),
-          details: child,
-          detailKeys: ['sessionId', 'state'],
-        };
+
+  const canCreate = (id: string) => sessions.ancestors(id).length < policy().maxDepth;
+  function createChild(
+    ownerId: string,
+    kind: keyof typeof creationTools,
+    request: ChildRequest,
+    { signal, executionId, callId }: ToolContext,
+  ) {
+    signal.throwIfAborted();
+    sessions.assertAvailable(ownerId);
+    if (!canCreate(ownerId))
+      throw new DomainError('conflict', 'Recursive subagents reached the configured depth limit');
+    let origin: SessionOrigin | null = null;
+    if (kind === 'fork') {
+      if (!executionId)
+        throw new DomainError('invalid_input', 'Fork requires a recorded conversation tool call');
+      origin = { sessionId: ownerId, entryId: execution.toolCallParent(ownerId, executionId, callId) };
+    }
+    return execution.createAndStart({
+      ownerId,
+      origin,
+      title: childTitle(request.task),
+      input: {
+        message: request.task,
+        model: childModel(
+          request,
+          () => policy().model ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model),
+        ),
+        origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
+      },
+      initialize: ({ runId }) => {
+        signal.throwIfAborted();
+        return [
+          {
+            type: 'plugin-record',
+            namespace: initialRunNamespace,
+            scope: 'session',
+            key: initialRunKey,
+            data: runId,
+          },
+        ];
       },
     });
+  }
+
+  for (const name of ['spawn', 'fork'] as const) {
+    const { label, context } = creationTools[name];
+    ctx.effect(() =>
+      ctx.harnessTools.register({
+        name,
+        visible: canCreate,
+        resolve: (ownerId) =>
+          defineTool({
+            name,
+            label,
+            description:
+              context +
+              ' Returns sessionId and runId on admission. Specify provider and/or model to override the default. Use subagent_control to inspect, wait for, or stop the run.',
+            parameters: childParameters,
+            isConcurrencySafe: () => true,
+            async execute(request, context) {
+              const receipt = await createChild(ownerId, name, request, context);
+              return { ...response(receipt), details: { ...receipt }, detailKeys: ['sessionId', 'runId'] };
+            },
+          }),
+      }),
+    );
+  }
+
+  const rootId = (id: string) => sessions.ancestors(id).at(-1)?.id ?? id;
+  function targetInTree(senderId: string, targetId: string): SessionRecord {
+    sessions.assertAvailable(senderId);
+    if (!sessions.get(targetId) || rootId(senderId) !== rootId(targetId))
+      throw new DomainError('not_found', 'Agent not found in this ownership tree');
+    return sessions.assertAvailable(targetId);
+  }
+
   ctx.effect(() =>
-    ctx.harnessTools.register({ name: 'delegate', resolve: tool, visible: (id) => delegation.visible(id) }),
+    ctx.harnessTools.register({
+      name: 'list_agents',
+      resolve: (id) =>
+        defineTool({
+          name: 'list_agents',
+          label: 'List agents',
+          description:
+            'List the other agents in your ownership tree, with their sessions and latest run status.',
+          parameters: Type.Object({}, { additionalProperties: false }),
+          isConcurrencySafe: () => true,
+          async execute() {
+            sessions.assertAvailable(id);
+            const agents = sessions.descendants([rootId(id)]).flatMap((sessionId) => {
+              if (sessionId === id) return [];
+              const agent = sessions.get(sessionId);
+              if (!agent) return [];
+              const run = execution.info(sessionId);
+              return [
+                {
+                  sessionId,
+                  title: agent.title,
+                  ownerId: agent.ownerId,
+                  run: run && {
+                    id: run.id,
+                    state: run.state,
+                    createdAt: run.createdAt,
+                    finishedAt: run.finishedAt,
+                  },
+                },
+              ];
+            });
+            return response(agents);
+          },
+        }),
+    }),
   );
   ctx.effect(() =>
     ctx.harnessTools.register({
@@ -61,7 +188,7 @@ export function setup(ctx: Context) {
           name: 'send_message',
           label: 'Send message',
           description:
-            'Send a message to a parent or direct child conversation. Steer is the default. Sending does not end your current run.',
+            'Send a message to another agent in your ownership tree. Steer is the default. Sending does not end your current run.',
           parameters: Type.Object({
             sessionId: Type.String({ minLength: 1, maxLength: 128 }),
             message: Type.String({ minLength: 1, maxLength: 12000 }),
@@ -72,10 +199,8 @@ export function setup(ctx: Context) {
           isConcurrencySafe: () => true,
           async execute({ sessionId, message, mode = 'steer' }, { signal, callId, executionId }) {
             signal.throwIfAborted();
-            const sender = ctx.harnessSessions.get(id);
-            const target = ctx.harnessSessions.get(sessionId);
-            if (!sender || !target || (target.id !== sender.ownerId && target.ownerId !== sender.id))
-              throw new Error('Choose a direct parent or child conversation');
+            if (sessionId === id) throw new DomainError('invalid_input', 'Choose another agent');
+            targetInTree(id, sessionId);
             const deliveryId = createHash('sha256')
               .update(JSON.stringify([id, executionId, callId]))
               .digest('hex');
@@ -98,76 +223,77 @@ export function setup(ctx: Context) {
           name: 'subagent_control',
           label: 'Subagent',
           description:
-            'List direct children, inspect a run and its answer (optionally by runId), or wait for or stop the active run.',
+            'Inspect or wait for a run in your ownership tree. Stop only an active run of a direct child. By default selects the current run or the latest settlement on the selected branch.',
           parameters: Type.Object({
-            action: Type.Union([
-              Type.Literal('list'),
-              Type.Literal('status'),
-              Type.Literal('wait'),
-              Type.Literal('stop'),
-            ]),
-            sessionId: Type.Optional(Type.String({ minLength: 1, maxLength: 128 })),
+            action: Type.Union([Type.Literal('status'), Type.Literal('wait'), Type.Literal('stop')]),
+            sessionId: Type.String({ minLength: 1, maxLength: 128 }),
             runId: Type.Optional(Type.String({ minLength: 1, maxLength: 128 })),
           }),
           isConcurrencySafe: ({ action }) => action !== 'wait',
           async execute({ action, sessionId, runId }, { signal, waitFor }) {
-            if (action === 'list')
-              return response(
-                sessions
-                  .list()
-                  .filter(({ ownerId }) => ownerId === id)
-                  .map(({ id, title }) => ({ sessionId: id, title, run: execution.info(id) })),
-              );
-            const child = sessionId && sessions.get(sessionId);
-            if (!child || child.ownerId !== id) throw new DomainError('not_found', 'Subagent not found');
-            const active = execution.currentRun(child.id);
-            if (action === 'stop' && active) execution.stop(child.id, runId ?? active.id);
-            if (action === 'wait' && active) {
-              if (waitFor) await waitFor(active.id);
-              else await ctx.harnessTasks.wait(active.id, signal);
-              const result = execution.result(child.id, active.id);
-              if (!result) throw new Error('Subagent settlement could not be saved');
-              return response({ sessionId: child.id, title: child.title, ...result });
+            const { ownerId, title } = targetInTree(id, sessionId);
+            const identity = { sessionId, title };
+            const current = execution.info(sessionId);
+            const selected = runId ?? current?.id;
+            const pending = isRunning(current) && current?.id === selected ? current : undefined;
+            if (action === 'stop') {
+              if (ownerId !== id)
+                throw new DomainError('invalid_input', 'Only a direct child run can be stopped');
+              if (!selected || !execution.stop(sessionId, selected))
+                throw new DomainError('conflict', 'No matching active run to stop');
+              return response({ ...identity, runId: selected });
             }
-            const run = execution.info(child.id);
-            const details = { sessionId: child.id, title: child.title, run };
-            const requested = action === 'status' ? runId : undefined;
-            if (requested && requested !== run?.id) {
-              const result = execution.result(child.id, requested);
-              if (!result) throw new DomainError('not_found', 'Subagent run not found');
-              return response({ ...details, ...result });
+            if (action === 'status' && (!selected || pending)) return response({ ...identity, run: pending });
+            if (!selected) throw new DomainError('not_found', 'Agent run not found');
+            if (pending) {
+              if (execution.currentRun(sessionId)?.id !== selected)
+                throw new DomainError('unavailable', 'The agent run has not launched');
+              if (!waitFor)
+                throw new DomainError('unavailable', 'This execution does not support cooperative waiting');
+              await waitFor(selected);
+              signal.throwIfAborted();
             }
-            if ((action === 'wait' || action === 'status') && run && !isRunning(run))
-              return response({ ...details, answer: execution.result(child.id, run.id)?.answer });
-            return response(details);
+            const result = execution.result(sessionId, selected);
+            if (!result) {
+              if (pending) throw new Error('Agent run settlement could not be saved');
+              throw new DomainError('not_found', 'Agent run not found');
+            }
+            return response({ ...identity, ...result });
           },
         }),
     }),
   );
 
-  const notify = (run: RunInfo) => {
-    const child = sessions.get(run.sessionId);
-    if (!child?.ownerId) return;
+  function notify(sessionId: string, settledRunId?: string) {
+    const ownerId = sessions.get(sessionId)?.ownerId;
+    if (!ownerId) return;
     try {
-      if (execution.hasInbox(child.ownerId, run.id + ':settled')) return;
-      sessions.assertAvailable(child.id);
-      const answer = run.error ?? execution.result(child.id, run.id)?.answer;
-      execution.send(child.ownerId, {
-        message: 'Child run ' + run.state + (answer ? ': ' + answer.slice(0, 4000) : '.'),
-        messageId: run.id + ':settled',
+      sessions.assertAvailable(sessionId);
+      const runId = sessions.pluginRecords<string>(sessionId, initialRunNamespace, { key: initialRunKey })[0]
+        ?.data;
+      if (!runId || (settledRunId !== undefined && runId !== settledRunId)) return;
+      const messageId = runId + ':settled';
+      if (execution.hasInbox(ownerId, messageId)) return;
+      const result = execution.result(sessionId, runId);
+      if (!result) return;
+      const { run, answer } = result;
+      const outcome = run.error ?? answer;
+      execution.send(ownerId, {
+        message: 'Child run ' + run.state + (outcome ? ': ' + outcome.slice(0, 4000) : '.'),
+        messageId,
         mode: 'queue',
-        origin: { source: 'agent', senderSessionId: child.id, taskId: run.id, label: 'Subagent finished' },
+        origin: { source: 'agent', senderSessionId: sessionId, taskId: runId, label: 'Subagent finished' },
       });
     } catch (error) {
       if (!(error instanceof DomainError && ['conflict', 'not_found', 'unavailable'].includes(error.code)))
-        ctx.logger.error('Could not deliver child run notification ' + run.id, error);
+        ctx.logger.error('Could not deliver child run notification for ' + sessionId, error);
     }
+  }
+  ctx.on('runs/ended', ({ sessionId, id }) => notify(sessionId, id));
+  const recover = () => {
+    stopWatchingProfile();
+    for (const { id, ownerId } of sessions.list()) if (ownerId) notify(id);
   };
-  ctx.on('runs/ended', notify);
-  ctx.on('harness/start', () => {
-    for (const { id, ownerId } of sessions.list()) {
-      if (!ownerId || sessions.logError(id)) continue;
-      for (const run of execution.settlements(id)) notify(run);
-    }
-  });
+  const stopWatchingProfile = ctx.on('profile/committed', recover);
+  ctx.once('harness/start', recover);
 }

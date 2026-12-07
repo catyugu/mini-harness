@@ -15,6 +15,8 @@ const handle = ctx.harnessTasks.start({ owner: resourceId, pool, lane: resourceI
 await handle.result;
 ```
 
+Pass `id` in the start options if you need a Task ID before submission. Otherwise, Tasks generates a UUID. `start` throws if the ID is already in use anywhere in the runtime. The ID remains reserved through terminal event delivery and becomes available again after settlement.
+
 `TaskHandle.result` resolves to the executor's value and rejects with the execution failure or cancellation reason. Use the handle to read its terminal snapshot. Runtime queries address live tasks by ID or opaque resource owner. Subscribers receive submission, transition and cancellation-request events.
 
 ## Lifetime and admission

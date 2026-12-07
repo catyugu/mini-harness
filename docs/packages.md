@@ -21,7 +21,7 @@ The source tree keeps related private packages together at any workspace depth. 
 - [models](../packages/model/models/README.md): Model catalog, provider data and model preference.
 - [tools](../packages/tools/README.md): Tool registration and invocation.
 - [background](../packages/background/README.md): Independent tool execution, output and history.
-- [subagents](../packages/subagents/README.md): Child conversation delegation policy.
+- [subagents](../packages/subagents/README.md): Child conversation creation and cooperation within an ownership tree.
 
 ## Data and identity
 

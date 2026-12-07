@@ -44,6 +44,16 @@ function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+export function isInputOrigin(origin: unknown): origin is MessageOrigin {
+  return (
+    object(origin) &&
+    ['user', 'plugin', 'agent', 'task'].some((source) => source === origin.source) &&
+    [origin.label, origin.senderSessionId, origin.taskId].every(
+      (value) => value === undefined || typeof value === 'string',
+    )
+  );
+}
+
 function validate(data: unknown): asserts data is StoredData<MessageRecord> {
   if (!object(data) || !object(data.message)) throw new Error('Invalid transcript message');
   const { message, presentation, origin, inboxId, selection, runId } = data;
@@ -78,14 +88,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
       (!isTextImageContent(presentation.images) || presentation.images.some((part) => part.type !== 'image')))
   )
     throw new Error('Invalid transcript input presentation');
-  if (
-    !object(origin) ||
-    !['user', 'plugin', 'agent', 'task'].some((source) => source === origin.source) ||
-    [origin.label, origin.senderSessionId, origin.taskId].some(
-      (value) => value !== undefined && typeof value !== 'string',
-    ) ||
-    (inboxId !== undefined && (typeof inboxId !== 'string' || !inboxId))
-  )
+  if (!isInputOrigin(origin) || (inboxId !== undefined && (typeof inboxId !== 'string' || !inboxId)))
     throw new Error('Invalid transcript input origin');
   if (
     selection !== undefined &&

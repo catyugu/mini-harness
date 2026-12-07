@@ -15,6 +15,8 @@ export const terminal = (state: TaskState) =>
   state !== 'queued' && state !== 'running' && state !== 'waiting';
 
 export interface TaskOptions {
+  /** Preallocated ID. Defaults to a generated UUID and must be unique among tasks retained by the runtime. */
+  id?: string;
   /** Opaque resource lifetime key. */
   owner: string;
   /** The fiber whose code/resources execute the work, defaulting to the submitting caller. */
