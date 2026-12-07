@@ -808,7 +808,9 @@ test('restart projects an unknown creation outcome without starting another chil
   await runtime.start();
   const ctx = runtime.ctx;
   assert.equal(await sendRun(ctx, parent.id, 'Continue after restart'), 'Mock response');
-  const recovered = modelMessages(ctx.harnessSessions.log(parent.id)).find((message) => message.role === 'toolResult');
+  const recovered = modelMessages(ctx.harnessSessions.log(parent.id)).find(
+    (message) => message.role === 'toolResult',
+  );
   assert.equal(recovered?.toolName, 'spawn');
   assert.equal(recovered?.state, 'cancelled');
   assert.deepEqual(toolRecords(ctx.harnessConversationExecution.history(parent.id).timeline), []);

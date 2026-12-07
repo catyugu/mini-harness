@@ -185,7 +185,12 @@ test(
     const entered = gate();
     const held = gate();
     const mock = await createMockProvider(async ({ messages }) => {
-      assert.ok(messages.some(({ role, content }) => role === 'tool' && content.includes('Tool result unavailable in this history.')));
+      assert.ok(
+        messages.some(
+          ({ role, content }) =>
+            role === 'tool' && content.includes('Tool result unavailable in this history.'),
+        ),
+      );
       entered.release();
       await held.promise;
       return 'Recovered';
@@ -247,7 +252,10 @@ test(
     assert.equal(inputIdentities.length, 1);
     assert.equal(inputIdentities[0].inputEntryId, inputIdentities[0].leafId);
     const entries = events.flatMap((event) => (event.type === 'branch' ? event.entries : []));
-    assert.deepEqual(entries.map((entry) => entry.type === 'record' ? entry.kind : entry.role), ['user']);
+    assert.deepEqual(
+      entries.map((entry) => (entry.type === 'record' ? entry.kind : entry.role)),
+      ['user'],
+    );
     assert.deepEqual(toolRecords(execution.history(id).timeline), []);
     const outsider = sessions.log(id).append(
       messageRecord({

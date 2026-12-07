@@ -1,7 +1,12 @@
 import { transcriptMessage } from './transcript.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
 import { freezeJson } from '@mini-harness/platform/json';
-import { RequestMessages, type InputMeasurement, type NativeMessage, type ToolCallPart } from '@mini-harness/llm/api';
+import {
+  RequestMessages,
+  type InputMeasurement,
+  type NativeMessage,
+  type ToolCallPart,
+} from '@mini-harness/llm/api';
 import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import {
   recordIn,
@@ -98,7 +103,10 @@ function completeEntries(entries: readonly SourcedMessage[]) {
   const pending = new Map<string, { entryId: string; call: ToolCallPart; timestamp: number }>();
   const flush = () => {
     for (const { entryId, call, timestamp } of pending.values()) {
-      const message = { ...toolFailure(call, 'Tool result unavailable in this history.', 'cancelled'), timestamp };
+      const message = {
+        ...toolFailure(call, 'Tool result unavailable in this history.', 'cancelled'),
+        timestamp,
+      };
       freezeJson(message);
       result.push(Object.freeze({ entryId, message }));
     }

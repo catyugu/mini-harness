@@ -266,31 +266,30 @@ async function runAgent(
       },
     };
   };
-  await agent
-    .run({
-      signal,
-      retry: modelRetry(ctx, id),
-      onEvent: (event) => {
-        const displays: RecordPresentation[] = [];
-        for (const { callback } of ctx.events.listeners('runs/agent-event', target)) {
-          const contribution = callback(event, publisher);
-          if (!contribution?.length) continue;
-          if (event.type !== 'assistant')
-            throw new Error('Record presentations require a committed assistant message');
-          displays.push(...contribution);
-        }
-        if (event.type === 'thinking') return;
-        if (event.type !== 'assistant') {
-          emit(event);
-          return;
-        }
-        const { diagnostic, message: result } = event;
-        if (diagnostic) audit?.diagnostic(log, diagnostic);
-        options.assistant(result, displays.length ? displays : undefined);
-      },
-      afterTurn: async () => (await deliver({ mode: 'steer', prepare: prepareInput })) !== undefined,
-      prepare: prepareTurn,
-    });
+  await agent.run({
+    signal,
+    retry: modelRetry(ctx, id),
+    onEvent: (event) => {
+      const displays: RecordPresentation[] = [];
+      for (const { callback } of ctx.events.listeners('runs/agent-event', target)) {
+        const contribution = callback(event, publisher);
+        if (!contribution?.length) continue;
+        if (event.type !== 'assistant')
+          throw new Error('Record presentations require a committed assistant message');
+        displays.push(...contribution);
+      }
+      if (event.type === 'thinking') return;
+      if (event.type !== 'assistant') {
+        emit(event);
+        return;
+      }
+      const { diagnostic, message: result } = event;
+      if (diagnostic) audit?.diagnostic(log, diagnostic);
+      options.assistant(result, displays.length ? displays : undefined);
+    },
+    afterTurn: async () => (await deliver({ mode: 'steer', prepare: prepareInput })) !== undefined,
+    prepare: prepareTurn,
+  });
 }
 
 export const metadata = {

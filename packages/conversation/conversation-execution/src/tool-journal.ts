@@ -1,9 +1,5 @@
 import { freezeJson } from '@mini-harness/platform/json';
-import {
-  validateNativeMessage,
-  type NativeMessage,
-  type NativeToolMessage,
-} from '@mini-harness/llm/api';
+import { validateNativeMessage, type NativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
 import { transcriptMessage } from './transcript.ts';
 import {
   recordIn,
@@ -83,4 +79,3 @@ export function storedMessage(
   freezeJson(content);
   return { message: Object.freeze({ ...result, content, state: accepted.state ?? result.state }), runId };
 }
-
