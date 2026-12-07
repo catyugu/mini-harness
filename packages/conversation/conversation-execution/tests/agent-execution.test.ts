@@ -96,7 +96,7 @@ async function fixture(
       },
     }),
   });
-  ctx.provide('harnessModelPreference', { recent: () => model, remember: () => {} });
+  ctx.provide('harnessModelPreference', { recent: () => model, remember: async () => {} });
   ctx.provide('harnessToolExecutor', executor);
   if (protocol) ctx.provide('harnessToolProtocol', protocol);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });

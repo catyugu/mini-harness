@@ -1,4 +1,3 @@
-import type { InputSource } from '@mini-harness/input/message';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { TaskHandle } from '@mini-harness/tasks/api';
 import {
@@ -18,13 +17,11 @@ export class ActiveRun {
   sequence = 0;
   inputEntryId: string | null = null;
   answerEntryId?: string;
-  source?: InputSource;
   writeError?: Error;
 
   constructor(
     readonly handle: TaskHandle<void>,
     readonly pending: ReadonlySet<string> | undefined,
-    readonly ownerId: string | null,
     private accepted?: (info: RunInfo) => void,
     readonly admittedAt = handle.snapshot().createdAt,
   ) {}

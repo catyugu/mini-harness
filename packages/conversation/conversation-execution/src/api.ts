@@ -120,9 +120,7 @@ export interface ConversationExecutionPort {
 export interface AcceptedInput {
   sessionId: string;
   inputEntryId: string;
-  ownerId: string | null;
   source: InputSource;
-  runSource: InputSource;
   model?: ModelChoice;
 }
 
