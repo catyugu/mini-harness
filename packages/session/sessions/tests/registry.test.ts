@@ -222,14 +222,14 @@ test('fresh initialization publishes committed records and original uploads toge
 });
 
 test('snapshot initialization failures are cleaned and an uncertain publication is resolved from the catalog', async (t) => {
-  let destination: SessionIdentity | undefined;
+  let destination: SessionRecord | undefined;
   class InterruptedSnapshot extends MemorySessionPersistence {
     failAttachments = false;
     failPublication = false;
-    override storeAttachments(...args: Parameters<MemorySessionPersistence['storeAttachments']>) {
-      super.storeAttachments(...args);
+    override storeAttachments(session: SessionRecord, attachments: Parameters<MemorySessionPersistence['storeAttachments']>[1]) {
+      super.storeAttachments(session, attachments);
       if (this.failAttachments) {
-        destination = args[0];
+        destination = session;
         throw new Error('Interrupted attachment copy');
       }
     }

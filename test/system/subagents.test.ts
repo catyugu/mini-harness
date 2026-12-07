@@ -3,7 +3,7 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
-import { messageRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
+import { messageRecord } from '@mini-harness/conversation-execution/transcript';
 import { modelMessages } from '@mini-harness/conversation-execution/model-context';
 import type { ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
 import { runTool } from '@mini-harness/tools/execution';
