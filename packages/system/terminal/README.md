@@ -30,7 +30,7 @@ A conversation can hold up to eight running or exited terminals. An exited termi
 
 ## Approvals
 
-Pending approvals replace the Web composer for that conversation. The deadline defaults to 30 seconds and expiry denies the request. Terminal supplies a scoped input restriction while any approval is pending. Conversation Execution rejects new input and holds already accepted messages until the restriction clears. Stop can still cancel the active Run.
+Pending approvals replace the Web composer for that conversation. The deadline defaults to 30 seconds and expiry denies the request. Terminal supplies a scoped input restriction while any approval is pending. Conversation Execution rejects new user input and holds Inbox delivery, including newly enqueued plugin messages, until the restriction clears. Stop can still cancel the active Run.
 
 Standard mode asks before a recognized dangerous command. Detection handles simple literal commands and options, including selected recursive removal, Git and disk operations. It is an accident-prevention heuristic. **Allow for session and forks** persists the exact interpreter, working directory and command. A later Fork copies the current grants, not the pending requests or one-time approvals. Full access runs commands without approval. Read-only conversations and their descendants cannot execute commands or terminal tools.
 

@@ -48,9 +48,9 @@ Refreshing, disconnecting or switching conversations leaves runs active. Reopen 
 
 ## Answer questions and review approvals
 
-Open a **Questions** pane above the message box to choose answers. Recommended choices appear first. Use **Use recommended** or **Skip all** to answer the entire batch in one step. The Agent waits until you answer, send another message, or the countdown ends. Sending a message during the wait wakes the Agent and leaves the question available. The pane and your draft stay available on the question's branch, and the original tool row shows the submitted answers. Adjust the wait in the Questions plugin settings.
+Open a **Questions** pane above the message box to choose answers. Recommended choices appear first. Use **Use recommended** or **Skip all** to answer the entire batch in one step. You can still send messages during the wait. Queue and Steer deliver at their usual boundaries, while Interrupt cancels the current response. When the countdown ends, you can still answer the question. The pane and your draft stay available on the question's branch, and the original tool row shows the submitted answers. Adjust the wait in the Questions plugin settings.
 
-A Terminal approval takes over the message box until every approval is settled. Review the command or terminal request and choose a decision, or use **Stop response** to cancel the Run. The server declines new messages and answers during approval and holds queued input until the approvals clear. Your message, attachments and answer drafts stay in place. The default approval deadline is 30 seconds and expiry denies the request.
+A Terminal approval takes over the message box until every approval is settled. Review the command or terminal request and choose a decision, or use **Stop response** to cancel the Run. During approval, the server declines new user messages and answers. Background and subagent notifications still enter the queue, and delivery resumes when the approvals clear. Your message, attachments and answer drafts stay in place. The default approval deadline is 30 seconds and expiry denies the request.
 
 ## Manage conversation history and child agents
 

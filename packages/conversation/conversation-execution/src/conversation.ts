@@ -346,7 +346,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
     if (inbox.has(messageId)) return messageId;
-    this.assertInputAllowed(id);
+    if (origin.source === 'user') this.assertInputAllowed(id);
     const target = input.target;
     if (target !== undefined) {
       if (
@@ -369,20 +369,14 @@ export class ConversationExecution implements ConversationExecutionPort {
       }
     }
     const scope = scopeTarget(this.ctx, this.registry.runScope(id));
-    const route = this.ctx.bail(scope, 'conversation/input-routing', id, origin);
     const preferredMode =
-      route?.mode ??
       input.mode ??
       (origin.source === 'user' ? this.ctx.bail(scope, 'runs/default-message-mode') : undefined);
     const mode = inbox.admit(origin, preferredMode);
     const prepared = this.prepare({ ...input, origin, mode, messageId });
     this.registry.storeAttachments(id, prepared.attachments);
     log.append(prepared.record);
-    route?.accepted();
-    const active = this.laneTask(id);
-    if (!active) this.wake(id);
-    else if (this.currentRun(id)?.id === active.id && mode === 'interrupt' && !inbox.paused)
-      active.cancel(interruptReason);
+    this.wake(id);
     return messageId;
   }
 
@@ -395,15 +389,22 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   wake(id: string, previous?: ReadonlySet<string>): ReturnType<ConversationExecutionPort['wake']> {
-    if (this.waking.has(id) || this.laneTask(id) || this.activeRuns.has(id)) return this.currentRun(id);
+    const run = this.activeRuns.get(id);
+    const active = run?.handle;
+    if (this.waking.has(id) || (!active && this.laneTask(id))) return active;
     this.waking.add(id);
     try {
       this.assertOpen();
       this.registry.assertAvailable(id);
-      if (this.inputRestriction(id)) return;
+      if (this.inputRestriction(id)) return active;
       const log = this.registry.log(id);
       const inbox = new Inbox(log);
       const pending = inbox.pending();
+      if (run) {
+        if (!inbox.paused && pending.some(({ id, mode }) => mode === 'interrupt' && !run.pending.has(id)))
+          run.handle.cancel(interruptReason);
+        return run.handle;
+      }
       if (inbox.paused || !pending.length) return;
       // Retry only when the previous executor advanced the inbox or new work arrived.
       if (previous && pending.length === previous.size && pending.every(({ id }) => previous.has(id))) return;

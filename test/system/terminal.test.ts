@@ -659,7 +659,7 @@ test(
 );
 
 test(
-  'pending approvals hold preaccepted steering at the execution boundary until all settle',
+  'pending approvals hold preaccepted input and new plugin notifications until all settle',
   { timeout: 15000 },
   async (t) => {
     const { promise: releaseModel, resolve: release } = Promise.withResolvers<void>();
@@ -704,6 +704,22 @@ test(
       (await request('/sessions/' + id + '/questions', 'POST', { runId: run.id, callId: 'unknown' })).status,
       409,
     );
+    const taskNotice = execution.send(id, {
+      message: 'Background task finished',
+      origin: { source: 'task', taskId: 'background-task' },
+      mode: 'queue',
+    });
+    const agentNotice = execution.send(id, {
+      message: 'Child agent finished',
+      origin: { source: 'agent', senderSessionId: 'child' },
+      mode: 'steer',
+    });
+    const pluginNotice = execution.send(id, { message: 'Plugin finished' });
+    const pendingIds = [queued, taskNotice, agentNotice, pluginNotice];
+    assert.deepEqual(
+      execution.queue(id).map(({ id }) => id),
+      pendingIds,
+    );
 
     release();
     const records = await waitUntil(
@@ -712,12 +728,47 @@ test(
     );
     assert.equal(records.find(({ content }) => content.name === 'read')?.content.state, 'finished');
     await decideApproval(request, pending[0].id, 'deny');
-    assert.ok(execution.queue(id).some(({ id }) => id === queued));
+    assert.deepEqual(
+      execution.queue(id).map(({ id }) => id),
+      pendingIds,
+    );
     assert.equal(mock.requests.length, 1);
     await decideApproval(request, pending[1].id, 'deny');
     await Promise.all(approvals);
     await run.result;
-    assert.ok(!execution.queue(id).some(({ id }) => id === queued));
-    assert.match(JSON.stringify(mock.requests.at(-1)?.messages), /Preaccepted inbox reply/);
+    await waitUntil(
+      () => execution.queue(id),
+      (queue) => queue.length === 0,
+    );
+    await execution.currentRun(id)?.result;
+    const messages = JSON.stringify(mock.requests.at(-1)?.messages);
+    for (const text of [
+      'Preaccepted inbox reply',
+      'Background task finished',
+      'Child agent finished',
+      'Plugin finished',
+    ])
+      assert.ok(messages.includes(text), text);
   },
 );
+
+test('an internal interrupt takes effect once approval clears', { timeout: 15000 }, async (t) => {
+  const { app, request } = await fixture(t, ({ messages }) =>
+    messages.at(-1)?.content === 'Open a terminal' ? { tool: 'terminal_open', args: {} } : 'Continued',
+  );
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
+  const { id } = sessions.create();
+  execution.send(id, { message: 'Open a terminal', origin: { source: 'user' } });
+  const run = expectPresent(execution.currentRun(id), 'approval Run');
+  const approval = await pendingApproval(request);
+  const messageId = execution.send(id, { message: 'Interrupt after approval', mode: 'interrupt' });
+  assert.equal(run.signal.aborted, false);
+  assert.equal(execution.queue(id)[0]?.id, messageId);
+  await decideApproval(request, approval.id, 'deny');
+  await assert.rejects(run.result, /Interrupted by a new message/);
+  await waitUntil(
+    () => execution.info(id),
+    (next) => next?.id !== run.id && next?.state === 'completed',
+  );
+  assert.deepEqual(execution.queue(id), []);
+});

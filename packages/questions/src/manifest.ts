@@ -5,6 +5,7 @@ import type { SessionChange } from '@mini-harness/sessions/records';
 import type {} from '@mini-harness/transport/routes';
 import { waitSeconds } from './shared/questions.ts';
 import { setupQuestions } from './server/questions.ts';
+import { affectsQuestions } from './server/projection.ts';
 
 export const metadata = {
   publicConfig: ['waitSeconds'],
@@ -32,12 +33,17 @@ export default {
     );
     ctx.effect(() => changes.register('questions'));
     ctx.on('conversation/input-restriction-changed', invalidate);
-    ctx.on('conversation/inbox-changed', invalidate);
-    ctx.on('runs/ended', ({ sessionId }) => invalidate(sessionId));
+    ctx.on('runs/ended', ({ sessionId, state }) => {
+      if (state === 'interrupted') invalidate(sessionId);
+    });
     ctx.effect(() => {
       const changed = (event: Event) => {
         const { id, commit, deleted } = (event as CustomEvent<SessionChange>).detail;
-        if (deleted || (commit && commit.previousLeafId !== commit.leafId)) invalidate(id);
+        if (deleted) invalidate(id);
+        if (!commit || commit.previousLeafId === commit.leafId) return;
+        const { entry, previousLeafId } = commit;
+        if (entry.type === 'branch-selection' || entry.parentId !== previousLeafId || affectsQuestions(entry))
+          invalidate(id);
       };
       sessions.events.addEventListener('change', changed);
       return () => sessions.events.removeEventListener('change', changed);

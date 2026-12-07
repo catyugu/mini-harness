@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/conversation-execution/api';
-import type {} from '@mini-harness/sessions/records';
+import type { SessionHistoryPosition } from '@mini-harness/sessions/records';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import {
@@ -11,7 +11,7 @@ import {
   toolName,
 } from '../shared/questions.ts';
 import { parameters, readAnswers, readQuestions } from './schema.ts';
-import { projectQuestions, replyOwner } from './projection.ts';
+import { projectQuestions, QuestionHistory, queuedReplies, replyOwner } from './projection.ts';
 
 const pendingResult = JSON.stringify({
   status: 'pending',
@@ -38,23 +38,26 @@ function formatReply(questions: Question[], answers: Answer[]) {
 interface Wait {
   deadline: number;
   answer(reply: string): void;
-  continue(): void;
+  expire(): void;
 }
 
 export function setupQuestions(ctx: Context, waitSeconds: () => number, changed: (id: string) => void) {
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   const waiting = new Map<string, Map<string, Wait>>();
+  const histories = new WeakMap<SessionHistoryPosition, QuestionHistory>();
   ctx.on('conversation/waiting-for-user', (id) => waiting.has(id) || undefined);
-  ctx.on('conversation/input-routing', (id, origin) => {
-    if (origin.source !== 'user' || origin.contribution) return;
-    const active = waiting.get(id);
-    if (!active) return;
-    return {
-      mode: 'steer',
-      accepted() {
-        for (const request of active.values()) request.continue();
-      },
-    };
+  ctx.on('conversation/inbox-changed', (id) => {
+    const position = sessions.historyPosition(id);
+    const history = position && histories.get(position);
+    if (!history) {
+      changed(id);
+      return;
+    }
+    const previous = history.queued;
+    if (!previous) return;
+    const queued = queuedReplies(execution.queue(id));
+    history.queued = queued;
+    if (queued.size !== previous.size || [...queued].some((key) => !previous.has(key))) changed(id);
   });
 
   function wait(id: string, key: string, signal: AbortSignal): Promise<ToolResult> {
@@ -73,16 +76,17 @@ export function setupQuestions(ctx: Context, waitSeconds: () => number, changed:
       const abort = () => {
         cleanup();
         reject(signal.reason);
+        changed(id);
       };
-      const release = () => {
+      const expire = () => {
         cleanup();
         resolve(result('pending', pendingResult));
       };
-      const timer = setTimeout(release, deadline - Date.now());
+      const timer = setTimeout(expire, deadline - Date.now());
       signal.addEventListener('abort', abort, { once: true });
       active.set(key, {
         deadline,
-        continue: release,
+        expire,
         answer(reply) {
           cleanup();
           resolve(result('answered', reply));
@@ -120,18 +124,32 @@ export function setupQuestions(ctx: Context, waitSeconds: () => number, changed:
     }),
   );
 
+  function selectedHistory(id: string) {
+    const position = sessions.historyPosition(id);
+    if (!position) return;
+    let history = histories.get(position);
+    if (!history) {
+      history = new QuestionHistory();
+      histories.set(position, history);
+    }
+    if (history.leafId !== position.leafId) sessions.inspectLog(id, (log) => history.sync(log));
+    return history;
+  }
+
   function read(id: string): QuestionsSnapshot {
     sessions.assertAvailable(id);
-    const active = execution.currentRun(id)?.id;
-    const batches = sessions.inspectLog(id, (log) =>
-      projectQuestions(
-        log,
-        (key) => waiting.get(id)?.get(key)?.deadline,
+    const history = selectedHistory(id);
+    let batches: QuestionsSnapshot['batches'] = [];
+    if (history?.calls.size) {
+      history.queued ??= queuedReplies(execution.queue(id));
+      const active = waiting.get(id);
+      batches = projectQuestions(
+        history,
+        (key) => active?.get(key)?.deadline,
         execution.settlements(id),
-        active,
-        execution.queue(id),
-      ),
-    );
+        execution.currentRun(id)?.id,
+      );
+    }
     return { blocked: Boolean(execution.inputRestriction(id)), time: Date.now(), batches };
   }
 
@@ -152,7 +170,7 @@ export function setupQuestions(ctx: Context, waitSeconds: () => number, changed:
     if (batch.state === 'waiting') {
       const current = waiting.get(id)!.get(key)!;
       if (Date.now() >= current.deadline) {
-        current.continue();
+        current.expire();
         throw new DomainError('conflict', 'The wait ended. Submit again to send your answer to the Inbox.');
       }
       current.answer(reply);

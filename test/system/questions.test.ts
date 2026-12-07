@@ -2,9 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
-import { toolRecords } from '../support/runs.ts';
+import { sendRun, toolRecords } from '../support/runs.ts';
 import type { SessionLogPort } from '@mini-harness/sessions/records';
-import { messageRecord } from '@mini-harness/conversation-execution/transcript';
+import {
+  isUserRecord,
+  messageRecord,
+  transcriptMessage,
+} from '@mini-harness/conversation-execution/transcript';
 
 const tool = 'ask_user_question';
 const questions = [
@@ -44,6 +48,13 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
     ({ body }) => body.batches?.[0]?.state === 'waiting',
   );
   assert.equal(execution.inputRestriction(id), undefined);
+  for (const mode of ['queue', 'steer'] as const)
+    execution.send(id, { message: mode + ' follow-up', mode, origin: { source: 'user' } });
+  assert.deepEqual(
+    execution.queue(id).map(({ mode }) => mode),
+    ['queue', 'steer'],
+  );
+  assert.equal((await request(path)).body.batches[0].state, 'waiting');
   const valid = { runId: batch.runId, callId: batch.callId, answers: [{ options: [1] }, null] };
   const invalid = { ...valid, answers: [{ options: [0, 1] }, null] };
   assert.equal((await request(path, 'POST', invalid)).status, 400);
@@ -53,30 +64,52 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   const last = toolRecords(execution.history(id).timeline).at(-1)?.content;
   assert.match(JSON.stringify(last?.content), /Current module.*Skipped/);
   assert.equal((await request(path)).body.batches[0].state, 'answered');
+  const followUps = () =>
+    ctx.harnessSessions.inspectLog(id, (log) =>
+      log.branch().flatMap((entry) => {
+        const record = transcriptMessage(entry);
+        return isUserRecord(record) && record.presentation.userText.endsWith(' follow-up')
+          ? [{ text: record.presentation.userText, runId: record.runId }]
+          : [];
+      }),
+    );
+  const [steer, queue] = await waitUntil(followUps, (inputs) => inputs.length === 2);
+  assert.deepEqual(steer, { text: 'steer follow-up', runId: run.id });
+  assert.equal(queue.text, 'queue follow-up');
+  assert.notEqual(queue.runId, run.id);
+  await execution.currentRun(id)?.result;
+
+  const invalidations: string[] = [];
+  t.after(
+    ctx.harnessChanges.subscribe((notice) => {
+      if (notice.type === 'change' && notice.domain === 'questions') invalidations.push(notice.domain);
+    }),
+  );
+  await sendRun(ctx, id, 'Unrelated follow-up');
+  assert.deepEqual(invalidations, []);
 });
 
-test(
-  'a new user message wakes the model immediately and leaves the question pending',
-  { timeout: 10000 },
-  async (t) => {
-    const { app, request, mock } = await fixture(t, reply);
-    const ctx = app.runtime.ctx;
-    const { id } = ctx.harnessSessions.create();
-    const execution = ctx.harnessConversationExecution;
-    const path = '/sessions/' + id + '/questions';
-    execution.send(id, { message: 'Ask', origin: { source: 'user' } });
-    const run = expectPresent(execution.currentRun(id), 'question Run');
-    await waitUntil(
-      () => request(path),
-      ({ body }) => body.batches?.[0]?.state === 'waiting',
-    );
-    execution.send(id, { message: 'Handle this now', mode: 'interrupt', origin: { source: 'user' } });
-    await run.result;
-    assert.equal(execution.info(id)?.state, 'completed');
-    assert.match(JSON.stringify(mock.requests.at(-1)?.messages), /Handle this now/);
-    assert.equal((await request(path)).body.batches[0].state, 'pending');
-  },
-);
+test('interrupt replaces the Run while a question is waiting', { timeout: 10000 }, async (t) => {
+  const { app, request, mock } = await fixture(t, reply);
+  const ctx = app.runtime.ctx;
+  const { id } = ctx.harnessSessions.create();
+  const execution = ctx.harnessConversationExecution;
+  const path = '/sessions/' + id + '/questions';
+  execution.send(id, { message: 'Ask', origin: { source: 'user' } });
+  const run = expectPresent(execution.currentRun(id), 'question Run');
+  await waitUntil(
+    () => request(path),
+    ({ body }) => body.batches?.[0]?.state === 'waiting',
+  );
+  execution.send(id, { message: 'Handle this now', mode: 'interrupt', origin: { source: 'user' } });
+  await assert.rejects(run.result, /Interrupted by a new message/);
+  await waitUntil(
+    () => execution.info(id),
+    (next) => next?.id !== run.id && next?.state === 'completed',
+  );
+  assert.match(JSON.stringify(mock.requests.at(-1)?.messages), /Handle this now/);
+  assert.equal((await request(path)).body.batches[0].state, 'closed');
+});
 
 test(
   'pending questions survive Stop, branch changes and restart, and forks omit pending questions',
@@ -135,6 +168,7 @@ test(
       (await request(path)).body.batches.map(({ state }: { state: string }) => state),
       ['pending', 'closed'],
     );
+    const unansweredLeaf = expectPresent(sessions.historyPosition(id)?.leafId, 'unanswered branch');
 
     await app.runtime.stop();
     await app.runtime.start();
@@ -150,10 +184,19 @@ test(
       body: JSON.stringify(valid),
     });
     assert.equal(answer.status, 200);
-    await waitUntil(
-      () => restarted.harnessConversationExecution.history(id).timeline,
-      (timeline) => JSON.stringify(timeline).includes('Specific scope'),
+    const restartedExecution = restarted.harnessConversationExecution;
+    await restartedExecution.currentRun(id)?.result;
+    const answeredLeaf = expectPresent(
+      restarted.harnessSessions.historyPosition(id)?.leafId,
+      'answered branch',
     );
+    assert.equal(
+      (await (await fetch(base + '/api' + path, { headers })).json()).batches[0].state,
+      'answered',
+    );
+    restartedExecution.selectBranch(id, { leafId: unansweredLeaf, expectedLeafId: answeredLeaf });
+    assert.equal((await (await fetch(base + '/api' + path, { headers })).json()).batches[0].state, 'pending');
+    restartedExecution.selectBranch(id, { leafId: answeredLeaf, expectedLeafId: unansweredLeaf });
     assert.equal(
       (await (await fetch(base + '/api' + path, { headers })).json()).batches[0].state,
       'answered',
