@@ -171,10 +171,7 @@ function setup(ctx: Context) {
             },
             { additionalProperties: false },
           ),
-          async execute(
-            { mode = 'blocking', timeout = 300, questions: batch },
-            { executionId, signal },
-          ) {
+          async execute({ mode = 'blocking', timeout = 300, questions: batch }, { executionId, signal }) {
             authorize(caller, id, askName, signal);
             if (!executionId)
               throw new DomainError('invalid_input', 'Questions require an active conversation Run');

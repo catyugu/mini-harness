@@ -93,7 +93,8 @@ function setup(ctx: Context) {
         toolCard({
           output(tool, signal) {
             const requestId = tool.details?.requestId;
-            const lookup = () => data.list(context.sessionId).find((request) => request.requestId === requestId);
+            const lookup = () =>
+              data.list(context.sessionId).find((request) => request.requestId === requestId);
             const node = document.createElement('div');
             node.className = 'question-history ui-stack';
             const render = () => {

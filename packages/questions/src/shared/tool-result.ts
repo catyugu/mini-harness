@@ -8,11 +8,7 @@ export interface QuestionCall {
 export function questionCall(value: unknown): QuestionCall | undefined {
   if (!value || typeof value !== 'object') return;
   const { runId, mode } = value as Partial<QuestionCall>;
-  if (
-    typeof runId === 'string' &&
-    (mode === 'blocking' || mode === 'non_blocking')
-  )
-    return { runId, mode };
+  if (typeof runId === 'string' && (mode === 'blocking' || mode === 'non_blocking')) return { runId, mode };
 }
 
 export function questionResult(end: QuestionEnd) {

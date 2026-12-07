@@ -2,12 +2,12 @@
 
 Questions lets trusted plugins ask a user for a batch of answers. The service owns persistent events, deadlines, validation and waiting. Each producer controls where a question appears and how its answer reaches an agent.
 
-| Entry            | Responsibility                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| `questions`      | Provides `harnessQuestions` and owns the Session Log projection.                            |
-| `question-tools` | Registers the Web Profile's default model tools and handles Run and Inbox behavior.            |
-| `questions-web`  | Publishes the authenticated session question API and browser data service.                  |
-| `questions-view` | Contributes question panels and tool history renderers.                                     |
+| Entry            | Responsibility                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------- |
+| `questions`      | Provides `harnessQuestions` and owns the Session Log projection.                    |
+| `question-tools` | Registers the Web Profile's default model tools and handles Run and Inbox behavior. |
+| `questions-web`  | Publishes the authenticated session question API and browser data service.          |
+| `questions-view` | Contributes question panels and tool history renderers.                             |
 
 ## Service and persistence
 
