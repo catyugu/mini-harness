@@ -66,7 +66,9 @@ export async function withExecutionInput(
         model: selection?.model,
       })
       .catch((error) =>
-        ctx.logger.warn(error instanceof AggregateError ? error.errors.map(String).join('\n') : String(error)),
+        ctx.logger.warn(
+          error instanceof AggregateError ? error.errors.map(String).join('\n') : String(error),
+        ),
       );
   }
   const input: RunExecutionInput = {

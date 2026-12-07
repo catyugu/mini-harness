@@ -65,17 +65,19 @@ const plugin: Plugin.Object = {
       if (source !== 'user' || !requestedModel || !model || !ctx.harnessModels.resolve(model)) return;
       select(model);
       const choice = current;
-      pending = pending.then(async () => {
-        if (choice !== current) return;
-        saving = choice;
-        try {
-          await ctx.harnessPluginSettings.set('model', choice);
-        } finally {
-          saving = undefined;
-        }
-      }).catch((error) => {
-        ctx.logger.warn('Could not save recent model: %s', String(error));
-      });
+      pending = pending
+        .then(async () => {
+          if (choice !== current) return;
+          saving = choice;
+          try {
+            await ctx.harnessPluginSettings.set('model', choice);
+          } finally {
+            saving = undefined;
+          }
+        })
+        .catch((error) => {
+          ctx.logger.warn('Could not save recent model: %s', String(error));
+        });
     });
     ctx.provide('harnessModelPreference', {
       recent: () => (current && ctx.harnessModels.resolve(current) ? { ...current } : null),
