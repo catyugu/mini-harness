@@ -21,6 +21,28 @@ function result<T extends { requestId: string }>(data: T) {
   };
 }
 
+function inboxReply(request: QuestionRequest, end: QuestionEnd) {
+  const result = questionResult(end);
+  if (end.type === 'question.closed') {
+    return {
+      ...result,
+      questions: request.questions.map(({ id, text }) => ({ id, text })),
+    };
+  }
+  return {
+    ...result,
+    answers: end.answers.map((answer, index) => {
+      const question = request.questions[index];
+      if ('skipped' in answer) return { ...answer, question: question.text };
+      return {
+        ...answer,
+        question: question.text,
+        selectedOptions: answer.selection.map((option) => question.options[option].label),
+      };
+    }),
+  };
+}
+
 function setup(ctx: Context) {
   const {
     harnessQuestions: questions,
@@ -35,9 +57,9 @@ function setup(ctx: Context) {
   let recovered = false;
 
   const visible = (id: string) => sessions.get(id)?.ownerId === null;
-  function authorize(id: string, name: string, signal: AbortSignal) {
+  function authorize(caller: Context, id: string, name: string, signal: AbortSignal) {
     signal.throwIfAborted();
-    if (!visible(id) || ctx.get('harnessToolPolicy')?.(id, { name, tags }) === false)
+    if (!visible(id) || caller.get('harnessToolPolicy')?.(id, { name, tags }) === false)
       throw new DomainError('forbidden', 'Only the root conversation may use this question tool');
   }
 
@@ -67,7 +89,7 @@ function setup(ctx: Context) {
           messageId,
           mode: 'steer',
           origin: { source: 'plugin', label: 'User question' },
-          message: 'User response to a question\n' + JSON.stringify(questionResult(end)),
+          message: 'User response to a question\n' + JSON.stringify(inboxReply(request, end)),
         });
       }
       pending.delete(requestId);
@@ -160,7 +182,7 @@ function setup(ctx: Context) {
     ctx.harnessTools.register({
       name: askName,
       visible,
-      resolve: (id) =>
+      resolve: (id, caller = ctx) =>
         defineTool({
           name: askName,
           label: 'Ask the user',
@@ -179,7 +201,7 @@ function setup(ctx: Context) {
             { mode = 'blocking', timeout = 300, questions: batch },
             { executionId, callId, signal },
           ) {
-            authorize(id, askName, signal);
+            authorize(caller, id, askName, signal);
             if (!executionId)
               throw new DomainError('invalid_input', 'Questions require an active conversation Run');
             const { entryId } = execution.toolCallPosition(id, executionId, callId);
@@ -213,7 +235,7 @@ function setup(ctx: Context) {
     ctx.harnessTools.register({
       name: closeName,
       visible,
-      resolve: (id) =>
+      resolve: (id, caller = ctx) =>
         defineTool({
           name: closeName,
           label: 'Close user question',
@@ -224,7 +246,7 @@ function setup(ctx: Context) {
             { additionalProperties: false },
           ),
           async execute({ requestId }, { signal }) {
-            authorize(id, closeName, signal);
+            authorize(caller, id, closeName, signal);
             const request = questions.get(id, requestId);
             if (!request || owned(request)?.mode !== 'non_blocking')
               throw new DomainError('not_found', 'Non-blocking question not found');

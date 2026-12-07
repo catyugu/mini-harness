@@ -189,7 +189,15 @@ test('non-blocking questions survive their Run, follow branch ancestry and close
   await waitUntil(() => execution.hasInbox(id, messageId), Boolean);
   await waitUntil(
     () => mock.requests,
-    (requests) => requests.some(({ messages }) => JSON.stringify(messages).includes('A third approach')),
+    (requests) =>
+      requests.some(({ messages }) => {
+        const payload = JSON.stringify(messages);
+        return (
+          payload.includes('A third approach') &&
+          payload.includes('Which versions?') &&
+          payload.includes('selectedOptions')
+        );
+      }),
   );
   assert.equal(await sendRun(ctx, id, 'Ask later'), 'Continued');
   toClose = latest().requestId;
