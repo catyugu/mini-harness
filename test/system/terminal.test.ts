@@ -622,6 +622,7 @@ test(
     const front = /JOB-FRONT:(\d+)/;
     const { output: running } = await read(terminal.id, (output) => marks.test(output) && front.test(output));
     const pids = [Number(marks.exec(running)?.[1]), Number(front.exec(running)?.[1])];
+    const opening = tool(ctx, id, 'terminal_open');
     const log = sessions.log(id);
     log.append({ type: 'plugin-record', namespace: 'fixture', data: null });
     assert.ok(workspaceId);
@@ -631,7 +632,7 @@ test(
       /Could not write conversation log/,
     );
     await assert.rejects(
-      runTool(tool(ctx, id, 'terminal_open'), 'faulted', {}),
+      runTool(opening, 'faulted', {}),
       /Conversation log is unavailable/,
     );
     // The shell may hand reaping of jobs over to the system after it exits.
@@ -765,4 +766,41 @@ test('an internal interrupt takes effect once approval clears', { timeout: 15000
     (next) => next?.id !== run.id && next?.state === 'completed',
   );
   assert.deepEqual(execution.queue(id), []);
+});
+
+test('approval requests and access restrictions remain independent without Terminal', async (t) => {
+  const { app, request } = await fixture(t);
+  await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: true }] });
+  const ctx = app.runtime.ctx;
+  const { id } = ctx.harnessSessions.create();
+  let executions = 0;
+  const remove = ctx.harnessTools.register({
+    name: 'approval_fixture',
+    access: 'normal',
+    description: 'An independently provided operation',
+    parameters: { type: 'object' },
+    async execute(_args, context) {
+      return ctx.harnessApprovals.request(id, {
+        key: 'fixture/operation',
+        source: 'Fixture',
+        title: 'Approve fixture',
+        message: 'Perform the fixture operation',
+      }, context, () => {
+        executions++;
+        return { state: 'finished' as const, content: [] };
+      });
+    },
+  });
+  t.after(remove);
+  const operation = tool(ctx, id, 'approval_fixture');
+  const pending = runTool(operation, 'fixture', {});
+  const approval = await pendingApproval(request);
+  assert.equal(approval.message, 'Perform the fixture operation');
+  await decideApproval(request, approval.id, 'once');
+  assert.equal((await pending).state, 'finished');
+  ctx.harnessApprovals.setMode(id, 'automatic');
+  ctx.harnessConversationPermissions.set(id, 'readOnly');
+  assert.equal((await runTool(operation, 'denied', {})).state, 'denied');
+  assert.equal(executions, 1);
+  assert.deepEqual((await request('/approvals')).body, []);
 });

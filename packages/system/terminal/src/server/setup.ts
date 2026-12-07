@@ -93,7 +93,7 @@ export function setup(ctx: Context) {
           const risk = dangerousCommand(args.command, dialect.id);
           if (!risk) assertAllowed();
           const output = risk
-            ? await caller.harnessApprovals.request(
+            ? await ctx.harnessApprovals.request(
                 sessionId,
                 {
                   key: JSON.stringify(['shell', dialect.id, dialect.file, cwd, args.command]),

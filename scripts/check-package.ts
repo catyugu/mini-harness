@@ -508,7 +508,7 @@ async function checkPackage() {
       await runIn(scopedId, { message });
       const history = (await (await get('/api/sessions/' + scopedId + '/history')).json()).timeline;
       const result = toolRecords(history).at(-1)?.content;
-      assert.equal(result?.state, 'finished');
+      assert.equal(result?.state, 'finished', JSON.stringify(result));
       const output = result?.content?.[0];
       if (output?.type !== 'text') throw new Error('Missing installed terminal tool result');
       return JSON.parse(output.text);

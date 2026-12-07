@@ -254,6 +254,10 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   const headers = { Authorization: 'Bearer ' + host.token };
   const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));
   const permission = host.url + '/api/sessions/' + id + '/permissions';
+  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  const disabled = await page.request.patch(host.url + '/api/settings', { headers, data: { plugins: [{ id: 'terminal', disabled: true }] } });
+  expect(disabled.ok()).toBe(true);
+  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
   const configured = await page.request.patch(permission, { headers, data: { mode: 'readOnly' } });
   expect(configured.ok()).toBe(true);
   const { promise, resolve } = Promise.withResolvers<void>();

@@ -36,7 +36,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     name: string,
     description: string,
     parameters: Schema,
-    execute: (args: Static<Schema>, invocation: ToolContext & { id: string; caller: Context }) => unknown,
+    execute: (args: Static<Schema>, invocation: ToolContext & { id: string }) => unknown,
     visible: (id: string) => boolean,
     access?: 'normal',
   ) {
@@ -44,7 +44,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
       ctx.harnessTools.register({
         name,
         visible,
-        resolve: (id, caller = ctx) =>
+        resolve: (id) =>
           defineTool({
             name,
             description,
@@ -52,7 +52,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
             access,
             async execute(args, invocation) {
               sessions.assertAvailable(id);
-              const result = await execute(args, { ...invocation, id, caller });
+              const result = await execute(args, { ...invocation, id });
               return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
             },
           }),
@@ -65,12 +65,12 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     'Open a persistent interactive terminal in this conversation.',
     Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
     async (args, invocation) => {
-      const { id, caller } = invocation;
+      const { id } = invocation;
       const cwd = sessions.workspacePath(id);
       if (!cwd) throw new DomainError('unavailable', 'Terminal requires a workspace');
       const dialect = shells.select(args.shell);
       const command = { file: dialect.file, cwd, env: shellEnvironment(), args: dialect.terminal };
-      return caller.harnessApprovals.request(
+      return ctx.harnessApprovals.request(
         id,
         {
           key: 'terminal/open',
@@ -81,7 +81,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
         },
         invocation,
         (grant) => ({
-          ...terminals.open(id, dialect.id, command, grant, caller),
+          ...terminals.open(id, dialect.id, command, grant, ctx.harnessProfileScopes.context(`session:${id}`)),
           revision: 0,
         }),
       );
