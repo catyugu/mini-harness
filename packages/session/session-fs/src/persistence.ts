@@ -2,12 +2,13 @@ import { constants, unlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
-import type {
-  SessionAttachment,
-  SessionCatalog,
-  SessionIdentity,
-  SessionPersistence,
-  SessionRecord,
+import {
+  sessionCatalogVersion,
+  type SessionAttachment,
+  type SessionCatalog,
+  type SessionIdentity,
+  type SessionPersistence,
+  type SessionRecord,
 } from '@mini-harness/sessions/persistence';
 import { HistoryFile, readRecordAt, readHistory, type FileIndex } from './history.ts';
 import {
@@ -25,7 +26,7 @@ export class SessionFS implements SessionPersistence {
   constructor(private readonly paths: Paths) {}
 
   loadCatalog() {
-    return readJson<SessionCatalog>(this.paths.registry, { sessions: [] });
+    return readJson<SessionCatalog>(this.paths.registry, { version: sessionCatalogVersion, sessions: [] });
   }
 
   commitCatalog(catalog: SessionCatalog) {

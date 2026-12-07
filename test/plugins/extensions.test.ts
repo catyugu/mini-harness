@@ -60,7 +60,7 @@ export const apply = (ctx) => {
 `,
   );
   const parent = app.runtime.ctx.harnessSessions.create();
-  const child = app.runtime.ctx.harnessSessions.create({ parentId: parent.id });
+  const child = app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
   const sibling = app.runtime.ctx.harnessSessions.create();
   async function prompt(id: string) {
     const input = 'Inspect prompt for ' + id;

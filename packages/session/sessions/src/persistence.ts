@@ -6,9 +6,12 @@ export type { SessionEntry, SessionRecord };
 
 export type SessionIdentity = Pick<SessionRecord, 'id' | 'workspaceId'>;
 
+export const sessionCatalogVersion = 2;
+
 export interface SessionCatalog {
+  readonly version: typeof sessionCatalogVersion;
   readonly sessions: readonly SessionRecord[];
-  readonly pendingDelete?: readonly SessionIdentity[];
+  readonly pendingCleanup?: readonly SessionIdentity[];
 }
 
 export const attachmentIdPattern = /^[a-f0-9]{64}$/;

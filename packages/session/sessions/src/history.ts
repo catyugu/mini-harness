@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { attachmentIdPattern } from './persistence.ts';
 import { displayContent } from './projection.ts';
 import {
+  entryIdPattern,
   recordIn,
   type LogRecord,
   type SessionEntry,
@@ -12,22 +13,31 @@ import {
   type StoredData,
 } from './log-api.ts';
 
-const entryId = /^[a-f0-9]{8,64}$/i;
-
-export interface HistoryIndex {
-  records: Map<string, Map<string, string>>;
-  entries: Map<string, number>;
-  attachments: Set<string>;
+export class HistoryIndex {
+  readonly records = new Map<string, Map<string, string>>();
+  readonly entries = new Map<string, Pick<SessionEntry, 'seq' | 'parentId'>>();
+  readonly attachments = new Set<string>();
   modifiedAt?: string;
+  leafId: string | null = null;
+
+  *ancestors() {
+    for (let id = this.leafId; id !== null; id = this.entries.get(id)!.parentId) yield id;
+  }
+
+  hasRecords(namespace: string) {
+    return this.records.has(namespace);
+  }
 }
 
 export class SessionHistory implements SessionLogReader {
-  readonly index: HistoryIndex = { records: new Map(), entries: new Map(), attachments: new Set() };
+  readonly index = new HistoryIndex();
   private readonly records: SessionEntry[] = [];
-  private currentLeafId: string | null = null;
+  private readonly branchHeads = new Set<string>();
+
+  constructor(readonly sessionId: string) {}
 
   get leafId() {
-    return this.currentLeafId;
+    return this.index.leafId;
   }
 
   entries(after = 0) {
@@ -35,8 +45,8 @@ export class SessionHistory implements SessionLogReader {
   }
 
   entry(id: string) {
-    const seq = this.index.entries.get(id);
-    return seq === undefined ? undefined : this.records[seq - 1];
+    const address = this.index.entries.get(id);
+    return address && this.records[address.seq - 1];
   }
 
   latest(namespace: string, key: string) {
@@ -45,7 +55,7 @@ export class SessionHistory implements SessionLogReader {
   }
 
   branch(leafId: string | null = this.leafId) {
-    if (leafId !== null && !this.index.entries.has(leafId)) throw new Error('Unknown session branch');
+    this.assertAnchor(leafId);
     const entries: SessionEntry[] = [];
     for (
       let entry = leafId && this.entry(leafId);
@@ -56,9 +66,28 @@ export class SessionHistory implements SessionLogReader {
     return entries.reverse();
   }
 
-  protected prepare(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
+  heads() {
+    return [...this.branchHeads];
+  }
+
+  protected assertAnchor(id: string | null) {
+    if (!this.hasAnchor(id)) throw new DomainError('invalid_input', 'Unknown session branch');
+  }
+
+  private hasAnchor(id: string | null) {
+    if (id === null) return true;
+    const entry = this.entry(id);
+    return entry !== undefined && isHistoryNode(entry);
+  }
+
+  protected assertLeaf(expectedLeafId?: string | null) {
     if (expectedLeafId !== undefined && expectedLeafId !== this.leafId)
-      throw new DomainError('conflict', 'Conversation changed; refresh before editing');
+      throw new DomainError('conflict', 'Conversation changed; refresh before editing or selecting history');
+  }
+
+  prepare(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
+    this.assertLeaf(expectedLeafId);
+    this.assertAnchor(parentId);
     const value = JSON.parse(JSON.stringify(event)) as LogRecord;
     const entry = {
       ...value,
@@ -77,9 +106,9 @@ export class SessionHistory implements SessionLogReader {
       !entry ||
       entry.seq !== this.records.length + 1 ||
       typeof entry.id !== 'string' ||
-      !entryId.test(entry.id) ||
+      !entryIdPattern.test(entry.id) ||
       this.index.entries.has(entry.id) ||
-      (entry.parentId !== null && !this.index.entries.has(entry.parentId)) ||
+      !this.hasAnchor(entry.parentId) ||
       typeof entry.timestamp !== 'string' ||
       !Number.isFinite(Date.parse(entry.timestamp))
     )
@@ -97,9 +126,15 @@ export class SessionHistory implements SessionLogReader {
 
   protected remember(entry: SessionEntry) {
     this.records.push(entry);
-    this.index.entries.set(entry.id, entry.seq);
+    this.index.entries.set(entry.id, { seq: entry.seq, parentId: entry.parentId });
     this.index.modifiedAt = entry.timestamp;
-    if (advancesBranch(entry)) this.currentLeafId = entry.id;
+    if (entry.type === 'branch-selection') {
+      this.index.leafId = entry.parentId;
+    } else if (isHistoryNode(entry)) {
+      if (entry.parentId !== null) this.branchHeads.delete(entry.parentId);
+      this.branchHeads.add(entry.id);
+      this.index.leafId = entry.id;
+    }
     if (entry.type === 'plugin-record') {
       let records = this.index.records.get(entry.namespace);
       if (!records) this.index.records.set(entry.namespace, (records = new Map()));
@@ -112,6 +147,11 @@ export class SessionHistory implements SessionLogReader {
 function validateEvent(event: StoredData<LogRecord>) {
   if (event.displays !== undefined && !Array.isArray(event.displays))
     throw new Error('Invalid record presentations');
+  if (
+    event.displayGroup !== undefined &&
+    (!event.displays?.length || typeof event.displayGroup !== 'string' || !event.displayGroup.trim())
+  )
+    throw new Error('Invalid record display group');
   for (const display of event.displays ?? []) {
     if (!display || typeof display !== 'object') throw new Error('Invalid record presentation');
     const { owner } = display;
@@ -149,7 +189,8 @@ function validateEvent(event: StoredData<LogRecord>) {
         throw new Error('Invalid plugin record key');
       return;
     }
-    case 'branch':
+    case 'branch-selection':
+      if (event.displays !== undefined) throw new Error('Invalid branch selection');
       return;
     default:
       throw new Error('Unknown session event');
@@ -162,6 +203,6 @@ function ownsRecord(pluginId: string, instanceId: string) {
   return slash > 0 && isScopeAddress(instanceId.slice(0, slash)) && instanceId.slice(slash + 1) === pluginId;
 }
 
-export function advancesBranch(entry: LogRecord) {
-  return entry.type !== 'plugin-record' || entry.scope !== 'session';
+export function isHistoryNode(entry: LogRecord) {
+  return entry.type === 'plugin-record' && entry.scope !== 'session';
 }

@@ -42,8 +42,8 @@ export class Selection extends EventTarget {
     );
     return (
       available.find(({ id }) => id === remembered) ??
-      available.find(({ parentId, workspaceId }) => !parentId && workspaceId === this.selectedWorkspace) ??
-      available.find(({ parentId, workspaceId }) => !parentId && workspaceId === null)
+      available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === this.selectedWorkspace) ??
+      available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === null)
     );
   }
 

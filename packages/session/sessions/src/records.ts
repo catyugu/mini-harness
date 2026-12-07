@@ -1,7 +1,8 @@
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { SessionAttachment } from './persistence.ts';
-import type { SessionRecord } from './shared/identity.ts';
+import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import type {
+  LogRecord,
   PluginEntry,
   SessionCommit,
   SessionEntry,
@@ -27,6 +28,25 @@ export interface SessionChange {
   commit?: SessionCommit;
 }
 
+interface SessionCreation {
+  ownerId?: string | null;
+  title?: string;
+  workspaceId?: string | null;
+}
+
+export interface SessionSnapshot {
+  entries: readonly SessionEntry[];
+  /** Initialization records supplied by the policy that owns them. */
+  initialization?: readonly LogRecord[];
+}
+
+/** In-memory topology of the selected path. */
+export interface SessionHistoryPosition {
+  readonly leafId: string | null;
+  ancestors(): Iterable<string>;
+  hasRecords(namespace: string): boolean;
+}
+
 /** The application conversation service. */
 export interface Sessions {
   /**
@@ -39,17 +59,25 @@ export interface Sessions {
   runScope(id: string): ScopeKey | undefined;
   list(workspaceId?: string | null): SessionRecord[];
   workspacePath(id: string): string | undefined;
-  depth(id: string): number;
+  /** Immediate owner first, root last. */
+  ancestors(id: string): SessionRecord[];
   descendants(ids: string[]): string[];
   modifiedAt(record: SessionRecord): string;
   /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T;
+  /** Replaced when the stored history is reopened or recovered. */
+  historyPosition(id: string): SessionHistoryPosition | undefined;
   entry(id: string, entryId: string): SessionEntry | undefined;
   /** Select records by key or prefix before reading their payloads. */
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
-  create(input?: { parentId?: string | null; title?: string; workspaceId?: string | null }): SessionRecord;
+  create(input?: SessionCreation): SessionRecord;
+  createFromSnapshot(
+    input: Pick<SessionCreation, 'ownerId' | 'title'>,
+    origin: SessionOrigin,
+    project: (log: SessionLogReader, branch: readonly SessionEntry[]) => SessionSnapshot,
+  ): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
   beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;
@@ -64,6 +92,10 @@ export interface Sessions {
 }
 
 declare module 'mini-harness/cordis' {
+  interface Events {
+    /** Resolve the display group for a new record before it is persisted. */
+    'session/display-group'(sessionId: string, record: Readonly<LogRecord>): string | undefined;
+  }
   interface Context {
     harnessSessions: Sessions;
   }

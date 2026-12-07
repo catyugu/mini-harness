@@ -1,5 +1,6 @@
 import {
   recordIn,
+  type LogRecord,
   type PluginEntry,
   type SessionCommit,
   type SessionLogPort,
@@ -9,7 +10,14 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import { randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
-import type { PluginRecordQuery, RecordOwner, SessionChange, SessionRecords, Sessions } from './records.ts';
+import type {
+  PluginRecordQuery,
+  RecordOwner,
+  SessionChange,
+  SessionHistoryPosition,
+  SessionRecords,
+  Sessions,
+} from './records.ts';
 import {
   createScopeKey,
   scopeParentOf,
@@ -17,8 +25,8 @@ import {
   type ScopeKey,
 } from '@mini-harness/plugin-api/scopes';
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
-import type { SessionRecord } from './shared/identity.ts';
-import { SessionHistory, type HistoryIndex } from './history.ts';
+import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
+import { SessionHistory, isHistoryNode, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
 import { validateCatalog } from './catalog.ts';
 import { exportHistory } from './jsonl.ts';
@@ -42,7 +50,7 @@ export class SessionRegistry implements Sessions {
   private readonly indexes = new Map<string, HistoryIndex>();
   private readonly logErrors = new Map<string, string>();
   private closing = false;
-  private pendingDeletion = Promise.resolve();
+  private resourceTransaction = Promise.resolve();
   readonly events = new EventTarget();
 
   constructor(
@@ -50,11 +58,13 @@ export class SessionRegistry implements Sessions {
     private readonly workspaceService: () => WorkspacePort | undefined = () => undefined,
     private readonly forgetScopes?: (keys: ScopeAddress[]) => Promise<void>,
     private readonly assertDeletable?: () => void,
+    private readonly displayGroup: (id: string, record: LogRecord) => string | undefined = () => undefined,
   ) {
     this.state = persistence.loadCatalog();
     validateCatalog(this.state, workspaceService());
     for (const record of this.state.sessions) {
-      const history = new SessionHistory();
+      Object.freeze(record.origin);
+      const history = new SessionHistory(record.id);
       try {
         persistence.recoverHistory(record, (entries) => history.loadEntries(entries));
         this.indexes.set(record.id, history.index);
@@ -105,8 +115,8 @@ export class SessionRegistry implements Sessions {
     let key = this.runtimeScopes.get(id);
     if (!key) {
       const standing = createScopeKey(
-        record.parentId
-          ? this.runScope(record.parentId)
+        record.ownerId
+          ? this.runScope(record.ownerId)
           : record.workspaceId
             ? this.workspaceService()?.scope(record.workspaceId)
             : undefined,
@@ -118,8 +128,8 @@ export class SessionRegistry implements Sessions {
 
   /** Rebind the domain's existing roots when the optional workspace provider changes. */
   bindWorkspaces(workspaces?: WorkspacePort) {
-    for (const { id, parentId, workspaceId } of this.state.sessions) {
-      if (parentId) continue;
+    for (const { id, ownerId, workspaceId } of this.state.sessions) {
+      if (ownerId) continue;
       const run = this.runtimeScopes.get(id);
       const key = run && scopeParentOf(run);
       if (key) setScopeParent(key, workspaceId ? workspaces?.scope(workspaceId) : undefined);
@@ -156,6 +166,7 @@ export class SessionRegistry implements Sessions {
   async close() {
     this.closing = true;
     await Promise.allSettled(this.deletions);
+    await this.resourceTransaction;
   }
 
   dispose() {
@@ -165,38 +176,116 @@ export class SessionRegistry implements Sessions {
     this.logs.clear();
   }
 
-  create({ parentId = null, title, workspaceId }: Parameters<Sessions['create']>[0] = {}) {
+  private newSession(
+    { ownerId = null, title, workspaceId }: NonNullable<Parameters<Sessions['create']>[0]>,
+    origin: SessionOrigin | null,
+  ): SessionRecord {
     this.assertOpen();
-    const parent = parentId ? this.assertAvailable(parentId) : undefined;
-    if (parent && workspaceId !== undefined && workspaceId !== parent.workspaceId)
-      throw new DomainError('invalid_input', 'Conversation workspace does not match its parent');
-    const targetWorkspace = parent
-      ? parent.workspaceId
+    this.assertCatalogValid();
+    const owner = ownerId === null ? undefined : this.assertAvailable(ownerId);
+    if (owner && workspaceId !== undefined && workspaceId !== owner.workspaceId)
+      throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
+    const targetWorkspace = owner
+      ? owner.workspaceId
       : workspaceId === undefined
         ? (this.workspaceService()?.defaultId ?? null)
         : workspaceId;
     if (targetWorkspace !== null) {
       const workspaces = this.workspaceService();
       if (!workspaces) throw new DomainError('unavailable', 'Workspace service unavailable');
-      if (!parent) workspaces.assertAvailable(targetWorkspace);
+      if (!owner) workspaces.assertAvailable(targetWorkspace);
       const workspace = workspaces.get(targetWorkspace);
       workspaces.resolveRoot(workspace.path, workspace.id);
     }
-    const session: SessionRecord = {
+    return {
       id: randomUUID(),
       title: title?.slice(0, 140) || 'New conversation',
       titleSource: title ? 'manual' : 'auto',
       workspaceId: targetWorkspace,
-      parentId,
+      ownerId,
+      origin: origin === null ? null : Object.freeze({ ...origin }),
       createdAt: new Date().toISOString(),
     };
-    this.commit({ ...this.state, sessions: [...this.state.sessions, session] });
+  }
+
+  create(input: Parameters<Sessions['create']>[0] = {}) {
+    return this.publish(this.newSession(input, null));
+  }
+
+  createFromSnapshot(
+    input: Parameters<Sessions['createFromSnapshot']>[0],
+    origin: Parameters<Sessions['createFromSnapshot']>[1],
+    project: Parameters<Sessions['createFromSnapshot']>[2],
+  ) {
+    const { sessionId, entryId } = origin;
+    return this.transactResources(async () => {
+      await this.cleanResources();
+      const source = this.assertAvailable(sessionId);
+      const session = this.newSession({ ...input, workspaceId: source.workspaceId }, { sessionId, entryId });
+      const { branch, snapshot } = this.inspectLog(sessionId, (log) => {
+        const branch = log.branch(entryId);
+        return { branch, snapshot: project(log, branch) };
+      });
+      const { entries, initialization = [] } = structuredClone(snapshot);
+      if (
+        entries.length !== branch.length ||
+        entries.some(
+          (entry, index) =>
+            !isHistoryNode(entry) ||
+            entry.id !== branch[index].id ||
+            entry.parentId !== branch[index].parentId ||
+            entry.timestamp !== branch[index].timestamp,
+        )
+      )
+        throw new DomainError('invalid_input', 'Snapshot does not match the source branch');
+
+      const history = new SessionHistory(session.id);
+      history.loadEntries(entries.map((entry, index) => ({ ...entry, seq: index + 1 })));
+      for (const event of initialization) {
+        if (event.type !== 'plugin-record' || event.scope !== 'session')
+          throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
+        history.loadEntries([history.prepare(event, history.leafId)]);
+      }
+      const identity = { id: session.id, workspaceId: session.workspaceId };
+      this.commit({ ...this.state, pendingCleanup: [identity] });
+      try {
+        this.writeSnapshot(session, history, source);
+      } catch (cause) {
+        await this.cleanResources();
+        throw new DomainError('unavailable', 'Could not persist the conversation snapshot', { cause });
+      }
+      return this.publish(session, history);
+    });
+  }
+
+  private writeSnapshot(session: SessionRecord, history: SessionHistory, source: SessionRecord) {
+    const writer = this.persistence.openWriter(session, (entries) => {
+      if (entries.length) throw new Error('Snapshot destination already has history');
+    });
+    try {
+      for (const entry of history.entries()) writer.append(entry);
+      const attachments = Array.from(history.index.attachments, (id) => {
+        const bytes = this.attachmentBytes(source, id);
+        if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
+        return { id, bytes };
+      });
+      if (attachments.length) this.persistence.storeAttachments(session, attachments);
+    } finally {
+      writer.close();
+    }
+  }
+
+  private publish(session: SessionRecord, history?: SessionHistory) {
+    const state = { ...this.state, sessions: [...this.state.sessions, session] };
+    if (history) delete state.pendingCleanup;
+    this.commit(state);
+    if (history) this.indexes.set(session.id, history.index);
     this.events.dispatchEvent(new CustomEvent('membership', { detail: session.id }));
     this.notify(session.id);
     return { ...session };
   }
 
-  private replace(item: SessionRecord, patch: Partial<SessionRecord>) {
+  private replace(item: SessionRecord, patch: Pick<SessionRecord, 'title' | 'titleSource'>) {
     const { id } = item;
     const updated = { ...item, ...patch };
     this.commit({
@@ -268,7 +357,7 @@ export class SessionRegistry implements Sessions {
 
   private readHistory(record: SessionRecord) {
     return this.accessHistory(record.id, () => {
-      const history = new SessionHistory();
+      const history = new SessionHistory(record.id);
       history.loadEntries(this.persistence.readHistory(record));
       return history;
     });
@@ -282,7 +371,7 @@ export class SessionRegistry implements Sessions {
   private readEntry(id: string, entryId: string, index: HistoryIndex) {
     const log = this.logs.get(id);
     if (log) return log.entry(entryId);
-    const seq = index.entries.get(entryId);
+    const seq = index.entries.get(entryId)?.seq;
     if (seq === undefined) return;
     const record = this.get(id)!;
     return this.accessHistory(id, () => {
@@ -291,6 +380,11 @@ export class SessionRegistry implements Sessions {
       freezeJson(entry);
       return entry;
     });
+  }
+
+  historyPosition(id: string): SessionHistoryPosition | undefined {
+    this.assertLogReadable(id);
+    return this.indexes.get(id);
   }
 
   entry(id: string, entryId: string) {
@@ -341,6 +435,7 @@ export class SessionRegistry implements Sessions {
             this.indexes.delete(id);
             this.fault(id, error);
           },
+          (record) => this.displayGroup(id, record),
         ),
     );
     this.logs.set(id, log);
@@ -393,27 +488,25 @@ export class SessionRegistry implements Sessions {
     return workspaces.resolveRoot(workspace.path, workspace.id);
   }
 
-  depth(id: string) {
+  ancestors(id: string) {
+    const records: SessionRecord[] = [];
     let record = this.get(id);
     if (!record) throw new DomainError('not_found', 'Conversation not found');
-    const ancestors = new Set([id]);
-    while (record.parentId) {
-      if (ancestors.has(record.parentId)) throw new Error('Invalid conversation ancestry');
-      ancestors.add(record.parentId);
-      record = this.get(record.parentId);
-      if (!record) throw new DomainError('not_found', 'Parent conversation not found');
+    while (record.ownerId !== null) {
+      record = this.get(record.ownerId)!;
+      records.push(record);
     }
-    return ancestors.size - 1;
+    return records;
   }
 
   descendants(ids: string[]) {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !this.get(id)))
       throw new DomainError('invalid_input', 'Unknown conversation');
     const children = new Map<string | null, string[]>();
-    for (const { id, parentId } of this.state.sessions) {
-      const siblings = children.get(parentId) ?? [];
+    for (const { id, ownerId } of this.state.sessions) {
+      const siblings = children.get(ownerId) ?? [];
       siblings.push(id);
-      children.set(parentId, siblings);
+      children.set(ownerId, siblings);
     }
     const selected = new Set(ids);
     for (const id of selected) for (const child of children.get(id) ?? []) selected.add(child);
@@ -421,7 +514,8 @@ export class SessionRegistry implements Sessions {
   }
 
   modifiedAt(record: SessionRecord) {
-    return this.indexes.get(record.id)?.modifiedAt ?? record.createdAt;
+    const latest = this.indexes.get(record.id)?.modifiedAt;
+    return latest && latest > record.createdAt ? latest : record.createdAt;
   }
 
   export(ids: string[]) {
@@ -467,9 +561,7 @@ export class SessionRegistry implements Sessions {
     try {
       const participants = [...this.participants];
       await Promise.all(participants.map(({ quiesce }) => quiesce(all)));
-      const operation = this.pendingDeletion.then(() => this.deleteRecords(all));
-      this.pendingDeletion = operation.catch(() => {});
-      await operation;
+      await this.transactResources(() => this.deleteRecords(all));
       return all;
     } finally {
       for (const id of all) this.deleting.delete(id);
@@ -477,19 +569,20 @@ export class SessionRegistry implements Sessions {
   }
 
   private async deleteRecords(all: string[]) {
-    await this.recoverDeletion();
+    await this.cleanResources();
     if (!all.length) return;
     this.assertCatalogValid();
     const chosen = new Set(all);
-    const pendingDelete = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
-    for (const record of pendingDelete) this.persistence.checkRemoval(record);
+    const pendingCleanup = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
+    for (const record of pendingCleanup) this.persistence.checkRemoval(record);
     for (const id of all) {
       this.logs.get(id)?.close();
       this.logs.delete(id);
     }
     this.commit({
+      version: this.state.version,
       sessions: this.state.sessions.filter((entry) => !chosen.has(entry.id)),
-      pendingDelete,
+      pendingCleanup,
     });
     for (const id of all) {
       this.logErrors.delete(id);
@@ -497,7 +590,7 @@ export class SessionRegistry implements Sessions {
       this.runtimeScopes.delete(id);
     }
     try {
-      await this.recoverDeletion();
+      await this.cleanResources();
     } finally {
       for (const id of all) {
         this.events.dispatchEvent(new CustomEvent('membership', { detail: id }));
@@ -506,13 +599,26 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  async recoverDeletion() {
-    const pending = this.state.pendingDelete;
+  private transactResources<T>(operation: () => Promise<T>) {
+    const result = this.resourceTransaction.then(operation);
+    this.resourceTransaction = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  }
+
+  recoverCleanup() {
+    return this.transactResources(() => this.cleanResources());
+  }
+
+  private async cleanResources() {
+    const pending = this.state.pendingCleanup;
     if (!pending?.length) return;
     this.assertCatalogValid();
     await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));
     this.assertCatalogValid();
     for (const entry of pending) this.persistence.remove(entry);
-    this.commit({ sessions: this.state.sessions });
+    this.commit({ version: this.state.version, sessions: this.state.sessions });
   }
 }

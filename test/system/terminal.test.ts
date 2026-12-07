@@ -92,7 +92,7 @@ test('read-only ancestry hides Shell even for a child with Full access', async (
   const { app, mock } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { id } = ctx.harnessSessions.create();
-  const child = ctx.harnessSessions.create({ parentId: id });
+  const child = ctx.harnessSessions.create({ ownerId: id });
   ctx.harnessConversationPermissions.set(id, 'readOnly');
   ctx.harnessConversationPermissions.set(child.id, 'fullAccess');
   await sendRun(ctx, child.id, 'Inspect available tools');
@@ -291,7 +291,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   await decideApproval(request, fourth.id, 'deny');
   assert.equal((await different).state, 'denied');
 
-  const child = ctx.harnessSessions.create({ parentId: session.id });
+  const child = ctx.harnessSessions.create({ ownerId: session.id });
   mkdirSync(target);
   const cancelled = assert.rejects(
     runTool(
@@ -475,7 +475,7 @@ test(
     const { app, request } = await fixture(t);
     const ctx = app.runtime.ctx;
     const session = ctx.harnessSessions.create();
-    const child = ctx.harnessSessions.create({ parentId: session.id });
+    const child = ctx.harnessSessions.create({ ownerId: session.id });
     const permissions = ctx.harnessConversationPermissions;
     const open = (id = session.id) => runTool(tool(ctx, id, 'terminal_open'), 'open-terminal', {});
     const list = (id = session.id) => terminalResult(ctx, id, 'terminal_list');
@@ -553,7 +553,7 @@ test(
     const { app, request } = await fixture(t);
     const ctx = app.runtime.ctx;
     const session = ctx.harnessSessions.create();
-    const child = ctx.harnessSessions.create({ parentId: session.id });
+    const child = ctx.harnessSessions.create({ ownerId: session.id });
     const downgrade = (permission: string) =>
       request('/sessions/' + session.id + '/permissions', 'PATCH', { permission });
     for (const subject of [session.id, child.id]) {
@@ -615,10 +615,13 @@ test(
     const { output: running } = await read(terminal.id, (output) => marks.test(output) && front.test(output));
     const pids = [Number(marks.exec(running)?.[1]), Number(front.exec(running)?.[1])];
     const log = sessions.log(id);
-    log.append({ type: 'branch' });
+    log.append({ type: 'plugin-record', namespace: 'fixture', data: null });
     assert.ok(workspaceId);
     truncateSync(join(paths.home, 'sessions', workspaceId.slice(0, 16), id + '.jsonl'), 0);
-    assert.throws(() => log.append({ type: 'branch' }), /Could not write conversation log/);
+    assert.throws(
+      () => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }),
+      /Could not write conversation log/,
+    );
     await assert.rejects(
       runTool(tool(ctx, id, 'terminal_open'), 'faulted', {}),
       /Conversation log is unavailable/,

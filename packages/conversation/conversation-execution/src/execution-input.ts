@@ -5,7 +5,7 @@ import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks/api';
 import type { PrepareDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
-import { Inbox } from './inbox.ts';
+import { assertNoPendingInput, Inbox } from './inbox.ts';
 import type { RunStreamEvent } from './shared/stream.ts';
 import { acceptToolResult } from './tool-journal.ts';
 
@@ -54,7 +54,7 @@ export async function withExecutionInput(
       inboxId,
       origin,
     });
-    if (edit) log.fork(event, edit.parentId, edit.expectedLeafId);
+    if (edit) log.appendAt(event, edit.parentId, edit.expectedLeafId);
     else log.append(event);
   }
   const input: RunExecutionInput = {
@@ -71,6 +71,7 @@ export async function withExecutionInput(
         const edit = pendingRevision;
         const { content, selection } = await prepare(edit.input);
         if (pendingRevision !== edit) throw new Error('Revision was already delivered');
+        assertNoPendingInput(log);
         commit(edit.input, content, selection, undefined, edit);
         pendingRevision = undefined;
         return edit.input;

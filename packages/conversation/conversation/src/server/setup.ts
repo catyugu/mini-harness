@@ -73,8 +73,10 @@ export function setup(ctx: Context) {
     return () => sessions.events.removeEventListener('change', invalidate);
   });
 
-  add('/api/sessions/:id/history', ({ params: { id } }): RunSnapshot => {
-    return { ...execution.snapshot(id), queue: execution.queue(id) };
+  add('/api/sessions/:id/history', ({ params: { id }, url }) => {
+    const leafId = url.searchParams.get('leafId');
+    if (leafId !== null) return execution.history(id, leafId || null);
+    return { ...execution.snapshot(id), queue: execution.queue(id) } satisfies RunSnapshot;
   });
 
   add('/api/sessions/:id/events', ({ params: { id }, url, response }) => {

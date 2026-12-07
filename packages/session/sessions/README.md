@@ -1,6 +1,6 @@
 # Sessions
 
-Sessions owns durable conversation identity, titles, ancestry, branch history, original uploads and deletion. It provides the conversation service used by [Conversation Execution](../../conversation/conversation-execution/README.md), [Tools](../../tools/README.md) and external plugins.
+Sessions owns durable conversation identity, titles, ownership, provenance, branch history, original uploads and deletion. It provides the conversation service used by [Conversation Execution](../../conversation/conversation-execution/README.md), [Tools](../../tools/README.md) and external plugins.
 
 ## Public API and usage
 
@@ -21,20 +21,20 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 }
 ```
 
-The display-record contract describes generic presentation metadata. Conversation Execution handles grouping and Run attribution. Multiple producers may attach independent presentations to the same durable event. The shared RecordPublisher port allows live updates without a dependency on Conversation Execution. Volatile channels and record updates are owned by Conversation Execution and never persisted as a second copy of a transcript. The owner pair identifies the display contributor. `records().list()` uses the plugin instance's private namespace on the selected branch. The [Task notes example](../../../docs/examples/task-notes/README.md) shows a complete tool, saved record and browser renderer.
+The display-record contract describes generic presentation metadata. Conversation Execution handles grouping and Run attribution. Multiple producers may attach independent presentations to the same durable event. The shared RecordPublisher port allows live updates without a dependency on Conversation Execution. Volatile channels and record updates are owned by Conversation Execution and never persisted as a second copy of a transcript. The owner pair identifies the display contributor. `records().list()` uses the plugin instance's private namespace on the selected branch. For state intended to follow a fork, use a stable domain namespace and derive state from the inherited branch. See [fork record semantics](../../../docs/session-log.md#independent-forks). The [Task notes example](../../../docs/examples/task-notes/README.md) shows a complete tool, saved record and browser renderer.
 
 ## Responsibilities and contracts
 
 The [public contract](src/records.ts) groups four kinds of operation:
 
-- Catalog and identity: create, list, rename, ancestry, workspace association and stable runtime scope keys. A conversation can exist without a workspace.
+- Catalog and identity: create, list, rename, ownership, workspace association and stable runtime scope keys. A conversation can exist without a workspace.
 - History storage: selected leaf, read-only inspection and diagnostics.
 - Persistence: append through the log port, retain original uploads by content identity, read stored attachments, and create owner-specific record access.
 - Lifetime: availability checks, deletion participants, export and recursive deletion.
 
-`log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` reads active history or loads an on-demand snapshot. An unopened history reads as empty without creating storage. Record reads report log failures as unavailable and Sessions publishes the cause in its diagnostics. The log snapshots the supplied record when appending or forking. Readers can share the immutable committed entry, including its nested payload. The `change` notification supplies the committed entry and the previous and current branch leaves after the write succeeds.
+`log(id)` returns a record-operation port. The registry retains ownership of the underlying writer and its close/recovery lifecycle; plugins must not open a second writer for the same log. `inspectLog` reads active history or loads an on-demand snapshot. `historyPosition` reads the selected leaf and ancestry from the in-memory index. An unopened history reads as empty without creating storage. Record reads report log failures as unavailable and Sessions publishes the cause in its diagnostics. The log snapshots the supplied record when appending. Readers can share the immutable committed entry, including its nested payload. The `change` notification supplies the committed entry and the previous and current branch leaves after the write succeeds.
 
-`pluginRecords(id, namespace, query?)` reads committed records in a stable domain or private plugin namespace across all branches. A plugin can query a single key or filter by key prefix before applying a limit. `entry(id, entryId)` reads any committed record by ID. `log.fork(event, parentId, expectedLeafId)` atomically commits a branch record to a selected parent. For a key reused across records, queries return the latest value at its original position. Plugins can append session-scoped records using `scope: 'session'` to keep the branch leaf unchanged. The owning plugin interprets the payload and handles recovery.
+`pluginRecords(id, namespace, query?)` reads committed records in a stable domain or private plugin namespace across all branches. A plugin can query a single key or filter by key prefix before applying a limit. `entry(id, entryId)` reads any committed record by ID. `log.appendAt(event, parentId, expectedLeafId)` commits a new history node at the given parent. `log.select(leafId, expectedLeafId)` selects a committed position. `log.heads()` lists terminal history nodes. `log.latest()` searches the complete log. Use `SessionRecords.list()` or `log.branch()` to read branch-local state. For a key reused across records, queries return the latest value at its original position. Plugins can append session-scoped records using `scope: 'session'` to keep the branch leaf unchanged. The owning plugin interprets the payload and handles recovery.
 
 `rename` defaults to a manual title. An automatic rename can replace an automatic title and applies the same length limit. Sessions preserves manual titles and rejects renames for conversations being deleted or already removed.
 
@@ -42,11 +42,13 @@ Sessions owns metadata queries, creation, rename, diagnostics, attachments, expo
 
 ## Lifecycle and dependencies
 
-The shipped `sessions` entry requires `harnessProfileScopes`, `harnessProfile`, `harnessLoader` and `harnessSessionPersistence`. Workspaces is optional: bound conversations derive their root from that provider, while unbound conversations remain valid. Session scope ancestry follows parent sessions, then the workspace where present. The catalog uses the latest committed entry's timestamp for conversation activity, with the creation time for empty histories.
+The shipped `sessions` entry requires `harnessProfileScopes`, `harnessProfile`, `harnessLoader` and `harnessSessionPersistence`. Workspaces is optional: bound conversations derive their root from that provider, while unbound conversations remain valid. Session scope ancestry follows `ownerId` and then the workspace. Conversation activity uses the latest committed entry’s timestamp with creation time as the lower bound.
 
 `scope(id)` identifies the resource's standing composition; `runScope(id)` is its child identity used for execution contributions and observations. Callers should obtain these keys from Sessions rather than constructing an independent identity for the same conversation.
 
 Providers register `beforeDelete` participants to quiesce their work before removal. Workspace removal uses the same recursive conversation-deletion path. Deletion from a Profile lifecycle callback fails with a conflict before it reserves any conversation.
+
+Snapshot creation and deletion share a resource transaction queue. `createFromSnapshot()` validates the copied history and prepares the destination before catalog publication. Its caller projects inheritable business records.
 
 Deletion first blocks affected conversations and descendants, then drains participants. It commits catalog removal and a cleanup journal before removing scoped Profile configuration and persisted data. Startup completes a committed cleanup journal. Export refuses busy conversations and includes all branches and original uploads. Neither export nor deletion changes project directories.
 

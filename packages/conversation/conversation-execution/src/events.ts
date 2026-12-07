@@ -24,7 +24,7 @@ export class ActiveRun {
   constructor(
     readonly handle: TaskHandle<void>,
     readonly pending: ReadonlySet<string>,
-    readonly parentId: string | null,
+    readonly ownerId: string | null,
     private accepted?: (info: RunInfo) => void,
   ) {}
 

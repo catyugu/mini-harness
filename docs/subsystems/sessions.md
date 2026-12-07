@@ -1,6 +1,6 @@
 # Sessions and workspaces
 
-[Workspaces](../../packages/workspaces/README.md) owns canonical workspace roots and their identities. [Sessions](../../packages/session/sessions/README.md) owns persistent conversation identities, ancestry and record semantics. The Profile supplies a [persistence provider](../../packages/session/sessions/README.md#providing-persistence). A session may be unbound to a workspace. Child sessions have normal conversation identities; they are not in-memory agent objects owned by the parent run.
+[Workspaces](../../packages/workspaces/README.md) owns canonical workspace roots and their identities. [Sessions](../../packages/session/sessions/README.md) owns persistent conversation identities, ownership and record semantics. The Profile supplies a [persistence provider](../../packages/session/sessions/README.md#providing-persistence). A session may be unbound to a workspace. An owned session has its own persistent identity and execution lane. A fork can be independently owned or attached to a parent.
 
 ## Durable and live state
 
@@ -12,6 +12,8 @@ The [Conversation Titles](../../packages/conversation/conversation-title/README.
 
 New work resolves session/workspace identity and configured scopes before using services. Editing a persisted user message checks its branch identity and selects a new branch. Queued messages have stable delivery IDs. A browser may reconnect to live run replay without creating new work.
 
-Session deletion marks affected resources unavailable and drains work, then commits catalog removal with a deletion journal before removing configured scopes and stored history and attachments. Recovery finishes journaled cleanup. Workspace removal cascades through its sessions but does not delete project directories. There is no archive operation. See the owning packages for lifecycle contracts.
+Session deletion marks affected resources unavailable and drains work, then commits catalog removal with the cleanup journal before removing configured scopes and stored history and attachments. Recovery finishes journaled cleanup. Workspace removal cascades through its sessions but does not delete project directories. There is no archive operation. See the owning packages for lifecycle contracts.
+
+Forks stay readable after deletion of their source. Sessions prepares inherited storage before adding the fork to the catalog. Conversation Execution resolves the inherited transcript and attachment references.
 
 User-facing actions are contributed by [Conversation](../../packages/conversation/conversation/README.md) and [Session Helper](../../packages/conversation/session-helper/README.md).

@@ -414,9 +414,9 @@ export function sessionNavigation(ctx: Context) {
       if (!item) return;
       if (event.detail && item.workspaceId) revealWorkspace(item.workspaceId);
       for (
-        let parent = item.parentId;
+        let parent = item.ownerId;
         parent && !expanded.has(parent);
-        parent = sessionStore.get().find(({ id }) => id === parent)?.parentId ?? null
+        parent = sessionStore.get().find(({ id }) => id === parent)?.ownerId ?? null
       )
         expanded.add(parent);
     },

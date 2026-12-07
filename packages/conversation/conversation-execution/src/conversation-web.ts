@@ -15,6 +15,24 @@ function setupRoutes(ctx: Context) {
 
   const add = (method: string, path: string, handler: RouteHandler) =>
     ctx.effect(() => routes.register(method, path, handler));
+  add('GET', '/api/sessions/:id/branches', ({ params: { id } }) => {
+    sessions.assertAvailable(id);
+    return sessions.inspectLog(id, (log) => ({ leafId: log.leafId, heads: log.heads() }));
+  });
+  add('POST', '/api/sessions/:id/branches/select', async ({ params: { id }, body }) => {
+    const input = await body();
+    if (!input || typeof input !== 'object' || Array.isArray(input))
+      throw new HttpError('invalid_input', 'Invalid branch selection');
+    execution.selectBranch(id, input);
+    return sessions.inspectLog(id, (log) => ({ leafId: log.leafId, heads: log.heads() }));
+  });
+  add('POST', '/api/sessions/:id/fork', async ({ params: { id }, body }) => {
+    const input = await body();
+    if (!input || typeof input !== 'object' || Array.isArray(input) || Object.hasOwn(input, 'ownerId'))
+      throw new HttpError('invalid_input', 'Invalid fork request');
+    const { sourceEntryId, title } = input;
+    return new HttpReply(201, await execution.fork(id, { sourceEntryId, title, ownerId: null }));
+  });
   add('GET', '/api/sessions/:id/queue', ({ params }) => execution.queue(params.id));
   add('POST', '/api/sessions/:id/revise', async ({ params, body }) => {
     const input = await body(20 * 1024 * 1024);

@@ -9,7 +9,7 @@ import type {
 } from '@mini-harness/sessions/persistence';
 
 export class MemorySessionPersistence implements SessionPersistence {
-  private catalog: SessionCatalog = { sessions: [] };
+  private catalog: SessionCatalog = { version: 2, sessions: [] };
   private readonly histories = new Map<string, SessionEntry[]>();
   private readonly attachments = new Map<string, Map<string, Buffer>>();
 

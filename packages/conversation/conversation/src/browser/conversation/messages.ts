@@ -342,7 +342,13 @@ export function createMessageView(
     scrollToEnd();
   }
 
+  let renderedSessionId: string | undefined;
   function render() {
+    const { sessionId } = current();
+    if (renderedSessionId !== sessionId) {
+      reset();
+      renderedSessionId = sessionId;
+    }
     const { history, run, partial, records } = ctx.miniRunProjection.get();
     if (!history) {
       reset();
@@ -368,7 +374,7 @@ export function createMessageView(
         node.dataset.conversationRecord = entry.id;
         resources.set(node, lifetime);
         const shown = extensions.renderRecord(render, entry, {
-          sessionId: current().sessionId!,
+          sessionId: sessionId!,
           signal: lifetime.signal,
         });
         if (shown) {
@@ -426,7 +432,7 @@ export function createMessageView(
         case 'record':
           return record(row);
         case 'termination': {
-          const retry = run?.id === row.id && run.state === 'failed';
+          const retry = run?.id === row.id && run.state === 'failed' && run.inputEntryId !== null;
           return retain('run:' + row.id, retry, () => terminalNode(row, retry));
         }
         case 'message':
@@ -452,7 +458,6 @@ export function createMessageView(
           children.push(...reply.map(renderPart));
           if (row.target) {
             children.push(messageActions(wrapper, row.target, row.target.messages.at(-1)!.timestamp));
-            const { sessionId } = current();
             if (sessionId) {
               let rendered = footers.get(wrapper);
               if (!rendered) footers.set(wrapper, (rendered = new Map()));

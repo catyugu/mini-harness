@@ -155,6 +155,24 @@ test('a single user turn supports repeated token-budget compaction while tools e
   });
   assert.ok(state.occupancy.total < state.occupancy.window);
   assert.deepEqual(Object.values(state.assistantUsage), [state.usage]);
+
+  const execution = ctx.harnessConversationExecution;
+  const run = execution.info(session.id);
+  assert.ok(run);
+  const checkpointGroups = (id: string) =>
+    execution
+      .history(id)
+      .timeline.flatMap((entry) =>
+        entry.type === 'record' && entry.plugin === 'context-management' && entry.kind === 'checkpoint'
+          ? [{ id: entry.id, runId: entry.runId }]
+          : [],
+      );
+  const sourceGroups = checkpointGroups(session.id);
+  assert.ok(sourceGroups.length >= 2);
+  assert.ok(sourceGroups.every(({ runId }) => runId === run.id));
+  const fork = await execution.fork(session.id, { sourceEntryId: log.leafId, ownerId: null });
+  assert.deepEqual(checkpointGroups(fork.id), sourceGroups);
+  assert.equal(execution.info(fork.id), undefined);
 });
 
 test('automatic compaction preserves the pending multimodal input and accepts a result above the soft target', async (t) => {
@@ -553,6 +571,7 @@ test('manual compaction preserves message identities and reports usage without m
       entry.type === 'record' && entry.plugin === 'context-management' && entry.kind === 'checkpoint',
   );
   assert.equal(checkpoints.length, 1);
+  assert.equal(checkpoints[0].type === 'record' && checkpoints[0].runId, undefined);
   assert.equal(
     checkpoints[0].type === 'record' && checkpoints[0].content,
     'Summary of earlier conversation:\n' + checkpointFixture,

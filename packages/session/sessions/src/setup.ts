@@ -11,8 +11,8 @@ export function setup(ctx: Context) {
       return (
         record && {
           key: registry.scope(id)!,
-          parent: record.parentId
-            ? `session:${record.parentId}`
+          parent: record.ownerId
+            ? `session:${record.ownerId}`
             : record.workspaceId
               ? `workspace:${record.workspaceId}`
               : undefined,
@@ -24,6 +24,7 @@ export function setup(ctx: Context) {
       () => ctx.get('harnessWorkspaces'),
       (keys) => ctx.harnessProfileScopes.forget(keys, lifetime),
       () => ctx.harnessProfile.assertWritable(),
+      (id, record) => ctx.bail('session/display-group', id, record),
     );
     yield owner.provide('harnessSessions', registry);
     yield async () => {
@@ -46,7 +47,7 @@ export function setup(ctx: Context) {
         workspace.harnessWorkspaces.beforeRemove((id) => registry.removeWorkspaceSessions(id)),
       );
     });
-    ctx.on('harness/ready', () => registry.recoverDeletion());
+    ctx.on('harness/ready', () => registry.recoverCleanup());
     ctx.on('harness/quiesce', () => registry.close());
   });
 }

@@ -7,43 +7,38 @@ import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { NativeToolMessage } from '@mini-harness/llm/api';
 import { projectToolResult, type ToolContentProjection } from './tool-projection.ts';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
-import { isRunning, type RunHistoryEntry } from './shared/stream.ts';
+import type { RunHistoryEntry } from './shared/stream.ts';
 
-import type { runRecords } from './run-records.ts';
+import type { RunHistory } from './run-records.ts';
 
 const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
 
 /** Project visible messages and run attribution without constructing model context. */
 export function projectTimeline(
   log: SessionLogReader,
-  records: ReturnType<typeof runRecords> = [],
+  runs?: RunHistory,
   leafId = log.leafId,
   projectContent?: ToolContentProjection,
 ) {
   const branch = log.branch(leafId);
   const branchIds = new Set(branch.map(({ id }) => id));
+  const settlements = runs?.settlements({ leafId, contains: (id) => branchIds.has(id) }) ?? [];
   const timeline: RunHistoryEntry[] = [];
   const calls = new Map<string, unknown>();
   const toolArguments = ({ toolCallId }: NativeToolMessage, owner: string) =>
     calls.get(callKey(owner, toolCallId));
   let model: ModelChoice | undefined, thinkingLevel: ThinkingLevel | undefined;
   let index = 0;
-  let runId: string | undefined;
   function advance(before: number) {
-    for (; records[index] && records[index].seq < before; index++) {
-      const { parentId, data: run } = records[index];
-      runId = isRunning(run) ? run.id : undefined;
-      const { id, state, error, createdAt, finishedAt } = run;
-      if (
-        (parentId === null || branchIds.has(parentId)) &&
-        (state === 'failed' || state === 'cancelled' || state === 'interrupted')
-      )
+    for (; settlements[index] && settlements[index].seq < before; index++) {
+      const { id, state, error, createdAt, finishedAt } = settlements[index].data;
+      if (state === 'failed' || state === 'cancelled' || state === 'interrupted')
         timeline.push({ type: 'termination', id, state, error, createdAt, finishedAt });
     }
   }
   for (const entry of branch) {
     advance(entry.seq);
-    const commit = projectEntry(log, entry, runId, projectContent, toolArguments);
+    const commit = projectEntry(log, entry, projectContent, toolArguments);
     if (commit.selection) ({ model, thinkingLevel } = commit.selection);
     for (const item of commit.entries) {
       if (item.type === 'message' && item.role === 'assistant')
@@ -53,14 +48,13 @@ export function projectTimeline(
     }
   }
   advance(Infinity);
-  return { timeline, leafId, model, thinkingLevel };
+  return { timeline, leafId, model, thinkingLevel, settled: settlements.at(-1)?.data };
 }
 
 /** Project the same committed entry for history and incremental replay. */
 export function projectEntry(
   log: SessionLogReader,
   entry: SessionEntry,
-  runId: string | undefined,
   projectContent?: ToolContentProjection,
   toolArguments = (message: NativeToolMessage, owner: string): unknown => {
     for (let id = entry.parentId; id !== null; ) {
@@ -77,11 +71,12 @@ export function projectEntry(
     }
   },
 ) {
-  const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
-    runId ? { ...record, runId } : record,
-  );
   const data = transcriptMessage(entry);
   const stored = data ?? storedMessage(log, entry);
+  const displayRunId = stored?.runId ?? entry.displayGroup;
+  const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
+    displayRunId === undefined ? record : { ...record, runId: displayRunId },
+  );
   if (stored) {
     const { message, runId } = stored;
     if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));

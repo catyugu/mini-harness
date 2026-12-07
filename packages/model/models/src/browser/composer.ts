@@ -20,7 +20,7 @@ export function previewModel(ctx: Context, options: ModelOptions, mode: string |
     options.model,
     history?.model,
     recent ?? undefined,
-    Boolean(ctx.harnessBrowser.session()?.parentId) || mode === 'steer',
+    Boolean(ctx.harnessBrowser.session()?.ownerId) || mode === 'steer',
   );
   for (const choice of choices) {
     const model = models.find(

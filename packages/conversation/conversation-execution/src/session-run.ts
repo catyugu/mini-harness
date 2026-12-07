@@ -79,7 +79,7 @@ async function runAgent(
     const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId), {
       source: item.origin.source,
       mode,
-      parentId: record.parentId,
+      ownerId: record.ownerId,
     });
     const { capabilities } = selectModel(models, [selected.model]);
     resolveThinking(capabilities, selected.thinkingLevel);

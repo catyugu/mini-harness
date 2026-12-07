@@ -1,4 +1,5 @@
 import type { Sessions } from '@mini-harness/sessions/records';
+import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { Attachment } from '@mini-harness/input/message';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { validateModelOptions } from '@mini-harness/llm/options';
@@ -15,38 +16,26 @@ export function prepareSubmission(registry: Sessions, id: string, text: string, 
   return prepared;
 }
 
-function revisionTarget(
-  registry: Sessions,
-  id: string,
-  sourceEntryId: string,
-  expectedLeafId: string | null,
-) {
-  if (
-    typeof sourceEntryId !== 'string' ||
-    !/^[a-f0-9]{8,64}$/i.test(sourceEntryId) ||
-    (expectedLeafId !== null &&
-      (typeof expectedLeafId !== 'string' || !/^[a-f0-9]{8,64}$/i.test(expectedLeafId)))
-  )
+function revisionTarget(log: SessionLogReader, sourceEntryId: string) {
+  if (typeof sourceEntryId !== 'string' || !entryIdPattern.test(sourceEntryId))
     throw new DomainError('invalid_input', 'Invalid revision target');
-  const target = registry.inspectLog(id, (log) => {
-    if (log.leafId !== expectedLeafId)
-      throw new DomainError('conflict', 'Conversation changed; refresh before editing');
-    const source = log.branch().find((entry) => entry.id === sourceEntryId);
-    if (!source) return;
-    const data = transcriptMessage(source);
-    if (!isUserRecord(data)) return;
-    const attachments = originalAttachments(data.message.content, data.presentation);
-    return {
-      parentId: source.parentId,
-      images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
-    };
-  });
-  if (!target) throw new DomainError('invalid_input', 'User message not found on active branch');
-  return target;
+  const source = log.branch().find((entry) => entry.id === sourceEntryId);
+  const data = transcriptMessage(source);
+  if (!source || !isUserRecord(data))
+    throw new DomainError('invalid_input', 'User message not found on active branch');
+  const attachments = originalAttachments(data.message.content, data.presentation);
+  return {
+    parentId: source.parentId,
+    images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
+  };
 }
 
-export function prepareRevision(registry: Sessions, id: string, input: RevisionInput): PreparedRevision {
-  const target = revisionTarget(registry, id, input.sourceEntryId, input.expectedLeafId);
+export function prepareRevision(
+  registry: Sessions,
+  log: SessionLogReader,
+  input: RevisionInput,
+): PreparedRevision {
+  const target = revisionTarget(log, input.sourceEntryId);
   const removed = input.removedImages ?? [];
   if (
     !Array.isArray(removed) ||
@@ -59,7 +48,7 @@ export function prepareRevision(registry: Sessions, id: string, input: RevisionI
   validateModelOptions(input.model, input.thinkingLevel);
   return {
     input: {
-      ...prepareSubmission(registry, id, input.message, attachments),
+      ...prepareSubmission(registry, log.sessionId, input.message, attachments),
       origin: { source: 'user' },
       model: input.model,
       thinkingLevel: input.thinkingLevel,

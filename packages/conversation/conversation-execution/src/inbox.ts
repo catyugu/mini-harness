@@ -99,6 +99,10 @@ export function inboxProjection(log: SessionLogReader) {
 }
 
 /** Acceptance and delivery acknowledgements live in the session log. */
+export function assertNoPendingInput(log: SessionLogReader) {
+  if (inboxProjection(log).pending.size) throw new DomainError('conflict', 'Conversation has pending input');
+}
+
 export class Inbox {
   constructor(private readonly log: SessionLogPort) {}
 

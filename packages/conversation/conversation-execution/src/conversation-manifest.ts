@@ -1,5 +1,6 @@
 import type { Plugin } from 'mini-harness/cordis';
 import { ConversationExecution } from './conversation.ts';
+import { transcriptNamespace } from './transcript.ts';
 import type { SessionChange } from '@mini-harness/sessions/records';
 
 export const metadata = {
@@ -15,6 +16,10 @@ const plugin: Plugin.Object = {
     const execution = new ConversationExecution(ctx, catalog);
     ctx.provide('harnessConversationExecution', execution);
     ctx.on('harness/start', () => execution.recover());
+    ctx.on('session/display-group', (id, record) => {
+      if (record.type === 'plugin-record' && record.namespace !== transcriptNamespace)
+        return execution.currentRun(id)?.id;
+    });
     ctx.harnessTasks.subscribe((event) => execution.taskChanged(event));
     ctx.effect(() =>
       catalog.beforeDelete({

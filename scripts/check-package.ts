@@ -487,7 +487,7 @@ async function checkPackage() {
     assert.equal(followUp.status, 200);
     const child = await followUp.json();
     assert.equal(child.text, 'Mock response');
-    assert.equal((await (await get('/api/sessions/' + child.childId)).json()).parentId, sessionId);
+    assert.equal((await (await get('/api/sessions/' + child.childId)).json()).ownerId, sessionId);
 
     const { id: scopedId } = await (await write('/api/sessions', 'POST', {})).json();
     const scope = 'session:' + scopedId;

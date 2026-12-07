@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs, { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
-import { fixture } from '../support/api-fixture.ts';
+import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import type { RunEvent } from '@mini-harness/conversation-execution/stream';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
@@ -94,6 +94,17 @@ test(
       namespace: 'plugin:fixture',
       data: 'private record',
     });
+    const selectRoute = base + '/api/sessions/' + item.id + '/branches/select';
+    assert.equal(
+      (
+        await fetch(selectRoute, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ leafId: null, expectedLeafId: record.id }),
+        })
+      ).status,
+      409,
+    );
     const branch = observed.find((event) => event.type === 'branch');
     assert.equal(branch?.leafId, record.id);
     assert.deepEqual(branch?.entries, []);
@@ -115,12 +126,20 @@ test(
     assert.deepEqual(
       published.entries
         .filter((entry) => entry.type === 'record')
-        .map(({ id, content }) => ({ id, content })),
+        .map(({ id, content, runId }) => ({ id, content, runId })),
       [
-        { id: 'live-a', content: 'Committed' },
-        { id: 'live-b', content: 'Committed' },
+        { id: 'live-a', content: 'Committed', runId },
+        { id: 'live-b', content: 'Committed', runId },
       ],
     );
+    const fork = await execution.fork(item.id, { sourceEntryId: committed.id, ownerId: null });
+    const forked = execution.history(fork.id);
+    assert.equal(forked.leafId, committed.id);
+    assert.deepEqual(
+      forked.timeline.filter(({ type }) => type === 'record'),
+      published.entries,
+    );
+    assert.equal(execution.info(fork.id), undefined);
     detach();
     const replay = fetch(
       base + '/api/sessions/' + item.id + '/events?run=' + status.run.id + '&after=' + cursor,
@@ -325,7 +344,7 @@ test(
       mode: 'queue',
     });
     assert.equal(app.runtime.ctx.harnessConversationExecution.queue(parent.id).at(-1)?.id, queued);
-    const child = app.runtime.ctx.harnessSessions.create({ parentId: parent.id });
+    const child = app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
     const childWork = sendRun(app.runtime.ctx, child.id, 'Child');
     const childCancelled = assert.rejects(childWork, /cancelled/);
     const deleted = await app.runtime.ctx.harnessSessions.delete([parent.id]);
@@ -375,7 +394,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
   });
   const registry = initial.runtime.ctx.harnessSessions;
   const parent = registry.create(),
-    child = registry.create({ parentId: parent.id });
+    child = registry.create({ ownerId: parent.id });
   registry.log(child.id).append({
     type: 'plugin-record',
     namespace: 'runs/history',
@@ -383,6 +402,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     key: 'active:fixture-run',
     data: {
       id: 'fixture-run',
+      inputEntryId: null,
       sessionId: child.id,
       state: 'running',
       sequence: 1,
@@ -405,9 +425,15 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     );
     assert.deepEqual(
       restarted.runtime.ctx.harnessConversationExecution
-        .history(child.id)!
+        .history(child.id, null)!
         .timeline.flatMap((entry) => (entry.type === 'termination' ? [[entry.id, entry.state]] : [])),
       [['fixture-run', 'interrupted']],
+    );
+    assert.equal(
+      restarted.runtime.ctx.harnessConversationExecution
+        .history(child.id)
+        .timeline.some(({ id }) => id === 'fixture-run'),
+      false,
     );
     assert.deepEqual(
       restarted.runtime.ctx.harnessConversationExecution.queue(child.id).map(({ id, state }) => [id, state]),
@@ -508,7 +534,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
       mocked.mock.restore();
       syncBuiltinESMExports();
     }
-    assert.throws(() => log.append({ type: 'branch' }), /closed/);
+    assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
     assert.equal(Boolean(app.runtime.ctx.harnessConversationExecution.currentRun(session.id)), false);
     const damaged = readFileSync(file);
     if (fault === 'append') assert.deepEqual(damaged, original);
@@ -593,7 +619,7 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   } = app.runtime.ctx;
   const deleted = sessions.create();
   const log = sessions.log(deleted.id);
-  log.append({ type: 'branch' });
+  log.append({ type: 'plugin-record', namespace: 'fixture', data: null });
   const file = sessionLogFile(paths.home, deleted.id);
   const survivor = sessions.create();
   execution.send(survivor.id, { message: 'Already running' });
@@ -603,11 +629,11 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   const commit = storage.commitCatalog.bind(storage);
   t.mock.method(storage, 'commitCatalog', (catalog: Parameters<typeof commit>[0]) => {
     commit(catalog);
-    if (catalog.pendingDelete?.some(({ id }) => id === deleted.id))
+    if (catalog.pendingCleanup?.some(({ id }) => id === deleted.id))
       throw new Error('Lost catalog deletion acknowledgement');
   });
   assert.equal((await request('/sessions/delete', 'POST', { ids: [deleted.id] })).status, 503);
-  assert.deepEqual(storage.loadCatalog().pendingDelete, [
+  assert.deepEqual(storage.loadCatalog().pendingCleanup, [
     { id: deleted.id, workspaceId: deleted.workspaceId },
   ]);
   const send = (id: string) => request('/sessions/' + id + '/runs', 'POST', { message: 'New input' });
@@ -615,7 +641,7 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   assert.equal((await send(survivor.id)).status, 503);
   assert.equal((await request('/sessions/' + survivor.id + '/context', 'PUT', null)).status, 503);
   assert.throws(() => sessions.log(deleted.id), /Restart the Profile/);
-  assert.throws(() => log.append({ type: 'branch' }), /closed/);
+  assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
   assert.equal(readFileSync(file, 'utf8').trim().split('\n').length, 2);
 
   const cancelled = assert.rejects(run.result, /Stopped by the user/);
@@ -698,6 +724,17 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   const session = registry.create();
   await sendRun(app.runtime.ctx, session.id, 'Earlier user message');
   const log = registry.log(session.id);
+  const beforeFailure = log.leafId;
+  seedInbox(log, { id: 'pending', mode: 'queue', text: 'pending', images: [] });
+  assert.throws(
+    () => execution.selectBranch(session.id, { leafId: null, expectedLeafId: beforeFailure }),
+    /pending input/,
+  );
+  assert.deepEqual(
+    execution.queue(session.id).map(({ id }) => id),
+    ['pending'],
+  );
+  execution.cancelQueue(session.id, 'pending');
   seedInbox(log, { id: 'recover-this', mode: 'queue', text: 'fail this queued input', images: [] });
   const failed = execution.send(session.id, { message: 'Manual input waiting for delivery', mode: 'queue' });
   execution.cancelQueue(session.id, failed);
@@ -719,6 +756,20 @@ test('retry looks up the failed delivery by its native entry identity', async (t
     model: { provider: 'local-mock', id: 'mock-model' },
     thinkingLevel: undefined,
   });
+  const failedLeaf = log.leafId;
+  assert.throws(
+    () => execution.selectBranch(session.id, { leafId: beforeFailure, expectedLeafId: null }),
+    /Conversation changed/,
+  );
+  execution.selectBranch(session.id, { leafId: beforeFailure, expectedLeafId: failedLeaf });
+  assert.equal(execution.info(session.id)?.state, 'completed');
+  assert.equal(
+    execution.history(session.id).timeline.some(({ type }) => type === 'termination'),
+    false,
+  );
+  assert.throws(() => execution.retryInput(session.id, failedId), /no longer the failed/);
+  execution.selectBranch(session.id, { leafId: failedLeaf, expectedLeafId: beforeFailure });
+  assert.equal(execution.info(session.id)?.id, failedId);
   const attachment = {
     name: 'fixture.txt',
     mimeType: 'text/plain',
@@ -864,6 +915,119 @@ test('independent work releases the conversation lane without consuming or inter
     execution.settlements(id).map(({ id }) => id),
     [next.id],
   );
+});
+
+test('revision cannot take pending input onto a different branch', async (t) => {
+  const { app } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { id } = sessions.create();
+  await sendRun(ctx, id, 'Original input');
+  const original = expectPresent(execution.info(id), 'original run');
+  const originalLeaf = execution.history(id).leafId;
+  const edit = {
+    sourceEntryId: original.inputEntryId!,
+    expectedLeafId: originalLeaf,
+    message: 'Revised input',
+  };
+
+  seedInbox(sessions.log(id), { id: 'old-steer', mode: 'steer', text: 'Old branch steering', images: [] });
+  await assert.rejects(execution.reviseAndStart(id, edit), /pending input/);
+  assert.equal(execution.history(id).leafId, originalLeaf);
+  assert.deepEqual(
+    execution.queue(id).map(({ id }) => id),
+    ['old-steer'],
+  );
+  execution.cancelQueue(id, 'old-steer');
+
+  const entered = gate();
+  const release = gate();
+  const remove = ctx.on('runs/setup', async () => {
+    entered.release();
+    await release.promise;
+  });
+  let queued: string;
+  const revision = execution.reviseAndStart(id, edit);
+  try {
+    await entered.promise;
+    queued = execution.send(id, { message: 'Input received during the edit', mode: 'queue' });
+  } finally {
+    remove();
+    release.release();
+  }
+  const rejected = await revision;
+  assert.equal(rejected.state, 'failed');
+  assert.match(rejected.error ?? '', /pending input/);
+  await waitUntil(
+    () => execution.info(id),
+    (run) => run?.state === 'completed' && run.id !== original.id,
+  );
+  const log = sessions.log(id);
+  const users = execution
+    .history(id)
+    .timeline.filter(isViewMessage)
+    .filter((message) => message.role === 'user');
+  assert.deepEqual(
+    users.map(({ id }) => id === original.inputEntryId),
+    [true, false],
+  );
+  assert.equal(users.at(-1)?.inboxId, queued);
+  assert.ok(log.branch().some(({ id }) => id === originalLeaf));
+});
+
+test('an unaccepted run belongs to its settlement point and summaries do not read stored history', async (t) => {
+  const { app } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { id } = sessions.create();
+  await sendRun(ctx, id, 'Shared history');
+  const point = execution.history(id).leafId;
+  await sendRun(ctx, id, 'First branch');
+  const first = expectPresent(execution.info(id), 'first branch run');
+  const firstLeaf = execution.history(id).leafId;
+  execution.selectBranch(id, { leafId: point, expectedLeafId: firstLeaf });
+  await sendRun(ctx, id, 'Second branch');
+  const second = expectPresent(execution.info(id), 'second branch run');
+  const secondLeaf = execution.history(id).leafId;
+  execution.selectBranch(id, { leafId: point, expectedLeafId: secondLeaf });
+
+  const remove = ctx.on('runs/setup', () => {
+    sessions.log(id).append({ type: 'plugin-record', namespace: 'test/preparation', data: 'Preparing' });
+    throw new Error('Could not prepare input');
+  });
+  const pending = execution.send(id, { message: 'Never accepted', mode: 'queue' });
+  const failed = expectPresent(execution.currentRun(id), 'attempted run');
+  try {
+    await assert.rejects(failed.result, /Could not prepare input/);
+  } finally {
+    remove();
+    execution.cancelQueue(id, pending);
+  }
+  const preparation = execution.history(id).leafId;
+  assert.notEqual(preparation, point);
+  assert.equal(execution.info(id)?.id, failed.id);
+  assert.equal(execution.info(id)?.state, 'failed');
+  assert.equal(execution.history(id).timeline.at(-1)?.id, failed.id);
+  for (const leaf of [point, firstLeaf, secondLeaf])
+    assert.equal(
+      execution.history(id, leaf).timeline.some(({ id }) => id === failed.id),
+      false,
+    );
+  execution.selectBranch(id, { leafId: firstLeaf, expectedLeafId: preparation });
+  assert.equal(execution.info(id)?.id, first.id);
+  execution.selectBranch(id, { leafId: secondLeaf, expectedLeafId: firstLeaf });
+  assert.equal(execution.info(id)?.id, second.id);
+
+  await app.runtime.stop();
+  await app.runtime.start();
+  const restored = app.runtime.ctx;
+  const readHistory = t.mock.method(restored.harnessSessionPersistence, 'readHistory');
+  const readEntry = t.mock.method(restored.harnessSessionPersistence, 'readEntry');
+  const summary = () => restored.harnessConversationExecution.info(id);
+  assert.equal(summary()?.id, second.id);
+  assert.equal(summary()?.id, second.id);
+  assert.equal(readHistory.mock.callCount(), 0);
+  assert.equal(readEntry.mock.callCount(), 0);
 });
 
 test('Stop persists the wake pause, preserves pending input and deduplicates notifications', async (t) => {

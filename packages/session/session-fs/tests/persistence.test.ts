@@ -29,7 +29,8 @@ function fixture(t: test.TestContext) {
   const session: SessionRecord = {
     id: randomUUID(),
     workspaceId: null,
-    parentId: null,
+    ownerId: null,
+    origin: null,
     title: 'Example',
     titleSource: 'manual',
     createdAt: '2026-12-06T00:00:00.000Z',
@@ -78,6 +79,18 @@ test('only writable recovery removes an incomplete tail after validating the pre
   appendFileSync(file, JSON.stringify({ ...second, checksum }) + '\n' + '{"seq":3');
   persistence.openWriter(session, (entries) => assert.deepEqual(entries, [first, second])).close();
   assert.deepEqual(persistence.readHistory(session), [first, second]);
+});
+
+test('older log versions are rejected before recovery can modify the file', (t) => {
+  const { paths, file, session, open } = fixture(t);
+  open().close();
+  const old =
+    JSON.stringify({ type: 'session', version: 1, id: session.id, createdAt: session.createdAt }) +
+    '\n{"unfinished"';
+  writeFileSync(file, old);
+  const restored = new SessionFS(paths);
+  assert.throws(() => restored.recoverHistory(session, () => {}), /Unsupported session log version/);
+  assert.equal(readFileSync(file, 'utf8'), old);
 });
 
 test('complete corrupt records and checksum changes fail closed', (t) => {

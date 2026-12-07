@@ -9,28 +9,36 @@ import type { SessionCatalog, SessionEntry, SessionIdentity, SessionRecord } fro
 const record = (workspaceId: string | null, overrides: Partial<SessionRecord> = {}): SessionRecord => ({
   id: '11111111-1111-4111-8111-111111111111',
   workspaceId,
-  parentId: null,
+  ownerId: null,
+  origin: null,
   title: 'Conversation',
   titleSource: 'manual',
   createdAt: '2026-01-01T00:00:00.000Z',
   ...overrides,
 });
 
-test('catalog startup rejects duplicate identities, invalid ancestry, and malformed deletion entries', () => {
+test('catalog startup rejects old formats, invalid identity and ownership, and malformed cleanup', () => {
   const persistence = new MemorySessionPersistence();
-  persistence.commitCatalog({ sessions: [record(null), record(null)] });
+  const previous = { version: 1, sessions: [record(null)] };
+  persistence.commitCatalog(previous as unknown as SessionCatalog);
+  assert.throws(() => new SessionRegistry(persistence), /Unsupported conversation catalog version/);
+  assert.deepEqual(persistence.loadCatalog(), previous);
+  persistence.commitCatalog({ version: 2, sessions: [record(null), record(null)] });
   assert.throws(() => new SessionRegistry(persistence), /Invalid conversation index/);
-  persistence.commitCatalog({ sessions: [record(null, { parentId: 'missing-parent' })] });
+  persistence.commitCatalog({
+    version: 2,
+    sessions: [record(null, { ownerId: '22222222-2222-4222-8222-222222222222' })],
+  });
   assert.throws(() => new SessionRegistry(persistence), /Invalid conversation ancestry/);
-  persistence.commitCatalog({ sessions: [record(null)], pendingDelete: [record(null)] });
-  assert.throws(() => new SessionRegistry(persistence), /Invalid deletion journal/);
+  persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)] });
+  assert.throws(() => new SessionRegistry(persistence), /Invalid session cleanup journal/);
 });
 
 test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   const unrelated = record(null);
-  const parentId = '33333333-3333-4333-8333-333333333333';
-  const child = record(null, { id: '22222222-2222-4222-8222-222222222222', parentId });
-  const parent = record(null, { id: parentId });
+  const ownerId = '33333333-3333-4333-8333-333333333333';
+  const child = record(null, { id: '22222222-2222-4222-8222-222222222222', ownerId });
+  const parent = record(null, { id: ownerId });
   let interrupted = false;
   class InterruptedRemoval extends MemorySessionPersistence {
     override remove(session: SessionIdentity) {
@@ -42,7 +50,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
     }
   }
   const persistence = new InterruptedRemoval();
-  persistence.commitCatalog({ sessions: [parent, child, unrelated] });
+  persistence.commitCatalog({ version: 2, sessions: [parent, child, unrelated] });
   const bytes = Buffer.from('attachment awaiting cleanup');
   const id = createHash('sha256').update(bytes).digest('hex');
   persistence.storeAttachments(child, [{ id, bytes }]);
@@ -56,11 +64,11 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
     forgotten.push(...keys);
   });
   t.after(() => restored.dispose());
-  await restored.recoverDeletion();
+  await restored.recoverCleanup();
   assert.deepEqual(restored.list(), [unrelated]);
   assert.deepEqual(forgotten, ['session:' + parent.id, 'session:' + child.id]);
   assert.equal(persistence.readAttachment(child, id), undefined);
-  assert.deepEqual(persistence.loadCatalog(), { sessions: [unrelated] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [unrelated] });
 });
 
 test('an uncertain write suppresses the commit and recovers the persisted leaf on reopen', (t) => {
@@ -86,10 +94,13 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
     const commit = (event as CustomEvent<SessionChange>).detail.commit;
     if (commit) commits.push(commit.entry);
   });
-  assert.throws(() => log.append({ type: 'branch' }), /session diagnostics/);
+  assert.throws(
+    () => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }),
+    /session diagnostics/,
+  );
   assert.equal(log.leafId, null);
   assert.deepEqual(commits, []);
-  assert.throws(() => log.append({ type: 'branch' }), /closed/);
+  assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
   assert.throws(() => sessions.inspectLog(session.id, () => {}), /unavailable/);
   const [recovered] = sessions.log(session.id).branch();
   assert.equal(recovered.seq, 1);
@@ -161,4 +172,64 @@ test('Sessions verifies attachment identities for every backend', (t) => {
   persistence.storeAttachments(session, [{ id, bytes: wrong }]);
   assert.throws(() => sessions.readAttachment(session.id, id), /does not match its identity/);
   assert.throws(() => sessions.export([session.id]), /does not match its identity/);
+});
+
+test('snapshot initialization failures are cleaned and an uncertain publication is resolved from the catalog', async (t) => {
+  class InterruptedSnapshot extends MemorySessionPersistence {
+    failAttachments = false;
+    failPublication = false;
+    override storeAttachments(...args: Parameters<MemorySessionPersistence['storeAttachments']>) {
+      super.storeAttachments(...args);
+      if (this.failAttachments) throw new Error('Interrupted attachment copy');
+    }
+    override commitCatalog(catalog: SessionCatalog) {
+      super.commitCatalog(catalog);
+      if (this.failPublication && !catalog.pendingCleanup) {
+        this.failPublication = false;
+        throw new Error('Lost snapshot publication acknowledgement');
+      }
+    }
+  }
+  const persistence = new InterruptedSnapshot();
+  const sessions = new SessionRegistry(persistence);
+  t.after(() => sessions.dispose());
+  const source = sessions.create();
+  const bytes = Buffer.from('original upload');
+  const id = createHash('sha256').update(bytes).digest('hex');
+  sessions.storeAttachments(source.id, [{ id, bytes }]);
+  const leaf = sessions.log(source.id).append({
+    type: 'plugin-record',
+    namespace: 'notes',
+    data: 'history',
+    attachments: [id],
+  });
+  const origin = { sessionId: source.id, entryId: leaf.id };
+  const published: string[] = [];
+  sessions.events.addEventListener('membership', (event) =>
+    published.push((event as CustomEvent<string>).detail),
+  );
+  const createFork = () => sessions.createFromSnapshot({}, origin, (_log, entries) => ({ entries }));
+
+  persistence.failAttachments = true;
+  await assert.rejects(createFork(), /Could not persist the conversation snapshot/);
+  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [source] });
+  assert.deepEqual(published, []);
+
+  persistence.failAttachments = false;
+  persistence.failPublication = true;
+  await assert.rejects(createFork(), /Restart the Profile/);
+  assert.deepEqual(sessions.list(), [source]);
+  assert.deepEqual(published, []);
+
+  sessions.dispose();
+  const restored = new SessionRegistry(persistence);
+  t.after(() => restored.dispose());
+  await restored.recoverCleanup();
+  const fork = restored.list().find(({ id }) => id !== source.id)!;
+  assert.deepEqual(fork.origin, origin);
+  assert.deepEqual(restored.readAttachment(fork.id, id), bytes);
+  assert.equal(
+    restored.inspectLog(fork.id, (log) => log.leafId),
+    leaf.id,
+  );
 });

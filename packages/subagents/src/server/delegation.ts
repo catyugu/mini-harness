@@ -44,33 +44,33 @@ export class Delegation {
   ) {}
 
   visible(id: string) {
-    return this.sessions.depth(id) < this.settings().maxDepth;
+    return this.sessions.ancestors(id).length < this.settings().maxDepth;
   }
 
   delegate(
-    parentId: string,
+    ownerId: string,
     request: { task: string; provider?: string; model?: string },
     signal?: AbortSignal,
     creator?: string,
   ) {
     signal?.throwIfAborted();
-    const parent = this.sessions.get(parentId);
+    const parent = this.sessions.get(ownerId);
     if (!parent) throw new Error('Parent conversation not found');
-    requireChildDepth(this.sessions.depth(parentId), this.settings().maxDepth);
+    requireChildDepth(this.sessions.ancestors(ownerId).length, this.settings().maxDepth);
     const model = selectChildModel(
       request,
       this.settings().model,
-      this.sessions.inspectLog(parentId, (log) => transcriptSelection(log)?.model),
+      this.sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model),
     );
     const record = this.sessions.create({
-      parentId,
+      ownerId,
       workspaceId: parent.workspaceId,
       title: childTitle(request.task),
     });
     this.runs.send(record.id, {
       message: request.task,
       model,
-      origin: { source: 'agent', senderSessionId: parentId, taskId: creator, label: 'Agent message' },
+      origin: { source: 'agent', senderSessionId: ownerId, taskId: creator, label: 'Agent message' },
       mode: 'queue',
     });
     const run = this.runs.currentRun(record.id);
