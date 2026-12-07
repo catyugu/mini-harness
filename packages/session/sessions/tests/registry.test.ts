@@ -226,7 +226,10 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   class InterruptedSnapshot extends MemorySessionPersistence {
     failAttachments = false;
     failPublication = false;
-    override storeAttachments(session: SessionRecord, attachments: Parameters<MemorySessionPersistence['storeAttachments']>[1]) {
+    override storeAttachments(
+      session: SessionRecord,
+      attachments: Parameters<MemorySessionPersistence['storeAttachments']>[1],
+    ) {
       super.storeAttachments(session, attachments);
       if (this.failAttachments) {
         destination = session;
