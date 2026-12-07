@@ -339,9 +339,6 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../../ui/ui-primitives
 
   packages/files/file-access:
     dependencies:

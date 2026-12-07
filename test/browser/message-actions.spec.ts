@@ -17,7 +17,7 @@ function addVisionModel({ home }: { home: string }) {
   writeJson(file, config);
 }
 
-test('editing, switching branches and forking preserve the selected attachments', async ({
+test('editing and forking preserve the selected attachments', async ({
   page,
   launch,
 }) => {
@@ -80,6 +80,14 @@ test('editing, switching branches and forking preserve the selected attachments'
   await expect(thumbnail).toBeVisible();
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
 
+  const forkResponse = page.waitForResponse((response) => response.url().endsWith('/fork'));
+  await page.locator('.assistant-turn').getByRole('button', { name: 'Fork conversation here' }).click();
+  const fork = await (await forkResponse).json();
+  expect(fork.ownerId).toBeNull();
+  await expect(page.locator('#session-' + fork.id)).toHaveAttribute('aria-current', 'page');
+  await expect(assistant).toHaveText('Response: Revised prompt');
+  await expect(thumbnail).toBeVisible();
+
   await edit.click();
   await remove.click();
   await prompt.fill('Removed picture');
@@ -87,44 +95,6 @@ test('editing, switching branches and forking preserve the selected attachments'
   await expect(assistant).toHaveText('Response: Removed picture');
   await expect(thumbnail).toHaveCount(0);
   expect(JSON.stringify(mock.requests.at(-1))).not.toContain('image_url');
-
-  const branches = page.getByRole('button', { name: 'Branches', exact: true });
-  await edit.click();
-  await prompt.fill('Keep this edit');
-  let releaseBranch!: () => void;
-  const heldBranch = new Promise<void>((resolve) => {
-    releaseBranch = resolve;
-  });
-  const branchRoute = '**/api/sessions/*/branches/select';
-  await page.route(branchRoute, async (route) => {
-    await heldBranch;
-    await route.continue();
-  });
-  const switching = page.waitForRequest((request) => request.url().endsWith('/branches/select'));
-  try {
-    await branches.click();
-    await page.getByRole('button', { name: /Branch 1 · Original prompt/ }).click();
-    await switching;
-    await expect(send).toBeDisabled();
-  } finally {
-    releaseBranch();
-  }
-  await expect(assistant).toHaveText('Response: Original prompt');
-  await page.unroute(branchRoute);
-  await expect(prompt).toHaveText('Keep this edit');
-  await expect(page.getByText(/Editing another branch/)).toBeVisible();
-  await expect(send).toBeDisabled();
-  await page.getByRole('button', { name: 'Cancel editing' }).click();
-  await expect(send).toBeEnabled();
-  await expect(thumbnail).toBeVisible();
-
-  const forkResponse = page.waitForResponse((response) => response.url().endsWith('/fork'));
-  await page.locator('.assistant-turn').getByRole('button', { name: 'Fork conversation here' }).click();
-  const fork = await (await forkResponse).json();
-  expect(fork.ownerId).toBeNull();
-  await expect(page.locator('#session-' + fork.id)).toHaveAttribute('aria-current', 'page');
-  await expect(assistant).toHaveText('Response: Original prompt');
-  await expect(thumbnail).toBeVisible();
 });
 
 test('a rejected image draft stays with its conversation and can be sent again', async ({ page, launch }) => {
@@ -164,7 +134,6 @@ test('a rejected image draft stays with its conversation and can be sent again',
   try {
     await send.click();
     await submitted;
-    await expect(page.getByRole('button', { name: 'Branches', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await prompt.fill('Independent draft');
   } finally {

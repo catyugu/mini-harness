@@ -75,7 +75,7 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
       const missing = current.revision.missingAttachments;
       required(banner.querySelector('span')).textContent =
         current.revision.expectedLeafId !== state.history?.leafId
-          ? 'Editing another branch. Return to the original branch or cancel editing.'
+          ? 'History changed. Copy your edits or cancel editing.'
           : missing.length
             ? 'Editing a new branch. Reattach: ' + missing.join(', ')
             : 'Editing message · creates a new conversation branch';

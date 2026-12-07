@@ -50,7 +50,7 @@ export interface BranchSelectionInput {
 
 export interface Branches {
   leafId: string | null;
-  branches: { leafId: string | null; summary: string; timestamp: string | null }[];
+  heads: string[];
 }
 
 export interface ForkInput {

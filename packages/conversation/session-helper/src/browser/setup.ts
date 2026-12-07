@@ -1,6 +1,5 @@
 import { forkConversation } from '@mini-harness/conversation/browser/execution-client';
 import type { MessageActionTarget } from '@mini-harness/conversation/browser/history-api';
-import { mountBranchPicker } from './branches.ts';
 import type { Context } from 'mini-harness/cordis';
 
 const setup = (ctx: Context) => {
@@ -50,18 +49,15 @@ const setup = (ctx: Context) => {
       },
     }),
   );
-  ctx.effect(() =>
-    ctx.miniSlots.register('header.actions', (signal) => mountBranchPicker(ctx, signal), { key: 'branches' }),
-  );
 };
 
 function forkPoint(target: MessageActionTarget) {
-  if (target.type === 'user-message') return target.message.id;
+  if (target.type !== 'assistant-turn') return;
   const last = target.messages.at(-1);
   if (last?.role === 'assistant' && !last.content.some(({ type }) => type === 'toolCall')) return last.id;
 }
 
 export default {
-  inject: ['miniMessages', 'miniComposer', 'miniSelection', 'miniSessions', 'miniRunProjection', 'miniSlots'],
+  inject: ['miniMessages', 'miniComposer', 'miniSelection', 'miniSessions'],
   apply: setup,
 };

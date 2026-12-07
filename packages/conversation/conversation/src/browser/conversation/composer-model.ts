@@ -108,7 +108,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const { run, history } = runs.get();
     if (revision && isRunning(run)) throw new Error('Wait for the current operation to finish.');
     if (revision && history?.leafId !== revision.expectedLeafId)
-      throw new Error('Return to the original branch or cancel editing.');
+      throw new Error('History changed; copy your edits or cancel editing.');
     if (id && !history) throw new Error('Conversation history is unavailable.');
     const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
     input = { ...input, ...options, mode: ctx.bail('composer/delivery') ?? input.mode };
