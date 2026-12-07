@@ -1,4 +1,8 @@
-import { applyMessagePatch, modelMessages, type MessagePatch } from '@mini-harness/conversation-execution/model-context';
+import {
+  applyMessagePatch,
+  modelMessages,
+  type MessagePatch,
+} from '@mini-harness/conversation-execution/model-context';
 import { isDeepStrictEqual } from 'node:util';
 import {
   validateRequestSnapshot,

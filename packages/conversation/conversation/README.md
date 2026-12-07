@@ -6,7 +6,7 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 
 - `conversation-services`: session catalog and replay routes, session data, selection, Run projection, message extensions and composer state, with independent workspace tab synchronization.
 - `conversation`: default frame, history, composer, attachments and navigation.
-[Sending Mode](../sending-mode/README.md) supplies delivery strategy and controls.
+  [Sending Mode](../sending-mode/README.md) supplies delivery strategy and controls.
 
 The `conversation-execution-web` adapter serves execution commands. The `tool-policy-web` adapter serves permissions and publishes its browser service and default picker. The shared services remain available without the conversation view.
 
@@ -18,17 +18,17 @@ Confirmed single and bulk deletion leave any selected conversation in the affect
 
 ## Public browser contracts
 
-| Import                                                                               | Service and purpose                                                                                                                                                |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`mini-harness/conversation/run-projection`](src/browser/run-projection-api.ts)      | `miniRunProjection` provides the current Run, history, streamed text, records and queue. Subscribe to the fields a renderer uses.                                  |
-| [`mini-harness/conversation/composer`](src/browser/composer-api.ts)                  | `miniComposer` edits drafts, prepares attachments, submits input and registers commands, completions and message revisions.                                        |
-| [`mini-harness/conversation/history`](src/browser/history-api.ts)                    | `miniMessages` registers message actions and record renderers.                                                                                                     |
-| [`mini-harness/conversation/session-data`](src/browser/session-data/api.ts)          | `miniSessions` reads and changes the session catalog and retrieves attachments.                                                                                    |
-| [`mini-harness/conversation/selection`](src/browser/selection.ts)                    | `miniSelection` selects sessions and workspaces and owns the current visit signal.                                                                                 |
-| [`mini-harness/conversation/execution-client`](src/browser/execution-client.ts)      | Execution requests target explicit session IDs.                                                                                                                    |
-| [`mini-harness/conversation/permissions`](../tool-policy/src/browser/setup.ts)                | `miniPermissions` reads and changes the current conversation or workspace draft permission; an unavailable session permission is `undefined` and cannot be edited. |
+| Import                                                                           | Service and purpose                                                                                                                                                |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`mini-harness/conversation/run-projection`](src/browser/run-projection-api.ts)  | `miniRunProjection` provides the current Run, history, streamed text, records and queue. Subscribe to the fields a renderer uses.                                  |
+| [`mini-harness/conversation/composer`](src/browser/composer-api.ts)              | `miniComposer` edits drafts, prepares attachments, submits input and registers commands, completions and message revisions.                                        |
+| [`mini-harness/conversation/history`](src/browser/history-api.ts)                | `miniMessages` registers message actions and record renderers.                                                                                                     |
+| [`mini-harness/conversation/session-data`](src/browser/session-data/api.ts)      | `miniSessions` reads and changes the session catalog and retrieves attachments.                                                                                    |
+| [`mini-harness/conversation/selection`](src/browser/selection.ts)                | `miniSelection` selects sessions and workspaces and owns the current visit signal.                                                                                 |
+| [`mini-harness/conversation/execution-client`](src/browser/execution-client.ts)  | Execution requests target explicit session IDs.                                                                                                                    |
+| [`mini-harness/conversation/permissions`](../tool-policy/src/browser/setup.ts)   | `miniPermissions` reads and changes the current conversation or workspace draft permission; an unavailable session permission is `undefined` and cannot be edited. |
 | [`mini-harness/conversation/sending-mode`](../sending-mode/src/browser/setup.ts) | `miniSendingMode` owns the current delivery mode and its configuration.                                                                                            |
-| [`mini-harness/conversation/feedback`](src/browser/feedback.ts)                      | The conversation frame displays `conversation/feedback` messages until the next visit.                                                                             |
+| [`mini-harness/conversation/feedback`](src/browser/feedback.ts)                  | The conversation frame displays `conversation/feedback` messages until the next visit.                                                                             |
 
 ## Renderer replacement
 

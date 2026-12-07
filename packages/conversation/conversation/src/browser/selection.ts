@@ -119,4 +119,3 @@ declare module 'mini-harness/cordis' {
     miniSelection: Selection;
   }
 }
-

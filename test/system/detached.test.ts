@@ -61,10 +61,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     }).catch(() => {});
     await waitUntil(bootstrap, (response) => response?.ok === true);
     assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pid, state.pid);
-    assert.doesNotMatch(
-      readFileSync(join(home, 'profiles', 'web', 'cordis.yml'), 'utf8'),
-      /core:transport/,
-    );
+    assert.doesNotMatch(readFileSync(join(home, 'profiles', 'web', 'cordis.yml'), 'utf8'), /core:transport/);
     assert.match((await command('status')).stdout, new RegExp(String(state.pid)));
     const otherPort = await unusedPort();
     await assert.rejects(command('--cwd', cwd, '--port', String(otherPort)), /already running/);
