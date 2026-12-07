@@ -206,9 +206,16 @@ test('late members and namespace owners mount configured descendants without rem
   // A membership notification can arrive while another Loader turn is active.
   let enter!: () => void;
   let release!: () => void;
-  const entered = new Promise<void>((resolve) => { enter = resolve; });
-  const hold = new Promise<void>((resolve) => { release = resolve; });
-  const blocking = tree.run(async () => { enter(); await hold; });
+  const entered = new Promise<void>((resolve) => {
+    enter = resolve;
+  });
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const blocking = tree.run(async () => {
+    enter();
+    await hold;
+  });
   await entered;
   resources.set('alpha', createScopeKey());
   const changed = scopes.changed('project:alpha');

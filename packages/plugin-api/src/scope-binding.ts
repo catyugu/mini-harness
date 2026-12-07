@@ -9,7 +9,11 @@ import {
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { ProfileScopes, ScopeAddress, ScopeBinding, ScopeResolver } from './configuration.ts';
-import { inProfileLifecycle, runProfileLifecycle, isScopeAddress } from '@mini-harness/cordis-include/profile';
+import {
+  inProfileLifecycle,
+  runProfileLifecycle,
+  isScopeAddress,
+} from '@mini-harness/cordis-include/profile';
 import { applicationResources, tagScope } from './scopes.ts';
 import { scopeEntryPath } from './entry-address.ts';
 

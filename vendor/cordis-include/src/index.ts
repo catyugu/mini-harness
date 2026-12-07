@@ -51,7 +51,8 @@ function entriesSchema(properties: object, id = entryId) {
 const definitions = {
   serverEntry: entriesSchema(serverFields, {
     type: 'string',
-    pattern: '^(?:' + pluginIdPattern.source.slice(1, -1) + '|' + scopeAddressPattern.source.slice(1, -1) + ')$',
+    pattern:
+      '^(?:' + pluginIdPattern.source.slice(1, -1) + '|' + scopeAddressPattern.source.slice(1, -1) + ')$',
   }).items,
 };
 const compositionFields = {
@@ -434,4 +435,3 @@ export default {
     );
   },
 } satisfies Plugin.Object<IncludeConfig>;
-
