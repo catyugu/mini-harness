@@ -1,5 +1,10 @@
 import { transcriptMessage } from './transcript.ts';
-import { recordIn, type PluginRecord, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
+import {
+  recordIn,
+  type PluginRecord,
+  type SessionLogPort,
+  type SessionLogReader,
+} from '@mini-harness/sessions/log-api';
 import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
 
 import { DomainError } from '@mini-harness/platform/errors';

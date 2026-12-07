@@ -193,17 +193,17 @@ test('fresh initialization publishes committed records and original uploads toge
   });
   const create = (attachmentBytes: Buffer) =>
     sessions.createInitialized({ ownerId: owner.id, title: 'Child' }, null, {
-        initialization: [
-          {
-            type: 'plugin-record',
-            category: 'execution',
-            key: 'initial',
-            namespace,
-            data: 'initial',
-            attachments: [id],
-          },
-        ],
-        attachments: [{ id, bytes: attachmentBytes }],
+      initialization: [
+        {
+          type: 'plugin-record',
+          category: 'execution',
+          key: 'initial',
+          namespace,
+          data: 'initial',
+          attachments: [id],
+        },
+      ],
+      attachments: [{ id, bytes: attachmentBytes }],
     });
 
   await assert.rejects(create(Buffer.from('incorrect upload')), /Invalid attachment content identity/);
@@ -213,9 +213,7 @@ test('fresh initialization publishes committed records and original uploads toge
   const child = await create(bytes);
   assert.equal(child.origin, null);
   assert.equal(child.ownerId, owner.id);
-  assert.deepEqual(publications, [
-    { id: child.id, data: 'initial', bytes },
-  ]);
+  assert.deepEqual(publications, [{ id: child.id, data: 'initial', bytes }]);
   assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner, child] });
   assert.deepEqual(
     sessions.inspectLog(child.id, (log) => log.branch()),

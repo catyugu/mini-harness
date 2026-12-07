@@ -179,7 +179,10 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     failObserver();
   }
   assert.deepEqual((await request('/models')).body.recent, null);
-  assert.deepEqual(app.runtime.settings.plugins.find(({ id }) => id === 'recent-model')?.config?.model, model);
+  assert.deepEqual(
+    app.runtime.settings.plugins.find(({ id }) => id === 'recent-model')?.config?.model,
+    model,
+  );
   assert.equal(
     (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),
     false,

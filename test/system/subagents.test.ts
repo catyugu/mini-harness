@@ -98,7 +98,11 @@ test(
     const published = new Map<string, string[]>();
     const observe = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
-      if (sessions.get(id)?.ownerId === root.id) published.set(id, execution.queue(id).map(({ summary }) => summary));
+      if (sessions.get(id)?.ownerId === root.id)
+        published.set(
+          id,
+          execution.queue(id).map(({ summary }) => summary),
+        );
     };
     sessions.events.addEventListener('membership', observe);
     t.after(() => sessions.events.removeEventListener('membership', observe));
@@ -300,28 +304,41 @@ test('startup delivers an initial Inbox input after uncertain session publicatio
   const parent = sessions.create();
   seedInboxPause(sessions.log(parent.id));
   const commit = storage.commitCatalog.bind(storage);
-  const loseAcknowledgement = t.mock.method(storage, 'commitCatalog', (catalog: Parameters<typeof commit>[0]) => {
-    commit(catalog);
-    if (catalog.sessions.some(({ ownerId }) => ownerId === parent.id))
-      throw new Error('Lost publication acknowledgement');
-  });
+  const loseAcknowledgement = t.mock.method(
+    storage,
+    'commitCatalog',
+    (catalog: Parameters<typeof commit>[0]) => {
+      commit(catalog);
+      if (catalog.sessions.some(({ ownerId }) => ownerId === parent.id))
+        throw new Error('Lost publication acknowledgement');
+    },
+  );
   try {
     await assert.rejects(spawn(ctx, parent.id, 'Deliver committed input'), /Restart the Profile/);
   } finally {
     loseAcknowledgement.mock.restore();
   }
   assert.deepEqual(sessions.descendants([parent.id]), [parent.id]);
-  const child = expectPresent(storage.loadCatalog().sessions.find(({ ownerId }) => ownerId === parent.id), 'published child');
+  const child = expectPresent(
+    storage.loadCatalog().sessions.find(({ ownerId }) => ownerId === parent.id),
+    'published child',
+  );
   for (let restart = 0; restart < 2; restart++) {
     await runtime.stop();
     await runtime.start();
     const execution = runtime.ctx.harnessConversationExecution;
-    await waitUntil(() => execution.settlements(child.id), (runs) => runs.length === 1);
+    await waitUntil(
+      () => execution.settlements(child.id),
+      (runs) => runs.length === 1,
+    );
     const [run] = execution.settlements(child.id);
     assert.equal(run.state, 'completed');
     assert.deepEqual(execution.queue(child.id), []);
     assert.equal(inputs(runtime.ctx, child.id).length, 1);
-    const notices = await waitUntil(() => execution.queue(parent.id), (items) => items.length === 1);
+    const notices = await waitUntil(
+      () => execution.queue(parent.id),
+      (items) => items.length === 1,
+    );
     assert.equal(notices[0].id, run.id + ':settled');
   }
   assert.equal(mock.requests.length, 1);

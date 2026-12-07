@@ -88,15 +88,31 @@ export function setup(ctx: Context) {
     }
     const prepared = execution.prepare({
       message: request.task,
-      model: childModel(request, () => policy().model ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model)),
+      model: childModel(
+        request,
+        () => policy().model ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model),
+      ),
       mode: 'queue',
       origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
     });
     signal.throwIfAborted();
-    const { id: sessionId } = await sessions.createInitialized({ ownerId, title: childTitle(request.task) }, origin, {
-      initialization: [{ type: 'plugin-record', namespace: managedNamespace, category: 'execution', key: managedKey, data: true }, prepared.record],
-      attachments: prepared.attachments,
-    });
+    const { id: sessionId } = await sessions.createInitialized(
+      { ownerId, title: childTitle(request.task) },
+      origin,
+      {
+        initialization: [
+          {
+            type: 'plugin-record',
+            namespace: managedNamespace,
+            category: 'execution',
+            key: managedKey,
+            data: true,
+          },
+          prepared.record,
+        ],
+        attachments: prepared.attachments,
+      },
+    );
     const run = execution.wake(sessionId);
     if (!run) throw new DomainError('unavailable', 'Could not admit child input');
     return { sessionId, runId: run.id };
