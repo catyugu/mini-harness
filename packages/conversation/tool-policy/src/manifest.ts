@@ -2,7 +2,7 @@ import type { Plugin } from 'mini-harness/cordis';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { ConversationPermission } from './shared/permissions.ts';
 
-const namespace = 'tool-policy/permission';
+const namespace = 'tool-policy/access';
 const key = 'permission';
 
 const plugin: Plugin.Object = {
@@ -11,7 +11,7 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     const sessions = ctx.harnessSessions;
     function get(id: string) {
-      return sessions.pluginRecords<ConversationPermission>(id, namespace, { key })[0]?.data ?? 'standard';
+      return sessions.pluginRecords<ConversationPermission>(id, namespace, { key })[0]?.data ?? 'normal';
     }
     function permissionRecord(data: ConversationPermission): PluginRecord<ConversationPermission> {
       return { type: 'plugin-record', namespace, category: 'state', key, data };
@@ -29,7 +29,7 @@ const plugin: Plugin.Object = {
     ctx.provide('harnessConversationPermissions', { get, set });
     ctx.provide(
       'harnessToolPolicy',
-      (id, tool) => !restricted(id) || tool.tags?.includes('readOnly') === true,
+      (id, tool) => tool.access !== 'normal' || !restricted(id),
     );
   },
 };

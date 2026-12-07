@@ -13,7 +13,7 @@ export function registerPermissionsView(ctx: Context) {
         const node = fromMarkup(`<div>
               <button id="permissionSelect" class="permission-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="permissionResults"></button>
               <div id="permissionPicker" class="ui-popover permission-picker" popover="auto">
-                <div id="permissionResults" role="listbox" aria-label="Conversation permissions"></div>
+                <div id="permissionResults" role="listbox" aria-label="Tool access"></div>
               </div>
     </div>`);
         const { element } = scopedElements(node);
@@ -21,33 +21,25 @@ export function registerPermissionsView(ctx: Context) {
         const permissionPopup = element('permissionPicker');
         const permissionResults = element('permissionResults');
         const permissionLabels: Record<ConversationPermission, string> = {
-          standard: 'Standard',
+          normal: 'Normal',
           readOnly: 'Read-only',
-          fullAccess: 'Full access',
         };
         let saving = false;
         const permissionOptions: Array<{ value: ConversationPermission; description: string }> = [
-          {
-            value: 'fullAccess',
-            description: 'Run enabled tools without optional policy restrictions',
-          },
-          {
-            value: 'standard',
-            description: 'Run enabled tools with their standard policies',
-          },
-          { value: 'readOnly', description: 'Only tools declared read-only' },
+          { value: 'normal', description: 'Use enabled tools' },
+          { value: 'readOnly', description: 'Hide tools requiring normal access' },
         ];
         function renderPermission() {
           const current = permissions.get();
           permissionButton.disabled = saving || current === undefined;
           const label = current === undefined ? 'Unavailable' : permissionLabels[current];
           permissionButton.replaceChildren(
-            icon(current === 'readOnly' ? 'lock' : current === 'fullAccess' ? 'unlock' : 'shield'),
+            icon(current === 'readOnly' ? 'lock' : 'unlock'),
             document.createTextNode(label),
             icon('chevron'),
           );
-          permissionButton.setAttribute('aria-label', 'Permissions: ' + label);
-          permissionButton.title = 'Conversation permissions: ' + label;
+          permissionButton.setAttribute('aria-label', 'Tool access: ' + label);
+          permissionButton.title = 'Tool access: ' + label;
           if (current === undefined) {
             if (permissionPopup.matches(':popover-open')) permissionPopup.hidePopover();
             permissionResults.replaceChildren();

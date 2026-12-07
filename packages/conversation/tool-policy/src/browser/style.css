@@ -7,7 +7,7 @@
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: var(--font-meta);
+  font-size: var(--font-ui);
   border-radius: 8px;
 }
 .permission-select:hover,
@@ -16,8 +16,8 @@
   color: var(--ink);
 }
 .permission-select svg {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
 }
 .permission-select svg:last-child {

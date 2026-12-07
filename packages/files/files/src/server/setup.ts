@@ -34,7 +34,6 @@ export function setup(ctx: Context) {
           )[index];
           return {
             ...tool,
-            tags: writes ? undefined : ['readOnly'],
             async execute(...args: Parameters<typeof tool.execute>) {
               const result = await tool.execute(...args);
               if (writes && result.state === 'finished') ctx.emit('workspace/files-changed', workspaceId);

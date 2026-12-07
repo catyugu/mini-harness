@@ -28,7 +28,7 @@ function setup(ctx: Context) {
     const id = selection.activeConversation;
     if (id) return persisted;
     const workspace = selection.selectedWorkspace;
-    return (workspace && draftModes.get(workspace)) || 'standard';
+    return (workspace && draftModes.get(workspace)) || 'normal';
   }
   async function setPermission(mode: ConversationPermission) {
     const id = selection.activeConversation;
@@ -81,7 +81,7 @@ function setup(ctx: Context) {
   );
   ctx.on('conversation/initialize', async (workspace, id) => {
     const mode = draftModes.get(workspace);
-    if (mode && mode !== 'standard')
+    if (mode && mode !== 'normal')
       await browserRequest(ctx, path(id), payload('PATCH', { permission: mode }));
     draftModes.delete(workspace);
   });

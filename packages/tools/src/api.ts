@@ -20,6 +20,8 @@ export interface ToolResult {
   elapsedMs?: number;
 }
 export interface ToolDefinition<Arguments = Record<string, any>> extends ToolSchema {
+  /** Omit to allow the tool in both access modes. */
+  access?: 'normal';
   /** Tags are interpreted by the tool consumer. */
   tags?: readonly string[];
   label?: string;
@@ -95,7 +97,7 @@ export function defineTool<Schema extends TSchema>(
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    harnessToolPolicy: (sessionId: string, tool: Pick<ToolDefinition, 'name' | 'tags'>) => boolean;
+    harnessToolPolicy: (sessionId: string, tool: Pick<ToolDefinition, 'name' | 'access'>) => boolean;
     harnessTools: ToolPort;
   }
 }

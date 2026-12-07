@@ -1,4 +1,4 @@
-export type ConversationPermission = 'standard' | 'readOnly' | 'fullAccess';
+export type ConversationPermission = 'normal' | 'readOnly';
 
 export interface ConversationPermissions {
   get(sessionId: string): ConversationPermission;

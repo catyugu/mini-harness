@@ -88,6 +88,7 @@ export function fileTools(
     }),
     defineTool({
       name: 'write',
+      access: 'normal',
       label: 'Write',
       description: 'Create or replace a UTF-8 file inside the workspace. Creates parent directories.',
       metadata: { guidance: ['Write workspace files'] },
@@ -106,6 +107,7 @@ export function fileTools(
     }),
     defineTool({
       name: 'edit',
+      access: 'normal',
       label: 'Edit',
       description:
         'Apply exact text replacements to a workspace file. Each oldText must occur exactly once. All edits are validated before writing.',

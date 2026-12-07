@@ -100,7 +100,6 @@ export function setupQuestions(ctx: Context) {
           description:
             'Ask the user a batch of multiple-choice questions with recommended options. A pending result means the user may answer in a later message.',
           parameters,
-          tags: ['readOnly'],
           async execute(args, { callId, executionId, signal }) {
             if (!args.questions.every(validQuestion))
               throw new DomainError('invalid_input', 'Invalid question text or recommended options');

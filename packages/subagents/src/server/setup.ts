@@ -127,6 +127,7 @@ export function setup(ctx: Context) {
         resolve: (ownerId) =>
           defineTool({
             name,
+            access: 'normal',
             label,
             description:
               context +
@@ -193,6 +194,7 @@ export function setup(ctx: Context) {
       resolve: (id) =>
         defineTool({
           name: 'send_message',
+          access: 'normal',
           label: 'Send message',
           description:
             'Send a message to another agent in your ownership tree. Steer is the default. Sending does not end your current run.',
@@ -228,6 +230,7 @@ export function setup(ctx: Context) {
       resolve: (id) =>
         defineTool({
           name: 'subagent_control',
+          access: 'normal',
           label: 'Subagent',
           description:
             'Inspect or wait for a run in your ownership tree. Stop only an active run of a direct child. By default selects the current run or the latest settlement on the selected branch.',
