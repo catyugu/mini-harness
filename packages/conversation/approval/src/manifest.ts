@@ -40,9 +40,9 @@ function setup(ctx: Context) {
     ctx.emit('approval/changed', id);
   }
   function settleSession(id: string, decision: Decision) {
-    const entries = [...pending.values()].filter(({ info }) => info.sessionId === id);
-    for (const entry of entries) entry.settle(decision);
-    if (entries.length) changed(id);
+    if (!hasPending(id)) return;
+    for (const entry of pending.values()) if (entry.info.sessionId === id) entry.settle(decision);
+    changed(id);
   }
   const hasPending = (id: string) => [...pending.values()].some(({ info }) => info.sessionId === id);
   ctx.on('conversation/waiting-for-user', (id) => hasPending(id) || undefined);
@@ -95,8 +95,8 @@ function setup(ctx: Context) {
       if (grants(sessionId).includes(request.key)) return execute('explicit');
 
       return new Promise((resolve, reject) => {
-        const { key, ...presentation } = request;
-        const info: PendingApproval = { ...presentation, id: randomUUID(), sessionId };
+        const { key, title, source, message } = request;
+        const info: PendingApproval = { id: randomUUID(), sessionId, title, source, message };
         function settle(decision: Decision) {
           pending.delete(info.id);
           clearTimeout(timer);

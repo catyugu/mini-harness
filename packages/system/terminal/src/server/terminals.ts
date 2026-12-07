@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
-import type { ProcessLaunch } from '@mini-harness/process/api';
+import type { ProcessLaunch, ProcessPort } from '@mini-harness/process/api';
 import type { ShellDialect } from '../shared/dialects.ts';
 import type { ApprovalGrant } from '@mini-harness/approval/shared';
 import type {} from '@mini-harness/approval/api';
@@ -99,13 +99,10 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
         .filter(isOperable)
         .map((terminal) => terminal.info()),
     close,
-    open(id: string, shell: ShellDialect, command: ProcessLaunch, access: ApprovalGrant, caller: Context) {
+    open(id: string, shell: ShellDialect, command: ProcessLaunch, access: ApprovalGrant, start: NonNullable<ProcessPort['startTerminal']>) {
       if (mine(id).length >= maxTerminals)
         throw new DomainError('conflict', 'Close a terminal before opening another in this conversation');
-      const provider = caller.get('harnessProcess');
-      if (!provider?.startTerminal)
-        throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
-      const child = provider.startTerminal(command, owner);
+      const child = start(command, owner);
       const terminal = new Terminal(id, shell, command.cwd, access, child, maxOutputBytes, {
         filesChanged: () => filesChanged(id),
         released: retire,

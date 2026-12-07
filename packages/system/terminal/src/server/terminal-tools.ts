@@ -32,27 +32,26 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
         ctx.harnessProfileScopes.context(`session:${id}`).get('harnessProcess')?.startTerminal,
     );
 
-  function register<Schema extends TSchema>(
-    name: string,
-    description: string,
-    parameters: Schema,
-    execute: (args: Static<Schema>, invocation: ToolContext & { id: string }) => unknown,
-    visible: (id: string) => boolean,
-    access: ToolAccess,
-  ) {
+  function register<Schema extends TSchema>({
+    visible, execute, ...definition
+  }: {
+    name: string;
+    description: string;
+    access: ToolAccess;
+    parameters: Schema;
+    visible(id: string): boolean;
+    execute(args: Static<Schema>, context: ToolContext, id: string): unknown;
+  }) {
     ctx.effect(() =>
       ctx.harnessTools.register({
-        name,
+        name: definition.name,
         visible,
         resolve: (id) =>
           defineTool({
-            name,
-            description,
-            parameters,
-            access,
+            ...definition,
             async execute(args, invocation) {
               sessions.assertAvailable(id);
-              const result = await execute(args, { ...invocation, id });
+              const result = await execute(args, invocation, id);
               return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
             },
           }),
@@ -60,86 +59,72 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     );
   }
 
-  register(
-    'terminal_open',
-    'Open a persistent interactive terminal in this conversation.',
-    Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
-    async (args, invocation) => {
-      const { id } = invocation;
+  register({
+    name: 'terminal_open',
+    access: 'normal',
+    description: 'Open a persistent interactive terminal in this conversation.',
+    parameters: Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
+    visible: canOpen,
+    async execute(args, invocation, id) {
       const cwd = sessions.workspacePath(id);
       if (!cwd) throw new DomainError('unavailable', 'Terminal requires a workspace');
       const dialect = shells.select(args.shell);
       const command = { file: dialect.file, cwd, env: shellEnvironment(), args: dialect.terminal };
+      const provider = ctx.harnessProfileScopes.context(`session:${id}`).get('harnessProcess');
+      if (!provider?.startTerminal)
+        throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
+      const start = provider.startTerminal.bind(provider);
       return ctx.harnessApprovals.request(
         id,
         {
           key: 'terminal/open',
           title: 'Interactive terminal',
           source: dialect.file + ' · ' + cwd,
-          message:
-            'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
+          message: 'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
         },
         invocation,
-        (grant) => ({
-          ...terminals.open(
-            id,
-            dialect.id,
-            command,
-            grant,
-            ctx.harnessProfileScopes.context(`session:${id}`),
-          ),
-          revision: 0,
-        }),
+        (grant) => ({ ...terminals.open(id, dialect.id, command, grant, start), revision: 0 }),
       );
     },
-    canOpen,
-    'normal',
-  );
-
-  register(
-    'terminal_send',
-    'Write raw input to a terminal, then observe the screen or exit. Include \\r to press Enter. A timeout does not indicate command completion or failure.',
-    Type.Object(
-      {
-        id: terminalId,
-        input: Type.String({ minLength: 1, maxLength: 16000 }),
-        timeoutMs,
-      },
+  });
+  register({
+    name: 'terminal_send',
+    access: 'normal',
+    description: 'Write raw input to a terminal, then observe the screen or exit. Include \\r to press Enter. A timeout does not indicate command completion or failure.',
+    parameters: Type.Object(
+      { id: terminalId, input: Type.String({ minLength: 1, maxLength: 16000 }), timeoutMs },
       { additionalProperties: false },
     ),
-    async (args, { id, signal }) =>
+    visible: terminals.has,
+    execute: (args, { signal }, id) =>
       terminals.requireTerminal(id, args.id).send(args.input, args.timeoutMs ?? 250, signal),
-    terminals.has,
-    'normal',
-  );
-
-  register(
-    'terminal_read',
-    'Read the terminal screen as text. Pass the previous revision to wait for newer output; the result replaces the earlier text instead of extending it.',
-    Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
-    async (args, { id, signal }) =>
+  });
+  register({
+    name: 'terminal_read',
+    access: 'readOnly',
+    description: 'Read the terminal screen as text. Pass the previous revision to wait for newer output; the result replaces the earlier text instead of extending it.',
+    parameters: Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
+    visible: terminals.has,
+    execute: (args, { signal }, id) =>
       terminals.requireTerminal(id, args.id).read(args.revision, args.timeoutMs ?? 0, signal),
-    terminals.has,
-    'readOnly',
-  );
-
-  register(
-    'terminal_list',
-    'List the open and exited terminals owned by this conversation.',
-    Type.Object({}, { additionalProperties: false }),
-    (_args, { id }) => terminals.list(id),
-    (id) => canOpen(id) || terminals.has(id),
-    'readOnly',
-  );
-  register(
-    'terminal_close',
-    'Close a terminal and discard its output.',
-    Type.Object({ id: terminalId }, { additionalProperties: false }),
-    async (args, { id }) => {
+  });
+  register({
+    name: 'terminal_list',
+    access: 'readOnly',
+    description: 'List the open and exited terminals owned by this conversation.',
+    parameters: Type.Object({}, { additionalProperties: false }),
+    visible: (id) => canOpen(id) || terminals.has(id),
+    execute: (_args, _context, id) => terminals.list(id),
+  });
+  register({
+    name: 'terminal_close',
+    access: 'normal',
+    description: 'Close a terminal and discard its output.',
+    parameters: Type.Object({ id: terminalId }, { additionalProperties: false }),
+    visible: terminals.has,
+    async execute(args, _context, id) {
       await terminals.close(terminals.requireTerminal(id, args.id));
       return { id: args.id, status: 'closed' };
     },
-    terminals.has,
-    'normal',
-  );
+  });
 }

@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
@@ -64,65 +64,65 @@ export function setup(ctx: Context) {
         const dialect = shells.select(args.shell);
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
-        const attachments = args.attachmentIds ?? [];
-        const directory = attachments.length
-          ? await mkdtemp(join(tmpdir(), 'mini-harness-attachments-'))
-          : undefined;
-        const { maxOutputBytes } = options;
-        const timeoutMs = args.timeoutMs ?? options.timeoutMs;
-        const env = shellEnvironment();
-        try {
-          if (directory) {
-            for (const id of attachments) {
-              signal.throwIfAborted();
-              const bytes = sessions.readAttachment(sessionId, id);
-              if (!bytes) throw new DomainError('not_found', 'Missing uploaded attachment: ' + id);
-              await writeFile(join(directory, id), bytes, { mode: 0o600, flag: 'wx', signal });
+        const risk = dangerousCommand(args.command, dialect.id);
+        const launch = async (): Promise<ToolResult> => {
+          const attachments = args.attachmentIds ?? [];
+          assertAllowed();
+          const directory = attachments.length
+            ? await mkdtemp(join(tmpdir(), 'mini-harness-attachments-'))
+            : undefined;
+          try {
+            const env = shellEnvironment();
+            if (directory) {
+              for (const id of attachments) {
+                assertAllowed();
+                const bytes = sessions.readAttachment(sessionId, id);
+                if (!bytes) throw new DomainError('not_found', 'Missing uploaded attachment: ' + id);
+                await writeFile(join(directory, id), bytes, { mode: 0o600, flag: 'wx', signal });
+              }
+              env.MINI_HARNESS_ATTACHMENTS = directory;
             }
-            env.MINI_HARNESS_ATTACHMENTS = directory;
+            const command = {
+              file: dialect.file,
+              args: dialect.command(args.command, env),
+              cwd,
+              env,
+              windowsVerbatimArguments: dialect.windowsVerbatimArguments,
+            };
+            const timeoutMs = args.timeoutMs ?? options.timeoutMs;
+            assertAllowed();
+            const startedAt = performance.now();
+            try {
+              const output = await runShellCommand(execution, command, timeoutMs, options.maxOutputBytes, signal, write);
+              return {
+                content: [{ type: 'text', text: JSON.stringify(output) }],
+                summary: output.reason ?? 'Exit ' + output.code,
+                state: output.reason === 'cancelled' ? 'cancelled' : output.reason || output.code !== 0 ? 'error' : 'finished',
+                detailKeys: ['exitCode', 'timeoutMs', 'stdoutOverflow', 'stderrOverflow'],
+                details: { ...output, timeoutMs, exitCode: output.code },
+                elapsedMs: performance.now() - startedAt,
+              };
+            } finally {
+              const workspaceId = sessions.get(sessionId)?.workspaceId;
+              if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
+            }
+          } finally {
+            if (directory) await rm(directory, { recursive: true, force: true });
           }
-          const command = {
-            file: dialect.file,
-            args: dialect.command(args.command, env),
-            cwd,
-            env,
-            windowsVerbatimArguments: dialect.windowsVerbatimArguments,
-          };
-          const startedAt = performance.now();
-          const launch = () => runShellCommand(execution, command, timeoutMs, maxOutputBytes, signal, write);
-          const risk = dangerousCommand(args.command, dialect.id);
-          if (!risk) assertAllowed();
-          const output = risk
-            ? await ctx.harnessApprovals.request(
-                sessionId,
-                {
-                  key: JSON.stringify(['shell', dialect.id, dialect.file, cwd, args.command]),
-                  source: dialect.file + ' · ' + cwd,
-                  title: 'Dangerous command: ' + risk,
-                  message: args.command,
-                },
-                invocation,
-                launch,
-              )
-            : await launch();
-          const cancelled = output.reason === 'cancelled';
-          return {
-            content: [{ type: 'text', text: JSON.stringify(output) }],
-            summary: output.reason ?? 'Exit ' + output.code,
-            state: cancelled ? 'cancelled' : output.reason || output.code !== 0 ? 'error' : 'finished',
-            detailKeys: ['exitCode', 'timeoutMs', 'stdoutOverflow', 'stderrOverflow'],
-            details: {
-              ...output,
-              timeoutMs,
-              exitCode: output.code,
-            },
-            elapsedMs: performance.now() - startedAt,
-          };
-        } finally {
-          if (directory) await rm(directory, { recursive: true, force: true });
-          const workspaceId = sessions.get(sessionId)?.workspaceId;
-          if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
-        }
+        };
+        return risk
+          ? ctx.harnessApprovals.request(
+              sessionId,
+              {
+                key: JSON.stringify(['shell', dialect.id, dialect.file, cwd, args.command]),
+                source: dialect.file + ' · ' + cwd,
+                title: 'Dangerous command: ' + risk,
+                message: args.command,
+              },
+              invocation,
+              launch,
+            )
+          : launch();
       },
     });
   ctx.effect(() =>
