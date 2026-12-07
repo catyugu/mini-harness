@@ -12,21 +12,21 @@ Subagents is an optional Cordis plugin for cooperation between conversations in 
 
 Both creation tools return the same receipt with `sessionId` and `runId` once the child Run is admitted, including when queued. The child continues if the caller's Run ends or is cancelled. Ownership is independent of fork provenance. An unowned conversation that only inherits history belongs to a separate tree. Deleting an owner Session drains and removes its descendants.
 
-Pass `sessionId` to identify the target of a control action and an optional `runId` to select a specific Run. If you omit `runId`, the tool uses the live Run, the queued initial admission, or the latest settlement on the selected branch. When the Session has no Run, status can still return its identity and title. Status and wait include the selected Run's outcome and saved answer when available.
+Pass `sessionId` to identify the target of a control action and an optional `runId` to select a specific Run. If you omit `runId`, the tool uses the live Run or the latest settlement on the selected branch. When the Session has no Run, status can still return its identity and title. Status and wait include the selected Run's outcome and saved answer when available.
 
 Wait returns immediately for a settled Run. Waiting for a live Run requires the caller's cooperative wait capability, which yields pool capacity while retaining its exclusive Session lane. Wait captures the target Run ID before suspending, so a follow-up Run cannot replace the result. Cancelling the wait leaves the target Run active.
 
 ## Configuration
 
-Use **Plugins → Subagents** to set the maximum child depth, concurrent child Runs and optional default child model. Choosing **Inherit parent model** clears the override. The defaults are one child level and four concurrent Runs. The same pool applies to initial Runs, follow-ups and automatic wakeups. Lowering the limit lets active Runs finish before admitting more work. See the [plugin schema](src/manifest.ts).
+Use **Plugins → Subagents** to set the maximum child depth, concurrent child Runs and optional default child model. Choosing **Inherit parent model** clears the override. The defaults are one child level and four concurrent Runs. The same pool applies to initial Runs, follow-ups and automatic wakeups in sessions managed by Subagents. The pool governs admission only; disabling Subagents does not revoke already admitted Runs. Lowering the limit lets active Runs finish before admitting more work. See the [plugin schema](src/manifest.ts).
 
 Both creation tools accept optional `provider` and `model` overrides. An explicit provider selects that provider and uses its default model if no model ID is supplied. Without a provider override, the configured child model takes precedence over the parent model, and an explicit model ID uses that selected provider. The child resolves the selection when it accepts the task.
 
 ## Completion and recovery
 
-Subagents includes the initial Run ID in the child's [session initialization](../conversation/conversation-execution/README.md#public-api). The first task is bound to that Run before the child is published. After Conversation Execution commits that Run's terminal result, Subagents queues one completion notice in the direct parent's Inbox. Automatic notices cover only the initial Run. Follow-up Runs can report results through `send_message`.
+Subagents initializes the child with an ordinary queued input and its managed-session marker. Sessions publishes both together. Conversation Execution admits the input through the normal Inbox path. After Conversation Execution commits the child's first Run settlement, Subagents queues one completion notice in the direct parent's Inbox. Automatic notices cover only the initial Run. Follow-up Runs can report results through `send_message`.
 
-At startup and when the plugin is re-enabled, Subagents uses the initial Run record and saved settlement to retry delivery. The notice has a stable Inbox ID, so recovery can deduplicate it even after the parent has consumed it.
+At startup and when the plugin is re-enabled, Subagents uses the managed-session marker and first saved settlement to retry delivery. The notice has a stable message ID, so recovery can deduplicate it even after the parent has consumed it.
 
 ## Web views
 

@@ -4,7 +4,7 @@
 
 ## Durable and live state
 
-The native log has a single append sequence and a selected conversation branch. Conversation Execution delivers inputs to the execution strategy and commits outputs through the session record contract. Agent receives a caller-owned context and emits native execution events. Sessions owns the durable record contract; Conversation Execution owns volatile record state and replay. The model transcript, visible history, and operational run/inbox projections are derived from those records. Conversation Execution recovers its inbox and run history through session-scoped records. Background and the conversation tool policy own their records through the same contract. Tasks owns live scheduling. The [native session log reference](../session-log.md) owns framing, branch, delivery, recovery and export semantics.
+The native log has a single append sequence and a selected conversation branch. Conversation Execution delivers inputs to the execution strategy and commits outputs through the session record contract. Agent receives a caller-owned context and emits native execution events. Sessions owns the durable record contract; Conversation Execution owns volatile record state and replay. The model transcript, visible history, and operational run/inbox projections are derived from those records. Conversation Execution recovers its inbox and run history through Execution records. Background and the conversation tool policy own their records through the same contract. Tasks owns live scheduling. The [native session log reference](../session-log.md) owns framing, branch, delivery, recovery and export semantics.
 
 The [Conversation Titles](../../packages/conversation/conversation-title/README.md) plugin assigns the initial title after the first user input is committed. The optional AI Conversation Titles plugin may refine it asynchronously. Sessions only owns the catalog value.
 
@@ -14,6 +14,6 @@ New work resolves session/workspace identity and configured scopes before using 
 
 Session deletion marks affected resources unavailable and drains work, then commits catalog removal with the cleanup journal before removing configured scopes and stored history and attachments. Recovery finishes journaled cleanup. Workspace removal cascades through its sessions but does not delete project directories. There is no archive operation. See the owning packages for lifecycle contracts.
 
-Forks stay readable after deletion of their source. Sessions prepares inherited storage before adding the fork to the catalog. Conversation Execution resolves the inherited transcript and attachment references.
+Forks stay readable after deletion of their source. Sessions copies the selected History path, current keyed State and referenced uploads before publication. Execution records stay in the source.
 
 User-facing actions are contributed by [Conversation](../../packages/conversation/conversation/README.md) and [Session Helper](../../packages/conversation/session-helper/README.md).

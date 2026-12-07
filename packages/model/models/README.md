@@ -40,7 +40,7 @@ Saved keys belong to the `auth.json` credential store and are never returned to 
 
 [`mini-harness/models/selection`](src/server/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
 
-Conversation input model selection is part of [Conversation Execution](../../conversation/conversation-execution/README.md#execution-strategy).
+The `model-selection` entry provides `harnessModelSelection` through `ModelSelectionPolicy` from `mini-harness/models`. Selection prefers explicit options, then the selected branch's model, then the application preference. Conversation Execution consumes this policy rather than owning it.
 
 The optional `harnessModelPreference` tracks the recent application choice. Explicit model choices in accepted user inputs update it; agent and plugin inputs do not overwrite it. The browser sees the selection immediately while persistence writes are ordered and drained. The catalog publishes source and adapter changes directly. The preference is available only while its selected model resolves in the application catalog; transient catalog changes do not erase a user choice. Observation failures are logged without failing the committed operation. Persistence failure is reported by that owner without failing an accepted run or provider edit.
 
