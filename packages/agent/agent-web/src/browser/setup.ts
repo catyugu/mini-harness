@@ -1,9 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { button, field } from '@mini-harness/ui-primitives/primitives';
+import { bindFormSubmit, button, field } from '@mini-harness/ui-primitives/primitives';
 import { turnLimit } from '@mini-harness/agent/limits';
 
 function registerConfiguration(ctx: Context) {
+  // Keep the form mounted until its save feedback has been rendered.
+  ctx.on('internal/update', () => {});
   const configuration = browserPluginSettings(ctx);
   ctx.effect(() =>
     ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
@@ -17,23 +19,13 @@ function registerConfiguration(ctx: Context) {
       input.valueAsNumber = configuration.get<number>('maxTurns');
       const save = button('Save configuration', 'primary');
       save.type = 'submit';
-      const status = document.createElement('p');
-      status.className = 'hint form-error';
-      status.setAttribute('role', 'status');
+      const status = bindFormSubmit(
+        form,
+        save,
+        () => configuration.set('maxTurns', input.valueAsNumber),
+        'Saved.',
+      );
       form.append(field('Maximum turns per run', input), save, status);
-      form.onsubmit = async (event) => {
-        event.preventDefault();
-        save.disabled = true;
-        status.textContent = '';
-        try {
-          await configuration.set('maxTurns', input.valueAsNumber);
-          status.textContent = 'Saved.';
-        } catch (error) {
-          status.textContent = error instanceof Error ? error.message : String(error);
-        } finally {
-          save.disabled = false;
-        }
-      };
       return form;
     }),
   );
