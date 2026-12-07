@@ -47,7 +47,10 @@ test('workspace registration, session navigation and scoped tools leave an activ
   );
   const cwd = realpathSync.native(paths.cwd);
   const { body: session } = await request(first + '/sessions', 'POST');
-  await request('/sessions/' + session.id + '/runs', 'POST', { message: 'Keep working', target: { leafId: null } });
+  await request('/sessions/' + session.id + '/runs', 'POST', {
+    message: 'Keep working',
+    target: { leafId: null },
+  });
   try {
     await waiting;
     const { body: workspace, status } = await request('/workspaces', 'POST', { path: next });
@@ -102,7 +105,10 @@ test('workspace registration, session navigation and scoped tools leave an activ
       const preview = await request(second + '/files/preview?path=note.txt&sessionId=' + other.id);
       assert.equal(preview.status, 200, JSON.stringify(preview.body));
       assert.equal(preview.body.text, 'only in second');
-      await request('/sessions/' + other.id + '/runs', 'POST', { message: 'Write a file', target: { leafId: null } });
+      await request('/sessions/' + other.id + '/runs', 'POST', {
+        message: 'Write a file',
+        target: { leafId: null },
+      });
       assert.equal((await finish(other.id)).body.run.state, 'completed');
       assert.equal(readFileSync(join(next, 'isolated.txt'), 'utf8'), 'second workspace');
       assert.equal(existsSync(join(paths.cwd, 'isolated.txt')), false);

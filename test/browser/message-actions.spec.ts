@@ -17,10 +17,7 @@ function addVisionModel({ home }: { home: string }) {
   writeJson(file, config);
 }
 
-test('editing and forking preserve the selected attachments', async ({
-  page,
-  launch,
-}) => {
+test('editing and forking preserve the selected attachments', async ({ page, launch }) => {
   const { host, mock } = await launch({
     prepare: addVisionModel,
     reply: ({ messages }) => 'Response: ' + messages.filter(({ role }) => role === 'user').at(-1)?.content,

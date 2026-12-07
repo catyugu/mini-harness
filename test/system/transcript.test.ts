@@ -251,7 +251,13 @@ test('fork inherits complete context, accepted tool results and original uploads
   const attachment = { name: 'upload.txt', mimeType: 'text/plain', data: bytes.toString('base64') };
   const contentId = createHash('sha256').update(bytes).digest('hex');
   assert.equal(
-    (await request(route + '/runs', 'POST', { message: 'Keep this', attachments: [attachment], target: { leafId: null } })).status,
+    (
+      await request(route + '/runs', 'POST', {
+        message: 'Keep this',
+        attachments: [attachment],
+        target: { leafId: null },
+      })
+    ).status,
     202,
   );
   const original = (await finish(source.id)).body.run;
@@ -320,7 +326,10 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal(permissions.get(fork.id), 'readOnly');
   assert.deepEqual(sessions.ancestors(fork.id), []);
 
-  assert.deepEqual((await request(route + '/branches')).body, { leafId: other.id, heads: [leaf.id, other.id] });
+  assert.deepEqual((await request(route + '/branches')).body, {
+    leafId: other.id,
+    heads: [leaf.id, other.id],
+  });
   assert.equal((await request(route + '/history?leafId=' + leaf.id)).body.leafId, leaf.id);
   assert.deepEqual(
     (

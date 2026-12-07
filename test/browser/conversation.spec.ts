@@ -277,7 +277,9 @@ test('unavailable conversation permissions do not appear as Standard', async ({ 
   }
   await expect(page.getByRole('button', { name: 'Permissions: Full access' })).toBeEnabled();
   await page.unroute(permission);
-  await page.route(permission, (route) => route.fulfill({ status: 503, json: { error: 'Permission read failed' } }));
+  await page.route(permission, (route) =>
+    route.fulfill({ status: 503, json: { error: 'Permission read failed' } }),
+  );
   await page.reload();
   await expect(page.getByRole('button', { name: 'Permissions: Unavailable' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Permissions: Standard' })).toHaveCount(0);
