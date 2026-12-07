@@ -499,7 +499,8 @@ export class SessionRegistry implements Sessions {
   }
 
   modifiedAt(record: SessionRecord) {
-    return this.indexes.get(record.id)?.modifiedAt ?? record.createdAt;
+    const latest = this.indexes.get(record.id)?.modifiedAt;
+    return latest && latest > record.createdAt ? latest : record.createdAt;
   }
 
   export(ids: string[]) {
