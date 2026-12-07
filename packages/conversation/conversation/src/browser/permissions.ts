@@ -19,13 +19,13 @@ function setup(ctx: Context) {
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const draftModes = new Map<string, ConversationPermission>();
   const changes = new EventTarget();
-  let persisted: { visit: AbortSignal; mode: ConversationPermission } | undefined;
+  let persisted: ConversationPermission | undefined;
   let revision = 0;
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/permissions';
   const changed = () => changes.dispatchEvent(new Event('change'));
   function permission() {
     const id = selection.activeConversation;
-    if (id) return persisted?.visit === selection.signal ? persisted.mode : undefined;
+    if (id) return persisted;
     const workspace = selection.selectedWorkspace;
     return (workspace && draftModes.get(workspace)) || 'standard';
   }
@@ -50,7 +50,7 @@ function setup(ctx: Context) {
     try {
       const mode = await browserRequest<ConversationPermission>(ctx, path(id), { signal });
       if (!signal.aborted && request === revision) {
-        persisted = { visit, mode };
+        persisted = mode;
         changed();
       }
     } catch (error) {
@@ -61,10 +61,8 @@ function setup(ctx: Context) {
       }
     }
   }
-  let visit: AbortSignal | undefined;
   function selected() {
-    if (visit === selection.signal) return;
-    const current = (visit = selection.signal);
+    const current = selection.signal;
     persisted = undefined;
     changed();
     void refresh().catch((error) => {

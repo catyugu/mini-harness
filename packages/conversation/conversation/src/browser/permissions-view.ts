@@ -72,9 +72,7 @@ function setup(ctx: Context) {
                 saving = true;
                 renderPermission();
                 try {
-                  await permissions.set(value);
-                } catch (error) {
-                  if (!signal.aborted) report(error);
+                  await permissions.set(value).catch(report);
                 } finally {
                   saving = false;
                   if (!signal.aborted) renderPermission();

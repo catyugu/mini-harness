@@ -252,3 +252,33 @@ export function apply(ctx) {
   await expect(page.getByRole('status').filter({ hasText: 'Mock response' })).toBeVisible();
   await expect(page.locator('[data-sending-mode]')).toHaveAttribute('data-sending-mode', 'interrupt');
 });
+
+test('unavailable conversation permissions do not appear as Standard', async ({ page, launch }) => {
+  const { host } = await launch();
+  await page.goto(host.url + '/#token=' + host.token);
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Permission test');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  const headers = { Authorization: 'Bearer ' + host.token };
+  const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));
+  const permission = host.url + '/api/sessions/' + id + '/permissions';
+  const configured = await page.request.patch(permission, { headers, data: { permission: 'fullAccess' } });
+  expect(configured.ok()).toBe(true);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route(permission, async (route) => {
+    await promise;
+    await route.continue();
+  });
+  try {
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Permissions: Unavailable' })).toBeDisabled();
+  } finally {
+    resolve();
+  }
+  await expect(page.getByRole('button', { name: 'Permissions: Full access' })).toBeEnabled();
+  await page.unroute(permission);
+  await page.route(permission, (route) => route.fulfill({ status: 503, json: { error: 'Permission read failed' } }));
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Permissions: Unavailable' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Permissions: Standard' })).toHaveCount(0);
+});

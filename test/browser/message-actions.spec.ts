@@ -80,6 +80,7 @@ test('editing and forking preserve the selected attachments', async ({
   await expect(thumbnail).toBeVisible();
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
 
+  await expect(user.getByRole('button', { name: 'Fork conversation here' })).toHaveCount(0);
   const forkResponse = page.waitForResponse((response) => response.url().endsWith('/fork'));
   await page.locator('.assistant-turn').getByRole('button', { name: 'Fork conversation here' }).click();
   const fork = await (await forkResponse).json();
