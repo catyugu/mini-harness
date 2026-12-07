@@ -312,8 +312,8 @@ test('fork inherits complete context, accepted tool results and original uploads
     leaf.id,
   );
 
-  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: call.id })).status, 400);
-  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: raw.id })).status, 400);
+  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: call.id })).status, 201);
+  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: raw.id })).status, 201);
   assert.equal(
     (await request(route + '/fork', 'POST', { sourceEntryId: leaf.id, ownerId: owner.id })).status,
     400,
@@ -352,18 +352,18 @@ test('fork inherits complete context, accepted tool results and original uploads
     sessions.records(fork.id, { ...scopedOwner, instanceId: 'session:' + fork.id + '/notes' }).list(),
     [],
   );
-  assert.equal(forkLog.entry(raw.id), undefined);
+  assert.deepEqual(forkLog.entry(raw.id)?.type, 'plugin-record');
   assert.equal(forkLog.entry(other.id), undefined);
-  assert.deepEqual(transcriptMessage(forkLog.entry(visible.id))?.message.content, [
+  assert.deepEqual(storedMessage(forkLog, forkLog.entry(visible.id))?.message.content, [
     { type: 'text', text: 'accepted output' },
   ]);
-  assert.equal(transcriptMessage(forkLog.entry(original.inputEntryId))?.inboxId, undefined);
+  assert.equal(transcriptMessage(forkLog.entry(original.inputEntryId))?.inboxId, transcriptMessage(log.entry(original.inputEntryId))?.inboxId);
   assert.deepEqual(execution.queue(fork.id), []);
   assert.equal(execution.result(fork.id, original.id), undefined);
   assert.equal(execution.info(fork.id), undefined);
   assert.throws(() => execution.retryInput(fork.id, original.id), /no longer the failed/);
 
-  const child = await execution.fork(source.id, { sourceEntryId: null, ownerId: owner.id });
+  const child = await sessions.fork({ sessionId: source.id, entryId: null }, { ownerId: owner.id });
   assert.equal(scopeParentOf(sessions.scope(child.id)!), sessions.runScope(owner.id));
   assert.deepEqual(execution.history(child.id).timeline, []);
   assert.deepEqual(await sessions.delete([owner.id]), [owner.id, source.id, child.id]);

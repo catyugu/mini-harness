@@ -204,7 +204,7 @@ test(
     );
 
     const sourceEntryId = execution.history(fork.sessionId).leafId;
-    const independent = await execution.fork(fork.sessionId, { ownerId: null, sourceEntryId });
+    const independent = await sessions.fork({ sessionId: fork.sessionId, entryId: sourceEntryId });
     assert.deepEqual(independent.origin, { sessionId: fork.sessionId, entryId: sourceEntryId });
     assert.deepEqual(
       finishedJson(await runTool(agentTool(ctx, independent.id, 'list_agents'), 'list', {})),

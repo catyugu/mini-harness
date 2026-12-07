@@ -136,7 +136,7 @@ test(
         { id: 'live-b', content: 'Committed', runId },
       ],
     );
-    const fork = await execution.fork(item.id, { sourceEntryId: committed.id, ownerId: null });
+    const fork = await app.runtime.ctx.harnessSessions.fork({ sessionId: item.id, entryId: committed.id });
     const forked = execution.history(fork.id);
     assert.equal(forked.leafId, committed.id);
     assert.deepEqual(

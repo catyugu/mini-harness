@@ -52,10 +52,10 @@ export function acceptToolResult(
   content: NativeToolMessage['content'],
   state?: 'error' | 'cancelled',
 ) {
-  const { result, parentId, runId: owner } = execution(log, executionId);
+  const { result, runId: owner } = execution(log, executionId);
   if (owner !== runId) throw new Error('Tool result does not belong to this run');
   validateNativeMessage({ ...result, content });
-  if (parentId !== log.leafId && !log.branch().some(({ id }) => id === parentId))
+  if (!log.branch().some(({ id }) => id === executionId))
     throw new Error('Tool acceptance does not belong to the execution branch');
   const data: ToolRecord = {
     type: 'accepted',
@@ -105,11 +105,10 @@ export function closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
   const branch = log.branch();
   const pending = pendingToolCalls(log, branch);
   if (!pending.size) return;
-  const branchIds = new Set(branch.map(({ id }) => id));
   const executed = new Map(
-    log.entries().flatMap((entry) => {
+    branch.flatMap((entry) => {
       const record = toolRecord(entry);
-      return record?.type === 'execution' && record.parentId !== null && branchIds.has(record.parentId)
+      return record?.type === 'execution'
         ? [[callKey(record.runId, record.result.toolCallId), record] as const]
         : [];
     }),

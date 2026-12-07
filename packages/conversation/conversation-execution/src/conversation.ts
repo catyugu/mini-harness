@@ -33,13 +33,12 @@ import {
   runStateRecord,
 } from './run-records.ts';
 import { withExecutionInput, type OpeningInput } from './execution-input.ts';
-import { assertCompleteHistory, assertHistoryPointer, snapshotEntries } from './fork.ts';
+import { entryIdPattern } from '@mini-harness/sessions/log-api';
 import type {
   AcceptedInput,
   BranchSelectionInput,
   ConversationExecutionPort,
   ConversationStart,
-  ForkInput,
   RevisionInput,
   RunReceipt,
   RunSubmission,
@@ -47,6 +46,11 @@ import type {
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
+
+function assertHistoryPointer(value: unknown): asserts value is string | null {
+  if (value !== null && (typeof value !== 'string' || !entryIdPattern.test(value)))
+    throw new DomainError('invalid_input', 'Invalid history position');
+}
 
 export class ConversationExecution implements ConversationExecutionPort {
   readonly events = new EventTarget();
@@ -556,44 +560,18 @@ export class ConversationExecution implements ConversationExecutionPort {
 
   selectBranch(id: string, { leafId, expectedLeafId }: BranchSelectionInput) {
     assertHistoryPointer(leafId);
-    this.withHistoryChange(id, expectedLeafId, (log) => {
-      if (leafId !== log.leafId) assertCompleteHistory(log, log.branch(leafId), leafId);
-    });
+    this.withHistoryChange(id, expectedLeafId, (log) => log.branch(leafId));
     if (leafId !== expectedLeafId) this.registry.log(id).select(leafId, expectedLeafId);
-  }
-
-  async fork(id: string, { sourceEntryId, ownerId, title }: ForkInput) {
-    return this.createSession({ ownerId, title }, { sessionId: id, entryId: sourceEntryId });
   }
 
   private createSession(
     input: { ownerId: string | null; title?: string },
     origin: SessionOrigin | null,
-    initialize?: (session: Readonly<SessionRecord>) => Omit<SessionSnapshot, 'entries'>,
+    initialize?: (session: Readonly<SessionRecord>) => SessionSnapshot,
   ) {
     this.assertOpen();
-    const { title } = input;
-    if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
-      throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
-    if (origin === null)
-      return this.registry.createInitialized(input, null, (session) => {
-        this.assertOpen();
-        return { ...initialize?.(session), entries: [] };
-      });
-    const { sessionId, entryId } = origin;
-    assertHistoryPointer(entryId);
-    return this.registry.createInitialized(input, { sessionId, entryId }, (log, branch, session) => {
-      this.assertOpen();
-      assertCompleteHistory(log, branch, entryId);
-      const target = scopeTarget(this.ctx, this.registry.runScope(sessionId));
-      const permission = this.ctx.bail(target, 'conversation/fork-initialization', sessionId);
-      const { initialization = [], attachments } = initialize?.(session) ?? {};
-      return {
-        entries: snapshotEntries(log, branch),
-        initialization: permission ? [...initialization, permission] : initialization,
-        attachments,
-      };
-    });
+    if (origin) assertHistoryPointer(origin.entryId);
+    return this.registry.createInitialized(input, origin, initialize);
   }
 
   toolCallParent(id: string, runId: string, callId: string) {

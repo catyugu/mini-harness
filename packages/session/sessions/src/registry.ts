@@ -11,8 +11,6 @@ import { freezeJson } from '@mini-harness/platform/json';
 import { randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
 import type {
-  EmptySessionInitialization,
-  ForkSessionInitialization,
   PluginRecordQuery,
   RecordOwner,
   SessionChange,
@@ -28,7 +26,7 @@ import {
 } from '@mini-harness/plugin-api/scopes';
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
-import { SessionHistory, isHistoryNode, type HistoryIndex } from './history.ts';
+import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
 import { validateCatalog } from './catalog.ts';
 import { exportHistory } from './jsonl.ts';
@@ -185,6 +183,8 @@ export class SessionRegistry implements Sessions {
   ): SessionRecord {
     this.assertOpen();
     this.assertCatalogValid();
+    if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
+      throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
     const owner = ownerId === null ? undefined : this.assertAvailable(ownerId);
     if (owner && workspaceId !== undefined && workspaceId !== owner.workspaceId)
       throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
@@ -215,37 +215,31 @@ export class SessionRegistry implements Sessions {
     return this.publish(this.newSession(input, null));
   }
 
-  createInitialized(...initialization: EmptySessionInitialization): Promise<SessionRecord>;
-  createInitialized(...initialization: ForkSessionInitialization): Promise<SessionRecord>;
-  createInitialized(...[input, origin, project]: EmptySessionInitialization | ForkSessionInitialization) {
+  fork(origin: SessionOrigin, input: Parameters<Sessions['fork']>[1] = {}, state: readonly LogRecord[] = []) {
+    return this.createInitialized(input, origin, () => ({ initialization: state }));
+  }
+
+  createInitialized(...[input, origin, initialize]: Parameters<Sessions['createInitialized']>) {
     return this.transactResources(async () => {
       await this.cleanResources();
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
       const session = Object.freeze(
         this.newSession(source ? { ...input, workspaceId: source.workspaceId } : input, origin),
       );
-      const { branch, snapshot } =
-        origin === null
-          ? { branch: [], snapshot: project(session) }
-          : this.inspectLog(origin.sessionId, (log) => {
-              const branch = Object.freeze(log.branch(origin.entryId));
-              return { branch, snapshot: project(log, branch, session) };
-            });
-      const { entries, initialization = [], attachments = [] } = snapshot;
-      if (
-        entries.length !== branch.length ||
-        entries.some(
-          (entry, index) =>
-            !isHistoryNode(entry) ||
-            entry.id !== branch[index].id ||
-            entry.parentId !== branch[index].parentId ||
-            entry.timestamp !== branch[index].timestamp,
-        )
-      )
-        throw new DomainError('invalid_input', 'Snapshot does not match the source branch');
-
       const history = new SessionHistory(session.id);
-      history.loadEntries(structuredClone(entries).map((entry, index) => ({ ...entry, seq: index + 1 })));
+      if (origin !== null) {
+        this.inspectLog(origin.sessionId, (log) => {
+          const branch = log.branch(origin.entryId);
+          history.loadEntries(structuredClone(branch).map((entry, index) => ({ ...entry, seq: index + 1 })));
+          for (const entry of log.entries()) {
+            if (entry.type === 'plugin-record' && entry.category === 'state' &&
+                log.latest(entry.namespace, entry.key!)?.id === entry.id) {
+              history.loadEntries([history.prepare(entry, history.leafId)]);
+            }
+          }
+        });
+      }
+      const { initialization = [], attachments = [] } = initialize?.(session) ?? {};
       for (const event of initialization) {
         if (event.type !== 'plugin-record' || event.category === undefined)
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');

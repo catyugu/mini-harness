@@ -1,6 +1,6 @@
 import type { ModelChoice, ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
-import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
+import type { SessionOrigin } from '@mini-harness/sessions/identity';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { Context } from 'mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
@@ -53,12 +53,6 @@ export interface Branches {
   heads: string[];
 }
 
-export interface ForkInput {
-  sourceEntryId: string | null;
-  ownerId: string | null;
-  title?: string;
-}
-
 export interface RunReceipt {
   sessionId: string;
   runId: string;
@@ -98,7 +92,6 @@ export interface ConversationExecutionPort {
   /** Recover the current failed Run's effective submission for explicit resubmission. */
   retryInput(id: string, runId: string): RetryInput | undefined;
   selectBranch(id: string, input: BranchSelectionInput): void;
-  fork(id: string, input: ForkInput): Promise<SessionRecord>;
   /** Read the history position immediately before the Assistant message that issued a tool call. */
   toolCallParent(id: string, runId: string, callId: string): string | null;
   history(id: string, leafId?: string | null): RunHistory;
@@ -131,8 +124,6 @@ declare module 'mini-harness/cordis' {
   interface Events {
     /** The conversation's committed Inbox changed. */
     'conversation/inbox-changed'(sessionId: string): void;
-    /** Resolve the source's native tool restriction for a new fork. */
-    'conversation/fork-initialization'(sessionId: string): PluginRecord | undefined;
     'conversation/waiting-for-user'(sessionId: string): true | void;
     'conversation/waiting-for-user-changed'(sessionId: string): void;
     'runs/input-accepted'(input: AcceptedInput): void | Promise<void>;

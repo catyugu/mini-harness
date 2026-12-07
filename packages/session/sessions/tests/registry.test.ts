@@ -195,7 +195,6 @@ test('fresh initialization publishes committed records and original uploads toge
     sessions.createInitialized({ ownerId: owner.id, title: 'Child' }, null, (destination) => {
       assert.equal(sessions.get(destination.id), undefined);
       return {
-        entries: [],
         initialization: [
           {
             type: 'plugin-record',
@@ -266,9 +265,9 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   );
   let destination: Readonly<SessionRecord> | undefined;
   const createFork = () =>
-    sessions.createInitialized({}, origin, (_log, entries, session) => {
+    sessions.createInitialized({}, origin, (session) => {
       destination = session;
-      return { entries };
+      return {};
     });
 
   persistence.failAttachments = true;

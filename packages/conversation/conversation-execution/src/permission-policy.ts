@@ -31,14 +31,13 @@ const plugin: Plugin.Object = {
       sessions.log(id).append(permissionRecord(permission));
       ctx.emit('conversation/permission-changed', id);
     }
-    ctx.provide('harnessConversationPermissions', { get, set });
+    ctx.provide('harnessConversationPermissions', {
+      get, set, effective: (id) => restricted(id) ? 'readOnly' : get(id), record: permissionRecord,
+    });
     ctx.provide(
       'harnessToolPolicy',
       (id, tool) => !restricted(id) || tool.tags?.includes('readOnly') === true,
     );
-    ctx.on('conversation/fork-initialization', (id) => {
-      if (restricted(id)) return permissionRecord('readOnly');
-    });
   },
 };
 
