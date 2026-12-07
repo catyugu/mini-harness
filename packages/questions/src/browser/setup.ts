@@ -10,8 +10,7 @@ import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { type QuestionsSnapshot, toolName, waitSeconds } from '../shared/questions.ts';
-import { createPane, type Draft } from './pane.ts';
-import { labels } from './labels.ts';
+import { createPane, questionStatus, type Draft } from './pane.ts';
 
 function registerSettings(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
@@ -22,17 +21,12 @@ function registerSettings(ctx: Context) {
       input.min = String(waitSeconds.minimum);
       input.max = String(waitSeconds.maximum);
       input.valueAsNumber = configuration.get<number>('waitSeconds');
-      const save = ctx.miniPrimitives.button(labels.save, 'primary');
+      const save = ctx.miniPrimitives.button('Save configuration', 'primary');
       save.type = 'submit';
       form.append(
-        ctx.miniPrimitives.field(labels.waitSeconds, input),
+        ctx.miniPrimitives.field('Time to wait for an answer (seconds)', input),
         save,
-        bindFormSubmit(
-          form,
-          save,
-          () => configuration.patch({ waitSeconds: input.valueAsNumber }),
-          labels.saved,
-        ),
+        bindFormSubmit(form, save, () => configuration.patch({ waitSeconds: input.valueAsNumber }), 'Saved.'),
       );
       return form;
     }),
@@ -137,7 +131,7 @@ async function setup(ctx: Context) {
       const status = document.createElement('span');
       const body = document.createElement('div');
       const text = fromMarkup('<div class="question-reply"></div>');
-      const open = ctx.miniPrimitives.button(labels.open);
+      const open = ctx.miniPrimitives.button('Open questions');
       body.append(text, open);
       open.onclick = () => {
         const pane = document.getElementById(paneId(record.id)) as HTMLDetailsElement | null;
@@ -157,8 +151,8 @@ async function setup(ctx: Context) {
                 ? snapshot.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === record.id)
                 : undefined;
             status.textContent = batch
-              ? labels[batch.state]
-              : labels[tool.state === 'running' ? 'waiting' : 'closed'];
+              ? questionStatus[batch.state]
+              : questionStatus[tool.state === 'running' ? 'waiting' : 'closed'];
             open.hidden = batch?.state !== 'waiting' && batch?.state !== 'pending';
             text.textContent = batch
               ? batch.state === 'answered'

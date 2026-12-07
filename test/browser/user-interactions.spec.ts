@@ -1,6 +1,8 @@
 import { expect } from '@playwright/test';
 import { addWebProfileEntries, browserTest as test } from '../support/browser.ts';
 
+test.use({ locale: 'zh-CN' });
+
 test('mobile approvals replace the composer and retain message, attachment and question drafts', async ({
   page,
   launch,

@@ -2,7 +2,13 @@ import type { Context } from 'mini-harness/cordis';
 import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 import { type QuestionBatch, callKey, maxCustomLength } from '../shared/questions.ts';
 import type { Answer } from '../shared/schema.ts';
-import { labels } from './labels.ts';
+export const questionStatus: Record<QuestionBatch['state'], string> = {
+  waiting: 'Waiting for answer',
+  pending: 'Pending',
+  queued: 'Answer queued',
+  answered: 'Answered',
+  closed: 'Closed',
+};
 
 export interface Draft {
   page: number;
@@ -36,16 +42,16 @@ export function createPane(
   pane.open = draft.open;
   pane.ontoggle = () => (draft.open = pane.open);
 
-  const previous = ui.iconButton(labels.previous, { path: 'm15 5-7 7 7 7' });
-  const next = ui.iconButton(labels.next, 'chevron');
+  const previous = ui.iconButton('Previous question', { path: 'm15 5-7 7 7 7' });
+  const next = ui.iconButton('Next question', 'chevron');
   nav.prepend(previous);
   nav.append(next);
   previous.onclick = () => showPage(draft.page - 1);
   next.onclick = () => showPage(draft.page + 1);
 
-  const recommended = ui.button(labels.useRecommended);
-  const skipAll = ui.button(labels.skipAll, 'quiet');
-  const send = ui.button(labels.submit, 'primary');
+  const recommended = ui.button('Use recommended');
+  const skipAll = ui.button('Skip all', 'quiet');
+  const send = ui.button('Submit', 'primary');
   actions.append(recommended, skipAll, send);
   const error = ui.status('', 'alert');
   body.append(error);
@@ -89,8 +95,10 @@ export function createPane(
     const value = draft.answers[index];
     const legend = fromMarkup('<legend><strong></strong></legend>');
     required(legend.firstElementChild).textContent = text;
-    const hint = ui.status(value === null ? labels.skipped : single ? labels.pickOne : labels.pickMany);
-    const skip = ui.button(value === null ? labels.undoSkip : labels.skip, 'quiet');
+    const hint = ui.status(
+      value === null ? 'Skipped' : single ? 'Choose one answer' : 'Choose one or more answers',
+    );
+    const skip = ui.button(value === null ? 'Undo skip' : 'Skip this question', 'quiet');
     skip.onclick = () => {
       draft.answers[index] = value === null ? undefined : null;
       showPage(index);
@@ -116,7 +124,7 @@ export function createPane(
         control.value = String(index);
         control.checked = value?.options.includes(index) ?? false;
         const caption = required(row.querySelector('span'));
-        caption.textContent = label + (recommended.includes(index) ? ' · ' + labels.recommended : '');
+        caption.textContent = label + (recommended.includes(index) ? ' · Recommended' : '');
         if (description) {
           const detail = fromMarkup('<small class="ui-meta"></small>');
           detail.textContent = description;
@@ -125,7 +133,7 @@ export function createPane(
         page.append(row);
         return control;
       });
-      page.append(ui.field(labels.other, custom));
+      page.append(ui.field('Custom answer', custom));
       page.oninput = ({ target }) => {
         if (target !== custom && single) custom.value = '';
         const text = custom.value.trim();
@@ -144,16 +152,20 @@ export function createPane(
     pane,
     tick(now: number) {
       const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
-      const text = remaining ? labels.waiting + ' · ' + remaining + ' s' : '';
+      const text = remaining ? questionStatus.waiting + ' · ' + remaining + ' s' : '';
       if (countdown.textContent !== text) countdown.textContent = text;
       countdown.hidden = !remaining;
     },
     update(next: QuestionBatch, restricted: boolean) {
       deadline = next.state === 'waiting' ? next.deadline : 0;
       blocked = restricted;
-      title.textContent = labels.questions + ' · ' + questions.length + ' · ' + labels[next.state];
+      title.textContent = 'Questions · ' + questions.length + ' · ' + questionStatus[next.state];
       const queued = next.state === 'queued';
-      status.textContent = queued ? labels.queued : blocked ? labels.blocked : '';
+      status.textContent = queued
+        ? questionStatus.queued
+        : blocked
+          ? 'Finish the approval or stop the response to submit an answer.'
+          : '';
       status.hidden = !status.textContent;
       page.hidden = actions.hidden = queued;
       nav.hidden = queued || questions.length === 1;
