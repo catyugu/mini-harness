@@ -23,8 +23,8 @@ test('catalog startup rejects duplicate identities, invalid ancestry, and malfor
   assert.throws(() => new SessionRegistry(persistence), /Invalid conversation index/);
   persistence.commitCatalog({ version: 2, sessions: [record(null, { ownerId: '22222222-2222-4222-8222-222222222222' })] });
   assert.throws(() => new SessionRegistry(persistence), /Invalid conversation ancestry/);
-  persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingDelete: [record(null)] });
-  assert.throws(() => new SessionRegistry(persistence), /Invalid deletion journal/);
+  persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)] });
+  assert.throws(() => new SessionRegistry(persistence), /Invalid session cleanup journal/);
 });
 
 test('journaled subtree deletion resumes after partial cleanup', async (t) => {
@@ -57,7 +57,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
     forgotten.push(...keys);
   });
   t.after(() => restored.dispose());
-  await restored.recoverDeletion();
+  await restored.recoverCleanup();
   assert.deepEqual(restored.list(), [unrelated]);
   assert.deepEqual(forgotten, ['session:' + parent.id, 'session:' + child.id]);
   assert.equal(persistence.readAttachment(child, id), undefined);

@@ -46,7 +46,7 @@ export function setup(ctx: Context) {
         workspace.harnessWorkspaces.beforeRemove((id) => registry.removeWorkspaceSessions(id)),
       );
     });
-    ctx.on('harness/ready', () => registry.recoverDeletion());
+    ctx.on('harness/ready', () => registry.recoverCleanup());
     ctx.on('harness/quiesce', () => registry.close());
   });
 }

@@ -26,7 +26,7 @@ function sessionDirectory(paths: Paths, workspaceId: string | null, create = tru
   if (workspaceId !== null && !/^[a-f0-9]{32}$/.test(workspaceId))
     throw new Error('Invalid workspace identity');
   const expected = join(paths.home, 'sessions', workspaceId?.slice(0, 16) ?? 'unbound');
-  if (create) mkdirSync(expected, { recursive: true, mode: 0o700 });
+  const created = create && mkdirSync(expected, { recursive: true, mode: 0o700 });
   const physical = join(realpathSync(paths.home), 'sessions', basename(expected));
   if (
     relative(physical, realpathSync(expected)) ||
@@ -34,6 +34,7 @@ function sessionDirectory(paths: Paths, workspaceId: string | null, create = tru
     lstatSync(expected).isSymbolicLink()
   )
     throw new Error('Session directory outside managed storage');
+  if (created) syncDirectory(dirname(expected));
   return expected;
 }
 

@@ -603,11 +603,11 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   const commit = storage.commitCatalog.bind(storage);
   t.mock.method(storage, 'commitCatalog', (catalog: Parameters<typeof commit>[0]) => {
     commit(catalog);
-    if (catalog.pendingDelete?.some(({ id }) => id === deleted.id))
+    if (catalog.pendingCleanup?.some(({ id }) => id === deleted.id))
       throw new Error('Lost catalog deletion acknowledgement');
   });
   assert.equal((await request('/sessions/delete', 'POST', { ids: [deleted.id] })).status, 503);
-  assert.deepEqual(storage.loadCatalog().pendingDelete, [
+  assert.deepEqual(storage.loadCatalog().pendingCleanup, [
     { id: deleted.id, workspaceId: deleted.workspaceId },
   ]);
   const send = (id: string) => request('/sessions/' + id + '/runs', 'POST', { message: 'New input' });

@@ -1,7 +1,8 @@
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { SessionAttachment } from './persistence.ts';
-import type { SessionRecord } from './shared/identity.ts';
+import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import type {
+  LogRecord,
   PluginEntry,
   SessionCommit,
   SessionEntry,
@@ -27,6 +28,18 @@ export interface SessionChange {
   commit?: SessionCommit;
 }
 
+interface SessionCreation {
+  ownerId?: string | null;
+  title?: string;
+  workspaceId?: string | null;
+}
+
+export interface SessionSnapshot {
+  entries: readonly SessionEntry[];
+  /** Initialization records supplied by the policy that owns them. */
+  initialization?: readonly LogRecord[];
+}
+
 /** The application conversation service. */
 export interface Sessions {
   /**
@@ -50,7 +63,12 @@ export interface Sessions {
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
-  create(input?: { ownerId?: string | null; title?: string; workspaceId?: string | null }): SessionRecord;
+  create(input?: SessionCreation): SessionRecord;
+  createFromSnapshot(
+    input: Pick<SessionCreation, 'ownerId' | 'title'>,
+    origin: SessionOrigin,
+    project: (log: SessionLogReader, branch: readonly SessionEntry[]) => SessionSnapshot,
+  ): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
   beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;

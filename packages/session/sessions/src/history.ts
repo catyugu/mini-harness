@@ -77,7 +77,7 @@ export class SessionHistory implements SessionLogReader {
       throw new DomainError('conflict', 'Conversation changed; refresh before editing or selecting history');
   }
 
-  protected prepare(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
+  prepare(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
     this.assertLeaf(expectedLeafId);
     this.assertAnchor(parentId);
     const value = JSON.parse(JSON.stringify(event)) as LogRecord;

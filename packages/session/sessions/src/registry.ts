@@ -17,8 +17,8 @@ import {
   type ScopeKey,
 } from '@mini-harness/plugin-api/scopes';
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
-import type { SessionRecord } from './shared/identity.ts';
-import { SessionHistory, type HistoryIndex } from './history.ts';
+import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
+import { SessionHistory, isHistoryNode, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
 import { validateCatalog } from './catalog.ts';
 import { exportHistory } from './jsonl.ts';
@@ -42,7 +42,7 @@ export class SessionRegistry implements Sessions {
   private readonly indexes = new Map<string, HistoryIndex>();
   private readonly logErrors = new Map<string, string>();
   private closing = false;
-  private pendingDeletion = Promise.resolve();
+  private resourceTransaction = Promise.resolve();
   readonly events = new EventTarget();
 
   constructor(
@@ -54,6 +54,7 @@ export class SessionRegistry implements Sessions {
     this.state = persistence.loadCatalog();
     validateCatalog(this.state, workspaceService());
     for (const record of this.state.sessions) {
+      Object.freeze(record.origin);
       const history = new SessionHistory(record.id);
       try {
         persistence.recoverHistory(record, (entries) => history.loadEntries(entries));
@@ -156,6 +157,7 @@ export class SessionRegistry implements Sessions {
   async close() {
     this.closing = true;
     await Promise.allSettled(this.deletions);
+    await this.resourceTransaction;
   }
 
   dispose() {
@@ -165,39 +167,114 @@ export class SessionRegistry implements Sessions {
     this.logs.clear();
   }
 
-  create({ ownerId = null, title, workspaceId }: Parameters<Sessions['create']>[0] = {}) {
+  private newSession(
+    { ownerId = null, title, workspaceId }: NonNullable<Parameters<Sessions['create']>[0]>,
+    origin: SessionOrigin | null,
+  ): SessionRecord {
     this.assertOpen();
-    const parent = ownerId ? this.assertAvailable(ownerId) : undefined;
-    if (parent && workspaceId !== undefined && workspaceId !== parent.workspaceId)
-      throw new DomainError('invalid_input', 'Conversation workspace does not match its parent');
-    const targetWorkspace = parent
-      ? parent.workspaceId
+    this.assertCatalogValid();
+    const owner = ownerId === null ? undefined : this.assertAvailable(ownerId);
+    if (owner && workspaceId !== undefined && workspaceId !== owner.workspaceId)
+      throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
+    const targetWorkspace = owner
+      ? owner.workspaceId
       : workspaceId === undefined
         ? (this.workspaceService()?.defaultId ?? null)
         : workspaceId;
     if (targetWorkspace !== null) {
       const workspaces = this.workspaceService();
       if (!workspaces) throw new DomainError('unavailable', 'Workspace service unavailable');
-      if (!parent) workspaces.assertAvailable(targetWorkspace);
+      if (!owner) workspaces.assertAvailable(targetWorkspace);
       const workspace = workspaces.get(targetWorkspace);
       workspaces.resolveRoot(workspace.path, workspace.id);
     }
-    const session: SessionRecord = {
+    return {
       id: randomUUID(),
       title: title?.slice(0, 140) || 'New conversation',
       titleSource: title ? 'manual' : 'auto',
       workspaceId: targetWorkspace,
       ownerId,
-      origin: null,
+      origin: origin === null ? null : Object.freeze({ ...origin }),
       createdAt: new Date().toISOString(),
     };
-    this.commit({ ...this.state, sessions: [...this.state.sessions, session] });
+  }
+
+  create(input: Parameters<Sessions['create']>[0] = {}) {
+    return this.publish(this.newSession(input, null));
+  }
+
+  createFromSnapshot(
+    input: Parameters<Sessions['createFromSnapshot']>[0],
+    origin: Parameters<Sessions['createFromSnapshot']>[1],
+    project: Parameters<Sessions['createFromSnapshot']>[2],
+  ) {
+    const { sessionId, entryId } = origin;
+    return this.transactResources(async () => {
+      await this.cleanResources();
+      const source = this.assertAvailable(sessionId);
+      const session = this.newSession({ ...input, workspaceId: source.workspaceId }, { sessionId, entryId });
+      const { branch, snapshot } = this.inspectLog(sessionId, (log) => {
+        const branch = log.branch(entryId);
+        return { branch, snapshot: project(log, branch) };
+      });
+      const { entries, initialization = [] } = structuredClone(snapshot);
+      if (
+        entries.length !== branch.length ||
+        entries.some((entry, index) =>
+          !isHistoryNode(entry) ||
+          entry.id !== branch[index].id ||
+          entry.parentId !== branch[index].parentId ||
+          entry.timestamp !== branch[index].timestamp)
+      )
+        throw new DomainError('invalid_input', 'Snapshot does not match the source branch');
+
+      const history = new SessionHistory(session.id);
+      history.loadEntries(entries.map((entry, index) => ({ ...entry, seq: index + 1 })));
+      for (const event of initialization) {
+        if (event.type !== 'plugin-record' || event.scope !== 'session')
+          throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
+        history.loadEntries([history.prepare(event, history.leafId)]);
+      }
+      const identity = { id: session.id, workspaceId: session.workspaceId };
+      this.commit({ ...this.state, pendingCleanup: [identity] });
+      try {
+        this.writeSnapshot(session, history, source);
+      } catch (cause) {
+        await this.cleanResources();
+        throw new DomainError('unavailable', 'Could not persist the conversation snapshot', { cause });
+      }
+      return this.publish(session, history);
+    });
+  }
+
+  private writeSnapshot(session: SessionRecord, history: SessionHistory, source: SessionRecord) {
+    const writer = this.persistence.openWriter(session, (entries) => {
+      if (entries.length) throw new Error('Snapshot destination already has history');
+    });
+    try {
+      for (const entry of history.entries()) writer.append(entry);
+      const attachments = Array.from(history.index.attachments, (id) => {
+        const bytes = this.attachmentBytes(source, id);
+        if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
+        return { id, bytes };
+      });
+      if (attachments.length) this.persistence.storeAttachments(session, attachments);
+    } finally {
+      writer.close();
+    }
+  }
+
+  private publish(session: SessionRecord, history?: SessionHistory) {
+    const state = { ...this.state, sessions: [...this.state.sessions, session] };
+    if (history) delete state.pendingCleanup;
+    this.commit(state);
+    if (history) this.indexes.set(session.id, history.index);
     this.events.dispatchEvent(new CustomEvent('membership', { detail: session.id }));
     this.notify(session.id);
     return { ...session };
   }
 
-  private replace(item: SessionRecord, patch: Partial<SessionRecord>) {
+  private replace(item: SessionRecord, patch: Pick<SessionRecord, 'title' | 'titleSource'>) {
     const { id } = item;
     const updated = { ...item, ...patch };
     this.commit({
@@ -357,9 +434,8 @@ export class SessionRegistry implements Sessions {
   }
 
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T {
-    const record = this.assertAvailable(id);
     this.assertLogReadable(id);
-    return read(this.logs.get(id) ?? this.readHistory(record));
+    return read(this.logs.get(id) ?? this.readHistory(this.assertAvailable(id)));
   }
 
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data> {
@@ -467,9 +543,7 @@ export class SessionRegistry implements Sessions {
     try {
       const participants = [...this.participants];
       await Promise.all(participants.map(({ quiesce }) => quiesce(all)));
-      const operation = this.pendingDeletion.then(() => this.deleteRecords(all));
-      this.pendingDeletion = operation.catch(() => {});
-      await operation;
+      await this.transactResources(() => this.deleteRecords(all));
       return all;
     } finally {
       for (const id of all) this.deleting.delete(id);
@@ -477,12 +551,12 @@ export class SessionRegistry implements Sessions {
   }
 
   private async deleteRecords(all: string[]) {
-    await this.recoverDeletion();
+    await this.cleanResources();
     if (!all.length) return;
     this.assertCatalogValid();
     const chosen = new Set(all);
-    const pendingDelete = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
-    for (const record of pendingDelete) this.persistence.checkRemoval(record);
+    const pendingCleanup = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
+    for (const record of pendingCleanup) this.persistence.checkRemoval(record);
     for (const id of all) {
       this.logs.get(id)?.close();
       this.logs.delete(id);
@@ -490,7 +564,7 @@ export class SessionRegistry implements Sessions {
     this.commit({
       version: this.state.version,
       sessions: this.state.sessions.filter((entry) => !chosen.has(entry.id)),
-      pendingDelete,
+      pendingCleanup,
     });
     for (const id of all) {
       this.logErrors.delete(id);
@@ -498,7 +572,7 @@ export class SessionRegistry implements Sessions {
       this.runtimeScopes.delete(id);
     }
     try {
-      await this.recoverDeletion();
+      await this.cleanResources();
     } finally {
       for (const id of all) {
         this.events.dispatchEvent(new CustomEvent('membership', { detail: id }));
@@ -507,8 +581,18 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  async recoverDeletion() {
-    const pending = this.state.pendingDelete;
+  private transactResources<T>(operation: () => Promise<T>) {
+    const result = this.resourceTransaction.then(operation);
+    this.resourceTransaction = result.then(() => {}, () => {});
+    return result;
+  }
+
+  recoverCleanup() {
+    return this.transactResources(() => this.cleanResources());
+  }
+
+  private async cleanResources() {
+    const pending = this.state.pendingCleanup;
     if (!pending?.length) return;
     this.assertCatalogValid();
     await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));

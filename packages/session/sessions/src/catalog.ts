@@ -7,9 +7,9 @@ const validSessionId = /^[a-f0-9-]{36}$/i;
 export function validateCatalog(catalog: SessionCatalog, workspaces?: WorkspacePort) {
   if (!catalog || !Array.isArray(catalog.sessions)) throw new Error('Invalid conversation index');
   if (catalog.version !== sessionCatalogVersion) throw new Error('Unsupported conversation catalog version');
-  const { sessions, pendingDelete } = catalog;
-  if (pendingDelete !== undefined && !Array.isArray(pendingDelete))
-    throw new Error('Invalid deletion journal');
+  const { sessions, pendingCleanup } = catalog;
+  if (pendingCleanup !== undefined && !Array.isArray(pendingCleanup))
+    throw new Error('Invalid session cleanup journal');
   const records = new Map<string, SessionRecord>();
   for (const record of sessions) {
     if (
@@ -40,7 +40,7 @@ export function validateCatalog(catalog: SessionCatalog, workspaces?: WorkspaceP
     records.set(record.id, record);
   }
   const pendingIds = new Set<string>();
-  for (const item of pendingDelete ?? []) {
+  for (const item of pendingCleanup ?? []) {
     if (
       !item ||
       typeof item.id !== 'string' ||
@@ -49,7 +49,7 @@ export function validateCatalog(catalog: SessionCatalog, workspaces?: WorkspaceP
       pendingIds.has(item.id) ||
       records.has(item.id)
     )
-      throw new Error('Invalid deletion journal');
+      throw new Error('Invalid session cleanup journal');
     pendingIds.add(item.id);
   }
   for (const record of sessions) {
