@@ -79,6 +79,12 @@
     --palette-violet-200: #d6abfb;
     --palette-orange-700: #86460b;
     --palette-orange-300: #f1ae70;
+    --palette-indigo-500: #586bd0;
+    --palette-violet-500: #a45ca5;
+    --palette-teal-500: #398d81;
+    --palette-red-500: #e92c35;
+    --palette-blue-650: #2864ad;
+    --palette-slate-overlay: #11192377;
 
     --info: light-dark(var(--palette-blue-600), var(--palette-blue-300));
     --success: light-dark(var(--palette-green-600), var(--palette-green-300));
@@ -105,6 +111,17 @@
     --popover-fill: var(--surface);
     --control-hover: var(--hover);
     --control-pressed: var(--selected);
+    --link: light-dark(var(--palette-blue-650), var(--palette-blue-300));
+    --series-1: var(--palette-indigo-500);
+    --series-2: var(--palette-violet-500);
+    --series-3: var(--palette-teal-500);
+    --badge-error-fill: var(--palette-red-500);
+    --text-on-dark: var(--palette-neutral-0);
+    --drawer-backdrop: var(--palette-slate-overlay);
+    --shadow-drawer: -10px 0 40px #0002;
+    --overlay-dark: rgb(0 0 0 / 0.78);
+    --overlay-control: rgb(0 0 0 / 0.7);
+    --overlay-content: rgb(0 0 0 / 0.65);
     --diff-added-text: light-dark(var(--palette-green-800), var(--palette-green-200));
     --diff-added-fill: var(--palette-green-overlay);
     --diff-removed-fill: var(--palette-red-overlay);

@@ -191,16 +191,6 @@
     flex: auto;
   }
 }
-#send,
-#stop {
-  border: 0;
-  background: var(--accent);
-  color: var(--on-accent);
-  width: var(--control);
-  height: var(--control);
-  border-radius: var(--control-radius);
-}
-
 .message-image-trigger {
   display: grid;
   place-items: center;
@@ -273,8 +263,8 @@ button.file-card:hover {
   background: var(--hover);
 }
 .file-card-icon.pdf {
-  background: #e92c35;
-  color: #fff;
+  background: var(--badge-error-fill);
+  color: var(--text-on-dark);
   font-size: 10px;
   font-weight: 650;
 }
@@ -341,19 +331,6 @@ button.file-card:hover {
   .composer .cm-content {
     font-size: 16px;
   }
-  #send,
-  #stop {
-    width: 42px;
-    height: 40px;
-  }
-}
-#send,
-#stop {
-  color: var(--on-accent);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
 }
 .message-row {
   min-width: 0;
@@ -574,7 +551,7 @@ button.file-card:hover {
   border: 0;
   padding: 0;
   background: none;
-  color: light-dark(#2864ad, #8abaff);
+  color: var(--link);
   font: inherit;
   text-align: left;
   cursor: pointer;

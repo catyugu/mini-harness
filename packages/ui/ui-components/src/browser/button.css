@@ -8,7 +8,7 @@
   .link-button {
     border: 0;
     background: transparent;
-    border-radius: 6px;
+    border-radius: var(--control-radius);
   }
   .icon-button {
     min-width: var(--control);
@@ -20,21 +20,6 @@
     padding: 4px 6px;
     font-size: var(--font-ui);
     line-height: var(--line-ui);
-  }
-  .link-button:hover {
-    background: var(--control-hover);
-  }
-  .icon-button:hover {
-    background: var(--control-hover);
-  }
-  .small-button {
-    margin-top: 7px;
-    font-size: var(--font-meta);
-    line-height: var(--line-ui);
-    padding: 5px 9px;
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    background: var(--button-fill);
   }
 
   .ui-button {
@@ -50,16 +35,32 @@
     font-size: var(--font-ui);
     line-height: var(--line-ui);
   }
-  .ui-button:hover:not(:disabled, [data-variant='primary']) {
-    background: var(--control-hover);
-  }
-  .ui-button[data-variant='primary'] {
+  :is(.ui-button, .icon-button)[data-variant='primary'] {
     background: var(--button-primary-fill);
     border-color: var(--button-primary-fill);
     color: var(--button-primary-text);
   }
-  .ui-button[data-variant='primary']:hover:not(:disabled) {
-    opacity: 0.88;
+  .icon-button[data-variant='primary'] {
+    width: var(--control);
+    height: var(--control);
+    flex: none;
+  }
+  :is(.ui-button, .icon-button)[data-size='compact'] {
+    min-height: var(--control-compact);
+    min-width: var(--control-compact);
+    font-size: var(--font-meta);
+    padding: var(--space-1) var(--space);
+  }
+  .icon-button[data-size='compact'] {
+    padding: var(--space-1);
+  }
+  @media (hover: hover) {
+    :is(.ui-button, .icon-button, .link-button):hover:not(:disabled, [data-variant='primary']) {
+      background: var(--control-hover);
+    }
+    :is(.ui-button, .icon-button)[data-variant='primary']:hover:not(:disabled) {
+      opacity: 0.88;
+    }
   }
   .ui-button[data-variant='quiet'] {
     border-color: transparent;
@@ -76,7 +77,7 @@
       color var(--motion-button) ease-out,
       opacity var(--motion-button) ease-out;
   }
-  :where(.ui-button, .icon-button):active:enabled {
+  :is(.ui-button, .icon-button):active:enabled:not([data-variant='primary']) {
     background: var(--control-pressed);
   }
 
@@ -89,8 +90,12 @@
   @media (max-width: 860px) {
     .icon-button,
     .link-button,
-    .small-button {
+    :is(.ui-button, .icon-button)[data-size='compact'] {
       min-height: var(--control-touch);
+    }
+    .icon-button[data-variant='primary'] {
+      width: var(--control-touch);
+      height: var(--control-touch);
     }
   }
 }

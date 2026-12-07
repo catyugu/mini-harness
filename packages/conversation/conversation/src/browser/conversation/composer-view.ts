@@ -21,7 +21,7 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
               <div id="composerPrimary" class="ui-row"></div>
               <div id="composerDelivery"></div>
               <div class="ui-row ui-fixed">
-                <button id="stop" type="button" aria-label="Stop response" hidden data-icon="stop"></button>
+                <button id="stop" class="icon-button" data-variant="primary" type="button" aria-label="Stop response" hidden data-icon="stop"></button>
                 <div id="composerSubmit"></div>
               </div>
             </div>

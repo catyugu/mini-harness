@@ -94,9 +94,6 @@
     align-items: center;
     gap: var(--gap, var(--space));
     min-inline-size: 0;
-  }
-
-  .ui-list-row {
     min-block-size: var(--row-size, var(--control));
     border-radius: var(--control-radius);
   }

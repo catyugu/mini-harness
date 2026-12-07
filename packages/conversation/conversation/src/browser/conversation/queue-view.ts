@@ -1,3 +1,4 @@
+import { button } from '@mini-harness/ui-components';
 import type { MessageMode, QueueEntry } from '@mini-harness/conversation-execution/stream';
 import { notificationLabel } from './notification.ts';
 
@@ -28,21 +29,17 @@ export function renderQueue(
       row.append(reason);
     } else {
       pendingCount++;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'small-button';
-      button.textContent = 'Cancel';
-      button.setAttribute('aria-label', 'Cancel queued message: ' + summary);
-      button.onclick = () => void cancel(item.id);
-      row.append(button);
+      const action = button('Cancel');
+      action.dataset.size = 'compact';
+      action.setAttribute('aria-label', 'Cancel queued message: ' + summary);
+      action.onclick = () => void cancel(item.id);
+      row.append(action);
     }
     panel.append(row);
   }
   if (pendingCount > 1) {
-    const clear = document.createElement('button');
-    clear.type = 'button';
-    clear.className = 'small-button';
-    clear.textContent = 'Clear queue';
+    const clear = button('Clear queue');
+    clear.dataset.size = 'compact';
     clear.onclick = () => void cancel();
     panel.append(clear);
   }

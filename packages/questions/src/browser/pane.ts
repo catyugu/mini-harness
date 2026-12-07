@@ -53,6 +53,7 @@ export function createPane(batch: QuestionBatch, draft: Draft, submit: (answers:
 
   const previous = iconButton('Previous question', { path: 'm15 5-7 7 7 7' });
   const next = iconButton('Next question', 'chevron');
+  previous.dataset.size = next.dataset.size = 'compact';
   nav.prepend(previous);
   nav.append(next);
   nav.hidden = questions.length === 1;

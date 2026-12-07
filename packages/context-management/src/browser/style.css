@@ -79,13 +79,13 @@
   flex-shrink: 0;
 }
 .context-segment-0 {
-  background: #586bd0;
+  background: var(--series-1);
 }
 .context-segment-1 {
-  background: #a45ca5;
+  background: var(--series-2);
 }
 .context-segment-2 {
-  background: #398d81;
+  background: var(--series-3);
 }
 .turn-usage {
   text-align: end;

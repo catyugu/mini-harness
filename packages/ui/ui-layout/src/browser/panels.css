@@ -151,7 +151,7 @@
   .panel-drawer.right-open .right-panel {
     transform: translateX(0);
     transition-delay: 0s;
-    box-shadow: -10px 0 40px #0002;
+    box-shadow: var(--shadow-drawer);
   }
   .panel-drawer .right-panel > header {
     min-height: 0;

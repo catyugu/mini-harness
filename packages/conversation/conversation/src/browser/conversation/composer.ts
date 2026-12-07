@@ -11,7 +11,7 @@ import type { ComposerCommand, Suggestion } from '../composer-api.ts';
 export function createSendButton(ctx: Context, signal: AbortSignal, label = () => 'Send') {
   const { miniComposer: model, miniRunProjection: runs } = ctx;
   const node = fromMarkup(
-    '<button id="send" type="submit" aria-label="Send" data-icon="send"></button>',
+    '<button id="send" class="icon-button" data-variant="primary" type="submit" aria-label="Send" data-icon="send"></button>',
   ) as HTMLButtonElement;
   const render = () => {
     const draft = model.draft();

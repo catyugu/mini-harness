@@ -27,6 +27,6 @@ Mount nodes through a page, dialog or slot contribution. The caller owns busines
 | Code          | `diffBlock`, `code-block`                                       |
 | Icons and DOM | `icon`, `fileLabel`, `fromMarkup`, `required`, `scopedElements` |
 
-The component stylesheet owns its geometry, states and responsive behavior. Use the [Theme](../ui-theme/README.md) semantic tokens and native layout classes. Feature layouts can supply arbitrary native elements and their own local styles. See [UI design rules](../../../docs/code-style/ui-design.md).
+Buttons share the normal control size; set `data-size="compact"` for compact controls. Icon buttons also accept `data-variant="primary"` for a filled action. The component stylesheet owns its geometry, states and responsive behavior. Use the [Theme](../ui-theme/README.md) semantic tokens and native layout classes. Feature layouts can supply arbitrary native elements and their own local styles. See [UI design rules](../../../docs/code-style/ui-design.md).
 
 The `core:components` Entry in the [Web Profile](../../../profiles/web.yml) loads component styles and hydrates markup icons for mounted views. It provides no component service; functions are ordinary browser-safe imports. The observer follows the Entry lifetime. [UI Slots](../ui-slots/README.md) manages contribution lifetime separately.
