@@ -4,8 +4,7 @@ import { isRunning } from '@mini-harness/conversation-execution/api';
 import { transcriptSelection } from '@mini-harness/conversation-execution/model-context';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
-import { waitFor as waitForCleanup } from '@mini-harness/platform/wait';
-import type { SessionRecord } from '@mini-harness/sessions/identity';
+import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
 import { TaskPool } from '@mini-harness/tasks/api';
 import { defineTool, type ToolContext } from '@mini-harness/tools/api';
 import { Type, type Static } from 'typebox';
@@ -69,60 +68,47 @@ export function setup(ctx: Context) {
   });
 
   const canCreate = (id: string) => sessions.ancestors(id).length < policy().maxDepth;
-  async function createChild(
+  function createChild(
     ownerId: string,
     kind: keyof typeof creationTools,
     request: ChildRequest,
     { signal, executionId, callId }: ToolContext,
   ) {
     signal.throwIfAborted();
-    const parent = sessions.assertAvailable(ownerId);
+    sessions.assertAvailable(ownerId);
     if (!canCreate(ownerId))
       throw new DomainError('conflict', 'Recursive subagents reached the configured depth limit');
-    const model = childModel(
-      request,
-      () => policy().model ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model),
-    );
-    const title = childTitle(request.task);
-    const fork = () => {
+    let origin: SessionOrigin | null = null;
+    if (kind === 'fork') {
       if (!executionId)
         throw new DomainError('invalid_input', 'Fork requires a recorded conversation tool call');
-      const sourceEntryId = execution.toolCallParent(ownerId, executionId, callId);
-      return execution.fork(ownerId, { ownerId, title, sourceEntryId });
-    };
-    const { id: sessionId } =
-      kind === 'fork' ? await fork() : sessions.create({ ownerId, workspaceId: parent.workspaceId, title });
-    try {
-      signal.throwIfAborted();
-      execution.send(sessionId, {
-        message: request.task,
-        model,
-        origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
-        mode: 'queue',
-      });
-    } catch (error) {
-      // A log write failure leaves admission uncertain. Sessions and Execution own recovery.
-      if (!sessions.logError(sessionId) && !execution.currentRun(sessionId)) {
-        const cleanup = sessions.delete([sessionId]).catch((failure) => {
-          ctx.logger.warn('Could not remove child session without a submitted task ' + sessionId, failure);
-        });
-        // Session cleanup can wait on Profile reconciliation, which can be draining this tool.
-        await waitForCleanup(cleanup, signal);
-      }
-      throw error;
+      origin = { sessionId: ownerId, entryId: execution.toolCallParent(ownerId, executionId, callId) };
     }
-    // After Inbox admission, leave the session intact even if we cannot return a receipt.
-    const run = execution.currentRun(sessionId);
-    if (!run) throw new Error('Child conversation accepted the task but could not admit a run: ' + sessionId);
-    const runId = run.id;
-    sessions.log(sessionId).append({
-      type: 'plugin-record',
-      namespace: initialRunNamespace,
-      scope: 'session',
-      key: initialRunKey,
-      data: runId,
+    return execution.createAndStart({
+      ownerId,
+      origin,
+      title: childTitle(request.task),
+      input: {
+        message: request.task,
+        model: childModel(
+          request,
+          () => policy().model ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model),
+        ),
+        origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
+      },
+      initialize: ({ runId }) => {
+        signal.throwIfAborted();
+        return [
+          {
+            type: 'plugin-record',
+            namespace: initialRunNamespace,
+            scope: 'session',
+            key: initialRunKey,
+            data: runId,
+          },
+        ];
+      },
     });
-    return { sessionId, runId };
   }
 
   for (const name of ['spawn', 'fork'] as const) {
@@ -142,7 +128,7 @@ export function setup(ctx: Context) {
             isConcurrencySafe: () => true,
             async execute(request, context) {
               const receipt = await createChild(ownerId, name, request, context);
-              return { ...response(receipt), details: receipt, detailKeys: ['sessionId', 'runId'] };
+              return { ...response(receipt), details: { ...receipt }, detailKeys: ['sessionId', 'runId'] };
             },
           }),
       }),

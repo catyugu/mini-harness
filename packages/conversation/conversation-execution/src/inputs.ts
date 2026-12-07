@@ -5,7 +5,7 @@ import { prepareInput } from '@mini-harness/input/prepare';
 import { validateModelOptions } from '@mini-harness/llm/options';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RevisionInput } from './api.ts';
-import type { PreparedRevision } from './execution-input.ts';
+import type { OpeningInput } from './execution-input.ts';
 import type { RunInfo } from './shared/stream.ts';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { originalAttachments } from './original-attachments.ts';
@@ -34,7 +34,7 @@ export function prepareRevision(
   registry: Sessions,
   log: SessionLogReader,
   input: RevisionInput,
-): PreparedRevision {
+): OpeningInput {
   const target = revisionTarget(log, input.sourceEntryId);
   const removed = input.removedImages ?? [];
   if (
@@ -53,8 +53,7 @@ export function prepareRevision(
       model: input.model,
       thinkingLevel: input.thinkingLevel,
     },
-    parentId: target.parentId,
-    expectedLeafId: input.expectedLeafId,
+    revision: { parentId: target.parentId, expectedLeafId: input.expectedLeafId },
   };
 }
 

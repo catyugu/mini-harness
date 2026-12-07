@@ -23,9 +23,10 @@ export class ActiveRun {
 
   constructor(
     readonly handle: TaskHandle<void>,
-    readonly pending: ReadonlySet<string>,
+    readonly pending: ReadonlySet<string> | undefined,
     readonly ownerId: string | null,
     private accepted?: (info: RunInfo) => void,
+    readonly admittedAt = handle.snapshot().createdAt,
   ) {}
 
   takeRevisionReceipt() {

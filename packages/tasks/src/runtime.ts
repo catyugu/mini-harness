@@ -14,7 +14,7 @@ import {
 interface Entry {
   snapshot: TaskSnapshot;
   handle: TaskHandle;
-  waitingFor?: string;
+  waitingFor?: Entry;
   onEvent?: (event: TaskEvent) => void;
 }
 
@@ -78,10 +78,12 @@ export class TaskRuntime implements TaskPort {
     if (lifetime) signals.push(lifetime);
     const signal = AbortSignal.any(signals);
     signal.throwIfAborted();
+    const id = options.id ?? randomUUID();
+    if (this.entries.has(id)) throw new Error('Task ID is already in use: ' + id);
     const snapshot: TaskSnapshot = {
       owner,
       lane,
-      id: randomUUID(),
+      id,
       state: 'queued',
       createdAt: new Date().toISOString(),
       cancellationRequested: false,
@@ -120,17 +122,20 @@ export class TaskRuntime implements TaskPort {
       },
       waitFor: async (id, cancellation) => {
         signal.throwIfAborted();
-        const target = this.get(id);
+        const target = this.entries.get(id);
         if (!target) throw new Error('Task not found: ' + id);
-        if (terminal(target.state)) return target;
+        if (terminal(target.snapshot.state)) return target.handle.snapshot();
         if (snapshot.state !== 'running') throw new Error('Wait requires a single whole-task wait point');
-        this.assertWait(entry, id);
+        this.assertWait(entry, target);
         signal.throwIfAborted();
-        entry.waitingFor = id;
+        entry.waitingFor = target;
         transition({ state: 'waiting' });
         relinquish();
         try {
-          return await this.wait(id, cancellation ? AbortSignal.any([signal, cancellation]) : signal);
+          return await this.waitForEntry(
+            target,
+            cancellation ? AbortSignal.any([signal, cancellation]) : signal,
+          );
         } finally {
           entry.waitingFor = undefined;
           signal.throwIfAborted();
@@ -215,9 +220,12 @@ export class TaskRuntime implements TaskPort {
     return handle;
   }
 
-  private assertWait(waiter: Entry, target: string) {
-    for (let id: string | undefined = target; id; id = this.entries.get(id)?.waitingFor)
-      if (id === waiter.snapshot.id) throw new Error('Circular task wait');
+  private assertWait(waiter: Entry, target: Entry) {
+    let entry: Entry | undefined = target;
+    while (entry && !terminal(entry.snapshot.state)) {
+      if (entry === waiter) throw new Error('Circular task wait');
+      entry = entry.waitingFor;
+    }
   }
 
   get(id: string) {
@@ -237,7 +245,10 @@ export class TaskRuntime implements TaskPort {
   wait(id: string, signal?: AbortSignal): Promise<TaskSnapshot> {
     const entry = this.entries.get(id);
     if (!entry) return Promise.reject(new Error('Task not found: ' + id));
-    const { handle, snapshot } = entry;
+    return this.waitForEntry(entry, signal);
+  }
+
+  private waitForEntry({ handle, snapshot }: Entry, signal?: AbortSignal): Promise<TaskSnapshot> {
     return new Promise((resolve, reject) => {
       const finish = () => {
         signal?.removeEventListener('abort', cancel);

@@ -11,6 +11,8 @@ import { freezeJson } from '@mini-harness/platform/json';
 import { randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
 import type {
+  EmptySessionInitialization,
+  ForkSessionInitialization,
   PluginRecordQuery,
   RecordOwner,
   SessionChange,
@@ -34,6 +36,7 @@ import {
   attachmentId,
   type SessionAttachment,
   type SessionCatalog,
+  type SessionIdentity,
   type SessionPersistence,
 } from './persistence.ts';
 
@@ -212,21 +215,23 @@ export class SessionRegistry implements Sessions {
     return this.publish(this.newSession(input, null));
   }
 
-  createFromSnapshot(
-    input: Parameters<Sessions['createFromSnapshot']>[0],
-    origin: Parameters<Sessions['createFromSnapshot']>[1],
-    project: Parameters<Sessions['createFromSnapshot']>[2],
-  ) {
-    const { sessionId, entryId } = origin;
+  createInitialized(...initialization: EmptySessionInitialization): Promise<SessionRecord>;
+  createInitialized(...initialization: ForkSessionInitialization): Promise<SessionRecord>;
+  createInitialized(...[input, origin, project]: EmptySessionInitialization | ForkSessionInitialization) {
     return this.transactResources(async () => {
       await this.cleanResources();
-      const source = this.assertAvailable(sessionId);
-      const session = this.newSession({ ...input, workspaceId: source.workspaceId }, { sessionId, entryId });
-      const { branch, snapshot } = this.inspectLog(sessionId, (log) => {
-        const branch = log.branch(entryId);
-        return { branch, snapshot: project(log, branch) };
-      });
-      const { entries, initialization = [] } = structuredClone(snapshot);
+      const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
+      const session = Object.freeze(
+        this.newSession(source ? { ...input, workspaceId: source.workspaceId } : input, origin),
+      );
+      const { branch, snapshot } =
+        origin === null
+          ? { branch: [], snapshot: project(session) }
+          : this.inspectLog(origin.sessionId, (log) => {
+              const branch = Object.freeze(log.branch(origin.entryId));
+              return { branch, snapshot: project(log, branch, session) };
+            });
+      const { entries, initialization = [], attachments = [] } = snapshot;
       if (
         entries.length !== branch.length ||
         entries.some(
@@ -240,35 +245,43 @@ export class SessionRegistry implements Sessions {
         throw new DomainError('invalid_input', 'Snapshot does not match the source branch');
 
       const history = new SessionHistory(session.id);
-      history.loadEntries(entries.map((entry, index) => ({ ...entry, seq: index + 1 })));
+      history.loadEntries(structuredClone(entries).map((entry, index) => ({ ...entry, seq: index + 1 })));
       for (const event of initialization) {
         if (event.type !== 'plugin-record' || event.scope !== 'session')
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
         history.loadEntries([history.prepare(event, history.leafId)]);
       }
+      const uploads = new Map<string, SessionAttachment>();
+      for (const file of attachments) {
+        this.assertAttachmentIdentity(file);
+        uploads.set(file.id, file);
+      }
+
       const identity = { id: session.id, workspaceId: session.workspaceId };
       this.commit({ ...this.state, pendingCleanup: [identity] });
       try {
-        this.writeSnapshot(session, history, source);
+        for (const id of history.index.attachments) {
+          if (uploads.has(id)) continue;
+          const bytes = source && this.attachmentBytes(source, id);
+          if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
+          uploads.set(id, { id, bytes });
+        }
+        this.writeSnapshot(session, history, [...uploads.values()]);
       } catch (cause) {
-        await this.cleanResources();
+        // The destination was never published, so it has no bound Profile scope to forget.
+        this.removePending([identity]);
         throw new DomainError('unavailable', 'Could not persist the conversation snapshot', { cause });
       }
       return this.publish(session, history);
     });
   }
 
-  private writeSnapshot(session: SessionRecord, history: SessionHistory, source: SessionRecord) {
+  private writeSnapshot(session: SessionRecord, history: SessionHistory, attachments: SessionAttachment[]) {
     const writer = this.persistence.openWriter(session, (entries) => {
       if (entries.length) throw new Error('Snapshot destination already has history');
     });
     try {
       for (const entry of history.entries()) writer.append(entry);
-      const attachments = Array.from(history.index.attachments, (id) => {
-        const bytes = this.attachmentBytes(source, id);
-        if (!bytes) throw new Error('Missing uploaded attachment: ' + id);
-        return { id, bytes };
-      });
       if (attachments.length) this.persistence.storeAttachments(session, attachments);
     } finally {
       writer.close();
@@ -307,11 +320,13 @@ export class SessionRegistry implements Sessions {
 
   storeAttachments(id: string, files: readonly SessionAttachment[]) {
     const record = this.assertAvailable(id);
-    for (const { id, bytes } of files) {
-      if (attachmentId(bytes) !== id)
-        throw new DomainError('invalid_input', 'Invalid attachment content identity');
-    }
+    for (const file of files) this.assertAttachmentIdentity(file);
     if (files.length) this.persistence.storeAttachments(record, files);
+  }
+
+  private assertAttachmentIdentity({ id, bytes }: SessionAttachment) {
+    if (attachmentId(bytes) !== id)
+      throw new DomainError('invalid_input', 'Invalid attachment content identity');
   }
 
   private attachmentBytes(record: SessionRecord, id: string) {
@@ -617,6 +632,10 @@ export class SessionRegistry implements Sessions {
     if (!pending?.length) return;
     this.assertCatalogValid();
     await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));
+    this.removePending(pending);
+  }
+
+  private removePending(pending: readonly SessionIdentity[]) {
     this.assertCatalogValid();
     for (const entry of pending) this.persistence.remove(entry);
     this.commit({ version: this.state.version, sessions: this.state.sessions });

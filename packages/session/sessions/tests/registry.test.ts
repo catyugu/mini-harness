@@ -174,6 +174,59 @@ test('Sessions verifies attachment identities for every backend', (t) => {
   assert.throws(() => sessions.export([session.id]), /does not match its identity/);
 });
 
+test('fresh initialization publishes committed records and original uploads together', async (t) => {
+  const persistence = new MemorySessionPersistence();
+  const sessions = new SessionRegistry(persistence);
+  t.after(() => sessions.dispose());
+  const owner = sessions.create();
+  const bytes = Buffer.from('initial upload');
+  const id = createHash('sha256').update(bytes).digest('hex');
+  const namespace = 'fixture';
+  const publications: { id: string; data: unknown; bytes: Buffer | undefined }[] = [];
+  sessions.events.addEventListener('membership', (event) => {
+    const sessionId = (event as CustomEvent<string>).detail;
+    publications.push({
+      id: sessionId,
+      data: sessions.pluginRecords(sessionId, namespace, { key: 'initial' })[0]?.data,
+      bytes: sessions.readAttachment(sessionId, id),
+    });
+  });
+  const create = (attachmentBytes: Buffer) =>
+    sessions.createInitialized({ ownerId: owner.id, title: 'Child' }, null, (destination) => {
+      assert.equal(sessions.get(destination.id), undefined);
+      return {
+        entries: [],
+        initialization: [
+          {
+            type: 'plugin-record',
+            scope: 'session',
+            key: 'initial',
+            namespace,
+            data: { sessionId: destination.id, createdAt: destination.createdAt },
+            attachments: [id],
+          },
+        ],
+        attachments: [{ id, bytes: attachmentBytes }],
+      };
+    });
+
+  await assert.rejects(create(Buffer.from('incorrect upload')), /Invalid attachment content identity/);
+  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner] });
+  assert.deepEqual(publications, []);
+
+  const child = await create(bytes);
+  assert.equal(child.origin, null);
+  assert.equal(child.ownerId, owner.id);
+  assert.deepEqual(publications, [
+    { id: child.id, data: { sessionId: child.id, createdAt: child.createdAt }, bytes },
+  ]);
+  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner, child] });
+  assert.deepEqual(
+    sessions.inspectLog(child.id, (log) => log.branch()),
+    [],
+  );
+});
+
 test('snapshot initialization failures are cleaned and an uncertain publication is resolved from the catalog', async (t) => {
   class InterruptedSnapshot extends MemorySessionPersistence {
     failAttachments = false;
@@ -191,7 +244,10 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
     }
   }
   const persistence = new InterruptedSnapshot();
-  const sessions = new SessionRegistry(persistence);
+  const forgotten: string[] = [];
+  const sessions = new SessionRegistry(persistence, undefined, async (keys) => {
+    forgotten.push(...keys);
+  });
   t.after(() => sessions.dispose());
   const source = sessions.create();
   const bytes = Buffer.from('original upload');
@@ -208,12 +264,21 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   sessions.events.addEventListener('membership', (event) =>
     published.push((event as CustomEvent<string>).detail),
   );
-  const createFork = () => sessions.createFromSnapshot({}, origin, (_log, entries) => ({ entries }));
+  let destination: Readonly<SessionRecord> | undefined;
+  const createFork = () =>
+    sessions.createInitialized({}, origin, (_log, entries, session) => {
+      destination = session;
+      return { entries };
+    });
 
   persistence.failAttachments = true;
   await assert.rejects(createFork(), /Could not persist the conversation snapshot/);
+  assert.ok(destination);
+  assert.deepEqual(persistence.readHistory(destination), []);
+  assert.equal(persistence.readAttachment(destination, id), undefined);
   assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [source] });
   assert.deepEqual(published, []);
+  assert.deepEqual(forgotten, []);
 
   persistence.failAttachments = false;
   persistence.failPublication = true;

@@ -24,7 +24,7 @@ Both creation tools accept optional `provider` and `model` overrides. An explici
 
 ## Completion and recovery
 
-Subagents saves the initial Run ID in a session-scoped record in the child. After Conversation Execution commits that Run's terminal result, Subagents queues one completion notice in the direct parent's Inbox. Automatic notices cover only the initial Run. Follow-up Runs can report results through `send_message`.
+Subagents includes the initial Run ID in the child's [session initialization](../conversation/conversation-execution/README.md#public-api). The first task is bound to that Run before the child is published. After Conversation Execution commits that Run's terminal result, Subagents queues one completion notice in the direct parent's Inbox. Automatic notices cover only the initial Run. Follow-up Runs can report results through `send_message`.
 
 At startup and when the plugin is re-enabled, Subagents uses the initial Run record and saved settlement to retry delivery. The notice has a stable Inbox ID, so recovery can deduplicate it even after the parent has consumed it.
 

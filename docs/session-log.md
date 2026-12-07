@@ -58,8 +58,9 @@ an unacknowledged partial write. Writable recovery truncates it after the comple
 been verified; read-only inspection validates and ignores the incomplete tail without modifying the file. Invalid complete lines, invalid checksums, unknown events and
 invalid ancestry stop loading without rewriting the history.
 
-Each plugin recovers unfinished executions recorded under its own record identity.
-It does not resume model requests or execute tools. Before a later agent turn,
+Conversation Execution uses `runs/history` to track admission and settlement. An initialized session with a Run also has a `runs/opening-input` record bound to that admission. Both are session-scoped. Startup settles an unfinished Run as interrupted, including a Run that had only been admitted. Its opening input is never delivered by another Run.
+
+Plugins recover unfinished executions through their own record identities. Before a later agent turn,
 Conversation Execution closes any unfinished tool calls with explicit interrupted results;
 it never retries an unknown tool outcome automatically.
 

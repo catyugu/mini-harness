@@ -1,6 +1,6 @@
 import type { ModelChoice, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
-import type { SessionRecord } from '@mini-harness/sessions/identity';
+import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { Context } from 'mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
@@ -52,6 +52,19 @@ export interface ForkInput {
   title?: string;
 }
 
+export interface RunReceipt {
+  sessionId: string;
+  runId: string;
+}
+
+export interface ConversationStart {
+  ownerId: string | null;
+  origin: SessionOrigin | null;
+  title: string;
+  input: MessageInput & ModelOptions & { origin?: MessageOrigin };
+  initialize?: (receipt: Readonly<RunReceipt>) => readonly PluginRecord[];
+}
+
 type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
 
 export interface ConversationExecutionPort {
@@ -69,6 +82,8 @@ export interface ConversationExecutionPort {
   ): TaskHandle<T>;
   /** Accept an input and return its stable message ID, including on an idempotent retry. */
   send(id: string, input: RunSubmission): string;
+  /** Publish a Session with its initial Run and opening input already saved. */
+  createAndStart(input: ConversationStart): Promise<RunReceipt>;
   /** Pause the Inbox and cancel only the matching live Run. */
   stop(id: string, runId: string): boolean;
   reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;
