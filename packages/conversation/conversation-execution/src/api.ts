@@ -1,5 +1,7 @@
 import type { ModelChoice, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
+import type { SessionRecord } from '@mini-harness/sessions/identity';
+import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { Context } from 'mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
 import type {
@@ -39,12 +41,23 @@ export interface RetryInput extends MessageInput, Partial<ResolvedModelOptions> 
   missing: string[];
 }
 
+export interface BranchSelectionInput {
+  leafId: string | null;
+  expectedLeafId: string | null;
+}
+
+export interface ForkInput {
+  sourceEntryId: string | null;
+  ownerId: string | null;
+  title?: string;
+}
+
 type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
 
 export interface ConversationExecutionPort {
   readonly events: EventTarget;
   currentRun(id: string): TaskHandle<void> | undefined;
-  /** Latest Run metadata without loading history or its answer. */
+  /** Active Run, or the latest settlement on the selected branch. */
   info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
@@ -60,6 +73,8 @@ export interface ConversationExecutionPort {
   stop(id: string, runId: string): boolean;
   reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;
   retryInput(id: string, runId: string): RetryInput | undefined;
+  selectBranch(id: string, input: BranchSelectionInput): void;
+  fork(id: string, input: ForkInput): Promise<SessionRecord>;
   history(id: string, leafId?: string | null): RunHistory;
   snapshot(id: string): RunProjection;
   /** Read one settled run and its answer from the original Assistant message. */
@@ -92,6 +107,8 @@ declare module 'mini-harness/cordis' {
   interface Events {
     /** The conversation's committed Inbox changed. */
     'conversation/inbox-changed'(sessionId: string): void;
+    /** Resolve the source's native tool restriction for a new fork. */
+    'conversation/fork-initialization'(sessionId: string): PluginRecord | undefined;
     'conversation/waiting-for-user'(sessionId: string): true | void;
     'conversation/waiting-for-user-changed'(sessionId: string): void;
     'runs/input-accepted'(input: AcceptedInput): void | Promise<void>;

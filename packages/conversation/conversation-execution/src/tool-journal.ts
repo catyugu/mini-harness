@@ -20,6 +20,7 @@ type ToolRecord =
   | { type: 'accepted'; executionId: string; delta?: ContentDelta; state?: 'error' | 'cancelled' };
 
 const namespace = 'tools/journal';
+const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
 
 export function toolRecord(entry: SessionEntry | undefined) {
   const record = recordIn<ToolRecord>(entry, namespace);
@@ -85,27 +86,31 @@ export function storedMessage(
   return { message: Object.freeze({ ...result, content, state: accepted.state ?? result.state }), runId };
 }
 
-/** Never retry an unknown tool outcome after restart or provider failure. */
-export function closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
-  const branch = log.branch();
+export function pendingToolCalls(log: SessionLogReader, branch: readonly SessionEntry[]) {
   const pending = new Map<string, { runId: string; call: ToolCallPart }>();
-  const key = (runId: string, callId: string) => JSON.stringify([runId, callId]);
   for (const entry of branch) {
     const stored = storedMessage(log, entry, true);
     if (!stored) continue;
     const { message, runId } = stored;
     if (message.role === 'assistant') {
       for (const call of message.content)
-        if (call.type === 'toolCall') pending.set(key(runId, call.id), { call, runId });
-    } else if (message.role === 'toolResult') pending.delete(key(runId, message.toolCallId));
+        if (call.type === 'toolCall') pending.set(callKey(runId, call.id), { call, runId });
+    } else if (message.role === 'toolResult') pending.delete(callKey(runId, message.toolCallId));
   }
+  return pending;
+}
+
+/** Never retry an unknown tool outcome after restart or provider failure. */
+export function closeUnfinishedTools(log: SessionLogPort, cancelled = false) {
+  const branch = log.branch();
+  const pending = pendingToolCalls(log, branch);
   if (!pending.size) return;
   const branchIds = new Set(branch.map(({ id }) => id));
   const executed = new Map(
     log.entries().flatMap((entry) => {
       const record = toolRecord(entry);
       return record?.type === 'execution' && record.parentId !== null && branchIds.has(record.parentId)
-        ? [[key(record.runId, record.result.toolCallId), record] as const]
+        ? [[callKey(record.runId, record.result.toolCallId), record] as const]
         : [];
     }),
   );

@@ -15,7 +15,8 @@ import { projectEntry, projectTimeline } from './history.ts';
 import { projectTool, type ToolContentProjection } from './tool-projection.ts';
 import { recordRun, runAnswer, runRecords, settlement, settledPrefix } from './run-records.ts';
 import { withExecutionInput, type PreparedRevision } from './execution-input.ts';
-import type { AcceptedInput, ConversationExecutionPort, RevisionInput, RunSubmission } from './api.ts';
+import { assertCompleteHistory, assertHistoryPointer, snapshotEntries } from './fork.ts';
+import type { AcceptedInput, BranchSelectionInput, ConversationExecutionPort, ForkInput, RevisionInput, RunSubmission } from './api.ts';
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
@@ -333,6 +334,38 @@ export class ConversationExecution implements ConversationExecutionPort {
         resolve(info);
       };
       void task.result.then(settle, settle).catch(reject);
+    });
+  }
+
+  selectBranch(id: string, { leafId, expectedLeafId }: BranchSelectionInput) {
+    this.assertIdle(id);
+    assertHistoryPointer(leafId);
+    assertHistoryPointer(expectedLeafId);
+    const target = scopeTarget(this.ctx, this.registry.runScope(id));
+    if (this.ctx.bail(target, 'conversation/waiting-for-user', id))
+      throw new DomainError('conflict', 'Conversation is waiting for the user');
+    this.registry.inspectLog(id, (log) => {
+      if (inboxProjection(log).pending.size)
+        throw new DomainError('conflict', 'Conversation has pending input');
+      if (log.leafId !== expectedLeafId)
+        throw new DomainError('conflict', 'Conversation changed; refresh before selecting history');
+      if (leafId !== log.leafId) assertCompleteHistory(log, log.branch(leafId), leafId);
+    });
+    if (leafId !== expectedLeafId) this.registry.log(id).select(leafId, expectedLeafId);
+  }
+
+  async fork(id: string, { sourceEntryId, ownerId, title }: ForkInput) {
+    this.assertOpen();
+    this.registry.assertAvailable(id);
+    assertHistoryPointer(sourceEntryId);
+    if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
+      throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
+    return this.registry.createFromSnapshot({ ownerId, title }, { sessionId: id, entryId: sourceEntryId }, (log, branch) => {
+      this.assertOpen();
+      assertCompleteHistory(log, branch, sourceEntryId);
+      const target = scopeTarget(this.ctx, this.registry.runScope(id));
+      const permission = this.ctx.bail(target, 'conversation/fork-initialization', id);
+      return { entries: snapshotEntries(log, branch), initialization: permission ? [permission] : [] };
     });
   }
 
