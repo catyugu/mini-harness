@@ -14,9 +14,9 @@ test('overflow preserves controls and follows an anchor moved by container layou
       writeFileSync(
         join(folder, 'web.js'),
         `
-export const inject = ['miniPrimitives'];
+import * as ui from 'mini-harness/ui-components';
+export const inject = [];
 export function apply(ctx) {
-  const { miniPrimitives: ui } = ctx;
   const signal = ctx.fiber.signal;
   const area = document.createElement('section');
   area.setAttribute('aria-label', 'Action fixture');

@@ -1,3 +1,4 @@
+import { button, field } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/conversation/browser/composer-api';
 import type {} from '@mini-harness/conversation/browser/session-data';
@@ -5,7 +6,7 @@ import type {} from '@mini-harness/conversation/browser/selection';
 import { toolCard } from '@mini-harness/conversation/browser/tool-record';
 import { toolRecordId, toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
 import type {} from '@mini-harness/settings/browser/api';
-import { bindFormSubmit, fromMarkup } from '@mini-harness/ui-primitives/primitives';
+import { bindFormSubmit, fromMarkup } from '@mini-harness/ui-components';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
@@ -21,10 +22,10 @@ function registerSettings(ctx: Context) {
       input.min = String(waitSeconds.minimum);
       input.max = String(waitSeconds.maximum);
       input.valueAsNumber = configuration.get<number>('waitSeconds');
-      const save = ctx.miniPrimitives.button('Save configuration', 'primary');
+      const save = button('Save configuration', 'primary');
       save.type = 'submit';
       form.append(
-        ctx.miniPrimitives.field('Time to wait for an answer (seconds)', input),
+        field('Time to wait for an answer (seconds)', input),
         save,
         bindFormSubmit(form, save, () => configuration.patch({ waitSeconds: input.valueAsNumber }), 'Saved.'),
       );
@@ -99,7 +100,7 @@ async function setup(ctx: Context) {
                 open: visible.size === 1,
               };
               answers.set(key, draft);
-              view = createPane(ctx, batch, draft, (answers) =>
+              view = createPane(batch, draft, (answers) =>
                 browserRequest<void>(ctx, path(id), payload('POST', { runId, callId, answers })),
               );
               view.pane.id = paneId(key);
@@ -132,7 +133,7 @@ async function setup(ctx: Context) {
       const status = document.createElement('span');
       const body = document.createElement('div');
       const text = fromMarkup('<div class="question-reply"></div>');
-      const open = ctx.miniPrimitives.button('Open questions');
+      const open = button('Open questions');
       body.append(text, open);
       open.onclick = () => {
         const pane = document.getElementById(paneId(record.id)) as HTMLDetailsElement | null;
@@ -172,6 +173,6 @@ async function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniSlots', 'miniPrimitives', 'miniMessages'],
+  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniSlots', 'miniMessages'],
   apply: setup,
 };

@@ -1,5 +1,5 @@
-import type { Context } from 'mini-harness/cordis';
-import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
+import { button, disclosurePane, field, icon, iconButton, status } from '@mini-harness/ui-components';
+import { fromMarkup, required } from '@mini-harness/ui-components';
 import { type QuestionBatch, callKey, maxCustomLength } from '../shared/questions.ts';
 import type { Answer } from '../shared/schema.ts';
 
@@ -18,12 +18,10 @@ export interface Draft {
 }
 
 export function createPane(
-  ctx: Context,
   batch: QuestionBatch,
   draft: Draft,
   submit: (answers: Answer[]) => Promise<void>,
 ) {
-  const { miniPrimitives: ui } = ctx;
   const { questions } = batch;
   const title = fromMarkup(
     '<span class="ui-row ui-fill"><strong class="ui-fill"></strong><span class="ui-meta ui-fixed" role="timer" hidden></span></span>',
@@ -46,26 +44,25 @@ export function createPane(
   const nav = required(footer.querySelector<HTMLElement>('.question-navigation'));
   const position = required(nav.firstElementChild);
   const actions = required(footer.querySelector<HTMLElement>('.ui-actions'));
-  const pane = ui.disclosurePane(title, body);
+  const pane = disclosurePane(title, body);
   pane.open = draft.open;
   pane.ontoggle = () => (draft.open = pane.open);
 
-  const previous = ui.iconButton('Previous question', { path: 'm15 5-7 7 7 7' });
-  const next = ui.iconButton('Next question', 'chevron');
+  const previous = iconButton('Previous question', { path: 'm15 5-7 7 7 7' });
+  const next = iconButton('Next question', 'chevron');
   nav.prepend(previous);
   nav.append(next);
   nav.hidden = questions.length === 1;
   previous.onclick = () => showPage(draft.page - 1);
   next.onclick = () => showPage(draft.page + 1);
 
-  const skip = ui.button('Skip question', 'quiet');
+  const skip = button('Skip question', 'quiet');
   required(nav.parentElement).append(skip);
-  const recommended = ui.button('Use recommended');
-  const skipAll = ui.button('Skip all', 'quiet');
-  const send = ui.button('Submit', 'primary');
+  const recommended = button('Use recommended');
+  const skipAll = button('Skip all', 'quiet');
+  const send = button('Submit', 'primary');
   actions.append(skipAll, recommended, send);
-  const error = ui.status('', 'alert');
-  error.classList.add('form-error');
+  const error = status('', 'alert');
   footer.before(error);
 
   let deadline = 0;
@@ -144,9 +141,9 @@ export function createPane(
         list.append(row);
         return control;
       });
-      const customField = ui.field('Custom answer', custom);
-      const addCustom = ui.button('Add a custom answer', 'quiet');
-      addCustom.prepend(ui.icon('plus'));
+      const customField = field('Custom answer', custom);
+      const addCustom = button('Add a custom answer', 'quiet');
+      addCustom.prepend(icon('plus'));
       customField.hidden = !custom.value;
       addCustom.hidden = !customField.hidden;
       addCustom.onclick = () => {

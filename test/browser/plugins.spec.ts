@@ -16,10 +16,11 @@ test('plugin settings keep their identity when renamed and disappear on disable'
       writeFileSync(
         join(folder, 'web.js'),
         `
-export const inject = ['miniPrimitives', 'miniSlots', 'miniSettings', 'miniSettingsRegistry'];
+export const inject = ['miniSlots', 'miniSettings', 'miniSettingsRegistry'];
 import { browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
+import * as ui from 'mini-harness/ui-components';
 export function apply(ctx) {
-  const { miniPrimitives: ui, miniSettingsRegistry: registry } = ctx;
+  const { miniSettingsRegistry: registry } = ctx;
   const update = registry.registerSection({ id: 'example', title: 'Example settings' }, ctx.fiber.signal);
   const start = ui.button('Open example settings');
   start.onclick = () => ctx.miniSettings.open('example');
@@ -131,11 +132,12 @@ export const provide = ["retryFixture"];
       writeFileSync(
         join(dependent, 'web.js'),
         `
-export const inject = ['miniSlots', 'miniPrimitives', 'retryFixture'];
+import { button } from 'mini-harness/ui-components';
+export const inject = ['miniSlots', 'retryFixture'];
 export function apply(ctx) {
   const source = ctx.retryFixture;
   ctx.effect(() => ctx.miniSlots.register('sidebar.actions',
-    ctx.miniPrimitives.button('Depends on ' + source.textContent)));
+    button('Depends on ' + source.textContent)));
   ctx.effect(() => () => {
     document.body.dataset.retryDependent = source.isConnected ? 'released first' : 'released late';
   });
@@ -187,10 +189,11 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
       writeFileSync(
         join(folder, 'web.js'),
         `
-export const inject = ['miniPrimitives', 'miniSlots'];
+import { button as createButton } from 'mini-harness/ui-components';
+export const inject = ['miniSlots'];
 export function apply(ctx) {
   ctx.effect(() => ctx.miniSlots.register('sidebar.primary', signal => {
-    const button = ctx.miniPrimitives.button('Replacement conversation', 'quiet');
+    const button = createButton('Replacement conversation', 'quiet');
     window.addEventListener('slot-test', () => {
       document.body.dataset.slotEvents = String(Number(document.body.dataset.slotEvents ?? 0) + 1);
     }, { signal });

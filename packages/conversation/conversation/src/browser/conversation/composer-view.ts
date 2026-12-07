@@ -1,5 +1,6 @@
+import { overflowActions } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import { fromMarkup, required, scopedElements } from '@mini-harness/ui-primitives/primitives';
+import { fromMarkup, required, scopedElements } from '@mini-harness/ui-components';
 import { promptEditor } from './prompt-editor.ts';
 import { createComposer, createSendButton } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
@@ -37,7 +38,7 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
   );
   const prompt = editor.element;
   const ui = createComposer(ctx, composer, editor, signal);
-  const tools = ctx.miniPrimitives.overflowActions(
+  const tools = overflowActions(
     element('composerTools'),
     'More composer controls',
     signal,

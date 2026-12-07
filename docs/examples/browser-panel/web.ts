@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type { BrowserPrimitives } from 'mini-harness/ui-primitives';
+import * as ui from 'mini-harness/ui-components';
 import type { PageContribution } from 'mini-harness/ui-layout';
 import type { SettingsContribution } from 'mini-harness/ui-settings';
 import type { MessageAction } from 'mini-harness/conversation/history';
@@ -10,7 +10,6 @@ import { browserRequest } from 'mini-harness/ui-runtime/http';
 import { replaceComposer } from './web/composer.ts';
 
 export const inject = [
-  'miniPrimitives',
   'miniDialogs',
   'miniPages',
   'miniSettingsRegistry',
@@ -21,7 +20,6 @@ export const inject = [
 ];
 
 export async function apply(ctx: Context, config: { replaceComposer: boolean }) {
-  const ui: BrowserPrimitives = ctx.miniPrimitives;
   const { miniComposer } = ctx;
   const signal = ctx.fiber.signal;
   const id = browserPluginId(ctx);

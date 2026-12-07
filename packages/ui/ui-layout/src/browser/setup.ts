@@ -1,5 +1,5 @@
-import { fromMarkup, required, scopedElements } from '@mini-harness/ui-primitives/primitives';
-import type { BrowserPrimitives } from '@mini-harness/ui-primitives/api';
+import { overflowActions, button, dialog } from '@mini-harness/ui-components';
+import { fromMarkup, required, scopedElements } from '@mini-harness/ui-components';
 import type { PageContribution } from './api.ts';
 import type { Context } from 'mini-harness/cordis';
 import { createLayout } from './layout.ts';
@@ -19,11 +19,7 @@ const slots = {
 
 const setup = (ctx: Context) => {
   const signal = ctx.fiber.signal;
-  const { layout, pages, header, tabs, dialogs, outlet } = createAppFrame(
-    ctx.miniPrimitives,
-    ctx.miniSlots,
-    signal,
-  );
+  const { layout, pages, header, tabs, dialogs, outlet } = createAppFrame(ctx.miniSlots, signal);
   ctx.provide('miniLayout', layout);
   ctx.provide('miniPages', pages);
   ctx.provide('miniHeader', header);
@@ -33,16 +29,12 @@ const setup = (ctx: Context) => {
     ctx.effect(() => ctx.miniSlots.define(name, outlet(name), name === 'app.body' ? 'single' : 'list'));
 };
 export default {
-  inject: ['miniSlots', 'miniPrimitives'],
+  inject: ['miniSlots'],
   provide: ['miniLayout', 'miniPages', 'miniHeader', 'miniTabs', 'miniDialogs'],
   apply: setup,
 };
 
-function createAppFrame(
-  primitives: BrowserPrimitives,
-  slotRegistry: Context['miniSlots'],
-  signal: AbortSignal,
-) {
+function createAppFrame(slotRegistry: Context['miniSlots'], signal: AbortSignal) {
   const root = fromMarkup(`<div id="app" class="app">
   <aside id="sidebar" class="sidebar" aria-label="Conversations">
     <div id="sidebarResize" class="panel-resize" role="separator" aria-label="Resize navigation sidebar" aria-orientation="vertical" aria-controls="sidebar" tabindex="0"></div>
@@ -81,7 +73,7 @@ function createAppFrame(
   const { element } = scopedElements(root);
   const meta = element('headerMeta');
   const context = element('headerContext');
-  const placeHeader = primitives.overflowActions(
+  const placeHeader = overflowActions(
     element('headerActions'),
     'More conversation controls',
     signal,
@@ -154,7 +146,7 @@ function createAppFrame(
       };
     },
     contribute(id: string, { title, content, order }: PageContribution, lifetime: AbortSignal) {
-      const entry = primitives.button(title, 'quiet');
+      const entry = button(title, 'quiet');
       entry.classList.add('ui-nav-action', 'ui-truncate');
       entry.title = title;
       entry.addEventListener('click', () => selectPage(id), { signal: lifetime });
@@ -181,7 +173,7 @@ function createAppFrame(
   };
   const dialogs = {
     create(title: string, content: HTMLElement) {
-      const node = primitives.dialog(title, content);
+      const node = dialog(title, content);
       const release = slotRegistry.register('dialog.root', node);
       return {
         node,

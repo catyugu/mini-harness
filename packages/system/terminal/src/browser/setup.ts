@@ -1,7 +1,7 @@
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { bindFormSubmit, button, field } from '@mini-harness/ui-primitives/primitives';
+import { bindFormSubmit, button, field } from '@mini-harness/ui-components';
 import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '../shared/dialects.ts';
@@ -201,8 +201,8 @@ export default {
   async apply(ctx: Context) {
     ctx.on('internal/update', () => {});
     await setupApprovalData(ctx);
-    ctx.inject(['miniSelection', 'miniSlots', 'miniPrimitives', 'miniRunProjection'], registerApprovals);
-    ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
+    ctx.inject(['miniSelection', 'miniSlots', 'miniRunProjection'], registerApprovals);
+    ctx.inject(['miniSettingsRegistry'], registerConfiguration);
     ctx.inject(['miniMessages'], registerToolViews);
   },
 };

@@ -1,5 +1,5 @@
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
-import type { BrowserPrimitives, DiffPart } from '@mini-harness/ui-primitives/api';
+import { diffBlock, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
 function recordedArgs(args: unknown) {
@@ -49,7 +49,7 @@ function replacement(before: string, after: string): DiffPart[] {
   return parts;
 }
 
-function editInput({ arguments: args }: ToolView, diffBlock: BrowserPrimitives['diffBlock']) {
+function editInput({ arguments: args }: ToolView) {
   const { edits } = recordedArgs(args);
   if (!Array.isArray(edits)) return;
   const parts: DiffPart[] = [];
@@ -72,7 +72,6 @@ function editInput({ arguments: args }: ToolView, diffBlock: BrowserPrimitives['
 }
 
 export function registerMutationRecords(ctx: Context) {
-  const { diffBlock } = ctx.miniPrimitives;
   for (const [name, input] of Object.entries({ write: writeInput, edit: editInput })) {
     ctx.effect(() =>
       ctx.miniMessages.registerRecord(
@@ -82,7 +81,7 @@ export function registerMutationRecords(ctx: Context) {
           summary: fileSummary,
           input: (tool) => {
             if (tool.state === 'running') return null;
-            if (tool.state === 'finished') return input(tool, diffBlock);
+            if (tool.state === 'finished') return input(tool);
           },
         }),
       ),

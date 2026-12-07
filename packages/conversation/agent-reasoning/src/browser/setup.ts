@@ -1,10 +1,11 @@
+import { recordRow } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
 function setup(ctx: Context) {
   ctx.effect(() =>
     ctx.miniMessages.registerRecord('agent-reasoning', 'reasoning', (record, { subscribe }) => {
       const body = document.createElement('p');
-      const row = ctx.miniPrimitives.recordRow(record.title, body);
+      const row = recordRow(record.title, body);
       row.classList.add('assistant-reasoning');
       const render = (entry: typeof record) => {
         body.textContent = Array.isArray(entry.content)
@@ -20,4 +21,4 @@ function setup(ctx: Context) {
   );
 }
 
-export default { inject: ['miniMessages', 'miniPrimitives'], apply: setup };
+export default { inject: ['miniMessages'], apply: setup };
