@@ -67,12 +67,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
     const state = runs.get();
     if (previous?.run !== state.run) showRun(state.run);
     if (previous?.queue !== state.queue)
-      renderQueue(
-        element('queuedMessages'),
-        state.queue,
-        (id) => void runs.cancelQueue(id)?.catch(report),
-        (id) => void runs.retryQueue(id, ctx.get('miniComposer')?.draft().options ?? {})?.catch(report),
-      );
+      renderQueue(element('queuedMessages'), state.queue, (id) => void runs.cancelQueue(id)?.catch(report));
     const composer = ctx.get('miniComposer');
     const draft = composer?.draft();
     const busy = state.status === 'loading' || draft?.awaitingAcceptance;

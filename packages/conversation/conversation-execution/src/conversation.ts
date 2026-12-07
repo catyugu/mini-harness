@@ -8,10 +8,16 @@ import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@m
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
 import { validateModelOptions } from '@mini-harness/llm/options';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, recoverInput } from './inputs.ts';
-import { assertNoPendingInput, Inbox, inboxNamespace, inboxProjection, inboxRecord } from './inbox.ts';
+import {
+  assertNoPendingInput,
+  failedSubmission,
+  Inbox,
+  inboxNamespace,
+  inboxProjection,
+  inboxRecord,
+} from './inbox.ts';
 import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
@@ -237,7 +243,11 @@ export class ConversationExecution implements ConversationExecutionPort {
     const runs = this.runHistory(id, position);
     if (!runs) return;
     const latest = runs.latest(position);
-    if (latest?.state === 'failed' && latest.inputEntryId !== null)
+    if (
+      latest?.state === 'failed' &&
+      (latest.inputEntryId !== null ||
+        this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined))
+    )
       return { ...latest, retryable: true } as const;
     return latest;
   }
@@ -362,15 +372,11 @@ export class ConversationExecution implements ConversationExecutionPort {
     const prepared = this.prepare({ ...input, origin, mode, messageId });
     this.registry.storeAttachments(id, prepared.attachments);
     log.append(prepared.record);
-    this.admitInput(id, mode, inbox);
-    return messageId;
-  }
-
-  private admitInput(id: string, mode: NonNullable<RunSubmission['mode']>, inbox: Inbox) {
     const active = this.laneTask(id);
     if (!active) this.wake(id);
     else if (this.currentRun(id)?.id === active.id && mode === 'interrupt' && !inbox.paused)
       active.cancel(interruptReason);
+    return messageId;
   }
 
   stop(id: string, runId: string) {
@@ -579,15 +585,6 @@ export class ConversationExecution implements ConversationExecutionPort {
 
   queue(id: string) {
     return this.registry.inspectLog(id, (log) => inboxProjection(log).queue());
-  }
-
-  retryQueue(id: string, itemId: string, { model, thinkingLevel }: ModelOptions) {
-    this.assertOpen();
-    this.registry.assertAvailable(id);
-    validateModelOptions(model, thinkingLevel);
-    const inbox = new Inbox(this.registry.log(id));
-    this.admitInput(id, inbox.retry(itemId, { model, thinkingLevel }), inbox);
-    return inbox.queue();
   }
 
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal) {

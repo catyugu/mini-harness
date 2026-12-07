@@ -61,7 +61,7 @@ export async function withExecutionInput(
     revisionParentId: revision?.revision.parentId,
     checkSteering(validate) {
       signal.throwIfAborted();
-      return inbox.findValidSteering(validate);
+      return inbox.findValidSteering(task.id, validate);
     },
     async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();
@@ -77,6 +77,7 @@ export async function withExecutionInput(
         return input;
       }
       return inbox.deliver(
+        task.id,
         mode,
         signal,
         (item) => prepare(item, item.mode),

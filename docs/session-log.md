@@ -123,6 +123,6 @@ A `LogRecord` supplies the data to append. A committed `SessionEntry` adds seque
 
 ## Retry identity
 
-A failed Run records the stable entry ID of its accepted input. If the Run failed before acceptance, the entry ID is null. An explicit Run retry retrieves its accepted input from the transcript entry. Missing attachment content requires user input before resubmission. Failed Inbox inputs can be retried by message ID, independently of Runs, using the original submission and updated model options.
+A failed Run records the stable entry ID of its accepted input. If the Run failed before acceptance, the entry ID is null. An explicit Run retry retrieves its accepted input from the transcript entry or, if preparation failed before acceptance, the failed Inbox submission associated with that Run. Missing attachment content requires user input before resubmission.
 
 File Preview reads stored attachment bytes through the conversation attachment endpoint. Workspace references remain part of the original user text and resolve through File Access when opened.

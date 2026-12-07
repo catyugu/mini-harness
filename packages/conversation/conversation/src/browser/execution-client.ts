@@ -1,5 +1,4 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import { browserRequest, data, payload } from '@mini-harness/ui-runtime/http';
 import type {
   RevisionInput,
@@ -33,9 +32,6 @@ export const stopRun = (id: string, runId: string) =>
 
 export const readQueue = (ctx: Context, id: string, signal: AbortSignal) =>
   browserRequest<QueueEntry[]>(ctx, path(id) + '/queue', { signal });
-
-export const retryQueuedInput = (id: string, item: string, options: ModelOptions) =>
-  data<QueueEntry[]>(path(id) + '/queue/' + encodeURIComponent(item) + '/retry', payload('POST', options));
 
 export const discardQueuedInput = (id: string, item?: string) =>
   data<QueueEntry[]>(path(id) + '/queue' + (item ? '/' + encodeURIComponent(item) : ''), {

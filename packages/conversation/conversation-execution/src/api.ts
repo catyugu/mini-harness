@@ -102,7 +102,6 @@ export interface ConversationExecutionPort {
   ): () => void;
   hasInbox(id: string, messageId: string): boolean;
   queue(id: string): QueueEntry[];
-  retryQueue(id: string, itemId: string, options: ModelOptions): QueueEntry[];
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal): QueueEntry[];
 }
 

@@ -30,7 +30,7 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 
 HTTP `POST /api/sessions/:id/runs` requires `target: { leafId }` for displayed history or `target: { runId }` for a live Run. An expired target is rejected before input is admitted. Native plugin deliveries may omit the target.
 
-`retryInput` recovers the latest failed Run's accepted transcript input. The Run projection marks this capability with `retryable`. Callers can change model options when explicitly resubmitting the recovered input. `retryQueue` requeues a failed Inbox item by message ID, optionally overriding its model options.
+`retryInput` recovers the latest failed Run's accepted transcript input or its failed Inbox submission. The Run projection marks this capability with `retryable`. Callers can change model options when explicitly resubmitting the recovered input.
 
 `runTask` admits independent plugin work in the same exclusive lane and agent scope. Tasks settlement releases the lane and wakes pending inputs. Interrupt only cancels conversation Runs.
 

@@ -709,7 +709,7 @@ test('a settlement write failure closes replay and reports a Session Log diagnos
   assert.match(summary.logError, /Injected settlement failure/);
 });
 
-test('Run retry and Inbox retry follow their respective input identities', async (t) => {
+test('retry looks up the failed delivery by its native entry identity', async (t) => {
   const mock = await createMockProvider(({ messages }) => {
     if (messages.at(-1)?.content.includes('fail this')) throw new Error('Provider rejected this request');
     return 'Earlier response';
@@ -795,29 +795,6 @@ test('Run retry and Inbox retry follow their respective input identities', async
   assert.deepEqual(execution.retryInput(session.id, acceptedId)?.missing, []);
   assert.deepEqual(execution.retryInput(session.id, acceptedId)?.attachments, [attachment]);
   assert.throws(() => execution.retryInput(session.id, failedId), /no longer the failed conversation run/);
-
-  const rejected = execution.send(session.id, {
-    message: 'Retry preparation',
-    model: { provider: 'missing-provider' },
-    origin: { source: 'user' },
-    mode: 'queue',
-  });
-  const rejectedRun = expectPresent(execution.currentRun(session.id), 'preparation attempt');
-  await assert.rejects(rejectedRun.result);
-  assert.equal(execution.info(session.id)?.retryable, undefined);
-  assert.equal(execution.retryInput(session.id, rejectedRun.id), undefined);
-  assert.equal(execution.queue(session.id).find(({ id }) => id === rejected)?.state, 'failed');
-
-  await sendRun(app.runtime.ctx, session.id, 'Unrelated successful input');
-  execution.retryQueue(session.id, rejected, { model: { provider: 'local-mock', id: 'mock-model' } });
-  const retried = expectPresent(execution.currentRun(session.id), 'retried Inbox input');
-  await retried.result;
-  assert.deepEqual(execution.queue(session.id), []);
-  assert.equal(
-    execution.history(session.id).timeline.filter(isViewMessage).find(({ id }) => id === execution.info(session.id)?.inputEntryId)?.messageId,
-    rejected,
-  );
-  assert.throws(() => execution.retryQueue(session.id, rejected, {}), /no longer failed/);
 });
 
 test(

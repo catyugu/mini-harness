@@ -10,7 +10,6 @@ import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } f
 import { DomainError } from '@mini-harness/platform/errors';
 import type { MessageOrigin } from '@mini-harness/input/message';
 import type { PreparedInput } from './execution-api.ts';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 
 export interface InboxItem extends PreparedInput {
   id: string;
@@ -21,8 +20,7 @@ type InboxEvent =
   | { type: 'enqueue'; item: InboxItem }
   | { type: 'pause' }
   | { type: 'cancel'; ids: string[] }
-  | { type: 'fail'; id: string; reason: string }
-  | { type: 'retry'; id: string; options: ModelOptions };
+  | { type: 'fail'; id: string; runId: string; reason: string };
 
 export const inboxNamespace = 'runs/inbox';
 
@@ -31,9 +29,22 @@ export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
     type: 'plugin-record',
     namespace: inboxNamespace,
     category: 'execution',
+    key:
+      event.type === 'enqueue'
+        ? 'input:' + event.item.id
+        : event.type === 'fail'
+          ? 'failure:' + event.runId
+          : undefined,
     data: event,
     attachments: event.type === 'enqueue' ? event.item.original.attachments.map(({ id }) => id) : undefined,
   };
+}
+
+export function failedSubmission(log: SessionLogReader, runId: string) {
+  const failure = recordIn<InboxEvent>(log.latest(inboxNamespace, 'failure:' + runId), inboxNamespace)?.data;
+  if (failure?.type !== 'fail') return;
+  const input = recordIn<InboxEvent>(log.latest(inboxNamespace, 'input:' + failure.id), inboxNamespace)?.data;
+  if (input?.type === 'enqueue') return input.item;
 }
 
 function queueEntry(item: InboxItem): QueueEntry {
@@ -50,7 +61,7 @@ class InboxProjection {
   private seq = 0;
   readonly seen = new Set<string>();
   readonly pending = new Map<string, InboxItem>();
-  readonly failures = new Map<string, { item: InboxItem; reason: string }>();
+  readonly failures: QueueEntry[] = [];
   paused = false;
 
   sync(log: SessionLogReader) {
@@ -85,17 +96,9 @@ class InboxProjection {
         case 'fail': {
           const item = this.pending.get(event.id);
           if (!item) throw new Error('Inbox input is not pending');
-          if (this.failures.size === 5) this.failures.delete(this.failures.keys().next().value!);
-          this.failures.set(item.id, { item, reason: event.reason });
+          if (this.failures.length === 5) this.failures.shift();
+          this.failures.push({ ...queueEntry(item), state: 'failed', reason: event.reason });
           this.pending.delete(event.id);
-          break;
-        }
-        case 'retry': {
-          const failed = this.failures.get(event.id);
-          if (!failed) throw new Error('Inbox input is not failed');
-          this.failures.delete(event.id);
-          this.pending.set(event.id, { ...failed.item, ...event.options });
-          this.paused = false;
           break;
         }
       }
@@ -107,13 +110,7 @@ class InboxProjection {
   }
 
   queue() {
-    return [
-      ...Array.from(this.pending.values(), queueEntry),
-      ...Array.from(
-        this.failures.values(),
-        ({ item, reason }): QueueEntry => ({ ...queueEntry(item), state: 'failed', reason }),
-      ),
-    ];
+    return [...Array.from(this.pending.values(), queueEntry), ...structuredClone(this.failures)];
   }
 }
 
@@ -183,36 +180,30 @@ export class Inbox {
     );
   }
 
-  retry(id: string, options: ModelOptions) {
-    const failed = this.state.failures.get(id);
-    if (!failed) throw new DomainError('conflict', 'Inbox input is no longer failed');
-    const mode = this.admit(failed.item.origin, failed.item.mode);
-    this.append({ type: 'retry', id, options });
-    return mode;
-  }
-
-  private fail(item: InboxItem, error: unknown) {
+  private fail(item: InboxItem, runId: string, error: unknown) {
     if (this.state.pending.has(item.id))
       this.append({
         type: 'fail',
         id: item.id,
+        runId,
         reason: error instanceof Error ? error.message : String(error),
       });
   }
 
-  findValidSteering(validate: (item: PreparedInput) => unknown) {
+  findValidSteering(runId: string, validate: (item: PreparedInput) => unknown) {
     for (let item = this.next('steer'); item; item = this.next('steer')) {
       try {
         validate(item);
         return true;
       } catch (error) {
-        this.fail(item, error);
+        this.fail(item, runId, error);
       }
     }
     return false;
   }
 
   async deliver<P>(
+    runId: string,
     mode: MessageMode | undefined,
     signal: AbortSignal,
     prepare: (item: InboxItem) => Promise<P>,
@@ -225,7 +216,7 @@ export class Inbox {
         prepared = await prepare(item);
       } catch (error) {
         signal.throwIfAborted();
-        this.fail(item, error);
+        this.fail(item, runId, error);
         failure = error instanceof Error ? error : new Error(String(error));
         continue;
       }

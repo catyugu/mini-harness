@@ -36,12 +36,6 @@ function setupRoutes(ctx: Context) {
     return new HttpReply(201, await sessions.fork({ sessionId: id, entryId: sourceEntryId }, { title }));
   });
   add('GET', '/api/sessions/:id/queue', ({ params }) => execution.queue(params.id));
-  add('POST', '/api/sessions/:id/queue/:item/retry', async ({ params, body }) => {
-    const input = await body();
-    if (!input || typeof input !== 'object' || Array.isArray(input))
-      throw new HttpError('invalid_input', 'Invalid retry options');
-    return execution.retryQueue(params.id, params.item, input);
-  });
   add('POST', '/api/sessions/:id/revise', async ({ params, body }) => {
     const input = await body(20 * 1024 * 1024);
     if (
