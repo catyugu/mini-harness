@@ -128,7 +128,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       accepted?: (info: RunInfo) => void;
     } = {},
   ) {
-    const record = this.registry.assertAvailable(id);
+    this.registry.assertAvailable(id);
     const log = this.registry.log(id);
     const pending = admission ? undefined : new Set(new Inbox(log).pending().map(({ id }) => id));
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
@@ -145,7 +145,7 @@ export class ConversationExecution implements ConversationExecutionPort {
             log,
             task,
             (event) => run.publish(event),
-            (input) => strategy.execute(ctx, record, input),
+            (input) => strategy.execute(ctx, id, input),
             opening,
           ),
         );
@@ -155,7 +155,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     const result = task.result.finally(() => {
       if (run.writeError) throw run.writeError;
     });
-    run = new ActiveRun({ ...task, result }, pending, record.ownerId, accepted, admission?.createdAt);
+    run = new ActiveRun({ ...task, result }, pending, accepted, admission?.createdAt);
     void result.catch(() => {});
     try {
       if (!admission) recordRun(this.registry, this.projectRun(id, run));
@@ -278,7 +278,6 @@ export class ConversationExecution implements ConversationExecutionPort {
           accepted = {
             sessionId: id,
             inputEntryId: entry.id,
-            ownerId: run.ownerId,
             source: message.origin.source,
             runSource: (run.source ??= message.origin.source),
             model: message.selection?.model,

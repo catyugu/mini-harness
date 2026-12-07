@@ -1,7 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
-import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { TaskContext } from '@mini-harness/tasks/api';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm/api';
@@ -18,7 +17,7 @@ export type ModelSelectionPolicy = (
   scope: Context,
   requested: ModelOptions,
   previous: ResolvedModelOptions | undefined,
-  input: { source: InputSource; mode?: MessageMode; ownerId: string | null },
+  input: { source: InputSource; mode?: MessageMode },
 ) => ResolvedModelOptions;
 
 type PendingMode = Exclude<MessageMode, 'queue'>;
@@ -51,7 +50,7 @@ export interface RunExecutionInput {
 
 export interface RunExecution {
   readonly provider: Context;
-  execute(ctx: Context, session: SessionRecord, input: RunExecutionInput): Promise<void>;
+  execute(ctx: Context, sessionId: string, input: RunExecutionInput): Promise<void>;
 }
 
 declare module 'mini-harness/cordis' {

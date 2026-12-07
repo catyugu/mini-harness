@@ -87,7 +87,7 @@ const plugin: Plugin.Object = {
     };
     ctx.on('models/catalog-changed', revalidate);
     ctx.on('runs/input-accepted', (event) => {
-      if (event.model && event.source === 'user' && event.runSource === 'user' && !event.ownerId) {
+      if (event.model && event.source === 'user' && event.runSource === 'user') {
         void remember(event.model).catch(() => {
           /* The preference owner reports failed writes. */
         });

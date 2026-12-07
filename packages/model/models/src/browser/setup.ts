@@ -25,7 +25,7 @@ const setup = async (ctx: Context) => {
     refresh: state.refresh,
   };
   ctx.provide('miniModels', models);
-  ctx.inject(['miniComposer', 'miniRunProjection', 'miniSelection', 'miniSessions'], (composer) => {
+  ctx.inject(['miniComposer', 'miniRunProjection'], (composer) => {
     composer.on('composer/before-send', ({ model, attachments, mode }) => {
       if (composer.miniRunProjection.running()) return;
       const selected = previewModel(composer, { model }, mode);

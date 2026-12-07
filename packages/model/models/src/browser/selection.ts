@@ -9,7 +9,7 @@ export function previewModel(ctx: Context, options: ModelOptions, mode: string |
     options.model,
     history?.model,
     recent ?? undefined,
-    Boolean(ctx.miniSessions.find(ctx.miniSelection.activeConversation)?.ownerId) || mode === 'steer',
+    mode === 'steer',
   );
   for (const choice of choices) {
     const model = models.find(

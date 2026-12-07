@@ -78,7 +78,7 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
 }
 
 export default {
-  inject: ['miniModels', 'miniComposer', 'miniRunProjection', 'miniSelection', 'miniSessions', 'miniSlots'],
+  inject: ['miniModels', 'miniComposer', 'miniRunProjection', 'miniSlots'],
   apply(ctx: Context) {
     ctx.effect(() =>
       ctx.miniSlots.register('conversation.composer-primary', (signal) => mountModelControls(ctx, signal), {
