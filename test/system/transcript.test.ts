@@ -246,6 +246,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   const owner = sessions.create({ workspaceId: null });
   const source = sessions.create({ ownerId: owner.id });
   permissions.set(owner.id, 'readOnly');
+  permissions.set(source.id, 'readOnly');
   const route = '/sessions/' + source.id;
   const bytes = Buffer.from('original upload');
   const attachment = { name: 'upload.txt', mimeType: 'text/plain', data: bytes.toString('base64') };

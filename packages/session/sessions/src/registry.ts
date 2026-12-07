@@ -226,8 +226,8 @@ export class SessionRegistry implements Sessions {
     return this.publish(this.newSession(input, null));
   }
 
-  fork(origin: SessionOrigin, input: Parameters<Sessions['fork']>[1] = {}, state: readonly LogRecord[] = []) {
-    return this.createInitialized(input, origin, () => ({ initialization: state }));
+  fork(origin: SessionOrigin, input: Parameters<Sessions['fork']>[1] = {}) {
+    return this.createInitialized(input, origin);
   }
 
   createInitialized(...[input, origin, initialize]: Parameters<Sessions['createInitialized']>) {

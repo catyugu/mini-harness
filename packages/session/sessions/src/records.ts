@@ -83,7 +83,6 @@ export interface Sessions {
   fork(
     origin: SessionOrigin,
     input?: Pick<SessionCreation, 'ownerId' | 'title'>,
-    state?: readonly LogRecord[],
   ): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;

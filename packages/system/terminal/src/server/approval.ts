@@ -30,7 +30,7 @@ export function toolPermission(
   sessionId: string,
   name: string,
 ): ConversationPermission | undefined {
-  const mode = caller.get('harnessConversationPermissions')?.effective(sessionId) ?? 'standard';
+  const mode = caller.get('harnessConversationPermissions')?.get(sessionId) ?? 'standard';
   if (mode === 'readOnly' || caller.get('harnessToolPolicy')?.(sessionId, { name }) === false) return;
   return mode;
 }
@@ -217,9 +217,13 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
   }
 
   ctx.on('conversation/permission-changed', (id) => {
-    const mode = ctx.get('harnessConversationPermissions')?.effective(id);
-    if (mode === 'fullAccess') settleSession(id, 'fullAccess');
-    else if (mode === 'readOnly') settleSession(id, 'cancelled');
+    const caller = ctx.harnessProfileScopes.context(`session:${id}`);
+    for (const { kind, info, settle } of pending.values()) {
+      if (info.sessionId !== id) continue;
+      const mode = toolPermission(caller, id, kind === 'command' ? 'shell' : 'terminal_open');
+      if (!mode) settle('cancelled');
+      else if (mode === 'fullAccess') settle('fullAccess');
+    }
   });
   ctx.effect(() => {
     const logFault = (event: Event) => settleSession((event as CustomEvent<string>).detail, 'cancelled');

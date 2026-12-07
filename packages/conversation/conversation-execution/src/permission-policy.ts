@@ -32,12 +32,7 @@ const plugin: Plugin.Object = {
       for (const affected of sessions.descendants([id]))
         ctx.emit('conversation/permission-changed', affected);
     }
-    ctx.provide('harnessConversationPermissions', {
-      get,
-      set,
-      effective: (id) => (restricted(id) ? 'readOnly' : get(id)),
-      record: permissionRecord,
-    });
+    ctx.provide('harnessConversationPermissions', { get, set });
     ctx.provide(
       'harnessToolPolicy',
       (id, tool) => !restricted(id) || tool.tags?.includes('readOnly') === true,
