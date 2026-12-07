@@ -221,6 +221,29 @@ test('fresh initialization publishes committed records and original uploads toge
   );
 });
 
+test('fork titles inherit the current source title and remain independent', async (t) => {
+  const sessions = new SessionRegistry(new MemorySessionPersistence());
+  t.after(() => sessions.dispose());
+  const source = sessions.create();
+  sessions.rename(source.id, 'Original title', 'auto');
+
+  const branch = await sessions.fork({ sessionId: source.id, entryId: null });
+  assert.equal(branch.title, 'Branch · Original title');
+  const nested = await sessions.fork({ sessionId: branch.id, entryId: null });
+  assert.equal(nested.title, 'Branch · Branch · Original title');
+
+  sessions.rename(source.id, 'Renamed source');
+  assert.equal(sessions.rename(branch.id, 'Automatic title', 'auto').title, 'Branch · Original title');
+  assert.equal(sessions.rename(branch.id, 'Custom title').title, 'Custom title');
+  assert.equal(sessions.get(nested.id)?.title, 'Branch · Branch · Original title');
+
+  const explicit = await sessions.fork({ sessionId: source.id, entryId: null }, { title: 'Explicit title' });
+  assert.equal(explicit.title, 'Explicit title');
+  const long = sessions.create({ title: 'x'.repeat(140) });
+  const truncated = await sessions.fork({ sessionId: long.id, entryId: null });
+  assert.equal(truncated.title, 'Branch · ' + 'x'.repeat(131));
+});
+
 test('snapshot initialization failures are cleaned and an uncertain publication is resolved from the catalog', async (t) => {
   let destination: SessionRecord | undefined;
   class InterruptedSnapshot extends MemorySessionPersistence {
