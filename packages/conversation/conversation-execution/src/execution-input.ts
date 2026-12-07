@@ -1,8 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
+import { waitFor } from '@mini-harness/platform/wait';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { isDeepStrictEqual } from 'node:util';
-import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
-import type { NativeUserMessage } from '@mini-harness/llm/api';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks/api';
@@ -36,35 +35,29 @@ export async function withExecutionInput(
   let pendingRevision = revision;
   const inbox = new Inbox(log);
 
-  function waitForInput() {
-    signal.throwIfAborted();
-    if (!inputRestriction()) return;
-    return new Promise<void>((resolve, reject) => {
-      const unlisten = ctx.on('conversation/input-restriction-changed', (sessionId) => {
-        if (sessionId !== log.sessionId || inputRestriction()) return;
-        cleanup();
-        resolve();
+  async function atDelivery<T>(apply: () => T) {
+    for (;;) {
+      signal.throwIfAborted();
+      // Check the restriction and write to the log in the same turn.
+      if (!inputRestriction()) return apply();
+      const { promise, resolve } = Promise.withResolvers<void>();
+      const unlisten = ctx.on('conversation/input-restriction-changed', (id) => {
+        if (id === log.sessionId) resolve();
       });
-      const abort = () => {
-        cleanup();
-        reject(signal.reason);
-      };
-      function cleanup() {
+      try {
+        await waitFor(promise, signal);
+      } finally {
         unlisten();
-        signal.removeEventListener('abort', abort);
       }
-      signal.addEventListener('abort', abort, { once: true });
-    });
+    }
   }
 
   function commit(
     { origin, original, images, model: requestedModel }: PreparedInput,
-    content: NativeUserMessage['content'],
-    selection?: ResolvedModelOptions,
+    { content, selection }: Awaited<ReturnType<PrepareDelivery>>,
     messageId?: string,
     edit?: RevisionSubmission['revision'],
   ) {
-    signal.throwIfAborted();
     const message = { role: 'user', content, timestamp: Date.now() } as const;
     const event = messageRecord({
       message,
@@ -103,26 +96,40 @@ export async function withExecutionInput(
     },
     async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();
-      if (pendingRevision) {
-        if (mode) throw new Error('Deliver the revision before draining the Inbox');
-        const submission = pendingRevision;
-        const { input, revision } = submission;
-        for (let block = waitForInput(); block; block = waitForInput()) await block;
-        const { content, selection } = await prepare(input);
-        for (let block = waitForInput(); block; block = waitForInput()) await block;
-        if (pendingRevision !== submission) throw new Error('Revision was already delivered');
-        assertNoPendingInput(log);
-        commit(input, content, selection, undefined, revision);
-        pendingRevision = undefined;
-        return input;
+      let failure: Error | undefined;
+      for (;;) {
+        const revision = pendingRevision;
+        if (revision && mode) throw new Error('Deliver the revision before draining the Inbox');
+        const item = revision ? undefined : inbox.next(mode);
+        const input = revision?.input ?? item;
+        if (!input) break;
+        const outcome = await atDelivery(async () => {
+          if (item && inbox.next(mode)?.id !== item.id) return;
+          try {
+            return { kind: 'prepared', value: await prepare(input, item?.mode) } as const;
+          } catch (error) {
+            return { kind: 'failed', error } as const;
+          }
+        });
+        if (!outcome) continue;
+        const delivered = await atDelivery(() => {
+          if (outcome.kind === 'failed') {
+            if (!item) throw outcome.error;
+            failure = outcome.error instanceof Error ? outcome.error : new Error(String(outcome.error));
+            inbox.fail(item, task.id, failure);
+            return;
+          }
+          if (revision) {
+            if (pendingRevision !== revision) throw new Error('Revision was already delivered');
+            assertNoPendingInput(log);
+          } else if (inbox.next(mode)?.id !== item?.id) return;
+          commit(input, outcome.value, item?.id, revision?.revision);
+          pendingRevision = undefined;
+          return input;
+        });
+        if (delivered) return delivered;
       }
-      return inbox.deliver(
-        task.id,
-        mode,
-        waitForInput,
-        (item) => prepare(item, item.mode),
-        (item, { content, selection }) => commit(item, content, selection, item.id),
-      );
+      if (!mode && failure) throw failure;
     },
     assistant(message, displays) {
       assertActive();

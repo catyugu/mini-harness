@@ -1,5 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
-import { type Answer, type QuestionBatch, callKey, maxCustomLength } from '../shared/questions.ts';
+import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
+import { type QuestionBatch, callKey, maxCustomLength } from '../shared/questions.ts';
+import type { Answer } from '../shared/schema.ts';
 import { labels } from './labels.ts';
 
 export interface Draft {
@@ -15,51 +17,45 @@ export function createPane(
   submit: (answers: Answer[]) => Promise<void>,
 ) {
   const { miniPrimitives: ui } = ctx;
+  const { questions } = batch;
   const title = document.createElement('strong');
-  const body = document.createElement('div');
-  body.className = 'question-pane-body ui-stack';
+  const body = fromMarkup(`<div class="ui-stack">
+    <span class="ui-meta" role="timer" hidden></span>
+    <span class="ui-meta" role="status" hidden></span>
+    <fieldset class="question-page ui-stack"></fieldset>
+    <div class="ui-row"><span class="ui-fill ui-meta"></span></div>
+    <div class="ui-row ui-wrap"></div>
+  </div>`);
+  const countdown = required(body.querySelector<HTMLElement>('[role=timer]'));
+  const status = required(body.querySelector<HTMLElement>('[role=status]'));
+  const page = required(body.querySelector('fieldset'));
+  const nav = required(body.querySelector<HTMLElement>('.ui-row'));
+  const position = required(nav.firstElementChild);
+  const actions = required(body.querySelector<HTMLElement>('.ui-wrap'));
   const pane = ui.disclosurePane(title, body);
   pane.open = draft.open;
   pane.ontoggle = () => (draft.open = pane.open);
 
-  const countdown = document.createElement('span');
-  countdown.className = 'ui-meta';
-  countdown.setAttribute('role', 'timer');
-  const page = document.createElement('fieldset');
-  page.className = 'question-page ui-stack';
-  const nav = document.createElement('div');
-  nav.className = 'question-pagination ui-row';
   const previous = ui.iconButton(labels.previous, { path: 'm15 5-7 7 7 7' });
   const next = ui.iconButton(labels.next, 'chevron');
-  const position = document.createElement('span');
-  nav.append(previous, position, next);
-  nav.hidden = batch.questions.length === 1;
-  previous.onclick = () => {
-    draft.page--;
-    renderPage();
-  };
-  next.onclick = () => {
-    draft.page++;
-    renderPage();
-  };
+  nav.prepend(previous);
+  nav.append(next);
+  previous.onclick = () => showPage(draft.page - 1);
+  next.onclick = () => showPage(draft.page + 1);
 
-  const actions = document.createElement('div');
-  actions.className = 'ui-row ui-wrap';
   const recommended = ui.button(labels.useRecommended);
   const skipAll = ui.button(labels.skipAll, 'quiet');
   const send = ui.button(labels.submit, 'primary');
   actions.append(recommended, skipAll, send);
-  const status = ui.status('');
   const error = ui.status('', 'alert');
-  body.append(countdown, status, page, nav, actions, error);
+  body.append(error);
 
-  let current = batch;
+  let deadline = 0;
   let blocked = false;
   let sending = false;
-
   function renderActions() {
     recommended.disabled = skipAll.disabled = send.disabled = sending || blocked;
-    send.disabled ||= draft.answers.some((answer) => answer === undefined);
+    send.disabled ||= draft.answers.includes(undefined);
   }
 
   async function answer(answers: Answer[]) {
@@ -76,99 +72,92 @@ export function createPane(
     }
   }
 
-  recommended.onclick = () =>
-    void answer(batch.questions.map(({ recommended }) => ({ options: recommended })));
-  skipAll.onclick = () => void answer(batch.questions.map(() => null));
+  recommended.onclick = () => void answer(questions.map(({ recommended }) => ({ options: recommended })));
+  skipAll.onclick = () => void answer(questions.map(() => null));
   send.onclick = () => {
     if (draft.answers.every((value) => value !== undefined)) void answer(draft.answers);
   };
 
-  function renderPage() {
-    const index = draft.page;
-    const question = batch.questions[index];
+  function showPage(index: number) {
+    draft.page = index;
+    previous.disabled = index === 0;
+    next.disabled = index === questions.length - 1;
+    position.textContent = index + 1 + ' / ' + questions.length;
+
+    const { text, selection, options, recommended } = questions[index];
+    const single = selection === 'single';
     const value = draft.answers[index];
-    const legend = document.createElement('legend');
-    legend.textContent = question.text;
-    const single = question.selection === 'single';
+    const legend = fromMarkup('<legend><strong></strong></legend>');
+    required(legend.firstElementChild).textContent = text;
     const hint = ui.status(value === null ? labels.skipped : single ? labels.pickOne : labels.pickMany);
     const skip = ui.button(value === null ? labels.undoSkip : labels.skip, 'quiet');
     skip.onclick = () => {
       draft.answers[index] = value === null ? undefined : null;
-      renderPage();
+      showPage(index);
     };
     page.replaceChildren(legend, hint);
-    previous.disabled = index === 0;
-    next.disabled = index === batch.questions.length - 1;
-    position.textContent = index + 1 + ' / ' + batch.questions.length;
+    page.oninput = null;
     if (value !== null) {
-      const custom = document.createElement('input');
-      custom.type = 'text';
+      const custom = fromMarkup<HTMLInputElement>('<input type="text">');
       custom.maxLength = maxCustomLength;
       custom.value = value?.custom ?? '';
-      const choices = question.options.map((option, index) => ({ ...option, index }));
-      choices.sort(
-        (a, b) =>
-          Number(question.recommended.includes(b.index)) - Number(question.recommended.includes(a.index)),
-      );
-      const inputs = choices.map(({ label, description, index: option }) => {
-        const control = document.createElement('input');
+      // Stable sorting preserves the model's option order within each group.
+      const order = options
+        .map((_, index) => index)
+        .sort((a, b) => Number(recommended.includes(b)) - Number(recommended.includes(a)));
+      const inputs = order.map((index) => {
+        const { label, description } = options[index];
+        const row = fromMarkup<HTMLLabelElement>(
+          '<label class="ui-row"><input class="ui-fixed"><span></span></label>',
+        );
+        const control = required(row.querySelector('input'));
         control.type = single ? 'radio' : 'checkbox';
         control.name = callKey(batch);
-        control.checked = value?.options.includes(option) ?? false;
-        const text = document.createElement('span');
-        text.textContent = label + (question.recommended.includes(option) ? ' · ' + labels.recommended : '');
+        control.value = String(index);
+        control.checked = value?.options.includes(index) ?? false;
+        const caption = required(row.querySelector('span'));
+        caption.textContent = label + (recommended.includes(index) ? ' · ' + labels.recommended : '');
         if (description) {
-          const detail = document.createElement('small');
-          detail.className = 'ui-meta';
+          const detail = fromMarkup('<small class="ui-meta"></small>');
           detail.textContent = description;
-          text.append(detail);
+          caption.append(detail);
         }
-        const row = document.createElement('label');
-        row.className = 'question-option';
-        row.append(control, text);
         page.append(row);
-        control.onchange = () => {
-          if (single) custom.value = '';
-          updateDraft();
-        };
-        return { control, option };
+        return control;
       });
-      const updateDraft = () => {
-        const options = inputs.filter(({ control }) => control.checked).map(({ option }) => option);
+      page.append(ui.field(labels.other, custom));
+      page.oninput = ({ target }) => {
+        if (target !== custom && single) custom.value = '';
         const text = custom.value.trim();
+        if (single && text) for (const input of inputs) input.checked = false;
+        const options = inputs.filter((input) => input.checked).map((input) => Number(input.value));
         draft.answers[index] = options.length || text ? { options, custom: text || undefined } : undefined;
         renderActions();
       };
-      custom.oninput = () => {
-        if (single && custom.value.trim()) for (const { control } of inputs) control.checked = false;
-        updateDraft();
-      };
-      page.append(ui.field(labels.other, custom));
     }
     page.append(skip);
     renderActions();
   }
 
-  function tick(now: number) {
-    const remaining =
-      current.state === 'waiting' ? Math.max(0, Math.ceil((current.deadline - now) / 1000)) : 0;
-    const text = remaining ? labels.waiting + ' · ' + remaining + ' s' : '';
-    if (countdown.textContent !== text) countdown.textContent = text;
-    countdown.hidden = !remaining;
-  }
-
-  function update(next: QuestionBatch, restricted: boolean) {
-    current = next;
-    blocked = restricted;
-    title.textContent = labels.questions + ' · ' + batch.questions.length + ' · ' + labels[next.state];
-    const queued = next.state === 'queued';
-    status.textContent = queued ? labels.queued : blocked ? labels.blocked : '';
-    status.hidden = !status.textContent;
-    page.hidden = actions.hidden = queued;
-    nav.hidden = queued || batch.questions.length === 1;
-    renderActions();
-  }
-
-  renderPage();
-  return { pane, update, tick };
+  showPage(draft.page);
+  return {
+    pane,
+    tick(now: number) {
+      const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
+      const text = remaining ? labels.waiting + ' · ' + remaining + ' s' : '';
+      if (countdown.textContent !== text) countdown.textContent = text;
+      countdown.hidden = !remaining;
+    },
+    update(next: QuestionBatch, restricted: boolean) {
+      deadline = next.state === 'waiting' ? next.deadline : 0;
+      blocked = restricted;
+      title.textContent = labels.questions + ' · ' + questions.length + ' · ' + labels[next.state];
+      const queued = next.state === 'queued';
+      status.textContent = queued ? labels.queued : blocked ? labels.blocked : '';
+      status.hidden = !status.textContent;
+      page.hidden = actions.hidden = queued;
+      nav.hidden = queued || questions.length === 1;
+      renderActions();
+    },
+  };
 }

@@ -1,16 +1,8 @@
+import type { Question } from './schema.ts';
+
 export const toolName = 'ask_user_question';
 
-export interface Question {
-  text: string;
-  selection: 'single' | 'multiple';
-  options: { label: string; description?: string }[];
-  recommended: number[];
-}
-
-/** Null means the user explicitly skipped this question. */
-export type Answer = { options: number[]; custom?: string } | null;
-
-export interface QuestionCall {
+interface QuestionCall {
   runId: string;
   callId: string;
 }

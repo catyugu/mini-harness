@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { sendRun, toolRecords } from '../support/runs.ts';
-import type { SessionLogPort } from '@mini-harness/sessions/records';
 import {
   isUserRecord,
   messageRecord,
@@ -174,35 +173,24 @@ test(
     await app.runtime.start();
     const restarted = app.runtime.ctx;
     const web = restarted.harnessWeb;
-    const base = 'http://127.0.0.1:' + (await web.listen(0));
+    const url = 'http://127.0.0.1:' + (await web.listen(0)) + '/api' + path;
     const headers = { Authorization: 'Bearer ' + web.token, 'Content-Type': 'application/json' };
-    const recovered = await fetch(base + '/api' + path, { headers });
-    assert.equal((await recovered.json()).batches[0].state, 'pending');
-    const answer = await fetch(base + '/api' + path, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(valid),
-    });
-    assert.equal(answer.status, 200);
+    const getState = async () => (await (await fetch(url, { headers })).json()).batches[0].state;
+    assert.equal(await getState(), 'pending');
+    assert.equal((await fetch(url, { method: 'POST', headers, body: JSON.stringify(valid) })).status, 200);
     const restartedExecution = restarted.harnessConversationExecution;
     await restartedExecution.currentRun(id)?.result;
     const answeredLeaf = expectPresent(
       restarted.harnessSessions.historyPosition(id)?.leafId,
       'answered branch',
     );
-    assert.equal(
-      (await (await fetch(base + '/api' + path, { headers })).json()).batches[0].state,
-      'answered',
-    );
+    assert.equal(await getState(), 'answered');
     restartedExecution.selectBranch(id, { leafId: unansweredLeaf, expectedLeafId: answeredLeaf });
-    assert.equal((await (await fetch(base + '/api' + path, { headers })).json()).batches[0].state, 'pending');
+    assert.equal(await getState(), 'pending');
     restartedExecution.selectBranch(id, { leafId: answeredLeaf, expectedLeafId: unansweredLeaf });
-    assert.equal(
-      (await (await fetch(base + '/api' + path, { headers })).json()).batches[0].state,
-      'answered',
-    );
+    assert.equal(await getState(), 'answered');
     await restarted.harnessSessions.delete([id]);
-    assert.equal((await fetch(base + '/api' + path, { headers })).status, 404);
+    assert.equal((await fetch(url, { headers })).status, 404);
   },
 );
 
@@ -211,7 +199,7 @@ test('an unsettled Run can recover a recorded question whose outcome was interru
   const { harnessSessions: sessions } = app.runtime.ctx;
   const { id } = sessions.create();
   const runId = 'interrupted-run';
-  const log: SessionLogPort = sessions.log(id);
+  const log = sessions.log(id);
   log.append({
     type: 'plugin-record',
     category: 'execution',

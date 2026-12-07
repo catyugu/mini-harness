@@ -943,18 +943,31 @@ test('revision cannot take pending input onto a different branch', async (t) => 
 
   const entered = gate();
   const release = gate();
-  const remove = ctx.on('runs/setup', async () => {
+  const remove = ctx.on('runs/prepare-input', async (content) => {
     entered.release();
     await release.promise;
+    return content;
   });
+  let waitingForApproval = false;
+  const unblock = ctx.on('conversation/input-restriction', (sessionId) =>
+    sessionId === id && waitingForApproval ? 'Waiting for approval' : undefined,
+  );
   let queued: string;
   const revision = execution.reviseAndStart(id, edit);
   try {
     await entered.promise;
+    const run = expectPresent(execution.currentRun(id), 'revising Run');
     queued = execution.send(id, { message: 'Input received during the edit', mode: 'queue' });
+    waitingForApproval = true;
+    release.release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(execution.currentRun(id)?.id, run.id);
+    assert.equal(execution.history(id).leafId, originalLeaf);
   } finally {
     remove();
+    unblock();
     release.release();
+    ctx.emit('conversation/input-restriction-changed', id);
   }
   const rejected = await revision;
   assert.equal(rejected.state, 'failed');
