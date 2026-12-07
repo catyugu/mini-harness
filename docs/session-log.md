@@ -6,7 +6,7 @@ open or write session files.
 
 ## Files and ownership
 
-[Session FS](../packages/session-fs/README.md) is the default persistence provider. [Sessions](../packages/sessions/README.md) owns conversation and record semantics across providers.
+[Session FS](../packages/session/session-fs/README.md) is the default persistence provider. [Sessions](../packages/session/sessions/README.md) owns conversation and record semantics across providers.
 
 `~/.mini-harness/sessions.json` is the conversation catalog. Each record
 contains `id`, `workspaceId`, `parentId`, `title`, `titleSource` and `createdAt`.
@@ -25,7 +25,7 @@ native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 `parentId`, an ISO timestamp and a SHA-256 checksum. Native IDs contain 32
 hexadecimal characters.
 
-The [model request ledger](../packages/conversation-execution/README.md) uses the `runs/model-requests` namespace. A `model-request` entry stores request settings, purpose and `taskId` before streaming. A manual compaction has a Task ID even when it runs outside a Conversation Run. Its parent identifies the active branch snapshot. Each `model-attempt` entry references its request ID and stores timing and provider usage when available. The optional Model Audit plugin stores replay data separately in `runs/model-audit`. Its `messagesPatch` splices only changed messages into the request's branch snapshot, including transforms and compaction inputs.
+The [model request ledger](../packages/conversation/conversation-execution/README.md) uses the `runs/model-requests` namespace. A `model-request` entry stores request settings, purpose and `taskId` before streaming. A manual compaction has a Task ID even when it runs outside a Conversation Run. Its parent identifies the active branch snapshot. Each `model-attempt` entry references its request ID and stores timing and provider usage when available. The optional Model Audit plugin stores replay data separately in `runs/model-audit`. Its `messagesPatch` splices only changed messages into the request's branch snapshot, including transforms and compaction inputs.
 A content-addressed `tool-schema` record stores each distinct advertised tool list once
 per conversation. Model requests refer to its SHA-256 hash via `toolSchema`.
 `requestSnapshot(log, id)` from `mini-harness/conversation-execution/model-audit` reconstructs the validated exact model-visible

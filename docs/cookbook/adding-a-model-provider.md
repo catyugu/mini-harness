@@ -6,13 +6,13 @@ A provider pairs model discovery with a streaming adapter. The complete [local e
 
 Implement `ModelSource` from `mini-harness/models`. The example lists `example/echo` and resolves that choice to its text-only capabilities. Use the optional `available` method when model discovery is asynchronous.
 
-Use the catalog to publish choices and capabilities. Keep connection details and credentials in the provider implementation. [Models](../../packages/models/README.md) owns catalog selection and the relationship between model sources and adapters.
+Use the catalog to publish choices and capabilities. Keep connection details and credentials in the provider implementation. [Models](../../packages/model/models/README.md) owns catalog selection and the relationship between model sources and adapters.
 
 ## 2. Translate the native stream
 
 Implement `LlmAdapter` from `mini-harness/llm`. The example reads the last user message, emits a `text-delta`, then emits a `done` event containing the complete native assistant message.
 
-For a real provider, pass the request signal through to network I/O, translate tool calls and reasoning explicitly, and preserve required provider continuation/signature data. A terminal message includes the full response, not only its final chunk. Do not emit a completed answer after cancellation. [LLM](../../packages/llm/README.md) defines the supported content and failure contracts.
+For a real provider, pass the request signal through to network I/O, translate tool calls and reasoning explicitly, and preserve required provider continuation/signature data. A terminal message includes the full response, not only its final chunk. Do not emit a completed answer after cancellation. [LLM](../../packages/model/llm/README.md) defines the supported content and failure contracts.
 
 ## 3. Register and enable it
 

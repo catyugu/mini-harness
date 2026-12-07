@@ -1,14 +1,14 @@
 # Frontend composition
 
-The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do.
+The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/web/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do.
 
 | Layer                                                          | Owner                                                   |
 | -------------------------------------------------------------- | ------------------------------------------------------- |
-| Visual tokens and scheme                                       | [UI Theme](../../packages/ui-theme/README.md)           |
-| Controls, icons and sanitized Markdown                         | [UI Primitives](../../packages/ui-primitives/README.md) |
-| Outlet registry and renderer selection                         | [UI Slots](../../packages/ui-slots/README.md)           |
-| Responsive frame, pages, dialogs and workspace tabs            | [UI Layout](../../packages/ui-layout/README.md)         |
-| Conversation selection, drafts, history and composer contracts | [Conversation](../../packages/conversation/README.md)   |
+| Visual tokens and scheme                                       | [UI Theme](../../packages/ui/ui-theme/README.md)           |
+| Controls, icons and sanitized Markdown                         | [UI Primitives](../../packages/ui/ui-primitives/README.md) |
+| Outlet registry and renderer selection                         | [UI Slots](../../packages/ui/ui-slots/README.md)           |
+| Responsive frame, pages, dialogs and workspace tabs            | [UI Layout](../../packages/ui/ui-layout/README.md)         |
+| Conversation selection, drafts, history and composer contracts | [Conversation](../../packages/conversation/conversation/README.md)   |
 | Configuration UI contributions                                 | [Settings](../../packages/settings/README.md)           |
 
 A feature contributes a page, renderer or command rather than replacing the application shell. A keyed renderer can replace presentation while keeping drafts, selection and the Run projection. Mounting and disposal belong to the appropriate activation or view lifetime; do not retain a removed view's signal or listeners. Shared primitives and tokens are optional building blocks; features can supply arbitrary native DOM and their own styles. The startup stylesheet declares the reset, theme, primitives and layout layers. Unlayered feature styles override these defaults regardless of activation order. Verify narrow and wide layouts.

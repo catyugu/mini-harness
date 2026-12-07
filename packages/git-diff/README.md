@@ -29,4 +29,4 @@ Views refresh on file invalidations, window focus and tab activation, and expose
 
 [Git inspection tests](tests/git.test.ts) cover staged, unstaged and untracked files, repository handling and out-of-scope paths. [File-view tests](../../test/browser/files.spec.ts) cover diff tabs and refreshing after an agent write.
 
-See [Workspaces](../workspaces/README.md), [File Access](../file-access/README.md), [UI Layout](../ui-layout/README.md), and [frontend composition](../../docs/subsystems/frontend.md).
+See [Workspaces](../workspaces/README.md), [File Access](../files/file-access/README.md), [UI Layout](../ui/ui-layout/README.md), and [frontend composition](../../docs/subsystems/frontend.md).

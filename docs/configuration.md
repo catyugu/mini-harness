@@ -9,10 +9,10 @@ The application uses `~/.mini-harness` (or `MINI_HARNESS_HOME`) for private runt
 | Plugin schemas and browser resources                            | [Plugin SDK](plugins.md)                                                  |
 | Runtime scope identities and scoped service replacement         | [Scoped providers](scoped-providers.md)                                   |
 | Settings UI and configuration contributions                     | [Settings](../packages/settings/README.md)                                |
-| Provider definitions, credentials, model preference             | [Models](../packages/models/README.md)                                    |
+| Provider definitions, credentials, model preference             | [Models](../packages/model/models/README.md)                                    |
 | Workspace roots                                                 | [Workspaces](../packages/workspaces/README.md)                            |
-| Conversation permissions, records and attachments               | [Sessions](../packages/sessions/README.md)                                |
-| Command and terminal execution                                  | [Terminal](../packages/terminal/README.md) and [security](../SECURITY.md) |
+| Conversation permissions, records and attachments               | [Sessions](../packages/session/sessions/README.md)                                |
+| Command and terminal execution                                  | [Terminal](../packages/system/terminal/README.md) and [security](../SECURITY.md) |
 
 The built-in [base](../profiles/base.yml) and [Web](../profiles/web.yml) bundles declare the shipped entries. A plugin's native Config schema supplies its actual defaults and validation; read the owning package for semantics. Entry activation and settings updates are coordinated by the Profile, not by independent feature-specific settings files.
 

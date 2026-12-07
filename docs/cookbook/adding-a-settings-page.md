@@ -6,7 +6,7 @@ Use the native Entry Config schema as the source of truth. Register a plugin-own
 
 The [Greeting service](../examples/greeting-service/plugin.ts) defines a prefix with `defineConfig` from `mini-harness/configuration`. [Task notes](../examples/task-notes/plugin.ts) adds a label with a default and a refinement that rejects blank strings. Native schema validation supplies the effective config before activation.
 
-For a non-live plugin, read the validated `config` argument in `apply`. For a live plugin, read the current Entry configuration or react to the native update event; do not capture a stale initial value. Task notes reads `harnessPluginSettings.get('label')` when it needs the current label. See [Plugin API](../../packages/plugin-api/README.md) for configuration contracts.
+For a non-live plugin, read the validated `config` argument in `apply`. For a live plugin, read the current Entry configuration or react to the native update event; do not capture a stale initial value. Task notes reads `harnessPluginSettings.get('label')` when it needs the current label. See [Plugin API](../../packages/plugins/plugin-api/README.md) for configuration contracts.
 
 ## 2. Bind a custom control
 

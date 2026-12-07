@@ -1,0 +1,36 @@
+# Files
+
+Files supplies agent file tools, a browser directory tree and `@` path completion. It owns file inspection and edit behavior. [File Preview](../file-preview/README.md) and [Git Diff](../../git-diff/README.md) own their separate views.
+
+## Usage and activation
+
+The shipped Profile enables the `files` entry. Users can disable it in Plugins. When a conversation has a workspace, its model can use the registered tools:
+
+| Tool    | Observable behavior                                                                                                                                                        |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read`  | Read UTF-8 text with 1-based line offsets, or a supported image. Directories produce a message directing the caller to `ls`.                                               |
+| `write` | Create or replace a UTF-8 file and create missing parent directories.                                                                                                      |
+| `edit`  | Apply an ordered list of exact replacements. Each `oldText` must occur exactly once in the current intermediate text; all replacements are checked before the final write. |
+| `ls`    | List directory entries.                                                                                                                                                    |
+| `find`  | Find workspace-relative paths by glob.                                                                                                                                     |
+| `grep`  | Search UTF-8 files with a literal or RE2 pattern.                                                                                                                          |
+
+The [tool definitions](src/server/tools.ts) own the argument schemas and limits. For example, `read` accepts `{ "path": "README.md", "offset": 1, "limit": 80 }`, and `edit` accepts `{ "path": "notes.txt", "edits": [{ "oldText": "draft", "newText": "reviewed" }] }`. Read and search tools carry the `readOnly` tag; `write` and `edit` do not.
+
+The browser entry registers a workspace-owned directory tab, composer path completion, and conversation cards for `write` and `edit`. Successful cards show the submitted text or a preview of the ordered replacements from the recorded arguments, including on history replay. The edit preview reads at most 16,384 UTF-16 code units from the submitted replacements. Failed cards show the attempted arguments with the tool error. Open tabs and their lifetime are handled by [UI Layout](../../ui/ui-layout/README.md). Files does not own the selected conversation or a second workspace catalog.
+
+## Policy and extension points
+
+The base plugin requires File Access, application paths, Sessions and Tools. Each tool factory resolves the conversation's workspace and looks up `harnessFileAccess` through the caller's scoped Context. Missing workspaces hide the tools; a missing selected provider produces an unavailable error.
+
+Agent `read` and `ls` use the selected provider's native filesystem access. Absolute paths are accepted, and relative paths resolve from the workspace. Writes, edits, search, the browser tree and path completion use a workspace view that excludes the application's private state directory. Search respects `.gitignore`, skips link traversal and uses bounded traversal and output. [File Access](../file-access/README.md) defines link behavior. UTF-8 text validation, supported image detection, truncation and search budgets live in [tools.ts](src/server/tools.ts) and [search.ts](src/server/search.ts).
+
+The `files-web` adapter consumes the Files service. It serves `/api/workspaces/:id/files/tree` and `/api/workspaces/:id/files/search` and publishes the browser module. The routes use the same prepared workspace/session scope and File Access provider as other workspace views. Successful mutations emit `workspace/files-changed`. The Workspaces Web adapter turns those events into `files` projection revisions.
+
+There is no public `mini-harness/files` SDK constructor or Files Config schema. Extensions register their own tools through [Tools](../../tools/README.md), provide a File Access implementation, or contribute a view through [UI Layout](../../ui/ui-layout/README.md). They should not import this package's private tool factory.
+
+## Lifetime and testing
+
+Files owns the tools and its Web adapter owns the routes. The browser companion owns the tab and completion contributions. Tool invocations use their Task cancellation signal; file mutations rely on File Access's atomic publication. Unloading the feature removes its contributions without changing workspace files.
+
+[Policy tests](tests/policy.test.ts) cover explicit reads and workspace-scoped search and writes. [Files browser tests](../../../test/browser/files.spec.ts) cover directory navigation, previews and replay of write and edit cards. See [frontend coordination](../../../docs/subsystems/frontend.md) for the neighboring view owners.
