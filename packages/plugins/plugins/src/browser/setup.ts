@@ -116,7 +116,9 @@ function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: (
     section.prepend(back);
     required(section.querySelector('.plugin-symbol')).append(icon(plugin.icon ?? 'plugin'));
     required(section.querySelector('h1')).textContent = plugin.title;
-    required(section.querySelector('p')).textContent = plugin.description;
+    const description = required(section.querySelector('p'));
+    description.textContent = plugin.description;
+    description.hidden = !plugin.description;
     const diagnostics = document.createElement('p');
     diagnostics.className = 'hint';
     diagnostics.textContent = plugin.error ?? '';
@@ -229,7 +231,9 @@ function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: (
           open.onclick = () => detail(plugin);
           required(row.querySelector('.plugin-symbol')).append(icon(plugin.icon ?? 'plugin'));
           required(row.querySelector('strong')).textContent = plugin.title;
-          required(row.querySelector('small')).textContent = plugin.error ?? plugin.description;
+          const summary = required(row.querySelector('small'));
+          summary.textContent = plugin.error ?? plugin.description;
+          summary.hidden = !summary.textContent;
           if (plugin.external) row.append(switchFor(plugin, status));
           list.append(row);
         }

@@ -7,8 +7,3 @@ export default {
     ctx.provide('harnessChanges', new ProjectionChanges());
   },
 };
-
-export const metadata = {
-  title: 'Transport',
-  description: 'Notify the browser when server data changes.',
-};

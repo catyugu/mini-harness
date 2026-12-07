@@ -1,0 +1,4 @@
+{
+  "title": "Process",
+  "description": "Start subprocesses and native terminals with streaming output and cancellation"
+}

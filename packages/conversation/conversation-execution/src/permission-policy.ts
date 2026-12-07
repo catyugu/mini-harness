@@ -1,12 +1,6 @@
 import type { Plugin } from 'mini-harness/cordis';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { ConversationPermission } from './shared/permissions.ts';
-
-export const metadata: PluginInfo = {
-  title: 'Conversation tool policy',
-  description: 'Select tools according to the conversation mode',
-};
 
 const namespace = 'tool-policy/permission';
 const key = 'permission';

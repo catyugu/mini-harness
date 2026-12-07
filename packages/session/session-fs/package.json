@@ -8,7 +8,6 @@
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*"
   }
 }

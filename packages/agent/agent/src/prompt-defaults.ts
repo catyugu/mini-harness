@@ -71,9 +71,3 @@ const plugin: Plugin.Object = {
   },
 };
 export default plugin;
-
-export const metadata = {
-  title: 'Default Prompt',
-  description:
-    'Add built-in guidance, tool guidance, and user and workspace instructions to the agent prompt.',
-};

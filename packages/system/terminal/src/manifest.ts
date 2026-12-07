@@ -1,6 +1,5 @@
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { Type } from 'typebox';
 import { setup } from './server/setup.ts';
 import { defaultShell, shellIds } from './shared/dialects.ts';
@@ -23,11 +22,8 @@ const Config = defineConfig({
   ),
 });
 
-export const metadata: PluginInfo = {
+export const metadata = {
   publicConfig: ['shell', 'executables', 'timeoutMs', 'approvalTimeoutMs', 'maxOutputBytes'],
-  title: 'Terminal',
-  description: 'Run commands and persistent interactive terminals with the host user’s permissions.',
-  icon: 'terminal',
 };
 
 const plugin: Plugin.Object = {

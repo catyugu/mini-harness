@@ -1,10 +1,7 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { RouteHandler } from '@mini-harness/transport/routes';
 
-export const metadata: PluginInfo = {
-  title: 'Background work Web',
-  description: 'Expose background work in the Web application.',
+export const metadata = {
   browser: 'packages/background/src/browser/setup.js',
   browserStyles: ['packages/background/src/browser/style.css'],
 };

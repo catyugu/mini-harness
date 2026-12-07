@@ -1,0 +1,32 @@
+{
+  "entries": {
+    "manifests/selection.js": {
+      "title": "Model selection",
+      "description": "Select the model and thinking level for conversation input."
+    },
+    "manifests/store.js": {
+      "title": "Model store",
+      "description": "Shared provider definitions and credentials"
+    },
+    "manifests/models.js": {
+      "title": "Recent model",
+      "description": "Accepted user model selection"
+    },
+    "manifests/pi-adapter.js": {
+      "title": "Pi model adapter",
+      "description": "Model streaming via the Pi SDK"
+    },
+    "manifests/administration.js": {
+      "title": "Models",
+      "description": "Model endpoints and credentials"
+    },
+    "browser/composer.js": {
+      "title": "Model controls",
+      "description": "Select the model and reasoning effort"
+    },
+    "browser/administration.js": {
+      "title": "Model settings",
+      "description": "Manage model providers and their configuration"
+    }
+  }
+}

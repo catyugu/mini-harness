@@ -1,12 +1,6 @@
 import type { AcceptedInput } from '@mini-harness/input/message';
 import type { Plugin } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { firstInputText } from './input.ts';
-
-export const metadata: PluginInfo = {
-  title: 'Conversation Titles',
-  description: 'Name conversations after their first user input.',
-};
 
 const plugin: Plugin.Object = {
   inject: ['harnessSessions'],

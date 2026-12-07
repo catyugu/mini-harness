@@ -1,11 +1,8 @@
 import { waitFor } from '@mini-harness/platform/wait';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { HttpError, HttpReply, type RouteHandler } from '@mini-harness/transport/routes';
 import type { Context, Plugin } from 'mini-harness/cordis';
 
-export const metadata: PluginInfo = {
-  title: 'Workspaces Web',
-  description: 'Expose workspaces in the Web application.',
+export const metadata = {
   browser: 'packages/workspaces/src/browser/setup.js',
 };
 

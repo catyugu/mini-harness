@@ -2,8 +2,6 @@ import type { Context } from 'mini-harness/cordis';
 import { projectTool, toolRecord, toolRecordId } from './tool-projection.ts';
 
 export const metadata = {
-  title: 'Tool presentation',
-  description: 'Show live foreground tool progress and render tool records.',
   browser: 'packages/conversation/conversation/src/browser/tool-record.js',
 };
 

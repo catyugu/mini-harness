@@ -11,11 +11,6 @@ import {
 } from './api.ts';
 import type { ModelChoice, ModelSummary } from './vocabulary.ts';
 
-export const metadata = {
-  title: 'Model runtime',
-  description: 'Resolve model definitions and stream through their selected adapters',
-};
-
 type Contribution = {
   adapter: LlmAdapter;
   priority: number;

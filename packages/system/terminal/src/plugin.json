@@ -1,0 +1,17 @@
+{
+  "entries": {
+    "manifest.js": {
+      "title": "Terminal",
+      "description": "Run commands and persistent interactive terminals with the host user’s permissions.",
+      "icon": "terminal"
+    },
+    "server/web.js": {
+      "title": "Terminal Web",
+      "description": "Expose terminal in the Web application."
+    },
+    "browser/setup.js": {
+      "title": "Terminal view",
+      "description": "Show shell output and approvals and configure terminal settings"
+    }
+  }
+}

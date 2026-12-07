@@ -1,11 +1,5 @@
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { Service, type Plugin } from 'mini-harness/cordis';
 import { Prompt } from '../prompt.ts';
-
-export const metadata: PluginInfo = {
-  title: 'Prompt',
-  description: 'System prompt composition',
-};
 
 const plugin: Plugin.Object = {
   provide: ['harnessPrompt'],

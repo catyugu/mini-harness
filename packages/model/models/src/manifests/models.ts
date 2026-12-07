@@ -4,7 +4,6 @@ import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { AcceptedInput } from '@mini-harness/input/message';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 
 const Config = defineConfig(
   Type.Object(
@@ -26,11 +25,6 @@ const Config = defineConfig(
     { additionalProperties: false },
   ),
 );
-
-export const metadata: PluginInfo = {
-  title: 'Recent model',
-  description: 'Accepted user model selection',
-};
 
 const plugin: Plugin.Object = {
   Config,

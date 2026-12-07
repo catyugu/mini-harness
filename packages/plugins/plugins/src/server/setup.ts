@@ -8,19 +8,19 @@ import type { PluginMetadata } from '../shared/metadata.ts';
 
 function presentation(declaration: ProfileEntry, entry: Entry | undefined): PluginInfo {
   const module = declaration.module ?? declaration.browser;
-  const description = module || '';
   const fallback = {
     title: declaration.id.replace(
       /(^|[-:])(\w)/g,
       (_, prefix, letter) => (prefix ? ' ' : '') + letter.toUpperCase(),
     ),
-    description,
+    description: '',
   };
   let staticInfo: Partial<PluginInfo> | undefined;
-  if (module && !module.startsWith('mini-harness/')) {
+  if (module) {
     try {
       const path = fileURLToPath(
-        entry?.module?.url ?? resolveModule(module, declaration.source ?? declaration.browserSource),
+        entry?.module?.url ??
+          resolveModule(module, declaration.module ? declaration.source : declaration.browserSource),
       );
       staticInfo = readPluginPackage(path).metadata as Partial<PluginInfo>;
     } catch {

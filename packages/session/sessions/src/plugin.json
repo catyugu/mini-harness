@@ -1,0 +1,12 @@
+{
+  "entries": {
+    "manifest.js": {
+      "title": "Sessions",
+      "description": "Session identity and durable history"
+    },
+    "web.js": {
+      "title": "Sessions Web",
+      "description": "Expose conversation storage and search over HTTP"
+    }
+  }
+}

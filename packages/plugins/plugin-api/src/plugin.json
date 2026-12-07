@@ -1,0 +1,12 @@
+{
+  "entries": {
+    "data.js": {
+      "title": "Plugin data",
+      "description": "Store plugin-owned state and secrets"
+    },
+    "scope-binding.js": {
+      "title": "Profile scopes",
+      "description": "Bind configured plugin scopes to application resources"
+    }
+  }
+}

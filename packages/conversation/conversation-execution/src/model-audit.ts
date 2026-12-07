@@ -103,11 +103,6 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-export const metadata = {
-  title: 'Model Audit',
-  description: 'Record replayable model requests and execution diagnostics',
-};
-
 const plugin: Plugin.Object = {
   provide: ['harnessModelAudit'],
   apply(ctx) {

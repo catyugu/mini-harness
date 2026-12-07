@@ -2,11 +2,6 @@ import type { Context } from 'mini-harness/cordis';
 import { RouteRegistry } from './router.ts';
 import { Upgrades } from './upgrade.ts';
 
-export const metadata = {
-  title: 'HTTP Routing',
-  description: 'Route HTTP requests and connection upgrades to plugin handlers.',
-};
-
 export default {
   provide: ['harnessRoutes', 'harnessUpgrades'],
   apply(ctx: Context) {

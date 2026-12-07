@@ -34,11 +34,6 @@ function reasoningRecords() {
   };
 }
 
-export const metadata = {
-  title: 'Agent reasoning',
-  description: 'Show the reasoning returned by the model in conversation history',
-};
-
 export default {
   apply(ctx) {
     ctx.on('runs/agent-event', reasoningRecords());

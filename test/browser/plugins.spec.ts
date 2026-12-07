@@ -39,10 +39,31 @@ export function apply(ctx) {
 }
 `,
       );
-      addWebProfileEntries(paths, [{ id: 'ui-example', browser: '../../plugins/ui-example/web.js' }]);
+      addWebProfileEntries(paths, [
+        { id: 'ui-example', browser: '../../plugins/ui-example/web.js' },
+        { id: 'session-helper', disabled: true },
+      ]);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);
+  const response = await page.request.get(host.url + '/api/plugins', {
+    headers: { Authorization: 'Bearer ' + host.token },
+  });
+  expect(response.ok()).toBe(true);
+  const plugins: { id: string; description: string; external: boolean }[] = await response.json();
+  const catalog = new Map(plugins.map((plugin) => [plugin.id, plugin]));
+  expect(catalog.get('composer')).toMatchObject({
+    description: 'Manage message drafts and submit conversation input',
+  });
+  expect(catalog.get('history')).toMatchObject({ description: 'Display messages and execution details' });
+  expect(catalog.get('session-helper')).toMatchObject({
+    description: 'Copy messages, revise input and fork conversation history',
+    state: 'disabled',
+  });
+  expect(catalog.get('ui-example')).toMatchObject({ title: 'UI example', description: '' });
+  for (const plugin of plugins.filter(({ external }) => !external))
+    expect(plugin.description).not.toMatch(/^\s*$|^mini-harness\//);
+
   const entry = page.getByRole('button', { name: 'Open example settings' });
   await entry.click();
   const input = page.getByRole('textbox', { name: 'Display name' });

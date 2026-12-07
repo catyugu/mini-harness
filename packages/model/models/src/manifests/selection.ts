@@ -21,11 +21,6 @@ const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
   };
 };
 
-export const metadata = {
-  title: 'Model selection',
-  description: 'Select the model and thinking level for conversation input.',
-};
-
 export default {
   provide: ['harnessModelSelection'],
   apply(ctx: Context) {

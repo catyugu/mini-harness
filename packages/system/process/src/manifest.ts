@@ -1,13 +1,7 @@
 import type { Plugin } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { ProcessPort } from './api.ts';
 import { startProcess } from './executor.ts';
 import { startTerminal } from './terminal.ts';
-
-export const metadata: PluginInfo = {
-  title: 'Process',
-  description: 'Start subprocesses and native terminals with streaming output and cancellation',
-};
 
 const plugin: Plugin.Object = {
   provide: ['harnessProcess'],

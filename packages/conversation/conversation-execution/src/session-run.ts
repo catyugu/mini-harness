@@ -276,11 +276,6 @@ async function runAgent(
   });
 }
 
-export const metadata = {
-  title: 'Agent execution strategy',
-  description: 'Compose agent turns, models and tools for conversation runs',
-};
-
 const plugin: Plugin.Object = {
   inject: ['harnessSessions'],
   provide: ['harnessRunExecution'],

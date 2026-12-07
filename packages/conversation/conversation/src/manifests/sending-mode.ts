@@ -21,8 +21,6 @@ export const Config = defineConfig(
 
 export const metadata = {
   publicConfig: ['messageMode'],
-  title: 'Sending mode',
-  description: 'Choose how input is delivered during a conversation run',
   browser: 'packages/conversation/conversation/src/browser/conversation/sending-mode.js',
 };
 

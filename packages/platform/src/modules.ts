@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Use Node's ESM package exports and the declaring file's package environment. */
@@ -46,7 +46,14 @@ export function readPluginPackage(path: string): { root: string; metadata: Recor
       const metadata: unknown = JSON.parse(readFileSync(descriptor, 'utf8'));
       if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata))
         throw new Error('Plugin metadata must be an object: ' + descriptor);
-      return { root, metadata: metadata as Record<string, unknown> };
+      const { entries, ...common } = metadata as {
+        entries?: Record<string, Record<string, unknown>>;
+        [key: string]: unknown;
+      };
+      const key = relative(root, join(containing, basename(path)))
+        .split(sep)
+        .join('/');
+      return { root, metadata: { ...common, ...entries?.[key] } };
     }
     if (lstatSync(join(root, 'package.json'), { throwIfNoEntry: false })) return { root, metadata: {} };
     if (dirname(root) === root) return { root: containing, metadata: {} };

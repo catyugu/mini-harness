@@ -1,6 +1,5 @@
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { AgentLoop } from '../agent.ts';
 import { Type } from 'typebox';
 import { turnLimit } from '../shared/limits.ts';
@@ -14,10 +13,8 @@ const Config = defineConfig(
   ),
 );
 
-export const metadata: PluginInfo = {
+export const metadata = {
   publicConfig: ['maxTurns'],
-  title: 'Agent',
-  description: 'Model and tool execution loop',
 };
 
 const plugin: Plugin.Object = {

@@ -1,11 +1,8 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { HttpError, type RoutePort } from '@mini-harness/transport/routes';
 import type { ConversationPermissions } from './shared/permissions.ts';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 
-export const metadata: PluginInfo = {
-  title: 'Tool permissions Web',
-  description: 'Expose tool permissions in the Web application.',
+export const metadata = {
   browser: 'packages/conversation/conversation/src/browser/permissions.js',
 };
 

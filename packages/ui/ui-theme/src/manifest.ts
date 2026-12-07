@@ -1,7 +1,6 @@
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import { Type } from 'typebox';
 import type { Context } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 
 export const Config = defineConfig(
   Type.Object(
@@ -14,10 +13,8 @@ export const Config = defineConfig(
   ),
 );
 
-export const metadata: PluginInfo = {
+export const metadata = {
   publicConfig: ['appearance'],
-  title: 'Theme',
-  description: 'Application theme',
   browserStyles: ['packages/ui/ui-theme/src/browser/style.css'],
   browser: 'packages/ui/ui-theme/src/browser/setup.js',
 };

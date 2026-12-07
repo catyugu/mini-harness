@@ -1,0 +1,12 @@
+{
+  "entries": {
+    "server/manifest.js": {
+      "title": "Context Management",
+      "description": "Prepare model context, compact history and track conversation usage"
+    },
+    "server/web.js": {
+      "title": "Context Management Web",
+      "description": "Expose context management in the Web application."
+    }
+  }
+}

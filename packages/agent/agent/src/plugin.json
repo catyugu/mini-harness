@@ -1,0 +1,16 @@
+{
+  "entries": {
+    "manifests/agent.js": {
+      "title": "Agent",
+      "description": "Model and tool execution loop"
+    },
+    "manifests/prompt.js": {
+      "title": "Prompt",
+      "description": "System prompt composition"
+    },
+    "prompt-defaults.js": {
+      "title": "Default Prompt",
+      "description": "Add built-in guidance, tool guidance, and user and workspace instructions to the agent prompt."
+    }
+  }
+}

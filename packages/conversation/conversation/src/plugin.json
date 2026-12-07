@@ -1,0 +1,72 @@
+{
+  "entries": {
+    "browser/reasoning.js": {
+      "title": "Reasoning view",
+      "description": "Show model reasoning in conversation history"
+    },
+    "browser/conversation/attachment-input.js": {
+      "title": "Attachments",
+      "description": "Attach files to messages"
+    },
+    "browser/conversation/setup.js": {
+      "title": "Conversation",
+      "description": "Display the selected conversation and its controls"
+    },
+    "browser/conversation/composer-setup.js": {
+      "title": "Composer",
+      "description": "Manage message drafts and submit conversation input"
+    },
+    "browser/conversation/composer-view.js": {
+      "title": "Composer view",
+      "description": "Display the message editor and sending controls"
+    },
+    "browser/conversation/history.js": {
+      "title": "History",
+      "description": "Display messages and execution details"
+    },
+    "browser/navigation/setup.js": {
+      "title": "Navigation",
+      "description": "Browse, search and manage the conversation tree"
+    },
+    "manifests/sending-mode.js": {
+      "title": "Sending mode",
+      "description": "Choose how input is delivered during a conversation run"
+    },
+    "manifests/session-data.js": {
+      "title": "Session data",
+      "description": "Live conversation catalog and search"
+    },
+    "browser/workspace/setup.js": {
+      "title": "Workspace navigation",
+      "description": "Show the current workspace in the conversation header"
+    },
+    "browser/selection.js": {
+      "title": "Selection",
+      "description": "Track the active workspace and conversation"
+    },
+    "browser/conversation/run-projection.js": {
+      "title": "Run projection",
+      "description": "Keep conversation history, live updates and queued input in sync"
+    },
+    "browser/conversation/message-extensions.js": {
+      "title": "Message extensions",
+      "description": "Register record renderers and message actions"
+    },
+    "manifests/replay-web.js": {
+      "title": "Conversation replay",
+      "description": "History snapshots and run event replay"
+    },
+    "browser/permissions-view.js": {
+      "title": "Tool policy view",
+      "description": "Display tool policy controls for the current conversation"
+    },
+    "browser/conversation/sending-mode-view.js": {
+      "title": "Sending mode view",
+      "description": "Display the delivery mode selector in the composer"
+    },
+    "browser/workspace/tabs.js": {
+      "title": "Workspace tabs",
+      "description": "Switch workspace panel tabs with the selected workspace"
+    }
+  }
+}
