@@ -14,7 +14,9 @@
     "./plugin/workspaces": "./src/manifests/workspaces.ts",
     "./plugin/workspaces-web": "./src/server/web.ts",
     "./sdk/workspaces": "./src/server/api.ts",
-    "./sdk/workspaces/browser": "./src/browser/api.ts"
+    "./sdk/workspaces/browser": "./src/browser/api.ts",
+    "./plugin/workspaces/locale/en.json": "./src/locale/workspaces/en.json",
+    "./plugin/workspaces-web/locale/en.json": "./src/locale/workspaces-web/en.json"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

@@ -10,7 +10,8 @@
     "./request": "./src/request.ts",
     "./plugin/llm": "./src/manifest.ts",
     "./sdk/llm": "./src/api.ts",
-    "./sdk/llm/vocabulary": "./src/vocabulary.ts"
+    "./sdk/llm/vocabulary": "./src/vocabulary.ts",
+    "./plugin/llm/locale/en.json": "./src/locale/llm/en.json"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

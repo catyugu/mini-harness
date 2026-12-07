@@ -6,7 +6,8 @@
   "exports": {
     "./browser/api": "./src/browser/api.ts",
     "./plugin/ui-settings": "./src/manifest.ts",
-    "./sdk/ui-settings": "./src/browser/api.ts"
+    "./sdk/ui-settings": "./src/browser/api.ts",
+    "./plugin/ui-settings/locale/en.json": "./src/locale/ui-settings/en.json"
   },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*",

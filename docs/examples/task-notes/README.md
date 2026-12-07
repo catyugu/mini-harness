@@ -47,6 +47,6 @@ Disable the plugin to release its tool, routes and browser contributions. Previo
 
 ## Read the implementation
 
-[plugin.ts](plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.ts](web.ts) binds the Entry configuration and registers record/tool renderers. [plugin.json](plugin.json) adds optional display metadata. No private workspace imports are required.
+[plugin.ts](plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.ts](web.ts) binds the Entry configuration and registers record/tool renderers. [locale/en.json](locale/en.json) supplies optional catalog metadata through the package export. No private workspace imports are required.
 
 The existing package verification builds this example against the installed SDK, packs it, installs it into a Profile and verifies activation, configuration, execution and removal. See [development](../../development.md) for the `pack:check` command and [SDK packaging](../../plugins.md) when adapting the example.

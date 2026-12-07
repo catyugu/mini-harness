@@ -15,6 +15,7 @@
   },
   "exports": {
     ".": "./plugin.js",
-    "./browser": "./web.js"
+    "./browser": "./web.js",
+    "./locale/en.json": "./locale/en.json"
   }
 }

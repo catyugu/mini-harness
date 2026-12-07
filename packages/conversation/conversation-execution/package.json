@@ -27,7 +27,15 @@
     "./sdk/conversation-execution": "./src/api.ts",
     "./sdk/conversation-execution/events": "./src/execution-events.ts",
     "./sdk/conversation-execution/strategy": "./src/execution-api.ts",
-    "./sdk/conversation-execution/model-audit": "./src/model-audit.ts"
+    "./sdk/conversation-execution/model-audit": "./src/model-audit.ts",
+    "./plugin/agent-reasoning/locale/en.json": "./src/locale/agent-reasoning/en.json",
+    "./plugin/conversation-execution/locale/en.json": "./src/locale/conversation-execution/en.json",
+    "./plugin/conversation-execution-web/locale/en.json": "./src/locale/conversation-execution-web/en.json",
+    "./plugin/model-audit/locale/en.json": "./src/locale/model-audit/en.json",
+    "./plugin/run-execution/locale/en.json": "./src/locale/run-execution/en.json",
+    "./plugin/tool-policy/locale/en.json": "./src/locale/tool-policy/en.json",
+    "./plugin/tool-policy-web/locale/en.json": "./src/locale/tool-policy-web/en.json",
+    "./plugin/tool-presentation/locale/en.json": "./src/locale/tool-presentation/en.json"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",

@@ -7,7 +7,8 @@
     "./browser/api": "./src/browser/api.ts",
     "./browser/navigation": "./src/browser/navigation.ts",
     "./plugin/file-preview": "./src/manifest.ts",
-    "./sdk/file-preview": "./src/browser/api.ts"
+    "./sdk/file-preview": "./src/browser/api.ts",
+    "./plugin/file-preview/locale/en.json": "./src/locale/file-preview/en.json"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",

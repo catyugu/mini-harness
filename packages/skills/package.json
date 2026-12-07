@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     "./plugin/skills": "./src/manifest.ts",
-    "./plugin/skills-web": "./src/server/web.ts"
+    "./plugin/skills-web": "./src/server/web.ts",
+    "./plugin/skills/locale/en.json": "./src/locale/skills/en.json",
+    "./plugin/skills-web/locale/en.json": "./src/locale/skills-web/en.json"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",

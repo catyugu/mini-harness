@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/session-fs": "./src/manifest.ts"
+    "./plugin/session-fs": "./src/manifest.ts",
+    "./plugin/session-fs/locale/en.json": "./src/locale/session-fs/en.json"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

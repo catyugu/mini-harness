@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Model Audit",
+    "description": "Record replayable model requests and execution diagnostics"
+  }
+}

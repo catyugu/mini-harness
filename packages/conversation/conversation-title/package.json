@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     "./plugin/conversation-title": "./src/manifest.ts",
-    "./plugin/default-conversation-title": "./src/default.ts"
+    "./plugin/default-conversation-title": "./src/default.ts",
+    "./plugin/conversation-title/locale/en.json": "./src/locale/conversation-title/en.json",
+    "./plugin/default-conversation-title/locale/en.json": "./src/locale/default-conversation-title/en.json"
   },
   "dependencies": {
     "@mini-harness/input": "workspace:*",

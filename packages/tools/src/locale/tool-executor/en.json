@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tool Executor",
+    "description": "Run tools requested by the model and return their results."
+  }
+}

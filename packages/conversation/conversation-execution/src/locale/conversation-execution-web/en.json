@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Conversation Execution Web",
+    "description": "Accept conversation input and expose run actions over HTTP"
+  }
+}

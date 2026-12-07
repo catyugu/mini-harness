@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/git-diff": "./src/manifest.ts"
+    "./plugin/git-diff": "./src/manifest.ts",
+    "./plugin/git-diff/locale/en.json": "./src/locale/git-diff/en.json"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

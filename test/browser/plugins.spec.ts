@@ -12,7 +12,7 @@ test('plugin settings keep their identity when renamed and disappear on disable'
     prepare(paths) {
       const folder = join(paths.plugins, 'ui-example');
       mkdirSync(folder);
-      writeJson(join(folder, 'plugin.json'), { title: 'UI example' });
+      writeJson(join(folder, 'plugin.json'), {});
       writeFileSync(
         join(folder, 'web.js'),
         `
@@ -60,7 +60,7 @@ export function apply(ctx) {
     description: 'Copy messages, revise input and fork conversation history',
     state: 'disabled',
   });
-  expect(catalog.get('ui-example')).toMatchObject({ title: 'UI example', description: '' });
+  expect(catalog.get('ui-example')).toMatchObject({ title: 'Ui Example', description: '' });
   for (const plugin of plugins.filter(({ external }) => !external))
     expect(plugin.description).not.toMatch(/^\s*$|^mini-harness\//);
 
@@ -73,7 +73,7 @@ export function apply(ctx) {
   await expect(input).toHaveValue('Keep this draft');
   await page.getByRole('button', { name: 'Close settings' }).click();
   await page.getByRole('button', { name: 'Browse plugins' }).click();
-  await page.getByRole('switch', { name: 'UI example', exact: true }).uncheck();
+  await page.getByRole('switch', { name: 'Ui Example', exact: true }).uncheck();
   await expect(entry).toHaveCount(0);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(settingsSection(page, 'Translated settings')).toHaveCount(0);
@@ -101,10 +101,7 @@ export function apply() {}
           properties: { ready: { type: 'boolean', title: 'Ready', default: false } },
         }),
       );
-      writeJson(join(folder, 'plugin.json'), {
-        title: 'Retry UI',
-        browser: 'web.js',
-      });
+      writeJson(join(folder, 'plugin.json'), { browser: 'web.js' });
       writeFileSync(
         join(folder, 'web.js'),
         `
@@ -126,7 +123,7 @@ export const provide = ["retryFixture"];
       );
       const dependent = join(paths.plugins, 'retry-dependent');
       mkdirSync(dependent);
-      writeJson(join(dependent, 'plugin.json'), { title: 'Retry dependent' });
+      writeJson(join(dependent, 'plugin.json'), {});
       writeFileSync(
         join(dependent, 'web.js'),
         `
@@ -149,7 +146,7 @@ export function apply(ctx) {
   });
   await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
-  const control = page.getByRole('switch', { name: 'Retry UI' });
+  const control = page.getByRole('switch', { name: 'Retry Ui' });
   await control.check();
   await expect(page.getByText('Saved on the server. Browser plugins failed: retry-ui')).toBeVisible();
   await expect(control).toBeChecked();

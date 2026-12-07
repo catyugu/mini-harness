@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/headless": "./src/plugin.ts"
+    "./plugin/headless": "./src/plugin.ts",
+    "./plugin/headless/locale/en.json": "./src/locale/headless/en.json"
   },
   "dependencies": {
     "@mini-harness/conversation-execution": "workspace:*",

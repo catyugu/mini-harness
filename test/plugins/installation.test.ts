@@ -120,6 +120,10 @@ test(
           : {
               ...(files['server/entry.mjs'] ? { '.': './server/entry.mjs' } : {}),
               ...(files['web/main.js'] ? { './client': './web/main.js' } : {}),
+              ...(files['locale/en.json'] ? { './locale/en.json': './locale/en.json' } : {}),
+              ...(files['locale/client/en.json']
+                ? { './client/locale/en.json': './locale/client/en.json' }
+                : {}),
             },
         scripts: { postinstall: "node -e \"require('node:fs').writeFileSync('installed-by-npm', 'yes')\"" },
       };
@@ -147,6 +151,8 @@ import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/extensions/npm-plugin/label', () => label)); };
 `,
       'plugin.json': JSON.stringify({ browserDirectory: 'web' }),
+      'locale/en.json': JSON.stringify({ meta: { title: 'Fixture plugin', description: 'Static package text' } }),
+      'locale/client/en.json': JSON.stringify({ meta: { title: 'Fixture client' } }),
       'web/main.js': "export const inject = ['miniPages']; export function apply() {}",
       'web/panel.css': '.panel { color: inherit; }',
       'private.js': 'export const privateValue = "not published";',
@@ -199,6 +205,8 @@ export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET
     );
     assert.equal(metadata.module, name, metadata.error);
     assert.equal(metadata.state, 'disabled');
+    assert.equal(metadata.title, 'Fixture plugin');
+    assert.equal(metadata.description, 'Static package text');
     const response = await request('/settings', 'PATCH', { plugins: [{ id: id, disabled: false }] });
     assert.equal(response.status, 200, await response.text());
     assert.equal(await (await request('/extensions/' + id + '/label')).json(), 'From dependency');

@@ -15,10 +15,13 @@ for (const { directory, exports: entries } of workspacePackages().values()) {
     const [, kind, alias] = match;
     const specifier = kind === 'plugin' ? './plugins/' + alias : './' + alias;
     if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
-    const path = directory + '/' + target.slice(2, -3);
-    const js = './' + path + '.js';
-    if (!existsSync(join('dist', js))) throw new Error('Missing compiled export: ' + js);
-    exports[specifier] = kind === 'plugin' ? js : { types: './types/' + path + '.d.ts', default: js };
+    const path = directory + '/' + target.slice(2).replace(/\.ts$/, '.js');
+    const output = './' + path;
+    if (!existsSync(join('dist', output))) throw new Error('Missing staged export: ' + output);
+    exports[specifier] =
+      kind === 'sdk' && target.endsWith('.ts')
+        ? { types: './types/' + path.replace(/\.js$/, '.d.ts'), default: output }
+        : output;
   }
 }
 

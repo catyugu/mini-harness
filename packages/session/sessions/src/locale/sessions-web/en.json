@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sessions Web",
+    "description": "Expose conversation storage and search over HTTP"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "UI slots",
+    "description": "Mount browser plugin contributions in shared outlets"
+  }
+}

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/agent-web": "./src/browser/setup.ts"
+    "./plugin/agent-web": "./src/browser/setup.ts",
+    "./plugin/agent-web/locale/en.json": "./src/locale/agent-web/en.json"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",

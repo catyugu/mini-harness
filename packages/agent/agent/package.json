@@ -11,7 +11,10 @@
     "./plugin/agent-prompt": "./src/manifests/prompt.ts",
     "./plugin/prompt-defaults": "./src/prompt-defaults.ts",
     "./sdk/agent": "./src/api.ts",
-    "./sdk/agent/prompt": "./src/prompt-api.ts"
+    "./sdk/agent/prompt": "./src/prompt-api.ts",
+    "./plugin/agent/locale/en.json": "./src/locale/agent/en.json",
+    "./plugin/agent-prompt/locale/en.json": "./src/locale/agent-prompt/en.json",
+    "./plugin/prompt-defaults/locale/en.json": "./src/locale/prompt-defaults/en.json"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
