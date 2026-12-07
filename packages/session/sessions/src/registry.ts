@@ -110,17 +110,26 @@ export class SessionRegistry implements Sessions {
     return entry && { ...entry };
   }
 
+  private parent(record: SessionRecord): ScopeAddress | undefined {
+    if (record.ownerId) return `session:${record.ownerId}`;
+    if (record.workspaceId) return `workspace:${record.workspaceId}`;
+  }
+
+  scopeDescriptor(id: string) {
+    const record = this.get(id);
+    if (record) return { key: this.scope(id)!, parent: this.parent(record) };
+  }
+
   runScope(id: string): ScopeKey | undefined {
     const record = this.get(id);
     if (!record) return;
     let key = this.runtimeScopes.get(id);
     if (!key) {
+      const parent = this.parent(record);
       const standing = createScopeKey(
-        record.ownerId
-          ? this.runScope(record.ownerId)
-          : record.workspaceId
-            ? this.workspaceService()?.scope(record.workspaceId)
-            : undefined,
+        parent?.startsWith('session:')
+          ? this.runScope(parent.slice('session:'.length))
+          : parent ? this.workspaceService()?.scope(parent.slice('workspace:'.length)) : undefined,
       );
       this.runtimeScopes.set(id, (key = createScopeKey(standing)));
     }
