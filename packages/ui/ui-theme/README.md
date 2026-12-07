@@ -22,7 +22,7 @@ When `miniSettingsRegistry` is available, Theme contributes a selector to Genera
 
 ## Design foundation
 
-`style.css` defines semantic design tokens directly. `foundation.css` defines the native reset and shared layout utilities. Theme-dependent colors use `light-dark()` with the active `color-scheme`. Keep local geometry and one-off decorative colors beside their owner. Use theme tokens for shared visual roles; do not introduce a palette variable for each literal or aliases that merely forward to another token.
+`style.css` defines a static color palette and semantic tokens mapped directly to that palette. `foundation.css` defines the native reset and shared layout utilities. Theme-dependent colors use `light-dark()` with the active `color-scheme`. Components consume semantic colors; do not add intermediate forwarding aliases or compatibility names. Keep local geometry and one-off decorative colors beside their owner.
 
 ## Typography
 

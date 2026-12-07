@@ -1,6 +1,6 @@
 # UI design
 
-- Theme owns shared semantic colors, typography, spacing, radius, elevation, focus and motion. Define each token directly; do not add palette indirection, forwarding aliases, or tokens for feature-local constants. Use the same roles in both themes. Delete superseded names and migrate callers instead of retaining compatibility aliases.
+- Theme owns the static color palette, semantic colors, typography, spacing, radius, elevation, focus and motion. Map semantic colors directly to the palette; components consume semantic roles. Do not add intermediate forwarding aliases or global tokens for feature-local constants. Use the same roles in both themes. Delete superseded names and migrate callers instead of retaining compatibility aliases.
 - Use the shared native component before creating a control. Keep its DOM structure, styles, keyboard behavior and responsive variants together; use native attributes and a small set of meaningful variants. Never put feature state, service names or feature-specific layout in the shared component.
 - Use native Flexbox and Grid, or the small existing layout utilities. Do not create a second layout or component framework. The feature owns content layout and the application frame owns the space it allocates.
 - Pair font size with line height. Use common control heights, alignment and radius by role. An icon and its label form one visual unit. Use consistent gaps within a group and larger gaps between groups.
