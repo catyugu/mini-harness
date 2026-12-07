@@ -42,4 +42,4 @@ The shipped `skills` Profile entry has no Config schema or public SDK constructo
 
 ## Testing
 
-[Loader tests](tests/loader.test.ts) cover all four roots, override precedence, links, parser validation and bounded reads. [Agent HTTP tests](../../test/system/agent-http.test.ts) cover committed skill input. See [Agent](../agent/README.md) for input and prompt extension contracts and [getting started](../../docs/user/getting-started.md) for user workflows.
+[Loader tests](tests/loader.test.ts) cover all four roots, override precedence, links, parser validation and bounded reads. [Agent HTTP tests](../../test/system/agent-http.test.ts) cover committed skill input. See [Agent](../agent/agent/README.md) for input and prompt extension contracts and [getting started](../../docs/user/getting-started.md) for user workflows.

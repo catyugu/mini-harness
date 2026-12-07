@@ -1,6 +1,6 @@
 # Package index
 
-These private source packages are built into a single npm package. Use this index to locate the owner of a capability before changing it. See [Architecture](architecture.md) for dependency direction and [Distribution](development.md#distribution) for the installed exports.
+The source tree keeps related private packages together at any workspace depth. An enclosing directory groups source by ownership. The package manifest names the workspace and declares its imports and exports. All packages build into one npm package. See [Architecture](architecture.md) for dependency direction and [Distribution](development.md#distribution) for the installed exports.
 
 ## Composition and platform
 
@@ -13,7 +13,7 @@ These private source packages are built into a single npm package. Use this inde
 ## Execution
 
 - [tasks](../packages/tasks/README.md): Business-independent async scheduling and task handles.
-- [agent](../packages/agent/README.md): Native model-turn loop and prompts.
+- [agent](../packages/agent/agent/README.md): Native model-turn loop and prompts.
 - [headless](../packages/app/headless/README.md): One-prompt CLI application using the base execution services.
 - [context-management](../packages/context-management/README.md): Context budget, pruning, checkpoints and usage projections.
 - [conversation-execution](../packages/conversation/conversation-execution/README.md): Conversation run submission and replay.
@@ -49,6 +49,7 @@ These private source packages are built into a single npm package. Use this inde
 
 ## Interaction features
 
+- [agent-web](../packages/agent/agent-web/README.md) renders and submits Agent settings in the Web Profile.
 - [conversation](../packages/conversation/conversation/README.md): Conversation views, browser projections, composer and navigation.
 - [conversation-title](../packages/conversation/conversation-title/README.md): Optional model-generated titles.
 - [input](../packages/conversation/input/README.md): Message and attachment preparation.

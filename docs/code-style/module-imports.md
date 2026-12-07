@@ -1,6 +1,6 @@
 # Module imports
 
-Workspace packages are ownership and dependency boundaries. The installed SDK is a single npm package.
+Workspace package names come from package manifests and remain independent of directory depth. Use imports to express module dependencies, YAML Profiles to compose plugins, and Cordis Fibers to bind runtime lifetimes.
 
 | Context                           | Import                                                               |
 | --------------------------------- | -------------------------------------------------------------------- |

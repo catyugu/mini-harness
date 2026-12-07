@@ -6,12 +6,12 @@ Plugin API defines configuration, runtime scopes and plugin-private services. It
 
 External plugins import the following root-package exports. The workspace package name is not an installed SDK entry.
 
-| Import                              | Contract                                                                                                                             |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `mini-harness/configuration`        | [Native configuration validation](src/configuration.ts), persistent `ScopeAddress` and `ProfileScopes` bindings.                     |
-| `mini-harness/scopes`               | [Opaque scope identities](src/scopes.ts), ancestry, contribution ranking and event targeting.                                        |
-| `mini-harness/plugin-data`          | [PluginData, PluginSecrets and service declarations](src/services.ts), including `harnessPluginSettings` and `harnessPluginChanges`. |
-| `mini-harness/plugin-configuration` | [PluginConfiguration](src/shared/plugin-configuration.ts) and Entry-owned configuration handles.                                     |
+| Import                              | Contract                                                                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `mini-harness/configuration`        | [Native configuration validation](src/configuration.ts), persistent `ScopeAddress` and `ProfileScopes` bindings. |
+| `mini-harness/scopes`               | [Opaque scope identities](src/scopes.ts), ancestry, contribution ranking and event targeting.                    |
+| `mini-harness/plugin-data`          | [PluginData, PluginSecrets and service declarations](src/services.ts), including `harnessPluginSettings`.        |
+| `mini-harness/plugin-configuration` | [PluginConfiguration](src/shared/plugin-configuration.ts) and Entry-owned configuration handles.                 |
 
 Use `defineConfig` as a plugin's native Cordis `Config` export. It clones the candidate, applies JSON Schema defaults, validates synchronously, then runs an optional semantic refinement. Its `jsonSchema` describes the validation contract; browser configuration views are authored separately by each plugin. The [settings cookbook](../../../docs/cookbook/adding-a-settings-page.md) and [greeting example](../../../docs/examples/greeting-service/plugin.ts) show complete declarations.
 
@@ -30,8 +30,6 @@ Domain owners register address resolvers through `harnessProfileScopes.register(
 `PluginConfiguration` reads the owning Entry's effective configuration. `set` and `patch` go through the host's validated update transaction; a patch changes its fields together. `subscribe` reports committed value changes and is disposed with the caller. Handles are bound to both the caller and Entry lifetime, clone read values, and reject writes during plugin setup or after disposal.
 
 The base bundle loads [`mini-harness/plugins/plugin-data`](src/data.ts), which provides `harnessPluginData`, `harnessPluginSecrets` and `harnessPluginSettings`. Data and secrets are namespaced by Entry ID and persistent scope under `plugin-data/` in the application home. Disabling an Entry retains its data. Forgetting a scope removes its data. Private names must start with a lowercase letter and may contain lowercase letters, digits and hyphens, up to 64 characters. Secret values are limited to 16 KiB of UTF-8 and stored in owner-only files on Unix and protected by DPAPI on Windows.
-
-The Web Gateway supplies `harnessPluginChanges.invalidate()` for notifying browser projections that a plugin's data changed. See [UI Gateway](../../web/ui-gateway/README.md).
 
 ## Internal composition contracts and tests
 

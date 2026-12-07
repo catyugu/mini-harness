@@ -19,7 +19,7 @@ import type { Attachment } from 'mini-harness/input';
 const attachments: Attachment[] = [{ name: 'note.txt', mimeType: 'text/plain', data: 'aGVsbG8=' }];
 ```
 
-Pass this array with the message to the [Conversation Execution API](../conversation-execution/README.md). Conversation Execution prepares the input and stores the originals through Sessions.
+Pass this array with the message to the [Conversation Execution API](../conversation-execution/README.md). Conversation Execution prepares the input and stores the originals through Sessions. [Conversation](../conversation/README.md) owns draft attachments, the file chooser and the `/file` command. The composer and server preparation share attachment limits.
 
 ## Preparation behavior
 
@@ -29,10 +29,10 @@ The current contract accepts at most eight attachments, up to 6 MiB each and 12 
 
 Small valid UTF-8 text attachments are included in model text. Supported images become image blocks. For other uploads, model input gives the stored ID and describes access through Shell’s `attachmentIds` argument. The byte and type checks in the source are authoritative; this package does not decode arbitrary documents or execute attachment content.
 
-Preparation preserves the submitted user text for display independently from augmented model input. It does not select a model or decide whether that model accepts images. The execution strategy applies the selected model's capabilities and persist the accepted input through Sessions.
+Preparation preserves the submitted user text for display independently from augmented model input. It does not select a model or decide whether that model accepts images. The execution strategy applies the selected model's capabilities and persists the accepted input through Sessions.
 
-## Testing and dependencies
+## Testing
 
-Input derives upload IDs using the Sessions content identity contract. Its browser entry owns the local file chooser and `/file` command; it contributes through the composer slot and command registry. It has no mutable shared service or Config schema.
+Input derives upload IDs using the Sessions content identity contract.
 
 [Input tests](tests/prepare.test.ts) cover encoding, image signatures and attachment limits. [Run execution tests](../conversation-execution/tests/agent-execution.test.ts) cover model-capability handling. [API feature tests](../../../test/system/api-features.test.ts) cover original upload storage and retrieval, including conversations without a workspace. [Session log tests](../../session/sessions/tests/log.test.ts) cover the separation of model input and original presentation.
