@@ -28,12 +28,15 @@ export function createRunSummary(root: HTMLElement, onDispose: (cleanup: () => v
   }, 1000);
   onDispose(() => clearInterval(timer));
 
-  return (run?: RunInfo) => {
+  return (run: RunInfo | undefined, waitingForUser: boolean) => {
+    const changed = current !== run;
     current = run;
     root.hidden = !run;
     if (!run) return;
-    root.dataset.state = run.state;
-    status.textContent = states[run.state];
-    renderElapsed();
+    const waiting = waitingForUser && isRunning(run);
+    root.dataset.state = waiting ? 'waiting' : run.state;
+    const label = waiting ? 'Waiting for user' : states[run.state];
+    if (status.textContent !== label) status.textContent = label;
+    if (changed) renderElapsed();
   };
 }

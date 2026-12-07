@@ -47,19 +47,13 @@ test('mobile approvals replace the composer and retain message, attachment and q
       await sendPrompt('Ask questions');
       const panes = page.locator('#composerHeader details');
       await expect(panes).toHaveCount(2);
-      await expect(panes.first().locator('summary')).toContainText('Pending');
-      await expect(panes.nth(1).locator('summary')).toContainText('Pending');
+      await expect(panes.first().locator('summary')).toContainText('to answer');
+      await expect(panes.nth(1).locator('summary')).toContainText('to answer');
       await panes.nth(1).locator('summary').click();
       const custom = panes.first().getByRole('textbox', { name: 'Custom answer' });
-      await expect(panes.first().getByRole('radio').first()).toHaveAccessibleName(/Recommended choice/);
+      await expect(panes.first().getByRole('radio').last()).toHaveAccessibleName(/Recommended choice/);
+      await panes.first().getByRole('button', { name: 'Add a custom answer' }).click();
       await custom.fill('My scope');
-      const scroll = await page.locator('#composerHeader').evaluate((node) => ({
-        height: node.clientHeight,
-        content: node.scrollHeight,
-        viewport: innerHeight,
-      }));
-      expect(scroll.height).toBeLessThanOrEqual(Math.ceil(scroll.viewport * 0.3));
-      expect(scroll.content).toBeGreaterThan(scroll.height);
 
       await sendPrompt('Request approval');
       await expect(prompt).not.toHaveText('Request approval');

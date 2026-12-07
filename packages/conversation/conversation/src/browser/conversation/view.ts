@@ -56,7 +56,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
   function runStatus(state: RunProjectionState) {
     if (state.status === 'loading') return 'Loading conversation…';
     if (state.status === 'cancelling') return 'Cancelling…';
-    if (session()?.waitingForUser) return 'Waiting for user…';
+    if (session()?.waitingForUser) return isRunning(state.run) ? '' : 'Waiting for user…';
     if (state.status === 'reconnecting') return 'Reconnecting…';
     if (state.run?.state === 'queued') return 'Queued…';
     const activity = [...state.records].reverse().find((record) => record.activity)?.activity;
@@ -65,7 +65,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
 
   function render() {
     const state = runs.get();
-    if (previous?.run !== state.run) showRun(state.run);
+    showRun(state.run, session()?.waitingForUser ?? false);
     if (previous?.queue !== state.queue)
       renderQueue(element('queuedMessages'), state.queue, (id) => void runs.cancelQueue(id)?.catch(report));
     const composer = ctx.get('miniComposer');

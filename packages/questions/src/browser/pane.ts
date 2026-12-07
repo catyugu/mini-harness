@@ -2,8 +2,9 @@ import type { Context } from 'mini-harness/cordis';
 import { fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 import { type QuestionBatch, callKey, maxCustomLength } from '../shared/questions.ts';
 import type { Answer } from '../shared/schema.ts';
+
 export const questionStatus: Record<QuestionBatch['state'], string> = {
-  waiting: 'Waiting for answer',
+  waiting: 'Awaiting an answer',
   pending: 'Pending',
   queued: 'Answer queued',
   answered: 'Answered',
@@ -24,21 +25,29 @@ export function createPane(
 ) {
   const { miniPrimitives: ui } = ctx;
   const { questions } = batch;
-  const title = document.createElement('strong');
-  const body = fromMarkup(`<div class="ui-stack">
-    <span class="ui-meta" role="timer" hidden></span>
+  const title = fromMarkup(
+    '<span class="ui-row ui-fill"><strong class="ui-fill"></strong><span class="ui-meta ui-fixed" role="timer" hidden></span></span>',
+  );
+  const heading = required(title.querySelector('strong'));
+  const countdown = required(title.querySelector<HTMLElement>('[role=timer]'));
+  const body = fromMarkup(`<div class="question-body ui-stack">
     <span class="ui-meta" role="status" hidden></span>
     <fieldset class="question-page ui-stack"></fieldset>
-    <div class="ui-row"><span class="ui-fill ui-meta"></span></div>
-    <div class="ui-row ui-wrap"></div>
+    <div class="question-footer ui-row ui-wrap">
+      <div class="ui-row ui-wrap">
+        <div class="question-navigation ui-row"><span class="ui-meta"></span></div>
+      </div>
+      <div class="question-actions ui-row ui-wrap"></div>
+    </div>
   </div>`);
-  const countdown = required(body.querySelector<HTMLElement>('[role=timer]'));
   const status = required(body.querySelector<HTMLElement>('[role=status]'));
   const page = required(body.querySelector('fieldset'));
-  const nav = required(body.querySelector<HTMLElement>('.ui-row'));
+  const footer = required(body.querySelector<HTMLElement>('.question-footer'));
+  const nav = required(body.querySelector<HTMLElement>('.question-navigation'));
   const position = required(nav.firstElementChild);
-  const actions = required(body.querySelector<HTMLElement>('.ui-wrap'));
+  const actions = required(body.querySelector<HTMLElement>('.question-actions'));
   const pane = ui.disclosurePane(title, body);
+  pane.classList.add('question-pane');
   pane.open = draft.open;
   pane.ontoggle = () => (draft.open = pane.open);
 
@@ -46,15 +55,18 @@ export function createPane(
   const next = ui.iconButton('Next question', 'chevron');
   nav.prepend(previous);
   nav.append(next);
+  nav.hidden = questions.length === 1;
   previous.onclick = () => showPage(draft.page - 1);
   next.onclick = () => showPage(draft.page + 1);
 
+  const skip = ui.button('Skip question', 'quiet');
+  required(nav.parentElement).append(skip);
   const recommended = ui.button('Use recommended');
   const skipAll = ui.button('Skip all', 'quiet');
   const send = ui.button('Submit', 'primary');
-  actions.append(recommended, skipAll, send);
+  actions.append(skipAll, recommended, send);
   const error = ui.status('', 'alert');
-  body.append(error);
+  footer.before(error);
 
   let deadline = 0;
   let blocked = false;
@@ -88,17 +100,15 @@ export function createPane(
     draft.page = index;
     previous.disabled = index === 0;
     next.disabled = index === questions.length - 1;
-    position.textContent = index + 1 + ' / ' + questions.length;
+    position.textContent = index + 1 + ' of ' + questions.length;
 
     const { text, selection, options, recommended } = questions[index];
     const single = selection === 'single';
     const value = draft.answers[index];
-    const legend = fromMarkup('<legend><strong></strong></legend>');
-    required(legend.firstElementChild).textContent = text;
-    const hint = ui.status(
-      value === null ? 'Skipped' : single ? 'Choose one answer' : 'Choose one or more answers',
-    );
-    const skip = ui.button(value === null ? 'Undo skip' : 'Skip this question', 'quiet');
+    const legend = document.createElement('legend');
+    legend.textContent = text;
+    const hint = ui.status(value === null ? 'Skipped' : single ? 'Select one answer' : 'Select one or more');
+    skip.textContent = value === null ? 'Undo skip' : 'Skip question';
     skip.onclick = () => {
       draft.answers[index] = value === null ? undefined : null;
       showPage(index);
@@ -109,14 +119,9 @@ export function createPane(
       const custom = fromMarkup<HTMLInputElement>('<input type="text">');
       custom.maxLength = maxCustomLength;
       custom.value = value?.custom ?? '';
-      // Stable sorting preserves the model's option order within each group.
-      const order = options
-        .map((_, index) => index)
-        .sort((a, b) => Number(recommended.includes(b)) - Number(recommended.includes(a)));
-      const inputs = order.map((index) => {
-        const { label, description } = options[index];
+      const inputs = options.map(({ label, description }, index) => {
         const row = fromMarkup<HTMLLabelElement>(
-          '<label class="ui-row"><input class="ui-fixed"><span></span></label>',
+          '<label class="question-option ui-row"><input class="ui-fixed"><span class="ui-fill"></span></label>',
         );
         const control = required(row.querySelector('input'));
         control.type = single ? 'radio' : 'checkbox';
@@ -124,7 +129,11 @@ export function createPane(
         control.value = String(index);
         control.checked = value?.options.includes(index) ?? false;
         const caption = required(row.querySelector('span'));
-        caption.textContent = label + (recommended.includes(index) ? ' · Recommended' : '');
+        caption.textContent = label;
+        if (recommended.includes(index)) {
+          const marker = fromMarkup('<span class="ui-meta question-recommended">Recommended</span>');
+          caption.append(marker);
+        }
         if (description) {
           const detail = fromMarkup('<small class="ui-meta"></small>');
           detail.textContent = description;
@@ -133,7 +142,16 @@ export function createPane(
         page.append(row);
         return control;
       });
-      page.append(ui.field('Custom answer', custom));
+      const customField = ui.field('Custom answer', custom);
+      const addCustom = ui.button('Add a custom answer', 'quiet');
+      customField.hidden = !custom.value;
+      addCustom.hidden = !customField.hidden;
+      addCustom.onclick = () => {
+        addCustom.hidden = true;
+        customField.hidden = false;
+        custom.focus();
+      };
+      page.append(addCustom, customField);
       page.oninput = ({ target }) => {
         if (target !== custom && single) custom.value = '';
         const text = custom.value.trim();
@@ -143,7 +161,6 @@ export function createPane(
         renderActions();
       };
     }
-    page.append(skip);
     renderActions();
   }
 
@@ -152,23 +169,26 @@ export function createPane(
     pane,
     tick(now: number) {
       const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
-      const text = remaining ? questionStatus.waiting + ' · ' + remaining + ' s' : '';
+      const text = remaining ? remaining + ' s left' : '';
       if (countdown.textContent !== text) countdown.textContent = text;
       countdown.hidden = !remaining;
     },
     update(next: QuestionBatch, restricted: boolean) {
       deadline = next.state === 'waiting' ? next.deadline : 0;
       blocked = restricted;
-      title.textContent = 'Questions · ' + questions.length + ' · ' + questionStatus[next.state];
+      const single = questions.length === 1;
+      const label = questions.length + (single ? ' question' : ' questions');
       const queued = next.state === 'queued';
-      status.textContent = queued
-        ? questionStatus.queued
-        : blocked
-          ? 'Finish the approval or stop the response to submit an answer.'
-          : '';
+      heading.textContent = queued
+        ? single
+          ? 'Answer queued'
+          : 'Answers queued'
+        : label +
+          (next.state === 'waiting' ? (single ? ' awaiting an answer' : ' awaiting answers') : ' to answer');
+      status.textContent =
+        !queued && blocked ? 'Finish the approval or stop the response to submit an answer.' : '';
       status.hidden = !status.textContent;
-      page.hidden = actions.hidden = queued;
-      nav.hidden = queued || questions.length === 1;
+      page.hidden = footer.hidden = queued;
       renderActions();
     },
   };
