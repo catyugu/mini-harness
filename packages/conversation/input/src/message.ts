@@ -28,6 +28,8 @@ export interface MessageOrigin {
   label?: string;
   senderSessionId?: string;
   taskId?: string;
+  /** Correlate user input submitted by a plugin with its originating record. */
+  contribution?: { plugin: string; key: string };
 }
 
 /** An input successfully committed to conversation history. */

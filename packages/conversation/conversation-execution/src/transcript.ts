@@ -48,6 +48,10 @@ export function isInputOrigin(origin: unknown): origin is MessageOrigin {
   return (
     object(origin) &&
     ['user', 'plugin', 'agent', 'task'].some((source) => source === origin.source) &&
+    (origin.contribution === undefined ||
+      (object(origin.contribution) &&
+        typeof origin.contribution.plugin === 'string' &&
+        typeof origin.contribution.key === 'string')) &&
     [origin.label, origin.senderSessionId, origin.taskId].every(
       (value) => value === undefined || typeof value === 'string',
     )

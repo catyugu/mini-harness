@@ -84,7 +84,7 @@ A context splice record applies one or more ordered replacements to the parent b
 
 Model requests may record measured input counts, the input budget and the uncalibrated estimate used for usage calibration. Conversation settings store plugin-owned values without advancing the branch. A null value removes a setting.
 
-Each user message retains its original input presentation and origin alongside the accepted model input. The message ID identifies the accepted input independently of the execution that queued it. Model selection is optional. Assistant messages and tool results carry no user input metadata. Transcript validates writes and checks loaded entries on first interpretation. Preparation can
+Each user message retains its original input presentation and origin alongside the accepted model input. The message ID identifies the accepted input independently of the execution that queued it. An input origin can include a plugin and record key to correlate the queued and admitted input with a prior interaction. Model selection is optional. Assistant messages and tool results carry no user input metadata. Transcript validates writes and checks loaded entries on first interpretation. Preparation can
 change the model-visible content while the interface keeps the submitted text and
 attachment labels. When preparation changes images, the presentation retains the
 original images for display and editing. Accepted skill instructions are stored with

@@ -1,11 +1,38 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ShellApproval } from '../shared/approval.ts';
 
-const labels = { deny: 'Deny', once: 'Allow once', session: 'Allow for session and forks' };
+import { isRunning } from '@mini-harness/conversation-execution/stream';
+
+const en = {
+  deny: 'Deny',
+  once: 'Allow once',
+  session: 'Allow for session and forks',
+  stop: 'Stop response',
+};
+const zh = { deny: '拒绝', once: '仅允许一次', session: '允许此会话及其分支', stop: '停止响应' };
 
 export function mountApprovals(ctx: Context, signal: AbortSignal) {
   const { miniSelection: selection, miniShellApprovals: approvals, miniPrimitives: primitives } = ctx;
+  const labels = /^zh\b/i.test(document.documentElement.lang) || /^zh\b/i.test(navigator.language) ? zh : en;
+  const localized = labels === zh;
+  const runs = ctx.miniRunProjection;
+  const panel = document.createElement('section');
+  panel.className = 'shell-approval-composer ui-stack';
   const list = document.createElement('div');
+  const stop = primitives.iconButton(labels.stop, 'stop');
+  const footer = document.createElement('div');
+  footer.className = 'ui-row approval-actions';
+  footer.append(stop);
+  panel.append(list, footer);
+  stop.onclick = () => void runs.cancel().catch((error) => ctx.emit('conversation/feedback', error));
+  const renderStop = () => {
+    const state = runs.get();
+    stop.hidden = !isRunning(state.run);
+    stop.disabled = state.status === 'cancelling';
+    footer.hidden = stop.hidden;
+  };
+  runs.subscribe(['run', 'status'], renderStop, signal);
+  renderStop();
   list.className = 'shell-approval-list ui-stack';
   const cards = new Map<string, HTMLElement>();
   function createCard(approval: ShellApproval) {
@@ -14,14 +41,22 @@ export function mountApprovals(ctx: Context, signal: AbortSignal) {
     const heading = document.createElement('header');
     heading.className = 'approval-heading';
     const title = document.createElement('strong');
-    title.textContent = approval.title;
+    title.textContent = localized
+      ? approval.kind === 'terminal'
+        ? '交互式终端'
+        : '危险命令'
+      : approval.title;
+    if (localized && approval.kind === 'command') title.title = approval.title;
     const origin = document.createElement('small');
     origin.className = 'ui-meta';
     origin.textContent = approval.interpreter + ' · ' + approval.cwd;
     heading.append(title, origin);
     const message = document.createElement('pre');
     message.className = 'code-block';
-    message.textContent = approval.message;
+    message.textContent =
+      localized && approval.kind === 'terminal'
+        ? '允许执行交互式程序？会话授权适用于此会话及其分支中待审批和以后创建的终端。'
+        : approval.message;
     const actions = document.createElement('div');
     actions.className = 'approval-actions';
     for (const choice of approval.choices) {
@@ -62,5 +97,5 @@ export function mountApprovals(ctx: Context, signal: AbortSignal) {
   approvals.subscribe(render, signal);
   selection.subscribe(render, signal);
   render();
-  return list;
+  return panel;
 }

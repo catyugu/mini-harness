@@ -1,0 +1,200 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fixture, waitUntil } from '../support/api-fixture.ts';
+import { expectPresent } from '../support/required.ts';
+import { toolRecords } from '../support/runs.ts';
+import type { SessionLogPort } from '@mini-harness/sessions/records';
+import { messageRecord } from '@mini-harness/conversation-execution/transcript';
+
+const tool = 'ask_user_question';
+const questions = [
+  {
+    text: 'Which scope?',
+    selection: 'single',
+    options: [{ label: 'Whole project' }, { label: 'Current module' }],
+    recommended: [1],
+  },
+  {
+    text: 'Which outputs?',
+    selection: 'multiple',
+    options: [{ label: 'Report' }, { label: 'Summary' }],
+    recommended: [0, 1],
+  },
+];
+const reply = ({ messages }: { messages: { role: string; content: string }[] }) =>
+  messages.at(-1)?.content === 'Ask' ? { tool, args: { questions } } : 'Continued';
+
+test('a read-only root can answer a waiting tool while ordinary input remains available', async (t) => {
+  const { app, request } = await fixture(t, reply);
+  const ctx = app.runtime.ctx;
+  const { id } = ctx.harnessSessions.create();
+  const child = ctx.harnessSessions.create({ ownerId: id });
+  const execution = ctx.harnessConversationExecution;
+  ctx.harnessConversationPermissions.set(id, 'readOnly');
+  assert.ok(!ctx.harnessTools.list({ resourceId: child.id }).some(({ name }) => name === tool));
+  const path = '/sessions/' + id + '/questions';
+  execution.send(id, { message: 'Ask', origin: { source: 'user' } });
+  const run = expectPresent(execution.currentRun(id), 'question Run');
+  const {
+    body: {
+      batches: [batch],
+    },
+  } = await waitUntil(
+    () => request(path),
+    ({ body }) => body.batches?.[0]?.state === 'waiting',
+  );
+  assert.equal(execution.inputRestriction(id), undefined);
+  const valid = { runId: batch.runId, callId: batch.callId, answers: [{ options: [1] }, null] };
+  const invalid = { ...valid, answers: [{ options: [0, 1] }, null] };
+  assert.equal((await request(path, 'POST', invalid)).status, 400);
+  const submitted = await Promise.all([request(path, 'POST', valid), request(path, 'POST', valid)]);
+  assert.deepEqual(submitted.map(({ status }) => status).sort(), [200, 409]);
+  await run.result;
+  const last = toolRecords(execution.history(id).timeline).at(-1)?.content;
+  assert.match(JSON.stringify(last?.content), /Current module.*Skipped/);
+  assert.equal((await request(path)).body.batches[0].state, 'answered');
+});
+
+test(
+  'a new user message wakes the model immediately and leaves the question pending',
+  { timeout: 10000 },
+  async (t) => {
+    const { app, request, mock } = await fixture(t, reply);
+    const ctx = app.runtime.ctx;
+    const { id } = ctx.harnessSessions.create();
+    const execution = ctx.harnessConversationExecution;
+    const path = '/sessions/' + id + '/questions';
+    execution.send(id, { message: 'Ask', origin: { source: 'user' } });
+    const run = expectPresent(execution.currentRun(id), 'question Run');
+    await waitUntil(
+      () => request(path),
+      ({ body }) => body.batches?.[0]?.state === 'waiting',
+    );
+    execution.send(id, { message: 'Handle this now', mode: 'interrupt', origin: { source: 'user' } });
+    await run.result;
+    assert.equal(execution.info(id)?.state, 'completed');
+    assert.match(JSON.stringify(mock.requests.at(-1)?.messages), /Handle this now/);
+    assert.equal((await request(path)).body.batches[0].state, 'pending');
+  },
+);
+
+test(
+  'pending questions survive Stop, branch changes and restart, and forks omit pending questions',
+  { timeout: 20000 },
+  async (t) => {
+    const { app, request } = await fixture(t, reply);
+    await app.runtime.configuration.update({ plugins: [{ id: 'questions', config: { waitSeconds: 1 } }] });
+    const ctx = app.runtime.ctx;
+    const sessions = ctx.harnessSessions;
+    const execution = ctx.harnessConversationExecution;
+    const { id } = sessions.create();
+    const path = '/sessions/' + id + '/questions';
+    execution.send(id, { message: 'Ask', origin: { source: 'user' } });
+    await expectPresent(execution.currentRun(id), 'question Run').result;
+    const {
+      body: {
+        batches: [pending],
+      },
+    } = await request(path);
+    assert.equal(pending.state, 'pending');
+    const { runId, callId } = pending;
+    const valid = {
+      runId,
+      callId,
+      answers: [{ options: [], custom: 'Specific scope' }, { options: [0, 1] }],
+    };
+    const leafId = expectPresent(sessions.historyPosition(id)?.leafId, 'question branch');
+    execution.selectBranch(id, { leafId: null, expectedLeafId: leafId });
+    assert.equal((await request(path, 'POST', valid)).status, 409);
+    assert.deepEqual((await request(path)).body.batches, []);
+    execution.selectBranch(id, { leafId, expectedLeafId: null });
+    const fork = await sessions.fork({ sessionId: id, entryId: leafId });
+    const forkPath = '/sessions/' + fork.id + '/questions';
+    assert.equal((await request(forkPath)).body.batches[0].state, 'closed');
+    assert.equal((await request(forkPath, 'POST', valid)).status, 409);
+
+    await app.runtime.configuration.update({ plugins: [{ id: 'questions', config: { waitSeconds: 20 } }] });
+    execution.send(id, { message: 'Ask', origin: { source: 'user' } });
+    const stopped = expectPresent(execution.currentRun(id), 'second question Run');
+    await waitUntil(
+      () => request(path),
+      ({ body }) =>
+        body.batches?.some(
+          (batch: { runId: string; state: string }) =>
+            batch.runId === stopped.id && batch.state === 'waiting',
+        ),
+    );
+    assert.equal((await request(path, 'POST', valid)).status, 200);
+    assert.equal((await request(path)).body.batches[0].state, 'queued');
+    assert.equal((await request(path, 'POST', valid)).status, 409);
+    execution.cancelQueue(id, execution.queue(id)[0].id);
+    assert.equal((await request(path)).body.batches[0].state, 'pending');
+    execution.stop(id, stopped.id);
+    await assert.rejects(stopped.result);
+    assert.deepEqual(
+      (await request(path)).body.batches.map(({ state }: { state: string }) => state),
+      ['pending', 'closed'],
+    );
+
+    await app.runtime.stop();
+    await app.runtime.start();
+    const restarted = app.runtime.ctx;
+    const web = restarted.harnessWeb;
+    const base = 'http://127.0.0.1:' + (await web.listen(0));
+    const headers = { Authorization: 'Bearer ' + web.token, 'Content-Type': 'application/json' };
+    const recovered = await fetch(base + '/api' + path, { headers });
+    assert.equal((await recovered.json()).batches[0].state, 'pending');
+    const answer = await fetch(base + '/api' + path, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(valid),
+    });
+    assert.equal(answer.status, 200);
+    await waitUntil(
+      () => restarted.harnessConversationExecution.history(id).timeline,
+      (timeline) => JSON.stringify(timeline).includes('Specific scope'),
+    );
+    assert.equal(
+      (await (await fetch(base + '/api' + path, { headers })).json()).batches[0].state,
+      'answered',
+    );
+    await restarted.harnessSessions.delete([id]);
+    assert.equal((await fetch(base + '/api' + path, { headers })).status, 404);
+  },
+);
+
+test('an unsettled Run can recover a recorded question whose outcome was interrupted', async (t) => {
+  const { app, request } = await fixture(t);
+  const { harnessSessions: sessions } = app.runtime.ctx;
+  const { id } = sessions.create();
+  const runId = 'interrupted-run';
+  const log: SessionLogPort = sessions.log(id);
+  log.append({
+    type: 'plugin-record',
+    category: 'execution',
+    namespace: 'runs/history',
+    key: 'active:' + runId,
+    data: {
+      id: runId,
+      sessionId: id,
+      state: 'running',
+      inputEntryId: null,
+      sequence: 0,
+      createdAt: new Date().toISOString(),
+    },
+  });
+  log.append(
+    messageRecord({
+      runId,
+      message: {
+        role: 'assistant',
+        content: [{ type: 'toolCall', id: 'recorded-call', name: tool, arguments: { questions } }],
+        stopReason: 'toolUse',
+        timestamp: Date.now(),
+      },
+    }),
+  );
+  app.runtime.ctx.emit('harness/start');
+  const { body } = await request('/sessions/' + id + '/questions');
+  assert.equal(body.batches[0].state, 'pending');
+});

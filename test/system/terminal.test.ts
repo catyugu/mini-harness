@@ -657,3 +657,67 @@ test(
     assert.equal(stopped, true);
   },
 );
+
+test(
+  'pending approvals hold preaccepted steering at the execution boundary until all settle',
+  { timeout: 15000 },
+  async (t) => {
+    const { promise: releaseModel, resolve: release } = Promise.withResolvers<void>();
+    const { promise: entered, resolve: requestStarted } = Promise.withResolvers<void>();
+    t.after(() => release());
+    const controller = new AbortController();
+    t.after(() => controller.abort());
+    const { app, request, paths, mock } = await fixture(t, async ({ messages }) => {
+      if (messages.at(-1)?.content === 'Hold this Run') {
+        requestStarted();
+        await releaseModel;
+        return { tool: 'read', args: { path: 'steering.txt' } };
+      }
+      return 'Continued';
+    });
+    writeFileSync(join(paths.cwd, 'steering.txt'), 'The read tool ran.');
+    const ctx = app.runtime.ctx;
+    const { id } = ctx.harnessSessions.create();
+    const execution = ctx.harnessConversationExecution;
+    execution.send(id, { message: 'Hold this Run', origin: { source: 'user' } });
+    const run = expectPresent(execution.currentRun(id), 'held Run');
+    await entered;
+    const queued = execution.send(id, {
+      message: 'Preaccepted inbox reply',
+      mode: 'steer',
+      origin: { source: 'user' },
+    });
+    const approvals = ['one', 'two'].map((callId) =>
+      runTool(tool(ctx, id, 'terminal_open'), callId, {}, { signal: controller.signal }),
+    );
+    for (const approval of approvals) void approval.catch(() => {});
+    const { body: pending } = await waitUntil(
+      () => request('/shell/approvals'),
+      ({ body }) => body.length === 2,
+    );
+    for (const mode of ['queue', 'steer', 'interrupt'] as const)
+      assert.throws(
+        () => execution.send(id, { message: 'Rejected input', mode, origin: { source: 'user' } }),
+        /approval is pending/,
+      );
+    assert.equal(
+      (await request('/sessions/' + id + '/questions', 'POST', { runId: run.id, callId: 'unknown' })).status,
+      409,
+    );
+
+    release();
+    const records = await waitUntil(
+      () => toolRecords(execution.history(id).timeline),
+      (records) => records.some(({ content }) => content.name === 'read'),
+    );
+    assert.equal(records.find(({ content }) => content.name === 'read')?.content.state, 'finished');
+    await decideApproval(request, pending[0].id, 'deny');
+    assert.ok(execution.queue(id).some(({ id }) => id === queued));
+    assert.equal(mock.requests.length, 1);
+    await decideApproval(request, pending[1].id, 'deny');
+    await Promise.all(approvals);
+    await run.result;
+    assert.ok(!execution.queue(id).some(({ id }) => id === queued));
+    assert.match(JSON.stringify(mock.requests.at(-1)?.messages), /Preaccepted inbox reply/);
+  },
+);

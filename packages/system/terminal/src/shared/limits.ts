@@ -11,7 +11,7 @@ export const shellLimits = {
     description: 'Time to wait for approval in Standard mode before denying the command.',
     minimum: 1,
     maximum: 86400000,
-    default: 300000,
+    default: 30000,
   },
   maxOutputBytes: {
     title: 'Output limit (bytes)',

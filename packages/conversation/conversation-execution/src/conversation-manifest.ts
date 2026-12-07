@@ -11,6 +11,7 @@ const plugin: Plugin.Object = {
     const execution = new ConversationExecution(ctx, catalog);
     ctx.provide('harnessConversationExecution', execution);
     ctx.on('harness/start', () => execution.recover());
+    ctx.on('conversation/input-restriction-changed', (id) => queueMicrotask(() => execution.wake(id)));
     ctx.on('session/display-group', (id, record) => {
       if (record.type === 'plugin-record' && record.namespace !== transcriptNamespace)
         return execution.currentRun(id)?.id;

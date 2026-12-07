@@ -205,22 +205,24 @@ export class Inbox {
   async deliver<P>(
     runId: string,
     mode: MessageMode | undefined,
-    signal: AbortSignal,
+    waitForInput: () => Promise<void> | undefined,
     prepare: (item: InboxItem) => Promise<P>,
     commit: (item: InboxItem, prepared: P) => void,
   ) {
     let failure: Error | undefined;
     for (let item = this.next(mode); item; item = this.next(mode)) {
+      for (let block = waitForInput(); block; block = waitForInput()) await block;
+      if (this.next(mode)?.id !== item.id) continue;
       let prepared: P;
       try {
         prepared = await prepare(item);
       } catch (error) {
-        signal.throwIfAborted();
+        for (let block = waitForInput(); block; block = waitForInput()) await block;
         this.fail(item, runId, error);
         failure = error instanceof Error ? error : new Error(String(error));
         continue;
       }
-      signal.throwIfAborted();
+      for (let block = waitForInput(); block; block = waitForInput()) await block;
       if (this.next(mode)?.id !== item.id) continue;
       commit(item, prepared);
       return item;

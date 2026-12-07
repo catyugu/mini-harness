@@ -2,7 +2,7 @@ import type { Context } from 'mini-harness/cordis';
 import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm/api';
 import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 import type { ToolProjection } from './execution-events.ts';
-import { toolRecordOwner, type ToolDisplay } from './shared/tool-record.ts';
+import { toolRecordId, toolRecordOwner, type ToolDisplay } from './shared/tool-record.ts';
 
 export function projectTool(target: Context, projection: ToolProjection) {
   let { content } = projection;
@@ -17,10 +17,6 @@ export function projectTool(target: Context, projection: ToolProjection) {
     }
   }
   return content;
-}
-
-export function toolRecordId(runId: string, callId: string) {
-  return toolRecordOwner + ':' + JSON.stringify([runId, callId]);
 }
 
 export function toolRecord(runId: string, callId: string, content: ToolDisplay): SessionDisplayRecord {

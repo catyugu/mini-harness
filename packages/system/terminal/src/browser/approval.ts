@@ -33,8 +33,23 @@ function registerClearCommands(ctx: Context) {
 }
 
 export function registerApprovals(ctx: Context) {
-  ctx.effect(() =>
-    ctx.miniSlots.register('conversation.composer-header', (signal) => mountApprovals(ctx, signal)),
-  );
+  const { miniSelection: selection, miniShellApprovals: approvals } = ctx;
+  let remove: (() => void) | undefined;
+  const render = () => {
+    const pending = approvals.get().some(({ sessionId }) => sessionId === selection.activeConversation);
+    if (pending && !remove) {
+      remove = ctx.miniSlots.register('conversation.composer-view', (signal) => mountApprovals(ctx, signal), {
+        key: 'composer',
+        priority: 1,
+      });
+    } else if (!pending && remove) {
+      remove();
+      remove = undefined;
+    }
+  };
+  selection.subscribe(render, ctx.fiber.signal);
+  approvals.subscribe(render, ctx.fiber.signal);
+  ctx.effect(() => () => remove?.());
+  render();
   registerClearCommands(ctx);
 }

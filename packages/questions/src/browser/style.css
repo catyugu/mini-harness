@@ -1,0 +1,41 @@
+.question-pane-body {
+  padding: var(--space-2);
+}
+.question-page {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.question-page legend {
+  font-weight: 600;
+}
+.question-page > .hint,
+.question-pane-body > .hint {
+  margin-block: 0;
+}
+.question-pane-body > .hint:empty {
+  display: none;
+}
+.question-option {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+.question-option > input {
+  flex: none;
+}
+.question-option small {
+  display: block;
+}
+.question-page > button {
+  align-self: start;
+}
+.question-pagination {
+  justify-content: space-between;
+}
+.question-reply {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

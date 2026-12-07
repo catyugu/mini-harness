@@ -75,6 +75,8 @@ export interface ConversationExecutionPort {
     id: string,
     work: (ctx: Context, task: TaskContext) => Promise<T>,
   ): TaskHandle<T>;
+  /** Return the current reason to suspend input for this conversation. */
+  inputRestriction(id: string): string | undefined;
   /** Accept an input and return its stable message ID, including on an idempotent retry. */
   send(id: string, input: RunSubmission): string;
   /** Prepare an ordinary Inbox record for atomic session initialization. */
@@ -111,6 +113,14 @@ declare module 'mini-harness/cordis' {
   }
   interface Events {
     /** The conversation's committed Inbox changed. */
+    /** A scoped provider may suspend input admission and delivery. */
+    'conversation/input-restriction'(sessionId: string): string | undefined;
+    'conversation/input-restriction-changed'(sessionId: string): void;
+    /** Choose how to deliver a submission and observe it after the Inbox commit. */
+    'conversation/input-routing'(
+      sessionId: string,
+      origin: Readonly<MessageOrigin>,
+    ): { mode: MessageMode; accepted(): void } | undefined;
     'conversation/inbox-changed'(sessionId: string): void;
     'conversation/waiting-for-user'(sessionId: string): true | void;
     'conversation/waiting-for-user-changed'(sessionId: string): void;

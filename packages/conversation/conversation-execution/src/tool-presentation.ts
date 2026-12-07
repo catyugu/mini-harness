@@ -1,5 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
-import { projectTool, toolRecord, toolRecordId } from './tool-projection.ts';
+import { toolRecordId } from './shared/tool-record.ts';
+import { projectTool, toolRecord } from './tool-projection.ts';
 
 export const metadata = {
   browser: 'packages/conversation/conversation/src/browser/tool-record.js',

@@ -27,6 +27,7 @@ export async function withExecutionInput(
   task: TaskContext,
   emit: (event: RunStreamEvent) => void,
   execute: (input: RunExecutionInput) => Promise<void>,
+  inputRestriction: () => string | undefined,
   revision?: RevisionSubmission,
 ): Promise<void> {
   const submissions = new AbortController();
@@ -34,6 +35,28 @@ export async function withExecutionInput(
   const assertActive = () => submissions.signal.throwIfAborted();
   let pendingRevision = revision;
   const inbox = new Inbox(log);
+
+  function waitForInput() {
+    signal.throwIfAborted();
+    if (!inputRestriction()) return;
+    return new Promise<void>((resolve, reject) => {
+      const unlisten = ctx.on('conversation/input-restriction-changed', (sessionId) => {
+        if (sessionId !== log.sessionId || inputRestriction()) return;
+        cleanup();
+        resolve();
+      });
+      const abort = () => {
+        cleanup();
+        reject(signal.reason);
+      };
+      function cleanup() {
+        unlisten();
+        signal.removeEventListener('abort', abort);
+      }
+      signal.addEventListener('abort', abort, { once: true });
+    });
+  }
+
   function commit(
     { origin, original, images, model: requestedModel }: PreparedInput,
     content: NativeUserMessage['content'],
@@ -76,7 +99,7 @@ export async function withExecutionInput(
     revisionParentId: revision?.revision.parentId,
     checkSteering(validate) {
       signal.throwIfAborted();
-      return inbox.findValidSteering(task.id, validate);
+      return !inputRestriction() && inbox.findValidSteering(task.id, validate);
     },
     async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();
@@ -84,7 +107,9 @@ export async function withExecutionInput(
         if (mode) throw new Error('Deliver the revision before draining the Inbox');
         const submission = pendingRevision;
         const { input, revision } = submission;
+        for (let block = waitForInput(); block; block = waitForInput()) await block;
         const { content, selection } = await prepare(input);
+        for (let block = waitForInput(); block; block = waitForInput()) await block;
         if (pendingRevision !== submission) throw new Error('Revision was already delivered');
         assertNoPendingInput(log);
         commit(input, content, selection, undefined, revision);
@@ -94,7 +119,7 @@ export async function withExecutionInput(
       return inbox.deliver(
         task.id,
         mode,
-        signal,
+        waitForInput,
         (item) => prepare(item, item.mode),
         (item, { content, selection }) => commit(item, content, selection, item.id),
       );

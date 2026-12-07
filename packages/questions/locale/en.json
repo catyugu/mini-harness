@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/questions": {
+      "title": "Questions",
+      "description": "Let the agent ask multiple-choice questions and receive answers after it continues."
+    }
+  }
+}
