@@ -7,32 +7,28 @@ const setup = (ctx: Context) => {
   const signal = ctx.fiber.signal;
   const selection = ctx.miniSelection;
   const button = iconButton('Choose skill', 'skills');
-  let workspaceId: string | undefined;
-  let sessionId: string | undefined;
   let request: AbortController | undefined;
   let commands: (() => void | Promise<void>)[] = [];
 
-  async function update(force = false) {
-    const workspace = selection.selectedWorkspace;
-    const conversation = selection.activeConversation;
-    if (!force && workspaceId === workspace && sessionId === conversation) return;
-    workspaceId = workspace;
-    sessionId = conversation;
+  async function update(onReady?: () => void) {
+    const scope = selection.scope();
     request?.abort();
-    const controller = (request = new AbortController());
+    request = new AbortController();
+    const refresh = AbortSignal.any([signal, selection.signal, request.signal]);
     const previous = commands;
     commands = [];
-    button.hidden = !workspace;
+    button.hidden = !scope;
     await Promise.all(previous.map((dispose) => dispose()));
-    if (!workspace || controller.signal.aborted || signal.aborted) return;
+    if (!scope || refresh.aborted) return;
+    const { workspaceId, sessionId } = scope;
     try {
       const query = sessionId ? '?' + new URLSearchParams({ sessionId }) : '';
       const skills = await browserRequest<{ name: string; description: string }[]>(
         ctx,
-        workspaceRoute(workspace, '/skills') + query,
-        { signal: controller.signal },
+        workspaceRoute(workspaceId, '/skills') + query,
+        { signal: refresh },
       );
-      if (controller.signal.aborted || signal.aborted) return;
+      if (refresh.aborted) return;
       for (const skill of skills)
         commands.push(
           ctx.effect(() =>
@@ -45,20 +41,15 @@ const setup = (ctx: Context) => {
           ),
         );
     } catch (error) {
-      if (!controller.signal.aborted && !signal.aborted) ctx.emit('conversation/feedback', error);
+      if (!refresh.aborted) ctx.emit('conversation/feedback', error);
     }
+    if (!refresh.aborted) onReady?.();
   }
 
   button.hidden = true;
-  button.onclick = () => {
-    const refreshed = update(true);
-    const current = request;
-    void refreshed.then(() => {
-      if (current === request && !signal.aborted) ctx.miniComposer.insert('/skill:');
-    });
-  };
+  button.onclick = () => void update(() => ctx.miniComposer.insert('/skill:'));
   ctx.effect(() => ctx.miniSlots.register('conversation.composer', button));
-  ctx.effect(() => ctx.miniProjections.register('plugins', { sync: () => update(true) }));
+  ctx.effect(() => ctx.miniProjections.register('plugins', { sync: () => update() }));
   selection.subscribe(() => void update(), signal);
   void update();
 };

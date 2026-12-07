@@ -27,6 +27,8 @@ The `conversation-execution-web` adapter serves Run submission, status, cancella
 
 **Default sending mode** edits `sending-mode.config.messageMode` in the [web Profile](../../../profiles/web.yml). A conversation can override the default while a Run is active. The browser `conversation/initialize` event lets plugins copy workspace draft settings to a newly created Session. Composer awaits those listeners before sending the first input. The `composer/before-send` hook receives the proposed input and can return a rejection reason. Composer publishes attachment and submission failures on the originating draft through its existing subscription.
 
+Confirmed single and bulk deletion leave any selected conversation in the affected ownership tree before the delete request. Leaving ends its visit, and the affected conversations cannot be opened while the deletion is pending.
+
 ## Public browser contracts
 
 | Import                                                                               | Service and purpose                                                                                                                                                |

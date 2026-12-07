@@ -87,3 +87,42 @@ test('desktop navigation remembers its width and the workspace panel adapts arou
   await expect(panelHandle).toHaveAttribute('aria-valuenow', '400');
   await expect(sidebar).toHaveCSS('width', '300px');
 });
+
+test('deleting a conversation ends only the affected visit before the request', async ({ page, launch }) => {
+  const { host } = await launch();
+  await page.goto(host.url + '/#token=' + host.token);
+  const title = page.locator('#viewTitle');
+  const prompt = page.getByRole('textbox', { name: 'Message' });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  for (const name of ['Earlier conversation', 'Current conversation']) {
+    await prompt.fill(name);
+    await send.click();
+    await expect(page.getByText('Mock response', { exact: true })).toBeVisible();
+    await expect(title).toHaveText(name);
+    if (name === 'Earlier conversation')
+      await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  }
+
+  const missingResources: string[] = [];
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (response.status() === 404 && /\/(context|skills)$/.test(pathname)) missingResources.push(pathname);
+  });
+  const titlesAtDeletion: (string | null)[] = [];
+  await page.route('**/api/sessions/delete', async (route) => {
+    titlesAtDeletion.push(await title.textContent());
+    await route.continue();
+  });
+  for (const name of ['Earlier conversation', 'Current conversation']) {
+    await page.getByRole('button', { name, exact: true }).hover();
+    await page.getByRole('button', { name: 'Delete ' + name, exact: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Delete conversation' })
+      .getByRole('button', { name: 'Delete', exact: true })
+      .click();
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
+  expect(titlesAtDeletion).toEqual(['Current conversation', 'New conversation']);
+  expect(missingResources).toEqual([]);
+  await expect(prompt).toBeEnabled();
+});
