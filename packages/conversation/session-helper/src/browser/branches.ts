@@ -51,7 +51,10 @@ export function mountBranchPicker(ctx: Context, signal: AbortSignal) {
       name.className = 'ui-truncate';
       name.textContent = label;
       const detail = document.createElement('small');
-      detail.textContent = [head === leafId ? 'Current' : '', timestamp ? new Date(timestamp).toLocaleString() : '']
+      detail.textContent = [
+        head === leafId ? 'Current' : '',
+        timestamp ? new Date(timestamp).toLocaleString() : '',
+      ]
         .filter(Boolean)
         .join(' · ');
       content.append(name, detail);

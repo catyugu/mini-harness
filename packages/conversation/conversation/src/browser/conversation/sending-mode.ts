@@ -31,9 +31,7 @@ const setup = (ctx: Context) => {
   }, ctx.fiber.signal);
   function get() {
     const id = selection.activeConversation;
-    return (
-      (id ? choices.get(id) : undefined) ?? configuration.get<MessageMode>('messageMode')
-    );
+    return (id ? choices.get(id) : undefined) ?? configuration.get<MessageMode>('messageMode');
   }
   ctx.on('composer/delivery', () => (isRunning(runs.get().run) ? get() : undefined));
   ctx.provide('miniSendingMode', {
