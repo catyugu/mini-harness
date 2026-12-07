@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import {
+  addWebProfileEntries,
   browserTest as test,
   modelSearch,
   suggestions,
@@ -181,4 +182,63 @@ test('video attachments play in a dialog and workspace references play in the pa
   const panel = page.getByRole('dialog', { name: 'Workspace panel' });
   await expect(panel.locator('video[controls]')).toBeVisible();
   await expect(page.locator('.file-media-dialog')).toHaveCount(0);
+});
+
+test('a profile can send and observe a run through a replacement conversation view', async ({
+  page,
+  launch,
+}) => {
+  const { host } = await launch({
+    prepare(paths) {
+      const folder = join(paths.plugins, 'simple-conversation');
+      mkdirSync(folder);
+      writeFileSync(
+        join(folder, 'web.js'),
+        `
+export const inject = [
+  'miniSessions', 'miniSelection', 'miniComposer', 'miniRunProjection',
+  'miniModels', 'miniShellApprovals', 'miniSlots',
+];
+
+export function apply(ctx) {
+  ctx.effect(() => ctx.miniSlots.register('app.body', (signal) => {
+    const view = document.createElement('section');
+    const send = document.createElement('button');
+    const response = document.createElement('output');
+    const { miniComposer, miniRunProjection } = ctx;
+    send.textContent = 'Send from replacement';
+    send.onclick = () => {
+      miniComposer.setText('Replacement view input');
+      void miniComposer.send();
+    };
+    miniRunProjection.subscribe(['history'], () => {
+      const id = ctx.miniSelection.activeConversation;
+      if (!ctx.miniSessions.find(id)) return;
+      const reply = miniRunProjection.get().history?.timeline.findLast(
+        (entry) => entry.type === 'message' && entry.role === 'assistant',
+      );
+      if (reply) response.textContent = reply.content[0].text;
+    }, signal);
+    send.disabled = !ctx.miniModels.get().models.some((model) => model.configured)
+      || ctx.miniShellApprovals.get().length !== 0;
+    view.append(send, response);
+    return view;
+  }));
+}
+`,
+      );
+      addWebProfileEntries(paths, [
+        { id: 'conversation', disabled: true },
+        { id: 'composer-view', disabled: true },
+        { id: 'history', disabled: true },
+        { id: 'model-controls', disabled: true },
+        { id: 'model-settings', disabled: true },
+        { id: 'terminal-view', disabled: true },
+        { id: 'simple-conversation', browser: '../../plugins/simple-conversation/web.js' },
+      ]);
+    },
+  });
+  await page.goto(host.url + '/#token=' + host.token);
+  await page.getByRole('button', { name: 'Send from replacement' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Mock response' })).toBeVisible();
 });

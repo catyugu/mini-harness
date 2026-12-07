@@ -4,7 +4,7 @@ Terminal contributes the `shell` tool and the persistent `terminal_*` tools. It 
 
 Both surfaces come from one plugin, so they share the interpreter table, the workspace, the output limit and the approval boundary. **Plugins → Terminal** configures the default interpreter, per-interpreter executable paths, the command timeout, the approval timeout and the output byte limit. Disabling the entry removes both surfaces and drains the terminals it started.
 
-The `terminal-web` adapter consumes the Terminal service. It adds interpreter discovery and approval routes, plus browser tool cards, approval controls and settings. Pending approvals emit `shell/approvals-changed` and a conversation waiting-state event. Command completion and coalesced terminal activity emit `workspace/files-changed`.
+The `terminal-web` adapter consumes the Terminal service. It adds interpreter discovery and approval routes and publishes [`miniShellApprovals`](src/browser/approval-data.ts) for pending approvals and decisions. The separate `terminal-view` entry adds tool cards, approval controls and settings. Pending approvals emit `shell/approvals-changed` and a conversation waiting-state event. Command completion and coalesced terminal activity emit `workspace/files-changed`.
 
 ## One-shot commands
 

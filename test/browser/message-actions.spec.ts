@@ -17,7 +17,7 @@ function addVisionModel({ home }: { home: string }) {
   writeJson(file, config);
 }
 
-test('revising a message restores its image and can remove it on the new branch', async ({
+test('editing, switching branches and forking preserve the selected attachments', async ({
   page,
   launch,
 }) => {
@@ -87,6 +87,20 @@ test('revising a message restores its image and can remove it on the new branch'
   await expect(assistant).toHaveText('Response: Removed picture');
   await expect(thumbnail).toHaveCount(0);
   expect(JSON.stringify(mock.requests.at(-1))).not.toContain('image_url');
+
+  const branches = page.getByRole('button', { name: 'Branches', exact: true });
+  await branches.click();
+  await page.getByRole('button', { name: 'Branch 1', exact: true }).click();
+  await expect(assistant).toHaveText('Response: Original prompt');
+  await expect(thumbnail).toBeVisible();
+
+  const forkResponse = page.waitForResponse((response) => response.url().endsWith('/fork'));
+  await page.locator('.assistant-turn').getByRole('button', { name: 'Fork conversation here' }).click();
+  const fork = await (await forkResponse).json();
+  expect(fork.ownerId).toBeNull();
+  await expect(page.locator('#session-' + fork.id)).toHaveAttribute('aria-current', 'page');
+  await expect(assistant).toHaveText('Response: Original prompt');
+  await expect(thumbnail).toBeVisible();
 });
 
 test('a rejected image draft stays with its conversation and can be sent again', async ({ page, launch }) => {

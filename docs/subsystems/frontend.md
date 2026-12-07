@@ -11,7 +11,7 @@ The Web interface is a separate Cordis graph. Server services publish a bootstra
 | Conversation selection, drafts, history and composer contracts | [Conversation](../../packages/conversation/conversation/README.md) |
 | Configuration UI contributions                                 | [Settings](../../packages/settings/README.md)                      |
 
-A feature contributes a page, renderer or command rather than replacing the application shell. A keyed renderer can replace presentation while keeping drafts, selection and the Run projection. Mounting and disposal belong to the appropriate activation or view lifetime; do not retain a removed view's signal or listeners. Shared primitives and tokens are optional building blocks; features can supply arbitrary native DOM and their own styles. The startup stylesheet declares the reset, theme, primitives and layout layers. Unlayered feature styles override these defaults regardless of activation order. Verify narrow and wide layouts.
+The Web Profile composes shared browser services separately from default views. A feature can contribute a page, replace a keyed renderer, or use the same services from its own view. A keyed renderer can replace presentation while keeping drafts, selection and the Run projection. Mounting and disposal belong to the appropriate activation or view lifetime; do not retain a removed view's signal or listeners. Shared primitives and tokens are optional building blocks; features can supply arbitrary native DOM and their own styles. The startup stylesheet declares the reset, theme, primitives and layout layers. Unlayered feature styles override these defaults regardless of activation order. Verify narrow and wide layouts.
 
 ## Ownership in the browser
 
