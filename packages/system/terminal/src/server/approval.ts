@@ -30,7 +30,7 @@ export function toolPermission(
   sessionId: string,
   name: string,
 ): ConversationPermission | undefined {
-  const mode = caller.get('harnessConversationPermissions')?.get(sessionId) ?? 'standard';
+  const mode = caller.get('harnessConversationPermissions')?.effective(sessionId) ?? 'standard';
   if (mode === 'readOnly' || caller.get('harnessToolPolicy')?.(sessionId, { name }) === false) return;
   return mode;
 }
@@ -44,8 +44,16 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     string,
     { kind: ApprovalKind; info: ShellApproval; settle: (decision: Decision) => void }
   >();
-  const approvedCommands = new Map<string, Set<string>>();
-  const approvedTerminals = new Set<string>();
+  const namespace = 'terminal/grants';
+  const key = 'grants';
+  interface Grants {
+    commands: readonly string[];
+    terminal: boolean;
+  }
+  const grants = (id: string): Grants =>
+    sessions.pluginRecords<Grants>(id, namespace, { key })[0]?.data ?? { commands: [], terminal: false };
+  const save = (id: string, data: Grants) =>
+    sessions.log(id).append({ type: 'plugin-record', namespace, key, category: 'state', data });
 
   function approvalChanged(sessionId: string) {
     ctx.emit('shell/approvals-changed', sessionId);
@@ -136,7 +144,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     const reason = dangerousCommand(source, dialect.id);
     if (!reason) return;
     const key = JSON.stringify([dialect.id, dialect.file, cwd, source]);
-    if (approvedCommands.get(sessionId)?.has(key)) return;
+    if (grants(sessionId).commands.includes(key)) return;
     await request(
       'command',
       {
@@ -153,9 +161,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
         if (grant === 'fullAccess' && mode !== 'fullAccess')
           throw new ApprovalDenied('Full access was revoked');
         if (grant === 'session') {
-          const commands = approvedCommands.get(sessionId) ?? new Set<string>();
-          commands.add(key);
-          approvedCommands.set(sessionId, commands);
+          const current = grants(sessionId);
+          if (!current.commands.includes(key)) save(sessionId, { ...current, commands: [...current.commands, key] });
         }
       },
     );
@@ -176,7 +183,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
         throw new ApprovalDenied('Full access was revoked');
       if (grant !== 'session') return open(grant === 'fullAccess' ? 'fullAccess' : 'explicit', caller);
 
-      approvedTerminals.add(sessionId);
+      save(sessionId, { ...grants(sessionId), terminal: true });
       try {
         return open('explicit', caller);
       } finally {
@@ -187,7 +194,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     }
 
     if (mode === 'fullAccess') return launch('fullAccess');
-    if (approvedTerminals.has(sessionId)) return launch('once');
+    if (grants(sessionId).terminal) return launch('once');
     return request(
       'terminal',
       {
@@ -196,7 +203,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
         interpreter: command.file,
         title: 'Interactive terminal',
         message:
-          'Allow interactive programs? A session grant covers pending and future terminals in this conversation.',
+          'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
         choices: approvalChoices,
       },
       signal,
@@ -208,14 +215,10 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     for (const { info, settle } of pending.values()) if (info.sessionId === sessionId) settle(decision);
   }
 
-  function clearSession(sessionId: string) {
-    approvedCommands.delete(sessionId);
-    approvedTerminals.delete(sessionId);
-    settleSession(sessionId, 'cancelled');
-  }
-
   ctx.on('conversation/permission-changed', (id) => {
-    if (ctx.get('harnessConversationPermissions')?.get(id) === 'fullAccess') settleSession(id, 'fullAccess');
+    const mode = ctx.get('harnessConversationPermissions')?.effective(id);
+    if (mode === 'fullAccess') settleSession(id, 'fullAccess');
+    else if (mode === 'readOnly') settleSession(id, 'cancelled');
   });
   ctx.effect(() => {
     const logFault = (event: Event) => settleSession((event as CustomEvent<string>).detail, 'cancelled');
@@ -225,13 +228,11 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
   ctx.effect(() =>
     sessions.beforeDelete({
       async quiesce(ids) {
-        for (const id of ids) clearSession(id);
+        for (const id of ids) settleSession(id, 'cancelled');
       },
     }),
   );
   ctx.effect(() => () => {
-    approvedCommands.clear();
-    approvedTerminals.clear();
     for (const { settle } of pending.values()) settle('cancelled');
   });
   function decide(id: string, requested: unknown) {
@@ -239,12 +240,17 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     if (!request) throw new DomainError('conflict', 'Approval is no longer pending');
     const choice = request.info.choices.find((choice) => choice === requested);
     if (!choice) throw new DomainError('invalid_input', 'This approval does not allow that choice');
+    sessions.assertAvailable(request.info.sessionId);
+    sessions.log(request.info.sessionId).append({
+      type: 'plugin-record', namespace: 'terminal/approval', data: { approval: request.info, choice },
+    });
     request.settle(choice);
   }
 
   async function revoke(sessionId: string) {
     sessions.assertAvailable(sessionId);
-    clearSession(sessionId);
+    save(sessionId, { commands: [], terminal: false });
+    settleSession(sessionId, 'cancelled');
     await ctx.parallel('shell/approvals-cleared', sessionId);
   }
 

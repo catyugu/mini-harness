@@ -29,7 +29,7 @@ const plugin: Plugin.Object = {
       sessions.assertAvailable(id);
       if (get(id) === permission) return;
       sessions.log(id).append(permissionRecord(permission));
-      ctx.emit('conversation/permission-changed', id);
+      for (const affected of sessions.descendants([id])) ctx.emit('conversation/permission-changed', affected);
     }
     ctx.provide('harnessConversationPermissions', {
       get, set, effective: (id) => restricted(id) ? 'readOnly' : get(id), record: permissionRecord,
