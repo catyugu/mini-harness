@@ -19,6 +19,7 @@
     "./sdk/sessions/display-record": "./src/shared/display-record.ts"
   },
   "dependencies": {
+    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",

@@ -203,11 +203,20 @@ test('late members and namespace owners mount configured descendants without rem
   await assert.rejects(scopes.prepare('project:alpha'), /Plugin scope not found/);
   assert.equal(tree.get('profile-scopes/task:child/local'), undefined);
 
+  // A membership notification can arrive while another Loader turn is active.
+  let enter!: () => void;
+  let release!: () => void;
+  const entered = new Promise<void>((resolve) => { enter = resolve; });
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  const blocking = tree.run(async () => { enter(); await hold; });
+  await entered;
   resources.set('alpha', createScopeKey());
   const changed = scopes.changed('project:alpha');
+  const ready = scopes.prepare('task:child');
+  const settled = Promise.all([blocking, changed, ready]);
+  release();
+  await settled;
   await assert.rejects(scopes.prepare('task:child', AbortSignal.abort(new Error('Cancelled'))), /Cancelled/);
-  await changed;
-  await scopes.prepare('task:child');
   assert.equal(model(), 'nested');
   assert.deepEqual(effects, ['mounted']);
   assert.equal(tree.get('profile-scopes/project:beta/greeting'), sibling);

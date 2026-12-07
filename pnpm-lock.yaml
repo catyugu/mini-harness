@@ -494,6 +494,9 @@ importers:
 
   packages/sessions:
     dependencies:
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../vendor/cordis-include
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform

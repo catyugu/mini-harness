@@ -9,10 +9,9 @@ import {
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { ProfileScopes, ScopeAddress, ScopeBinding, ScopeResolver } from './configuration.ts';
-import { inProfileLifecycle, runProfileLifecycle } from '@mini-harness/cordis-include/profile';
+import { inProfileLifecycle, runProfileLifecycle, isScopeAddress } from '@mini-harness/cordis-include/profile';
 import { applicationResources, tagScope } from './scopes.ts';
 import { scopeEntryPath } from './entry-address.ts';
-import { isScopeAddress } from './selection.ts';
 
 const sourcePrefix = 'scope-source:';
 
@@ -130,6 +129,10 @@ export default {
     ctx.on('internal/service', (name) => {
       if (name.startsWith(sourcePrefix) && settings.size) refreshInBackground();
     });
+    async function waitForComposition(signal: AbortSignal) {
+      while (dirty || refreshing) await waitFor(refreshing ?? loader.idle(), signal);
+    }
+
     const scopes: ProfileScopes = Service.track({
       register(owner, namespace, resolve) {
         return owner.provide(sourcePrefix + namespace, resolve);
@@ -137,22 +140,21 @@ export default {
       async changed(address) {
         if (!watched.has(address)) return;
         const work = notify();
-        if (!work) return;
-        if (canWait(Service.caller(this))) await work;
-        else void work.catch((error) => ctx.logger.error(error));
+        const caller = Service.caller(this);
+        if (canWait(caller)) await waitForComposition(AbortSignal.any([caller.fiber.signal, lifetime]));
+        else void work?.catch((error) => ctx.logger.error(error));
       },
       async prepare(address, signal) {
         const caller = Service.caller(this);
-        const active = caller.fiber.signal;
-        const waitSignal = signal ? AbortSignal.any([signal, active]) : active;
+        const waitSignal = AbortSignal.any([caller.fiber.signal, lifetime, ...(signal ? [signal] : [])]);
         waitSignal.throwIfAborted();
-        if (refreshing) {
+        if (dirty || refreshing) {
           if (!canWait(caller))
             throw new DomainError(
               'conflict',
               'A plugin lifecycle callback cannot wait for scope composition',
             );
-          await waitFor(refreshing, waitSignal);
+          await waitForComposition(waitSignal);
         }
         this.context(address);
       },

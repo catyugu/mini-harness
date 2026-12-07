@@ -94,7 +94,7 @@ export default {
         handle = pluginConfiguration(
           caller,
           (config, signal) => profile.patchConfig(path, config, signal),
-          (notify) => profile.subscribe(notify),
+          (notify) => caller.on('profile/committed', notify),
         );
         handles.set(lifetime, handle);
       }

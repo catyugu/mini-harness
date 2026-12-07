@@ -3,8 +3,7 @@ import type { ScopeKey } from './scopes.ts';
 import { Check } from 'typebox/value';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
-/** Persistent address in a Profile, not a runtime scope key. */
-export type ScopeAddress = `${string}:${string}`;
+import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 
 /** A domain's binding from persistent composition to a runtime identity. */
 export interface ScopeBinding {
@@ -35,7 +34,7 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-export type { ProfileConfiguration, ProfileEntry } from '@mini-harness/cordis-include/profile';
+export type { ProfileConfiguration, ProfileEntry, ScopeAddress } from '@mini-harness/cordis-include/profile';
 
 /** A synchronous native Cordis configuration schema backed by JSON Schema. */
 export function defineConfig(

@@ -1,6 +1,16 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { EntryTree, EntryOptions } from 'mini-harness/cordis';
 
+/** Persistent address in a Profile, not a runtime scope key. */
+export type ScopeAddress = `${string}:${string}`;
+
+export const pluginIdPattern = /^(?:core:)?[a-z][a-z0-9-]{0,63}$/;
+export const scopeAddressPattern = /^[a-z][a-z0-9-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+
+export function isScopeAddress(value: string): value is ScopeAddress {
+  return scopeAddressPattern.test(value);
+}
+
 const lifecycle = new AsyncLocalStorage<{ loader: EntryTree; active: boolean }>();
 
 export function inProfileLifecycle(loader: EntryTree): boolean {
@@ -19,12 +29,10 @@ export async function runProfileLifecycle<T>(loader: EntryTree, work: () => Prom
 }
 
 export interface ProfileConfigurationStore {
-  readonly directory: string;
   readonly settings: ProfileConfiguration;
   assertWritable(): void;
-  update(patch: unknown, signal?: AbortSignal): Promise<ProfileConfiguration>;
+  update(patch: unknown, signal?: AbortSignal): Promise<void>;
   patchConfig(path: readonly string[], fields: Record<string, unknown>, signal?: AbortSignal): Promise<void>;
-  subscribe(listener: () => void): () => void;
 }
 
 export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'entries' | 'resources' | 'placement'>> & {
@@ -47,5 +55,8 @@ declare module 'mini-harness/cordis' {
   interface Context {
     harnessLoader: EntryTree;
     harnessProfile: ProfileConfigurationStore;
+  }
+  interface Events {
+    'profile/committed'(): void;
   }
 }
