@@ -20,7 +20,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
       <div id="conversationHistory" hidden></div>
       <div id="runSummary" class="run-summary ui-content-width" aria-label="Latest run" hidden><span></span><time></time></div>
       <div class="composer-wrap ui-content-width">
-        <div id="composerHeader"></div>
+        <div id="composerHeader" class="ui-pane-list"></div>
         <div id="queuedMessages" class="queued-messages" hidden></div>
         <div id="status" class="status" role="status"></div>
         <div id="runError" class="status error" role="status"></div>

@@ -75,11 +75,13 @@ export interface ConversationExecutionPort {
     id: string,
     work: (ctx: Context, task: TaskContext) => Promise<T>,
   ): TaskHandle<T>;
+  /** Return the current reason to reject user input and suspend Inbox delivery. */
+  inputRestriction(id: string): string | undefined;
   /** Accept an input and return its stable message ID, including on an idempotent retry. */
   send(id: string, input: RunSubmission): string;
   /** Prepare an ordinary Inbox record for atomic session initialization. */
   prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): PreparedSubmission;
-  /** Admit committed pending input, or return the live Run. */
+  /** Dispatch pending input when unrestricted and return the live Run. */
   wake(id: string): TaskHandle<void> | undefined;
   /** Pause the Inbox and cancel only the matching live Run. */
   stop(id: string, runId: string): boolean;
@@ -110,6 +112,9 @@ declare module 'mini-harness/cordis' {
     harnessConversationExecution: ConversationExecutionPort;
   }
   interface Events {
+    /** A scoped provider may reject user input and suspend Inbox delivery. */
+    'conversation/input-restriction'(sessionId: string): string | undefined;
+    'conversation/input-restriction-changed'(sessionId: string): void;
     /** The conversation's committed Inbox changed. */
     'conversation/inbox-changed'(sessionId: string): void;
     'conversation/waiting-for-user'(sessionId: string): true | void;

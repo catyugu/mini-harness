@@ -141,6 +141,7 @@ export class ConversationExecution implements ConversationExecutionPort {
             task,
             (event) => run.publish(event),
             (input) => strategy.execute(ctx, id, input),
+            () => this.inputRestriction(id),
             revision,
           ),
         );
@@ -320,6 +321,19 @@ export class ConversationExecution implements ConversationExecutionPort {
     };
   }
 
+  inputRestriction(id: string) {
+    return this.ctx.bail(
+      scopeTarget(this.ctx, this.registry.runScope(id)),
+      'conversation/input-restriction',
+      id,
+    );
+  }
+
+  private assertInputAllowed(id: string) {
+    const reason = this.inputRestriction(id);
+    if (reason) throw new DomainError('conflict', reason);
+  }
+
   send(id: string, input: RunSubmission) {
     this.assertOpen();
     this.registry.assertAvailable(id);
@@ -332,6 +346,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
     if (inbox.has(messageId)) return messageId;
+    if (origin.source === 'user') this.assertInputAllowed(id);
     const target = input.target;
     if (target !== undefined) {
       if (
@@ -353,18 +368,15 @@ export class ConversationExecution implements ConversationExecutionPort {
           throw new DomainError('conflict', 'Conversation Run changed; refresh before sending');
       }
     }
+    const scope = scopeTarget(this.ctx, this.registry.runScope(id));
     const preferredMode =
-      origin.source === 'user' && input.mode === undefined
-        ? this.ctx.bail(scopeTarget(this.ctx, this.registry.runScope(id)), 'runs/default-message-mode')
-        : input.mode;
+      input.mode ??
+      (origin.source === 'user' ? this.ctx.bail(scope, 'runs/default-message-mode') : undefined);
     const mode = inbox.admit(origin, preferredMode);
     const prepared = this.prepare({ ...input, origin, mode, messageId });
     this.registry.storeAttachments(id, prepared.attachments);
     log.append(prepared.record);
-    const active = this.laneTask(id);
-    if (!active) this.wake(id);
-    else if (this.currentRun(id)?.id === active.id && mode === 'interrupt' && !inbox.paused)
-      active.cancel(interruptReason);
+    this.wake(id);
     return messageId;
   }
 
@@ -377,14 +389,22 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   wake(id: string, previous?: ReadonlySet<string>): ReturnType<ConversationExecutionPort['wake']> {
-    if (this.waking.has(id) || this.laneTask(id) || this.activeRuns.has(id)) return this.currentRun(id);
+    const run = this.activeRuns.get(id);
+    const active = run?.handle;
+    if (this.waking.has(id) || (!active && this.laneTask(id))) return active;
     this.waking.add(id);
     try {
       this.assertOpen();
       this.registry.assertAvailable(id);
+      if (this.inputRestriction(id)) return active;
       const log = this.registry.log(id);
       const inbox = new Inbox(log);
       const pending = inbox.pending();
+      if (run) {
+        if (!inbox.paused && pending.some(({ id, mode }) => mode === 'interrupt' && !run.pending.has(id)))
+          run.handle.cancel(interruptReason);
+        return run.handle;
+      }
       if (inbox.paused || !pending.length) return;
       // Retry only when the previous executor advanced the inbox or new work arrived.
       if (previous && pending.length === previous.size && pending.every(({ id }) => previous.has(id))) return;
@@ -440,9 +460,10 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   async reviseAndStart(id: string, input: RevisionInput) {
-    const revision = this.withHistoryChange(id, input.expectedLeafId, (log) =>
-      prepareRevision(this.registry, log, input),
-    );
+    const revision = this.withHistoryChange(id, input.expectedLeafId, (log) => {
+      this.assertInputAllowed(id);
+      return prepareRevision(this.registry, log, input);
+    });
     return new Promise<RunInfo>((resolve, reject) => {
       const task = this.launch(id, { revision, accepted: resolve });
       const settle = () => {

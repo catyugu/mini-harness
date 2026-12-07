@@ -170,7 +170,7 @@ export class Inbox {
     return this.state.queue();
   }
 
-  private next(mode?: MessageMode) {
+  next(mode?: MessageMode) {
     const pending = this.pending();
     if (mode) return pending.find((item) => item.mode === mode);
     return (
@@ -180,7 +180,7 @@ export class Inbox {
     );
   }
 
-  private fail(item: InboxItem, runId: string, error: unknown) {
+  fail(item: InboxItem, runId: string, error: unknown) {
     if (this.state.pending.has(item.id))
       this.append({
         type: 'fail',
@@ -200,32 +200,6 @@ export class Inbox {
       }
     }
     return false;
-  }
-
-  async deliver<P>(
-    runId: string,
-    mode: MessageMode | undefined,
-    signal: AbortSignal,
-    prepare: (item: InboxItem) => Promise<P>,
-    commit: (item: InboxItem, prepared: P) => void,
-  ) {
-    let failure: Error | undefined;
-    for (let item = this.next(mode); item; item = this.next(mode)) {
-      let prepared: P;
-      try {
-        prepared = await prepare(item);
-      } catch (error) {
-        signal.throwIfAborted();
-        this.fail(item, runId, error);
-        failure = error instanceof Error ? error : new Error(String(error));
-        continue;
-      }
-      signal.throwIfAborted();
-      if (this.next(mode)?.id !== item.id) continue;
-      commit(item, prepared);
-      return item;
-    }
-    if (!mode && failure) throw failure;
   }
 
   cancel(id?: string) {

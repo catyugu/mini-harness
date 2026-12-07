@@ -201,7 +201,7 @@ export default {
   async apply(ctx: Context) {
     ctx.on('internal/update', () => {});
     await setupApprovalData(ctx);
-    ctx.inject(['miniSelection', 'miniSlots', 'miniPrimitives'], registerApprovals);
+    ctx.inject(['miniSelection', 'miniSlots', 'miniPrimitives', 'miniRunProjection'], registerApprovals);
     ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
     ctx.inject(['miniMessages'], registerToolViews);
   },

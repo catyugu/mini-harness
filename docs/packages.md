@@ -56,6 +56,8 @@ The source tree keeps related private packages together at any workspace depth. 
 
 ## Interaction features
 
+- [questions](../packages/questions/README.md) provides timed Agent questions and late answers via the Inbox.
+
 - [conversation](../packages/conversation/conversation/README.md): Conversation views, browser projections, composer and navigation.
 - [sending-mode](../packages/conversation/sending-mode/README.md): Default and per-conversation delivery modes.
 - [default-conversation-title](../packages/conversation/default-conversation-title/README.md): Deterministic first-input titles.

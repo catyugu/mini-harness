@@ -1,0 +1,12 @@
+.question-page {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.question-page small {
+  display: block;
+}
+.question-reply {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

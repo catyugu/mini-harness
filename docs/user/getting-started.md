@@ -46,6 +46,12 @@ Separate **Tasks** and **Subagents** counts beside the working directory open in
 
 Refreshing, disconnecting or switching conversations leaves runs active. Reopen a conversation to reconnect, or choose **Stop** to cancel that run and its inline work. Independently owned child conversations continue. Restart marks unfinished work interrupted and never retries unknown tool outcomes automatically. Pending follow-ups remain for a later explicit run; steering targeted at the interrupted run is recorded as failed.
 
+## Answer questions and review approvals
+
+Open a **Questions** pane above the message box to choose answers. Recommended choices appear first. Use **Use recommended** or **Skip all** to answer the entire batch in one step. You can still send messages during the wait. Queue and Steer deliver at their usual boundaries, while Interrupt cancels the current response. When the countdown ends, you can still answer the question. The pane and your draft stay available on the question's branch, and the original tool row shows the submitted answers. Adjust the wait in the Questions plugin settings.
+
+A Terminal approval takes over the message box until every approval is settled. Review the command or terminal request and choose a decision, or use **Stop response** to cancel the Run. During approval, the server declines new user messages and answers. Background and subagent notifications still enter the queue, and delivery resumes when the approvals clear. Your message, attachments and answer drafts stay in place. The default approval deadline is 30 seconds and expiry denies the request.
+
 ## Manage conversation history and child agents
 
 Search or rename conversations, copy messages, retry errors, and edit/resend a persisted user message. A revision starts a new active branch; exports retain every branch. The status row below the composer shows run statistics, token usage and current context. Use the composer context settings to override Settings → Context, including before the first message. Open the context usage statistic to inspect the input budget. Send `/compact` to compact the conversation. Expand a completed checkpoint row to inspect its summary. Surrounding whitespace does not affect standalone composer commands. Compaction keeps a checkpoint and recent context while preserving visible history and message identities.

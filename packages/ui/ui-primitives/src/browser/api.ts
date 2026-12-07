@@ -37,6 +37,7 @@ export interface BrowserPrimitives {
   status(text: string, kind?: 'status' | 'alert'): HTMLElement;
   menu(label: string, items: HTMLElement[]): HTMLElement;
   diffBlock(parts: Iterable<DiffPart>): HTMLPreElement;
+  disclosurePane(title: HTMLElement, body: HTMLElement): HTMLDetailsElement;
   recordRow(title: string | HTMLElement, body: HTMLElement, trailing?: HTMLElement[]): HTMLDetailsElement;
 }
 

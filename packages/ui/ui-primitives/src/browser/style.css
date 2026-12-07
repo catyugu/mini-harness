@@ -822,6 +822,18 @@
       min-block-size: var(--row-size, var(--control-touch));
     }
   }
+  .ui-pane-list:not(:empty) {
+    display: grid;
+    gap: var(--space);
+    max-block-size: 30dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .ui-pane {
+    min-inline-size: 0;
+    padding: var(--space-1) var(--space-2);
+    overflow-wrap: anywhere;
+  }
   .ui-record {
     min-width: 0;
     border: 0;

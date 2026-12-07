@@ -1,11 +1,34 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ShellApproval } from '../shared/approval.ts';
 
-const labels = { deny: 'Deny', once: 'Allow once', session: 'Allow for session and forks' };
+import { isRunning } from '@mini-harness/conversation-execution/stream';
+
+const choiceLabels = {
+  deny: 'Deny',
+  once: 'Allow once',
+  session: 'Allow for session and forks',
+};
 
 export function mountApprovals(ctx: Context, signal: AbortSignal) {
   const { miniSelection: selection, miniShellApprovals: approvals, miniPrimitives: primitives } = ctx;
+  const runs = ctx.miniRunProjection;
+  const panel = document.createElement('section');
+  panel.className = 'shell-approval-composer ui-stack';
   const list = document.createElement('div');
+  const stop = primitives.iconButton('Stop response', 'stop');
+  const footer = document.createElement('div');
+  footer.className = 'ui-row approval-actions';
+  footer.append(stop);
+  panel.append(list, footer);
+  stop.onclick = () => void runs.cancel().catch((error) => ctx.emit('conversation/feedback', error));
+  const renderStop = () => {
+    const state = runs.get();
+    stop.hidden = !isRunning(state.run);
+    stop.disabled = state.status === 'cancelling';
+    footer.hidden = stop.hidden;
+  };
+  runs.subscribe(['run', 'status'], renderStop, signal);
+  renderStop();
   list.className = 'shell-approval-list ui-stack';
   const cards = new Map<string, HTMLElement>();
   function createCard(approval: ShellApproval) {
@@ -25,7 +48,7 @@ export function mountApprovals(ctx: Context, signal: AbortSignal) {
     const actions = document.createElement('div');
     actions.className = 'approval-actions';
     for (const choice of approval.choices) {
-      const action = primitives.button(labels[choice], choice === 'once' ? 'primary' : 'secondary');
+      const action = primitives.button(choiceLabels[choice], choice === 'once' ? 'primary' : 'secondary');
       action.onclick = async () => {
         if (selection.activeConversation !== approval.sessionId) return;
         for (const item of actions.querySelectorAll('button')) item.disabled = true;
@@ -62,5 +85,5 @@ export function mountApprovals(ctx: Context, signal: AbortSignal) {
   approvals.subscribe(render, signal);
   selection.subscribe(render, signal);
   render();
-  return list;
+  return panel;
 }

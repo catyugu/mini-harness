@@ -657,3 +657,118 @@ test(
     assert.equal(stopped, true);
   },
 );
+
+test(
+  'pending approvals hold preaccepted input and new plugin notifications until all settle',
+  { timeout: 15000 },
+  async (t) => {
+    const { promise: releaseModel, resolve: release } = Promise.withResolvers<void>();
+    const { promise: entered, resolve: requestStarted } = Promise.withResolvers<void>();
+    t.after(() => release());
+    const controller = new AbortController();
+    t.after(() => controller.abort());
+    const { app, request, paths, mock } = await fixture(t, async ({ messages }) => {
+      if (messages.at(-1)?.content === 'Hold this Run') {
+        requestStarted();
+        await releaseModel;
+        return { tool: 'read', args: { path: 'steering.txt' } };
+      }
+      return 'Continued';
+    });
+    writeFileSync(join(paths.cwd, 'steering.txt'), 'The read tool ran.');
+    const ctx = app.runtime.ctx;
+    const { id } = ctx.harnessSessions.create();
+    const execution = ctx.harnessConversationExecution;
+    execution.send(id, { message: 'Hold this Run', origin: { source: 'user' } });
+    const run = expectPresent(execution.currentRun(id), 'held Run');
+    await entered;
+    const queued = execution.send(id, {
+      message: 'Preaccepted inbox reply',
+      mode: 'steer',
+      origin: { source: 'user' },
+    });
+    const approvals = ['one', 'two'].map((callId) =>
+      runTool(tool(ctx, id, 'terminal_open'), callId, {}, { signal: controller.signal }),
+    );
+    for (const approval of approvals) void approval.catch(() => {});
+    const { body: pending } = await waitUntil(
+      () => request('/shell/approvals'),
+      ({ body }) => body.length === 2,
+    );
+    for (const mode of ['queue', 'steer', 'interrupt'] as const)
+      assert.throws(
+        () => execution.send(id, { message: 'Rejected input', mode, origin: { source: 'user' } }),
+        /approval is pending/,
+      );
+    assert.equal(
+      (await request('/sessions/' + id + '/questions', 'POST', { runId: run.id, callId: 'unknown' })).status,
+      409,
+    );
+    const taskNotice = execution.send(id, {
+      message: 'Background task finished',
+      origin: { source: 'task', taskId: 'background-task' },
+      mode: 'queue',
+    });
+    const agentNotice = execution.send(id, {
+      message: 'Child agent finished',
+      origin: { source: 'agent', senderSessionId: 'child' },
+      mode: 'steer',
+    });
+    const pluginNotice = execution.send(id, { message: 'Plugin finished' });
+    const pendingIds = [queued, taskNotice, agentNotice, pluginNotice];
+    assert.deepEqual(
+      execution.queue(id).map(({ id }) => id),
+      pendingIds,
+    );
+
+    release();
+    const records = await waitUntil(
+      () => toolRecords(execution.history(id).timeline),
+      (records) => records.some(({ content }) => content.name === 'read'),
+    );
+    assert.equal(records.find(({ content }) => content.name === 'read')?.content.state, 'finished');
+    await decideApproval(request, pending[0].id, 'deny');
+    assert.deepEqual(
+      execution.queue(id).map(({ id }) => id),
+      pendingIds,
+    );
+    assert.equal(mock.requests.length, 1);
+    await decideApproval(request, pending[1].id, 'deny');
+    await Promise.all(approvals);
+    await run.result;
+    await waitUntil(
+      () => execution.queue(id),
+      (queue) => queue.length === 0,
+    );
+    await execution.currentRun(id)?.result;
+    const messages = JSON.stringify(mock.requests.at(-1)?.messages);
+    for (const text of [
+      'Preaccepted inbox reply',
+      'Background task finished',
+      'Child agent finished',
+      'Plugin finished',
+    ])
+      assert.ok(messages.includes(text), text);
+  },
+);
+
+test('an internal interrupt takes effect once approval clears', { timeout: 15000 }, async (t) => {
+  const { app, request } = await fixture(t, ({ messages }) =>
+    messages.at(-1)?.content === 'Open a terminal' ? { tool: 'terminal_open', args: {} } : 'Continued',
+  );
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
+  const { id } = sessions.create();
+  execution.send(id, { message: 'Open a terminal', origin: { source: 'user' } });
+  const run = expectPresent(execution.currentRun(id), 'approval Run');
+  const approval = await pendingApproval(request);
+  const messageId = execution.send(id, { message: 'Interrupt after approval', mode: 'interrupt' });
+  assert.equal(run.signal.aborted, false);
+  assert.equal(execution.queue(id)[0]?.id, messageId);
+  await decideApproval(request, approval.id, 'deny');
+  await assert.rejects(run.result, /Interrupted by a new message/);
+  await waitUntil(
+    () => execution.info(id),
+    (next) => next?.id !== run.id && next?.state === 'completed',
+  );
+  assert.deepEqual(execution.queue(id), []);
+});

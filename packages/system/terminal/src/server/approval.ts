@@ -1,3 +1,4 @@
+import type {} from '@mini-harness/conversation-execution/api';
 import type { ToolResult } from '@mini-harness/tools/api';
 import type { ConversationPermission } from '@mini-harness/tool-policy/permissions';
 import { randomUUID } from 'node:crypto';
@@ -19,7 +20,6 @@ export type TerminalAccess = 'explicit' | 'fullAccess';
 
 export type ShellApprovals = ReturnType<typeof setupApprovals>;
 
-type ApprovalKind = 'command' | 'terminal';
 type Grant = Exclude<ApprovalChoice, 'deny'> | 'fullAccess';
 type Decision = Grant | 'deny' | 'expired' | 'cancelled';
 
@@ -40,10 +40,7 @@ type Authorize = () => ToolPermission;
 
 export function setupApprovals(ctx: Context, timeoutMs: number) {
   const sessions = ctx.harnessSessions;
-  const pending = new Map<
-    string,
-    { kind: ApprovalKind; info: ShellApproval; settle: (decision: Decision) => void }
-  >();
+  const pending = new Map<string, { info: ShellApproval; settle: (decision: Decision) => void }>();
   const namespace = 'terminal/grants';
   const key = 'grants';
   interface Grants {
@@ -56,13 +53,21 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     sessions.log(id).append({ type: 'plugin-record', namespace, key, category: 'state', data });
 
   function approvalChanged(sessionId: string) {
+    ctx.emit('conversation/input-restriction-changed', sessionId);
     ctx.emit('shell/approvals-changed', sessionId);
     ctx.emit('conversation/waiting-for-user-changed', sessionId);
   }
 
-  ctx.on('conversation/waiting-for-user', (sessionId) => {
+  const hasPending = (sessionId: string) => {
     for (const { info } of pending.values()) if (info.sessionId === sessionId) return true;
-  });
+    return false;
+  };
+  ctx.on('conversation/waiting-for-user', (id) => hasPending(id) || undefined);
+  ctx.on('conversation/input-restriction', (id) =>
+    hasPending(id)
+      ? 'A Terminal approval is pending. Resolve it or stop the response before sending input.'
+      : undefined,
+  );
 
   function permission(sessionId: string, name: string, signal: AbortSignal, caller: Context) {
     signal.throwIfAborted();
@@ -87,12 +92,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     });
   }
 
-  function request<T>(
-    kind: ApprovalKind,
-    approval: Omit<ShellApproval, 'id'>,
-    signal: AbortSignal,
-    accept: (grant: Grant) => T,
-  ) {
+  function request<T>(approval: Omit<ShellApproval, 'id'>, signal: AbortSignal, accept: (grant: Grant) => T) {
     signal.throwIfAborted();
     const { sessionId } = approval;
     return new Promise<T>((resolve, reject) => {
@@ -127,7 +127,7 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       const timer = setTimeout(() => settle('expired'), timeoutMs);
       timer.unref();
       signal.addEventListener('abort', abort, { once: true });
-      pending.set(info.id, { kind, info, settle });
+      pending.set(info.id, { info, settle });
       approvalChanged(sessionId);
     });
   }
@@ -146,8 +146,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     const key = JSON.stringify([dialect.id, dialect.file, cwd, source]);
     if (grants(sessionId).commands.includes(key)) return;
     await request(
-      'command',
       {
+        kind: 'command',
         sessionId,
         cwd,
         interpreter: dialect.file,
@@ -188,8 +188,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
       try {
         return open('explicit', caller);
       } finally {
-        for (const { kind, info, settle } of pending.values()) {
-          if (kind === 'terminal' && info.sessionId === sessionId) settle('once');
+        for (const { info, settle } of pending.values()) {
+          if (info.kind === 'terminal' && info.sessionId === sessionId) settle('once');
         }
       }
     }
@@ -197,8 +197,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     if (mode === 'fullAccess') return launch('fullAccess');
     if (grants(sessionId).terminal) return launch('once');
     return request(
-      'terminal',
       {
+        kind: 'terminal',
         sessionId,
         cwd: command.cwd,
         interpreter: command.file,
@@ -218,9 +218,9 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
 
   ctx.on('conversation/permission-changed', (id) => {
     const caller = ctx.harnessProfileScopes.context(`session:${id}`);
-    for (const { kind, info, settle } of pending.values()) {
+    for (const { info, settle } of pending.values()) {
       if (info.sessionId !== id) continue;
-      const mode = toolPermission(caller, id, kind === 'command' ? 'shell' : 'terminal_open');
+      const mode = toolPermission(caller, id, info.kind === 'command' ? 'shell' : 'terminal_open');
       if (mode === 'fullAccess') settle('fullAccess');
     }
   });
