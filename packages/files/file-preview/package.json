@@ -13,7 +13,8 @@
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-markdown": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/prompt": "workspace:*"

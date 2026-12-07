@@ -16,7 +16,7 @@
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*"
   }
 }

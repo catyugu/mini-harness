@@ -10,7 +10,7 @@
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*"
   }
 }
