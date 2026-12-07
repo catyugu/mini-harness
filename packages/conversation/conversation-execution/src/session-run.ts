@@ -11,7 +11,6 @@ import {
   type ToolActivity,
 } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { Sessions } from '@mini-harness/sessions/records';
 import {
   isTextImageContent,
@@ -33,7 +32,7 @@ import {
 export async function executeSession(
   sessions: Sessions,
   scope: Context,
-  record: SessionRecord,
+  id: string,
   input: RunExecutionInput,
 ) {
   const required = [
@@ -51,7 +50,7 @@ export async function executeSession(
         'unavailable',
         'Conversation execution requires Models, Model Selection, Agent and a Tool Executor',
       );
-    await input.task.runIn(fiber.ctx, () => runAgent(sessions, fiber.ctx, record, input));
+    await input.task.runIn(fiber.ctx, () => runAgent(sessions, fiber.ctx, id, input));
   } finally {
     await dependencies.dispose();
   }
@@ -60,10 +59,9 @@ export async function executeSession(
 async function runAgent(
   sessions: Sessions,
   ctx: Context,
-  record: SessionRecord,
+  id: string,
   options: RunExecutionInput,
 ): Promise<void> {
-  const { id } = record;
   const {
     task: { signal, id: runId, waitFor },
     revisionParentId,
@@ -303,7 +301,7 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     ctx.provide('harnessRunExecution', {
       provider: ctx,
-      execute: (scope, record, input) => executeSession(ctx.harnessSessions, scope, record, input),
+      execute: (scope, id, input) => executeSession(ctx.harnessSessions, scope, id, input),
     });
   },
 };

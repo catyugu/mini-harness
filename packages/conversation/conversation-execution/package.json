@@ -20,7 +20,6 @@
     "./plugin/conversation-execution": "./src/conversation-manifest.ts",
     "./plugin/conversation-execution-web": "./src/conversation-web.ts",
     "./plugin/model-audit": "./src/model-audit.ts",
-    "./plugin/model-selection": "./src/input-model.ts",
     "./plugin/run-execution": "./src/session-run.ts",
     "./plugin/tool-policy": "./src/permission-policy.ts",
     "./plugin/tool-policy-web": "./src/permissions-web.ts",

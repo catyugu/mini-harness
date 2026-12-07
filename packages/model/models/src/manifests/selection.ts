@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
-import { modelCandidates, resolveThinking, selectModel } from '@mini-harness/models/selection';
-import type { ModelSelectionPolicy } from './execution-api.ts';
+import { modelCandidates, resolveThinking, selectModel } from '../server/selection.ts';
+import type { ModelSelectionPolicy } from '../server/api.ts';
 
 const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
   const choices = modelCandidates(

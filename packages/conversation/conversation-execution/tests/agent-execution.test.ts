@@ -106,7 +106,7 @@ async function fixture(
   const agent = {
     async prompt(
       ctx: Run[1],
-      record: Run[2],
+      record: { id: Run[2] },
       text: string,
       emit: (event: RunStreamEvent) => void,
       options: {
@@ -137,7 +137,7 @@ async function fixture(
         const { ctx: scope } = await fiber;
         while (new Inbox(log).pending().length)
           await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-            withExecutionInput(log, task, emit, (input) => executeSession(sessions, scope, record, input)),
+            withExecutionInput(log, task, emit, (input) => executeSession(sessions, scope, record.id, input)),
           ).result;
       } finally {
         await fiber.dispose();

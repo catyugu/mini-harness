@@ -8,6 +8,7 @@
     "./browser/api": "./src/browser/api.ts",
     "./catalog": "./src/shared/catalog.ts",
     "./selection": "./src/server/selection.ts",
+    "./plugin/model-selection": "./src/manifests/selection.ts",
     "./plugin/model-store": "./src/manifests/store.ts",
     "./plugin/models": "./src/manifests/models.ts",
     "./plugin/pi-adapter": "./src/manifests/pi-adapter.ts",

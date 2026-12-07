@@ -109,7 +109,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       accepted?: (info: RunInfo) => void;
     } = {},
   ) {
-    const record = this.registry.assertAvailable(id);
+    this.registry.assertAvailable(id);
     const log = this.registry.log(id);
     const position = this.registry.historyPosition(id);
     const unfinished = position && this.runHistory(id, position, log)?.unfinished();
@@ -133,7 +133,7 @@ export class ConversationExecution implements ConversationExecutionPort {
             log,
             task,
             (event) => run.publish(event),
-            (input) => strategy.execute(ctx, record, input),
+            (input) => strategy.execute(ctx, id, input),
             revision,
           ),
         );

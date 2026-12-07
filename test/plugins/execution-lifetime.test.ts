@@ -45,7 +45,7 @@ test(
       apply(ctx) {
         ctx.provide('harnessRunExecution', {
           provider: ctx,
-          async execute(scope, { id }, input) {
+          async execute(scope, id, input) {
             await input.deliver();
             const records = expectPresent(scope.get('harnessRunRecords'), 'Run record publisher');
             capture({ input, records });
