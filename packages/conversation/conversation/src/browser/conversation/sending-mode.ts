@@ -32,7 +32,9 @@ const setup = (ctx: Context) => {
   function get() {
     const id = selection.activeConversation;
     return (
-      (id ? choices.get(id) : undefined) ?? configuration.get<MessageMode>('messageMode') ?? defaultMessageMode
+      (id ? choices.get(id) : undefined) ??
+      configuration.get<MessageMode>('messageMode') ??
+      defaultMessageMode
     );
   }
   ctx.on('composer/delivery', () => (isRunning(runs.get().run) ? get() : undefined));

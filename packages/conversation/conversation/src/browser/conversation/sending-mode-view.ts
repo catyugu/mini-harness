@@ -1,9 +1,5 @@
 import { browserPluginId } from '@mini-harness/ui-runtime/plugin-settings';
-import {
-  messageModes,
-  isRunning,
-  type MessageMode,
-} from '@mini-harness/conversation-execution/stream';
+import { messageModes, isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
 import { choicePicker, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 import type { Context } from 'mini-harness/cordis';
 import { modeLabel } from './queue-view.ts';
@@ -57,11 +53,7 @@ const setup = (ctx: Context) => {
       'conversation.composer-delivery',
       (signal) => {
         const modes = messageModes.map((value) => ({ value, label: modeLabel[value] }));
-        const picker = choicePicker<MessageMode>(
-          'Message sending mode',
-          (value) => mode.set(value),
-          signal,
-        );
+        const picker = choicePicker<MessageMode>('Message sending mode', (value) => mode.set(value), signal);
         const render = () => picker.update(isRunning(runs.get().run) ? modes : [], mode.get());
         mode.subscribe(render, signal);
         runs.subscribe(['run'], render, signal);
