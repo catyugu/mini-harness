@@ -147,6 +147,7 @@ test('a rejected image draft stays with its conversation and can be sent again',
   try {
     await send.click();
     await submitted;
+    await expect(page.getByRole('button', { name: 'Branches', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await prompt.fill('Independent draft');
   } finally {

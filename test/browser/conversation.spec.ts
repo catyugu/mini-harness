@@ -197,7 +197,7 @@ test('a profile can send and observe a run through a replacement conversation vi
         `
 export const inject = [
   'miniSessions', 'miniSelection', 'miniComposer', 'miniRunProjection',
-  'miniModels', 'miniShellApprovals', 'miniSlots',
+  'miniModels', 'miniShellApprovals', 'miniPermissions', 'miniSendingMode', 'miniSlots',
 ];
 
 export function apply(ctx) {
@@ -207,9 +207,11 @@ export function apply(ctx) {
     const response = document.createElement('output');
     const { miniComposer, miniRunProjection } = ctx;
     send.textContent = 'Send from replacement';
-    send.onclick = () => {
+    send.onclick = async () => {
+      await ctx.miniPermissions.set('readOnly');
       miniComposer.setText('Replacement view input');
-      void miniComposer.send();
+      await miniComposer.send();
+      view.dataset.sendingMode = ctx.miniSendingMode.get();
     };
     miniRunProjection.subscribe(['history'], () => {
       const id = ctx.miniSelection.activeConversation;
@@ -234,6 +236,9 @@ export function apply(ctx) {
         { id: 'model-controls', disabled: true },
         { id: 'model-settings', disabled: true },
         { id: 'terminal-view', disabled: true },
+        { id: 'tool-policy-view', disabled: true },
+        { id: 'sending-mode-view', disabled: true },
+        { id: 'workspace-navigation', disabled: true },
         { id: 'simple-conversation', browser: '../../plugins/simple-conversation/web.js' },
       ]);
     },
@@ -241,4 +246,5 @@ export function apply(ctx) {
   await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('button', { name: 'Send from replacement' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Mock response' })).toBeVisible();
+  await expect(page.locator('[data-sending-mode]')).toHaveAttribute('data-sending-mode', 'interrupt');
 });

@@ -7,7 +7,6 @@ export const metadata: PluginInfo = {
   title: 'Tool permissions Web',
   description: 'Expose tool permissions in the Web application.',
   browser: 'packages/conversation/conversation/src/browser/permissions.js',
-  browserStyles: ['packages/conversation/conversation/src/browser/permissions.css'],
 };
 
 export default {

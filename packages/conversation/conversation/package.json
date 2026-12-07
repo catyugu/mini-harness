@@ -34,7 +34,12 @@
     "./plugin/conversation-messages": "./src/browser/conversation/message-extensions.ts",
     "./plugin/conversation-replay-web": "./src/manifests/replay-web.ts",
     "./browser/execution-client": "./src/browser/execution-client.ts",
-    "./sdk/conversation/execution-client": "./src/browser/execution-client.ts"
+    "./sdk/conversation/execution-client": "./src/browser/execution-client.ts",
+    "./plugin/conversation-permissions-view": "./src/browser/permissions-view.ts",
+    "./plugin/conversation-sending-mode-view": "./src/browser/conversation/sending-mode-view.ts",
+    "./plugin/workspace-tabs": "./src/browser/workspace/tabs.ts",
+    "./sdk/conversation/permissions": "./src/browser/permissions.ts",
+    "./sdk/conversation/sending-mode": "./src/browser/conversation/sending-mode.ts"
   },
   "dependencies": {
     "@mini-harness/file-preview": "workspace:*",

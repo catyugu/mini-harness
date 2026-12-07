@@ -16,11 +16,14 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 | `sending-mode`         | Default and per-conversation input delivery strategy.                   |
 | `history`              | Default message view.                                                   |
 | `navigation`           | Conversation tree, search, rename, bulk selection, export and deletion. |
-| `workspace-navigation` | Workspace badges and synchronization with workspace panels.             |
+| `workspace-navigation` | Workspace badges.                                                       |
+| `workspace-tabs`       | Synchronize Selection and Workspaces with Right Tabs.                    |
+| `tool-policy-view`     | Default permission picker.                                               |
+| `sending-mode-view`    | Default delivery controls and settings contribution.                     |
 
-The `conversation-execution-web` adapter serves Run submission, status, cancellation, revision, branch, fork and queue routes. The `conversation-replay-web` adapter serves history snapshots and event streams. The `tool-policy-web` adapter serves permission routes and publishes the browser permission control. Each uses committed domain changes for projection revisions.
+The `conversation-execution-web` adapter serves Run submission, status, cancellation, revision, branch, fork and queue routes. The `conversation-replay-web` adapter serves history snapshots and event streams. The `tool-policy-web` adapter serves permission routes and publishes `miniPermissions`, independently of its default view. Each uses committed domain changes for projection revisions.
 
-[Sessions](../../session/sessions/README.md) provides the Session operations. [Conversation Execution](../conversation-execution/README.md) provides execution commands and replay. List summaries hint when a new Run needs to be observed. The current Run projection reads a history snapshot, follows its ordered replay, and reconciles history at settlement. Stop targets the Run ID shown in that projection. Selection changes abort the browser's obsolete requests and observation. Active server Runs continue independently. Run Projection owns history request and stream connection failures. It clears each on recovery or selection reset. Session summaries carry Session Log diagnostics and user waits.
+[Sessions](../../session/sessions/README.md) provides the Session operations. [Conversation Execution](../conversation-execution/README.md) provides execution commands and replay. List summaries hint when a new Run needs to be observed. The current Run projection reads a history snapshot, follows its ordered replay, and reconciles history at settlement. Stop targets the Run ID shown in that projection. Selection changes abort the browser's obsolete requests and observation. Active server Runs continue independently. Input submission and branch selection share a per-session mutation guard in Run Projection. Browser submissions identify the displayed leaf or active Run, and the server rejects stale targets. Run Projection owns history request and stream connection failures. It clears each on recovery or selection reset. Session summaries carry Session Log diagnostics and user waits.
 
 **Default sending mode** edits `sending-mode.config.messageMode` in the [web Profile](../../../profiles/web.yml). A conversation can override the default while a Run is active. The browser `conversation/initialize` event lets plugins copy workspace draft settings to a newly created Session. Composer awaits those listeners before sending the first input. The `composer/before-send` hook receives the proposed input and can return a rejection reason. Composer publishes attachment and submission failures on the originating draft through its existing subscription.
 
@@ -34,6 +37,8 @@ The `conversation-execution-web` adapter serves Run submission, status, cancella
 | [`mini-harness/conversation/session-data`](src/browser/session-data/api.ts)     | `miniSessions` reads and changes the session catalog and retrieves attachments.                                                   |
 | [`mini-harness/conversation/selection`](src/browser/selection.ts)               | `miniSelection` selects sessions and workspaces and owns the current visit signal.                                                |
 | [`mini-harness/conversation/execution-client`](src/browser/execution-client.ts) | Execution requests target explicit session IDs.                                                                                   |
+| [`mini-harness/conversation/permissions`](src/browser/permissions.ts) | `miniPermissions` reads and changes the current conversation or workspace draft permission. |
+| [`mini-harness/conversation/sending-mode`](src/browser/conversation/sending-mode.ts) | `miniSendingMode` owns the current delivery mode and its configuration. |
 | [`mini-harness/conversation/feedback`](src/browser/feedback.ts)                 | The conversation frame displays `conversation/feedback` messages until the next visit.                                            |
 
 ## Renderer replacement
@@ -64,4 +69,4 @@ The [Tool Presentation plugin](../conversation-execution/README.md#record-public
 
 See [frontend composition](../../../docs/subsystems/frontend.md), [session coordination](../../../docs/subsystems/sessions.md), and the [UI component cookbook](../../../docs/cookbook/adding-a-ui-component.md).
 
-Models owns the selection controls and writes typed options into the current draft, the permissions plugin owns its selector and draft mode, and Sending Mode contributes the delivery policy and its submit button through the slot registry. Revision receipts report committed input identity directly, without a history scan.
+Models writes typed options into the current draft. The permission and sending mode services own their state and submission hooks, independently of their replaceable UI contributions. Revision receipts report committed input identity directly, without a history scan.

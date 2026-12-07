@@ -3,7 +3,7 @@ import { icon } from '@mini-harness/ui-primitives/icons';
 
 const setup = (ctx: Context) => {
   const signal = ctx.fiber.signal;
-  const { miniSelection: select, miniWorkspaces: workspaces, miniTabs: tabs } = ctx;
+  const { miniSelection: select, miniWorkspaces: workspaces } = ctx;
   const badges = (['header.context', 'workspace.welcome'] as const).map((slot) => {
     const node = document.createElement('div');
     node.className = 'workspace-button ui-row';
@@ -21,8 +21,6 @@ const setup = (ctx: Context) => {
       node.hidden =
         !selected || (slot === 'header.context' ? !select.activeConversation : !!select.activeConversation);
     }
-    tabs.selectScope(selected?.id);
-    tabs.prune(new Set(workspaces.get().map(({ id }) => id)));
   };
   select.subscribe(update, signal);
   workspaces.subscribe(update, signal);
@@ -30,6 +28,6 @@ const setup = (ctx: Context) => {
 };
 
 export default {
-  inject: ['miniSelection', 'miniWorkspaces', 'miniTabs', 'miniSlots'],
+  inject: ['miniSelection', 'miniWorkspaces', 'miniSlots'],
   apply: setup,
 };
