@@ -69,6 +69,7 @@ function setupRoutes(ctx: Context) {
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new HttpError('invalid_input', 'Invalid run request');
     const { message, model, attachments, thinkingLevel, mode, messageId, target } = input;
+    if (target === undefined) throw new HttpError('invalid_input', 'Input target is required');
     return new HttpReply(202, {
       messageId: execution.send(params.id, {
         message,

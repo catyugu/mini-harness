@@ -25,7 +25,7 @@ function setup(ctx: Context) {
           readOnly: 'Read-only',
           fullAccess: 'Full access',
         };
-        let previousPermission: ConversationPermission | undefined;
+        let saving = false;
         const permissionOptions: Array<{ value: ConversationPermission; description: string }> = [
           {
             value: 'fullAccess',
@@ -39,9 +39,8 @@ function setup(ctx: Context) {
         ];
         function renderPermission() {
           const current = permissions.get();
-          if (current === previousPermission) return;
-          previousPermission = current;
-          const label = permissionLabels[current];
+          permissionButton.disabled = saving || current === undefined;
+          const label = current === undefined ? 'Unavailable' : permissionLabels[current];
           permissionButton.replaceChildren(
             icon(current === 'readOnly' ? 'lock' : current === 'fullAccess' ? 'unlock' : 'shield'),
             document.createTextNode(label),
@@ -49,6 +48,11 @@ function setup(ctx: Context) {
           );
           permissionButton.setAttribute('aria-label', 'Permissions: ' + label);
           permissionButton.title = 'Conversation permissions: ' + label;
+          if (current === undefined) {
+            if (permissionPopup.matches(':popover-open')) permissionPopup.hidePopover();
+            permissionResults.replaceChildren();
+            return;
+          }
           permissionResults.replaceChildren(
             ...permissionOptions.map(({ value, description }) => {
               const option = document.createElement('button');
@@ -64,10 +68,17 @@ function setup(ctx: Context) {
               option.onclick = async () => {
                 permissionPopup.hidePopover();
                 permissionButton.focus();
-                if (value === permissions.get()) return;
-                permissionButton.disabled = true;
-                await permissions.set(value).catch(report);
-                permissionButton.disabled = false;
+                if (saving || value === permissions.get()) return;
+                saving = true;
+                renderPermission();
+                try {
+                  await permissions.set(value);
+                } catch (error) {
+                  if (!signal.aborted) report(error);
+                } finally {
+                  saving = false;
+                  if (!signal.aborted) renderPermission();
+                }
               };
               return option;
             }),

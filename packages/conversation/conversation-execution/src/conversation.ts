@@ -330,7 +330,12 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (inbox.has(messageId)) return messageId;
     const target = input.target;
     if (target !== undefined) {
-      if (!target || typeof target !== 'object' || Array.isArray(target))
+      if (
+        !target ||
+        typeof target !== 'object' ||
+        Array.isArray(target) ||
+        Object.hasOwn(target, 'leafId') === Object.hasOwn(target, 'runId')
+      )
         throw new DomainError('invalid_input', 'Invalid input target');
       if ('leafId' in target) {
         assertHistoryPointer(target.leafId);
@@ -339,7 +344,8 @@ export class ConversationExecution implements ConversationExecutionPort {
       } else {
         if (typeof target.runId !== 'string' || !target.runId)
           throw new DomainError('invalid_input', 'Invalid Run target');
-        if (this.info(id)?.id !== target.runId)
+        const run = this.info(id);
+        if (!run || !isRunning(run) || run.id !== target.runId)
           throw new DomainError('conflict', 'Conversation Run changed; refresh before sending');
       }
     }

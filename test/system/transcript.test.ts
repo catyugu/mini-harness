@@ -251,7 +251,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   const attachment = { name: 'upload.txt', mimeType: 'text/plain', data: bytes.toString('base64') };
   const contentId = createHash('sha256').update(bytes).digest('hex');
   assert.equal(
-    (await request(route + '/runs', 'POST', { message: 'Keep this', attachments: [attachment] })).status,
+    (await request(route + '/runs', 'POST', { message: 'Keep this', attachments: [attachment], target: { leafId: null } })).status,
     202,
   );
   const original = (await finish(source.id)).body.run;

@@ -25,7 +25,7 @@ export interface RunSubmission extends MessageInput, ModelOptions {
   mode?: MessageMode;
   origin?: MessageOrigin;
   messageId?: string;
-  /** Browser input targets the displayed settled history or a live Run. */
+  /** HTTP input requires a displayed history position or a live Run; native delivery may omit it. */
   target?: { leafId: string | null } | { runId: string };
 }
 
