@@ -325,7 +325,7 @@ test(
       mode: 'queue',
     });
     assert.equal(app.runtime.ctx.harnessConversationExecution.queue(parent.id).at(-1)?.id, queued);
-    const child = app.runtime.ctx.harnessSessions.create({ parentId: parent.id });
+    const child = app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
     const childWork = sendRun(app.runtime.ctx, child.id, 'Child');
     const childCancelled = assert.rejects(childWork, /cancelled/);
     const deleted = await app.runtime.ctx.harnessSessions.delete([parent.id]);
@@ -375,7 +375,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
   });
   const registry = initial.runtime.ctx.harnessSessions;
   const parent = registry.create(),
-    child = registry.create({ parentId: parent.id });
+    child = registry.create({ ownerId: parent.id });
   registry.log(child.id).append({
     type: 'plugin-record',
     namespace: 'runs/history',

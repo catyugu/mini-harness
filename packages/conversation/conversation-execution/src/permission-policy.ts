@@ -26,14 +26,9 @@ const plugin: Plugin.Object = {
     }
     ctx.provide('harnessConversationPermissions', { get, set });
     ctx.provide('harnessToolPolicy', (id, tool) => {
-      for (
-        let record = sessions.get(id);
-        record;
-        record = record.parentId ? sessions.get(record.parentId) : undefined
-      ) {
-        if (get(record.id) === 'readOnly') return tool.tags?.includes('readOnly') === true;
-      }
-      return true;
+      const restricted = get(id) === 'readOnly' ||
+        sessions.ancestors(id).some((owner) => get(owner.id) === 'readOnly');
+      return !restricted || tool.tags?.includes('readOnly') === true;
     });
   },
 };

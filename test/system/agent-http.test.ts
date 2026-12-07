@@ -132,7 +132,7 @@ test(
     assert.match(sentAfterChange, /Mention the verification skill/);
     assert.match(sentAfterChange, /\/skill:unavailable/);
     assert.doesNotMatch(sentAfterChange, /Changed skill body/);
-    const child = app.runtime.ctx.harnessSessions.create({ parentId: session.id });
+    const child = app.runtime.ctx.harnessSessions.create({ ownerId: session.id });
     await sendRun(app.runtime.ctx, child.id, '/skill:unavailable', undefined, { source: 'agent' });
     await assert.rejects(
       sendRun(app.runtime.ctx, child.id, '/skill:unavailable'),

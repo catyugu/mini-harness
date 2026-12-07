@@ -41,15 +41,15 @@ const setup = (ctx: Context) => {
   };
   function render() {
     const session = services.session();
-    const parentId = session?.id;
-    if (active !== parentId && panel.matches(':popover-open')) panel.hidePopover();
-    active = parentId;
+    const ownerId = session?.id;
+    if (active !== ownerId && panel.matches(':popover-open')) panel.hidePopover();
+    active = ownerId;
     const parents = [];
-    for (let id = session?.parentId; id; ) {
+    for (let id = session?.ownerId; id; ) {
       const parent = services.session(id);
       if (!parent) break;
       parents.unshift(parent);
-      id = parent.parentId;
+      id = parent.ownerId;
     }
     trail.hidden = !parents.length;
     trail.replaceChildren(
@@ -66,7 +66,7 @@ const setup = (ctx: Context) => {
       }),
     );
 
-    const children = parentId ? ctx.miniSessions.get().filter((child) => child.parentId === parentId) : [];
+    const children = ownerId ? ctx.miniSessions.get().filter((child) => child.ownerId === ownerId) : [];
     const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
     const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
     count.textContent = children.length + (children.length === 1 ? ' subagent' : ' subagents');

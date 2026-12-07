@@ -11,8 +11,8 @@ export function setup(ctx: Context) {
       return (
         record && {
           key: registry.scope(id)!,
-          parent: record.parentId
-            ? `session:${record.parentId}`
+          parent: record.ownerId
+            ? `session:${record.ownerId}`
             : record.workspaceId
               ? `workspace:${record.workspaceId}`
               : undefined,

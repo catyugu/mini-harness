@@ -39,7 +39,8 @@ export interface Sessions {
   runScope(id: string): ScopeKey | undefined;
   list(workspaceId?: string | null): SessionRecord[];
   workspacePath(id: string): string | undefined;
-  depth(id: string): number;
+  /** Immediate owner first, root last. */
+  ancestors(id: string): SessionRecord[];
   descendants(ids: string[]): string[];
   modifiedAt(record: SessionRecord): string;
   /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
@@ -49,7 +50,7 @@ export interface Sessions {
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
-  create(input?: { parentId?: string | null; title?: string; workspaceId?: string | null }): SessionRecord;
+  create(input?: { ownerId?: string | null; title?: string; workspaceId?: string | null }): SessionRecord;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
   beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;

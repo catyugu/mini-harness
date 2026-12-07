@@ -54,13 +54,13 @@ export function sessionHierarchy(
   const included = new Set<string>();
   for (const item of sessions)
     if (!query || item.title.toLowerCase().includes(query) || matches?.has(item.id)) {
-      for (let id: string | null = item.id; id && !included.has(id); id = byId.get(id)?.parentId ?? null)
+      for (let id: string | null = item.id; id && !included.has(id); id = byId.get(id)?.ownerId ?? null)
         included.add(id);
     }
   const visible = sessions.filter((item) => included.has(item.id));
   const children = new Map<string | null, SessionSummary[]>();
   for (const item of visible) {
-    const parent = item.parentId && byId.has(item.parentId) ? item.parentId : null;
+    const parent = item.ownerId && byId.has(item.ownerId) ? item.ownerId : null;
     const group = children.get(parent) ?? [];
     group.push(item);
     children.set(parent, group);

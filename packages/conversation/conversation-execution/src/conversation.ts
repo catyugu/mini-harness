@@ -109,7 +109,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     const result = task.result.finally(() => {
       if (run.writeError) throw run.writeError;
     });
-    run = new ActiveRun({ ...task, result }, pending, record.parentId, accepted);
+    run = new ActiveRun({ ...task, result }, pending, record.ownerId, accepted);
     void result.catch(() => {});
     try {
       recordRun(this.registry, this.projectRun(id, run));
@@ -204,7 +204,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           accepted = {
             sessionId: id,
             inputEntryId: entry.id,
-            parentId: run.parentId,
+            ownerId: run.ownerId,
             source: message.origin.source,
             runSource: (run.source ??= message.origin.source),
             model: message.selection?.model,

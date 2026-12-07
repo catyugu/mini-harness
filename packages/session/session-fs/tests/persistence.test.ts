@@ -29,7 +29,8 @@ function fixture(t: test.TestContext) {
   const session: SessionRecord = {
     id: randomUUID(),
     workspaceId: null,
-    parentId: null,
+    ownerId: null,
+    origin: null,
     title: 'Example',
     titleSource: 'manual',
     createdAt: '2026-12-06T00:00:00.000Z',

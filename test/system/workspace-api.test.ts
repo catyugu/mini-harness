@@ -82,11 +82,11 @@ test('workspace registration, session navigation and scoped tools leave an activ
       assert.ok(event.revision > snapshot.revisions.sessions);
       assert.equal(event.resourceId, other.id);
       assert.equal(other.workspaceId, workspace.id);
-      assert.equal(app.runtime.ctx.harnessSessions.create({ parentId: other.id }).workspaceId, workspace.id);
+      assert.equal(app.runtime.ctx.harnessSessions.create({ ownerId: other.id }).workspaceId, workspace.id);
       assert.throws(
         () =>
           app.runtime.ctx.harnessSessions.create({
-            parentId: other.id,
+            ownerId: other.id,
             workspaceId: session.workspaceId,
           }),
         /parent/,

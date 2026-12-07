@@ -18,7 +18,7 @@ export type ModelSelectionPolicy = (
   scope: Context,
   requested: ModelOptions,
   previous: ResolvedModelOptions | undefined,
-  input: { source: InputSource; mode?: MessageMode; parentId: string | null },
+  input: { source: InputSource; mode?: MessageMode; ownerId: string | null },
 ) => ResolvedModelOptions;
 
 type PendingMode = Exclude<MessageMode, 'queue'>;

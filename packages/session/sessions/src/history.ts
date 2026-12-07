@@ -5,14 +5,13 @@ import { randomBytes } from 'node:crypto';
 import { attachmentIdPattern } from './persistence.ts';
 import { displayContent } from './projection.ts';
 import {
+  entryIdPattern,
   recordIn,
   type LogRecord,
   type SessionEntry,
   type SessionLogReader,
   type StoredData,
 } from './log-api.ts';
-
-const entryId = /^[a-f0-9]{8,64}$/i;
 
 export interface HistoryIndex {
   records: Map<string, Map<string, string>>;
@@ -77,7 +76,7 @@ export class SessionHistory implements SessionLogReader {
       !entry ||
       entry.seq !== this.records.length + 1 ||
       typeof entry.id !== 'string' ||
-      !entryId.test(entry.id) ||
+      !entryIdPattern.test(entry.id) ||
       this.index.entries.has(entry.id) ||
       (entry.parentId !== null && !this.index.entries.has(entry.parentId)) ||
       typeof entry.timestamp !== 'string' ||

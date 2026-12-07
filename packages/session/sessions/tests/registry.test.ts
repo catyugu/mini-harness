@@ -9,7 +9,8 @@ import type { SessionCatalog, SessionEntry, SessionIdentity, SessionRecord } fro
 const record = (workspaceId: string | null, overrides: Partial<SessionRecord> = {}): SessionRecord => ({
   id: '11111111-1111-4111-8111-111111111111',
   workspaceId,
-  parentId: null,
+  ownerId: null,
+  origin: null,
   title: 'Conversation',
   titleSource: 'manual',
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -18,19 +19,19 @@ const record = (workspaceId: string | null, overrides: Partial<SessionRecord> = 
 
 test('catalog startup rejects duplicate identities, invalid ancestry, and malformed deletion entries', () => {
   const persistence = new MemorySessionPersistence();
-  persistence.commitCatalog({ sessions: [record(null), record(null)] });
+  persistence.commitCatalog({ version: 2, sessions: [record(null), record(null)] });
   assert.throws(() => new SessionRegistry(persistence), /Invalid conversation index/);
-  persistence.commitCatalog({ sessions: [record(null, { parentId: 'missing-parent' })] });
+  persistence.commitCatalog({ version: 2, sessions: [record(null, { ownerId: '22222222-2222-4222-8222-222222222222' })] });
   assert.throws(() => new SessionRegistry(persistence), /Invalid conversation ancestry/);
-  persistence.commitCatalog({ sessions: [record(null)], pendingDelete: [record(null)] });
+  persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingDelete: [record(null)] });
   assert.throws(() => new SessionRegistry(persistence), /Invalid deletion journal/);
 });
 
 test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   const unrelated = record(null);
-  const parentId = '33333333-3333-4333-8333-333333333333';
-  const child = record(null, { id: '22222222-2222-4222-8222-222222222222', parentId });
-  const parent = record(null, { id: parentId });
+  const ownerId = '33333333-3333-4333-8333-333333333333';
+  const child = record(null, { id: '22222222-2222-4222-8222-222222222222', ownerId });
+  const parent = record(null, { id: ownerId });
   let interrupted = false;
   class InterruptedRemoval extends MemorySessionPersistence {
     override remove(session: SessionIdentity) {
@@ -42,7 +43,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
     }
   }
   const persistence = new InterruptedRemoval();
-  persistence.commitCatalog({ sessions: [parent, child, unrelated] });
+  persistence.commitCatalog({ version: 2, sessions: [parent, child, unrelated] });
   const bytes = Buffer.from('attachment awaiting cleanup');
   const id = createHash('sha256').update(bytes).digest('hex');
   persistence.storeAttachments(child, [{ id, bytes }]);
@@ -60,7 +61,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   assert.deepEqual(restored.list(), [unrelated]);
   assert.deepEqual(forgotten, ['session:' + parent.id, 'session:' + child.id]);
   assert.equal(persistence.readAttachment(child, id), undefined);
-  assert.deepEqual(persistence.loadCatalog(), { sessions: [unrelated] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [unrelated] });
 });
 
 test('an uncertain write suppresses the commit and recovers the persisted leaf on reopen', (t) => {

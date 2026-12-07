@@ -105,8 +105,8 @@ export class SessionRegistry implements Sessions {
     let key = this.runtimeScopes.get(id);
     if (!key) {
       const standing = createScopeKey(
-        record.parentId
-          ? this.runScope(record.parentId)
+        record.ownerId
+          ? this.runScope(record.ownerId)
           : record.workspaceId
             ? this.workspaceService()?.scope(record.workspaceId)
             : undefined,
@@ -118,8 +118,8 @@ export class SessionRegistry implements Sessions {
 
   /** Rebind the domain's existing roots when the optional workspace provider changes. */
   bindWorkspaces(workspaces?: WorkspacePort) {
-    for (const { id, parentId, workspaceId } of this.state.sessions) {
-      if (parentId) continue;
+    for (const { id, ownerId, workspaceId } of this.state.sessions) {
+      if (ownerId) continue;
       const run = this.runtimeScopes.get(id);
       const key = run && scopeParentOf(run);
       if (key) setScopeParent(key, workspaceId ? workspaces?.scope(workspaceId) : undefined);
@@ -165,9 +165,9 @@ export class SessionRegistry implements Sessions {
     this.logs.clear();
   }
 
-  create({ parentId = null, title, workspaceId }: Parameters<Sessions['create']>[0] = {}) {
+  create({ ownerId = null, title, workspaceId }: Parameters<Sessions['create']>[0] = {}) {
     this.assertOpen();
-    const parent = parentId ? this.assertAvailable(parentId) : undefined;
+    const parent = ownerId ? this.assertAvailable(ownerId) : undefined;
     if (parent && workspaceId !== undefined && workspaceId !== parent.workspaceId)
       throw new DomainError('invalid_input', 'Conversation workspace does not match its parent');
     const targetWorkspace = parent
@@ -187,7 +187,8 @@ export class SessionRegistry implements Sessions {
       title: title?.slice(0, 140) || 'New conversation',
       titleSource: title ? 'manual' : 'auto',
       workspaceId: targetWorkspace,
-      parentId,
+      ownerId,
+      origin: null,
       createdAt: new Date().toISOString(),
     };
     this.commit({ ...this.state, sessions: [...this.state.sessions, session] });
@@ -393,27 +394,25 @@ export class SessionRegistry implements Sessions {
     return workspaces.resolveRoot(workspace.path, workspace.id);
   }
 
-  depth(id: string) {
+  ancestors(id: string) {
+    const records: SessionRecord[] = [];
     let record = this.get(id);
     if (!record) throw new DomainError('not_found', 'Conversation not found');
-    const ancestors = new Set([id]);
-    while (record.parentId) {
-      if (ancestors.has(record.parentId)) throw new Error('Invalid conversation ancestry');
-      ancestors.add(record.parentId);
-      record = this.get(record.parentId);
-      if (!record) throw new DomainError('not_found', 'Parent conversation not found');
+    while (record.ownerId !== null) {
+      record = this.get(record.ownerId)!;
+      records.push(record);
     }
-    return ancestors.size - 1;
+    return records;
   }
 
   descendants(ids: string[]) {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !this.get(id)))
       throw new DomainError('invalid_input', 'Unknown conversation');
     const children = new Map<string | null, string[]>();
-    for (const { id, parentId } of this.state.sessions) {
-      const siblings = children.get(parentId) ?? [];
+    for (const { id, ownerId } of this.state.sessions) {
+      const siblings = children.get(ownerId) ?? [];
       siblings.push(id);
-      children.set(parentId, siblings);
+      children.set(ownerId, siblings);
     }
     const selected = new Set(ids);
     for (const id of selected) for (const child of children.get(id) ?? []) selected.add(child);
@@ -488,6 +487,7 @@ export class SessionRegistry implements Sessions {
       this.logs.delete(id);
     }
     this.commit({
+      version: this.state.version,
       sessions: this.state.sessions.filter((entry) => !chosen.has(entry.id)),
       pendingDelete,
     });
@@ -513,6 +513,6 @@ export class SessionRegistry implements Sessions {
     await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));
     this.assertCatalogValid();
     for (const entry of pending) this.persistence.remove(entry);
-    this.commit({ sessions: this.state.sessions });
+    this.commit({ version: this.state.version, sessions: this.state.sessions });
   }
 }

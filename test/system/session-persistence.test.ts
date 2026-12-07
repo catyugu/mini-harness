@@ -24,7 +24,7 @@ test('the web Profile runs end to end with a replacement session backend', async
   const ctx = app.runtime.ctx;
   const sessions = ctx.harnessSessions;
   const id = sessions.create().id;
-  const child = sessions.create({ parentId: id });
+  const child = sessions.create({ ownerId: id });
   const bytes = Buffer.from([0, 1, 2, 3]);
   const attachment = createHash('sha256').update(bytes).digest('hex');
   const delivery = await request('/sessions/' + id + '/runs', 'POST', {

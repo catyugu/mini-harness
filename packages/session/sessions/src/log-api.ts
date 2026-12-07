@@ -1,5 +1,7 @@
 import type { RecordPresentation } from './shared/display-record.ts';
 
+export const entryIdPattern = /^[a-f0-9]{8,64}$/i;
+
 /** Read-only view of a committed JSON payload, including nested arrays and objects. */
 export type StoredData<Data> = { readonly [Field in keyof Data]: StoredData<Data[Field]> };
 

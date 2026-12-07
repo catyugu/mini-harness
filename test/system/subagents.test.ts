@@ -142,10 +142,10 @@ test(
     assert.equal(JSON.parse(part.text).run.id, leafRun.id);
     const exported = app.runtime.ctx.harnessSessions.export([parent.id, childRecord.id]);
     assert.deepEqual(
-      exported.map(({ id, parentId }) => ({ id, parentId })),
+      exported.map(({ id, ownerId }) => ({ id, ownerId })),
       records.map((record) => {
         assert.ok(record);
-        return { id: record.id, parentId: record.parentId };
+        return { id: record.id, ownerId: record.ownerId };
       }),
     );
     assert.ok(exported.every(({ log }) => log?.includes('"type":"session"')));
@@ -171,7 +171,7 @@ test('stopping a root leaves its delegated child running', { timeout: 15000 }, a
   const pending = sendRun(ctx, parent.id, 'start child');
   const aborted = assert.rejects(pending, /Stopped by the user/);
   await Promise.all([parentEntered.promise, childEntered.promise]);
-  const child = ctx.harnessSessions.list().find(({ parentId }) => parentId === parent.id);
+  const child = ctx.harnessSessions.list().find(({ ownerId }) => ownerId === parent.id);
   assert.ok(child);
   const { harnessConversationExecution: execution } = ctx;
   const active = expectPresent(execution.currentRun(parent.id), 'parent run');
