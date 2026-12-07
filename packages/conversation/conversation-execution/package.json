@@ -11,6 +11,7 @@
     "./execution-events": "./src/execution-events.ts",
     "./model-audit": "./src/model-audit.ts",
     "./model-context": "./src/model-context.ts",
+    "./tool-journal": "./src/tool-journal.ts",
     "./message": "./src/shared/message.ts",
     "./tool-record": "./src/shared/tool-record.ts",
     "./transcript": "./src/transcript.ts",

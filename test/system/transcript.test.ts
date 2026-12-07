@@ -14,7 +14,7 @@ import {
   acceptToolResult,
   recordToolExecution,
   toolRecord,
-} from '../../packages/conversation/conversation-execution/src/tool-journal.ts';
+} from '@mini-harness/conversation-execution/tool-journal';
 import { fixture } from '../support/api-fixture.ts';
 import { sendRun } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
