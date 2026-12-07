@@ -6,10 +6,10 @@
   "exports": {
     "./api": "./src/api.ts",
     "./plugin/file-access": "./src/manifest.ts",
-    "./sdk/file-access": "./src/api.ts"
+    "./sdk/file-access": "./src/api.ts",
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*"
+    "@mini-harness/platform": "workspace:*"
   }
 }

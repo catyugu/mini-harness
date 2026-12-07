@@ -1,11 +1,8 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { RoutePort } from '@mini-harness/transport/routes';
 
-export const metadata: PluginInfo = {
-  title: 'Skills Web',
-  description: 'Expose skills in the Web application.',
+export const metadata = {
   browser: 'packages/skills/src/browser/setup.js',
 };
 

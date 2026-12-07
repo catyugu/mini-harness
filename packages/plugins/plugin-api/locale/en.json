@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Plugin data",
+    "description": "Store plugin-owned state and secrets"
+  }
+}

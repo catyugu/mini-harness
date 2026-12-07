@@ -1,15 +1,9 @@
 import type { AcceptedInput } from '@mini-harness/input/message';
 import type { Plugin } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm/api';
 import { thinkingLevels } from '@mini-harness/llm/vocabulary';
 import { selectModel } from '@mini-harness/models/selection';
-import { firstInputText } from './input.ts';
-
-export const metadata: PluginInfo = {
-  title: 'AI Conversation Titles',
-  description: 'Generate a short title from the first user message using the conversation model.',
-};
+import { firstInputText } from '@mini-harness/default-conversation-title/first-input';
 
 const plugin: Plugin.Object = {
   inject: ['harnessSessions', 'harnessProfileScopes'],

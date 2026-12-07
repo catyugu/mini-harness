@@ -1,0 +1,13 @@
+{
+  "name": "@mini-harness/model-selection",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/model-selection": "./src/manifest.ts",
+    "./locale/en.json": "./locale/en.json"
+  },
+  "dependencies": {
+    "@mini-harness/models": "workspace:*"
+  }
+}

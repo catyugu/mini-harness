@@ -6,7 +6,8 @@
   "exports": {
     "./plugin/web-authentication": "./src/instance-credential.ts",
     "./plugin/web-gateway": "./src/manifest.ts",
-    "./plugin/web-server": "./src/web.ts"
+    "./plugin/web-server": "./src/web.ts",
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

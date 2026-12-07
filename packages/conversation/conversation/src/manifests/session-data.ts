@@ -1,13 +1,13 @@
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import { setupSessionData } from '../server/setup.ts';
+import { setupSessionData, setup as setupReplay } from '../server/setup.ts';
 
-export const metadata: PluginInfo = {
-  title: 'Session data',
-  description: 'Live conversation catalog and search',
-  browser: 'packages/conversation/conversation/src/browser/session-data/setup.js',
+export const metadata = {
+  browser: 'packages/conversation/conversation/src/browser/services.js',
 };
 
 export default {
   inject: ['harnessSessions', 'harnessConversationExecution', 'harnessChanges', 'harnessRoutes'],
-  apply: setupSessionData,
+  apply(ctx: import('mini-harness/cordis').Context) {
+    setupSessionData(ctx);
+    setupReplay(ctx);
+  },
 };

@@ -131,73 +131,63 @@ function mountStats(ctx: Context) {
   const drafts = new Map<string, ContextSettings>();
   const { read: defaults } = profileSettings(ctx);
   const workspace = () => selection.selectedWorkspace;
-  let draftWorkspace = workspace();
   let state: ContextState | undefined;
-  let id: string | undefined;
-  let controller = new AbortController();
-  let inFlight: Promise<void> | undefined;
-  let queued = false;
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/context';
   const publish = () => updates.dispatchEvent(new Event('change'));
+  const active = () => selection.activeConversation;
+  let refresh = visitRefresh();
 
-  function refresh() {
-    queued = true;
-    return (inFlight ??= (async () => {
-      while (queued && !signal.aborted) {
-        queued = false;
-        if (!id) break;
-        const request = controller;
-        const data = await browserRequest<ContextState>(ctx, path(id), { signal: request.signal }).catch(
-          (error) => {
-            if (!request.signal.aborted && !signal.aborted)
-              console.error('Could not load context statistics', error);
-          },
-        );
-        if (data && !request.signal.aborted) {
-          state = data;
-          publish();
+  function visitRefresh() {
+    const id = active();
+    const request = AbortSignal.any([selection.signal, signal]);
+    let inFlight: Promise<void> | undefined;
+    let queued = false;
+    return async () => {
+      if (!id || request.aborted) return;
+      queued = true;
+      inFlight ??= (async () => {
+        while (queued && !request.aborted) {
+          queued = false;
+          try {
+            const data = await browserRequest<ContextState>(ctx, path(id), { signal: request });
+            if (request.aborted) return;
+            state = data;
+            publish();
+          } catch (error) {
+            if (!request.aborted) console.error('Could not load context statistics', error);
+          }
         }
-      }
-    })().finally(() => {
-      inFlight = undefined;
-    }));
+      })().finally(() => {
+        inFlight = undefined;
+      });
+      await inFlight;
+    };
   }
 
-  function select() {
-    const next = selection.activeConversation;
-    if (id === next) return;
-    controller.abort();
-    controller = new AbortController();
-    id = next;
+  runs.subscribe(['status'], publish, signal);
+  selection.subscribe(() => {
+    refresh = visitRefresh();
     state = undefined;
     publish();
     void refresh();
-  }
-  runs.subscribe(['status'], publish, signal);
-  selection.subscribe(() => {
-    select();
-    const next = workspace();
-    if (next !== draftWorkspace) {
-      draftWorkspace = next;
-      publish();
-    }
   }, signal);
   ctx.on('conversation/initialize', async (workspaceId, sessionId) => {
     const settings = drafts.get(workspaceId);
     if (!settings) return;
     await browserRequest(ctx, path(sessionId), payload('PUT', settings));
     drafts.delete(workspaceId);
-    if (id === sessionId) await refresh();
+    if (active() === sessionId) await refresh();
   });
   const projection: BrowserProjection = {
     async sync(_revision, _reset, changed) {
-      if (!changed || changed === id) await refresh();
+      if (!changed || changed === active()) await refresh();
     },
   };
   ctx.effect(() => ctx.miniProjections.register('context-management', projection));
-  select();
+  void refresh();
 
   const write = async (values: ContextSettings | null) => {
+    const id = active();
     if (!id) {
       const key = workspace();
       if (!key) throw new Error('Choose a workspace first.');
@@ -206,9 +196,13 @@ function mountStats(ctx: Context) {
       publish();
       return;
     }
-    const request = controller;
-    await browserRequest(ctx, path(id), { ...payload('PUT', values), signal: request.signal });
-    if (!request.signal.aborted) await refresh();
+    const visit = selection.signal;
+    try {
+      await browserRequest(ctx, path(id), { ...payload('PUT', values), signal: visit });
+    } catch (error) {
+      if (!visit.aborted && !signal.aborted) throw error;
+    }
+    if (!visit.aborted && !signal.aborted) await refresh();
   };
 
   const statistics: SlotRenderer = (signal) => {
@@ -247,12 +241,16 @@ function mountStats(ctx: Context) {
       const { turns, steps, tokensPerSecond, modelMs, toolMs, ttftMs, occupancy, usage: totals } = state;
       speed.textContent = tokensPerSecond ? ' · ' + number.format(tokensPerSecond) + ' tok/s' : '';
       run.trigger.replaceChildren(
-        turns + (turns === 1 ? ' turn' : ' turns') + ' · ' + steps + (steps === 1 ? ' step' : ' steps'),
+        turns +
+          (turns === 1 ? ' turn' : ' turns') +
+          ' · ' +
+          steps +
+          (steps === 1 ? ' model step' : ' model steps'),
         speed,
       );
       rows(runList, [
         ['Turns', String(turns)],
-        ['Steps', String(steps)],
+        ['Model steps', String(steps)],
         ['Model time', modelMs === undefined ? undefined : seconds(modelMs)],
         ['Tool time', toolMs === undefined ? undefined : seconds(toolMs)],
         ['Average time to first token', ttftMs === undefined ? undefined : seconds(ttftMs)],
@@ -278,14 +276,15 @@ function mountStats(ctx: Context) {
   ctx.effect(() => ctx.miniSlots.register('conversation.composer-footer', statistics));
 
   const compactConversation = async () => {
-    if (!id) throw new Error('Open a conversation to compact it.');
-    const sessionId = id;
+    const sessionId = active();
+    if (!sessionId) throw new Error('Open a conversation to compact it.');
+    const visit = selection.signal;
     const { compacted } = await browserRequest<{ compacted: boolean }>(
       ctx,
       '/sessions/' + encodeURIComponent(sessionId) + '/compact',
       { method: 'POST' },
     );
-    if (!compacted && id === sessionId) ctx.emit('conversation/feedback', 'Nothing to compact.');
+    if (!compacted && !visit.aborted) ctx.emit('conversation/feedback', 'Nothing to compact.');
   };
 
   ctx.effect(() =>
@@ -318,9 +317,10 @@ function mountStats(ctx: Context) {
           return currentSettings();
         });
         panel.append(form.node);
-        let shownId = id;
+        let shownId = active();
         let shownWorkspace = workspace();
         const render = () => {
+          const id = active();
           const key = workspace();
           trigger.disabled =
             Boolean(id && !state) ||
@@ -349,7 +349,7 @@ function mountStats(ctx: Context) {
         const list = document.createElement('dl');
         usage.panel.append(list);
         const render = () => {
-          const total = sessionId === id ? state?.assistantUsage[messageId] : undefined;
+          const total = sessionId === active() ? state?.assistantUsage[messageId] : undefined;
           usage.node.hidden = !total;
           if (!total) return;
           usage.trigger.textContent = short.format(totalInput(total) + total.output) + ' tok';

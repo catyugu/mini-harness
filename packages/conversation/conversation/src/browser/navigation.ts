@@ -241,7 +241,7 @@ export function sessionNavigation(ctx: Context) {
             title: 'Delete conversation',
             signal,
           })
-            .then((confirmed) => (confirmed ? sessionStore.remove([item.id]) : undefined))
+            .then((confirmed) => (confirmed ? state.removeConversations([item.id]) : undefined))
             .catch(report);
         },
       });
@@ -474,7 +474,7 @@ export function sessionNavigation(ctx: Context) {
     )
       .then(async (confirmed) => {
         if (!confirmed) return;
-        await sessionStore.remove(ids);
+        await state.removeConversations(ids);
         toggleSelection(false);
       })
       .catch(report);

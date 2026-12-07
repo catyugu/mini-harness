@@ -3,11 +3,6 @@ import { join } from 'node:path';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { readLocalSecret, writeLocalSecret } from '@mini-harness/platform/local-secret';
 
-export const metadata = {
-  title: 'Web Authentication',
-  description: 'Provide the access token for the local web app.',
-};
-
 const authentication: Plugin.Object = {
   inject: ['harnessState', 'harnessLaunch'],
   provide: ['harnessWebToken'],

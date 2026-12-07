@@ -29,7 +29,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   const { host, paths } = await launch({
     prepare(paths) {
       const { cwd } = paths;
-      addWebProfileEntries(paths, [{ id: 'workspace-navigation', disabled: true }]);
+      addWebProfileEntries(paths, [{ id: 'conversation', disabled: true }]);
       mkdirSync(join(cwd, 'docs'));
       writeFileSync(join(cwd, 'docs', 'guide.md'), '\uFEFF' + guideText);
       writeFileSync(join(cwd, 'docs', 'detail file.txt'), largeText);
@@ -220,13 +220,7 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await send('Fail to edit');
   const failed = card('edit', 'Failed');
   const openTool = async (item: Locator) => {
-    for (const className of ['execution-group', 'process-group']) {
-      await page
-        .locator('.' + className)
-        .filter({ has: item })
-        .locator(':scope > summary')
-        .click();
-    }
+    await page.locator('.execution-group').filter({ has: item }).locator(':scope > summary').click();
     await item.locator('summary').click();
   };
   await openTool(failed);

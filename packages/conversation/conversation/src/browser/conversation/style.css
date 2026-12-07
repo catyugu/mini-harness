@@ -49,9 +49,6 @@
   gap: 6px;
   color: var(--ink);
 }
-.process-group > .ui-record-body {
-  padding-block: 0;
-}
 .run-termination .hint {
   margin: 0;
 }

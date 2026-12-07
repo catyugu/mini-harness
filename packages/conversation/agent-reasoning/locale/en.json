@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Agent reasoning",
+    "description": "Show the reasoning returned by the model in conversation history"
+  }
+}

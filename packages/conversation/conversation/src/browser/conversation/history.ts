@@ -51,13 +51,10 @@ function mountHistory(ctx: Context, signal: AbortSignal) {
   return viewport;
 }
 
-export default {
-  inject: ['miniSelection', 'miniSessions', 'miniRunProjection', 'miniComposer', 'miniMessages', 'miniSlots'],
-  apply(ctx: Context) {
-    ctx.effect(() =>
-      ctx.miniSlots.register('conversation.history', (signal) => mountHistory(ctx, signal), {
-        key: 'history',
-      }),
-    );
-  },
-};
+export function registerHistory(ctx: Context) {
+  ctx.effect(() =>
+    ctx.miniSlots.register('conversation.history', (signal) => mountHistory(ctx, signal), {
+      key: 'history',
+    }),
+  );
+}

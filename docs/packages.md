@@ -13,12 +13,19 @@ The source tree keeps related private packages together at any workspace depth. 
 ## Execution
 
 - [tasks](../packages/tasks/README.md): Business-independent async scheduling and task handles.
-- [agent](../packages/agent/agent/README.md): Native model-turn loop and prompts.
+- [agent](../packages/agent/agent/README.md): Native model-turn loop and its Web settings.
+- [prompt](../packages/agent/prompt/README.md): Scoped prompt composition.
+- [prompt-defaults](../packages/agent/prompt-defaults/README.md): Default prompt contributions.
+- [agent-reasoning](../packages/conversation/agent-reasoning/README.md): Optional reasoning records and rendering.
+- [model-audit](../packages/conversation/model-audit/README.md): Optional model request replay and diagnostics.
+- [tool-policy](../packages/conversation/tool-policy/README.md): Conversation tool permissions.
 - [headless](../packages/app/headless/README.md): One-prompt CLI application using the base execution services.
 - [context-management](../packages/context-management/README.md): Context budget, pruning, checkpoints and usage projections.
 - [conversation-execution](../packages/conversation/conversation-execution/README.md): Conversation run submission and replay.
 - [llm](../packages/model/llm/README.md): Native model protocol and adapter selection.
-- [models](../packages/model/models/README.md): Model catalog, provider data and model preference.
+- [models](../packages/model/models/README.md): Model catalog and provider data.
+- [model-selection](../packages/model/model-selection/README.md): Default model selection policy.
+- [model-preference](../packages/model/model-preference/README.md): Recent user model selection.
 - [tools](../packages/tools/README.md): Tool registration and invocation.
 - [background](../packages/background/README.md): Independent tool execution, output and history.
 - [subagents](../packages/subagents/README.md): Child conversation creation and cooperation within an ownership tree.
@@ -49,8 +56,9 @@ The source tree keeps related private packages together at any workspace depth. 
 
 ## Interaction features
 
-- [agent-web](../packages/agent/agent-web/README.md) renders and submits Agent settings in the Web Profile.
 - [conversation](../packages/conversation/conversation/README.md): Conversation views, browser projections, composer and navigation.
+- [sending-mode](../packages/conversation/sending-mode/README.md): Default and per-conversation delivery modes.
+- [default-conversation-title](../packages/conversation/default-conversation-title/README.md): Deterministic first-input titles.
 - [conversation-title](../packages/conversation/conversation-title/README.md): Optional model-generated titles.
 - [input](../packages/conversation/input/README.md): Message and attachment preparation.
 - [file-preview](../packages/files/file-preview/README.md): Typed resource preview and downloads.

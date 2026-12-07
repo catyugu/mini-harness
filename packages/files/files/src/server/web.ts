@@ -1,11 +1,8 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { RoutePort } from '@mini-harness/transport/routes';
 import { workspaceFiles } from '@mini-harness/workspaces/file-scope';
 
-export const metadata: PluginInfo = {
-  title: 'Workspace files Web',
-  description: 'Expose workspace files in the Web application.',
+export const metadata = {
   browser: 'packages/files/files/src/browser/setup.js',
   browserStyles: ['packages/files/files/src/browser/style.css'],
 };

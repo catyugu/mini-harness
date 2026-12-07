@@ -5,14 +5,12 @@
   "type": "module",
   "exports": {
     "./plugin/conversation-title": "./src/manifest.ts",
-    "./plugin/default-conversation-title": "./src/default.ts"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
+    "@mini-harness/default-conversation-title": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/models": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/conversation-execution": "workspace:*",
-    "@mini-harness/sessions": "workspace:*"
+    "@mini-harness/models": "workspace:*"
   }
 }

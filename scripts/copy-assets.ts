@@ -1,6 +1,14 @@
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { workspaceExport, workspacePackages } from './workspace.ts';
 
@@ -14,6 +22,8 @@ for (const { directory } of workspace.values()) {
     }
     continue;
   }
+  const locale = join(directory, 'locale');
+  if (existsSync(locale)) cpSync(locale, join('dist', locale), { recursive: true });
   for (const asset of readdirSync(join(directory, 'src'), { recursive: true, withFileTypes: true })) {
     if (!asset.isFile() || asset.name.endsWith('.ts')) continue;
     const file = join(asset.parentPath, asset.name);

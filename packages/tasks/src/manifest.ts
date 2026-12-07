@@ -1,8 +1,6 @@
 import type { Plugin } from 'mini-harness/cordis';
 import { TaskRuntime } from './runtime.ts';
 
-export const metadata = { title: 'Task Runtime', description: 'Asynchronous work and lifecycle management' };
-
 const plugin: Plugin.Object = {
   provide: ['harnessTasks'],
   apply(ctx) {

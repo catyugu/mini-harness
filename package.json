@@ -58,7 +58,8 @@
     "katex": "0.19.1",
     "marked": "18.2.1",
     "prettier": "3.6.2",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "@mini-harness/model-audit": "workspace:*"
   },
   "repository": {
     "type": "git",

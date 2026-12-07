@@ -8,17 +8,27 @@ const { name, version, description, license, type, engines, dependencies, reposi
 const exports: Record<string, string | { types: string; default: string }> = {
   './profiles/*': './profiles/*',
 };
-for (const { directory, exports: entries } of workspacePackages().values()) {
-  for (const [key, target] of Object.entries(entries ?? {})) {
+function publish(specifier: string, directory: string, target: string, sdk = false) {
+  if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
+  const path = directory + '/' + target.slice(2).replace(/\.ts$/, '.js');
+  const output = './' + path;
+  if (!existsSync(join('dist', output))) throw new Error('Missing staged export: ' + output);
+  exports[specifier] =
+    sdk && target.endsWith('.ts')
+      ? { types: './types/' + path.replace(/\.js$/, '.d.ts'), default: output }
+      : output;
+}
+
+for (const { directory, exports: entries = {} } of workspacePackages().values()) {
+  const locale = Object.entries(entries).filter(([key]) => key.startsWith('./locale/'));
+  for (const [key, target] of Object.entries(entries)) {
     const match = /^\.\/(plugin|sdk)\/(.+)$/.exec(key);
     if (!match) continue;
     const [, kind, alias] = match;
     const specifier = kind === 'plugin' ? './plugins/' + alias : './' + alias;
-    if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
-    const path = directory + '/' + target.slice(2, -3);
-    const js = './' + path + '.js';
-    if (!existsSync(join('dist', js))) throw new Error('Missing compiled export: ' + js);
-    exports[specifier] = kind === 'plugin' ? js : { types: './types/' + path + '.d.ts', default: js };
+    publish(specifier, directory, target, kind === 'sdk');
+    if (kind === 'plugin')
+      for (const [resource, file] of locale) publish(specifier + resource.slice(1), directory, file);
   }
 }
 

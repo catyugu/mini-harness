@@ -8,9 +8,7 @@
     "./browser/api": "./src/browser/api.ts",
     "./catalog": "./src/shared/catalog.ts",
     "./selection": "./src/server/selection.ts",
-    "./plugin/model-selection": "./src/manifests/selection.ts",
     "./plugin/model-store": "./src/manifests/store.ts",
-    "./plugin/models": "./src/manifests/models.ts",
     "./plugin/pi-adapter": "./src/manifests/pi-adapter.ts",
     "./plugin/ui-models": "./src/manifests/administration.ts",
     "./sdk/models": "./src/server/api.ts",
@@ -19,11 +17,9 @@
     "./browser/model-picker": "./src/browser/model-picker.ts",
     "./sdk/models/browser": "./src/browser/api.ts",
     "./sdk/models/model-picker": "./src/browser/model-picker.ts",
-    "./plugin/model-controls": "./src/browser/composer.ts",
-    "./plugin/model-settings": "./src/browser/administration.ts"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",

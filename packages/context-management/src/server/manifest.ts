@@ -2,7 +2,6 @@ import { modelMessages, storedMessage } from '@mini-harness/conversation-executi
 import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
 import { latestRequestSettings } from '@mini-harness/conversation-execution/model-requests';
 import type { Context, Plugin } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { modelRetry, type RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
 import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
 import { prepareModelMessages, selectModel } from '@mini-harness/models/selection';
@@ -15,10 +14,8 @@ import { Config, validateSettings } from './config.ts';
 import { configuration, ContextManagement } from './management.ts';
 import { Statistics } from './statistics.ts';
 
-export const metadata: PluginInfo = {
+export const metadata = {
   publicConfig: ['autoCompact', 'triggerRatio', 'targetRatio', 'retainRatio', 'summaryModel'],
-  title: 'Context Management',
-  description: 'Prepare model context, compact history and track conversation usage',
 };
 
 function setup(ctx: Context) {

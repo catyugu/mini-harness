@@ -1,0 +1,15 @@
+{
+  "name": "@mini-harness/agent-reasoning",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/agent-reasoning": "./src/server.ts",
+    "./plugin/agent-reasoning-browser": "./src/browser/setup.ts",
+    "./locale/en.json": "./locale/en.json"
+  },
+  "dependencies": {
+    "@mini-harness/agent": "workspace:*",
+    "@mini-harness/sessions": "workspace:*"
+  }
+}

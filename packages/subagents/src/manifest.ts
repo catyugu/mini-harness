@@ -1,6 +1,5 @@
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { setup } from './server/setup.ts';
 import { Type } from 'typebox';
 import { childLimits } from './shared/limits.ts';
@@ -29,11 +28,8 @@ const Config = defineConfig({
   ),
 });
 
-export const metadata: PluginInfo = {
+export const metadata = {
   publicConfig: ['maxDepth', 'maxParallel', 'model'],
-  title: 'Subagents',
-  description: 'Create child agents and cooperate within the session ownership tree.',
-  icon: 'delegate',
 };
 
 const plugin: Plugin.Object = {

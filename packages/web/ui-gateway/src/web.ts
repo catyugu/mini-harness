@@ -1,15 +1,9 @@
 import { Context, type Plugin } from 'mini-harness/cordis';
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeJson } from '@mini-harness/platform/json';
 import { webServer } from './server.ts';
-
-export const metadata: PluginInfo = {
-  title: 'HTTP server',
-  description: 'Serve the local Web application.',
-};
 
 const openedPorts = new WeakMap<Context, number>();
 

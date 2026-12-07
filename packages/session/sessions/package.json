@@ -16,7 +16,8 @@
     "./sdk/sessions": "./src/records.ts",
     "./sdk/sessions/persistence": "./src/persistence.ts",
     "./sdk/sessions/identity": "./src/shared/identity.ts",
-    "./sdk/sessions/display-record": "./src/shared/display-record.ts"
+    "./sdk/sessions/display-record": "./src/shared/display-record.ts",
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",

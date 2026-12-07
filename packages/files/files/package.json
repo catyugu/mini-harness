@@ -5,13 +5,13 @@
   "type": "module",
   "exports": {
     "./plugin/files": "./src/manifest.ts",
-    "./plugin/files-web": "./src/server/web.ts"
+    "./plugin/files-web": "./src/server/web.ts",
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",

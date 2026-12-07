@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/session-fs": "./src/manifest.ts"
+    "./plugin/session-fs": "./src/manifest.ts",
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*"
   }
 }

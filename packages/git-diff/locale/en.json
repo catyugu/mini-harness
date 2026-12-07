@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Git changes",
+    "description": "Inspect staged, unstaged, and untracked files.",
+    "icon": "list-checks"
+  }
+}

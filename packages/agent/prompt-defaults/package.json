@@ -1,0 +1,13 @@
+{
+  "name": "@mini-harness/prompt-defaults",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/prompt-defaults": "./src/manifest.ts",
+    "./locale/en.json": "./locale/en.json"
+  },
+  "dependencies": {
+    "@mini-harness/prompt": "workspace:*"
+  }
+}

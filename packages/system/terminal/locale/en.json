@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Terminal",
+    "description": "Run commands and persistent interactive terminals with the host user’s permissions.",
+    "icon": "terminal"
+  }
+}

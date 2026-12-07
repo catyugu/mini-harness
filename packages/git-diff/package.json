@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/git-diff": "./src/manifest.ts"
+    "./plugin/git-diff": "./src/manifest.ts",
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/workspaces": "workspace:*"

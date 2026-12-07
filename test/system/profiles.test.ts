@@ -33,7 +33,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.equal(loader.get('plugins')?.fiber, undefined);
     assert.ok(app.ctx.get('harnessWeb'));
     await assert.rejects(
-      profile.update({ plugins: [{ id: 'core:http-routes', disabled: true }] }),
+      profile.update({ plugins: [{ id: 'core:transport', disabled: true }] }),
       /Required plugin core:web-server is inactive/,
     );
     assert.ok(app.ctx.get('harnessWeb'));

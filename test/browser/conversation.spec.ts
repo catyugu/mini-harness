@@ -231,14 +231,6 @@ export function apply(ctx) {
       );
       addWebProfileEntries(paths, [
         { id: 'conversation', disabled: true },
-        { id: 'composer-view', disabled: true },
-        { id: 'history', disabled: true },
-        { id: 'model-controls', disabled: true },
-        { id: 'model-settings', disabled: true },
-        { id: 'terminal-view', disabled: true },
-        { id: 'tool-policy-view', disabled: true },
-        { id: 'sending-mode-view', disabled: true },
-        { id: 'workspace-navigation', disabled: true },
         { id: 'simple-conversation', browser: '../../plugins/simple-conversation/web.js' },
       ]);
     },

@@ -14,10 +14,7 @@ export function hasContent(entry: RunHistoryEntry) {
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 
-type TurnPart =
-  | { type: 'text'; id: string; text: string }
-  | { type: 'partial' }
-  | { type: 'process'; id: string; records: LiveRecord[] };
+type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
 
 interface Turn {
   type: 'turn';
@@ -29,7 +26,7 @@ interface Turn {
 
 export function splitTurn(parts: TurnPart[]) {
   let boundary = parts.length;
-  while (boundary && parts[boundary - 1].type !== 'process') boundary--;
+  while (boundary && parts[boundary - 1].type !== 'record') boundary--;
   return { execution: parts.slice(0, boundary), reply: parts.slice(boundary) };
 }
 
@@ -67,18 +64,9 @@ export function groupHistory(
     return (turn ??= { type: 'turn', id: JSON.stringify([boundary, runId]), runId, parts: [] });
   }
 
-  function addRecord({ id, parts }: Turn, record: LiveRecord) {
-    const previous = parts.at(-1);
-    if (previous?.type === 'process') previous.records.push(record);
-    else {
-      const textId = previous?.type === 'text' ? previous.id : null;
-      parts.push({ type: 'process', id: JSON.stringify([id, textId]), records: [record] });
-    }
-  }
-
   for (const entry of entries) {
     if (entry.type === 'record' && entry.runId) {
-      addRecord(response(entry.runId), entry);
+      response(entry.runId).parts.push(entry);
       continue;
     }
     if (entry.type !== 'message' || entry.role === 'user') {
@@ -103,7 +91,7 @@ export function groupHistory(
       }
     }
   }
-  for (const entry of records) addRecord(response(runId), entry);
+  for (const entry of records) response(runId).parts.push(entry);
   if (hasPartial) response(runId).parts.push({ type: 'partial' });
   finish();
   return rows;

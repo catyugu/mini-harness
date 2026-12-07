@@ -1,5 +1,5 @@
 import type { ToolResult } from '@mini-harness/tools/api';
-import type { ConversationPermission } from '@mini-harness/conversation-execution/permissions';
+import type { ConversationPermission } from '@mini-harness/tool-policy/permissions';
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';

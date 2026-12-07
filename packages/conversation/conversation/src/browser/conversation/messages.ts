@@ -23,10 +23,6 @@ import type { MessageContributions } from '../history-api.ts';
 import { groupHistory, splitTurn, textOf } from './timeline.ts';
 import { notificationLabel } from './notification.ts';
 
-function processStepLabel(count: number) {
-  return count === 1 ? '1 process step' : count + ' process steps';
-}
-
 export function createMessageView(
   ctx: Context,
   signal: AbortSignal,
@@ -395,26 +391,12 @@ export function createMessageView(
       return node;
     }
 
-    function disclosure(key: string, className: string, title: string, children: HTMLElement[]) {
-      const group = retain(key, undefined, () => {
-        const node = recordRow(document.createElement('span'), document.createElement('div'));
-        node.classList.add(className);
-        return node;
-      });
-      const label = required(group.querySelector('.ui-record-label'));
-      if (label.textContent !== title) label.textContent = title;
-      reconcile(required(group.querySelector<HTMLElement>('.ui-record-body')), children);
-      return group;
-    }
-
     function renderPart(
       part: Extract<ReturnType<typeof groupHistory>[number], { type: 'turn' }>['parts'][number],
     ) {
       switch (part.type) {
-        case 'process': {
-          const label = processStepLabel(part.records.length);
-          return disclosure('process:' + part.id, 'process-group', label, part.records.map(record));
-        }
+        case 'record':
+          return record(part);
         case 'partial':
           return preview;
         case 'text':
@@ -446,14 +428,16 @@ export function createMessageView(
           const { execution, reply } = splitTurn(row.parts);
           const children: HTMLElement[] = [];
           if (execution.length) {
-            const count = execution.reduce(
-              (total, part) => total + (part.type === 'process' ? part.records.length : 0),
-              0,
+            const group = retain('execution:' + row.id, undefined, () => {
+              const node = recordRow('Execution details', document.createElement('div'));
+              node.classList.add('execution-group');
+              return node;
+            });
+            reconcile(
+              required(group.querySelector<HTMLElement>('.ui-record-body')),
+              execution.map(renderPart),
             );
-            const label = processStepLabel(count);
-            children.push(
-              disclosure('execution:' + row.id, 'execution-group', label, execution.map(renderPart)),
-            );
+            children.push(group);
           }
           children.push(...reply.map(renderPart));
           if (row.target) {

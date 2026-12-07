@@ -394,3 +394,34 @@ export function recordRow(title: string | HTMLElement, body: HTMLElement, traili
   details.append(summary, body);
   return details;
 }
+
+export function bindFormSubmit(
+  form: HTMLFormElement,
+  submit: HTMLButtonElement,
+  action: () => Promise<unknown>,
+  success: string,
+): HTMLParagraphElement {
+  const status = document.createElement('p');
+  status.className = 'hint';
+  status.setAttribute('role', 'status');
+  status.hidden = true;
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    status.hidden = true;
+    status.textContent = '';
+    status.classList.remove('form-error');
+    try {
+      await action();
+      status.textContent = success;
+    } catch (error) {
+      status.classList.add('form-error');
+      status.textContent = error instanceof Error ? error.message : String(error);
+    } finally {
+      status.hidden = false;
+      submit.disabled = false;
+    }
+  };
+  return status;
+}

@@ -35,7 +35,7 @@ export function bindSdk() {
   return () => hook.deregister();
 }
 
-/** Locate a plugin's package boundary and optional static metadata without importing it. */
+/** Locate a plugin's package boundary and browser resource declarations without importing it. */
 export function readPluginPackage(path: string): { root: string; metadata: Record<string, unknown> } {
   const containing = realpathSync(dirname(path));
   for (let root = containing; ; root = dirname(root)) {

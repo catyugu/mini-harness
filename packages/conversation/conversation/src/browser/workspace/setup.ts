@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { icon } from '@mini-harness/ui-primitives/icons';
 
-const setup = (ctx: Context) => {
+export function registerWorkspaceBadges(ctx: Context) {
   const signal = ctx.fiber.signal;
   const { miniSelection: select, miniWorkspaces: workspaces } = ctx;
   const badges = (['header.context', 'workspace.welcome'] as const).map((slot) => {
@@ -25,9 +25,4 @@ const setup = (ctx: Context) => {
   select.subscribe(update, signal);
   workspaces.subscribe(update, signal);
   update();
-};
-
-export default {
-  inject: ['miniSelection', 'miniWorkspaces', 'miniSlots'],
-  apply: setup,
-};
+}

@@ -1,9 +1,8 @@
-import type { Context } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { MessageAction, RecordRenderer, TurnFooterRenderer } from '../history-api.ts';
 
-class MessageExtensions {
+export class MessageExtensions {
   private readonly actions = new Map<string, MessageAction>();
   private readonly records = new KeyedRegistry<string, RecordRenderer>();
   private readonly footers = new Map<string, TurnFooterRenderer>();
@@ -99,10 +98,3 @@ class MessageExtensions {
     };
   }
 }
-
-export default {
-  provide: ['miniMessages'],
-  apply(ctx: Context) {
-    ctx.provide('miniMessages', new MessageExtensions());
-  },
-};

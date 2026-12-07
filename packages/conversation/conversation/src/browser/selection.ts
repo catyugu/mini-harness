@@ -1,4 +1,3 @@
-import type { Context } from 'mini-harness/cordis';
 import type { SessionsData } from './session-data/api.ts';
 import type { WorkspacesData } from '@mini-harness/workspaces/browser/api';
 
@@ -10,6 +9,7 @@ export class Selection {
   private workspace = localStorage.getItem(workspaceKey) ?? undefined;
   private conversation: string | undefined;
   private visit = new AbortController();
+  private readonly deletions = new Set<ReadonlySet<string>>();
 
   constructor(
     private readonly sessions: SessionsData,
@@ -55,7 +55,18 @@ export class Selection {
   selectConversation(id: string) {
     const session = this.sessions.find(id);
     if (!session || !this.hasWorkspace(session.workspaceId)) throw new Error('Conversation not found');
-    this.set(session.workspaceId ?? undefined, id);
+    if (!this.isDeleting(id)) this.set(session.workspaceId ?? undefined, id);
+  }
+
+  async removeConversations(ids: string[]) {
+    const deletion = new Set(ids);
+    this.deletions.add(deletion);
+    if (this.conversation && this.isDeleting(this.conversation)) this.clearConversation();
+    try {
+      await this.sessions.remove(ids);
+    } finally {
+      this.deletions.delete(deletion);
+    }
   }
 
   clearConversation() {
@@ -64,6 +75,14 @@ export class Selection {
 
   subscribe(listener: () => void, signal: AbortSignal) {
     this.changes.addEventListener('change', listener, { signal });
+  }
+
+  private isDeleting(id: string) {
+    if (!this.deletions.size) return false;
+    for (let current: string | null = id; current; current = this.sessions.find(current)?.ownerId ?? null) {
+      for (const deletion of this.deletions) if (deletion.has(current)) return true;
+    }
+    return false;
   }
 
   private hasWorkspace(workspace: string | null) {
@@ -100,11 +119,3 @@ declare module 'mini-harness/cordis' {
     miniSelection: Selection;
   }
 }
-
-export default {
-  inject: ['miniSessions', 'miniWorkspaces'],
-  provide: ['miniSelection'],
-  apply(ctx: Context) {
-    ctx.provide('miniSelection', new Selection(ctx.miniSessions, ctx.miniWorkspaces, ctx.fiber.signal));
-  },
-};

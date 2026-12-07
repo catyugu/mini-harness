@@ -2,8 +2,6 @@ detached: true
 plugins:
   - id: core:transport
     module: mini-harness/plugins/transport-runtime
-  - id: core:http-routes
-    module: mini-harness/plugins/http-routing
   - id: core:web-auth
     module: mini-harness/plugins/web-authentication
   - id: core:web-server
@@ -33,22 +31,20 @@ plugins:
     browserFor: workspace
   - id: sessions-web
     module: mini-harness/plugins/sessions-web
-  - id: sessions-data
-    module: mini-harness/plugins/sessions-data
+  - id: conversation-services
+    module: mini-harness/plugins/conversation-services
   - id: conversation-execution-web
     module: mini-harness/plugins/conversation-execution-web
   - id: tool-policy-web
     module: mini-harness/plugins/tool-policy-web
     browserFor: tool-policy
-  - id: tool-policy-view
-    browser: mini-harness/plugins/conversation-permissions-view
-    styles: [../packages/conversation/conversation/src/browser/permissions.css]
+    styles: [../packages/conversation/tool-policy/src/browser/style.css]
   - id: agent-reasoning
     browser: mini-harness/plugins/agent-reasoning-browser
-    styles: [../packages/conversation/conversation/src/browser/reasoning.css]
+    styles: [../packages/conversation/agent-reasoning/src/browser/style.css]
   - id: agent
     browser: mini-harness/plugins/agent-web
-    styles: [../packages/agent/agent-web/src/browser/style.css]
+    styles: [../packages/agent/agent/src/browser/style.css]
   - id: context-management-web
     module: mini-harness/plugins/context-management-web
     browserFor: context-management
@@ -63,8 +59,6 @@ plugins:
     browserFor: files
   - id: terminal-web
     module: mini-harness/plugins/terminal-web
-  - id: terminal-view
-    browser: mini-harness/plugins/terminal-view
     browserFor: terminal
     styles: [../packages/system/terminal/src/browser/style.css]
   - id: skills-web
@@ -74,11 +68,6 @@ plugins:
     module: mini-harness/plugins/ui-settings
   - id: model-admin
     module: mini-harness/plugins/ui-models
-  - id: model-controls
-    browser: mini-harness/plugins/model-controls
-    styles: [../packages/model/models/src/browser/style.css]
-  - id: model-settings
-    browser: mini-harness/plugins/model-settings
     styles: [../packages/model/models/src/browser/style.css]
   - id: plugins
     module: mini-harness/plugins/ui-plugins
@@ -88,39 +77,15 @@ plugins:
     module: mini-harness/plugins/file-preview
   - id: git-diff
     module: mini-harness/plugins/git-diff
-  - id: navigation
-    browser: mini-harness/plugins/conversation-navigation
-    styles: [../packages/conversation/conversation/src/browser/navigation/style.css]
-  - id: workspace-tabs
-    browser: mini-harness/plugins/workspace-tabs
-  - id: workspace-navigation
-    browser: mini-harness/plugins/workspace-navigation
-    styles: [../packages/conversation/conversation/src/browser/workspace/style.css]
-  - id: conversation-replay-web
-    module: mini-harness/plugins/conversation-replay-web
-  - id: selection
-    browser: mini-harness/plugins/conversation-selection
-  - id: run-projection
-    browser: mini-harness/plugins/conversation-run-projection
-  - id: message-extensions
-    browser: mini-harness/plugins/conversation-messages
   - id: conversation
     browser: mini-harness/plugins/conversation
-    styles: [../packages/conversation/conversation/src/browser/conversation/style.css]
+    styles:
+      - ../packages/conversation/conversation/src/browser/conversation/style.css
+      - ../packages/conversation/conversation/src/browser/navigation/style.css
+      - ../packages/conversation/conversation/src/browser/workspace/style.css
     live: true
-  - id: composer
-    browser: mini-harness/plugins/conversation-composer
-    live: true
-  - id: composer-view
-    browser: mini-harness/plugins/conversation-composer-view
   - id: sending-mode
     module: mini-harness/plugins/conversation-sending-mode
     live: true
-  - id: sending-mode-view
-    browser: mini-harness/plugins/conversation-sending-mode-view
-  - id: attachments
-    browser: mini-harness/plugins/attachment-input
-  - id: history
-    browser: mini-harness/plugins/conversation-history
   - id: session-helper
     browser: mini-harness/plugins/session-helper

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session FS",
+    "description": "Local storage for conversation history and uploads"
+  }
+}

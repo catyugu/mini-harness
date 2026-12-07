@@ -75,13 +75,10 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
   return root;
 }
 
-export default {
-  inject: ['miniModels', 'miniComposer', 'miniRunProjection', 'miniSlots'],
-  apply(ctx: Context) {
-    ctx.effect(() =>
-      ctx.miniSlots.register('conversation.composer-primary', (signal) => mountModelControls(ctx, signal), {
-        key: 'primary',
-      }),
-    );
-  },
-};
+export function registerModelControls(ctx: Context) {
+  ctx.effect(() =>
+    ctx.miniSlots.register('conversation.composer-primary', (signal) => mountModelControls(ctx, signal), {
+      key: 'primary',
+    }),
+  );
+}

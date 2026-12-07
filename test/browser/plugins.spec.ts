@@ -12,7 +12,7 @@ test('plugin settings keep their identity when renamed and disappear on disable'
     prepare(paths) {
       const folder = join(paths.plugins, 'ui-example');
       mkdirSync(folder);
-      writeJson(join(folder, 'plugin.json'), { title: 'UI example' });
+      writeJson(join(folder, 'plugin.json'), {});
       writeFileSync(
         join(folder, 'web.js'),
         `
@@ -39,10 +39,35 @@ export function apply(ctx) {
 }
 `,
       );
-      addWebProfileEntries(paths, [{ id: 'ui-example', browser: '../../plugins/ui-example/web.js' }]);
+      addWebProfileEntries(paths, [
+        { id: 'ui-example', browser: '../../plugins/ui-example/web.js' },
+        { id: 'session-helper', disabled: true },
+      ]);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);
+  const response = await page.request.get(host.url + '/api/plugins', {
+    headers: { Authorization: 'Bearer ' + host.token },
+  });
+  expect(response.ok()).toBe(true);
+  const plugins: { id: string; description: string; external: boolean }[] = await response.json();
+  const catalog = new Map(plugins.map((plugin) => [plugin.id, plugin]));
+  expect(catalog.get('conversation')).toMatchObject({
+    description: 'Display the selected conversation and its controls',
+  });
+  expect(catalog.get('conversation-services')).toMatchObject({
+    description: 'Display the selected conversation and its controls',
+  });
+  expect(catalog.get('default-conversation-title')).toMatchObject({ title: 'Conversation Titles' });
+  expect(catalog.get('conversation-title')).toMatchObject({ title: 'AI Conversation Titles' });
+  expect(catalog.get('session-helper')).toMatchObject({
+    description: 'Copy messages, revise input and fork conversation history',
+    state: 'disabled',
+  });
+  expect(catalog.get('ui-example')).toMatchObject({ title: 'Ui Example', description: '' });
+  for (const plugin of plugins.filter(({ external }) => !external))
+    expect(plugin.description).not.toMatch(/^\s*$|^mini-harness\//);
+
   const entry = page.getByRole('button', { name: 'Open example settings' });
   await entry.click();
   const input = page.getByRole('textbox', { name: 'Display name' });
@@ -52,7 +77,7 @@ export function apply(ctx) {
   await expect(input).toHaveValue('Keep this draft');
   await page.getByRole('button', { name: 'Close settings' }).click();
   await page.getByRole('button', { name: 'Browse plugins' }).click();
-  await page.getByRole('switch', { name: 'UI example', exact: true }).uncheck();
+  await page.getByRole('switch', { name: 'Ui Example', exact: true }).uncheck();
   await expect(entry).toHaveCount(0);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(settingsSection(page, 'Translated settings')).toHaveCount(0);
@@ -80,10 +105,7 @@ export function apply() {}
           properties: { ready: { type: 'boolean', title: 'Ready', default: false } },
         }),
       );
-      writeJson(join(folder, 'plugin.json'), {
-        title: 'Retry UI',
-        browser: 'web.js',
-      });
+      writeJson(join(folder, 'plugin.json'), { browser: 'web.js' });
       writeFileSync(
         join(folder, 'web.js'),
         `
@@ -105,7 +127,7 @@ export const provide = ["retryFixture"];
       );
       const dependent = join(paths.plugins, 'retry-dependent');
       mkdirSync(dependent);
-      writeJson(join(dependent, 'plugin.json'), { title: 'Retry dependent' });
+      writeJson(join(dependent, 'plugin.json'), {});
       writeFileSync(
         join(dependent, 'web.js'),
         `
@@ -128,7 +150,7 @@ export function apply(ctx) {
   });
   await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
-  const control = page.getByRole('switch', { name: 'Retry UI' });
+  const control = page.getByRole('switch', { name: 'Retry Ui' });
   await control.check();
   await expect(page.getByText('Saved on the server. Browser plugins failed: retry-ui')).toBeVisible();
   await expect(control).toBeChecked();
@@ -181,7 +203,6 @@ export function apply(ctx) {
         recursive: true,
       });
       addWebProfileEntries(paths, [
-        { id: 'composer-view', disabled: true },
         { id: 'replace-new', browser: '../../plugins/replace-new/web.js' },
         {
           id: 'browser-panel',
@@ -222,7 +243,6 @@ export function apply(ctx) {
       plugins: [
         { id: 'replace-new', disabled: true },
         { id: 'browser-panel', disabled: true },
-        { id: 'composer-view', disabled: false },
       ],
     }),
   });

@@ -126,13 +126,10 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
   return composer;
 }
 
-export default {
-  inject: ['miniComposer', 'miniRunProjection', 'miniSelection', 'miniSlots', 'miniPrimitives'],
-  apply(ctx: Context) {
-    ctx.effect(() =>
-      ctx.miniSlots.register('conversation.composer-view', (signal) => mountComposer(ctx, signal), {
-        key: 'composer',
-      }),
-    );
-  },
-};
+export function registerComposer(ctx: Context) {
+  ctx.effect(() =>
+    ctx.miniSlots.register('conversation.composer-view', (signal) => mountComposer(ctx, signal), {
+      key: 'composer',
+    }),
+  );
+}

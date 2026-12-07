@@ -1,34 +1,47 @@
-import { Context, type Entry } from 'mini-harness/cordis';
-import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
+import { Context } from 'mini-harness/cordis';
+import { readFileSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
+import { resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath } from 'node:url';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import { entryAddress } from '@mini-harness/plugin-api/entry-address';
 import type { PluginMetadata } from '../shared/metadata.ts';
 
-function presentation(declaration: ProfileEntry, entry: Entry | undefined): PluginInfo {
-  const module = declaration.module ?? declaration.browser;
-  const description = module || '';
+function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?: string } {
+  const { id, module, browser, source, browserSource } = declaration;
   const fallback = {
-    title: declaration.id.replace(
-      /(^|[-:])(\w)/g,
-      (_, prefix, letter) => (prefix ? ' ' : '') + letter.toUpperCase(),
-    ),
-    description,
+    title: id.replace(/(^|[-:])(\w)/g, (_, prefix, letter) => (prefix ? ' ' : '') + letter.toUpperCase()),
+    description: '',
   };
-  let staticInfo: Partial<PluginInfo> | undefined;
-  if (module && !module.startsWith('mini-harness/')) {
+  const specifier = module ?? browser;
+  if (!specifier || specifier.startsWith('.') || isAbsolute(specifier) || specifier.includes(':'))
+    return fallback;
+  try {
+    let url: string;
     try {
-      const path = fileURLToPath(
-        entry?.module?.url ?? resolveModule(module, declaration.source ?? declaration.browserSource),
-      );
-      staticInfo = readPluginPackage(path).metadata as Partial<PluginInfo>;
-    } catch {
-      // Optional display information has no effect on activation.
+      url = resolveModule(specifier + '/locale/en.json', module ? source : browserSource);
+    } catch (error) {
+      if (
+        ['ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_MODULE_NOT_FOUND'].includes(
+          (error as NodeJS.ErrnoException).code ?? '',
+        )
+      )
+        return fallback;
+      throw error;
     }
+    const path = fileURLToPath(url);
+    const { meta } = JSON.parse(readFileSync(path, 'utf8')) as { meta?: Partial<PluginInfo> };
+    if (meta === undefined) return fallback;
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta))
+      throw new Error('Invalid plugin locale metadata: ' + path);
+    const { title = fallback.title, description = fallback.description, icon } = meta;
+    if (typeof title !== 'string' || !title.trim() || typeof description !== 'string')
+      throw new Error('Invalid plugin locale display text: ' + path);
+    return { title, description, icon };
+  } catch (error) {
+    return { ...fallback, metadataError: 'Plugin locale: ' + String(error) };
   }
-  const runtime = entry?.module?.metadata as Partial<PluginInfo> | undefined;
-  return { ...fallback, ...staticInfo, ...runtime };
 }
 
 export function setup(ctx: Context) {
@@ -64,14 +77,14 @@ export function setup(ctx: Context) {
       const { id, disabled, module, browser } = declaration;
       const entry = loader.get(id);
       const error = entry?.error !== undefined ? String(entry.error) : errors?.[id];
-      const { title, description, icon } = presentation(declaration, entry);
+      const { title, description, icon, metadataError } = presentation(declaration);
       return {
         id,
         title,
         description,
         icon,
         module,
-        error,
+        error: error ?? metadataError,
         external: !(module || browser || '').startsWith('mini-harness/plugins/'),
         state: disabled
           ? 'disabled'

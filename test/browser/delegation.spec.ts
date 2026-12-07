@@ -67,12 +67,19 @@ test('child conversations can be opened, exported and deleted with their parent'
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const exported = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
   expect(exported.sessions).toHaveLength(3);
+  const title = page.locator('#viewTitle');
+  let titleAtDeletion: string | null = null;
+  await page.route('**/api/sessions/delete', async (route) => {
+    titleAtDeletion = await title.textContent();
+    await route.continue();
+  });
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await page
     .getByRole('dialog', { name: 'Delete conversations' })
     .getByRole('button', { name: 'Delete', exact: true })
     .click();
   await expect(page.locator('.session-row')).toHaveCount(0);
+  expect(titleAtDeletion).toBe('New conversation');
 });
 
 test('forked history shows past child receipts without navigation to a sibling', async ({ page, launch }) => {
@@ -101,8 +108,6 @@ test('forked history shows past child receipts without navigation to a sibling',
     const card = receipt(operation);
     const execution = history.locator('.execution-group').filter({ has: toolName(operation) });
     await execution.locator(':scope > summary').click();
-    const group = execution.locator('.process-group').filter({ has: toolName(operation) });
-    await group.locator(':scope > summary').click();
     const summary = card.locator(':scope > summary');
     await expect(summary).toHaveText(new RegExp(operation + '.*Accepted'));
     await summary.click();

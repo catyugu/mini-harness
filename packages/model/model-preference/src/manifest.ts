@@ -1,0 +1,83 @@
+import { defineConfig } from '@mini-harness/plugin-api/configuration';
+import type { Plugin } from 'mini-harness/cordis';
+import { Type } from 'typebox';
+import { DomainError } from '@mini-harness/platform/errors';
+import type { AcceptedInput } from '@mini-harness/input/message';
+import type { ModelChoice } from '@mini-harness/llm/vocabulary';
+
+const Config = defineConfig(
+  Type.Object(
+    {
+      model: Type.Union(
+        [
+          Type.Object(
+            {
+              provider: Type.String({ minLength: 1, maxLength: 160 }),
+              id: Type.String({ minLength: 1, maxLength: 160 }),
+            },
+            { additionalProperties: false },
+          ),
+          Type.Null(),
+        ],
+        { default: null },
+      ),
+    },
+    { additionalProperties: false },
+  ),
+);
+
+const plugin: Plugin.Object = {
+  Config,
+  inject: ['harnessModels', 'harnessPluginSettings'],
+  provide: ['harnessModelPreference'],
+  apply(ctx) {
+    ctx.on('internal/update', (next) => {
+      const model = (next as { model: ModelChoice | null }).model;
+      if (model && !ctx.harnessModels.resolve(model))
+        throw new DomainError('invalid_input', 'Unknown model: ' + model.provider + '/' + model.id);
+    });
+    let pending = Promise.resolve();
+    let current = ctx.harnessPluginSettings.get<ModelChoice | null>('model');
+    let saving: ModelChoice | null | undefined;
+    const same = (left: ModelChoice | null, right: ModelChoice | null | undefined) =>
+      left === right ||
+      (left !== null && right != null && left.provider === right.provider && left.id === right.id);
+    const select = (model: ModelChoice | null) => {
+      if (same(model, current)) return;
+      current = model && { ...model };
+      try {
+        ctx.emit('models/recent-changed');
+      } catch (error) {
+        ctx.logger.warn(String(error));
+      }
+    };
+    ctx.harnessPluginSettings.subscribe<ModelChoice | null>('model', (model) => {
+      // A completed older write must not overwrite a newer accepted selection.
+      if (!same(model, saving)) select(model);
+    });
+    ctx.on('runs/input-accepted', ({ source, requestedModel, model }: AcceptedInput) => {
+      if (source !== 'user' || !requestedModel || !model || !ctx.harnessModels.resolve(model)) return;
+      select(model);
+      const choice = current;
+      pending = pending
+        .then(async () => {
+          if (choice !== current) return;
+          saving = choice;
+          try {
+            await ctx.harnessPluginSettings.set('model', choice);
+          } finally {
+            saving = undefined;
+          }
+        })
+        .catch((error) => {
+          ctx.logger.warn('Could not save recent model: %s', String(error));
+        });
+    });
+    ctx.provide('harnessModelPreference', {
+      recent: () => (current && ctx.harnessModels.resolve(current) ? { ...current } : null),
+    });
+    ctx.on('harness/quiesce', () => pending);
+  },
+};
+
+export default plugin;

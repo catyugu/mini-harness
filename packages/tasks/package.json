@@ -6,6 +6,7 @@
   "exports": {
     "./api": "./src/api.ts",
     "./plugin/tasks": "./src/manifest.ts",
-    "./sdk/tasks": "./src/api.ts"
+    "./sdk/tasks": "./src/api.ts",
+    "./locale/en.json": "./locale/en.json"
   }
 }

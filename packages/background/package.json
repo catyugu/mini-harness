@@ -5,12 +5,12 @@
   "type": "module",
   "exports": {
     "./plugin/background": "./src/manifest.ts",
-    "./plugin/background-web": "./src/server/web.ts"
+    "./plugin/background-web": "./src/server/web.ts",
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",

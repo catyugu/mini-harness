@@ -1,12 +1,13 @@
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { button, field } from '@mini-harness/ui-primitives/primitives';
+import { bindFormSubmit, button, field } from '@mini-harness/ui-primitives/primitives';
 import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '../shared/dialects.ts';
 import { shellLimits } from '../shared/limits.ts';
 import { registerApprovals } from './approval.ts';
+import { setupApprovalData } from './approval-data.ts';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
@@ -77,30 +78,22 @@ function configurationForm(configuration: PluginConfiguration, shells: ShellInfo
   }
   const save = button('Save configuration', 'primary');
   save.type = 'submit';
-  const status = document.createElement('p');
-  status.className = 'hint form-error';
-  status.setAttribute('role', 'status');
-  form.append(save, status);
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    save.disabled = true;
-    status.textContent = '';
-    try {
+  const status = bindFormSubmit(
+    form,
+    save,
+    () => {
       const data = new FormData(form);
-      await configuration.patch({
+      return configuration.patch({
         shell: shell.value,
         executables: Object.fromEntries(
           shells.map(({ id }) => [id, (data.get(id) as string).trim()]).filter(([, path]) => path),
         ),
         ...Object.fromEntries(limits.map(([key]) => [key, Number(data.get(key))])),
       });
-      status.textContent = 'Saved.';
-    } catch (error) {
-      status.textContent = error instanceof Error ? error.message : String(error);
-    } finally {
-      save.disabled = false;
-    }
-  };
+    },
+    'Saved.',
+  );
+  form.append(save, status);
   return form;
 }
 
@@ -173,9 +166,7 @@ function renderDiagnostics({ details }: ToolView) {
   return node;
 }
 
-const setup = (ctx: Context) => {
-  ctx.inject(['miniSelection', 'miniShellApprovals', 'miniSlots', 'miniPrimitives'], registerApprovals);
-  ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
+function registerToolViews(ctx: Context) {
   ctx.effect(() =>
     ctx.miniMessages.registerRecord(
       toolRecordOwner,
@@ -202,5 +193,16 @@ const setup = (ctx: Context) => {
       ),
     );
   }
+}
+
+export default {
+  inject: ['miniProjections'],
+  provide: ['miniShellApprovals'],
+  async apply(ctx: Context) {
+    ctx.on('internal/update', () => {});
+    await setupApprovalData(ctx);
+    ctx.inject(['miniSelection', 'miniSlots', 'miniPrimitives'], registerApprovals);
+    ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
+    ctx.inject(['miniMessages'], registerToolViews);
+  },
 };
-export default { inject: ['miniMessages', 'miniShellApprovals'], provide: [], apply: setup };

@@ -3,11 +3,6 @@ import { ConversationExecution } from './conversation.ts';
 import { transcriptNamespace } from './transcript.ts';
 import type { SessionChange } from '@mini-harness/sessions/records';
 
-export const metadata = {
-  title: 'Conversation execution',
-  description: 'Conversation runs, inbox and transcript',
-};
-
 const plugin: Plugin.Object = {
   inject: ['harnessProfileScopes', 'harnessSessions', 'harnessTasks'],
   provide: ['harnessConversationExecution'],

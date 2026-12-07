@@ -1,11 +1,8 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import type { SessionChange } from '@mini-harness/sessions/records';
 import type { RoutePort } from '@mini-harness/transport/routes';
 
-export const metadata: PluginInfo = {
-  title: 'Context Management Web',
-  description: 'Expose context management in the Web application.',
+export const metadata = {
   browser: 'packages/context-management/src/browser/setup.js',
   browserStyles: ['packages/context-management/src/browser/style.css'],
 };
