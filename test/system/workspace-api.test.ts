@@ -89,7 +89,7 @@ test('workspace registration, session navigation and scoped tools leave an activ
             ownerId: other.id,
             workspaceId: session.workspaceId,
           }),
-        /parent/,
+        /does not match its owner/,
       );
       assert.deepEqual(
         (await request(first + '/sessions')).body.map(({ id }: { id: string }) => id),
