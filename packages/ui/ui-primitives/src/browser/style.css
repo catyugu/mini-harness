@@ -825,7 +825,8 @@
   .ui-pane-list:not(:empty) {
     display: grid;
     gap: var(--space);
-    max-block-size: 30dvh;
+    grid-auto-rows: max-content;
+    min-block-size: 0;
     overflow: auto;
     overscroll-behavior: contain;
   }

@@ -122,7 +122,13 @@
 }
 
 .composer-wrap {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
   padding-block: 4px max(12px, env(safe-area-inset-bottom));
+}
+.composer-wrap > :not(.ui-pane-list) {
+  flex: none;
 }
 .status {
   padding: 0 8px 7px;
@@ -490,9 +496,6 @@ button.file-card:hover {
   font-size: var(--font-meta);
   color: var(--muted);
   padding: 6px 10px;
-}
-.composer-wrap {
-  flex-shrink: 0;
 }
 @media (max-height: 480px) {
   .welcome {

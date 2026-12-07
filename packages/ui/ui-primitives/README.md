@@ -21,7 +21,7 @@ Mount the returned nodes through a page, dialog or slot contribution and attach 
 
 ## Optional layout and styling
 
-Use `disclosurePane(title, body)` inside a `ui-pane-list` outlet for collapsible content. The list caps the combined height and scrolls vertically. Callers own each pane’s controls, draft and title.
+Use `disclosurePane(title, body)` inside a `ui-pane-list` outlet for collapsible content. The list scrolls vertically when constrained by its parent layout. Callers own each pane’s controls, draft and title.
 
 Use `ui-row` with optional `ui-wrap`, `ui-stack`, `ui-fill`, `ui-fixed`, `ui-truncate`, `ui-scroll` and `ui-content-width` on any native elements. Row and stack spacing is configurable with `--gap`; list rows also accept `--row-size`. `ui-meta`, `ui-status-dot` (with semantic `data-tone`), `ui-disclosure` and `ui-popover` provide shared presentation without prescribing content or business state. Custom components and unlayered plugin styles remain supported.
 
