@@ -10,7 +10,6 @@ export type ModelSelectionPolicy = (
 
 export interface ModelPreference {
   recent(): ModelChoice | null;
-  remember(model: ModelChoice | null): Promise<void>;
 }
 
 declare module 'mini-harness/cordis' {

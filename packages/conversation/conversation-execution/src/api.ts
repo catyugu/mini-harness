@@ -1,5 +1,5 @@
-import type { ModelChoice, ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
+import type { ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { SessionAttachment } from '@mini-harness/sessions/persistence';
 import type { Context } from 'mini-harness/cordis';
@@ -105,13 +105,6 @@ export interface ConversationExecutionPort {
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal): QueueEntry[];
 }
 
-export interface AcceptedInput {
-  sessionId: string;
-  inputEntryId: string;
-  source: InputSource;
-  model?: ModelChoice;
-}
-
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessConversationExecution: ConversationExecutionPort;
@@ -121,7 +114,6 @@ declare module 'mini-harness/cordis' {
     'conversation/inbox-changed'(sessionId: string): void;
     'conversation/waiting-for-user'(sessionId: string): true | void;
     'conversation/waiting-for-user-changed'(sessionId: string): void;
-    'runs/input-accepted'(input: AcceptedInput): void | Promise<void>;
     'runs/ended'(run: RunInfo): void | Promise<void>;
     'runs/setup'(
       target: Context,

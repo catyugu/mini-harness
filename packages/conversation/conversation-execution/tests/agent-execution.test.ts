@@ -96,7 +96,7 @@ async function fixture(
       },
     }),
   });
-  ctx.provide('harnessModelPreference', { recent: () => model, remember: async () => {} });
+  ctx.provide('harnessModelPreference', { recent: () => model });
   ctx.provide('harnessToolExecutor', executor);
   if (protocol) ctx.provide('harnessToolProtocol', protocol);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
@@ -137,7 +137,7 @@ async function fixture(
         const { ctx: scope } = await fiber;
         while (new Inbox(log).pending().length)
           await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-            withExecutionInput(log, task, emit, (input) => executeSession(sessions, scope, record.id, input)),
+            withExecutionInput(scope, log, task, emit, (input) => executeSession(sessions, scope, record.id, input)),
           ).result;
       } finally {
         await fiber.dispose();

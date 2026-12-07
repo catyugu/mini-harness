@@ -1,3 +1,5 @@
+import type { Context } from 'mini-harness/cordis';
+import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { isDeepStrictEqual } from 'node:util';
 import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { NativeUserMessage } from '@mini-harness/llm/api';
@@ -20,6 +22,7 @@ const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
 
 /** Bind submissions to the strategy call, including its cancellation cleanup. */
 export async function withExecutionInput(
+  ctx: Context,
   log: SessionLogPort,
   task: TaskContext,
   emit: (event: RunStreamEvent) => void,
@@ -32,7 +35,7 @@ export async function withExecutionInput(
   let pendingRevision = revision;
   const inbox = new Inbox(log);
   function commit(
-    { origin, original, images }: PreparedInput,
+    { origin, original, images, model: requestedModel }: PreparedInput,
     content: NativeUserMessage['content'],
     selection?: ResolvedModelOptions,
     messageId?: string,
@@ -53,8 +56,18 @@ export async function withExecutionInput(
       messageId,
       origin,
     });
-    if (edit) log.appendAt(event, edit.parentId, edit.expectedLeafId);
-    else log.append(event);
+    const entry = edit ? log.appendAt(event, edit.parentId, edit.expectedLeafId) : log.append(event);
+    void ctx
+      .parallel(scopeTarget(ctx), 'runs/input-accepted', {
+        sessionId: log.sessionId,
+        inputEntryId: entry.id,
+        source: origin.source,
+        requestedModel,
+        model: selection?.model,
+      })
+      .catch((error) =>
+        ctx.logger.warn(error instanceof AggregateError ? error.errors.map(String).join('\n') : String(error)),
+      );
   }
   const input: RunExecutionInput = {
     task,

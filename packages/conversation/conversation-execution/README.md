@@ -36,7 +36,7 @@ HTTP `POST /api/sessions/:id/runs` requires `target: { leafId }` for displayed h
 
 Conversation Execution saves Run admission and settlement as execution records. After settlement, `info` reads the latest matching outcome on the selected branch. Attempts that take no input are scoped to the history node where they settle. If a settlement write fails, existing replay subscribers still receive the terminal Task state, the Run result rejects, and Sessions reports the write through its log diagnostics. `settlements(id)` lists terminal metadata for recovery. `result(id, runId)` also reads that Run's saved answer from its assistant message. Startup marks unfinished Runs interrupted and resumes pending input in unpaused sessions.
 
-`runs/input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. Strategies that select a model include it. `runs/ended` publishes the durable settlement. Both Cordis events reach observers in the conversation scope.
+`runs/input-accepted`, declared by [Input](../input/README.md), observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. The event carries the requested model and, when selected by the strategy, the effective model. `runs/ended` publishes the durable settlement. Both Cordis events reach observers in the conversation scope.
 
 Conversation Execution owns visible transcript projection and revision preparation. It emits `conversation/inbox-changed` when the Session Log commits a queue operation or acknowledges delivery. A revision changes the selected branch, so replay emits a current branch snapshot when a cursor crosses a committed revision.
 

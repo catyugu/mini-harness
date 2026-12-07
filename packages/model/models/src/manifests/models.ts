@@ -2,6 +2,7 @@ import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
+import type { AcceptedInput } from '@mini-harness/input/message';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 
@@ -60,11 +61,11 @@ const plugin: Plugin.Object = {
       // A completed older write must not overwrite a newer accepted selection.
       if (!same(model, saving)) select(model);
     });
-    const remember = (model: ModelChoice | null) => {
-      if (model && !ctx.harnessModels.resolve(model)) return Promise.resolve();
+    ctx.on('runs/input-accepted', ({ source, requestedModel, model }: AcceptedInput) => {
+      if (source !== 'user' || !requestedModel || !model || !ctx.harnessModels.resolve(model)) return;
       select(model);
       const choice = current;
-      const write = pending.then(async () => {
+      pending = pending.then(async () => {
         if (choice !== current) return;
         saving = choice;
         try {
@@ -72,15 +73,12 @@ const plugin: Plugin.Object = {
         } finally {
           saving = undefined;
         }
-      });
-      pending = write.catch((error) => {
+      }).catch((error) => {
         ctx.logger.warn('Could not save recent model: %s', String(error));
       });
-      return write;
-    };
+    });
     ctx.provide('harnessModelPreference', {
       recent: () => (current && ctx.harnessModels.resolve(current) ? { ...current } : null),
-      remember,
     });
     ctx.on('harness/quiesce', () => pending);
   },

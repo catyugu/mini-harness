@@ -26,7 +26,6 @@ import { recordRun, runAnswer, RunHistory, runRecord, runNamespace } from './run
 import { withExecutionInput, type RevisionSubmission } from './execution-input.ts';
 import { entryIdPattern } from '@mini-harness/sessions/log-api';
 import type {
-  AcceptedInput,
   BranchSelectionInput,
   ConversationExecutionPort,
   PreparedSubmission,
@@ -137,6 +136,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           throw new DomainError('unavailable', 'No conversation execution strategy is available');
         return task.runIn(strategy.provider, () =>
           withExecutionInput(
+            ctx,
             log,
             task,
             (event) => run.publish(event),
@@ -265,18 +265,11 @@ export class ConversationExecution implements ConversationExecutionPort {
       this.ctx.emit('conversation/inbox-changed', id);
     const run = this.activeRuns.get(id);
     if (!run || entry.id !== leafId) return;
-    let accepted: AcceptedInput | undefined;
     try {
       const message = transcriptMessage(entry);
       if (message?.runId === run.handle.id) {
         if (isUserRecord(message)) {
           run.inputEntryId = entry.id;
-          accepted = {
-            sessionId: id,
-            inputEntryId: entry.id,
-            source: message.origin.source,
-            model: message.selection?.model,
-          };
           if (message.messageId) this.ctx.emit('conversation/inbox-changed', id);
           else run.takeRevisionReceipt()?.(this.projectRun(id, run));
         } else if (message.message.role === 'assistant') {
@@ -288,10 +281,6 @@ export class ConversationExecution implements ConversationExecutionPort {
     } catch (error) {
       this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
       run.resetReplay();
-    }
-    if (accepted) {
-      const target = scopeTarget(this.ctx, this.registry.runScope(id));
-      void this.ctx.parallel(target, 'runs/input-accepted', accepted).catch(this.reportObserverError);
     }
   }
 

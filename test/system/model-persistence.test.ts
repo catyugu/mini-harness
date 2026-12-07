@@ -37,6 +37,7 @@ test('recent main model survives child overrides and a restart through the nativ
   assert.deepEqual(conversationHistory(runtime.ctx, old.id).model, original.model);
   await sendRun(runtime.ctx, old.id, 'Retain the branch model');
   assert.equal(mock.requests.at(-1)?.model, 'mock-model');
+  assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   await sendRun(runtime.ctx, runtime.ctx.harnessSessions.create().id, 'Use the application model');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
   await runtime.configuration.update({
@@ -133,7 +134,9 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     rmSync(config, { recursive: true, force: true });
     renameSync(old, config);
   }
-  await context.harnessModelPreference.remember({ provider: 'local-mock', id: 'mock-model' });
+  await sendRun(context, registry.create().id, 'Select another model', undefined, {
+    model: { provider: 'local-mock', id: 'mock-model' },
+  });
   assert.equal(context.harnessModelPreference.recent()?.id, 'mock-model');
   await runtime.stop();
   assert.ok(context.logger.buffer.some(({ args }) => args[0] === 'Could not save recent model: %s'));

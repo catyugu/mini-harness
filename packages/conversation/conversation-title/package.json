@@ -8,6 +8,7 @@
     "./plugin/default-conversation-title": "./src/default.ts"
   },
   "dependencies": {
+    "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/models": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",

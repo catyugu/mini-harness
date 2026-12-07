@@ -108,26 +108,12 @@ async function runAgent(
   };
 
   const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
-  const deliver: RunExecutionInput['deliver'] = async (delivery) => {
-    const item = await options.deliver(delivery);
-    if (item?.origin.source === 'user' && item.model) {
-      const model = transcriptSelection(log)?.model;
-      if (model)
-        void ctx
-          .get('harnessModelPreference')
-          ?.remember(model)
-          .catch(() => {
-            /* The preference owner reports failed writes. */
-          });
-    }
-    return item;
-  };
-  const first = await deliver({
+  const first = await options.deliver({
     prepare: (item) => prepare(item, selection(item, revisionParentId)),
   });
   if (!first) return;
   if (revisionParentId === undefined)
-    while (await deliver({ mode: 'interrupt', prepare: prepareInput })) {
+    while (await options.deliver({ mode: 'interrupt', prepare: prepareInput })) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
   const audit = ctx.get('harnessModelAudit');
@@ -285,7 +271,7 @@ async function runAgent(
       if (diagnostic) audit?.diagnostic(log, diagnostic);
       options.assistant(result, displays.length ? displays : undefined);
     },
-    afterTurn: async () => (await deliver({ mode: 'steer', prepare: prepareInput })) !== undefined,
+    afterTurn: async () => (await options.deliver({ mode: 'steer', prepare: prepareInput })) !== undefined,
     prepare: prepareTurn,
   });
 }
