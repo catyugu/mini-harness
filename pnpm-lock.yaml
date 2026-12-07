@@ -333,9 +333,6 @@ importers:
       '@mini-harness/models':
         specifier: workspace:*
         version: link:../../model/models
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
 
   packages/conversation/default-conversation-title:
     dependencies:
