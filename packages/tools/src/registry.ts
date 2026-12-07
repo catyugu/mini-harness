@@ -57,6 +57,9 @@ export class ToolRegistry {
             provider: owner,
             signal: lifetime.signal,
             available: () => registry.selected(name, selection) === entry,
+            allowed: () =>
+              selection.resourceId === undefined ||
+              (caller ?? owner).get('harnessToolPolicy')?.(selection.resourceId, tool) !== false,
           },
         };
       },
@@ -86,7 +89,9 @@ export class ToolRegistry {
     const available: ResolvedTool[] = [];
     for (const name of names) {
       const selected = this.selected(name, selection);
-      if (selected) available.push(selected.resolve(selection, caller));
+      if (!selected) continue;
+      const tool = selected.resolve(selection, caller);
+      if (tool.binding.allowed()) available.push(tool);
     }
     return available;
   }

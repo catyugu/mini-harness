@@ -131,3 +131,43 @@ test('unregister cancels immediately and provider disposal drains before resourc
     await tools.dispose();
   }
 });
+
+test('tool admission applies to discovery, stale selections and resumed calls', async () => {
+  const ctx = new Context();
+  const fiber = ctx.plugin(toolsPlugin);
+  await fiber;
+  let allowed = true;
+  ctx.provide('harnessToolPolicy', () => allowed);
+  let effects = 0;
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const remove = ctx.harnessTools.register(
+    defineTool({
+      name: 'modify',
+      description: 'Modify a resource',
+      parameters: Type.Object({}),
+      async execute(_args, { assertAllowed }) {
+        entered.resolve();
+        await resume.promise;
+        assertAllowed();
+        effects++;
+        return { state: 'finished', content: [] };
+      },
+    }),
+  );
+  try {
+    const tool = ctx.harnessTools.list({ resourceId: 'resource' })[0];
+    const pending = runTool(tool, 'pending', {});
+    await entered.promise;
+    allowed = false;
+    assert.deepEqual(ctx.harnessTools.list({ resourceId: 'resource' }), []);
+    assert.equal((await runTool(tool, 'stale', {})).state, 'denied');
+    resume.resolve();
+    assert.equal((await pending).state, 'denied');
+    assert.equal(effects, 0);
+  } finally {
+    resume.resolve();
+    remove();
+    await fiber.dispose();
+  }
+});

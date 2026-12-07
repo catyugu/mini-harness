@@ -36,6 +36,7 @@ export interface ResolvedTool extends ToolDefinition {
     provider: Context;
     signal: AbortSignal;
     available(): boolean;
+    allowed(): boolean;
   };
 }
 
@@ -54,12 +55,17 @@ export interface ToolContext {
   callId: string;
   executionId?: string;
   signal: AbortSignal;
+  /** Recheck admission after an asynchronous wait, before starting an effect. */
+  assertAllowed(): void;
   update(update: ToolUpdate): void;
   write(text: string, channel?: string): void;
   report?(message: string): void;
   /** For a serial tool, wait on behalf of the enclosing execution. */
   waitFor?(id: string): Promise<void>;
 }
+
+/** A policy or explicit approval refusal, not an execution failure. */
+export class ToolDenied extends Error {}
 
 export interface ToolInvocation {
   signal?: AbortSignal;

@@ -136,10 +136,7 @@ async function runAgent(
       });
       return prepareModelMessages(capabilities, projected);
     };
-    const policy = ctx.get('harnessToolPolicy');
-    const tools = (ctx.get('harnessTools')?.list({ resourceId: id }) ?? []).filter(
-      (tool) => policy?.(id, tool) !== false,
-    );
+    const tools = ctx.get('harnessTools')?.list({ resourceId: id }) ?? [];
     const metadata = tools.map(({ name, description, parameters, label, metadata }) => ({
       name,
       description,
@@ -203,9 +200,6 @@ async function runAgent(
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
           if (options.checkSteering((item) => selection(item)))
             return { state: 'skipped', reason: 'Skipped because a steering message arrived.' };
-          const tool = advertisedTools.get(call.name);
-          if (tool && ctx.get('harnessToolPolicy')?.(id, tool) === false)
-            return { state: 'denied', reason: 'Tool denied by conversation policy: ' + call.name };
           publishTool({ type: 'progress', call });
           return undefined;
         },
