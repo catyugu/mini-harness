@@ -302,7 +302,7 @@ test('read-only tool declarations follow the same policy for every plugin', asyn
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
       for (const name of ['read', 'custom', 'write_like']) ctx.effect(() => ctx.harnessTools.register({
-        name, tags: name === 'write_like' ? [] : ['readOnly'], description: 'replacement', parameters: { type: 'object' },
+        name, access: name === 'write_like' ? 'normal' : undefined, description: 'replacement', parameters: { type: 'object' },
         async execute() { return { state: 'finished', content: [{ type: 'text', text: 'Authorized local read' }] }; }
       }));
     };
@@ -313,7 +313,7 @@ export const apply = (ctx) => {
   const parent = registry.create();
   const child = registry.create({ ownerId: parent.id });
   ctx.harnessConversationPermissions.set(parent.id, 'readOnly');
-  ctx.harnessConversationPermissions.set(child.id, 'fullAccess');
+  ctx.harnessApprovals.setMode(child.id, 'automatic');
   const list = (id: string) => ctx.harnessTools.list({ resourceId: id, scope: registry.runScope(id) });
   const original = expectPresent(
     list(child.id).find(({ name }) => name === 'read'),
@@ -383,10 +383,9 @@ export function apply(ctx) {
   });
   assert.equal(replacement.status, 200, JSON.stringify(replacement.body));
   assert.equal(await advertised(), '[]');
-  assert.ok(
-    root.harnessTools
-      .list({ resourceId: session.id, scope: root.harnessSessions.runScope(session.id) })
-      .some(({ name }) => name === 'read'),
+  assert.deepEqual(
+    root.harnessTools.list({ resourceId: session.id, scope: root.harnessSessions.runScope(session.id) }),
+    [],
   );
   assert.equal(
     (
@@ -597,7 +596,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
     [sibling.id, 'application process'],
   ]) {
     await sendRun(app.runtime.ctx, id, 'shell execution');
-    assert.deepEqual((await request('/shell/approvals')).body, []);
+    assert.deepEqual((await request('/approvals')).body, []);
     assert.equal(lastTool(id).state, 'finished');
     assert.match(JSON.stringify(lastTool(id).content), new RegExp(expected));
   }

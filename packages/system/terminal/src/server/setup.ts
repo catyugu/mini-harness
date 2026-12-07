@@ -7,7 +7,8 @@ import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
-import { setupApprovals, type ShellApprovals } from './approval.ts';
+import type {} from '@mini-harness/approval/api';
+import { dangerousCommand } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
 import type { ShellDialect, ShellInfo, ShellSetting } from '../shared/dialects.ts';
@@ -18,14 +19,12 @@ export function setup(ctx: Context) {
     shell: ShellSetting;
     executables?: Partial<Record<ShellDialect, string>>;
     timeoutMs: number;
-    approvalTimeoutMs: number;
     maxOutputBytes: number;
   };
-  const approvals = setupApprovals(ctx, options.approvalTimeoutMs);
   const shells = discoverShells(options.shell, options.executables);
-  ctx.provide('harnessTerminal', { approvals, dialects: shells.info });
+  ctx.provide('harnessTerminal', { dialects: shells.info });
   if (!shells.available.length) return;
-  registerTerminalTools(ctx, shells, approvals, options.maxOutputBytes);
+  registerTerminalTools(ctx, shells, options.maxOutputBytes);
   const tool = (sessionId: string, caller = ctx) =>
     defineTool({
       name: 'shell',
@@ -55,13 +54,14 @@ export function setup(ctx: Context) {
         },
         { additionalProperties: false },
       ),
+      access: 'normal',
       tags: ['background'],
-      execute: (args, { signal, write }) =>
-        approvals.execute(sessionId, 'shell', signal, caller, async (authorize) => {
+      async execute(args, invocation) {
+          const { signal, write, assertAllowed } = invocation;
+          sessions.assertAvailable(sessionId);
           const cwd = sessions.workspacePath(sessionId);
           if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
           const dialect = shells.select(args.shell);
-          await approvals.command(sessionId, cwd, dialect, args.command, signal, authorize);
           const execution = caller.get('harnessProcess');
           if (!execution) throw new Error('Process execution is unavailable');
           const attachments = args.attachmentIds ?? [];
@@ -89,14 +89,17 @@ export function setup(ctx: Context) {
               windowsVerbatimArguments: dialect.windowsVerbatimArguments,
             };
             const startedAt = performance.now();
-            const output = await runShellCommand(
-              execution,
-              command,
-              timeoutMs,
-              maxOutputBytes,
-              signal,
-              write,
-            );
+            const launch = () => runShellCommand(execution, command, timeoutMs, maxOutputBytes, signal, write);
+            const risk = dangerousCommand(args.command, dialect.id);
+            assertAllowed();
+            const output = risk
+              ? await caller.harnessApprovals.request(sessionId, {
+                  key: JSON.stringify(['shell', dialect.id, dialect.file, cwd, args.command]),
+                  source: dialect.file + ' · ' + cwd,
+                  title: 'Dangerous command: ' + risk,
+                  message: args.command,
+                }, invocation, launch)
+              : await launch();
             const cancelled = output.reason === 'cancelled';
             return {
               content: [{ type: 'text', text: JSON.stringify(output) }],
@@ -115,7 +118,7 @@ export function setup(ctx: Context) {
             const workspaceId = sessions.get(sessionId)?.workspaceId;
             if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
           }
-        }),
+      },
     });
   ctx.effect(() =>
     ctx.harnessTools.register({
@@ -129,7 +132,6 @@ export function setup(ctx: Context) {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessTerminal: {
-      approvals: Pick<ShellApprovals, 'list' | 'decide' | 'revoke'>;
       dialects(): ShellInfo[];
     };
   }

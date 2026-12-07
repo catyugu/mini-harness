@@ -1,8 +1,8 @@
 import type { Context } from 'mini-harness/cordis';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool, type ToolContext } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
-import type { ShellApprovals, ToolPermission } from './approval.ts';
+import type {} from '@mini-harness/approval/api';
 import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
 
@@ -24,7 +24,6 @@ const timeoutMs = Type.Optional(
 export function registerTerminalTools(
   ctx: Context,
   shells: Shells,
-  approvals: ShellApprovals,
   maxOutputBytes: number,
 ) {
   const sessions = ctx.harnessSessions;
@@ -43,13 +42,10 @@ export function registerTerminalTools(
     parameters: Schema,
     execute: (
       args: Static<Schema>,
-      invocation: {
-        id: string;
-        signal: AbortSignal;
-        mode: ToolPermission;
-      },
+      invocation: ToolContext & { id: string; caller: Context },
     ) => unknown,
     visible: (id: string) => boolean,
+    access?: 'normal',
   ) {
     ctx.effect(() =>
       ctx.harnessTools.register({
@@ -60,11 +56,12 @@ export function registerTerminalTools(
             name,
             description,
             parameters,
-            execute: (args, { signal }) =>
-              approvals.execute(id, name, signal, caller, async (authorize) => {
-                const result = await execute(args, { id, signal, mode: authorize() });
-                return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
-              }),
+            access,
+            async execute(args, invocation) {
+              sessions.assertAvailable(id);
+              const result = await execute(args, { ...invocation, id, caller });
+              return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
+            },
           }),
       }),
     );
@@ -74,17 +71,24 @@ export function registerTerminalTools(
     'terminal_open',
     'Open a persistent interactive terminal in this conversation.',
     Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
-    async (args, { id, signal, mode }) => {
+    async (args, invocation) => {
+      const { id, caller } = invocation;
       const cwd = sessions.workspacePath(id);
       if (!cwd) throw new DomainError('unavailable', 'Terminal requires a workspace');
       const dialect = shells.select(args.shell);
       const command = { file: dialect.file, cwd, env: shellEnvironment(), args: dialect.terminal };
-      return approvals.terminal(id, command, signal, mode, (access, caller) => ({
-        ...terminals.open(id, dialect.id, command, access, caller),
+      return caller.harnessApprovals.request(id, {
+        key: 'terminal/open',
+        title: 'Interactive terminal',
+        source: dialect.file + ' · ' + cwd,
+        message: 'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
+      }, invocation, (grant) => ({
+        ...terminals.open(id, dialect.id, command, grant, caller),
         revision: 0,
       }));
     },
     canOpen,
+    'normal',
   );
 
   register(
@@ -101,6 +105,7 @@ export function registerTerminalTools(
     async (args, { id, signal }) =>
       terminals.requireTerminal(id, args.id).send(args.input, args.timeoutMs ?? 250, signal),
     terminals.has,
+    'normal',
   );
 
   register(
@@ -128,5 +133,6 @@ export function registerTerminalTools(
       return { id: args.id, status: 'closed' };
     },
     terminals.has,
+    'normal',
   );
 }

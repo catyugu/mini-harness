@@ -51,6 +51,10 @@ plugins:
     module: mini-harness/plugins/tool-policy-web
     browserFor: tool-policy
     styles: [../packages/conversation/tool-policy/src/browser/style.css]
+  - id: approval-web
+    module: mini-harness/plugins/approval-web
+    browserFor: approval
+    styles: [../packages/conversation/approval/src/browser/style.css]
   - id: agent-reasoning
     browser: mini-harness/plugins/agent-reasoning-browser
     styles: [../packages/conversation/agent-reasoning/src/browser/style.css]

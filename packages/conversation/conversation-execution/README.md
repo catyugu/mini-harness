@@ -90,7 +90,7 @@ See [execution](../../../docs/subsystems/execution.md) and [the Session Log form
 
 ## Conversation tool policy
 
-The [Tool Policy plugin](../tool-policy/README.md) provides `harnessToolPolicy` for tool admission and `harnessConversationPermissions.get/set` for the conversation's persisted mode. Read-only mode restricts descendants to tools tagged `readOnly`. The policy persists mode as State and emits `conversation/permission-changed` for affected sessions. No permission-specific operation participates in Fork.
+The [Tool Policy plugin](../tool-policy/README.md) provides `harnessToolPolicy` for Tools to enforce at discovery and invocation and `harnessConversationPermissions.get/set` for the conversation's persisted mode. Read-only mode excludes tools that declare `access: 'normal'` for the conversation and its descendants. The policy persists mode as State and emits `conversation/permission-changed` for affected sessions. No permission-specific operation participates in Fork.
 
 Conversation Execution stores acceptance, pause, cancellation and failed delivery as execution records. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs.
 

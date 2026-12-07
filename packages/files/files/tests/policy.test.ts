@@ -38,6 +38,7 @@ test('explicit reads use native paths while searches and writes use the workspac
     ).execute(value as Record<string, unknown>, {
       callId: 'test',
       signal: new AbortController().signal,
+      assertAllowed() {},
       update() {},
       write() {},
     });

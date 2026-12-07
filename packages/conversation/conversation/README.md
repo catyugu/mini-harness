@@ -59,4 +59,4 @@ The [Tool Presentation plugin](../conversation-execution/README.md#record-public
 
 See [frontend composition](../../../docs/subsystems/frontend.md), [session coordination](../../../docs/subsystems/sessions.md), and the [UI component cookbook](../../../docs/cookbook/adding-a-ui-component.md).
 
-Models writes typed options into the current draft. The permission and sending mode services own their state and submission hooks, independently of their replaceable UI contributions. Revision receipts report committed input identity directly, without a history scan.
+Models writes typed options into the current draft. The tool access, approval and sending mode services own their state and submission hooks, independently of their replaceable UI contributions. Revision receipts report committed input identity directly, without a history scan.

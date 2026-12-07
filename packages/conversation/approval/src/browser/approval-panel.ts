@@ -1,6 +1,6 @@
 import { button, iconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import type { ShellApproval } from '../shared/approval.ts';
+import type { PendingApproval } from '../shared/approval.ts';
 
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 
@@ -11,10 +11,10 @@ const choiceLabels = {
 };
 
 export function mountApprovals(ctx: Context, signal: AbortSignal) {
-  const { miniSelection: selection, miniShellApprovals: approvals } = ctx;
+  const { miniSelection: selection, miniApprovals: approvals } = ctx;
   const runs = ctx.miniRunProjection;
   const panel = document.createElement('section');
-  panel.className = 'shell-approval-composer ui-stack';
+  panel.className = 'approval-composer ui-stack';
   const list = document.createElement('div');
   const stop = iconButton('Stop response', 'stop');
   const footer = document.createElement('div');
@@ -30,9 +30,9 @@ export function mountApprovals(ctx: Context, signal: AbortSignal) {
   };
   runs.subscribe(['run', 'status'], renderStop, signal);
   renderStop();
-  list.className = 'shell-approval-list ui-stack';
+  list.className = 'approval-list ui-stack';
   const cards = new Map<string, HTMLElement>();
-  function createCard(approval: ShellApproval) {
+  function createCard(approval: PendingApproval) {
     const card = document.createElement('section');
     card.className = 'approval-card ui-card ui-stack';
     const heading = document.createElement('header');
@@ -41,7 +41,7 @@ export function mountApprovals(ctx: Context, signal: AbortSignal) {
     title.textContent = approval.title;
     const origin = document.createElement('small');
     origin.className = 'ui-meta';
-    origin.textContent = approval.interpreter + ' · ' + approval.cwd;
+    origin.textContent = approval.source;
     heading.append(title, origin);
     const message = document.createElement('pre');
     message.className = 'code-block';

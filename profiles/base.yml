@@ -7,6 +7,8 @@ plugins:
     module: mini-harness/plugins/workspaces
   - id: tool-policy
     module: mini-harness/plugins/tool-policy
+  - id: approval
+    module: mini-harness/plugins/approval
   - id: session-fs
     module: mini-harness/plugins/session-fs
   - id: sessions

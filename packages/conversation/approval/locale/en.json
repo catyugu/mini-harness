@@ -1,0 +1,14 @@
+{
+  "meta": {
+    "mini-harness/plugins/approval": {
+      "title": "Approval",
+      "description": "Manage tool approval requests, automatic approval and durable grants.",
+      "icon": "shield"
+    },
+    "mini-harness/plugins/approval-web": {
+      "title": "Approval UI",
+      "description": "Review tool requests and choose an approval mode.",
+      "icon": "shield"
+    }
+  }
+}

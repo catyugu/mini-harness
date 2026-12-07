@@ -6,8 +6,6 @@ import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-config
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '../shared/dialects.ts';
 import { shellLimits } from '../shared/limits.ts';
-import { registerApprovals } from './approval.ts';
-import { setupApprovalData } from './approval-data.ts';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
@@ -47,7 +45,7 @@ function configurationForm(configuration: PluginConfiguration, shells: ShellInfo
   const note = document.createElement('p');
   note.className = 'hint';
   note.textContent =
-    'Commands run with your user permissions. Standard mode asks before detected dangerous commands; Full access skips this check. This is not a sandbox.';
+    'Commands run with your user permissions. Dangerous commands follow the Approval plugin's policy. This is not a sandbox.';
   const shell = document.createElement('select');
   shell.add(new Option('Platform default', defaultShell));
   const configured = configuration.get<Partial<Record<ShellDialect, string>>>('executables') ?? {};
@@ -196,12 +194,8 @@ function registerToolViews(ctx: Context) {
 }
 
 export default {
-  inject: ['miniProjections'],
-  provide: ['miniShellApprovals'],
-  async apply(ctx: Context) {
+  apply(ctx: Context) {
     ctx.on('internal/update', () => {});
-    await setupApprovalData(ctx);
-    ctx.inject(['miniSelection', 'miniSlots', 'miniRunProjection'], registerApprovals);
     ctx.inject(['miniSettingsRegistry'], registerConfiguration);
     ctx.inject(['miniMessages'], registerToolViews);
   },

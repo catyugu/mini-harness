@@ -246,7 +246,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   const owner = sessions.create({ workspaceId: null });
   const source = sessions.create({ ownerId: owner.id });
   permissions.set(owner.id, 'readOnly');
-  permissions.set(source.id, 'fullAccess');
+  permissions.set(source.id, 'normal');
   const route = '/sessions/' + source.id;
   const bytes = Buffer.from('original upload');
   const attachment = { name: 'upload.txt', mimeType: 'text/plain', data: bytes.toString('base64') };
@@ -345,7 +345,7 @@ test('fork inherits complete context, accepted tool results and original uploads
     'after-history',
   );
   assert.deepEqual(sessions.pluginRecords(fork.id, 'fixture/execution'), []);
-  permissions.set(source.id, 'standard');
+  permissions.set(source.id, 'normal');
   assert.equal(permissions.get(fork.id), 'readOnly');
 
   assert.deepEqual((await request(route + '/branches')).body, {

@@ -346,7 +346,6 @@ test('keeps process cards open when parallel tools finish out of order', async (
               name,
               description: 'Wait for the browser test to release this call.',
               parameters: { type: 'object', properties: {} },
-              tags: ['readOnly'],
               isConcurrencySafe: () => true,
               async execute(_args, { signal }) {
                 while (!existsSync(release)) await setTimeout(10, undefined, { signal });

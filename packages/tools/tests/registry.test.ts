@@ -144,6 +144,7 @@ test('tool admission applies to discovery, stale selections and resumed calls', 
   const remove = ctx.harnessTools.register(
     defineTool({
       name: 'modify',
+      access: 'normal',
       description: 'Modify a resource',
       parameters: Type.Object({}),
       async execute(_args, { assertAllowed }) {

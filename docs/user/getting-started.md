@@ -50,7 +50,7 @@ Refreshing, disconnecting or switching conversations leaves runs active. Reopen 
 
 Open the question pane above the message box to choose answers. Recommended choices are marked in the original option order. Use **Add a custom answer** to enter your own response. **Use recommended** or **Skip all** answers the entire batch in one step. You can still send messages during the wait. Queue and Steer deliver at their usual boundaries, while Interrupt cancels the current response. When the countdown ends, you can still answer the question. The pane and your draft stay available on the question's branch, and the original tool row shows the submitted answers. Adjust the wait in the Questions plugin settings.
 
-A Terminal approval takes over the message box until every approval is settled. Review the command or terminal request and choose a decision, or use **Stop response** to cancel the Run. During approval, the server declines new user messages and answers. Background and subagent notifications still enter the queue, and delivery resumes when the approvals clear. Your message, attachments and answer drafts stay in place. The default approval deadline is 30 seconds and expiry denies the request.
+A tool approval takes over the message box until every approval is settled. Review the command or terminal request and choose a decision, or use **Stop response** to cancel the Run. During approval, the server declines new user messages and answers. Background and subagent notifications still enter the queue, and delivery resumes when the approvals clear. Your message, attachments and answer drafts stay in place. The default approval deadline is 30 seconds and expiry denies the request.
 
 ## Manage conversation history and child agents
 
@@ -64,15 +64,9 @@ Expand the conversation tree to view descendants. Use checkboxes for bulk export
 
 Use **Settings → Built-in plugins → Optional plugins** to toggle Files, Skills, Subagents, Terminal, Session helper and other optional bundled capabilities. Configure Agent and enabled Subagents or Terminal from the Plugins page, which also manages local plugins. Built-in infrastructure is listed for reference in Settings. Session helper supplies message copy and edit/resend actions. Tool availability updates at the next model turn. Unloading a tool revokes its outstanding invocations while unrelated work can continue.
 
-Choose permissions from the left side of the composer:
+Choose **Normal** or **Read-only** from the left side of the composer. Read-only excludes tools requiring normal access and restricts descendants. The adjacent shield opens the independent approval mode: **Ask when needed** or **Auto-approve**. Automatic approval never overrides read-only access. Use **Revoke session approvals** to clear durable grants.
 
-| Permission  | Behavior                                                                                                          |
-| ----------- | ----------------------------------------------------------------------------------------------------------------- |
-| Read-only   | Select tools that declare read-only access; descendants inherit the restriction                                   |
-| Standard    | Run enabled tools with normal plugin policies.                                                                    |
-| Full access | Release pending plugin confirmations that opt into Full access, while retaining inherited read-only restrictions. |
-
-Permissions persist per conversation. Fork copies the chosen history and the conversation's current configuration and durable approvals, without copying active work. Choose an installed interpreter for one-shot commands under **Plugins → Terminal**. Use the terminal tools for commands that need shared state across turns, such as a REPL. Standard mode asks for each interactive terminal. **Revoke Shell approvals** clears remembered command and terminal grants and closes explicitly approved terminals in the current conversation. Read-only closes active terminals and prevents new ones, including in descendants. See [Terminal configuration and tools](../../packages/system/terminal/README.md) and [the security model](../../SECURITY.md).
+Tool access and approval mode persist per conversation and are copied to forks, independently of active work. The Approval plugin owns its timeout and controls. Terminal configures the interpreter and execution limits; it requests approval for detected dangerous commands and for opening interactive terminals. Read-only closes active terminals. See [Terminal](../../packages/system/terminal/README.md), [Approval](../../packages/conversation/approval/README.md), and [the security model](../../SECURITY.md).
 
 ## Load skills and instructions
 

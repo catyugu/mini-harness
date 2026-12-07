@@ -15,7 +15,7 @@ The shipped Profile enables the `files` entry. Users can disable it in Plugins. 
 | `find`  | Find workspace-relative paths by glob.                                                                                                                                     |
 | `grep`  | Search UTF-8 files with a literal or RE2 pattern.                                                                                                                          |
 
-The [tool definitions](src/server/tools.ts) own the argument schemas and limits. For example, `read` accepts `{ "path": "README.md", "offset": 1, "limit": 80 }`, and `edit` accepts `{ "path": "notes.txt", "edits": [{ "oldText": "draft", "newText": "reviewed" }] }`. Read and search tools carry the `readOnly` tag; `write` and `edit` do not.
+The [tool definitions](src/server/tools.ts) own the argument schemas and limits. For example, `read` accepts `{ "path": "README.md", "offset": 1, "limit": 80 }`, and `edit` accepts `{ "path": "notes.txt", "edits": [{ "oldText": "draft", "newText": "reviewed" }] }`. `write` and `edit` declare `access: 'normal'`; read and search tools are available in both modes.
 
 The browser entry registers a workspace-owned directory tab, composer path completion, and conversation cards for `write` and `edit`. Successful cards show the submitted text or a preview of the ordered replacements from the recorded arguments, including on history replay. The edit preview reads at most 16,384 UTF-16 code units from the submitted replacements. Failed cards show the attempted arguments with the tool error. Open tabs and their lifetime are handled by [UI Layout](../../ui/ui-layout/README.md). Files does not own the selected conversation or a second workspace catalog.
 

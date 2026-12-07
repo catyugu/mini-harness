@@ -263,7 +263,6 @@ test('context overflow repairs the current request and leaves raw tool results r
       defineTool({
         name: 'probe',
         description: 'Return a stable diagnostic',
-        tags: ['readOnly'],
         parameters: Type.Object({}),
         async execute() {
           calls++;
