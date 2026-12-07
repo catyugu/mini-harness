@@ -78,17 +78,10 @@ const plugin: Plugin.Object = {
       });
       return write;
     };
-    ctx.provide('harnessModelPreference', { recent: () => current && { ...current }, remember });
-    const revalidate = () => {
-      if (current && !ctx.harnessModels.resolve(current))
-        void remember(null).catch(() => {
-          /* The preference owner reports failed writes. */
-        });
-    };
-    ctx.on('models/source-changed', (kind) => {
-      if (kind === 'catalog') revalidate();
+    ctx.provide('harnessModelPreference', {
+      recent: () => (current && ctx.harnessModels.resolve(current) ? { ...current } : null),
+      remember,
     });
-    ctx.on('loader/settled', revalidate);
     ctx.on('harness/quiesce', () => pending);
   },
 };
