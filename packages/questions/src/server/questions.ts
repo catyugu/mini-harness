@@ -61,9 +61,7 @@ export function setupQuestions(ctx: Context) {
     'conversation/waiting-for-user',
     (id) => [...waiting.values()].some((wait) => wait.id === id) || undefined,
   );
-  ctx.on('conversation/inbox-changed', (id) => {
-    if (batches(id).some(({ state }) => state === 'pending' || state === 'queued')) changed(id);
-  });
+  ctx.on('conversation/inbox-changed', changed);
 
   function wait(id: string, key: string, signal: AbortSignal): Promise<ToolResult> {
     signal.throwIfAborted();
