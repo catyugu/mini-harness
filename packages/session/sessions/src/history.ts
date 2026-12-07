@@ -147,6 +147,11 @@ export class SessionHistory implements SessionLogReader {
 function validateEvent(event: StoredData<LogRecord>) {
   if (event.displays !== undefined && !Array.isArray(event.displays))
     throw new Error('Invalid record presentations');
+  if (
+    event.displayGroup !== undefined &&
+    (!event.displays?.length || typeof event.displayGroup !== 'string' || !event.displayGroup.trim())
+  )
+    throw new Error('Invalid record display group');
   for (const display of event.displays ?? []) {
     if (!display || typeof display !== 'object') throw new Error('Invalid record presentation');
     const { owner } = display;

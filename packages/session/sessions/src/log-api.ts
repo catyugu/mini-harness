@@ -21,6 +21,8 @@ export interface PluginRecord<Data = unknown> {
 
 export type LogRecord<Data = unknown> = (PluginRecord<Data> | { type: 'branch-selection' }) & {
   displays?: readonly RecordPresentation[];
+  /** Durable group for displays without an owning message. */
+  displayGroup?: string;
 };
 
 export type SessionEntry<Data = unknown> = StoredData<

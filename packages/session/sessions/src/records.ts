@@ -92,6 +92,10 @@ export interface Sessions {
 }
 
 declare module 'mini-harness/cordis' {
+  interface Events {
+    /** Resolve the display group for a new record before it is persisted. */
+    'session/display-group'(sessionId: string, record: Readonly<LogRecord>): string | undefined;
+  }
   interface Context {
     harnessSessions: Sessions;
   }

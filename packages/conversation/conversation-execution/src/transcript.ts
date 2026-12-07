@@ -12,7 +12,7 @@ import { recordIn, type SessionEntry, type StoredData } from '@mini-harness/sess
 import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
 import type { PluginRecord } from '@mini-harness/sessions/records';
 
-const namespace = 'conversation/message';
+export const transcriptNamespace = 'conversation/message';
 
 interface UserMessageRecord {
   message: NativeUserMessage;
@@ -108,7 +108,7 @@ export function transcriptMessage(entry: SessionEntry | undefined): StoredData<M
   if (!entry) return;
   const cached = decoded.get(entry);
   if (cached) return cached;
-  const record = recordIn(entry, namespace);
+  const record = recordIn(entry, transcriptNamespace);
   if (!record) return;
   const { data } = record;
   try {
@@ -126,7 +126,7 @@ export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord>
   validate(input);
   return {
     type: 'plugin-record',
-    namespace,
+    namespace: transcriptNamespace,
     data: input,
     attachments: input.presentation?.attachments.map(({ id }) => id),
   };

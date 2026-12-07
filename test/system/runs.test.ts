@@ -105,9 +105,6 @@ test(
       ).status,
       409,
     );
-    const fork = await execution.fork(item.id, { sourceEntryId: record.id, ownerId: null });
-    assert.equal(execution.history(fork.id).leafId, record.id);
-    assert.equal(execution.info(fork.id), undefined);
     const branch = observed.find((event) => event.type === 'branch');
     assert.equal(branch?.leafId, record.id);
     assert.deepEqual(branch?.entries, []);
@@ -129,12 +126,20 @@ test(
     assert.deepEqual(
       published.entries
         .filter((entry) => entry.type === 'record')
-        .map(({ id, content }) => ({ id, content })),
+        .map(({ id, content, runId }) => ({ id, content, runId })),
       [
-        { id: 'live-a', content: 'Committed' },
-        { id: 'live-b', content: 'Committed' },
+        { id: 'live-a', content: 'Committed', runId },
+        { id: 'live-b', content: 'Committed', runId },
       ],
     );
+    const fork = await execution.fork(item.id, { sourceEntryId: committed.id, ownerId: null });
+    const forked = execution.history(fork.id);
+    assert.equal(forked.leafId, committed.id);
+    assert.deepEqual(
+      forked.timeline.filter(({ type }) => type === 'record'),
+      published.entries,
+    );
+    assert.equal(execution.info(fork.id), undefined);
     detach();
     const replay = fetch(
       base + '/api/sessions/' + item.id + '/events?run=' + status.run.id + '&after=' + cursor,
@@ -970,7 +975,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
   assert.ok(log.branch().some(({ id }) => id === originalLeaf));
 });
 
-test('an unaccepted run belongs to its admission point and summaries do not read stored history', async (t) => {
+test('an unaccepted run belongs to its settlement point and summaries do not read stored history', async (t) => {
   const { app } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
@@ -1000,16 +1005,15 @@ test('an unaccepted run belongs to its admission point and summaries do not read
   }
   const preparation = execution.history(id).leafId;
   assert.notEqual(preparation, point);
-  assert.equal(execution.info(id)?.state, 'completed');
-  execution.selectBranch(id, { leafId: point, expectedLeafId: preparation });
   assert.equal(execution.info(id)?.id, failed.id);
+  assert.equal(execution.info(id)?.state, 'failed');
   assert.equal(execution.history(id).timeline.at(-1)?.id, failed.id);
-  for (const leaf of [firstLeaf, secondLeaf])
+  for (const leaf of [point, firstLeaf, secondLeaf])
     assert.equal(
       execution.history(id, leaf).timeline.some(({ id }) => id === failed.id),
       false,
     );
-  execution.selectBranch(id, { leafId: firstLeaf, expectedLeafId: point });
+  execution.selectBranch(id, { leafId: firstLeaf, expectedLeafId: preparation });
   assert.equal(execution.info(id)?.id, first.id);
   execution.selectBranch(id, { leafId: secondLeaf, expectedLeafId: firstLeaf });
   assert.equal(execution.info(id)?.id, second.id);

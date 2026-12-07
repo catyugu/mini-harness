@@ -1,5 +1,6 @@
 import {
   recordIn,
+  type LogRecord,
   type PluginEntry,
   type SessionCommit,
   type SessionLogPort,
@@ -57,6 +58,7 @@ export class SessionRegistry implements Sessions {
     private readonly workspaceService: () => WorkspacePort | undefined = () => undefined,
     private readonly forgetScopes?: (keys: ScopeAddress[]) => Promise<void>,
     private readonly assertDeletable?: () => void,
+    private readonly displayGroup: (id: string, record: LogRecord) => string | undefined = () => undefined,
   ) {
     this.state = persistence.loadCatalog();
     validateCatalog(this.state, workspaceService());
@@ -433,6 +435,7 @@ export class SessionRegistry implements Sessions {
             this.indexes.delete(id);
             this.fault(id, error);
           },
+          (record) => this.displayGroup(id, record),
         ),
     );
     this.logs.set(id, log);

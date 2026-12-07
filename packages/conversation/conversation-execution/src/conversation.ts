@@ -245,7 +245,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           run.answerEntryId = entry.id;
         }
       }
-      const commit = projectEntry(this.registry.log(id), entry, run.handle.id, this.toolContent(id));
+      const commit = projectEntry(this.registry.log(id), entry, this.toolContent(id));
       run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
     } catch (error) {
       this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
@@ -452,23 +452,23 @@ export class ConversationExecution implements ConversationExecutionPort {
       });
   }
 
-  private projectHistory(id: string, leafId?: string | null, activeRunId?: string) {
+  private projectHistory(id: string, leafId?: string | null) {
     this.registry.assertAvailable(id);
     const position = this.registry.historyPosition(id);
     return this.registry.inspectLog(id, (log) => {
       const runs = position && this.runHistory(id, position, log);
-      return projectTimeline(log, runs, leafId, this.toolContent(id), activeRunId);
+      return projectTimeline(log, runs, leafId, this.toolContent(id));
     });
   }
 
   history(id: string, leafId?: string | null) {
-    const { settled, ...history } = this.projectHistory(id, leafId, this.currentRun(id)?.id);
+    const { settled, ...history } = this.projectHistory(id, leafId);
     return history;
   }
 
   snapshot(id: string) {
     const active = this.activeRuns.get(id);
-    const { settled, ...history } = this.projectHistory(id, undefined, active?.handle.id);
+    const { settled, ...history } = this.projectHistory(id);
     return {
       ...history,
       ...(active?.activity() ?? { partial: '', records: [] }),

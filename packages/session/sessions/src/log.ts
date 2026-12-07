@@ -12,6 +12,7 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
     persistence: SessionPersistence,
     private readonly changed: (commit: SessionCommit) => void,
     private readonly writeFailed: (error: unknown) => void,
+    private readonly displayGroup: (record: LogRecord) => string | undefined,
   ) {
     super(session.id);
     this.writer = persistence.openWriter(session, (entries) => this.loadEntries(entries));
@@ -36,7 +37,13 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
 
   private persist(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
     if (this.closed) throw new Error('Session log is closed');
-    const entry = this.prepare(event, parentId, expectedLeafId);
+    const displayGroup =
+      event.displays?.length && event.displayGroup === undefined ? this.displayGroup(event) : undefined;
+    const entry = this.prepare(
+      displayGroup === undefined ? event : { ...event, displayGroup },
+      parentId,
+      expectedLeafId,
+    );
     try {
       this.writer.append(entry);
     } catch (error) {

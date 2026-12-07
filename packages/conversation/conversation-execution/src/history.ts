@@ -7,7 +7,7 @@ import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { NativeToolMessage } from '@mini-harness/llm/api';
 import { projectToolResult, type ToolContentProjection } from './tool-projection.ts';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
-import { isRunning, type RunHistoryEntry } from './shared/stream.ts';
+import type { RunHistoryEntry } from './shared/stream.ts';
 
 import type { RunHistory } from './run-records.ts';
 
@@ -19,34 +19,26 @@ export function projectTimeline(
   runs?: RunHistory,
   leafId = log.leafId,
   projectContent?: ToolContentProjection,
-  activeRunId?: string,
 ) {
   const branch = log.branch(leafId);
   const branchIds = new Set(branch.map(({ id }) => id));
-  const records = runs?.entries() ?? [];
   const settlements = runs?.settlements({ leafId, contains: (id) => branchIds.has(id) }) ?? [];
-  const visibleRuns = new Set(settlements.map(({ data }) => data.id));
-  if (activeRunId && leafId === log.leafId) visibleRuns.add(activeRunId);
   const timeline: RunHistoryEntry[] = [];
   const calls = new Map<string, unknown>();
   const toolArguments = ({ toolCallId }: NativeToolMessage, owner: string) =>
     calls.get(callKey(owner, toolCallId));
   let model: ModelChoice | undefined, thinkingLevel: ThinkingLevel | undefined;
   let index = 0;
-  let runId: string | undefined;
   function advance(before: number) {
-    for (; records[index] && records[index].seq < before; index++) {
-      const { data: run } = records[index];
-      if (!visibleRuns.has(run.id)) continue;
-      runId = isRunning(run) ? run.id : undefined;
-      const { id, state, error, createdAt, finishedAt } = run;
+    for (; settlements[index] && settlements[index].seq < before; index++) {
+      const { id, state, error, createdAt, finishedAt } = settlements[index].data;
       if (state === 'failed' || state === 'cancelled' || state === 'interrupted')
         timeline.push({ type: 'termination', id, state, error, createdAt, finishedAt });
     }
   }
   for (const entry of branch) {
     advance(entry.seq);
-    const commit = projectEntry(log, entry, runId, projectContent, toolArguments);
+    const commit = projectEntry(log, entry, projectContent, toolArguments);
     if (commit.selection) ({ model, thinkingLevel } = commit.selection);
     for (const item of commit.entries) {
       if (item.type === 'message' && item.role === 'assistant')
@@ -63,7 +55,6 @@ export function projectTimeline(
 export function projectEntry(
   log: SessionLogReader,
   entry: SessionEntry,
-  runId: string | undefined,
   projectContent?: ToolContentProjection,
   toolArguments = (message: NativeToolMessage, owner: string): unknown => {
     for (let id = entry.parentId; id !== null; ) {
@@ -82,9 +73,9 @@ export function projectEntry(
 ) {
   const data = transcriptMessage(entry);
   const stored = data ?? storedMessage(log, entry);
-  const owner = stored?.runId ?? runId;
+  const displayRunId = stored?.runId ?? entry.displayGroup;
   const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
-    owner === undefined ? record : { ...record, runId: owner },
+    displayRunId === undefined ? record : { ...record, runId: displayRunId },
   );
   if (stored) {
     const { message, runId } = stored;

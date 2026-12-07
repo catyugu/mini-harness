@@ -24,6 +24,7 @@ export function setup(ctx: Context) {
       () => ctx.get('harnessWorkspaces'),
       (keys) => ctx.harnessProfileScopes.forget(keys, lifetime),
       () => ctx.harnessProfile.assertWritable(),
+      (id, record) => ctx.bail('session/display-group', id, record),
     );
     yield owner.provide('harnessSessions', registry);
     yield async () => {

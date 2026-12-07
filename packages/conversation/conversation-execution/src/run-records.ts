@@ -38,10 +38,9 @@ export class RunHistory {
       if (isRunning(data)) return false;
       if (!branch) return true;
       const { leafId, contains } = branch;
-      if (data.inputEntryId !== null)
-        return contains(data.inputEntryId) && (parentId === null || contains(parentId));
-      const admission = this.records.get(activePrefix + data.id);
-      return admission?.parentId === leafId;
+      return data.inputEntryId === null
+        ? parentId === leafId
+        : contains(data.inputEntryId) && (parentId === null || contains(parentId));
     });
   }
 
