@@ -3,8 +3,8 @@ import {
   contextSplice,
   modelContext,
   modelMessages,
+  storedMessage,
 } from '@mini-harness/conversation-execution/model-context';
-import { storedMessage } from '@mini-harness/conversation-execution/tool-journal';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/conversation-execution/model-audit';
 import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import assert from 'node:assert/strict';

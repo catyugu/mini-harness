@@ -14,7 +14,6 @@ type ToolRecord =
   | { type: 'accepted'; executionId: string; delta?: ContentDelta; state?: 'error' | 'cancelled' };
 
 const namespace = 'tools/journal';
-const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
 
 export function toolRecord(entry: SessionEntry | undefined) {
   const record = recordIn<ToolRecord>(entry, namespace);

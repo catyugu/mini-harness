@@ -1,6 +1,5 @@
 import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
-import { contextSplice } from '@mini-harness/conversation-execution/model-context';
-import { storedMessage } from '@mini-harness/conversation-execution/tool-journal';
+import { contextSplice, storedMessage } from '@mini-harness/conversation-execution/model-context';
 import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm/api';
 import type { SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { ContextOccupancy, ContextState, TokenTotals } from '../shared/state.ts';

@@ -1,5 +1,4 @@
-import { modelMessages } from '@mini-harness/conversation-execution/model-context';
-import { storedMessage } from '@mini-harness/conversation-execution/tool-journal';
+import { modelMessages, storedMessage } from '@mini-harness/conversation-execution/model-context';
 import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
 import { latestRequestSettings } from '@mini-harness/conversation-execution/model-requests';
 import type { Context, Plugin } from 'mini-harness/cordis';

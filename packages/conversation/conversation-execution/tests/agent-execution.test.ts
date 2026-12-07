@@ -581,7 +581,7 @@ test(
       },
     });
     const log = () =>
-      modelMessages(sessions.log(record.id)).filter((message) => message.role === 'toolResult');
+      sessions.log(record.id).branch().map((entry) => transcriptMessage(entry)?.message).filter((message) => message?.role === 'toolResult');
     const started: string[] = [];
     let release: () => void = () => {
       throw new Error('Not started');

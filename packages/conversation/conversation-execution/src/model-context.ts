@@ -17,6 +17,8 @@ import {
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { storedMessage } from './tool-journal.ts';
 
+export { storedMessage };
+
 /** Changes relative to the parent branch's model context, not a copied transcript. */
 export interface MessagePatch<Message = NativeMessage> {
   start: number;

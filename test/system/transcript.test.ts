@@ -8,13 +8,13 @@ import {
   modelContext,
   replaceContext,
   modelMessages,
+  storedMessage,
 } from '@mini-harness/conversation-execution/model-context';
 import {
   acceptToolResult,
-  storedMessage,
   recordToolExecution,
   toolRecord,
-} from '@mini-harness/conversation-execution/tool-journal';
+} from '../../packages/conversation/conversation-execution/src/tool-journal.ts';
 import { fixture } from '../support/api-fixture.ts';
 import { sendRun } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
