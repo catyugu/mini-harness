@@ -7,6 +7,7 @@ import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '../shared/dialects.ts';
 import { shellLimits } from '../shared/limits.ts';
 import { registerApprovals } from './approval.ts';
+import { setupApprovalData } from './approval-data.ts';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
@@ -165,11 +166,7 @@ function renderDiagnostics({ details }: ToolView) {
   return node;
 }
 
-const setup = (ctx: Context) => {
-  // Keep the settings form mounted when the server accepts a configuration change.
-  ctx.on('internal/update', () => {});
-  ctx.inject(['miniSelection', 'miniShellApprovals', 'miniSlots', 'miniPrimitives'], registerApprovals);
-  ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
+function registerToolViews(ctx: Context) {
   ctx.effect(() =>
     ctx.miniMessages.registerRecord(
       toolRecordOwner,
@@ -196,5 +193,16 @@ const setup = (ctx: Context) => {
       ),
     );
   }
+}
+
+export default {
+  inject: ['miniProjections'],
+  provide: ['miniShellApprovals'],
+  async apply(ctx: Context) {
+    ctx.on('internal/update', () => {});
+    await setupApprovalData(ctx);
+    ctx.inject(['miniSelection', 'miniSlots', 'miniPrimitives'], registerApprovals);
+    ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
+    ctx.inject(['miniMessages'], registerToolViews);
+  },
 };
-export default { inject: ['miniMessages', 'miniShellApprovals'], provide: [], apply: setup };

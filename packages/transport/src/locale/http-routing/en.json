@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "HTTP Routing",
-    "description": "Route HTTP requests and connection upgrades to plugin handlers."
-  }
-}

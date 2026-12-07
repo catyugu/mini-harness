@@ -11,8 +11,7 @@
     "./plugin/tools": "./src/manifest.ts",
     "./sdk/tools": "./src/api.ts",
     "./sdk/tools/execution": "./src/execution.ts",
-    "./plugin/tool-executor/locale/en.json": "./src/locale/tool-executor/en.json",
-    "./plugin/tools/locale/en.json": "./src/locale/tools/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

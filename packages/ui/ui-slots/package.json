@@ -7,7 +7,7 @@
     "./browser/api": "./src/browser/api.ts",
     "./plugin/ui-slots": "./src/browser/setup.ts",
     "./sdk/ui-slots": "./src/browser/api.ts",
-    "./plugin/ui-slots/locale/en.json": "./src/locale/ui-slots/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/ui-runtime": "workspace:*"

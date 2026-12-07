@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type { PromptSection } from '@mini-harness/agent/prompt-api';
+import type { PromptSection } from '@mini-harness/prompt/api';
 import type { InputContext } from '@mini-harness/conversation-execution/execution-events';
 import type { Sessions } from '@mini-harness/sessions/records';
 import { Type } from 'typebox';

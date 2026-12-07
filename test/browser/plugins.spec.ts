@@ -52,10 +52,12 @@ export function apply(ctx) {
   expect(response.ok()).toBe(true);
   const plugins: { id: string; description: string; external: boolean }[] = await response.json();
   const catalog = new Map(plugins.map((plugin) => [plugin.id, plugin]));
-  expect(catalog.get('composer')).toMatchObject({
-    description: 'Manage message drafts and submit conversation input',
+  expect(catalog.get('conversation')).toMatchObject({
+    description: 'Display the selected conversation and its controls',
   });
-  expect(catalog.get('history')).toMatchObject({ description: 'Display messages and execution details' });
+  expect(catalog.get('conversation-services')).toMatchObject({
+    description: 'Display the selected conversation and its controls',
+  });
   expect(catalog.get('session-helper')).toMatchObject({
     description: 'Copy messages, revise input and fork conversation history',
     state: 'disabled',
@@ -199,7 +201,6 @@ export function apply(ctx) {
         recursive: true,
       });
       addWebProfileEntries(paths, [
-        { id: 'composer-view', disabled: true },
         { id: 'replace-new', browser: '../../plugins/replace-new/web.js' },
         {
           id: 'browser-panel',
@@ -240,7 +241,6 @@ export function apply(ctx) {
       plugins: [
         { id: 'replace-new', disabled: true },
         { id: 'browser-panel', disabled: true },
-        { id: 'composer-view', disabled: false },
       ],
     }),
   });

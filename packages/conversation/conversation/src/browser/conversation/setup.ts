@@ -1,10 +1,20 @@
 import type { Context } from 'mini-harness/cordis';
 import { mountConversationLayout } from './view.ts';
+import { registerComposer } from './composer-view.ts';
+import { registerHistory } from './history.ts';
+import { registerAttachments } from './attachment-input.ts';
+import { registerNavigation } from '../navigation/setup.ts';
+import { registerWorkspaceBadges } from '../workspace/setup.ts';
 
 const setup = (ctx: Context) => {
   const signal = ctx.fiber.signal;
   const { miniSelection: state, miniLayout: layout, miniPages: pages } = ctx;
   mountConversationLayout(ctx, ctx.miniRunProjection);
+  registerComposer(ctx);
+  registerHistory(ctx);
+  registerAttachments(ctx);
+  registerNavigation(ctx);
+  registerWorkspaceBadges(ctx);
   function focusDraft() {
     layout.closeDrawer();
     window.dispatchEvent(new Event('mini-harness:focus-composer'));
@@ -53,6 +63,11 @@ export default {
     'miniHeader',
     'miniRunProjection',
     'miniSlots',
+    'miniComposer',
+    'miniMessages',
+    'miniPrimitives',
+    'miniWorkspaces',
+    'miniDialogs',
   ],
   apply: setup,
 };

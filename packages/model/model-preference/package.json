@@ -1,0 +1,16 @@
+{
+  "name": "@mini-harness/model-preference",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/models": "./src/manifest.ts",
+    "./locale/en.json": "./locale/en.json"
+  },
+  "dependencies": {
+    "@mini-harness/input": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/platform": "workspace:*",
+    "@mini-harness/plugin-api": "workspace:*"
+  }
+}

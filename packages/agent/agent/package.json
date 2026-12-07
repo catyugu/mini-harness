@@ -6,19 +6,16 @@
   "exports": {
     "./api": "./src/api.ts",
     "./limits": "./src/shared/limits.ts",
-    "./prompt-api": "./src/prompt-api.ts",
     "./plugin/agent": "./src/manifests/agent.ts",
-    "./plugin/agent-prompt": "./src/manifests/prompt.ts",
-    "./plugin/prompt-defaults": "./src/prompt-defaults.ts",
     "./sdk/agent": "./src/api.ts",
-    "./sdk/agent/prompt": "./src/prompt-api.ts",
-    "./plugin/agent/locale/en.json": "./src/locale/agent/en.json",
-    "./plugin/agent-prompt/locale/en.json": "./src/locale/agent-prompt/en.json",
-    "./plugin/prompt-defaults/locale/en.json": "./src/locale/prompt-defaults/en.json"
+    "./plugin/agent-web": "./src/browser/setup.ts",
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/tools": "workspace:*"
+    "@mini-harness/tools": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*"
   }
 }

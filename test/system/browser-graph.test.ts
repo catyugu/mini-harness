@@ -36,7 +36,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   for (const asset of [
     '/packages/app/host/src/application.js',
     '/packages/ui/ui-theme/src/manifest.js',
-    '/packages/conversation/conversation/src/manifests/sending-mode.js',
+    '/packages/conversation/sending-mode/src/manifest.js',
     '/packages/platform/src/local-secret.js',
     '/packages/conversation/input/src/prepare.js',
     '/packages/settings/src/server/manager.js',

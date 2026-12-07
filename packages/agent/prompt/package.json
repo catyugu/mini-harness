@@ -1,0 +1,15 @@
+{
+  "name": "@mini-harness/prompt",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./api": "./src/api.ts",
+    "./plugin/agent-prompt": "./src/manifest.ts",
+    "./sdk/agent/prompt": "./src/api.ts",
+    "./locale/en.json": "./locale/en.json"
+  },
+  "dependencies": {
+    "@mini-harness/plugin-api": "workspace:*"
+  }
+}

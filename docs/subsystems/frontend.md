@@ -1,6 +1,6 @@
 # Frontend composition
 
-The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/web/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do. The [Web Profile](../../profiles/web.yml) mounts [Agent Web](../../packages/agent/agent-web/README.md) on the Agent entry. The same configuration owner serves the Web and Headless Profiles.
+The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/web/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do. The [Web Profile](../../profiles/web.yml) mounts the Agent browser view on the Agent entry. The same configuration owner serves the Web and Headless Profiles.
 
 | Layer                                                          | Owner                                                              |
 | -------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -15,7 +15,7 @@ The Web Profile composes shared browser services separately from default views. 
 
 ## Ownership in the browser
 
-Right Tabs owns workspace panel visibility, ordered resource descriptors and selection. The workspace-tabs entry synchronizes its scope with Selection independently of the workspace badges and navigation. It persists them locally per workspace and lets each feature define restoration data. The frame owns desktop width preferences. It derives the docking and drawer modes from available space, projects them to CSS and ARIA, and keeps the active tab mounted across transitions. Header and Composer place their mounted slot contributions through the shared action primitive. Each feature retains its own controls, state and styling. Settings navigation uses stable section IDs and metadata owned by the defining Entry.
+Right Tabs owns workspace panel visibility, ordered resource descriptors and selection. The conversation services synchronize its scope with Selection independently of the workspace badges and navigation. It persists them locally per workspace and lets each feature define restoration data. The frame owns desktop width preferences. It derives the docking and drawer modes from available space, projects them to CSS and ARIA, and keeps the active tab mounted across transitions. Header and Composer place their mounted slot contributions through the shared action primitive. Each feature retains its own controls, state and styling. Settings navigation uses stable section IDs and metadata owned by the defining Entry.
 
 ## Workspace resources
 

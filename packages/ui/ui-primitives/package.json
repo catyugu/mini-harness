@@ -10,7 +10,7 @@
     "./primitives": "./src/browser/primitives.ts",
     "./plugin/ui-primitives": "./src/browser/setup.ts",
     "./sdk/ui-primitives": "./src/browser/api.ts",
-    "./plugin/ui-primitives/locale/en.json": "./src/locale/ui-primitives/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*"

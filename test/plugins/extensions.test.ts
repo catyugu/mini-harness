@@ -2,7 +2,7 @@ import { scopeComposition } from '../support/profile.ts';
 import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
 import { modelContext, modelMessages } from '@mini-harness/conversation-execution/model-context';
-import { modelAuditEntries, requestSnapshot } from '@mini-harness/conversation-execution/model-audit';
+import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/api';
 import { conversationHistory, sendRun, seedInbox, toolRecords } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import { expectPresent } from '../support/required.ts';

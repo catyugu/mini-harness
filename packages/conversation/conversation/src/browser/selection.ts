@@ -1,4 +1,3 @@
-import type { Context } from 'mini-harness/cordis';
 import type { SessionsData } from './session-data/api.ts';
 import type { WorkspacesData } from '@mini-harness/workspaces/browser/api';
 
@@ -121,10 +120,3 @@ declare module 'mini-harness/cordis' {
   }
 }
 
-export default {
-  inject: ['miniSessions', 'miniWorkspaces'],
-  provide: ['miniSelection'],
-  apply(ctx: Context) {
-    ctx.provide('miniSelection', new Selection(ctx.miniSessions, ctx.miniWorkspaces, ctx.fiber.signal));
-  },
-};

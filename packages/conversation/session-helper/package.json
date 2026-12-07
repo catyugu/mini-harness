@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     "./plugin/session-helper": "./src/browser/setup.ts",
-    "./plugin/session-helper/locale/en.json": "./src/locale/session-helper/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*"

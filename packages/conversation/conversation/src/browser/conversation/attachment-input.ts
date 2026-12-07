@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 
-function setup(ctx: Context) {
+export function registerAttachments(ctx: Context) {
   ctx.effect(() =>
     ctx.miniSlots.register(
       'conversation.composer',
@@ -36,8 +36,3 @@ function setup(ctx: Context) {
     ),
   );
 }
-
-export default {
-  inject: ['miniComposer', 'miniSlots', 'miniPrimitives'],
-  apply: setup,
-};

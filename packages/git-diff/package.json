@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     "./plugin/git-diff": "./src/manifest.ts",
-    "./plugin/git-diff/locale/en.json": "./src/locale/git-diff/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

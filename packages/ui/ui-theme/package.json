@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     "./plugin/ui-theme": "./src/manifest.ts",
-    "./plugin/ui-theme/locale/en.json": "./src/locale/ui-theme/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*",

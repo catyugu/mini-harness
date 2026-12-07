@@ -8,11 +8,9 @@
     "./projection-api": "./src/projection-api.ts",
     "./projection-notice": "./src/shared/projection-notice.ts",
     "./routes": "./src/routes.ts",
-    "./plugin/http-routing": "./src/http-routing.ts",
     "./plugin/transport-runtime": "./src/runtime.ts",
     "./sdk/transport": "./src/routes.ts",
-    "./plugin/http-routing/locale/en.json": "./src/locale/http-routing/en.json",
-    "./plugin/transport-runtime/locale/en.json": "./src/locale/transport-runtime/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*"

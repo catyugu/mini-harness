@@ -7,6 +7,6 @@
     "./api": "./src/api.ts",
     "./plugin/tasks": "./src/manifest.ts",
     "./sdk/tasks": "./src/api.ts",
-    "./plugin/tasks/locale/en.json": "./src/locale/tasks/en.json"
+    "./locale/en.json": "./locale/en.json"
   }
 }

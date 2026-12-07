@@ -1,0 +1,17 @@
+{
+  "name": "@mini-harness/model-audit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./api": "./src/index.ts",
+    "./plugin/model-audit": "./src/index.ts",
+    "./sdk/conversation-execution/model-audit": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json"
+  },
+  "dependencies": {
+    "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/sessions": "workspace:*"
+  }
+}

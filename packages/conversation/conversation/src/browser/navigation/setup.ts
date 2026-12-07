@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { exportSessions, sessionNavigation } from '../navigation.ts';
 
-const setup = (ctx: Context) => {
+export function registerNavigation(ctx: Context) {
   const { miniSelection: state, miniSessions: sessions } = ctx;
   ctx.inject(['miniComposer'], (composer) => {
     composer.effect(() =>
@@ -18,17 +18,4 @@ const setup = (ctx: Context) => {
     );
   });
   sessionNavigation(ctx);
-};
-
-export default {
-  inject: [
-    'miniSelection',
-    'miniSessions',
-    'miniWorkspaces',
-    'miniLayout',
-    'miniPages',
-    'miniDialogs',
-    'miniSlots',
-  ],
-  apply: setup,
-};
+}

@@ -6,7 +6,7 @@ import { workspaceRoute } from '@mini-harness/workspaces/browser/route';
 import type { SessionsData } from './api.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 
-const setup = async (ctx: Context) => {
+export async function setupSessionData(ctx: Context) {
   const byRecent = (a: SessionSummary, b: SessionSummary) => b.updatedAt.localeCompare(a.updatedAt);
   const sessions = new RemoteStore(
     async () => (await browserRequest<SessionSummary[]>(ctx, '/session-summaries')).sort(byRecent),
@@ -59,10 +59,4 @@ const setup = async (ctx: Context) => {
     },
   };
   ctx.provide('miniSessions', service);
-};
-
-export default {
-  inject: ['miniProjections'],
-  provide: ['miniSessions'],
-  apply: setup,
-};
+}

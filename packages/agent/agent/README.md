@@ -35,11 +35,11 @@ The executor presents tool schemas, interprets the assistant response and delive
 
 ## Prompt capability
 
-[`mini-harness/agent/prompt`](src/prompt-api.ts) declares `harnessPrompt`. Register named sections in an activation-owned effect. Selection uses the nearest scope, then the highest priority for the same section ID; equal winning priorities conflict. Selected sections render by ascending order and then ID. The caller supplies the fields required by each section, and rendering runs under the section provider's Fiber and the request signal.
+[`mini-harness/agent/prompt`](../prompt/src/api.ts) declares `harnessPrompt`. Register named sections in an activation-owned effect. Selection uses the nearest scope, then the highest priority for the same section ID; equal winning priorities conflict. Selected sections render by ascending order and then ID. The caller supplies the fields required by each section, and rendering runs under the section provider's Fiber and the request signal.
 
 ## Configuration, lifetime and failures
 
-The base Profile mounts separate `agent`, `prompt` and `prompt-defaults` entries. [Agent configuration](src/manifests/agent.ts) bounds a run's model steps. The Web Profile attaches [Agent Web](../agent-web/README.md) to the Agent entry. [Context Management](../../context-management/README.md) prepares and repairs persistent conversation requests.
+The base Profile mounts separate `agent`, `prompt` and `prompt-defaults` entries. [Agent configuration](src/manifests/agent.ts) bounds a run's model steps. The Web Profile attaches the Agent browser view to the Agent entry. [Context Management](../../context-management/README.md) prepares and repairs persistent conversation requests.
 
 The caller's signal owns cancellation. `AgentTurn.onRequest` observes request versions and their attempts through the [LLM request lifecycle](../../model/llm/README.md#native-protocol). `onEvent` reports assistant starts, text and thinking deltas, and assistant messages. Replacement Agent implementations emit an `assistant` event for each completed assistant message, including the final answer. Conversation Execution persists the messages delivered by that event. The optional Agent Reasoning plugin publishes reasoning for conversation-bound runs. Model errors, invalid tool protocol and exhausting the turn limit reject the run. Transient retry applies before streamed output. A normalized context-limit error can invoke the caller’s recovery callback to replace the request for the same step.
 

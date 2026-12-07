@@ -2,7 +2,7 @@ import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime
 import { providerManager } from './provider-manager.ts';
 import type { Context } from 'mini-harness/cordis';
 
-function setup(ctx: Context) {
+export function registerModelSettings(ctx: Context) {
   const { miniSettings: settings, miniModels: models } = ctx;
   ctx.miniSettingsRegistry.registerSection(
     { id: 'model', title: 'Model', icon: 'model', order: 20 },
@@ -26,8 +26,3 @@ function setup(ctx: Context) {
   );
   if (!models.get().models.some((model) => model.configured)) settings.open('model');
 }
-
-export default {
-  inject: ['miniSettings', 'miniModels', 'miniSettingsRegistry'],
-  apply: setup,
-};

@@ -11,7 +11,7 @@
     "./plugin/llm": "./src/manifest.ts",
     "./sdk/llm": "./src/api.ts",
     "./sdk/llm/vocabulary": "./src/vocabulary.ts",
-    "./plugin/llm/locale/en.json": "./src/locale/llm/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

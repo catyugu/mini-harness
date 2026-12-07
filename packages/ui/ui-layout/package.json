@@ -7,7 +7,7 @@
     "./browser/api": "./src/browser/api.ts",
     "./plugin/ui-layout": "./src/browser/setup.ts",
     "./sdk/ui-layout": "./src/browser/api.ts",
-    "./plugin/ui-layout/locale/en.json": "./src/locale/ui-layout/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/ui-primitives": "workspace:*",

@@ -29,7 +29,7 @@ Choose the suite according to [test ownership](code-style/testing.md) and follow
 
 ## Distribution
 
-The build discovers manifests from the pnpm workspace patterns and stages the publishable package in `dist/`. Workspace manifests declare plugins under `./plugin/<id>` and SDK entry points under `./sdk/<name>`. The staged manifest exposes them as `mini-harness/plugins/<id>` and `mini-harness/<name>`. Plugin locale exports under `./plugin/<id>/locale/en.json` retain their JSON targets and are staged under `mini-harness/plugins/<id>/locale/en.json`. The examples compile against that same manifest. Profiles, browser assets, SDK declarations, documentation and notices ship alongside the compiled code.
+The build discovers manifests from the pnpm workspace patterns and stages the publishable package in `dist/`. Workspace manifests declare plugins under `./plugin/<id>` and SDK entry points under `./sdk/<name>`. The staged manifest exposes them as `mini-harness/plugins/<id>` and `mini-harness/<name>`. Each plugin package exports its flat `locale/` resources under `./locale/`. The staged manifest exposes those resources under `mini-harness/plugins/<id>/locale/` for each declared plugin entry. Related entries share the same files; distinct business plugins use nested workspace packages, not nested locale directories. The examples compile against that same manifest. Profiles, browser assets, SDK declarations, documentation and notices ship alongside the compiled code.
 
 Run `npm pack ./dist` to create the tarball. Release publishing uses `npm publish ./dist`. Package verification installs the tarball in a clean npm project and exercises external plugins, the Headless CLI and the Web application against a local mock model.
 

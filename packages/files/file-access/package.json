@@ -7,7 +7,7 @@
     "./api": "./src/api.ts",
     "./plugin/file-access": "./src/manifest.ts",
     "./sdk/file-access": "./src/api.ts",
-    "./plugin/file-access/locale/en.json": "./src/locale/file-access/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*"

@@ -4,24 +4,11 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 
 ## State and composition
 
-| Entry                  | Responsibility                                                          |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `sessions-data`        | Session catalog, mutations, attachment reads and summaries.             |
-| `selection`            | Active conversation, workspace and visit lifetime.                      |
-| `run-projection`       | History snapshots, live Run replay and queue projection.                |
-| `message-extensions`   | Message action and record renderer registrations.                       |
-| `conversation`         | Default conversation frame and feedback.                                |
-| `composer`             | Drafts and submission.                                                  |
-| `composer-view`        | Default editor.                                                         |
-| `sending-mode`         | Default and per-conversation input delivery strategy.                   |
-| `history`              | Default message view.                                                   |
-| `navigation`           | Conversation tree, search, rename, bulk selection, export and deletion. |
-| `workspace-navigation` | Workspace badges.                                                       |
-| `workspace-tabs`       | Synchronize Selection and Workspaces with Right Tabs.                   |
-| `tool-policy-view`     | Default permission picker.                                              |
-| `sending-mode-view`    | Default delivery controls and settings contribution.                    |
+- `conversation-services`: session catalog and replay routes, session data, selection, Run projection, message extensions and composer state, with independent workspace tab synchronization.
+- `conversation`: default frame, history, composer, attachments and navigation.
+[Sending Mode](../sending-mode/README.md) supplies delivery strategy and controls.
 
-The `conversation-execution-web` adapter serves Run submission, status, cancellation, revision, branch, fork and queue routes. The `conversation-replay-web` adapter serves history snapshots and event streams. The `tool-policy-web` adapter serves permission routes and publishes `miniPermissions`, independently of its default view. Each uses committed domain changes for projection revisions.
+The `conversation-execution-web` adapter serves execution commands. The `tool-policy-web` adapter serves permissions and publishes its browser service and default picker. The shared services remain available without the conversation view.
 
 [Sessions](../../session/sessions/README.md) provides the Session operations. [Conversation Execution](../conversation-execution/README.md) provides execution commands and replay. List summaries hint when a new Run needs to be observed. The current Run projection reads a history snapshot, follows its ordered replay, and reconciles history at settlement. Stop targets the Run ID shown in that projection. Selection changes abort the browser's obsolete requests and observation. Active server Runs continue independently. Input submission and branch selection share a per-session mutation guard in Run Projection. HTTP submissions must identify the displayed leaf or a live Run, and the server rejects stale targets. Run Projection owns history request and stream connection failures. It clears each on recovery or selection reset. Session summaries carry Session Log diagnostics and user waits.
 
@@ -39,13 +26,13 @@ Confirmed single and bulk deletion leave any selected conversation in the affect
 | [`mini-harness/conversation/session-data`](src/browser/session-data/api.ts)          | `miniSessions` reads and changes the session catalog and retrieves attachments.                                                                                    |
 | [`mini-harness/conversation/selection`](src/browser/selection.ts)                    | `miniSelection` selects sessions and workspaces and owns the current visit signal.                                                                                 |
 | [`mini-harness/conversation/execution-client`](src/browser/execution-client.ts)      | Execution requests target explicit session IDs.                                                                                                                    |
-| [`mini-harness/conversation/permissions`](src/browser/permissions.ts)                | `miniPermissions` reads and changes the current conversation or workspace draft permission; an unavailable session permission is `undefined` and cannot be edited. |
-| [`mini-harness/conversation/sending-mode`](src/browser/conversation/sending-mode.ts) | `miniSendingMode` owns the current delivery mode and its configuration.                                                                                            |
+| [`mini-harness/conversation/permissions`](../tool-policy/src/browser/setup.ts)                | `miniPermissions` reads and changes the current conversation or workspace draft permission; an unavailable session permission is `undefined` and cannot be edited. |
+| [`mini-harness/conversation/sending-mode`](../sending-mode/src/browser/setup.ts) | `miniSendingMode` owns the current delivery mode and its configuration.                                                                                            |
 | [`mini-harness/conversation/feedback`](src/browser/feedback.ts)                      | The conversation frame displays `conversation/feedback` messages until the next visit.                                                                             |
 
 ## Renderer replacement
 
-The independently mounted `composer-view` entry occupies key `composer` in `conversation.composer-view`. History occupies key `history` in `conversation.history`. A higher-priority contribution with the same key replaces that renderer through [UI Slots](../../ui/ui-slots/README.md). The browser service entries stay active when their default views are removed or replaced. Selection changes notify the Run Projection and Composer directly. Use the renderer's signal for view-specific subscriptions and requests.
+The default conversation view occupies key `composer` in `conversation.composer-view`. History occupies key `history` in `conversation.history`. A higher-priority contribution with the same key replaces that renderer through [UI Slots](../../ui/ui-slots/README.md). The browser service entries stay active when their default views are removed or replaced. Selection changes notify the Run Projection and Composer directly. Use the renderer's signal for view-specific subscriptions and requests.
 
 Plugins contribute above the composer through `conversation.composer-header`. The composer groups auxiliary controls from `conversation.composer` in an overflow menu when space is limited. `conversation.composer-primary` reserves an inline space for a primary control. Plugins own their controls and size them to fit the space provided. See the [composer replacement example](../../../docs/examples/browser-panel/web/composer.ts).
 

@@ -4,7 +4,7 @@ Provides HTTP route and upgrade registration, request lifetimes, and projection-
 
 ## Native composition and public API
 
-The Web bundle enables [`mini-harness/plugins/transport-runtime`](src/runtime.ts) for `harnessChanges` and [`mini-harness/plugins/http-routing`](src/http-routing.ts) for `harnessRoutes` and `harnessUpgrades`.
+The Web bundle enables [`mini-harness/plugins/transport-runtime`](src/runtime.ts) for `harnessChanges`, `harnessRoutes` and `harnessUpgrades`.
 
 External server plugins import [`mini-harness/transport`](src/routes.ts) for `RoutePort`, `RouteRequest`, `HttpError`, `HttpReply`, upgrade contracts and the trusted network-forwarding contract. Register routes in Cordis effects:
 

@@ -291,11 +291,3 @@ export function createRunProjection(ctx: Context): RunProjection {
     },
   };
 }
-
-export default {
-  inject: ['miniSelection', 'miniSessions', 'miniProjections'],
-  provide: ['miniRunProjection'],
-  apply(ctx: Context) {
-    ctx.provide('miniRunProjection', createRunProjection(ctx));
-  },
-};

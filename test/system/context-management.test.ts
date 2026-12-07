@@ -5,7 +5,7 @@ import {
   modelMessages,
   storedMessage,
 } from '@mini-harness/conversation-execution/model-context';
-import { modelAuditEntries, requestSnapshot } from '@mini-harness/conversation-execution/model-audit';
+import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/api';
 import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import assert from 'node:assert/strict';
 import test from 'node:test';

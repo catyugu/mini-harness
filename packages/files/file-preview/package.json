@@ -8,14 +8,14 @@
     "./browser/navigation": "./src/browser/navigation.ts",
     "./plugin/file-preview": "./src/manifest.ts",
     "./sdk/file-preview": "./src/browser/api.ts",
-    "./plugin/file-preview/locale/en.json": "./src/locale/file-preview/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/agent": "workspace:*",
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*"
+    "@mini-harness/workspaces": "workspace:*",
+    "@mini-harness/prompt": "workspace:*"
   }
 }

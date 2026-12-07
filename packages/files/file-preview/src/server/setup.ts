@@ -1,5 +1,5 @@
 import { workspaceFiles } from '@mini-harness/workspaces/file-scope';
-import type { PromptSection } from '@mini-harness/agent/prompt-api';
+import type { PromptSection } from '@mini-harness/prompt/api';
 import type { Context } from 'mini-harness/cordis';
 import { workspaceOriginal, workspacePreview } from './preview.ts';
 

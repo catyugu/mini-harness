@@ -6,8 +6,7 @@
   "exports": {
     "./plugin/subagents": "./src/manifest.ts",
     "./plugin/subagents-browser": "./src/browser/setup.ts",
-    "./plugin/subagents/locale/en.json": "./src/locale/subagents/en.json",
-    "./plugin/subagents-browser/locale/en.json": "./src/locale/subagents-browser/en.json"
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

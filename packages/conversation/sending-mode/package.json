@@ -1,0 +1,18 @@
+{
+  "name": "@mini-harness/sending-mode",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/conversation-sending-mode": "./src/manifest.ts",
+    "./sdk/conversation/sending-mode": "./src/browser/setup.ts",
+    "./locale/en.json": "./locale/en.json"
+  },
+  "dependencies": {
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*"
+  }
+}

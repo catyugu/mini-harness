@@ -1,0 +1,19 @@
+{
+  "name": "@mini-harness/tool-policy",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./permissions": "./src/shared/permissions.ts",
+    "./plugin/tool-policy": "./src/manifest.ts",
+    "./plugin/tool-policy-web": "./src/web.ts",
+    "./sdk/conversation/permissions": "./src/browser/setup.ts",
+    "./locale/en.json": "./locale/en.json"
+  },
+  "dependencies": {
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*"
+  }
+}
