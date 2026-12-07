@@ -45,6 +45,7 @@ export function fileTools(
   return [
     defineTool({
       name: 'read',
+      access: 'readOnly',
       label: 'Read',
       description:
         'Read the contents of a UTF-8 file or image. Use ls to list a directory. Text offsets are 1-based line numbers.',
@@ -96,11 +97,11 @@ export function fileTools(
         { path: pathSchema, content: Type.String({ maxLength: 2 * 1024 * 1024 }) },
         { additionalProperties: false },
       ),
-      async execute({ path, content }, { signal }) {
+      async execute({ path, content }, { signal, assertAllowed }) {
         const files = access();
-        signal.throwIfAborted();
+        assertAllowed();
         await files.mkdir(dirname(resolve(cwd, path)));
-        signal.throwIfAborted();
+        assertAllowed();
         await files.writeFile(path, content, true, signal);
         return textResult(`Wrote ${Buffer.byteLength(content)} bytes to ${path}`);
       },
@@ -128,7 +129,7 @@ export function fileTools(
         },
         { additionalProperties: false },
       ),
-      async execute({ path, edits }, { signal }) {
+      async execute({ path, edits }, { signal, assertAllowed }) {
         const files = access();
         signal.throwIfAborted();
         let text = textFile(await readLimited(files, path, undefined, signal));
@@ -139,13 +140,14 @@ export function fileTools(
             throw new Error('Text to replace is ambiguous in ' + path + '; include more context');
           text = text.slice(0, index) + newText + text.slice(index + oldText.length);
         }
-        signal.throwIfAborted();
+        assertAllowed();
         await files.writeFile(path, text, false, signal);
         return textResult(`Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} to ${path}`);
       },
     }),
     defineTool({
       name: 'ls',
+      access: 'readOnly',
       label: 'List',
       description: 'List directory entries by absolute or workspace-relative path.',
       parameters: Type.Object(
@@ -167,6 +169,7 @@ export function fileTools(
     }),
     defineTool({
       name: 'find',
+      access: 'readOnly',
       label: 'Find',
       description:
         'Find workspace-relative paths matching a glob. Directories end with /. Respects .gitignore and skips links.',
@@ -189,6 +192,7 @@ export function fileTools(
     }),
     defineTool({
       name: 'grep',
+      access: 'readOnly',
       label: 'Search',
       description:
         'Search workspace text files with a literal or RE2 pattern. Respects .gitignore and skips links.',

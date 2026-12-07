@@ -19,9 +19,11 @@ export interface ToolResult {
   details?: Record<string, unknown>;
   elapsedMs?: number;
 }
+export type ToolAccess = 'normal' | 'readOnly';
+
 export interface ToolDefinition<Arguments = Record<string, any>> extends ToolSchema {
-  /** Omit to allow the tool in both access modes. */
-  access?: 'normal';
+  /** readOnly permits both access modes; normal requires Normal mode. */
+  access: ToolAccess;
   /** Tags are interpreted by the tool consumer. */
   tags?: readonly string[];
   label?: string;
@@ -57,7 +59,7 @@ export interface ToolContext {
   callId: string;
   executionId?: string;
   signal: AbortSignal;
-  /** Recheck admission after an asynchronous wait, before starting an effect. */
+  /** Recheck admission after asynchronous preparation, before starting a new side effect. */
   assertAllowed(): void;
   update(update: ToolUpdate): void;
   write(text: string, channel?: string): void;

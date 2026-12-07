@@ -157,6 +157,7 @@ export function setup(ctx: Context) {
       resolve: (id) =>
         defineTool({
           name: 'list_agents',
+          access: 'readOnly',
           label: 'List agents',
           description:
             'List the other agents in your ownership tree, with their sessions and latest run status.',

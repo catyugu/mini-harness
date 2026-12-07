@@ -8,6 +8,11 @@ import {
   type ToolFactory,
   type ToolSelection,
 } from './api.ts';
+function assertAccess(tool: ToolDefinition) {
+  if (tool.access !== 'normal' && tool.access !== 'readOnly')
+    throw new Error('Tool must declare its access: ' + tool.name);
+}
+
 interface ToolRegistration {
   name: string;
   resolve(selection: ToolSelection, caller?: Context): ResolvedTool;
@@ -37,6 +42,7 @@ export class ToolRegistry {
   ) {
     const { name } = definition;
     const factory = 'resolve' in definition ? definition : undefined;
+    if ('execute' in definition) assertAccess(definition);
     if (!toolNamePattern.test(name)) throw new Error('Invalid tool name: ' + name);
     const lifetime = new AbortController();
     const activation = owner.fiber.signal;
@@ -50,6 +56,7 @@ export class ToolRegistry {
         const tool = factory
           ? factory.resolve(selection.resourceId!, caller)
           : (definition as ToolDefinition);
+        assertAccess(tool);
         if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
         return {
           ...tool,
@@ -59,7 +66,7 @@ export class ToolRegistry {
             available: () => registry.selected(name, selection) === entry,
             allowed: () =>
               selection.resourceId === undefined ||
-              (caller ?? owner).get('harnessToolPolicy')?.(selection.resourceId, tool) !== false,
+              (caller ?? owner).get('harnessToolPolicy')?.(selection.resourceId, tool) === true,
           },
         };
       },

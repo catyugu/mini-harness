@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { defineTool, type ToolContext } from '@mini-harness/tools/api';
+import { defineTool, type ToolAccess, type ToolContext } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
 import type {} from '@mini-harness/approval/api';
@@ -38,7 +38,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     parameters: Schema,
     execute: (args: Static<Schema>, invocation: ToolContext & { id: string }) => unknown,
     visible: (id: string) => boolean,
-    access?: 'normal',
+    access: ToolAccess,
   ) {
     ctx.effect(() =>
       ctx.harnessTools.register({
@@ -120,6 +120,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     async (args, { id, signal }) =>
       terminals.requireTerminal(id, args.id).read(args.revision, args.timeoutMs ?? 0, signal),
     terminals.has,
+    'readOnly',
   );
 
   register(
@@ -128,6 +129,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     Type.Object({}, { additionalProperties: false }),
     (_args, { id }) => terminals.list(id),
     (id) => canOpen(id) || terminals.has(id),
+    'readOnly',
   );
   register(
     'terminal_close',

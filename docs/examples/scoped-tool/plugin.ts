@@ -15,6 +15,7 @@ export function apply(ctx: Context) {
   ctx.effect(() =>
     tools.register({
       name: 'scoped_greeting',
+      access: 'readOnly',
       label: 'Scoped greeting',
       description: 'Return a greeting for this conversation.',
       parameters: { type: 'object', properties: {} },
