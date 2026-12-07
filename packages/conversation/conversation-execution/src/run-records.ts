@@ -1,24 +1,61 @@
-import type { PluginEntry } from '@mini-harness/sessions/log-api';
-import type { PluginRecordQuery, Sessions } from '@mini-harness/sessions/records';
+import { recordIn, type PluginEntry, type SessionEntry } from '@mini-harness/sessions/log-api';
+import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
 import { transcriptMessage } from './transcript.ts';
 import { isRunning, type RunInfo } from './shared/stream.ts';
 
-export const settledPrefix = 'settled:';
-const namespace = 'runs/history';
+const activePrefix = 'active:';
+const settledPrefix = 'settled:';
+export const runNamespace = 'runs/history';
 
-export function runRecords(sessions: Sessions, id: string, query?: PluginRecordQuery) {
-  return sessions.pluginRecords<RunInfo>(id, namespace, query);
+export function runRecord(entry: SessionEntry) {
+  return recordIn<RunInfo>(entry, runNamespace);
 }
 
-export function runOnBranch({ parentId, data: run }: PluginEntry<RunInfo>, branchIds: ReadonlySet<string>) {
-  return (
-    (run.inputEntryId === null || branchIds.has(run.inputEntryId)) &&
-    (parentId === null || branchIds.has(parentId))
-  );
-}
+export class RunHistory {
+  private readonly records = new Map<string, PluginEntry<RunInfo>>();
+  private selected?: { leafId: string | null; run: RunInfo | undefined };
 
-export function settlement(sessions: Sessions, id: string, runId: string) {
-  return runRecords(sessions, id, { key: settledPrefix + runId })[0]?.data;
+  constructor(records: readonly PluginEntry<RunInfo>[]) {
+    for (const record of records) this.remember(record);
+  }
+
+  remember(record: PluginEntry<RunInfo>) {
+    this.records.set(record.key ?? record.id, record);
+    this.selected = undefined;
+  }
+
+  entries() {
+    return [...this.records.values()];
+  }
+
+  settlement(runId: string) {
+    return this.records.get(settledPrefix + runId)?.data;
+  }
+
+  settlements(branch?: { leafId: string | null; contains: (id: string) => boolean }) {
+    return this.entries().filter((record) => {
+      const { parentId, data } = record;
+      if (isRunning(data)) return false;
+      if (!branch) return true;
+      const { leafId, contains } = branch;
+      if (data.inputEntryId !== null)
+        return contains(data.inputEntryId) && (parentId === null || contains(parentId));
+      const admission = this.records.get(activePrefix + data.id);
+      return admission?.parentId === leafId;
+    });
+  }
+
+  latest(position: SessionHistoryPosition) {
+    const { leafId } = position;
+    if (this.selected?.leafId === leafId) return this.selected.run;
+    let path: Set<string> | undefined;
+    const run = this.settlements({
+      leafId,
+      contains: (id) => (path ??= new Set(position.ancestors())).has(id),
+    }).at(-1)?.data;
+    this.selected = { leafId, run };
+    return run;
+  }
 }
 
 export function runAnswer(sessions: Sessions, run: RunInfo): string | undefined {
@@ -31,9 +68,9 @@ export function runAnswer(sessions: Sessions, run: RunInfo): string | undefined 
 export function recordRun(sessions: Sessions, run: RunInfo) {
   sessions.log(run.sessionId).append({
     type: 'plugin-record',
-    namespace,
+    namespace: runNamespace,
     scope: 'session',
-    key: (isRunning(run) ? 'active:' : settledPrefix) + run.id,
+    key: (isRunning(run) ? activePrefix : settledPrefix) + run.id,
     data: run,
   });
 }

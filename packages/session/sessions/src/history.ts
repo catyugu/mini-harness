@@ -13,23 +13,31 @@ import {
   type StoredData,
 } from './log-api.ts';
 
-export interface HistoryIndex {
-  records: Map<string, Map<string, string>>;
-  entries: Map<string, number>;
-  attachments: Set<string>;
+export class HistoryIndex {
+  readonly records = new Map<string, Map<string, string>>();
+  readonly entries = new Map<string, Pick<SessionEntry, 'seq' | 'parentId'>>();
+  readonly attachments = new Set<string>();
   modifiedAt?: string;
+  leafId: string | null = null;
+
+  *ancestors() {
+    for (let id = this.leafId; id !== null; id = this.entries.get(id)!.parentId) yield id;
+  }
+
+  hasRecords(namespace: string) {
+    return this.records.has(namespace);
+  }
 }
 
 export class SessionHistory implements SessionLogReader {
-  readonly index: HistoryIndex = { records: new Map(), entries: new Map(), attachments: new Set() };
+  readonly index = new HistoryIndex();
   private readonly records: SessionEntry[] = [];
   private readonly branchHeads = new Set<string>();
-  private currentLeafId: string | null = null;
 
   constructor(readonly sessionId: string) {}
 
   get leafId() {
-    return this.currentLeafId;
+    return this.index.leafId;
   }
 
   entries(after = 0) {
@@ -37,8 +45,8 @@ export class SessionHistory implements SessionLogReader {
   }
 
   entry(id: string) {
-    const seq = this.index.entries.get(id);
-    return seq === undefined ? undefined : this.records[seq - 1];
+    const address = this.index.entries.get(id);
+    return address && this.records[address.seq - 1];
   }
 
   latest(namespace: string, key: string) {
@@ -118,14 +126,14 @@ export class SessionHistory implements SessionLogReader {
 
   protected remember(entry: SessionEntry) {
     this.records.push(entry);
-    this.index.entries.set(entry.id, entry.seq);
+    this.index.entries.set(entry.id, { seq: entry.seq, parentId: entry.parentId });
     this.index.modifiedAt = entry.timestamp;
     if (entry.type === 'branch-selection') {
-      this.currentLeafId = entry.parentId;
+      this.index.leafId = entry.parentId;
     } else if (isHistoryNode(entry)) {
       if (entry.parentId !== null) this.branchHeads.delete(entry.parentId);
       this.branchHeads.add(entry.id);
-      this.currentLeafId = entry.id;
+      this.index.leafId = entry.id;
     }
     if (entry.type === 'plugin-record') {
       let records = this.index.records.get(entry.namespace);

@@ -1,19 +1,20 @@
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
-import type { SessionCommit, Sessions } from '@mini-harness/sessions/records';
+import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
+import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
 import { validateModelOptions } from '@mini-harness/llm/options';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, prepareSubmission, recoverInput } from './inputs.ts';
-import { Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
+import { assertNoPendingInput, Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
 import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { projectTool, type ToolContentProjection } from './tool-projection.ts';
-import { recordRun, runAnswer, runRecords, runOnBranch, settlement, settledPrefix } from './run-records.ts';
+import { recordRun, runAnswer, RunHistory, runRecord, runNamespace } from './run-records.ts';
 import { withExecutionInput, type PreparedRevision } from './execution-input.ts';
 import { assertCompleteHistory, assertHistoryPointer, snapshotEntries } from './fork.ts';
 import type {
@@ -31,6 +32,7 @@ const interruptReason = new DOMException('Interrupted by a new message', 'AbortE
 export class ConversationExecution implements ConversationExecutionPort {
   readonly events = new EventTarget();
   private readonly activeRuns = new Map<string, ActiveRun>();
+  private readonly runHistories = new WeakMap<SessionHistoryPosition, RunHistory>();
 
   constructor(
     private readonly ctx: Context,
@@ -190,19 +192,35 @@ export class ConversationExecution implements ConversationExecutionPort {
       error instanceof AggregateError ? error.errors.map(String).join('\n') : String(error),
     );
 
+  private runHistory(id: string, position: SessionHistoryPosition, log?: SessionLogReader) {
+    let runs = this.runHistories.get(position);
+    if (!runs && position.hasRecords(runNamespace)) {
+      const records = log
+        ? log.entries().flatMap((entry) => runRecord(entry) ?? [])
+        : this.registry.pluginRecords<RunInfo>(id, runNamespace);
+      runs = new RunHistory(records);
+      this.runHistories.set(position, runs);
+    }
+    return runs;
+  }
+
   info(id: string) {
     const run = this.activeRuns.get(id);
     if (run) return this.projectRun(id, run);
     if (this.registry.logError(id)) return;
-    const records = runRecords(this.registry, id, { keyPrefix: settledPrefix });
-    if (!records.length) return;
-    return this.registry.inspectLog(id, (log) => {
-      const branchIds = new Set(log.branch().map(({ id }) => id));
-      return records.reverse().find((record) => runOnBranch(record, branchIds))?.data;
-    });
+    const position = this.registry.historyPosition(id);
+    if (position) return this.runHistory(id, position)?.latest(position);
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
+    const position = this.registry.historyPosition(id);
+    if (position) {
+      const saved = runRecord(entry);
+      const runs = this.runHistories.get(position);
+      if (runs) {
+        if (saved) runs.remember(saved);
+      } else this.runHistory(id, position);
+    }
     if (entry.type === 'plugin-record' && entry.namespace === inboxNamespace)
       this.ctx.emit('conversation/inbox-changed', id);
     const run = this.activeRuns.get(id);
@@ -240,7 +258,14 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   settlements(id: string) {
-    return runRecords(this.registry, id, { keyPrefix: settledPrefix }).map(({ data }) => data);
+    const position = this.registry.historyPosition(id);
+    return (
+      (position &&
+        this.runHistory(id, position)
+          ?.settlements()
+          .map(({ data }) => data)) ??
+      []
+    );
   }
 
   remove(id: string) {
@@ -310,37 +335,51 @@ export class ConversationExecution implements ConversationExecutionPort {
     for (const { id } of this.registry.list()) {
       if (this.laneTask(id) || this.registry.logError(id)) continue;
       try {
-        const info = runRecords(this.registry, id, { limit: 1 })[0]?.data;
-        if (info && isRunning(info)) {
-          const run: RunInfo = {
-            ...info,
-            state: 'interrupted',
-            finishedAt: new Date().toISOString(),
-            error: 'Run interrupted before settlement was recorded',
-          };
-          recordRun(this.registry, run);
-          this.runEnded(run);
+        const position = this.registry.historyPosition(id);
+        const { interrupted, wake } = this.registry.inspectLog(id, (log) => {
+          const runs = position && this.runHistory(id, position, log);
+          if (runs && position) runs.latest(position);
+          const info = runs?.entries().at(-1)?.data;
+          const inbox = inboxProjection(log);
+          const interrupted = info && isRunning(info) ? this.interruptedRun(log, info) : undefined;
+          return { interrupted, wake: !inbox.paused && inbox.pending.size > 0 };
+        });
+        if (interrupted) {
+          recordRun(this.registry, interrupted);
+          this.runEnded(interrupted);
         }
-        if (
-          this.registry.inspectLog(id, (log) => {
-            const inbox = inboxProjection(log);
-            return !inbox.paused && inbox.pending.size > 0;
-          })
-        )
-          this.wake(id);
+        if (wake) this.wake(id);
       } catch (error) {
         this.ctx.logger.error('Could not recover conversation ' + id, error);
       }
     }
   }
 
+  private interruptedRun(log: SessionLogReader, run: RunInfo): RunInfo {
+    const input = log
+      .branch()
+      .reverse()
+      .find((entry) => {
+        const message = transcriptMessage(entry);
+        return isUserRecord(message) && message.runId === run.id;
+      });
+    return {
+      ...run,
+      inputEntryId: input?.id ?? run.inputEntryId,
+      state: 'interrupted',
+      finishedAt: new Date().toISOString(),
+      error: 'Run interrupted before settlement was recorded',
+    };
+  }
+
   async reviseAndStart(id: string, input: RevisionInput) {
-    this.assertIdle(id);
-    const revision = prepareRevision(this.registry, id, input);
+    const revision = this.withHistoryChange(id, input.expectedLeafId, (log) =>
+      prepareRevision(this.registry, log, input),
+    );
     return new Promise<RunInfo>((resolve, reject) => {
       const task = this.launch(id, revision, resolve);
       const settle = () => {
-        const info = settlement(this.registry, id, task.id);
+        const info = this.settlement(id, task.id);
         if (!info) throw new Error('Revision settlement could not be saved');
         resolve(info);
       };
@@ -348,18 +387,30 @@ export class ConversationExecution implements ConversationExecutionPort {
     });
   }
 
-  selectBranch(id: string, { leafId, expectedLeafId }: BranchSelectionInput) {
+  private withHistoryChange<T>(
+    id: string,
+    expectedLeafId: string | null,
+    apply: (log: SessionLogReader) => T,
+  ) {
     this.assertIdle(id);
-    assertHistoryPointer(leafId);
     assertHistoryPointer(expectedLeafId);
     const target = scopeTarget(this.ctx, this.registry.runScope(id));
     if (this.ctx.bail(target, 'conversation/waiting-for-user', id))
       throw new DomainError('conflict', 'Conversation is waiting for the user');
-    this.registry.inspectLog(id, (log) => {
-      if (inboxProjection(log).pending.size)
-        throw new DomainError('conflict', 'Conversation has pending input');
+    return this.registry.inspectLog(id, (log) => {
+      assertNoPendingInput(log);
       if (log.leafId !== expectedLeafId)
-        throw new DomainError('conflict', 'Conversation changed; refresh before selecting history');
+        throw new DomainError(
+          'conflict',
+          'Conversation changed; refresh before editing or selecting history',
+        );
+      return apply(log);
+    });
+  }
+
+  selectBranch(id: string, { leafId, expectedLeafId }: BranchSelectionInput) {
+    assertHistoryPointer(leafId);
+    this.withHistoryChange(id, expectedLeafId, (log) => {
       if (leafId !== log.leafId) assertCompleteHistory(log, log.branch(leafId), leafId);
     });
     if (leafId !== expectedLeafId) this.registry.log(id).select(leafId, expectedLeafId);
@@ -403,9 +454,11 @@ export class ConversationExecution implements ConversationExecutionPort {
 
   private projectHistory(id: string, leafId?: string | null, activeRunId?: string) {
     this.registry.assertAvailable(id);
-    return this.registry.inspectLog(id, (log) =>
-      projectTimeline(log, runRecords(this.registry, id), leafId, this.toolContent(id), activeRunId),
-    );
+    const position = this.registry.historyPosition(id);
+    return this.registry.inspectLog(id, (log) => {
+      const runs = position && this.runHistory(id, position, log);
+      return projectTimeline(log, runs, leafId, this.toolContent(id), activeRunId);
+    });
   }
 
   history(id: string, leafId?: string | null) {
@@ -423,8 +476,13 @@ export class ConversationExecution implements ConversationExecutionPort {
     };
   }
 
+  private settlement(id: string, runId: string) {
+    const position = this.registry.historyPosition(id);
+    if (position) return this.runHistory(id, position)?.settlement(runId);
+  }
+
   result(id: string, runId: string) {
-    const run = settlement(this.registry, id, runId);
+    const run = this.settlement(id, runId);
     if (!run) return;
     return { run, answer: runAnswer(this.registry, run) };
   }

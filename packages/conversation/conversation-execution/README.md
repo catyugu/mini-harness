@@ -28,7 +28,7 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 
 `runTask` admits independent plugin work in the same exclusive lane and agent scope. Tasks settlement releases the lane and wakes pending inputs. Interrupt only cancels conversation Runs.
 
-Conversation Execution saves Run admission and settlement as session-scoped records. `info` reads live status from Tasks and otherwise returns the latest settlement on the selected path. If a settlement write fails, existing replay subscribers still receive the terminal Task state, the Run result rejects, and Sessions reports the write through its log diagnostics. `settlements(id)` lists terminal metadata for recovery. `result(id, runId)` also reads that Run's saved answer from its assistant message. Startup marks unfinished Runs interrupted and resumes pending input in unpaused sessions.
+Conversation Execution saves Run admission and settlement as session-scoped records. `info` reads live status from Tasks and otherwise reads the latest matching settlement from the in-memory Run projection. Attempts that take no input are scoped to their admission position. If a settlement write fails, existing replay subscribers still receive the terminal Task state, the Run result rejects, and Sessions reports the write through its log diagnostics. `settlements(id)` lists terminal metadata for recovery. `result(id, runId)` also reads that Run's saved answer from its assistant message. Startup marks unfinished Runs interrupted and resumes pending input in unpaused sessions.
 
 `runs/input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. Strategies that select a model include it. `runs/ended` publishes the durable settlement. Both Cordis events reach observers in the conversation scope.
 
@@ -71,7 +71,7 @@ See [execution](../../../docs/subsystems/execution.md) and [the Session Log form
 
 ## Branch and fork
 
-`selectBranch(id, { leafId, expectedLeafId })` updates the active history position and leaves the session idle. `fork(id, { sourceEntryId, ownerId, title })` builds the inheritable history and opens an independent session. Use a null `ownerId` for an independently owned fork and a null `sourceEntryId` for empty history.
+`selectBranch(id, { leafId, expectedLeafId })` updates the active history position and leaves the session idle. Branch selection and revision share admission checks for the execution lane, user waits, pending input, and the expected history position. `fork(id, { sourceEntryId, ownerId, title })` builds the inheritable history and opens an independent session. Use a null `ownerId` for an independently owned fork and a null `sourceEntryId` for empty history.
 
 | Method and route                            | Contract                                                                                                  |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------- |

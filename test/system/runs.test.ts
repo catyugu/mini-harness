@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs, { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
-import { fixture } from '../support/api-fixture.ts';
+import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import type { RunEvent } from '@mini-harness/conversation-execution/stream';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
@@ -420,9 +420,15 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     );
     assert.deepEqual(
       restarted.runtime.ctx.harnessConversationExecution
-        .history(child.id)!
+        .history(child.id, null)!
         .timeline.flatMap((entry) => (entry.type === 'termination' ? [[entry.id, entry.state]] : [])),
       [['fixture-run', 'interrupted']],
+    );
+    assert.equal(
+      restarted.runtime.ctx.harnessConversationExecution
+        .history(child.id)
+        .timeline.some(({ id }) => id === 'fixture-run'),
+      false,
     );
     assert.deepEqual(
       restarted.runtime.ctx.harnessConversationExecution.queue(child.id).map(({ id, state }) => [id, state]),
@@ -904,6 +910,120 @@ test('independent work releases the conversation lane without consuming or inter
     execution.settlements(id).map(({ id }) => id),
     [next.id],
   );
+});
+
+test('revision cannot take pending input onto a different branch', async (t) => {
+  const { app } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { id } = sessions.create();
+  await sendRun(ctx, id, 'Original input');
+  const original = expectPresent(execution.info(id), 'original run');
+  const originalLeaf = execution.history(id).leafId;
+  const edit = {
+    sourceEntryId: original.inputEntryId!,
+    expectedLeafId: originalLeaf,
+    message: 'Revised input',
+  };
+
+  seedInbox(sessions.log(id), { id: 'old-steer', mode: 'steer', text: 'Old branch steering', images: [] });
+  await assert.rejects(execution.reviseAndStart(id, edit), /pending input/);
+  assert.equal(execution.history(id).leafId, originalLeaf);
+  assert.deepEqual(
+    execution.queue(id).map(({ id }) => id),
+    ['old-steer'],
+  );
+  execution.cancelQueue(id, 'old-steer');
+
+  const entered = gate();
+  const release = gate();
+  const remove = ctx.on('runs/setup', async () => {
+    entered.release();
+    await release.promise;
+  });
+  let queued: string;
+  const revision = execution.reviseAndStart(id, edit);
+  try {
+    await entered.promise;
+    queued = execution.send(id, { message: 'Input received during the edit', mode: 'queue' });
+  } finally {
+    remove();
+    release.release();
+  }
+  const rejected = await revision;
+  assert.equal(rejected.state, 'failed');
+  assert.match(rejected.error ?? '', /pending input/);
+  await waitUntil(
+    () => execution.info(id),
+    (run) => run?.state === 'completed' && run.id !== original.id,
+  );
+  const log = sessions.log(id);
+  const users = execution
+    .history(id)
+    .timeline.filter(isViewMessage)
+    .filter((message) => message.role === 'user');
+  assert.deepEqual(
+    users.map(({ id }) => id === original.inputEntryId),
+    [true, false],
+  );
+  assert.equal(users.at(-1)?.inboxId, queued);
+  assert.ok(log.branch().some(({ id }) => id === originalLeaf));
+});
+
+test('an unaccepted run belongs to its admission point and summaries do not read stored history', async (t) => {
+  const { app } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { id } = sessions.create();
+  await sendRun(ctx, id, 'Shared history');
+  const point = execution.history(id).leafId;
+  await sendRun(ctx, id, 'First branch');
+  const first = expectPresent(execution.info(id), 'first branch run');
+  const firstLeaf = execution.history(id).leafId;
+  execution.selectBranch(id, { leafId: point, expectedLeafId: firstLeaf });
+  await sendRun(ctx, id, 'Second branch');
+  const second = expectPresent(execution.info(id), 'second branch run');
+  const secondLeaf = execution.history(id).leafId;
+  execution.selectBranch(id, { leafId: point, expectedLeafId: secondLeaf });
+
+  const remove = ctx.on('runs/setup', () => {
+    sessions.log(id).append({ type: 'plugin-record', namespace: 'test/preparation', data: 'Preparing' });
+    throw new Error('Could not prepare input');
+  });
+  const pending = execution.send(id, { message: 'Never accepted', mode: 'queue' });
+  const failed = expectPresent(execution.currentRun(id), 'attempted run');
+  try {
+    await assert.rejects(failed.result, /Could not prepare input/);
+  } finally {
+    remove();
+    execution.cancelQueue(id, pending);
+  }
+  const preparation = execution.history(id).leafId;
+  assert.notEqual(preparation, point);
+  assert.equal(execution.info(id)?.state, 'completed');
+  execution.selectBranch(id, { leafId: point, expectedLeafId: preparation });
+  assert.equal(execution.info(id)?.id, failed.id);
+  assert.equal(execution.history(id).timeline.at(-1)?.id, failed.id);
+  for (const leaf of [firstLeaf, secondLeaf])
+    assert.equal(
+      execution.history(id, leaf).timeline.some(({ id }) => id === failed.id),
+      false,
+    );
+  execution.selectBranch(id, { leafId: firstLeaf, expectedLeafId: point });
+  assert.equal(execution.info(id)?.id, first.id);
+  execution.selectBranch(id, { leafId: secondLeaf, expectedLeafId: firstLeaf });
+  assert.equal(execution.info(id)?.id, second.id);
+
+  await app.runtime.stop();
+  await app.runtime.start();
+  const restored = app.runtime.ctx;
+  const readHistory = t.mock.method(restored.harnessSessionPersistence, 'readHistory');
+  const readEntry = t.mock.method(restored.harnessSessionPersistence, 'readEntry');
+  const summary = () => restored.harnessConversationExecution.info(id);
+  assert.equal(summary()?.id, second.id);
+  assert.equal(summary()?.id, second.id);
+  assert.equal(readHistory.mock.callCount(), 0);
+  assert.equal(readEntry.mock.callCount(), 0);
 });
 
 test('Stop persists the wake pause, preserves pending input and deduplicates notifications', async (t) => {

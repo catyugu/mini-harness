@@ -75,14 +75,14 @@ The event stream has one append sequence and a selected leaf. A branch is the pa
 | Session-scoped record                                        | No                     | No                        |
 | `branch-selection`                                           | Selects its `parentId` | No                        |
 
-Only history nodes can serve as anchors. Selection checks the expected leaf and writes a durable event when the selected position changes. Replay restores that selection in sequence order. A revision checks the expected leaf and atomically appends the edited user message at the original message's parent. Each path remains available through the same conversation log.
+Only history nodes can serve as anchors. Selection checks the expected leaf and writes a durable event when the selected position changes. Replay restores that selection in sequence order. A revision atomically appends the edited user message at the original message's parent. Both operations require an idle session, the expected leaf and an empty pending Inbox. A revision checks the Inbox again before committing its prepared input. Each path remains available through the same conversation log.
 
 The read projection exposes:
 
 - `timeline`: the selected branch's visible messages and display records, plus applicable run terminations, with stable identities and presentation metadata.
 - `entries`: effective model messages paired with their source entry IDs after applying branch replacements. A checkpoint uses its replacement record's ID.
 - `model`, `thinkingLevel` and `leafId`: the selected branch's settings and identity.
-- `run`: the current Task state or the latest settlement on the selected path.
+- `run`: the current Task state or the latest settlement on the selected path. A settled attempt with no accepted input is visible only at its admission position.
 
 Conversation Execution exposes pending and failed deliveries through `harnessConversationExecution.queue()`.
 
@@ -102,7 +102,7 @@ through the log.
 
 A fork copies one committed path into a new conversation with its own ID, Inbox and execution lane. It preserves entry IDs and timestamps, writes a fresh sequence and checksums, and copies the original uploads referenced by that path. After a fork, both conversations still refer to the same workspace and its live files.
 
-Conversation Execution accepts a fork boundary with complete tool calls and a valid effective model context. It copies the committed transcript, model selection, context splices and self-contained branch records. Accepted tool results become ordinary transcript messages containing the accepted content. Copied user messages retain their input presentation and omit the delivery ID. Source Inbox, Run and tool execution records stay in the source.
+Conversation Execution accepts a fork boundary with complete tool calls and a valid effective model context. It copies the committed transcript, model selection, context splices and self-contained branch records. Accepted tool results become ordinary transcript messages containing the accepted content. Copied user messages retain their input presentation and omit the delivery ID. Session-scoped operational records such as Inbox, Run and tool execution stay in the source. A plugin can project inherited state from branch records in a stable domain namespace. Private `plugin:<instanceId>` records and their display metadata retain the original instance address as history. A differently scoped instance reads its own private namespace, so it starts with its own state.
 
 Sessions journals the destination identity before creating storage, validates the source path and attachment hashes, and publishes the catalog entry only after closing the initialized writer. Startup removes resources still listed in `pendingCleanup`. If catalog acknowledgement fails, restart reads the persisted catalog before deciding which resources to remove.
 

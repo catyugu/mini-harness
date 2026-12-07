@@ -9,7 +9,14 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import { randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
-import type { PluginRecordQuery, RecordOwner, SessionChange, SessionRecords, Sessions } from './records.ts';
+import type {
+  PluginRecordQuery,
+  RecordOwner,
+  SessionChange,
+  SessionHistoryPosition,
+  SessionRecords,
+  Sessions,
+} from './records.ts';
 import {
   createScopeKey,
   scopeParentOf,
@@ -362,7 +369,7 @@ export class SessionRegistry implements Sessions {
   private readEntry(id: string, entryId: string, index: HistoryIndex) {
     const log = this.logs.get(id);
     if (log) return log.entry(entryId);
-    const seq = index.entries.get(entryId);
+    const seq = index.entries.get(entryId)?.seq;
     if (seq === undefined) return;
     const record = this.get(id)!;
     return this.accessHistory(id, () => {
@@ -371,6 +378,11 @@ export class SessionRegistry implements Sessions {
       freezeJson(entry);
       return entry;
     });
+  }
+
+  historyPosition(id: string): SessionHistoryPosition | undefined {
+    this.assertLogReadable(id);
+    return this.indexes.get(id);
   }
 
   entry(id: string, entryId: string) {

@@ -9,23 +9,22 @@ import { projectToolResult, type ToolContentProjection } from './tool-projection
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isRunning, type RunHistoryEntry } from './shared/stream.ts';
 
-import { runOnBranch, type runRecords } from './run-records.ts';
+import type { RunHistory } from './run-records.ts';
 
 const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
 
 /** Project visible messages and run attribution without constructing model context. */
 export function projectTimeline(
   log: SessionLogReader,
-  records: ReturnType<typeof runRecords> = [],
+  runs?: RunHistory,
   leafId = log.leafId,
   projectContent?: ToolContentProjection,
   activeRunId?: string,
 ) {
   const branch = log.branch(leafId);
   const branchIds = new Set(branch.map(({ id }) => id));
-  const settlements = records
-    .filter(({ data }) => !isRunning(data))
-    .filter((record) => runOnBranch(record, branchIds));
+  const records = runs?.entries() ?? [];
+  const settlements = runs?.settlements({ leafId, contains: (id) => branchIds.has(id) }) ?? [];
   const visibleRuns = new Set(settlements.map(({ data }) => data.id));
   if (activeRunId && leafId === log.leafId) visibleRuns.add(activeRunId);
   const timeline: RunHistoryEntry[] = [];
@@ -81,11 +80,12 @@ export function projectEntry(
     }
   },
 ) {
-  const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
-    runId ? { ...record, runId } : record,
-  );
   const data = transcriptMessage(entry);
   const stored = data ?? storedMessage(log, entry);
+  const owner = stored?.runId ?? runId;
+  const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
+    owner === undefined ? record : { ...record, runId: owner },
+  );
   if (stored) {
     const { message, runId } = stored;
     if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));

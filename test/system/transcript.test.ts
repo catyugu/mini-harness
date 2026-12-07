@@ -256,8 +256,8 @@ test('fork inherits complete context, accepted tool results and original uploads
   );
   const original = (await finish(source.id)).body.run;
   const log = sessions.log(source.id);
-  const call = log.append(
-    messageRecord({
+  const call = log.append({
+    ...messageRecord({
       runId: original.id,
       message: {
         role: 'assistant',
@@ -266,7 +266,15 @@ test('fork inherits complete context, accepted tool results and original uploads
         stopReason: 'toolUse',
       },
     }),
-  );
+    displays: [
+      {
+        owner: { pluginId: 'reasoning', instanceId: 'reasoning' },
+        kind: 'reasoning',
+        title: 'Reasoning',
+        content: 'Historical reasoning',
+      },
+    ],
+  });
   const raw = recordToolExecution(log, original.id, {
     role: 'toolResult',
     toolCallId: 'read-1',
@@ -281,6 +289,8 @@ test('fork inherits complete context, accepted tool results and original uploads
     { replacements: [{ start: 0, deleteCount: 1, insert: [user('summary')] }] },
     visible.id,
   );
+  const scopedOwner = { pluginId: 'notes', instanceId: 'session:' + source.id + '/notes' };
+  const privateNote = await sessions.records(source.id, scopedOwner).append({ text: 'source instance' });
   const leaf = log.append({ type: 'plugin-record', namespace: 'plugin:notes', data: { text: 'copied' } });
   const unused = Buffer.from('only on another branch');
   const unusedId = createHash('sha256').update(unused).digest('hex');
@@ -328,6 +338,14 @@ test('fork inherits complete context, accepted tool results and original uploads
   const forkLog = sessions.log(fork.id);
   assert.deepEqual(modelContext(forkLog), expected);
   assert.deepEqual(execution.history(fork.id).model, execution.history(source.id, leaf.id).model);
+  const reasoning = execution.history(fork.id).timeline.find(({ id }) => id === call.id);
+  assert.equal(reasoning?.type, 'record');
+  assert.equal(reasoning.runId, original.id);
+  assert.ok(forkLog.entry(privateNote));
+  assert.deepEqual(
+    sessions.records(fork.id, { ...scopedOwner, instanceId: 'session:' + fork.id + '/notes' }).list(),
+    [],
+  );
   assert.equal(forkLog.entry(raw.id), undefined);
   assert.equal(forkLog.entry(other.id), undefined);
   assert.deepEqual(transcriptMessage(forkLog.entry(visible.id))?.message.content, [

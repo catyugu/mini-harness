@@ -40,6 +40,13 @@ export interface SessionSnapshot {
   initialization?: readonly LogRecord[];
 }
 
+/** In-memory topology of the selected path. */
+export interface SessionHistoryPosition {
+  readonly leafId: string | null;
+  ancestors(): Iterable<string>;
+  hasRecords(namespace: string): boolean;
+}
+
 /** The application conversation service. */
 export interface Sessions {
   /**
@@ -58,6 +65,8 @@ export interface Sessions {
   modifiedAt(record: SessionRecord): string;
   /** Inspect committed records without opening a writer. An unopened log is empty; read failures throw. */
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T;
+  /** Replaced when the stored history is reopened or recovered. */
+  historyPosition(id: string): SessionHistoryPosition | undefined;
   entry(id: string, entryId: string): SessionEntry | undefined;
   /** Select records by key or prefix before reading their payloads. */
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
