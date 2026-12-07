@@ -22,7 +22,7 @@ When `miniSettingsRegistry` is available, Theme contributes a selector to Genera
 
 ## Design foundation
 
-`style.css` defines the static palette and semantic roles. `foundation.css` defines the native reset and shared layout utilities. Components consume semantic tokens, never palette entries directly. Each role has one light/dark mapping, resolved by `color-scheme`. Keep component-specific geometry beside the component; use theme tokens for shared typography, spacing, color, radius, elevation and motion.
+`style.css` defines semantic design tokens directly. `foundation.css` defines the native reset and shared layout utilities. Theme-dependent colors use `light-dark()` with the active `color-scheme`. Keep local geometry and one-off decorative colors beside their owner. Use theme tokens for shared visual roles; do not introduce a palette variable for each literal or aliases that merely forward to another token.
 
 ## Typography
 

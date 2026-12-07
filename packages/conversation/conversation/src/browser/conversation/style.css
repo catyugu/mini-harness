@@ -263,7 +263,7 @@ button.file-card:hover {
   background: var(--hover);
 }
 .file-card-icon.pdf {
-  background: var(--badge-error-fill);
+  background: #e92c35;
   color: var(--text-on-dark);
   font-size: 10px;
   font-weight: 650;

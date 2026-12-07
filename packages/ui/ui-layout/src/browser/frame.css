@@ -139,6 +139,6 @@
     z-index: 2;
     border: 0;
     border-radius: 0;
-    background: var(--drawer-backdrop);
+    background: #11192377;
   }
 }

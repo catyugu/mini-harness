@@ -8,7 +8,7 @@
     box-sizing: border-box;
     overflow: auto;
     overscroll-behavior: contain;
-    background: var(--popover-fill);
+    background: var(--surface);
     color: var(--ink);
     border: 1px solid var(--border);
     border-radius: var(--radius);

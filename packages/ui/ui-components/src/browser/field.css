@@ -111,7 +111,7 @@
     line-height: var(--line-ui);
     border: 1px solid var(--border);
     border-radius: var(--control-radius);
-    background: var(--input-fill);
+    background: var(--surface);
   }
   :is(.ui-field > *, .ui-input):is(
       input:not([type]),
