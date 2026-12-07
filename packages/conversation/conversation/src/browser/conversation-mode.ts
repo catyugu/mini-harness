@@ -1,24 +1,24 @@
 import type { Context } from 'mini-harness/cordis';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 
-export interface ConversationMode<T extends string> {
-  get(): T | undefined;
+export interface ConversationMode<T extends string, View extends string = T> {
+  get(): T | View | undefined;
   set(mode: T): Promise<void>;
   subscribe(listener: () => void, signal: AbortSignal): void;
 }
 
 /** A session value with an independent workspace draft before the first message. */
-export function conversationMode<T extends string>(
+export function conversationMode<T extends string, View extends string = T>(
   ctx: Context,
   endpoint: string,
   projection: string,
   initial: T,
-): ConversationMode<T> {
+): ConversationMode<T, View> {
   const selection = ctx.miniSelection;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const draftModes = new Map<string, T>();
   const changes = new EventTarget();
-  let persisted: T | undefined;
+  let persisted: View | undefined;
   let revision = 0;
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/' + endpoint;
   const changed = () => changes.dispatchEvent(new Event('change'));
@@ -47,7 +47,7 @@ export function conversationMode<T extends string>(
     const signal = AbortSignal.any([ctx.fiber.signal, visit]);
     const request = ++revision;
     try {
-      const mode = await browserRequest<T>(ctx, path(id), { signal });
+      const mode = await browserRequest<View>(ctx, path(id), { signal });
       if (!signal.aborted && request === revision) {
         persisted = mode;
         changed();

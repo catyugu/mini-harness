@@ -1,12 +1,12 @@
 import { registerPermissionsView } from './permissions-view.ts';
 import type { Context } from 'mini-harness/cordis';
-import type { ConversationPermission } from '../shared/permissions.ts';
+import type { ConversationPermission, EffectivePermission } from '../shared/permissions.ts';
 import {
   conversationMode,
   type ConversationMode,
 } from '@mini-harness/conversation/browser/conversation-mode';
 
-export type PermissionsData = ConversationMode<ConversationPermission>;
+export type PermissionsData = ConversationMode<ConversationPermission, EffectivePermission>;
 
 declare module 'mini-harness/cordis' {
   interface Context {
@@ -20,7 +20,7 @@ export default {
   apply(ctx: Context) {
     ctx.provide(
       'miniPermissions',
-      conversationMode<ConversationPermission>(ctx, 'permissions', 'conversation-permissions', 'normal'),
+      conversationMode<ConversationPermission, EffectivePermission>(ctx, 'permissions', 'conversation-permissions', 'normal'),
     );
     ctx.inject(['miniSlots'], registerPermissionsView);
   },

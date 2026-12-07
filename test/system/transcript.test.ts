@@ -247,7 +247,11 @@ test('fork inherits complete context, accepted tool results and original uploads
   const source = sessions.create({ ownerId: owner.id });
   permissions.set(owner.id, 'readOnly');
   permissions.set(source.id, 'normal');
+  assert.equal(permissions.get(source.id), 'normal');
+  assert.equal(permissions.effective(source.id), 'inheritedReadOnly');
   const route = '/sessions/' + source.id;
+  assert.equal((await request(route + '/permissions')).body, 'inheritedReadOnly');
+  assert.equal((await request(route + '/permissions', 'PATCH', { mode: 'normal' })).status, 409);
   const bytes = Buffer.from('original upload');
   const attachment = { name: 'upload.txt', mimeType: 'text/plain', data: bytes.toString('base64') };
   const contentId = createHash('sha256').update(bytes).digest('hex');

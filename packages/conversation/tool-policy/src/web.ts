@@ -21,7 +21,7 @@ function setupRoutes(ctx: Context) {
   ctx.effect(() =>
     routes.register('GET', path, ({ params }) => {
       sessions.assertAvailable(params.id);
-      return permissions.get(params.id);
+      return permissions.effective(params.id);
     }),
   );
   ctx.effect(() =>
@@ -29,8 +29,10 @@ function setupRoutes(ctx: Context) {
       const permission: unknown = (await body())?.mode;
       if (permission !== 'normal' && permission !== 'readOnly')
         throw new HttpError('invalid_input', 'Choose Normal or Read-only tool access');
+      if (permission === 'normal' && permissions.effective(params.id) === 'inheritedReadOnly')
+        throw new HttpError('conflict', 'Tool access is restricted by a parent conversation');
       permissions.set(params.id, permission);
-      return permission;
+      return permissions.effective(params.id);
     }),
   );
 }

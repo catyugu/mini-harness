@@ -56,7 +56,7 @@ export class ToolRegistry {
         const tool = factory
           ? factory.resolve(selection.resourceId!, caller)
           : (definition as ToolDefinition);
-        assertAccess(tool);
+        if (factory) assertAccess(tool);
         if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
         return {
           ...tool,
@@ -66,7 +66,7 @@ export class ToolRegistry {
             available: () => registry.selected(name, selection) === entry,
             allowed: () =>
               selection.resourceId === undefined ||
-              (caller ?? owner).get('harnessToolPolicy')?.(selection.resourceId, tool) === true,
+              caller?.get('harnessToolPolicy')?.(selection.resourceId, tool) === true,
           },
         };
       },

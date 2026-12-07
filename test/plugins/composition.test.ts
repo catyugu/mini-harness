@@ -302,7 +302,7 @@ test('read-only tool declarations follow the same policy for every plugin', asyn
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
       for (const name of ['read', 'custom', 'write_like']) ctx.effect(() => ctx.harnessTools.register({
-        name, access: name === 'write_like' ? 'normal' : undefined, description: 'replacement', parameters: { type: 'object' },
+        name, access: name === 'write_like' ? 'normal' : 'readOnly', description: 'replacement', parameters: { type: 'object' },
         async execute() { return { state: 'finished', content: [{ type: 'text', text: 'Authorized local read' }] }; }
       }));
     };
@@ -395,7 +395,7 @@ export function apply(ctx) {
     ).status,
     200,
   );
-  assert.match(await advertised(), /"name":"read"/);
+  assert.equal(await advertised(), '[]');
   const restored = await request('/settings', 'PATCH', {
     plugins: [
       { id: 'tool-policy', disabled: false },
