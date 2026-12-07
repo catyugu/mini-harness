@@ -60,12 +60,12 @@ Transcript stores user, assistant and tool messages as records in the `conversat
 
 The event stream has one append sequence and a selected leaf. A branch is the path from the root to a history node. `heads()` derives the terminal nodes from those parent links. A selected leaf may be an intermediate node or null.
 
-| Record | Changes the leaf | Fork behavior |
-| --- | --- | --- |
-| History (default), including messages and context splices | Selects the new entry | Copy selected path |
-| State (`category: 'state'`, keyed) | No | Copy latest value per namespace and key |
-| Execution (`category: 'execution'`) | No | Exclude |
-| `branch-selection` | Selects its `parentId` | Exclude |
+| Record                                                    | Changes the leaf       | Fork behavior                           |
+| --------------------------------------------------------- | ---------------------- | --------------------------------------- |
+| History (default), including messages and context splices | Selects the new entry  | Copy selected path                      |
+| State (`category: 'state'`, keyed)                        | No                     | Copy latest value per namespace and key |
+| Execution (`category: 'execution'`)                       | No                     | Exclude                                 |
+| `branch-selection`                                        | Selects its `parentId` | Exclude                                 |
 
 Session metadata belongs to the catalog rather than the log. Record categories express ownership and inheritance, not their physical storage format.
 
