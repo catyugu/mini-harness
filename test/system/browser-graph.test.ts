@@ -16,7 +16,9 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(snapshot.errors, undefined);
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
-  assert.deepEqual(mounted.get('agent')?.config, { maxTurns: 128 });
+  const agent = mounted.get('agent');
+  assert.match(agent?.browser ?? '', /^\/packages\//);
+  assert.deepEqual(agent?.config, { maxTurns: 128 });
   assert.deepEqual(mounted.get('theme')?.config, { appearance: 'system' });
   assert.deepEqual(mounted.get('sending-mode')?.config, { messageMode: 'interrupt' });
   const files = mounted.get('files');

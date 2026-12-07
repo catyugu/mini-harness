@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, realpathSync } from 'node:fs';
-import { dirname, extname, join, relative, sep } from 'node:path';
-import { findPackageJSON } from 'node:module';
+import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
@@ -13,8 +12,14 @@ export interface Asset {
   mime: string;
 }
 
-export const distributionManifest = findPackageJSON(import.meta.url)!;
-export const distribution = realpathSync(dirname(distributionManifest));
+function localPath(url: string) {
+  const path = fileURLToPath(url);
+  return join(realpathSync(dirname(path)), basename(path));
+}
+
+const baseProfile = localPath(import.meta.resolve('mini-harness/profiles/base.yml'));
+export const distribution = dirname(dirname(baseProfile));
+export const distributionManifest = join(distribution, 'package.json');
 export const compiledBrowserPath = /^packages\/(?:(?!src\/)[^/]+\/)+src\/(?:browser|shared)\//;
 const mimeTypes = new Map([
   ['.js', 'text/javascript'],
@@ -146,7 +151,7 @@ function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
       throw new Error('Browser assets require a local file');
     return;
   }
-  const path = fileURLToPath(source);
+  const path = localPath(source);
   const packagePath = relativePath(distribution, path);
   const compiled = packagePath.startsWith('packages/');
   const { root, metadata: staticMetadata } = compiled
@@ -163,7 +168,7 @@ function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
     return;
   if (typeof entry !== 'string') throw new Error('Expected a browser entry for its declared assets');
   const sheets =
-    styles?.map((file) => relativePath(root, fileURLToPath(resolveModule(file, stylesSource)))) ??
+    styles?.map((file) => relativePath(root, localPath(resolveModule(file, stylesSource)))) ??
     stylesheetPaths(metadata.browserStyles);
   if (compiled) return compiledAssets(entry, sheets ?? []);
   return readBrowserAssets(id, root, entry, metadata, sheets);
