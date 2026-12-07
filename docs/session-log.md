@@ -22,7 +22,7 @@ new log files use `0600` where supported.
 
 Original uploads are stored under `<conversation-id>/attachments/<sha256>` beside the JSONL file. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
 
-Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 2 `session` header specifies the JSONL format. Every later line contains a
+Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 3 `session` header specifies the JSONL format. Every later line contains a
 native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 `parentId`, an ISO timestamp and a SHA-256 checksum. Native entry IDs contain 32
 hexadecimal characters and are scoped to the session. The parent references an earlier

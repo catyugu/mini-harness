@@ -80,7 +80,7 @@ test('the web Profile runs end to end with a replacement session backend', async
     .trimEnd()
     .split('\n')
     .map((line: string) => JSON.parse(line));
-  assert.deepEqual(header, { type: 'session', version: 2, id, createdAt: sessions.get(id)?.createdAt });
+  assert.deepEqual(header, { type: 'session', version: 3, id, createdAt: sessions.get(id)?.createdAt });
   const parentEntries = log.entries();
   assert.deepEqual(
     records.map(({ checksum, ...record }: { checksum: string }) => {

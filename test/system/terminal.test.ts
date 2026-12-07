@@ -485,10 +485,10 @@ test(
     const permissions = ctx.harnessConversationPermissions;
     const open = (id = session.id) => runTool(tool(ctx, id, 'terminal_open'), 'open-terminal', {});
     const list = (id = session.id) => terminalResult(ctx, id, 'terminal_list');
-    const openWith = async (choice: 'once' | 'deny') => {
-      const opening = open();
+    const openWith = async (choice: 'once' | 'deny', id = session.id) => {
+      const opening = open(id);
       const approval = await pendingApproval(request);
-      assert.equal(approval.sessionId, session.id);
+      assert.equal(approval.sessionId, id);
       assert.deepEqual(approval.choices, ['deny', 'session', 'once']);
       await decideApproval(request, approval.id, choice);
       return opening;
@@ -522,12 +522,18 @@ test(
     for (const { id } of await list()) await terminalResult(ctx, session.id, 'terminal_close', { id });
     assert.deepEqual(await list(), []);
     assert.equal((await open()).state, 'finished');
+    const fork = await ctx.harnessSessions.fork({ sessionId: session.id, entryId: null });
+    assert.deepEqual(await list(fork.id), []);
+    assert.equal((await open(fork.id)).state, 'finished');
     assert.equal(
       (await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status,
       200,
     );
     assert.deepEqual(await list(), []);
     assert.equal((await openWith('deny')).state, 'denied');
+    const revokedFork = await ctx.harnessSessions.fork({ sessionId: session.id, entryId: null });
+    assert.equal((await openWith('deny', revokedFork.id)).state, 'denied');
+    assert.equal((await open(fork.id)).state, 'finished');
 
     permissions.set(session.id, 'fullAccess');
     permissions.set(child.id, 'fullAccess');
@@ -549,6 +555,8 @@ test(
     await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: false }] });
     assert.deepEqual(await list(other.id), []);
     assert.equal((await open(other.id)).state, 'finished');
+    assert.deepEqual(await list(fork.id), []);
+    assert.equal((await open(fork.id)).state, 'finished');
   },
 );
 
