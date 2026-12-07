@@ -14,7 +14,7 @@ const outputNamespace = 'background/output';
 const emptyOutput: WorkOutput = { cursor: 0, truncated: false, chunks: [] };
 
 const save = (log: SessionLogPort, namespace: string, key: string, data: unknown) =>
-  log.append({ type: 'plugin-record', namespace, scope: 'session', key, data });
+  log.append({ type: 'plugin-record', namespace, category: 'execution', key, data });
 
 interface ActiveWork {
   sessionId: string;

@@ -1,4 +1,4 @@
-import type { AcceptedInput } from '@mini-harness/conversation-execution/api';
+import type { AcceptedInput } from '@mini-harness/input/message';
 import type { Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { firstInputText } from './input.ts';

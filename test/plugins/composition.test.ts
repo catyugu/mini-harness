@@ -651,10 +651,9 @@ export const apply = (ctx) => {
         }
       };
       ctx.effect(() => ctx.harnessModels.register(source, adapter));
-      ctx.provide('harnessModelSelection', (scope, requested, previous, { ownerId, mode, source }) => {
-        const preferPrevious = ownerId !== null || mode === 'steer' || source !== 'user';
+      ctx.provide('harnessModelSelection', (scope, requested, previous) => {
         const selected = selectModel(scope.harnessModels, [
-          requested.model ?? (preferPrevious ? previous?.model : undefined) ?? { provider, id: 'child-model' },
+          requested.model ?? previous?.model ?? { provider, id: 'child-model' },
         ]);
         return {
           model: selected.model,
@@ -705,12 +704,9 @@ export const apply = (ctx) => {
   );
   assert.equal(
     await sendRun(app.runtime.ctx, parent.id, 'Continue without an explicit model'),
-    'Scoped child-model',
+    'Scoped parent-model',
   );
-  assert.deepEqual(conversationHistory(app.runtime.ctx, parent.id).model, {
-    provider: 'scoped-only',
-    id: 'child-model',
-  });
+  assert.deepEqual(conversationHistory(app.runtime.ctx, parent.id).model, scopedChoice);
   const children = app.runtime.ctx.harnessSessions.list().filter(({ ownerId }) => ownerId === parent.id);
   await Promise.all(
     children.map(({ id }) => app.runtime.ctx.harnessConversationExecution.currentRun(id)?.result),

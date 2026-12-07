@@ -1,5 +1,12 @@
 import { transcriptMessage } from './transcript.ts';
-import { RequestMessages, type InputMeasurement, type NativeMessage } from '@mini-harness/llm/api';
+import { toolFailure } from '@mini-harness/tools/execution';
+import { freezeJson } from '@mini-harness/platform/json';
+import {
+  RequestMessages,
+  type InputMeasurement,
+  type NativeMessage,
+  type ToolCallPart,
+} from '@mini-harness/llm/api';
 import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import {
   recordIn,
@@ -9,6 +16,8 @@ import {
 } from '@mini-harness/sessions/log-api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { storedMessage } from './tool-journal.ts';
+
+export { storedMessage };
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
 export interface MessagePatch<Message = NativeMessage> {
@@ -90,11 +99,46 @@ function applyReplacements(
   }
 }
 
+/** A history prefix may end inside a tool batch. Complete only the model projection. */
+function completeEntries(entries: readonly SourcedMessage[]) {
+  const result: SourcedMessage[] = [];
+  const pending = new Map<string, { entryId: string; call: ToolCallPart; timestamp: number }>();
+  const flush = () => {
+    for (const { entryId, call, timestamp } of pending.values()) {
+      const message = {
+        ...toolFailure(call, 'Tool result unavailable in this history.', 'cancelled'),
+        timestamp,
+      };
+      freezeJson(message);
+      result.push(Object.freeze({ entryId, message }));
+    }
+    pending.clear();
+  };
+  for (const entry of entries) {
+    const { message, entryId } = entry;
+    if (message.role === 'toolResult') pending.delete(message.toolCallId);
+    else flush();
+    result.push(entry);
+    if (message.role === 'assistant')
+      for (const call of message.content)
+        if (call.type === 'toolCall') pending.set(call.id, { entryId, call, timestamp: message.timestamp });
+  }
+  flush();
+  return result;
+}
+
+function completeContext(context: SessionContext): SessionContext {
+  const entries = completeEntries(context.entries);
+  return entries.length === context.entries.length
+    ? context
+    : Object.freeze({ leafId: context.leafId, entries: Object.freeze(entries) });
+}
+
 const contexts = new WeakMap<SessionLogReader, SessionContext>();
 
 export function modelContext(log: SessionLogReader, leafId = log.leafId): SessionContext {
   const cached = contexts.get(log);
-  if (cached?.leafId === leafId) return cached;
+  if (cached?.leafId === leafId) return completeContext(cached);
   const records: SessionEntry[] = [];
   let ancestor = leafId;
   while (ancestor !== null && ancestor !== cached?.leafId) {
@@ -103,18 +147,20 @@ export function modelContext(log: SessionLogReader, leafId = log.leafId): Sessio
     records.push(entry);
     ancestor = entry.parentId;
   }
-  const entries = cached && cached.leafId === ancestor ? [...cached.entries] : [];
+  let entries = cached && cached.leafId === ancestor ? [...cached.entries] : [];
   for (const entry of records.reverse()) {
     const splice = contextSplice(entry);
-    if (splice) applyReplacements(entries, splice.replacements, entry.id);
-    else {
+    if (splice) {
+      entries = completeEntries(entries);
+      applyReplacements(entries, splice.replacements, entry.id);
+    } else {
       const message = storedMessage(log, entry)?.message;
       if (message) entries.push(Object.freeze({ entryId: entry.id, message }));
     }
   }
   const state: SessionContext = Object.freeze({ leafId, entries: Object.freeze(entries) });
   if (leafId === log.leafId) contexts.set(log, state);
-  return state;
+  return completeContext(state);
 }
 
 export function modelMessages(log: SessionLogReader, leafId = log.leafId) {

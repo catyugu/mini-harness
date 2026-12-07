@@ -1,5 +1,10 @@
 import { transcriptMessage } from './transcript.ts';
-import { recordIn, type SessionLogPort, type SessionLogReader } from '@mini-harness/sessions/log-api';
+import {
+  recordIn,
+  type PluginRecord,
+  type SessionLogPort,
+  type SessionLogReader,
+} from '@mini-harness/sessions/log-api';
 import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
 
 import { DomainError } from '@mini-harness/platform/errors';
@@ -15,9 +20,32 @@ type InboxEvent =
   | { type: 'enqueue'; item: InboxItem }
   | { type: 'pause' }
   | { type: 'cancel'; ids: string[] }
-  | { type: 'fail'; id: string; reason: string };
+  | { type: 'fail'; id: string; runId: string; reason: string };
 
 export const inboxNamespace = 'runs/inbox';
+
+export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
+  return {
+    type: 'plugin-record',
+    namespace: inboxNamespace,
+    category: 'execution',
+    key:
+      event.type === 'enqueue'
+        ? 'input:' + event.item.id
+        : event.type === 'fail'
+          ? 'failure:' + event.runId
+          : undefined,
+    data: event,
+    attachments: event.type === 'enqueue' ? event.item.original.attachments.map(({ id }) => id) : undefined,
+  };
+}
+
+export function failedSubmission(log: SessionLogReader, runId: string) {
+  const failure = recordIn<InboxEvent>(log.latest(inboxNamespace, 'failure:' + runId), inboxNamespace)?.data;
+  if (failure?.type !== 'fail') return;
+  const input = recordIn<InboxEvent>(log.latest(inboxNamespace, 'input:' + failure.id), inboxNamespace)?.data;
+  if (input?.type === 'enqueue') return input.item;
+}
 
 function queueEntry(item: InboxItem): QueueEntry {
   return {
@@ -75,9 +103,7 @@ class InboxProjection {
         }
       }
       const message = transcriptMessage(entry);
-      if (message?.inboxId) {
-        if (!this.pending.delete(message.inboxId)) throw new Error('Inbox input is not pending');
-      }
+      if (message?.messageId) this.pending.delete(message.messageId);
       this.seq = entry.seq;
     }
     return this;
@@ -111,13 +137,7 @@ export class Inbox {
   }
 
   private append(event: InboxEvent) {
-    this.log.append({
-      type: 'plugin-record',
-      namespace: inboxNamespace,
-      scope: 'session',
-      data: event,
-      attachments: event.type === 'enqueue' ? event.item.original.attachments.map(({ id }) => id) : undefined,
-    });
+    this.log.append(inboxRecord(event));
   }
 
   enqueue(item: InboxItem) {
@@ -160,28 +180,30 @@ export class Inbox {
     );
   }
 
-  private fail(item: InboxItem, error: unknown) {
+  private fail(item: InboxItem, runId: string, error: unknown) {
     if (this.state.pending.has(item.id))
       this.append({
         type: 'fail',
         id: item.id,
+        runId,
         reason: error instanceof Error ? error.message : String(error),
       });
   }
 
-  findValidSteering(validate: (item: PreparedInput) => unknown) {
+  findValidSteering(runId: string, validate: (item: PreparedInput) => unknown) {
     for (let item = this.next('steer'); item; item = this.next('steer')) {
       try {
         validate(item);
         return true;
       } catch (error) {
-        this.fail(item, error);
+        this.fail(item, runId, error);
       }
     }
     return false;
   }
 
   async deliver<P>(
+    runId: string,
     mode: MessageMode | undefined,
     signal: AbortSignal,
     prepare: (item: InboxItem) => Promise<P>,
@@ -194,7 +216,7 @@ export class Inbox {
         prepared = await prepare(item);
       } catch (error) {
         signal.throwIfAborted();
-        this.fail(item, error);
+        this.fail(item, runId, error);
         failure = error instanceof Error ? error : new Error(String(error));
         continue;
       }

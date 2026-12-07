@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { fixture, waitUntil } from '../support/api-fixture.ts';
+import { fixture } from '../support/api-fixture.ts';
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish } = await fixture(t);
@@ -179,9 +179,9 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     failObserver();
   }
   assert.deepEqual((await request('/models')).body.recent, null);
-  await waitUntil(
-    () => Promise.resolve(app.runtime.settings),
-    ({ plugins }) => plugins.find(({ id }) => id === 'recent-model')?.config?.model === null,
+  assert.deepEqual(
+    app.runtime.settings.plugins.find(({ id }) => id === 'recent-model')?.config?.model,
+    model,
   );
   assert.equal(
     (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),

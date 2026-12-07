@@ -40,7 +40,7 @@ test('the web Profile runs end to end with a replacement session backend', async
   const original = log.leafId;
   assert.ok(original);
   log.select(null, original);
-  log.append({ type: 'plugin-record', namespace: 'notes', scope: 'session', key: 'note', data: 'retained' });
+  log.append({ type: 'plugin-record', namespace: 'notes', category: 'state', key: 'note', data: 'retained' });
   assert.deepEqual(log.branch(), []);
   assert.deepEqual(
     sessions.pluginRecords(id, 'notes', { key: 'note' }).map((entry) => entry.data),
@@ -80,7 +80,7 @@ test('the web Profile runs end to end with a replacement session backend', async
     .trimEnd()
     .split('\n')
     .map((line: string) => JSON.parse(line));
-  assert.deepEqual(header, { type: 'session', version: 2, id, createdAt: sessions.get(id)?.createdAt });
+  assert.deepEqual(header, { type: 'session', version: 3, id, createdAt: sessions.get(id)?.createdAt });
   const parentEntries = log.entries();
   assert.deepEqual(
     records.map(({ checksum, ...record }: { checksum: string }) => {

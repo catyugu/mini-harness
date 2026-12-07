@@ -1,4 +1,4 @@
-import type { ImagePart } from '@mini-harness/llm/vocabulary';
+import type { ImagePart, ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 
 /** Browser-safe attachment and image input contract. */
 export interface Attachment {
@@ -28,4 +28,19 @@ export interface MessageOrigin {
   label?: string;
   senderSessionId?: string;
   taskId?: string;
+}
+
+/** An input successfully committed to conversation history. */
+export interface AcceptedInput {
+  sessionId: string;
+  inputEntryId: string;
+  source: InputSource;
+  requestedModel?: ModelSelection;
+  model?: ModelChoice;
+}
+
+declare module 'mini-harness/cordis' {
+  interface Events {
+    'runs/input-accepted'(input: AcceptedInput): void | Promise<void>;
+  }
 }

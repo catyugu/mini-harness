@@ -24,7 +24,7 @@ export function displayMessage(
         role: 'user',
         content: [{ type: 'text', text: data.presentation.userText }],
         attachments: originalAttachments(message.content, data.presentation),
-        inboxId: data.inboxId,
+        messageId: data.messageId,
         origin: data.origin,
       };
     }

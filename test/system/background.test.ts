@@ -25,7 +25,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
   sessions.log(id).append({
     type: 'plugin-record',
     namespace: 'background/output',
-    scope: 'session',
+    category: 'execution',
     key: 'already-delivered',
     data: {
       cursor: text.length,
@@ -40,7 +40,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
     sessions.log(id).append({
       type: 'plugin-record',
       namespace: 'background/work',
-      scope: 'session',
+      category: 'execution',
       key: workId,
       data: {
         id: workId,

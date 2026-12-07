@@ -8,10 +8,10 @@ import {
   modelContext,
   replaceContext,
   modelMessages,
+  storedMessage,
 } from '@mini-harness/conversation-execution/model-context';
 import {
   acceptToolResult,
-  storedMessage,
   recordToolExecution,
   toolRecord,
 } from '@mini-harness/conversation-execution/tool-journal';
@@ -246,6 +246,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   const owner = sessions.create({ workspaceId: null });
   const source = sessions.create({ ownerId: owner.id });
   permissions.set(owner.id, 'readOnly');
+  permissions.set(source.id, 'fullAccess');
   const route = '/sessions/' + source.id;
   const bytes = Buffer.from('original upload');
   const attachment = { name: 'upload.txt', mimeType: 'text/plain', data: bytes.toString('base64') };
@@ -298,6 +299,20 @@ test('fork inherits complete context, accepted tool results and original uploads
   const scopedOwner = { pluginId: 'notes', instanceId: 'session:' + source.id + '/notes' };
   const privateNote = await sessions.records(source.id, scopedOwner).append({ text: 'source instance' });
   const leaf = log.append({ type: 'plugin-record', namespace: 'plugin:notes', data: { text: 'copied' } });
+  permissions.set(source.id, 'readOnly');
+  log.append({
+    type: 'plugin-record',
+    namespace: 'fixture/settings',
+    key: 'current',
+    category: 'state',
+    data: 'after-history',
+  });
+  log.append({
+    type: 'plugin-record',
+    namespace: 'fixture/execution',
+    category: 'execution',
+    data: 'active',
+  });
   const unused = Buffer.from('only on another branch');
   const unusedId = createHash('sha256').update(unused).digest('hex');
   sessions.storeAttachments(source.id, [{ id: unusedId, bytes: unused }]);
@@ -312,8 +327,8 @@ test('fork inherits complete context, accepted tool results and original uploads
     leaf.id,
   );
 
-  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: call.id })).status, 400);
-  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: raw.id })).status, 400);
+  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: call.id })).status, 201);
+  assert.equal((await request(route + '/fork', 'POST', { sourceEntryId: raw.id })).status, 201);
   assert.equal(
     (await request(route + '/fork', 'POST', { sourceEntryId: leaf.id, ownerId: owner.id })).status,
     400,
@@ -325,6 +340,13 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal(scopeParentOf(sessions.scope(fork.id)!), undefined);
   assert.equal(permissions.get(fork.id), 'readOnly');
   assert.deepEqual(sessions.ancestors(fork.id), []);
+  assert.equal(
+    sessions.pluginRecords(fork.id, 'fixture/settings', { key: 'current' })[0]?.data,
+    'after-history',
+  );
+  assert.deepEqual(sessions.pluginRecords(fork.id, 'fixture/execution'), []);
+  permissions.set(source.id, 'standard');
+  assert.equal(permissions.get(fork.id), 'readOnly');
 
   assert.deepEqual((await request(route + '/branches')).body, {
     leafId: other.id,
@@ -352,18 +374,21 @@ test('fork inherits complete context, accepted tool results and original uploads
     sessions.records(fork.id, { ...scopedOwner, instanceId: 'session:' + fork.id + '/notes' }).list(),
     [],
   );
-  assert.equal(forkLog.entry(raw.id), undefined);
+  assert.deepEqual(forkLog.entry(raw.id)?.type, 'plugin-record');
   assert.equal(forkLog.entry(other.id), undefined);
-  assert.deepEqual(transcriptMessage(forkLog.entry(visible.id))?.message.content, [
+  assert.deepEqual(storedMessage(forkLog, forkLog.entry(visible.id))?.message.content, [
     { type: 'text', text: 'accepted output' },
   ]);
-  assert.equal(transcriptMessage(forkLog.entry(original.inputEntryId))?.inboxId, undefined);
+  assert.equal(
+    transcriptMessage(forkLog.entry(original.inputEntryId))?.messageId,
+    transcriptMessage(log.entry(original.inputEntryId))?.messageId,
+  );
   assert.deepEqual(execution.queue(fork.id), []);
   assert.equal(execution.result(fork.id, original.id), undefined);
   assert.equal(execution.info(fork.id), undefined);
   assert.throws(() => execution.retryInput(fork.id, original.id), /no longer the failed/);
 
-  const child = await execution.fork(source.id, { sourceEntryId: null, ownerId: owner.id });
+  const child = await sessions.fork({ sessionId: source.id, entryId: null }, { ownerId: owner.id });
   assert.equal(scopeParentOf(sessions.scope(child.id)!), sessions.runScope(owner.id));
   assert.deepEqual(execution.history(child.id).timeline, []);
   assert.deepEqual(await sessions.delete([owner.id]), [owner.id, source.id, child.id]);

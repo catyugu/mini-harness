@@ -9,7 +9,7 @@ export function apply(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
   ctx.provide('harnessRunExecution', {
     provider: ctx,
-    async execute(scope, session, input) {
+    async execute(scope, sessionId, input) {
       const item = await input.deliver();
       if (!item) return;
       input.task.signal.throwIfAborted();
@@ -26,7 +26,7 @@ export function apply(ctx: Context) {
         title: 'Echo',
       });
       records.append(id, 'text', 'Preparing echo');
-      sessions.records(session.id, owner).append({}, { id, kind: 'status', title: 'Echo complete' });
+      sessions.records(sessionId, owner).append({}, { id, kind: 'status', title: 'Echo complete' });
       const answer = 'Scoped echo: ' + item.text;
       input.assistant({
         role: 'assistant',

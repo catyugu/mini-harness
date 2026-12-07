@@ -137,7 +137,7 @@ test(
     const sourceEntryId = expectPresent(
       log.entries().find((entry) => {
         const message = transcriptMessage(entry);
-        return message?.origin?.source === 'user' && message.inboxId;
+        return message?.origin?.source === 'user' && message.messageId;
       })?.id,
       'first input',
     );

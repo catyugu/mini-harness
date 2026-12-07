@@ -73,7 +73,7 @@ test('conversation edits branch the native session instead of appending and enfo
   log.append({
     type: 'plugin-record',
     namespace: 'runs/history',
-    scope: 'session',
+    category: 'execution',
     key: 'settled:discarded-run',
     data: { ...priorRun, id: 'discarded-run', state: 'cancelled' },
   });

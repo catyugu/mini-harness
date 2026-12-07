@@ -3,8 +3,8 @@ import {
   contextSplice,
   modelContext,
   modelMessages,
+  storedMessage,
 } from '@mini-harness/conversation-execution/model-context';
-import { storedMessage } from '@mini-harness/conversation-execution/tool-journal';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/conversation-execution/model-audit';
 import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import assert from 'node:assert/strict';
@@ -170,7 +170,7 @@ test('a single user turn supports repeated token-budget compaction while tools e
   const sourceGroups = checkpointGroups(session.id);
   assert.ok(sourceGroups.length >= 2);
   assert.ok(sourceGroups.every(({ runId }) => runId === run.id));
-  const fork = await execution.fork(session.id, { sourceEntryId: log.leafId, ownerId: null });
+  const fork = await ctx.harnessSessions.fork({ sessionId: session.id, entryId: log.leafId });
   assert.deepEqual(checkpointGroups(fork.id), sourceGroups);
   assert.equal(execution.info(fork.id), undefined);
 });

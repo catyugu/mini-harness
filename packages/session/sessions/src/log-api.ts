@@ -11,8 +11,8 @@ export interface PluginRecord<Data = unknown> {
   /** Stable record namespace; private plugin records use their instance address. */
   namespace: string;
   data: Data;
-  /** Session-scoped records do not advance the selected branch. */
-  scope?: 'session';
+  /** History advances the branch; state is inherited independently; execution is never copied. */
+  category?: 'state' | 'execution';
   /** Records with the same key share a latest-record index entry. */
   key?: string;
   /** Attachments referenced by this record and included in a session export. */

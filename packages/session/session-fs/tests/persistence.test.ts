@@ -85,7 +85,7 @@ test('older log versions are rejected before recovery can modify the file', (t) 
   const { paths, file, session, open } = fixture(t);
   open().close();
   const old =
-    JSON.stringify({ type: 'session', version: 1, id: session.id, createdAt: session.createdAt }) +
+    JSON.stringify({ type: 'session', version: 2, id: session.id, createdAt: session.createdAt }) +
     '\n{"unfinished"';
   writeFileSync(file, old);
   const restored = new SessionFS(paths);

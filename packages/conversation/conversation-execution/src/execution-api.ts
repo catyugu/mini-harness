@@ -1,7 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
-import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
+import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
-import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { TaskContext } from '@mini-harness/tasks/api';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm/api';
@@ -13,13 +12,6 @@ export interface PreparedInput extends ModelOptions {
   original: PreparedMessage;
   origin: MessageOrigin;
 }
-
-export type ModelSelectionPolicy = (
-  scope: Context,
-  requested: ModelOptions,
-  previous: ResolvedModelOptions | undefined,
-  input: { source: InputSource; mode?: MessageMode; ownerId: string | null },
-) => ResolvedModelOptions;
 
 type PendingMode = Exclude<MessageMode, 'queue'>;
 
@@ -37,7 +29,7 @@ export interface RunExecutionInput {
   revisionParentId?: string | null;
   /** Find valid steering input and record failures for invalid inputs along the way. */
   checkSteering(validate: (item: PreparedInput) => unknown): boolean;
-  /** Deliver the opening input, or pass a mode to drain that mode at an execution boundary. */
+  /** Deliver the next input, or pass a mode to drain that mode at an execution boundary. */
   deliver(options?: { mode?: PendingMode; prepare?: PrepareDelivery }): Promise<PreparedInput | undefined>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
   toolResult(
@@ -51,13 +43,12 @@ export interface RunExecutionInput {
 
 export interface RunExecution {
   readonly provider: Context;
-  execute(ctx: Context, session: SessionRecord, input: RunExecutionInput): Promise<void>;
+  execute(ctx: Context, sessionId: string, input: RunExecutionInput): Promise<void>;
 }
 
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessRunExecution: RunExecution;
-    harnessModelSelection: ModelSelectionPolicy;
     /** Available only inside a live conversation Run. */
     harnessRunRecords: RecordPublisher;
   }

@@ -20,7 +20,7 @@ const plugin: Plugin.Object = {
       return sessions.pluginRecords<ConversationPermission>(id, namespace, { key })[0]?.data ?? 'standard';
     }
     function permissionRecord(data: ConversationPermission): PluginRecord<ConversationPermission> {
-      return { type: 'plugin-record', namespace, scope: 'session', key, data };
+      return { type: 'plugin-record', namespace, category: 'state', key, data };
     }
     function restricted(id: string) {
       return get(id) === 'readOnly' || sessions.ancestors(id).some((owner) => get(owner.id) === 'readOnly');
@@ -29,16 +29,14 @@ const plugin: Plugin.Object = {
       sessions.assertAvailable(id);
       if (get(id) === permission) return;
       sessions.log(id).append(permissionRecord(permission));
-      ctx.emit('conversation/permission-changed', id);
+      for (const affected of sessions.descendants([id]))
+        ctx.emit('conversation/permission-changed', affected);
     }
     ctx.provide('harnessConversationPermissions', { get, set });
     ctx.provide(
       'harnessToolPolicy',
       (id, tool) => !restricted(id) || tool.tags?.includes('readOnly') === true,
     );
-    ctx.on('conversation/fork-initialization', (id) => {
-      if (restricted(id)) return permissionRecord('readOnly');
-    });
   },
 };
 

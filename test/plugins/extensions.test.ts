@@ -702,7 +702,6 @@ export function apply(ctx) {
   }
   assert.deepEqual(ctx.harnessModels.resolve(model)?.model, model);
   const before = catalogChanges;
-  await ctx.harnessModelPreference.remember(model);
   await ctx.parallel('models/source-changed', 'auth');
   assert.equal(catalogChanges, before);
 

@@ -10,6 +10,7 @@ The browser-safe `mini-harness/input` export exposes the types in [message.ts](s
 - `StoredAttachment`: the original name, MIME type, SHA-256 identity and byte count of a stored upload.
 - `PreparedMessage`: original user text and stored upload metadata, with original images when preparation changed the model-facing images.
 - `InputSource`: identifies user, agent, plugin and task input for preparation hooks.
+- `AcceptedInput`: the `runs/input-accepted` event carries the durable input identity, source, requested model and effective model.
 
 For example, a caller can supply a UTF-8 attachment in a conversation input:
 

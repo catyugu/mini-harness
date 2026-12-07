@@ -66,7 +66,7 @@ Choose permissions from the left side of the composer:
 | Standard    | Run enabled tools with normal plugin policies.                                                                    |
 | Full access | Release pending plugin confirmations that opt into Full access, while retaining inherited read-only restrictions. |
 
-Permissions persist per conversation. Choose an installed interpreter for one-shot commands under **Plugins → Terminal**. Use the terminal tools for commands that need shared state across turns, such as a REPL. Standard mode asks for each interactive terminal. **Revoke Shell approvals** clears remembered command grants and closes explicitly approved terminals in the current conversation. Read-only closes active terminals and prevents new ones, including in descendants. See [Terminal configuration and tools](../../packages/system/terminal/README.md) and [the security model](../../SECURITY.md).
+Permissions persist per conversation. Fork copies the chosen history and the conversation's current configuration and durable approvals, without copying active work. Choose an installed interpreter for one-shot commands under **Plugins → Terminal**. Use the terminal tools for commands that need shared state across turns, such as a REPL. Standard mode asks for each interactive terminal. **Revoke Shell approvals** clears remembered command and terminal grants and closes explicitly approved terminals in the current conversation. Read-only closes active terminals and prevents new ones, including in descendants. See [Terminal configuration and tools](../../packages/system/terminal/README.md) and [the security model](../../SECURITY.md).
 
 ## Load skills and instructions
 

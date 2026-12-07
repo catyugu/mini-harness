@@ -309,6 +309,9 @@ importers:
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../conversation-execution
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../input
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
@@ -438,6 +441,9 @@ importers:
 
   packages/model/models:
     dependencies:
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../../conversation/input
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm

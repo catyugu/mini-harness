@@ -71,10 +71,8 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
     }),
   );
   ctx.on('conversation/permission-changed', (id) => {
-    if (!terminals.size) return;
-    const affected = new Set(sessions.descendants([id]));
-    for (const terminal of terminals.values()) {
-      if (!affected.has(terminal.sessionId) || !isOperable(terminal)) continue;
+    for (const terminal of mine(id)) {
+      if (!isOperable(terminal)) continue;
       const caller = standing(terminal.sessionId);
       const mode = toolPermission(caller, terminal.sessionId, 'terminal_open');
       if (!mode || (mode !== 'fullAccess' && terminal.access === 'fullAccess')) retire(terminal);

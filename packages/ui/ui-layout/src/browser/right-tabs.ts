@@ -197,6 +197,7 @@ export function createRightTabs(
     const selected = panel?.active;
     const active = selected && (tabs.includes(selected) ? selected : tabs.at(-1));
     const scrollLeft = bar.scrollLeft;
+    const topologyChanged = bar.childElementCount !== tabs.length;
     const focused = document.activeElement;
     const restoreFocusId = focused && bar.contains(focused) ? focused.id : undefined;
     activeItem = undefined;
@@ -261,7 +262,7 @@ export function createRightTabs(
       revealed?.dispatchEvent(new Event('tab-activate'));
     }
     bar.scrollLeft = scrollLeft;
-    if (changed || focus) revealActiveTab();
+    if (changed || focus || topologyChanged) revealActiveTab();
     if (focus)
       (active
         ? document.getElementById(active.id + '-select')

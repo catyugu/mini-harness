@@ -2,15 +2,10 @@ import type { Context } from 'mini-harness/cordis';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import { modelCandidates } from '../shared/selection.ts';
 
-export function previewModel(ctx: Context, options: ModelOptions, mode: string | undefined) {
+export function previewModel(ctx: Context, options: ModelOptions) {
   const { history } = ctx.miniRunProjection.get();
   const { models, recent } = ctx.miniModels.get();
-  const choices = modelCandidates(
-    options.model,
-    history?.model,
-    recent ?? undefined,
-    Boolean(ctx.miniSessions.find(ctx.miniSelection.activeConversation)?.ownerId) || mode === 'steer',
-  );
+  const choices = modelCandidates(options.model, history?.model, recent ?? undefined);
   for (const choice of choices) {
     const model = models.find(
       (model) =>

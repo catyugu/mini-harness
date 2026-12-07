@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ShellApproval } from '../shared/approval.ts';
 
-const labels = { deny: 'Deny', once: 'Allow once', session: 'Allow for session' };
+const labels = { deny: 'Deny', once: 'Allow once', session: 'Allow for session and forks' };
 
 export function mountApprovals(ctx: Context, signal: AbortSignal) {
   const { miniSelection: selection, miniShellApprovals: approvals, miniPrimitives: primitives } = ctx;

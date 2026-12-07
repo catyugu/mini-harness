@@ -96,7 +96,7 @@ async function fixture(
       },
     }),
   });
-  ctx.provide('harnessModelPreference', { recent: () => model, remember: () => {} });
+  ctx.provide('harnessModelPreference', { recent: () => model });
   ctx.provide('harnessToolExecutor', executor);
   if (protocol) ctx.provide('harnessToolProtocol', protocol);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
@@ -106,7 +106,7 @@ async function fixture(
   const agent = {
     async prompt(
       ctx: Run[1],
-      record: Run[2],
+      record: { id: Run[2] },
       text: string,
       emit: (event: RunStreamEvent) => void,
       options: {
@@ -137,7 +137,9 @@ async function fixture(
         const { ctx: scope } = await fiber;
         while (new Inbox(log).pending().length)
           await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-            withExecutionInput(log, task, emit, (input) => executeSession(sessions, scope, record, input)),
+            withExecutionInput(scope, log, task, emit, (input) =>
+              executeSession(sessions, scope, record.id, input),
+            ),
           ).result;
       } finally {
         await fiber.dispose();
@@ -556,7 +558,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
     new Inbox(log).queue().map(({ id, state }) => [id, state]),
     [['stale-level', 'failed']],
   );
-  assert.equal(log.entries().filter((entry) => transcriptMessage(entry)?.inboxId).length, 4);
+  assert.equal(log.entries().filter((entry) => transcriptMessage(entry)?.messageId).length, 4);
 });
 
 test(
@@ -581,7 +583,11 @@ test(
       },
     });
     const log = () =>
-      modelMessages(sessions.log(record.id)).filter((message) => message.role === 'toolResult');
+      sessions
+        .log(record.id)
+        .branch()
+        .map((entry) => transcriptMessage(entry)?.message)
+        .filter((message) => message?.role === 'toolResult');
     const started: string[] = [];
     let release: () => void = () => {
       throw new Error('Not started');

@@ -1,5 +1,5 @@
 import { modelMessages, transcriptSelection } from './model-context.ts';
-import { closeUnfinishedTools, recordToolExecution } from './tool-journal.ts';
+import { recordToolExecution } from './tool-journal.ts';
 import { FiberState, type Context, type Plugin } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { AgentTurn } from '@mini-harness/agent/api';
@@ -11,7 +11,6 @@ import {
   type ToolActivity,
 } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { SessionRecord } from '@mini-harness/sessions/identity';
 import type { Sessions } from '@mini-harness/sessions/records';
 import {
   isTextImageContent,
@@ -23,7 +22,6 @@ import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
-import type { MessageMode } from './shared/stream.ts';
 import {
   prepareModelMessages,
   resolveThinking,
@@ -34,7 +32,7 @@ import {
 export async function executeSession(
   sessions: Sessions,
   scope: Context,
-  record: SessionRecord,
+  id: string,
   input: RunExecutionInput,
 ) {
   const required = [
@@ -52,7 +50,7 @@ export async function executeSession(
         'unavailable',
         'Conversation execution requires Models, Model Selection, Agent and a Tool Executor',
       );
-    await input.task.runIn(fiber.ctx, () => runAgent(sessions, fiber.ctx, record, input));
+    await input.task.runIn(fiber.ctx, () => runAgent(sessions, fiber.ctx, id, input));
   } finally {
     await dependencies.dispose();
   }
@@ -61,10 +59,9 @@ export async function executeSession(
 async function runAgent(
   sessions: Sessions,
   ctx: Context,
-  record: SessionRecord,
+  id: string,
   options: RunExecutionInput,
 ): Promise<void> {
-  const { id } = record;
   const {
     task: { signal, id: runId, waitFor },
     revisionParentId,
@@ -74,13 +71,8 @@ async function runAgent(
   const protocol = ctx.get('harnessToolProtocol');
   signal.throwIfAborted();
   const log = sessions.log(id);
-  if (revisionParentId === undefined) closeUnfinishedTools(log);
-  const selection = (item: PreparedInput, mode?: MessageMode, leafId = log.leafId) => {
-    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId), {
-      source: item.origin.source,
-      mode,
-      ownerId: record.ownerId,
-    });
+  const selection = (item: PreparedInput, leafId = log.leafId) => {
+    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
     const { capabilities } = selectModel(models, [selected.model]);
     resolveThinking(capabilities, selected.thinkingLevel);
     assertImageInput(capabilities, item.images.length);
@@ -115,13 +107,12 @@ async function runAgent(
     return { selection: selected, content };
   };
 
-  const prepareInput = (item: PreparedInput, mode?: MessageMode) => prepare(item, selection(item, mode));
+  const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
   const first = await options.deliver({
-    prepare: (item, mode) => prepare(item, selection(item, mode, revisionParentId)),
+    prepare: (item) => prepare(item, selection(item, revisionParentId)),
   });
   if (!first) return;
-  if (revisionParentId !== undefined) closeUnfinishedTools(log);
-  else
+  if (revisionParentId === undefined)
     while (await options.deliver({ mode: 'interrupt', prepare: prepareInput })) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
@@ -210,7 +201,7 @@ async function runAgent(
         },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
-          if (options.checkSteering((item) => selection(item, 'steer')))
+          if (options.checkSteering((item) => selection(item)))
             return { state: 'skipped', reason: 'Skipped because a steering message arrived.' };
           const tool = advertisedTools.get(call.name);
           if (tool && ctx.get('harnessToolPolicy')?.(id, tool) === false)
@@ -259,35 +250,30 @@ async function runAgent(
       },
     };
   };
-  await agent
-    .run({
-      signal,
-      retry: modelRetry(ctx, id),
-      onEvent: (event) => {
-        const displays: RecordPresentation[] = [];
-        for (const { callback } of ctx.events.listeners('runs/agent-event', target)) {
-          const contribution = callback(event, publisher);
-          if (!contribution?.length) continue;
-          if (event.type !== 'assistant')
-            throw new Error('Record presentations require a committed assistant message');
-          displays.push(...contribution);
-        }
-        if (event.type === 'thinking') return;
-        if (event.type !== 'assistant') {
-          emit(event);
-          return;
-        }
-        const { diagnostic, message: result } = event;
-        if (diagnostic) audit?.diagnostic(log, diagnostic);
-        options.assistant(result, displays.length ? displays : undefined);
-      },
-      afterTurn: async () => (await options.deliver({ mode: 'steer', prepare: prepareInput })) !== undefined,
-      prepare: prepareTurn,
-    })
-    .catch((error) => {
-      if (signal.aborted) closeUnfinishedTools(log, true);
-      throw error;
-    });
+  await agent.run({
+    signal,
+    retry: modelRetry(ctx, id),
+    onEvent: (event) => {
+      const displays: RecordPresentation[] = [];
+      for (const { callback } of ctx.events.listeners('runs/agent-event', target)) {
+        const contribution = callback(event, publisher);
+        if (!contribution?.length) continue;
+        if (event.type !== 'assistant')
+          throw new Error('Record presentations require a committed assistant message');
+        displays.push(...contribution);
+      }
+      if (event.type === 'thinking') return;
+      if (event.type !== 'assistant') {
+        emit(event);
+        return;
+      }
+      const { diagnostic, message: result } = event;
+      if (diagnostic) audit?.diagnostic(log, diagnostic);
+      options.assistant(result, displays.length ? displays : undefined);
+    },
+    afterTurn: async () => (await options.deliver({ mode: 'steer', prepare: prepareInput })) !== undefined,
+    prepare: prepareTurn,
+  });
 }
 
 export const metadata = {
@@ -301,7 +287,7 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     ctx.provide('harnessRunExecution', {
       provider: ctx,
-      execute: (scope, record, input) => executeSession(ctx.harnessSessions, scope, record, input),
+      execute: (scope, id, input) => executeSession(ctx.harnessSessions, scope, id, input),
     });
   },
 };

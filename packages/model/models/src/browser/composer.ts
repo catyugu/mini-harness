@@ -50,7 +50,7 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
   let previousThinking: ThinkingLevel | undefined;
   function render() {
     const options = model.draft().options;
-    const selected = previewModel(ctx, options, ctx.bail('composer/delivery'));
+    const selected = previewModel(ctx, options);
     const thinking = thinkingPreference(options.thinkingLevel, runs.get().history?.thinkingLevel);
     if (previousModel === selected && previousThinking === thinking) return;
     previousModel = selected;
@@ -68,8 +68,6 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
       thinking && levels.includes(thinking) ? thinking : null,
     );
   }
-  const stop = ctx.on('composer/delivery-changed', render);
-  signal.addEventListener('abort', stop, { once: true });
   model.subscribe(render, signal);
   runs.subscribe(['history', 'run'], render, signal);
   ctx.miniModels.subscribe(render, signal);
@@ -78,7 +76,7 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
 }
 
 export default {
-  inject: ['miniModels', 'miniComposer', 'miniRunProjection', 'miniSelection', 'miniSessions', 'miniSlots'],
+  inject: ['miniModels', 'miniComposer', 'miniRunProjection', 'miniSlots'],
   apply(ctx: Context) {
     ctx.effect(() =>
       ctx.miniSlots.register('conversation.composer-primary', (signal) => mountModelControls(ctx, signal), {

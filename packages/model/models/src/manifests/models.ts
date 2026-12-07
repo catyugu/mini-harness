@@ -2,6 +2,7 @@ import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
+import type { AcceptedInput } from '@mini-harness/input/message';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 
@@ -60,38 +61,26 @@ const plugin: Plugin.Object = {
       // A completed older write must not overwrite a newer accepted selection.
       if (!same(model, saving)) select(model);
     });
-    const remember = (model: ModelChoice | null) => {
-      if (model && !ctx.harnessModels.resolve(model)) return Promise.resolve();
+    ctx.on('runs/input-accepted', ({ source, requestedModel, model }: AcceptedInput) => {
+      if (source !== 'user' || !requestedModel || !model || !ctx.harnessModels.resolve(model)) return;
       select(model);
       const choice = current;
-      const write = pending.then(async () => {
-        if (choice !== current) return;
-        saving = choice;
-        try {
-          await ctx.harnessPluginSettings.set('model', choice);
-        } finally {
-          saving = undefined;
-        }
-      });
-      pending = write.catch((error) => {
-        ctx.logger.warn('Could not save recent model: %s', String(error));
-      });
-      return write;
-    };
-    ctx.provide('harnessModelPreference', { recent: () => current && { ...current }, remember });
-    const revalidate = () => {
-      if (current && !ctx.harnessModels.resolve(current))
-        void remember(null).catch(() => {
-          /* The preference owner reports failed writes. */
+      pending = pending
+        .then(async () => {
+          if (choice !== current) return;
+          saving = choice;
+          try {
+            await ctx.harnessPluginSettings.set('model', choice);
+          } finally {
+            saving = undefined;
+          }
+        })
+        .catch((error) => {
+          ctx.logger.warn('Could not save recent model: %s', String(error));
         });
-    };
-    ctx.on('models/catalog-changed', revalidate);
-    ctx.on('runs/input-accepted', (event) => {
-      if (event.model && event.source === 'user' && event.runSource === 'user' && !event.ownerId) {
-        void remember(event.model).catch(() => {
-          /* The preference owner reports failed writes. */
-        });
-      }
+    });
+    ctx.provide('harnessModelPreference', {
+      recent: () => (current && ctx.harnessModels.resolve(current) ? { ...current } : null),
     });
     ctx.on('harness/quiesce', () => pending);
   },

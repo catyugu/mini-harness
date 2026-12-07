@@ -47,7 +47,7 @@ test('selection restores a history node without changing the heads', (t) => {
   const operational = log.append({
     type: 'plugin-record',
     namespace: 'plugin:fixture',
-    scope: 'session',
+    category: 'execution',
     data: { value: 'operational record' },
   });
   assert.equal(log.leafId, first.id);

@@ -22,7 +22,7 @@ new log files use `0600` where supported.
 
 Original uploads are stored under `<conversation-id>/attachments/<sha256>` beside the JSONL file. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
 
-Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 2 `session` header specifies the JSONL format. Every later line contains a
+Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 3 `session` header specifies the JSONL format. Every later line contains a
 native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 `parentId`, an ISO timestamp and a SHA-256 checksum. Native entry IDs contain 32
 hexadecimal characters and are scoped to the session. The parent references an earlier
@@ -36,13 +36,7 @@ input for audit and retry. The session ID comes from the log header.
 
 An `executor-response` diagnostic preserves the original model response when an executor translates it into the native protocol.
 
-The tool journal records a completed side effect as a session-scoped plugin record before transforming the result.
-A successful transform commits a branch record referencing the raw execution.
-It saves only a reversible JSON splice when the content differs; an unchanged result stores no
-second copy of the tool output. Projections and the model reconstruct the accepted content,
-never the raw content. Tool executions, tool schemas and model requests are operational entries:
-they do not advance the selected branch or appear as chat messages. A failed result transform
-commits a safe error and preserves the original execution only for auditing.
+The tool journal records a completed side effect as a history record before transforming the result. Acceptance appends a history record referencing that execution and stores only a reversible JSON splice if the content differs. Both records belong to the branch, so a fork retains the original result and the accepted representation without rewriting either. Chat and model projections expose only accepted content. Tool schemas and model request diagnostics are execution records, not inherited history.
 
 ## Appending and recovering
 
@@ -58,23 +52,22 @@ an unacknowledged partial write. Writable recovery truncates it after the comple
 been verified; read-only inspection validates and ignores the incomplete tail without modifying the file. Invalid complete lines, invalid checksums, unknown events and
 invalid ancestry stop loading without rewriting the history.
 
-Conversation Execution uses `runs/history` to track admission and settlement. An initialized session with a Run also has a `runs/opening-input` record bound to that admission. Both are session-scoped. Startup settles an unfinished Run as interrupted, including a Run that had only been admitted. Its opening input is never delivered by another Run.
-
-Plugins recover unfinished executions through their own record identities. Before a later agent turn,
-Conversation Execution closes any unfinished tool calls with explicit interrupted results;
-it never retries an unknown tool outcome automatically.
+Conversation Execution uses `runs/history` to track admission and settlement. All inputs, including a new conversation's initial input, enter the same durable Inbox. Startup settles interrupted Runs and admits remaining unpaused pending input. Plugins recover their own execution records. A model projection supplies a cancelled result for any tool call whose result is absent at the selected history position. It does not mutate the branch or retry an unknown outcome.
 
 ## Conversation branches and projections
 
-Transcript stores user, assistant and tool messages as records in the `conversation/message` namespace. Its payload carries typed content-block arrays. Every transcript message belongs to a Run. Tool results carry a single terminal state. Results recovered from unfinished calls retain the originating Run ID. Assistant messages carry a required stop reason; optional error diagnostics never determine that reason.
+Transcript stores user, assistant and tool messages as records in the `conversation/message` namespace. Its payload carries typed content-block arrays. Every transcript message belongs to a Run. Tool results carry a single terminal state. Assistant messages carry a required stop reason; optional error diagnostics never determine that reason.
 
 The event stream has one append sequence and a selected leaf. A branch is the path from the root to a history node. `heads()` derives the terminal nodes from those parent links. A selected leaf may be an intermediate node or null.
 
-| Entry                                                        | Changes the leaf       | Belongs to branch history |
-| ------------------------------------------------------------ | ---------------------- | ------------------------- |
-| Branch-scoped record, including messages and context splices | Selects the new entry  | Yes                       |
-| Session-scoped record                                        | No                     | No                        |
-| `branch-selection`                                           | Selects its `parentId` | No                        |
+| Record                                                    | Changes the leaf       | Fork behavior                           |
+| --------------------------------------------------------- | ---------------------- | --------------------------------------- |
+| History (default), including messages and context splices | Selects the new entry  | Copy selected path                      |
+| State (`category: 'state'`, keyed)                        | No                     | Copy latest value per namespace and key |
+| Execution (`category: 'execution'`)                       | No                     | Exclude                                 |
+| `branch-selection`                                        | Selects its `parentId` | Exclude                                 |
+
+Session metadata belongs to the catalog rather than the log. Record categories express ownership and inheritance, not their physical storage format.
 
 Only history nodes can serve as anchors. Selection checks the expected leaf and writes a durable event when the selected position changes. Replay restores that selection in sequence order. A revision atomically appends the edited user message at the original message's parent. Both operations require an idle session, the expected leaf and an empty pending Inbox. A revision checks the Inbox again before committing its prepared input. Each path remains available through the same conversation log.
 
@@ -91,7 +84,7 @@ A context splice record applies one or more ordered replacements to the parent b
 
 Model requests may record measured input counts, the input budget and the uncalibrated estimate used for usage calibration. Conversation settings store plugin-owned values without advancing the branch. A null value removes a setting.
 
-Each user message retains its original input presentation and origin alongside the accepted model input. The inbox ID is present for a queued delivery. Model selection is optional. Assistant messages and tool results carry no user input metadata. Transcript validates writes and checks loaded entries on first interpretation. Preparation can
+Each user message retains its original input presentation and origin alongside the accepted model input. The message ID identifies the accepted input independently of the execution that queued it. Model selection is optional. Assistant messages and tool results carry no user input metadata. Transcript validates writes and checks loaded entries on first interpretation. Preparation can
 change the model-visible content while the interface keeps the submitted text and
 attachment labels. When preparation changes images, the presentation retains the
 original images for display and editing. Accepted skill instructions are stored with
@@ -103,13 +96,13 @@ through the log.
 
 A fork copies one committed path into a new conversation with its own ID, Inbox and execution lane. It preserves entry IDs and timestamps, writes a fresh sequence and checksums, and copies the original uploads referenced by that path. After a fork, both conversations still refer to the same workspace and its live files.
 
-Conversation Execution accepts a fork boundary with complete tool calls and a valid effective model context. It copies the committed transcript, model selection, context splices and self-contained branch records. Accepted tool results become ordinary transcript messages containing the accepted content. Copied user messages retain their input presentation and omit the delivery ID. Session-scoped operational records such as Inbox, Run and tool execution stay in the source. A plugin can project inherited state from branch records in a stable domain namespace. Private `plugin:<instanceId>` records and their display metadata retain the original instance address as history. A differently scoped instance reads its own private namespace, so it starts with its own state.
+Sessions copies the selected committed history and the latest keyed State values, with referenced uploads. Run, Inbox, background tasks and other Execution records remain in the source. A fork can select a history position inside a tool-call batch; model projection handles missing results without altering history. Permission configuration, durable Terminal grants and conversation context settings are State. An independent fork inherits the source conversation's own configuration, not its former owner's restrictions; an owned fork remains subject to its ownership tree. A later state change in either conversation does not modify the other. Private history namespaces retain their original instance address.
 
 Sessions journals the destination identity before creating storage, validates the source path and attachment hashes, and publishes the catalog entry only after closing the initialized writer. Startup removes resources still listed in `pendingCleanup`. If catalog acknowledgement fails, restart reads the persisted catalog before deciding which resources to remove.
 
 ## Durable inbox
 
-Conversation Execution commits accepted messages as session-scoped plugin records with a stable delivery ID and mode. Origin metadata identifies user input, agent and plugin messages, and task notifications. It can record the sender Session and Task. Consuming a message commits the model-visible record with the same delivery ID, so replay can reconstruct pending messages and conversation history together.
+Conversation Execution commits accepted messages as execution records with a stable message ID and mode. Origin metadata identifies user input, agent and plugin messages, and task notifications. It can record the sender Session and Task. Consuming a message commits the model-visible record with the same message ID, so replay can reconstruct pending messages and conversation history together.
 
 A durable pause persists Stop across restarts. The next user message clears the pause in the same acceptance record. Unpaused pending messages can start a new Run after settlement or startup. Cancelling a pending message writes an explicit acknowledgement and leaves its identity available for idempotency checks.
 
@@ -126,10 +119,10 @@ There is no archive state.
 
 ## Extension records
 
-A `LogRecord` supplies the data to append. A committed `SessionEntry` adds sequence, identity and ancestry. Plugin records carry a typed payload under an explicit namespace. Domain namespaces name stable record semantics independently of the active plugin instance; private records use `plugin:<instanceId>`. Display descriptors separately identify their renderer and producer. A branch-scoped record may carry multiple display descriptors in `displays`, each identifying its renderer by plugin ID and kind, with a title and either a presentation payload or an explicit source path. Display metadata leaves the model context unchanged. The source is resolved from the committed event. A display attached to a transcript message follows that message’s Run ID. A standalone display recorded during a Run stores its group in the entry’s `displayGroup`. Forks preserve that group with the display, and standalone displays recorded outside a Run have no Run group. A producer can assign a stable record ID before the durable event is written. Live records use the same renderer and a generic set/append/remove protocol, with independent text channels and a snapshot of active records. The committed display replaces its live counterpart by ID; individual stream chunks are not persisted. Plugin records advance the branch by default. A record with `scope: 'session'` stays outside the branch, carries no display descriptors, and remains queryable by namespace. A plugin can list attachment identities in `attachments` to retain original bytes in an export. Deleting a conversation removes all of its records.
+A `LogRecord` supplies the data to append. A committed `SessionEntry` adds sequence, identity and ancestry. Plugin records carry a typed payload under an explicit namespace. Domain namespaces name stable record semantics independently of the active plugin instance; private records use `plugin:<instanceId>`. Display descriptors separately identify their renderer and producer. A branch-scoped record may carry multiple display descriptors in `displays`, each identifying its renderer by plugin ID and kind, with a title and either a presentation payload or an explicit source path. Display metadata leaves the model context unchanged. The source is resolved from the committed event. A display attached to a transcript message follows that message’s Run ID. A standalone display recorded during a Run stores its group in the entry’s `displayGroup`. Forks preserve that group with the display, and standalone displays recorded outside a Run have no Run group. A producer can assign a stable record ID before the durable event is written. Live records use the same renderer and a generic set/append/remove protocol, with independent text channels and a snapshot of active records. The committed display replaces its live counterpart by ID; individual stream chunks are not persisted. Plugin records advance the branch by default. A record with `category: 'state'` or `category: 'execution'` stays outside the branch, carries no display descriptors, and remains queryable by namespace. State requires a stable key. A plugin can list attachment identities in `attachments` to retain original bytes in an export. Deleting a conversation removes all of its records.
 
 ## Retry identity
 
-A failed Run records the stable entry ID of its accepted input. If the Run failed before acceptance, the entry ID is null. An explicit retry retrieves the input from its transcript entry or, for an unaccepted opening submission, from the Run's `runs/opening-input` record. Missing attachment content requires user input before resubmission.
+A failed Run records the stable entry ID of its accepted input. If the Run failed before acceptance, the entry ID is null. An explicit Run retry retrieves its accepted input from the transcript entry or, if preparation failed before acceptance, the failed Inbox submission associated with that Run. Missing attachment content requires user input before resubmission.
 
 File Preview reads stored attachment bytes through the conversation attachment endpoint. Workspace references remain part of the original user text and resolve through File Access when opened.

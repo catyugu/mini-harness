@@ -31,7 +31,9 @@ function setupRoutes(ctx: Context) {
     if (!input || typeof input !== 'object' || Array.isArray(input) || Object.hasOwn(input, 'ownerId'))
       throw new HttpError('invalid_input', 'Invalid fork request');
     const { sourceEntryId, title } = input;
-    return new HttpReply(201, await execution.fork(id, { sourceEntryId, title, ownerId: null }));
+    if (sourceEntryId !== null && typeof sourceEntryId !== 'string')
+      throw new HttpError('invalid_input', 'Invalid history position');
+    return new HttpReply(201, await sessions.fork({ sessionId: id, entryId: sourceEntryId }, { title }));
   });
   add('GET', '/api/sessions/:id/queue', ({ params }) => execution.queue(params.id));
   add('POST', '/api/sessions/:id/revise', async ({ params, body }) => {

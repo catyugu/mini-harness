@@ -3,9 +3,7 @@ import {
   type PluginEntry,
   type PluginRecord,
   type SessionEntry,
-  type SessionLogReader,
 } from '@mini-harness/sessions/log-api';
-import type { PreparedInput } from './execution-api.ts';
 import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
 import { transcriptMessage } from './transcript.ts';
 import { isRunning, type RunInfo } from './shared/stream.ts';
@@ -13,36 +11,6 @@ import { isRunning, type RunInfo } from './shared/stream.ts';
 const activePrefix = 'active:';
 const settledPrefix = 'settled:';
 export const runNamespace = 'runs/history';
-const openingKey = 'initial';
-export const openingNamespace = 'runs/opening-input';
-
-type OpeningSubmission = { runId: string; input: PreparedInput };
-
-export function openingRecord(runId: string, input: PreparedInput): PluginRecord<OpeningSubmission> {
-  return {
-    type: 'plugin-record',
-    namespace: openingNamespace,
-    scope: 'session',
-    key: openingKey,
-    data: { runId, input },
-    attachments: input.original.attachments.map(({ id }) => id),
-  };
-}
-
-export function savedOpening(sessions: Sessions, sessionId: string, runId: string) {
-  const opening = sessions.pluginRecords<OpeningSubmission>(sessionId, openingNamespace, {
-    key: openingKey,
-  })[0]?.data;
-  if (opening?.runId === runId) return opening.input;
-}
-
-export function initialAdmission(log: SessionLogReader) {
-  const opening = log.latest(openingNamespace, openingKey)?.data as OpeningSubmission | undefined;
-  if (!opening || log.latest(runNamespace, settledPrefix + opening.runId)) return;
-  const admission = log.latest(runNamespace, activePrefix + opening.runId)!.data as RunInfo;
-  return { admission, input: opening.input };
-}
-
 export function runRecord(entry: SessionEntry) {
   return recordIn<RunInfo>(entry, runNamespace);
 }
@@ -58,12 +26,6 @@ export class RunHistory {
   remember(record: PluginEntry<RunInfo>) {
     this.records.set(record.key ?? record.id, record);
     this.selected = undefined;
-  }
-
-  opening(position: SessionHistoryPosition) {
-    if (!position.hasRecords(openingNamespace)) return;
-    // Initialization records the opening Run before any later Run can be admitted.
-    return this.records.values().next().value?.data;
   }
 
   unfinished() {
@@ -107,11 +69,11 @@ export function runAnswer(sessions: Sessions, run: RunInfo): string | undefined 
     return message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('');
 }
 
-export function runStateRecord(run: RunInfo): PluginRecord<RunInfo> {
+function runStateRecord(run: RunInfo): PluginRecord<RunInfo> {
   return {
     type: 'plugin-record',
     namespace: runNamespace,
-    scope: 'session',
+    category: 'execution',
     key: (isRunning(run) ? activePrefix : settledPrefix) + run.id,
     data: run,
   };

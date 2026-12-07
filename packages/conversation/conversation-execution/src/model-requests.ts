@@ -41,14 +41,14 @@ export function recordModelRequests(
     const toolSchema = tools && createHash('sha256').update(JSON.stringify(tools)).digest('hex');
     if (toolSchema && tools && !log.latest(namespace, toolSchema)) {
       const data: ModelRecord = { type: 'tool-schema', tools };
-      log.append({ type: 'plugin-record', namespace, scope: 'session', key: toolSchema, data }, leaf);
+      log.append({ type: 'plugin-record', namespace, category: 'execution', key: toolSchema, data }, leaf);
     }
     const data: ModelRecord = { type: 'model-request', ...origin, request: { ...metadata, toolSchema } };
-    const entry = log.append({ type: 'plugin-record', namespace, scope: 'session', data }, leaf);
+    const entry = log.append({ type: 'plugin-record', namespace, category: 'execution', data }, leaf);
     audit?.(log, entry, snapshot);
     return (metrics) => {
       const data: ModelRecord = { type: 'model-attempt', requestId: entry.id, ...metrics };
-      log.append({ type: 'plugin-record', namespace, scope: 'session', data });
+      log.append({ type: 'plugin-record', namespace, category: 'execution', data });
     };
   };
 }

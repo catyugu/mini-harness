@@ -27,8 +27,8 @@ const childParameters = Type.Object({
 
 type ChildRequest = Static<typeof childParameters>;
 
-const initialRunNamespace = 'subagents/initial-run';
-const initialRunKey = 'run';
+const managedNamespace = 'subagents/managed';
+const managedKey = 'managed';
 const response = (value: unknown) => ({
   state: 'finished' as const,
   content: [{ type: 'text' as const, text: JSON.stringify(value) }],
@@ -59,7 +59,9 @@ export function setup(ctx: Context) {
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   const policy = () => ctx.fiber.effectiveConfig as unknown as SubagentPolicy;
   const pool = new TaskPool(policy().maxParallel);
-  ctx.on('runs/policy', (id) => (sessions.get(id)?.ownerId ? { pool, provider: ctx } : undefined));
+  ctx.on('runs/policy', (id) => {
+    if (sessions.pluginRecords(id, managedNamespace, { key: managedKey }).length) return { pool };
+  });
   ctx.on('internal/update', (next) => {
     const { model, maxParallel } = next as unknown as SubagentPolicy;
     if (model && !ctx.harnessModels.resolve(model))
@@ -68,7 +70,7 @@ export function setup(ctx: Context) {
   });
 
   const canCreate = (id: string) => sessions.ancestors(id).length < policy().maxDepth;
-  function createChild(
+  async function createChild(
     ownerId: string,
     kind: keyof typeof creationTools,
     request: ChildRequest,
@@ -84,31 +86,36 @@ export function setup(ctx: Context) {
         throw new DomainError('invalid_input', 'Fork requires a recorded conversation tool call');
       origin = { sessionId: ownerId, entryId: execution.toolCallParent(ownerId, executionId, callId) };
     }
-    return execution.createAndStart({
-      ownerId,
+    const prepared = execution.prepare({
+      message: request.task,
+      model: childModel(
+        request,
+        () => policy().model ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model),
+      ),
+      mode: 'queue',
+      origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
+    });
+    signal.throwIfAborted();
+    const { id: sessionId } = await sessions.createInitialized(
+      { ownerId, title: childTitle(request.task) },
       origin,
-      title: childTitle(request.task),
-      input: {
-        message: request.task,
-        model: childModel(
-          request,
-          () => policy().model ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model),
-        ),
-        origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
-      },
-      initialize: ({ runId }) => {
-        signal.throwIfAborted();
-        return [
+      {
+        initialization: [
           {
             type: 'plugin-record',
-            namespace: initialRunNamespace,
-            scope: 'session',
-            key: initialRunKey,
-            data: runId,
+            namespace: managedNamespace,
+            category: 'execution',
+            key: managedKey,
+            data: true,
           },
-        ];
+          prepared.record,
+        ],
+        attachments: prepared.attachments,
       },
-    });
+    );
+    const run = execution.wake(sessionId);
+    if (!run) throw new DomainError('unavailable', 'Could not admit child input');
+    return { sessionId, runId: run.id };
   }
 
   for (const name of ['spawn', 'fork'] as const) {
@@ -269,8 +276,8 @@ export function setup(ctx: Context) {
     if (!ownerId) return;
     try {
       sessions.assertAvailable(sessionId);
-      const runId = sessions.pluginRecords<string>(sessionId, initialRunNamespace, { key: initialRunKey })[0]
-        ?.data;
+      if (!sessions.pluginRecords(sessionId, managedNamespace, { key: managedKey }).length) return;
+      const runId = execution.settlements(sessionId)[0]?.id;
       if (!runId || (settledRunId !== undefined && runId !== settledRunId)) return;
       const messageId = runId + ':settled';
       if (execution.hasInbox(ownerId, messageId)) return;

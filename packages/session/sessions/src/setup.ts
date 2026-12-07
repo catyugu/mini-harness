@@ -6,19 +6,7 @@ export function setup(ctx: Context) {
   const owner = applicationResources(ctx);
   const lifetime = ctx.fiber.signal;
   ctx.effect(function* () {
-    yield ctx.harnessProfileScopes.register(owner, 'session', (id) => {
-      const record = registry.get(id);
-      return (
-        record && {
-          key: registry.scope(id)!,
-          parent: record.ownerId
-            ? `session:${record.ownerId}`
-            : record.workspaceId
-              ? `workspace:${record.workspaceId}`
-              : undefined,
-        }
-      );
-    });
+    yield ctx.harnessProfileScopes.register(owner, 'session', (id) => registry.scopeDescriptor(id));
     const registry = new SessionRegistry(
       ctx.harnessSessionPersistence,
       () => ctx.get('harnessWorkspaces'),

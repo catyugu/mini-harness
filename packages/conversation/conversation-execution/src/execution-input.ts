@@ -1,3 +1,5 @@
+import type { Context } from 'mini-harness/cordis';
+import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { isDeepStrictEqual } from 'node:util';
 import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { NativeUserMessage } from '@mini-harness/llm/api';
@@ -9,9 +11,9 @@ import { assertNoPendingInput, Inbox } from './inbox.ts';
 import type { RunStreamEvent } from './shared/stream.ts';
 import { acceptToolResult } from './tool-journal.ts';
 
-export interface OpeningInput {
+export interface RevisionSubmission {
   input: PreparedInput;
-  revision?: { parentId: string | null; expectedLeafId: string | null };
+  revision: { parentId: string | null; expectedLeafId: string | null };
 }
 
 const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
@@ -20,23 +22,24 @@ const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
 
 /** Bind submissions to the strategy call, including its cancellation cleanup. */
 export async function withExecutionInput(
+  ctx: Context,
   log: SessionLogPort,
   task: TaskContext,
   emit: (event: RunStreamEvent) => void,
   execute: (input: RunExecutionInput) => Promise<void>,
-  opening?: OpeningInput,
+  revision?: RevisionSubmission,
 ): Promise<void> {
   const submissions = new AbortController();
   const signal = AbortSignal.any([submissions.signal, task.signal]);
   const assertActive = () => submissions.signal.throwIfAborted();
-  let pendingOpening = opening;
+  let pendingRevision = revision;
   const inbox = new Inbox(log);
   function commit(
-    { origin, original, images }: PreparedInput,
+    { origin, original, images, model: requestedModel }: PreparedInput,
     content: NativeUserMessage['content'],
     selection?: ResolvedModelOptions,
-    inboxId?: string,
-    edit?: OpeningInput['revision'],
+    messageId?: string,
+    edit?: RevisionSubmission['revision'],
   ) {
     signal.throwIfAborted();
     const message = { role: 'user', content, timestamp: Date.now() } as const;
@@ -50,33 +53,46 @@ export async function withExecutionInput(
         ? original
         : { ...original, images },
       selection,
-      inboxId,
+      messageId,
       origin,
     });
-    if (edit) log.appendAt(event, edit.parentId, edit.expectedLeafId);
-    else log.append(event);
+    const entry = edit ? log.appendAt(event, edit.parentId, edit.expectedLeafId) : log.append(event);
+    void ctx
+      .parallel(scopeTarget(ctx), 'runs/input-accepted', {
+        sessionId: log.sessionId,
+        inputEntryId: entry.id,
+        source: origin.source,
+        requestedModel,
+        model: selection?.model,
+      })
+      .catch((error) =>
+        ctx.logger.warn(
+          error instanceof AggregateError ? error.errors.map(String).join('\n') : String(error),
+        ),
+      );
   }
   const input: RunExecutionInput = {
     task,
-    revisionParentId: opening?.revision?.parentId,
+    revisionParentId: revision?.revision.parentId,
     checkSteering(validate) {
       signal.throwIfAborted();
-      return inbox.findValidSteering(validate);
+      return inbox.findValidSteering(task.id, validate);
     },
     async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();
-      if (pendingOpening) {
-        if (mode) throw new Error('Deliver the opening input before draining the Inbox');
-        const opening = pendingOpening;
-        const { input, revision } = opening;
+      if (pendingRevision) {
+        if (mode) throw new Error('Deliver the revision before draining the Inbox');
+        const submission = pendingRevision;
+        const { input, revision } = submission;
         const { content, selection } = await prepare(input);
-        if (pendingOpening !== opening) throw new Error('Opening input was already delivered');
-        if (revision) assertNoPendingInput(log);
+        if (pendingRevision !== submission) throw new Error('Revision was already delivered');
+        assertNoPendingInput(log);
         commit(input, content, selection, undefined, revision);
-        pendingOpening = undefined;
+        pendingRevision = undefined;
         return input;
       }
       return inbox.deliver(
+        task.id,
         mode,
         signal,
         (item) => prepare(item, item.mode),

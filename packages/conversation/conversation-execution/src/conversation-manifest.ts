@@ -20,7 +20,6 @@ const plugin: Plugin.Object = {
       if (record.type === 'plugin-record' && record.namespace !== transcriptNamespace)
         return execution.currentRun(id)?.id;
     });
-    ctx.harnessTasks.subscribe((event) => execution.taskChanged(event));
     ctx.effect(() =>
       catalog.beforeDelete({
         busy: (id) => execution.busy(id),
