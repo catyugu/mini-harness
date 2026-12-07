@@ -85,7 +85,9 @@ const plugin: Plugin.Object = {
           /* The preference owner reports failed writes. */
         });
     };
-    ctx.on('models/source-changed', (kind) => { if (kind === 'catalog') revalidate(); });
+    ctx.on('models/source-changed', (kind) => {
+      if (kind === 'catalog') revalidate();
+    });
     ctx.on('loader/settled', revalidate);
     ctx.on('harness/quiesce', () => pending);
   },

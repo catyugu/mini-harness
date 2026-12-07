@@ -162,7 +162,8 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
           throw new ApprovalDenied('Full access was revoked');
         if (grant === 'session') {
           const current = grants(sessionId);
-          if (!current.commands.includes(key)) save(sessionId, { ...current, commands: [...current.commands, key] });
+          if (!current.commands.includes(key))
+            save(sessionId, { ...current, commands: [...current.commands, key] });
         }
       },
     );
@@ -242,7 +243,9 @@ export function setupApprovals(ctx: Context, timeoutMs: number) {
     if (!choice) throw new DomainError('invalid_input', 'This approval does not allow that choice');
     sessions.assertAvailable(request.info.sessionId);
     sessions.log(request.info.sessionId).append({
-      type: 'plugin-record', namespace: 'terminal/approval', data: { approval: request.info, choice },
+      type: 'plugin-record',
+      namespace: 'terminal/approval',
+      data: { approval: request.info, choice },
     });
     request.settle(choice);
   }

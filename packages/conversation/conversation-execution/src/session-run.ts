@@ -116,9 +116,12 @@ async function runAgent(
     if (item?.origin.source === 'user' && item.model) {
       const model = transcriptSelection(log)?.model;
       if (model)
-        void ctx.get('harnessModelPreference')?.remember(model).catch(() => {
-          /* The preference owner reports failed writes. */
-        });
+        void ctx
+          .get('harnessModelPreference')
+          ?.remember(model)
+          .catch(() => {
+            /* The preference owner reports failed writes. */
+          });
     }
     return item;
   };

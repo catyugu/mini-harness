@@ -80,7 +80,11 @@ export interface Sessions {
     origin: SessionOrigin | null,
     initialize?: (destination: Readonly<SessionRecord>) => SessionSnapshot,
   ): Promise<SessionRecord>;
-  fork(origin: SessionOrigin, input?: Pick<SessionCreation, 'ownerId' | 'title'>, state?: readonly LogRecord[]): Promise<SessionRecord>;
+  fork(
+    origin: SessionOrigin,
+    input?: Pick<SessionCreation, 'ownerId' | 'title'>,
+    state?: readonly LogRecord[],
+  ): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
   beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;

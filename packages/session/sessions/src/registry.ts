@@ -129,7 +129,9 @@ export class SessionRegistry implements Sessions {
       const standing = createScopeKey(
         parent?.startsWith('session:')
           ? this.runScope(parent.slice('session:'.length))
-          : parent ? this.workspaceService()?.scope(parent.slice('workspace:'.length)) : undefined,
+          : parent
+            ? this.workspaceService()?.scope(parent.slice('workspace:'.length))
+            : undefined,
       );
       this.runtimeScopes.set(id, (key = createScopeKey(standing)));
     }
@@ -241,8 +243,11 @@ export class SessionRegistry implements Sessions {
           const branch = log.branch(origin.entryId);
           history.loadEntries(structuredClone(branch).map((entry, index) => ({ ...entry, seq: index + 1 })));
           for (const entry of log.entries()) {
-            if (entry.type === 'plugin-record' && entry.category === 'state' &&
-                log.latest(entry.namespace, entry.key!)?.id === entry.id) {
+            if (
+              entry.type === 'plugin-record' &&
+              entry.category === 'state' &&
+              log.latest(entry.namespace, entry.key!)?.id === entry.id
+            ) {
               history.loadEntries([history.prepare(entry, history.leafId)]);
             }
           }

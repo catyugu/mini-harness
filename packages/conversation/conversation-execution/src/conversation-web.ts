@@ -35,7 +35,10 @@ function setupRoutes(ctx: Context) {
       throw new HttpError('invalid_input', 'Invalid history position');
     const permissions = ctx.get('harnessConversationPermissions');
     const state = permissions?.effective(id) === 'readOnly' ? [permissions.record('readOnly')] : [];
-    return new HttpReply(201, await sessions.fork({ sessionId: id, entryId: sourceEntryId }, { title }, state));
+    return new HttpReply(
+      201,
+      await sessions.fork({ sessionId: id, entryId: sourceEntryId }, { title }, state),
+    );
   });
   add('GET', '/api/sessions/:id/queue', ({ params }) => execution.queue(params.id));
   add('POST', '/api/sessions/:id/revise', async ({ params, body }) => {
