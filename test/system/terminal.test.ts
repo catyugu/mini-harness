@@ -349,10 +349,12 @@ test(
     const { id: sibling } = ctx.harnessSessions.create();
     ctx.harnessConversationPermissions.set(sibling, 'fullAccess');
     const run = async (message: string) => {
-      const { body: history } = await request('/sessions/' + id + '/history');
+      const {
+        body: { leafId },
+      } = await request('/sessions/' + id + '/history');
       const receipt = await request('/sessions/' + id + '/runs', 'POST', {
         message,
-        target: { leafId: history.leafId },
+        target: { leafId },
       });
       assert.ok(receipt.status < 300);
       assert.equal((await finish(id)).body.run.state, 'completed');
