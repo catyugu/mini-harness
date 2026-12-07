@@ -1,6 +1,12 @@
 {
   "meta": {
-    "title": "Agent",
-    "description": "Model and tool execution loop"
+    "mini-harness/plugins/agent": {
+      "title": "Agent",
+      "description": "Model and tool execution loop"
+    },
+    "mini-harness/plugins/agent-web": {
+      "title": "Agent configuration UI",
+      "description": "Configure agent behavior in the browser."
+    }
   }
 }

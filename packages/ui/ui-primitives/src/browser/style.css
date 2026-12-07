@@ -182,7 +182,7 @@
     font-size: var(--font-ui);
     line-height: var(--line-ui);
   }
-  .ui-button:hover:not(:disabled) {
+  .ui-button:hover:not(:disabled, [data-variant='primary']) {
     background: var(--hover);
   }
   .ui-button[data-variant='primary'] {

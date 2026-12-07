@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Settings",
-    "description": "Application settings"
+    "mini-harness/plugins/ui-settings": {
+      "title": "Settings",
+      "description": "Application settings"
+    }
   }
 }

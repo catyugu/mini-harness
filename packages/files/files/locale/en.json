@@ -1,7 +1,14 @@
 {
   "meta": {
-    "title": "Workspace files",
-    "description": "Read, search and edit files within the workspace.",
-    "icon": "files"
+    "mini-harness/plugins/files": {
+      "title": "Workspace files",
+      "description": "Read, search and edit files within the workspace.",
+      "icon": "files"
+    },
+    "mini-harness/plugins/files-web": {
+      "title": "Workspace files UI",
+      "description": "Browse and manage workspace files in the browser.",
+      "icon": "files"
+    }
   }
 }

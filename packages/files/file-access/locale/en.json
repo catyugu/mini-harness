@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "File access",
-    "description": "Use native file operations or open a directory view"
+    "mini-harness/plugins/file-access": {
+      "title": "File access",
+      "description": "Use native file operations or open a directory view"
+    }
   }
 }

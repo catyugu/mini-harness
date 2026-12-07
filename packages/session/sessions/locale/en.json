@@ -1,6 +1,12 @@
 {
   "meta": {
-    "title": "Sessions",
-    "description": "Session identity and durable history"
+    "mini-harness/plugins/sessions": {
+      "title": "Sessions",
+      "description": "Session identity and durable history"
+    },
+    "mini-harness/plugins/sessions-web": {
+      "title": "Session UI",
+      "description": "Expose session management and history to the browser."
+    }
   }
 }

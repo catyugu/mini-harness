@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Theme",
-    "description": "Application theme"
+    "mini-harness/plugins/ui-theme": {
+      "title": "Theme",
+      "description": "Application theme"
+    }
   }
 }

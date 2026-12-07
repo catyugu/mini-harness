@@ -1,6 +1,12 @@
 {
   "meta": {
-    "title": "Tools",
-    "description": "Scoped tool registration and execution"
+    "mini-harness/plugins/tool-executor": {
+      "title": "Tool execution",
+      "description": "Invoke resolved tools and manage their execution results."
+    },
+    "mini-harness/plugins/tools": {
+      "title": "Tool registry",
+      "description": "Register and resolve scoped tools."
+    }
   }
 }

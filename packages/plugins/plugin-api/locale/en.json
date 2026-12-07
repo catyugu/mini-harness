@@ -1,6 +1,12 @@
 {
   "meta": {
-    "title": "Plugin data",
-    "description": "Store plugin-owned state and secrets"
+    "mini-harness/plugins/plugin-data": {
+      "title": "Plugin data",
+      "description": "Store plugin-owned state and secrets"
+    },
+    "mini-harness/plugins/profile-scopes": {
+      "title": "Profile scopes",
+      "description": "Provide scoped plugin bindings and application resources."
+    }
   }
 }

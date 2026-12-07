@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Sending mode",
-    "description": "Choose how input is delivered during a conversation run"
+    "mini-harness/plugins/conversation-sending-mode": {
+      "title": "Sending mode",
+      "description": "Choose how input is delivered during a conversation run"
+    }
   }
 }

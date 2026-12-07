@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Task Runtime",
-    "description": "Asynchronous work and lifecycle management"
+    "mini-harness/plugins/tasks": {
+      "title": "Task Runtime",
+      "description": "Asynchronous work and lifecycle management"
+    }
   }
 }

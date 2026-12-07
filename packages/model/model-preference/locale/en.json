@@ -1,6 +1,8 @@
 {
   "meta": {
-    "title": "Recent model",
-    "description": "Accepted user model selection"
+    "mini-harness/plugins/models": {
+      "title": "Recent model",
+      "description": "Accepted user model selection"
+    }
   }
 }

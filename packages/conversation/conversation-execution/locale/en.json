@@ -1,6 +1,20 @@
 {
   "meta": {
-    "title": "Conversation execution",
-    "description": "Conversation runs, inbox and transcript"
+    "mini-harness/plugins/conversation-execution": {
+      "title": "Conversation execution",
+      "description": "Coordinate conversation runs and queued input."
+    },
+    "mini-harness/plugins/conversation-execution-web": {
+      "title": "Conversation execution web API",
+      "description": "Expose run, queue, branch and fork operations to the browser."
+    },
+    "mini-harness/plugins/run-execution": {
+      "title": "Run execution",
+      "description": "Execute the agent for a conversation run."
+    },
+    "mini-harness/plugins/tool-presentation": {
+      "title": "Tool call presentation",
+      "description": "Project tool activity and output into conversation records."
+    }
   }
 }

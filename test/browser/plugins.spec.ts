@@ -56,7 +56,7 @@ export function apply(ctx) {
     description: 'Display the selected conversation and its controls',
   });
   expect(catalog.get('conversation-services')).toMatchObject({
-    description: 'Display the selected conversation and its controls',
+    description: 'Expose conversation history, state and updates to the browser.',
   });
   expect(catalog.get('default-conversation-title')).toMatchObject({ title: 'Conversation Titles' });
   expect(catalog.get('conversation-title')).toMatchObject({ title: 'AI Conversation Titles' });
