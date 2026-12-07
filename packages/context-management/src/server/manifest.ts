@@ -1,15 +1,15 @@
 import { modelMessages } from '@mini-harness/conversation-execution/model-context';
 import { closeUnfinishedTools, storedMessage } from '@mini-harness/conversation-execution/tool-journal';
+import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
 import { latestRequestSettings } from '@mini-harness/conversation-execution/model-requests';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { modelRetry, type RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
 import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
-import type {} from '@mini-harness/conversation-execution/api';
 import { prepareModelMessages, selectModel } from '@mini-harness/models/selection';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { defineTool } from '@mini-harness/tools/api';
-import { HttpError } from '@mini-harness/transport/routes';
+import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
 import type { ContextState } from '../shared/state.ts';
 import { Config, validateSettings } from './config.ts';
@@ -17,15 +17,14 @@ import { configuration, ContextManagement } from './management.ts';
 import { Statistics } from './statistics.ts';
 
 export const metadata: PluginInfo = {
+  publicConfig: ['autoCompact', 'triggerRatio', 'targetRatio', 'retainRatio', 'summaryModel'],
   title: 'Context Management',
   description: 'Prepare model context, compact history and track conversation usage',
-  browser: 'packages/context-management/src/browser/setup.js',
-  browserStyles: ['packages/context-management/src/browser/style.css'],
 };
 
 function setup(ctx: Context) {
-  const { harnessSessions: sessions, harnessChanges: changes } = ctx;
-  const notify = (id?: string) => changes.invalidate('context-management', id);
+  const sessions = ctx.harnessSessions;
+  const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
   const defaults = () => validateSettings(ctx.fiber.effectiveConfig);
   const namespace = 'context-management/settings';
   const key = 'settings';
@@ -38,7 +37,7 @@ function setup(ctx: Context) {
   ) => {
     const log = sessions.log(step.sessionId);
     const models = step.context.get('harnessModels');
-    if (!models) throw new HttpError('unavailable', 'Context management requires the model runtime');
+    if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
     const { signal: _, ...prepared } = await new ContextManagement(
       models,
       step.binding,
@@ -59,106 +58,80 @@ function setup(ctx: Context) {
     const { kind } = step.failure;
     if (kind === 'context-overflow' || kind === 'image-limit') return prepare(request, step, kind);
   });
-  ctx.effect(() => changes.register('context-management'));
-  ctx.effect(() => ctx.harnessProfileConfig.subscribe(() => notify()));
-  ctx.effect(() => {
-    const change = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail.commit) notify(event.detail.id);
-    };
-    sessions.events.addEventListener('change', change);
-    return () => sessions.events.removeEventListener('change', change);
-  });
 
-  ctx.inject(['harnessRoutes'], (web) => {
-    const { harnessRoutes: routes } = web;
-    web.inject(['harnessConversationExecution'], (run) => {
-      run.effect(() =>
-        routes.register('POST', '/api/sessions/:id/compact', async ({ params }) => {
-          const { id } = params;
-          const task = run.harnessConversationExecution.runTask(
-            ctx,
-            id,
-            async (scoped, { signal, id: taskId }) => {
-              const log = sessions.log(id);
-              closeUnfinishedTools(log);
-              const messages = modelMessages(log);
-              if (!messages.length)
-                throw new HttpError('invalid_input', 'Nothing to compact in this conversation');
-              const settingsForRequest = latestRequestSettings(log);
-              if (!settingsForRequest)
-                throw new HttpError('invalid_input', 'No model request has been prepared for this branch');
-              const models = scoped.get('harnessModels');
-              if (!models)
-                throw new HttpError('unavailable', 'Context management requires the model runtime');
-              const binding = selectModel(models, [settingsForRequest.model]);
-              const { model, capabilities } = binding;
-              const manager = new ContextManagement(
-                models,
-                binding,
-                modelRetry(scoped, id),
-                scoped.get('harnessModelAudit'),
-              );
-              const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
-                prepareModelMessages(capabilities, messages);
-              const request = await manager.prune(
-                log,
-                {
-                  ...settingsForRequest,
-                  model,
-                  messages: await projectMessages(messages),
-                  signal,
-                },
-                projectMessages,
-              );
-              return manager.compact(
-                log,
-                request,
-                projectMessages,
-                configuration(settings(id), defaults()).settings,
-                taskId,
-              );
-            },
-          );
-          try {
-            return { compacted: Boolean(await task.result) };
-          } catch (error) {
-            if (task.signal.aborted && error === task.signal.reason)
-              throw new HttpError('unavailable', 'Compaction interrupted', { cause: error });
-            throw error;
-          }
-        }),
+  async function compact(id: string) {
+    const task = execution.runTask(ctx, id, async (scoped, { signal, id: taskId }) => {
+      const log = sessions.log(id);
+      closeUnfinishedTools(log);
+      const messages = modelMessages(log);
+      if (!messages.length) throw new DomainError('invalid_input', 'Nothing to compact in this conversation');
+      const settingsForRequest = latestRequestSettings(log);
+      if (!settingsForRequest)
+        throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
+      const models = scoped.get('harnessModels');
+      if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
+      const binding = selectModel(models, [settingsForRequest.model]);
+      const { model, capabilities } = binding;
+      const manager = new ContextManagement(
+        models,
+        binding,
+        modelRetry(scoped, id),
+        scoped.get('harnessModelAudit'),
+      );
+      const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
+        prepareModelMessages(capabilities, messages);
+      const request = await manager.prune(
+        log,
+        {
+          ...settingsForRequest,
+          model,
+          messages: await projectMessages(messages),
+          signal,
+        },
+        projectMessages,
+      );
+      return manager.compact(
+        log,
+        request,
+        projectMessages,
+        configuration(settings(id), defaults()).settings,
+        taskId,
       );
     });
-    web.effect(() =>
-      routes.register('GET', '/api/sessions/:id/context', async ({ params }) => {
-        const id = params.id;
-        return sessions.inspectLog(id, (log): ContextState => {
-          let entry = statistics.get(log);
-          if (!entry) {
-            entry = new Statistics(log);
-            statistics.set(log, entry);
-          }
-          return {
-            ...configuration(settings(id), defaults()),
-            ...entry.read(log.leafId),
-          };
-        });
-      }),
-    );
-    web.effect(() =>
-      routes.register('PUT', '/api/sessions/:id/context', async ({ params, body }) => {
-        const value = await body();
-        const custom = value === null ? null : validateSettings(value);
-        if (custom?.summaryModel && !ctx.harnessModels.resolve(custom.summaryModel))
-          throw new HttpError('invalid_input', 'Unknown summary model');
-        sessions.assertAvailable(params.id);
-        const log = sessions.log(params.id);
-        if (custom || settings(params.id) != null)
-          log.append({ type: 'plugin-record', scope: 'session', namespace, key, data: custom });
-        return { ok: true };
-      }),
-    );
-  });
+    try {
+      return Boolean(await task.result);
+    } catch (error) {
+      if (task.signal.aborted && error === task.signal.reason)
+        throw new DomainError('unavailable', 'Compaction interrupted', { cause: error });
+      throw error;
+    }
+  }
+
+  function inspect(id: string) {
+    return sessions.inspectLog(id, (log): ContextState => {
+      let entry = statistics.get(log);
+      if (!entry) {
+        entry = new Statistics(log);
+        statistics.set(log, entry);
+      }
+      return {
+        ...configuration(settings(id), defaults()),
+        ...entry.read(log.leafId),
+      };
+    });
+  }
+
+  function configure(id: string, value: unknown) {
+    const custom = value === null ? null : validateSettings(value);
+    if (custom?.summaryModel && !ctx.harnessModels.resolve(custom.summaryModel))
+      throw new DomainError('invalid_input', 'Unknown summary model');
+    sessions.assertAvailable(id);
+    const log = sessions.log(id);
+    if (custom || settings(id) != null)
+      log.append({ type: 'plugin-record', scope: 'session', namespace, key, data: custom });
+  }
+
+  ctx.provide('harnessContextManagement', { compact, inspect, configure });
 
   ctx.effect(() =>
     ctx.harnessTools.register({
@@ -224,8 +197,19 @@ function setup(ctx: Context) {
 
 const plugin: Plugin.Object = {
   Config,
-  inject: ['harnessSessions', 'harnessModels', 'harnessTools', 'harnessChanges', 'harnessProfileConfig'],
+  inject: ['harnessSessions', 'harnessModels', 'harnessTools', 'harnessConversationExecution'],
+  provide: ['harnessContextManagement'],
   apply: setup,
 };
 
 export default plugin;
+
+declare module 'mini-harness/cordis' {
+  interface Context {
+    harnessContextManagement: {
+      compact(id: string): Promise<boolean>;
+      inspect(id: string): ContextState;
+      configure(id: string, value: unknown): void;
+    };
+  }
+}

@@ -24,7 +24,7 @@ const user = (content: string) => ({
 
 test('transcript commits normalize once and model context shares the immutable message', async (t) => {
   const { app } = await fixture(t);
-  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const sessions = app.runtime.ctx.harnessSessions;
   const log = sessions.log(sessions.create().id);
   let normalizations = 0;
   const content = [{ type: 'text' as const, text: 'saved' }];
@@ -59,7 +59,7 @@ test('transcript commits normalize once and model context shares the immutable m
 
 test('transcript rejects attachment labels without stored upload metadata', async (t) => {
   const { app } = await fixture(t);
-  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const sessions = app.runtime.ctx.harnessSessions;
   const log = sessions.log(sessions.create().id);
   for (const field of ['id', 'size']) {
     const upload = { id: 'a'.repeat(64), size: 0, name: 'note.txt', mimeType: 'text/plain' };
@@ -82,7 +82,7 @@ test('transcript rejects attachment labels without stored upload metadata', asyn
 
 test('compaction and context edits change model context without deleting conversation history', async (t) => {
   const { app } = await fixture(t);
-  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const sessions = app.runtime.ctx.harnessSessions;
   const { id } = sessions.create();
   const log = sessions.log(id);
   log.append(
@@ -156,7 +156,7 @@ test('compaction and context edits change model context without deleting convers
 
 test('context replacement resets request validation to the effective messages', async (t) => {
   const { app, paths } = await fixture(t);
-  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const sessions = app.runtime.ctx.harnessSessions;
   const { id } = sessions.create();
   const log = sessions.log(id);
   const call: NativeAssistantMessage = {
@@ -190,7 +190,7 @@ test('context replacement resets request validation to the effective messages', 
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {
-    const reopened = restored.runtime.plugins.ctx.harnessSessions.log(id);
+    const reopened = restored.runtime.ctx.harnessSessions.log(id);
     assert.deepEqual(modelMessages(reopened), [summary, call, result]);
   } finally {
     await restored.close();
@@ -199,7 +199,7 @@ test('context replacement resets request validation to the effective messages', 
 
 test('tool execution stays auditable while accepted content is stored as a compact reversible delta', async (t) => {
   const { app, paths } = await fixture(t);
-  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const sessions = app.runtime.ctx.harnessSessions;
   const { id } = sessions.create();
   const log = sessions.log(id);
   const content = 'x'.repeat(7200);
@@ -223,7 +223,7 @@ test('tool execution stays auditable while accepted content is stored as a compa
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {
-    const reopened = restored.runtime.plugins.ctx.harnessSessions.log(id);
+    const reopened = restored.runtime.ctx.harnessSessions.log(id);
     assert.deepEqual(modelMessages(reopened)[0], before);
     assert.equal(reopened.entries().filter((entry) => toolRecord(entry)?.type === 'execution').length, 1);
     assert.throws(() => acceptToolResult(reopened, 'tool-run', 'a'.repeat(32), []), /missing execution/);

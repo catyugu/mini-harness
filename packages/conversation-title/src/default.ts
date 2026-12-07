@@ -1,4 +1,4 @@
-import type {} from '@mini-harness/conversation-execution/api';
+import type { AcceptedInput } from '@mini-harness/conversation-execution/api';
 import type { Plugin } from 'mini-harness/cordis';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { firstInputText } from './input.ts';
@@ -12,7 +12,7 @@ const plugin: Plugin.Object = {
   inject: ['harnessSessions'],
   apply(ctx) {
     const sessions = ctx.harnessSessions;
-    ctx.on('runs/input-accepted', (event) => {
+    ctx.on('runs/input-accepted', (event: AcceptedInput) => {
       if (event.source !== 'user') return;
       const { sessionId, inputEntryId } = event;
       if (sessions.get(sessionId)?.title !== 'New conversation') return;

@@ -27,14 +27,14 @@ export const apply = (ctx) => {
   );
   const toggle = (enabled: boolean) =>
     request('/settings', 'PATCH', {
-      entries: { records: { name: '../../plugins/records', disabled: !enabled } },
+      plugins: [{ id: 'records', module: '../../plugins/records/plugin.js', disabled: !enabled }],
     });
   assert.equal((await toggle(true)).status, 200);
   const { body: session } = await request('/sessions', 'POST', {});
-  await sendRun(app.runtime.plugins.ctx, session.id, 'Persist this conversation');
+  await sendRun(app.runtime.ctx, session.id, 'Persist this conversation');
   const route = '/extensions/records/entries';
   const value = { note: 'stored by the plugin' };
-  const beforePluginRecords = conversationHistory(app.runtime.plugins.ctx, session.id).leafId;
+  const beforePluginRecords = conversationHistory(app.runtime.ctx, session.id).leafId;
   const notes = '/extensions/records/notes?id=' + session.id;
   const added = await request(route, 'POST', { id: session.id, value });
   assert.equal(added.status, 200);
@@ -64,8 +64,8 @@ export const apply = (ctx) => {
     entries.map(({ id, data }: { id: string; data: unknown }) => ({ id, data })),
     [{ id: added.body, data: value }],
   );
-  assert.equal(activeRunCount(app.runtime.plugins.ctx), 0);
-  const saved = app.runtime.plugins.ctx.harnessSessions.export([session.id])[0].log;
+  assert.equal(activeRunCount(app.runtime.ctx), 0);
+  const saved = app.runtime.ctx.harnessSessions.export([session.id])[0].log;
   assert.ok(
     saved
       .split('\n')
@@ -83,12 +83,8 @@ export const apply = (ctx) => {
     fetched.timeline.some((message: { content: unknown }) => JSON.stringify(message).includes(value.note)),
     false,
   );
-  const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
-  log.fork(
-    { type: 'branch' },
-    beforePluginRecords,
-    conversationHistory(app.runtime.plugins.ctx, session.id).leafId,
-  );
+  const log = app.runtime.ctx.harnessSessions.log(session.id);
+  log.fork({ type: 'branch' }, beforePluginRecords, conversationHistory(app.runtime.ctx, session.id).leafId);
   assert.deepEqual((await request(notes)).body, []);
   assert.deepEqual(
     (await request('/sessions/' + session.id + '/history')).body.timeline.filter(

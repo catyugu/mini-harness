@@ -5,20 +5,12 @@
   "type": "module",
   "exports": {
     "./application": "./src/application.ts",
-    "./instance-credential": "./src/instance-credential.ts",
     "./process": "./src/process.ts",
     "./profile": "./src/profile.ts"
   },
   "dependencies": {
+    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/plugins": "workspace:*",
-    "@mini-harness/transport": "workspace:*"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/web-authentication": "./src/instance-credential.ts#authentication",
-      "@mini-harness/web-server": "./src/web.ts"
-    }
+    "@mini-harness/plugin-api": "workspace:*"
   }
 }

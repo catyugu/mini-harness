@@ -10,6 +10,7 @@ import { isRunning } from '@mini-harness/conversation-execution/stream';
 export function setupSessionData(ctx: Context) {
   const { harnessSessions: sessions, harnessConversationExecution: execution, harnessChanges: changes } = ctx;
   ctx.effect(() => changes.register('sessions'));
+  ctx.on('conversation/waiting-for-user-changed', (id) => changes.invalidate('sessions', id));
   ctx.effect(() =>
     ctx.harnessRoutes.register('GET', '/api/sessions/search', ({ url, signal }) => {
       const query = (url.searchParams.get('q') ?? '').trim();

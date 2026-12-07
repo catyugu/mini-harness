@@ -32,7 +32,8 @@ export function registerTerminalTools(
 
   const canOpen = (id: string) =>
     Boolean(
-      sessions.get(id)?.workspaceId &&
+      ctx.get('harnessWorkspaces') &&
+        sessions.get(id)?.workspaceId &&
         ctx.harnessProfileScopes.context(`session:${id}`).get('harnessProcess')?.startTerminal,
     );
 

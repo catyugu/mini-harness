@@ -7,12 +7,10 @@
     "./api": "./src/api.ts",
     "./options": "./src/options.ts",
     "./vocabulary": "./src/vocabulary.ts",
-    "./request": "./src/request.ts"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/llm": "./src/manifest.ts"
-    }
+    "./request": "./src/request.ts",
+    "./plugin/llm": "./src/manifest.ts",
+    "./sdk/llm": "./src/api.ts",
+    "./sdk/llm/vocabulary": "./src/vocabulary.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

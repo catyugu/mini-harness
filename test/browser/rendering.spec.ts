@@ -3,8 +3,7 @@ import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
-import { writeJson } from '@mini-harness/platform/json';
-import { browserTest as test } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test } from '../support/browser.ts';
 import { writePlugin } from '../support/plugin-fixture.ts';
 
 test('renders and freezes Markdown blocks across streamed chunks', async ({ page, launch }) => {
@@ -153,9 +152,13 @@ Below display math`,
         };
     `,
       );
-      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
-        plugins: [{ id: 'bad-renderer', name: '../../plugins/bad-renderer', client: true }],
-      });
+      addWebProfileEntries(paths, [
+        {
+          id: 'bad-renderer',
+          module: '../../plugins/bad-renderer/plugin.js',
+          browser: '../../plugins/bad-renderer/web.js',
+        },
+      ]);
     },
   });
   const failures: string[] = [],
@@ -368,9 +371,9 @@ test('keeps process cards open when parallel tools finish out of order', async (
         };
         `,
       );
-      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
-        plugins: [{ id: 'parallel-probes', name: '../../plugins/parallel-probes' }],
-      });
+      addWebProfileEntries(paths, [
+        { id: 'parallel-probes', module: '../../plugins/parallel-probes/plugin.js' },
+      ]);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);

@@ -3,17 +3,20 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./plugin/skills": "./src/manifest.ts",
+    "./plugin/skills-web": "./src/server/web.ts"
+  },
   "dependencies": {
+    "@mini-harness/agent": "workspace:*",
+    "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/workspaces": "workspace:*"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/skills": "./src/manifest.ts"
-    }
   }
 }

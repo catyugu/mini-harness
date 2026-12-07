@@ -9,12 +9,12 @@ import { fixture, waitUntil } from '../support/api-fixture.ts';
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish } = await fixture(t);
-  const scope = '/workspaces/' + app.runtime.plugins.ctx.harnessWorkspaces.defaultId;
+  const scope = '/workspaces/' + app.runtime.ctx.harnessWorkspaces.defaultId;
   const invalidChildModel = await request('/settings', 'PATCH', {
-    entries: { subagents: { config: { model: { provider: 'nonexistent', id: 'missing' } } } },
+    plugins: [{ id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } }],
   });
   assert.equal(invalidChildModel.status, 400, JSON.stringify(invalidChildModel.body));
-  assert.equal((await request('/settings')).body.entries.subagents?.config?.model, undefined);
+  assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
   writeFileSync(join(paths.cwd, 'note.md'), 'workspace note');
   mkdirSync(join(paths.home, 'skills', 'verify'), { recursive: true });
   writeFileSync(
@@ -31,7 +31,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
       await request(
         scope +
           '/files/preview?path=' +
-          encodeURIComponent(join(paths.home, 'profiles', 'web', 'cordis.patch.yml')),
+          encodeURIComponent(join(paths.home, 'profiles', 'web', 'cordis.yml')),
       )
     ).status,
     403,
@@ -40,7 +40,10 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(
     (
       await request('/settings', 'PATCH', {
-        entries: { files: { disabled: true }, skills: { disabled: true } },
+        plugins: [
+          { id: 'files', disabled: true },
+          { id: 'skills', disabled: true },
+        ],
       })
     ).status,
     200,
@@ -87,7 +90,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(save.status, 200, JSON.stringify(save.body));
   const model = { provider: 'gui-test', id: 'gui-model' };
   assert.equal(
-    (await request('/settings', 'PATCH', { entries: { 'recent-model': { config: { model } } } })).status,
+    (await request('/settings', 'PATCH', { plugins: [{ id: 'recent-model', config: { model } }] })).status,
     200,
   );
   assert.deepEqual((await request('/models')).body.recent, model);
@@ -161,7 +164,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     'Content search must not depend on title',
   );
   assert.deepEqual((await request('/sessions/search?q=unmatched-phrase')).body, []);
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   const failObserver = ctx.on(
     'models/catalog-changed',
     () => {
@@ -176,8 +179,8 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   }
   assert.deepEqual((await request('/models')).body.recent, null);
   await waitUntil(
-    () => request('/settings'),
-    ({ body }) => body.entries['recent-model']?.config?.model === null,
+    () => Promise.resolve(app.runtime.settings),
+    ({ plugins }) => plugins.find(({ id }) => id === 'recent-model')?.config?.model === null,
   );
   assert.equal(
     (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),
@@ -196,7 +199,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
 
 test('a trusted gateway can forward plugin routes without an additional host allowlist', async (t) => {
   const { app } = await fixture(t);
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   const release = ctx.harnessRoutes.register('POST', '/api/extension/ping', async ({ body }) => ({
     received: await body(),
   }));

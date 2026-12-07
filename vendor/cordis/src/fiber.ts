@@ -15,13 +15,9 @@ declare module './context.ts' {
 
 /** Entry metadata used by core without depending on a particular loader. */
 export interface FiberEntry {
-  readonly options: {
-    id: string
-    inject?: Inject
-    live?: boolean
-    prepare?(ctx: Context): void | Promise<void>
-    verify?(ctx: Context): void | Promise<void>
-  }
+  readonly options: { id: string, inject?: Inject, live?: boolean }
+  prepare?(ctx: Context): void | Promise<void>
+  activate?(ctx: Context): void
 }
 
 const kValidationError = Symbol.for('ValidationError')
@@ -753,11 +749,10 @@ export class Fiber {
     try {
       await Promise.resolve()
       if (this._runner.epoch === oldEpoch) {
-        await this.entry?.options.prepare?.(this.ctx)
+        await this.entry?.prepare?.(this.ctx)
         this.signal.throwIfAborted()
         await this._execute(this._runner)
         this.signal.throwIfAborted()
-        await this.entry?.options.verify?.(this.ctx)
       }
     } catch (reason) {
       // A superseded load still needs cleanup, but cannot fail the new target.
@@ -775,6 +770,7 @@ export class Fiber {
         return FiberState.UNLOADING
       }
     })
+    if (this.state === FiberState.ACTIVE && !this.signal.aborted) this.entry?.activate?.(this.ctx)
   }
 
   private async _unload() {

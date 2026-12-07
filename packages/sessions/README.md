@@ -38,15 +38,15 @@ The [public contract](src/records.ts) groups four kinds of operation:
 
 `rename` defaults to a manual title. An automatic rename can replace an automatic title and applies the same length limit. Sessions preserves manual titles and rejects renames for conversations being deleted or already removed.
 
-Session HTTP routes are available when Transport routing is present. Sessions owns metadata queries, creation, rename, diagnostics, attachments, export and deletion. Workspace routes bind while the Workspaces service is available.
+Sessions owns metadata queries, creation, rename, diagnostics, attachments, export and deletion. The `sessions-web` adapter consumes the Sessions service. It adds session routes and registers workspace routes when Workspaces is available.
 
 ## Lifecycle and dependencies
 
-The shipped `sessions` entry requires Profile scopes, Profile configuration and `harnessSessionPersistence`. Workspaces is optional: bound conversations derive their root from that provider, while unbound conversations remain valid. Session scope ancestry follows parent sessions, then the workspace where present. The catalog uses the latest committed entry's timestamp for conversation activity, with the creation time for empty histories.
+The shipped `sessions` entry requires `harnessProfileScopes`, `harnessProfile`, `harnessLoader` and `harnessSessionPersistence`. Workspaces is optional: bound conversations derive their root from that provider, while unbound conversations remain valid. Session scope ancestry follows parent sessions, then the workspace where present. The catalog uses the latest committed entry's timestamp for conversation activity, with the creation time for empty histories.
 
 `scope(id)` identifies the resource's standing composition; `runScope(id)` is its child identity used for execution contributions and observations. Callers should obtain these keys from Sessions rather than constructing an independent identity for the same conversation.
 
-Providers register `beforeDelete` participants to quiesce their work before removal. Workspace removal uses the same recursive conversation-deletion path.
+Providers register `beforeDelete` participants to quiesce their work before removal. Workspace removal uses the same recursive conversation-deletion path. Deletion from a Profile lifecycle callback fails with a conflict before it reserves any conversation.
 
 Deletion first blocks affected conversations and descendants, then drains participants. It commits catalog removal and a cleanup journal before removing scoped Profile configuration and persisted data. Startup completes a committed cleanup journal. Export refuses busy conversations and includes all branches and original uploads. Neither export nor deletion changes project directories.
 
@@ -61,7 +61,7 @@ plugins:
   - id: session-fs
     disabled: true
   - id: my-session-backend
-    name: my-session-backend
+    module: my-session-backend
 ```
 
 The plugin declares and provides `harnessSessionPersistence` through normal Cordis service injection. Import `SessionPersistence`, `SessionWriter`, and their data types from `mini-harness/sessions/persistence`. Assign one provider to the application Profile and restart the Profile to change providers.

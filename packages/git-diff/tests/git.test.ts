@@ -11,7 +11,7 @@ import { GitInspection } from '../src/server/git.ts';
 import { fixture } from '../../../test/support/api-fixture.ts';
 test('Git inspection includes staged, unstaged and untracked files and rejects out-of-scope files', async (t) => {
   const { paths, root, app } = await fixture(t);
-  const access = app.runtime.plugins.ctx.harnessFileAccess;
+  const access = app.runtime.ctx.harnessFileAccess;
   const git = (...args: string[]) => execFileSync('git', args, { cwd: paths.cwd, encoding: 'utf8' });
   git('init', '-q');
   git('config', 'user.name', 'Test');
@@ -60,7 +60,7 @@ test('Git inspection includes staged, unstaged and untracked files and rejects o
   assert.equal(bounded.truncated, true);
   assert.match(bounded.content, /\+modified change/);
   assert.ok(Buffer.byteLength(bounded.content) < 2 * 1024 * 1024);
-  await assert.rejects(inspection.diff('../home/profiles/web/cordis.patch.yml'));
+  await assert.rejects(inspection.diff('../home/profiles/web/cordis.yml'));
   const nestedState = join(cwd, 'private');
   mkdirSync(nestedState);
   writeFileSync(join(nestedState, 'secret.txt'), 'private contents');

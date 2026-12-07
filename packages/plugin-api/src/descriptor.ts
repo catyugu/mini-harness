@@ -10,15 +10,7 @@ export interface PluginInfo {
   browserDirectory?: string;
   /** Explicit stylesheet order; otherwise styles in the public build directory are used. */
   browserStyles?: string[];
+  /** Top-level accepted config fields that can be sent to the browser. */
+  publicConfig?: readonly string[];
   icon?: PluginIcon;
-  /** Optional static configuration schema for an entry that has not been imported. */
-  configSchema?: Record<string, any>;
-}
-
-/** A physical module location, without presentation or runtime metadata. */
-export interface PluginLocation {
-  folder: string;
-  entry?: string;
-  exportName?: string;
-  clientOnly?: boolean;
 }

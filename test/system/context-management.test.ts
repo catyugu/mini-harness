@@ -53,8 +53,8 @@ function assertPaired(log: SessionLogPort, mock: MockProvider) {
 
 test('provider input usage calibrates requests without audit or compounding previous estimates', async (t) => {
   const { app, request } = await fixture(t, () => withUsage('Done', 1600));
-  await app.runtime.configuration.update({ entries: { 'model-audit': { disabled: true } } });
-  const ctx = app.runtime.plugins.ctx;
+  await app.runtime.configuration.update({ plugins: [{ id: 'model-audit', disabled: true }] });
+  const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   for (const text of ['First', 'Second', 'Third']) await sendRun(ctx, session.id, text);
   const log = ctx.harnessSessions.log(session.id);
@@ -97,7 +97,7 @@ test('a single user turn supports repeated token-budget compaction while tools e
       };
     return report('Long task completed');
   });
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   t.after(
     ctx.harnessTools.register(
       defineTool({
@@ -129,13 +129,13 @@ test('a single user turn supports repeated token-budget compaction while tools e
   assert.ok(checkpoints >= 2);
   const log = ctx.harnessSessions.log(session.id);
   assert.equal(
-    conversationHistory(app.runtime.plugins.ctx, session.id).timeline.filter(
+    conversationHistory(app.runtime.ctx, session.id).timeline.filter(
       (entry) => entry.type === 'message' && entry.role === 'user',
     ).length,
     1,
   );
   assert.ok(log.entries().filter(contextSplice).length >= 2);
-  const submitted = conversationHistory(app.runtime.plugins.ctx, session.id).timeline.find(
+  const submitted = conversationHistory(app.runtime.ctx, session.id).timeline.find(
     (entry) => entry.type === 'message' && entry.role === 'user',
   );
   assert.ok(
@@ -177,7 +177,7 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
       writeFileSync(file, JSON.stringify(models));
     },
   );
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   const endpoint = '/sessions/' + session.id + '/context';
   const targetRatio = 0.05;
@@ -239,7 +239,7 @@ test('context overflow repairs the current request and leaves raw tool results r
     if (last?.role === 'tool' && last.content.startsWith('diagnostics')) restored = true;
     return 'Done';
   });
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   t.after(
     ctx.harnessTools.register(
       defineTool({
@@ -279,14 +279,14 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   const { app, request, paths } = await fixture(t, ({ messages }) =>
     summary(messages.at(-1)?.content) ? 'Continue the earlier task.' : 'Answer to the task',
   );
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   const path = '/sessions/' + session.id;
   assert.equal((await request(path + '/context', 'PUT', { ...settings, targetRatio: 0.85 })).status, 400);
   assert.equal((await request(path + '/context', 'PUT', { autoCompact: false })).status, 400);
   assert.equal((await request(path + '/context', 'PUT', { ...settings, autoCompact: false })).status, 200);
   await app.runtime.configuration.update({
-    entries: { 'context-management': { config: { triggerRatio: 0.9 } } },
+    plugins: [{ id: 'context-management', config: { triggerRatio: 0.9 } }],
   });
   const { body: configured } = await request(path + '/context');
   assert.equal(configured.customized, true);
@@ -308,7 +308,7 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {
-    const log = restored.runtime.plugins.ctx.harnessSessions.log(session.id);
+    const log = restored.runtime.ctx.harnessSessions.log(session.id);
     assert.deepEqual(modelContext(log), compactedContext);
     const url = 'http://127.0.0.1:' + (await restored.listen(0)) + '/api' + path + '/context';
     const headers = { Authorization: 'Bearer ' + restored.token, 'Content-Type': 'application/json' };
@@ -338,7 +338,7 @@ test('switching to a smaller window uses the configured summary model and segmen
       writeFileSync(file, JSON.stringify(models));
     },
   );
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   const endpoint = '/sessions/' + session.id + '/context';
   const summaryModel = { provider: 'local-mock', id: 'summary' };
@@ -376,7 +376,7 @@ test('request recovery offloads historical images and preserves pending input an
       writeFileSync(file, JSON.stringify(models));
     },
   );
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   let preparations = 0;
   t.after(
     ctx.on(
@@ -441,7 +441,7 @@ test('unloading Context Management during a manual checkpoint releases the lane 
     }
     return 'Finished';
   });
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   await sendRun(ctx, session.id, 'First analysis. '.repeat(150));
   await sendRun(ctx, session.id, 'Next request. '.repeat(100));
@@ -458,7 +458,7 @@ test('unloading Context Management during a manual checkpoint releases the lane 
     assert.equal((await compact()).status, 409);
     assert.equal(ctx.harnessConversationExecution.currentRun(session.id), undefined);
     const disabled = await request('/settings', 'PATCH', {
-      entries: { 'context-management': { disabled: true } },
+      plugins: [{ id: 'context-management', disabled: true }],
     });
     assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
     assert.deepEqual(await running, {
@@ -487,17 +487,17 @@ test('manual compaction preserves message identities and reports usage without m
     },
   );
   await app.runtime.configuration.update({
-    entries: {
-      'context-management': { config: { autoCompact: false, summaryModel } },
-      'model-audit': { disabled: true },
-    },
+    plugins: [
+      { id: 'context-management', config: { autoCompact: false, summaryModel } },
+      { id: 'model-audit', disabled: true },
+    ],
   });
   const { body: session } = await request('/sessions', 'POST', {});
   const compact = () => request('/sessions/' + session.id + '/compact', 'POST');
   const small = await compact();
   assert.equal(small.status, 400);
   assert.match(small.body.error, /Nothing to compact/);
-  const log = app.runtime.plugins.ctx.harnessSessions.log(session.id);
+  const log = app.runtime.ctx.harnessSessions.log(session.id);
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
   log.append(
     messageRecord({
@@ -508,8 +508,8 @@ test('manual compaction preserves message identities and reports usage without m
     }),
   );
   for (let turn = 0; turn < 6; turn++)
-    await sendRun(app.runtime.plugins.ctx, session.id, 'Turn ' + turn + ' ' + 'more context '.repeat(100));
-  const before = conversationHistory(app.runtime.plugins.ctx, session.id).timeline.filter(isViewMessage);
+    await sendRun(app.runtime.ctx, session.id, 'Turn ' + turn + ' ' + 'more context '.repeat(100));
+  const before = conversationHistory(app.runtime.ctx, session.id).timeline.filter(isViewMessage);
   const stats = () => request('/sessions/' + session.id + '/context');
   const { body: beforeStats } = await stats();
   assert.equal(beforeStats.steps, 6);
@@ -544,12 +544,9 @@ test('manual compaction preserves message identities and reports usage without m
   assert.match(JSON.stringify(mock.requests.at(-1)), /Image 1 offloaded/);
   assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /iVBORw0KGgo=/);
   assert.ok(log.entries().some((entry) => contextSplice(entry) !== undefined));
-  assert.deepEqual(
-    conversationHistory(app.runtime.plugins.ctx, session.id).timeline.filter(isViewMessage),
-    before,
-  );
+  assert.deepEqual(conversationHistory(app.runtime.ctx, session.id).timeline.filter(isViewMessage), before);
   assert.ok(modelMessages(log).length < before.length);
-  const projection = conversationHistory(app.runtime.plugins.ctx, session.id);
+  const projection = conversationHistory(app.runtime.ctx, session.id);
   assert.match(JSON.stringify(modelMessages(log)[0]), /Summary of earlier conversation/);
   const checkpoints = projection.timeline.filter(
     (entry) =>

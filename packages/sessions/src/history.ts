@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
-import { pluginIdPattern, isScopeAddress } from '@mini-harness/plugin-api/selection';
+import { pluginIdPattern, isScopeAddress } from '@mini-harness/cordis-include/profile';
 import { randomBytes } from 'node:crypto';
 import { attachmentIdPattern } from './persistence.ts';
 import { displayContent } from './projection.ts';

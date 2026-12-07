@@ -6,21 +6,23 @@ Application, workspace and session entries use the same Cordis plugin contract. 
 
 At the application level, disable the existing provider and enable its replacement in one update. Two providers of the same service in one Context conflict.
 
-A child scope explicitly isolates the services it overrides. Add a scopes map to the Profile's `cordis.patch.yml`, using an actual workspace or session ID:
+The shipped base Profile includes `mini-harness/plugins/profile-scopes`. Include this entry in custom Profiles that use scoped composition. Declare resource groups under the scope binding Entry with the actual workspace or session ID, and use `isolate` for the services the child overrides.
 
 ```yaml
-scopes:
-  workspace:0123456789abcdef0123456789abcdef:
-    isolate: [exampleGreeting]
+plugins:
+  - id: core:profile-scopes
     entries:
-      workspace-greeting:
-        name: '@example/greeting'
-        disabled: false
+      - id: workspace:0123456789abcdef0123456789abcdef
+        module: cordis:group
+        isolate: [exampleGreeting]
+        entries:
+          - id: workspace-greeting
+            module: '@example/greeting'
 ```
 
-Inheritance follows application → workspace → ancestor session → session. Only the named services are masked. If an isolated replacement is unavailable, the child does not fall back to its parent; removing the isolation declaration restores inheritance. Sibling scopes are unaffected. The `entries` field is a map keyed by Entry ID, unlike the top-level YAML `plugins` list. [Profiles](profiles.md#layer-precedence) documents replacement of the scopes map across layers.
+Inheritance follows application → workspace → ancestor session → session. Only the named services are masked. If an isolated replacement is unavailable, the child does not fall back to its parent; removing the isolation declaration restores inheritance. Sibling scopes are unaffected. The `entries` list follows the same Entry and layer rules as the top-level `plugins` list. See [Profiles](profiles.md#compose-bundles-and-entries).
 
-Configured compositions are ordinary Cordis consumers of their namespace owner and configured ancestors. They activate when those dependencies and resources exist. Unconfigured resources do not allocate plugin trees or one Cordis service per historical record. A rejected composition update restores the prior entries; changing the live composition owner itself requires a Profile restart.
+The scope plugin binds configured resource addresses to Cordis groups. A scoped Entry's runtime ID follows its declaration path, including the scope binding Entry and resource address. Runtime ancestry is derived from the domain rather than duplicated in YAML. Only configured scopes and the resource bindings they depend on are tracked. A rejected update reconciles the groups back to the accepted configuration.
 
 ## Resolve a configured composition
 
@@ -30,7 +32,7 @@ In a runtime handler, wait for the requested address to settle before using its 
 import type { Context } from 'mini-harness/cordis';
 import type { ScopeAddress } from 'mini-harness/configuration';
 import type { ModelChoice } from 'mini-harness/llm/vocabulary';
-import 'mini-harness/models';
+import type { ModelCatalogPort } from 'mini-harness/models';
 
 export async function resolveModel(
   ctx: Context,
@@ -39,7 +41,8 @@ export async function resolveModel(
   signal: AbortSignal,
 ) {
   await ctx.harnessProfileScopes.prepare(address, signal);
-  return ctx.harnessProfileScopes.context(address).harnessModels.resolve(choice);
+  const models: ModelCatalogPort = ctx.harnessProfileScopes.context(address).harnessModels;
+  return models.resolve(choice);
 }
 ```
 
@@ -51,7 +54,7 @@ Preparing configuration is a runtime operation, not a plugin-setup dependency su
 
 Workspaces and Sessions own resource identity and ancestry. Each domain registers one namespace resolver with `harnessProfileScopes.register(owner, namespace, resolve)`. It resolves an address to `{ key, parent? }`, or returns `undefined` for an absent resource. After membership or ancestry changes, the owner notifies `changed(address)`.
 
-Plugins watches configured compositions and the ancestor bindings they need. An absent resource leaves its composition inactive. Unloading the domain owner releases its resolver and dependent compositions while retaining their configuration; unrelated siblings continue. Deleting the resource also removes its scoped configuration and private plugin data through the domain deletion workflow. [Session coordination](subsystems/sessions.md) covers the durable deletion order.
+An absent resource leaves its group inactive. Unloading a resolver owner drops the groups that depend on it and retains their configuration. Resource deletion calls `harnessProfileScopes.forget` to remove the configuration and private data. See [Session coordination](subsystems/sessions.md) for the durable deletion order.
 
 The built-in workspace catalog, session registry and model store are application resource owners. Mount each once in the application composition. Scoped model sources, adapters and tools can inherit these resources and register their own capabilities. Plugins with independent persistent state use their entry-specific plugin data directory.
 

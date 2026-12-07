@@ -5,6 +5,7 @@ import type { SettingsContribution } from 'mini-harness/ui-settings';
 import type { MessageAction } from 'mini-harness/conversation/history';
 
 import { browserPluginId, browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
+import { browserRequest } from 'mini-harness/ui-runtime/http';
 
 import { replaceComposer } from './web/composer.ts';
 
@@ -19,11 +20,15 @@ export const inject = [
   'miniRunProjection',
 ];
 
-export function apply(ctx: Context, config: { replaceComposer: boolean }) {
+export async function apply(ctx: Context, config: { replaceComposer: boolean }) {
   const ui: BrowserPrimitives = ctx.miniPrimitives;
   const { miniComposer } = ctx;
   const signal = ctx.fiber.signal;
   const id = browserPluginId(ctx);
+  const status = await browserRequest<{ replaceComposer: boolean }>(
+    ctx,
+    '/extensions/' + encodeURIComponent(id) + '/status',
+  );
   if (config.replaceComposer) replaceComposer(ctx);
   const panel = document.createElement('section');
   panel.tabIndex = -1;
@@ -50,7 +55,12 @@ export function apply(ctx: Context, config: { replaceComposer: boolean }) {
       {
         id: 'example-info',
         sectionId: 'browser-panel',
-        render: () => ui.status('The example panel can also replace the conversation composer.'),
+        render: () =>
+          ui.status(
+            status.replaceComposer
+              ? 'The host has enabled the replacement composer.'
+              : 'The example panel can also replace the conversation composer.',
+          ),
       } satisfies SettingsContribution,
       browserPluginSettings(ctx),
     ),

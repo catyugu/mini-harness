@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, existsSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { runTool } from '@mini-harness/tools/execution';
@@ -13,17 +13,15 @@ test('the web Profile runs end to end with a replacement session backend', async
       new URL('../support/session-persistence.js', import.meta.url),
       join(profile, 'memory-sessions.js'),
     );
-    writeFileSync(
-      join(profile, 'cordis.patch.yml'),
-      JSON.stringify({
-        plugins: [
-          { id: 'session-fs', disabled: true },
-          { id: 'memory-sessions', name: './memory-sessions.js' },
-        ],
-      }),
+    const file = join(profile, 'cordis.yml');
+    const settings = JSON.parse(readFileSync(file, 'utf8'));
+    settings.plugins.push(
+      { id: 'session-fs', disabled: true },
+      { id: 'memory-sessions', module: './memory-sessions.js' },
     );
+    writeFileSync(file, JSON.stringify(settings));
   });
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   const sessions = ctx.harnessSessions;
   const id = sessions.create().id;
   const child = sessions.create({ parentId: id });
@@ -121,7 +119,7 @@ test('the web Profile runs end to end with a replacement session backend', async
 
 test('a corrupt log remains in the catalog, is isolated from healthy history and is deletable', async (t) => {
   const { app, paths } = await fixture(t);
-  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const sessions = app.runtime.ctx.harnessSessions;
   const damaged = sessions.create({ workspaceId: null, title: 'Damaged' });
   const healthy = sessions.create({ workspaceId: null, title: 'Healthy' });
   sessions.log(damaged.id).append({ type: 'branch' });
@@ -131,7 +129,7 @@ test('a corrupt log remains in the catalog, is isolated from healthy history and
   appendFileSync(file, '{"checksum":"invalid"}\n');
   await app.runtime.start();
 
-  const restored = app.runtime.plugins.ctx.harnessSessions;
+  const restored = app.runtime.ctx.harnessSessions;
   assert.deepEqual(
     restored.list().map(({ id }) => id),
     [damaged.id, healthy.id],
@@ -147,7 +145,7 @@ test('a corrupt log remains in the catalog, is isolated from healthy history and
 
 test('export rejects a replaced JSONL file while a writer is open', async (t) => {
   const { app, paths } = await fixture(t);
-  const sessions = app.runtime.plugins.ctx.harnessSessions;
+  const sessions = app.runtime.ctx.harnessSessions;
   const { id } = sessions.create({ workspaceId: null });
   const log = sessions.log(id);
   log.append({ type: 'plugin-record', namespace: 'test', data: 'original' });

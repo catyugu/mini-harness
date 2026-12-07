@@ -1,6 +1,6 @@
 # UI Runtime
 
-Starts the browser's Cordis graph and connects it to the server. It owns browser authentication setup, graph reconciliation, stylesheet lifetime, authenticated request helpers and delivery of projection invalidations. Feature plugins own their snapshots and views; Plugins owns the graph published by the server.
+Starts the browser's Cordis graph and connects it to the server. It owns browser authentication setup, graph reconciliation, stylesheet lifetime, authenticated request helpers and delivery of projection invalidations. Feature plugins own their snapshots and views. UI Gateway publishes the browser graph derived from the Profile.
 
 ## Public browser SDK
 
@@ -24,7 +24,7 @@ For a feature-owned projection, inject `miniProjections` and retain the registra
 
 Transient change-feed disconnections retry with a fresh revision snapshot. Projection failures are isolated: one owner's failed synchronization does not prevent other owners from refreshing. Feature stores decide how to combine full and resource-specific refreshes; the internal [`RemoteStore`](src/browser/remote-store.ts) is used by built-in features and is not a separate SDK export.
 
-The runtime has no Profile Entry or configuration of its own: Host serves its startup assets and UI Gateway supplies the bootstrap and change feed. Scope-specific feature routes use the same authenticated request contract.
+The Web listener serves the runtime's startup assets. UI Gateway supplies the bootstrap and change feed. Scope-specific feature routes use the same authenticated request contract.
 
 ## Verification
 

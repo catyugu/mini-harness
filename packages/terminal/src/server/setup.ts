@@ -7,13 +7,12 @@ import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
-import { setupApprovals } from './approval.ts';
+import { setupApprovals, type ShellApprovals } from './approval.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
-import type { ShellDialect, ShellSetting } from '../shared/dialects.ts';
+import type { ShellDialect, ShellInfo, ShellSetting } from '../shared/dialects.ts';
 
 export function setup(ctx: Context) {
-  ctx.effect(() => ctx.harnessChanges.register('files'));
   const sessions = ctx.harnessSessions;
   const options = ctx.fiber.effectiveConfig as {
     shell: ShellSetting;
@@ -24,9 +23,7 @@ export function setup(ctx: Context) {
   };
   const approvals = setupApprovals(ctx, options.approvalTimeoutMs);
   const shells = discoverShells(options.shell, options.executables);
-  ctx.inject(['harnessRoutes'], (web) => {
-    web.effect(() => web.harnessRoutes.register('GET', '/api/shell/dialects', shells.info));
-  });
+  ctx.provide('harnessTerminal', { approvals, dialects: shells.info });
   if (!shells.available.length) return;
   registerTerminalTools(ctx, shells, approvals, options.maxOutputBytes);
   const tool = (sessionId: string, caller = ctx) =>
@@ -116,7 +113,7 @@ export function setup(ctx: Context) {
           } finally {
             if (directory) await rm(directory, { recursive: true, force: true });
             const workspaceId = sessions.get(sessionId)?.workspaceId;
-            if (workspaceId) ctx.harnessChanges.invalidate('files', workspaceId);
+            if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
           }
         }),
     });
@@ -124,7 +121,16 @@ export function setup(ctx: Context) {
     ctx.harnessTools.register({
       name: 'shell',
       resolve: tool,
-      visible: (id) => Boolean(sessions.get(id)?.workspaceId),
+      visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
     }),
   );
+}
+
+declare module 'mini-harness/cordis' {
+  interface Context {
+    harnessTerminal: {
+      approvals: Pick<ShellApprovals, 'list' | 'decide' | 'revoke'>;
+      dialects(): ShellInfo[];
+    };
+  }
 }

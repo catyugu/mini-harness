@@ -49,6 +49,7 @@ export class SessionRegistry implements Sessions {
     private readonly persistence: SessionPersistence,
     private readonly workspaceService: () => WorkspacePort | undefined = () => undefined,
     private readonly forgetScopes?: (keys: ScopeAddress[]) => Promise<void>,
+    private readonly assertDeletable?: () => void,
   ) {
     this.state = persistence.loadCatalog();
     validateCatalog(this.state, workspaceService());
@@ -451,6 +452,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private deleteOwnedTree(ids: string[]) {
+    this.assertDeletable?.();
     const operation = this.deleteTree(ids).finally(() => this.deletions.delete(operation));
     this.deletions.add(operation);
     return operation;

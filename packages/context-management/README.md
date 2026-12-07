@@ -1,6 +1,6 @@
 # Context Management
 
-The optional base Profile plugin prepares final model requests, prunes tool output, offloads historical images, compacts history, and handles model input limit errors. The LLM request executor owns retry attempts. Context Management measures requests and projects statistics from the durable request and attempt records in the Session Log.
+The optional base Profile plugin prepares final model requests, prunes tool output, offloads historical images, compacts history, and handles model input limit errors. The LLM request executor owns retry attempts. Context Management measures requests and derives statistics from durable request and attempt records in the Session Log. Its service supplies settings, statistics and manual compaction. The `context-management-web` adapter uses that service to provide HTTP routes, projection revisions and a browser contribution.
 
 Context Management uses the adapter's input counter when available. Otherwise it estimates tokens from native content and calibrates the estimate against the most recent same-model attempt with known provider input usage and a recorded uncalibrated estimate. Input usage counts cache reads and writes once. Model context and output limits must be configured. Manual compaction commits its measurement with the replacement.
 

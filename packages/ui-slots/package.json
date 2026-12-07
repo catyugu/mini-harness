@@ -4,15 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser/api": "./src/browser/api.ts"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/ui-slots": "./src/manifest.ts"
-    }
+    "./browser/api": "./src/browser/api.ts",
+    "./plugin/ui-slots": "./src/browser/setup.ts",
+    "./sdk/ui-slots": "./src/browser/api.ts"
   },
   "dependencies": {
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*"
   }
 }

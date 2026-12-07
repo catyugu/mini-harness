@@ -61,8 +61,9 @@ function references(file: string) {
 
 function workspaceTarget(specifier: string, file: string) {
   const [owner, ...parts] = specifier.slice(prefix.length).split('/');
-  const entry = manifests.get(owner)?.exports?.['./' + parts.join('/')];
-  const directory = join(packages, owner);
+  const directory = manifests.has(owner) ? join(packages, owner) : join(root, 'vendor', owner);
+  const manifest = manifests.get(owner) ?? readManifest(join(directory, 'package.json'));
+  const entry = manifest.exports?.[parts.length ? './' + parts.join('/') : '.'];
   const target = entry && resolve(directory, entry);
   assert.ok(
     target && target.startsWith(directory + sep) && existsSync(target),
@@ -162,6 +163,17 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
   }
   for (const file of browserRoots) checkBrowser(file);
 
+  for (const { name } of readdirSync(join(root, 'vendor'), { withFileTypes: true })) {
+    const manifest = readManifest(join(root, 'vendor', name, 'package.json'));
+    declared.set(
+      name,
+      new Set(
+        Object.keys(manifest.dependencies ?? {})
+          .filter((key) => key.startsWith(prefix))
+          .map((key) => key.slice(prefix.length)),
+      ),
+    );
+  }
   checkCycles(declared);
   assert.ok(
     Object.keys(readManifest(join(root, 'package.json')).dependencies ?? {}).every(

@@ -20,7 +20,7 @@ test('HTTP shutdown cancels active requests and closes projection streams', { ti
   const requestEntered = new Promise<void>((resolve) => {
     markEntered = resolve;
   });
-  const release = app.runtime.plugins.ctx.harnessRoutes.register(
+  const release = app.runtime.ctx.harnessRoutes.register(
     'GET',
     '/api/fixture-pending',
     async ({ signal }) => {

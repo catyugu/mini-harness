@@ -1,3 +1,2 @@
-export { Entry, type EntryOptions } from './entry.ts'
-export { EntryTree } from './tree.ts'
-export { EntryGroup } from './group.ts'
+export { Entry, pluginModule, type EntryOptions, type LoadedModule, type ModuleResolver } from './entry.ts'
+export { EntryTree, EntryUpdateError, type EntryComposition } from './tree.ts'

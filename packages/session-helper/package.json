@@ -3,13 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "dependencies": {
-    "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*"
+  "exports": {
+    "./plugin/session-helper": "./src/browser/setup.ts"
   },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/session-helper": "./src/manifest.ts"
-    }
+  "dependencies": {
+    "@mini-harness/ui-runtime": "workspace:*"
   }
 }

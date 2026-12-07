@@ -32,7 +32,7 @@ Conversation Execution saves Run admission and settlement as session-scoped reco
 
 `runs/input-accepted` observes a committed input, including revisions. Its `inputEntryId` identifies the durable message. Strategies that select a model include it. `runs/ended` publishes the durable settlement. Both Cordis events reach observers in the conversation scope.
 
-Conversation Execution owns visible transcript projection and revision preparation. Its HTTP routes expose those capabilities alongside submission, status, cancellation and the queue. A revision changes the selected branch, so replay emits a current branch snapshot when a cursor crosses a committed revision.
+Conversation Execution owns visible transcript projection and revision preparation. It emits `conversation/inbox-changed` when the Session Log commits a queue operation or acknowledges delivery. A revision changes the selected branch, so replay emits a current branch snapshot when a cursor crosses a committed revision.
 
 ## Execution strategy
 
@@ -71,7 +71,7 @@ See [execution](../../docs/subsystems/execution.md) and [the Session Log format]
 
 ## Conversation tool policy
 
-The default policy plugin provides `harnessToolPolicy` for tool admission and `harnessConversationPermissions` for the conversation's persisted mode. Read-only mode restricts descendants to tools tagged `readOnly`. The policy stores the mode in a keyed, session-scoped record and owns its HTTP routes. It emits `conversation/permission-changed` after a new mode is committed.
+The default policy plugin provides `harnessToolPolicy` for tool admission and `harnessConversationPermissions` for the conversation's persisted mode. Read-only mode restricts descendants to tools tagged `readOnly`. The policy stores the mode in a keyed, session-scoped record. It emits `conversation/permission-changed` after a new mode is committed.
 
 Conversation Execution stores acceptance, pause, cancellation and failed delivery as session-scoped records. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs.
 

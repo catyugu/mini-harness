@@ -1,3 +1,4 @@
+import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
 import { conversationHistory, sendRun } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
 import test from 'node:test';
@@ -33,54 +34,55 @@ test('appearance, parallelism and child defaults update without interrupting a r
     rmSync(root, { recursive: true, force: true });
   });
   await runtime.start();
-  const item = runtime.plugins.ctx.harnessSessions.create();
-  const pending = sendRun(runtime.plugins.ctx, item.id, 'Hold');
+  const item = runtime.ctx.harnessSessions.create();
+  const pending = sendRun(runtime.ctx, item.id, 'Hold');
   await waiting;
-  const original = runtime.plugins.ctx.harnessSessions.log(item.id);
+  const original = runtime.ctx.harnessSessions.log(item.id);
   await runtime.configuration.update({
-    entries: { theme: { config: { appearance: 'dark' } }, subagents: { config: { maxParallel: 2 } } },
+    plugins: [
+      { id: 'theme', config: { appearance: 'dark' } },
+      { id: 'subagents', config: { maxParallel: 2 } },
+    ],
   });
-  assert.equal(runtime.settings.entries['theme']?.config?.appearance, 'dark');
-  assert.strictEqual(runtime.plugins.ctx.harnessSessions.log(item.id), original);
-  assert.equal(runtime.settings.entries.subagents?.config?.maxParallel, 2);
-  assert.equal(Boolean(runtime.plugins.ctx.harnessConversationExecution.currentRun(item.id)), true);
+  assert.equal(runtime.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
+  assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);
+  assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.maxParallel, 2);
+  assert.equal(Boolean(runtime.ctx.harnessConversationExecution.currentRun(item.id)), true);
   await assert.rejects(
-    runtime.configuration.update({
-      entries: { subagents: { config: { model: { provider: 'missing', id: 'unavailable' } } } },
-    }),
+    runtime.configuration.patchConfig(['subagents'], { model: { provider: 'missing', id: 'unavailable' } }),
     /Unknown child model/,
   );
   await assert.rejects(
-    runtime.configuration.update({
-      entries: { subagents: { config: { model: { provider: 'local-mock', id: 'unavailable' } } } },
+    runtime.configuration.patchConfig(['subagents'], {
+      model: { provider: 'local-mock', id: 'unavailable' },
     }),
     /Unknown child model/,
   );
-  assert.equal(runtime.settings.entries.subagents?.config?.model, undefined);
-  assert.equal(runtime.settings.entries.subagents?.config?.maxParallel, 2);
-  await runtime.configuration.update({ entries: { files: { disabled: true } } });
-  assert.equal(runtime.settings.entries.files?.disabled, true);
-  assert.equal(Boolean(runtime.plugins.ctx.harnessConversationExecution.currentRun(item.id)), true);
+  assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
+  assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.maxParallel, 2);
+  await runtime.configuration.update({ plugins: [{ id: 'files', disabled: true }] });
+  assert.equal(runtime.settings.plugins.find(({ id }) => id === 'files')?.disabled, true);
+  assert.equal(Boolean(runtime.ctx.harnessConversationExecution.currentRun(item.id)), true);
   release();
   assert.equal(await pending, 'Done');
-  const firstMessage = conversationHistory(runtime.plugins.ctx, item.id).timeline.filter(isViewMessage)[0].id;
+  const firstMessage = conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0].id;
   await runtime.configuration.update({
-    entries: { files: { disabled: true }, 'session-helper': { disabled: true } },
+    plugins: [
+      { id: 'files', disabled: true },
+      { id: 'session-helper', disabled: true },
+    ],
   });
-  await sendRun(runtime.plugins.ctx, item.id, 'After the policy changes');
-  assert.equal(
-    conversationHistory(runtime.plugins.ctx, item.id).timeline.filter(isViewMessage)[0].id,
-    firstMessage,
-  );
-  assert.strictEqual(runtime.plugins.ctx.harnessSessions.log(item.id), original);
+  await sendRun(runtime.ctx, item.id, 'After the policy changes');
+  assert.equal(conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0].id, firstMessage);
+  assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);
   const advertised = mock.requests.at(-1)?.tools as { function: { name: string } }[];
   assert.equal(
     advertised.some(({ function: tool }) => tool.name === 'read'),
     false,
   );
   assert.ok(
-    !runtime.plugins.ctx.harnessTools
-      .list({ resourceId: item.id, scope: runtime.plugins.ctx.harnessSessions.runScope(item.id) })
+    !runtime.ctx.harnessTools
+      .list({ resourceId: item.id, scope: runtime.ctx.harnessSessions.runScope(item.id) })
       .map(({ name }) => name)
       .includes('read'),
   );
@@ -122,38 +124,50 @@ test(
       "export default () => globalThis[Symbol.for('mini-harness-test-admission')]();",
     );
     await runtime.start();
-    const target = runtime.plugins.ctx.harnessSessions.create();
-    const obsolete = runtime.plugins.ctx.harnessSessions.create();
+    const target = runtime.ctx.harnessSessions.create();
+    const obsolete = runtime.ctx.harnessSessions.create();
     const obsoleteScope = `session:${obsolete.id}` as const;
-    const obsoleteConfig = { entries: {} };
-    await runtime.configuration.update({ scopes: { [obsoleteScope]: obsoleteConfig } });
+    const obsoleteConfig = { entries: [] };
+    await runtime.configuration.update({ plugins: [scopeComposition({ [obsoleteScope]: obsoleteConfig })] });
     const otherDirectory = join(root, 'other');
     mkdirSync(otherDirectory);
-    const otherWorkspace = runtime.plugins.ctx.harnessWorkspaces.register(otherDirectory);
-    const other = runtime.plugins.ctx.harnessSessions.create({ workspaceId: otherWorkspace.id });
+    const otherWorkspace = runtime.ctx.harnessWorkspaces.register(otherDirectory);
+    const other = runtime.ctx.harnessSessions.create({ workspaceId: otherWorkspace.id });
     const workspace = `workspace:${target.workspaceId}` as const;
     const updating = runtime.configuration.update({
-      scopes: {
-        [workspace]: { entries: { staged: { name: '../../plugins/staged', disabled: false } } },
-        [obsoleteScope]: obsoleteConfig,
-      },
+      plugins: [
+        scopeComposition({
+          [workspace]: {
+            entries: [{ id: 'staged', module: '../../plugins/staged/plugin.js', disabled: false }],
+          },
+          [obsoleteScope]: obsoleteConfig,
+        }),
+      ],
     });
     let targetRun: Promise<string>;
     let sibling: Promise<string>;
     let deletion: Promise<string[]>;
     try {
       await entered;
-      targetRun = sendRun(runtime.plugins.ctx, target.id, 'Wait for the new composition');
-      assert.equal(runtime.plugins.ctx.harnessConversationExecution.info(target.id)?.state, 'queued');
-      sibling = sendRun(runtime.plugins.ctx, other.id, 'Unaffected workspace');
-      deletion = runtime.plugins.ctx.harnessSessions.delete([obsolete.id]);
+      targetRun = sendRun(runtime.ctx, target.id, 'Wait for the new composition');
+      assert.equal(runtime.ctx.harnessConversationExecution.info(target.id)?.state, 'queued');
+      sibling = sendRun(runtime.ctx, other.id, 'Unaffected workspace');
+      deletion = runtime.ctx.harnessSessions.delete([obsolete.id]);
     } finally {
       release();
     }
     await updating;
     assert.deepEqual(await deletion, [obsolete.id]);
-    assert.equal((await storedProfile(paths)).scopes[obsoleteScope], undefined);
-    assert.equal((await storedProfile(paths)).scopes[workspace]?.entries?.staged?.disabled, false);
+    assert.equal(
+      scopeDeclarations(await storedProfile(paths)).find(({ id }) => id === obsoleteScope),
+      undefined,
+    );
+    assert.equal(
+      scopeDeclarations(await storedProfile(paths))
+        .find(({ id }) => id === workspace)
+        ?.entries?.find(({ id }) => id === 'staged')?.disabled,
+      false,
+    );
     assert.equal(await sibling, 'Mock response');
     assert.equal(await targetRun, 'Mock response');
   },

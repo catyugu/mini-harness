@@ -8,13 +8,9 @@
     "./projection-api": "./src/projection-api.ts",
     "./projection-notice": "./src/shared/projection-notice.ts",
     "./routes": "./src/routes.ts",
-    "./runtime": "./src/runtime.ts"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/http-routing": "./src/runtime.ts#http",
-      "@mini-harness/transport-runtime": "./src/runtime.ts"
-    }
+    "./plugin/http-routing": "./src/http-routing.ts",
+    "./plugin/transport-runtime": "./src/runtime.ts",
+    "./sdk/transport": "./src/routes.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*"

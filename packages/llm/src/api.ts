@@ -320,5 +320,6 @@ declare module 'mini-harness/cordis' {
   interface Events {
     'models/source-changed'(kind: 'catalog' | 'auth'): void | Promise<void>;
     'models/catalog-changed'(): void | Promise<void>;
+    'models/auth-changed'(): void | Promise<void>;
   }
 }

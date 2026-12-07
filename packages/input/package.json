@@ -5,12 +5,9 @@
   "type": "module",
   "exports": {
     "./message": "./src/message.ts",
-    "./prepare": "./src/prepare.ts"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/attachment-input": "./src/manifest.ts"
-    }
+    "./prepare": "./src/prepare.ts",
+    "./plugin/attachment-input": "./src/browser/setup.ts",
+    "./sdk/input": "./src/message.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

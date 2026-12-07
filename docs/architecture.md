@@ -1,13 +1,14 @@
 # Architecture
 
-mini-harness is a native agent harness distributed as one npm package. The application is a composition of Cordis plugins rather than a fixed product kernel. The private packages define source ownership; the root package.json defines the public installed SDK.
+mini-harness is a native agent harness distributed as one npm package. The application is a composition of Cordis plugins. The private workspace packages define source ownership. The build assembles the installed manifest and its public exports in `dist`. See [Distribution](development.md#distribution).
 
 ## Boundaries and dependency direction
 
 ```mermaid
 flowchart TD
-  Host --> Plugins
-  Plugins --> Cordis
+  Host --> Cordis
+  PluginManager --> Host
+  PluginManager --> UIGateway
   Agent --> LLM
   Agent --> Tools
   ConversationExecution --> Sessions
@@ -37,16 +38,17 @@ Runtime capabilities supply Cordis composition, task scheduling, transports and 
 
 ```mermaid
 flowchart TD
-  CLI --> Profile[Named Profile and layers]
-  Profile --> Host[Host and module resolver]
-  Host --> Server[Server Cordis Entry Tree]
-  Server --> Gateway[Web gateway]
+  CLI --> Host
+  Host --> Profile[Profile YAML and layers]
+  Profile --> Loader[Server Cordis Loader]
+  Loader --> Services[Server plugins]
+  Services --> Gateway[Optional Web Gateway]
+  Services --> Headless[Optional one-shot headless runner]
   Gateway --> Browser[Browser Cordis Entry Tree]
-  Server --> Services[Feature services]
   Browser --> Views[Layout and UI contributions]
 ```
 
-The launcher supplies paths, process controls and the Profile. Native declarations are mounted through Cordis dependency injection, with scoped replacements in child Contexts. The browser composes its own graph from the published bootstrap. Configuration updates reconcile a candidate before committing it. Disposal follows activation ownership and drains affected work; see [composition](subsystems/composition.md) and [Cordis](cordis.md).
+The launcher supplies paths and process controls. Host mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web Gateway publishes the browser composition from the Profile and Loader state. Each browser mounts that composition in its own Context. Configuration changes reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
 
 ## Message execution
 
@@ -69,31 +71,33 @@ A Run is a Task with a conversation-specific lane and durable projection. Conver
 
 ## State ownership
 
-| State or resource                                                                  | Owner                        |
-| ---------------------------------------------------------------------------------- | ---------------------------- |
-| Profile layer loading and accepted YAML persistence                                | Host                         |
-| Service activation, injection, effects and Entry lifecycle                         | Cordis                       |
-| Configuration reconciliation, plugin resolution, scope bindings and browser assets | Plugins                      |
-| Workspace identity and canonical roots                                             | Workspaces                   |
-| Conversation identity, titles, ancestry, branch history and attachments            | Sessions                     |
-| Physical conversation storage                                                      | Session Persistence provider |
-| Live task state, exclusive lanes, capacity and settlement                          | Tasks                        |
-| Run admission, settlement, replay, inbox delivery, revisions and transcript        | Conversation Execution       |
-| Independent tool work, output and completion delivery                              | Background                   |
-| Child delegation, concurrency policy and completion delivery                       | Subagents                    |
-| Context preparation policy, token meter and derived usage statistics               | Context Management           |
-| Tool registrations and invocation contract                                         | Tools                        |
-| Provider credentials/catalog, recent application model                             | Models                       |
-| Shell approvals, conversation terminal IDs and command output                      | Terminal                     |
-| Subprocess and PTY resources                                                       | Process                      |
-| HTTP registrations and projection revisions                                        | Transport                    |
-| Selected workspace and conversation IDs                                            | Selection                    |
-| Browser Session metadata and list summaries                                        | Sessions Data                |
-| Current Run history, live replay and queue projection                              | Run Projection               |
-| Drafts, sending mode and input submission                                          | Composer                     |
-| Workspace-owned open tabs and page/dialog contributions                            | UI Layout                    |
-| Slot registry, contributions and renderer lifetime                                 | UI Slots                     |
-| Theme configuration and visual tokens                                              | UI Theme                     |
+| State or resource                                                           | Owner                        |
+| --------------------------------------------------------------------------- | ---------------------------- |
+| Profile layers, module resolution and accepted YAML persistence             | Host                         |
+| Entry Tree, module activation, reconciliation and scoped groups             | Cordis Loader                |
+| Service injection and Fiber effects                                         | Cordis                       |
+| Persistent resource scope bindings and plugin-private data                  | Plugin API                   |
+| Browser bootstrap, assets, Web listener and instance credential             | UI Gateway                   |
+| Workspace identity and canonical roots                                      | Workspaces                   |
+| Conversation identity, titles, ancestry, branch history and attachments     | Sessions                     |
+| Physical conversation storage                                               | Session Persistence provider |
+| Live task state, exclusive lanes, capacity and settlement                   | Tasks                        |
+| Run admission, settlement, replay, inbox delivery, revisions and transcript | Conversation Execution       |
+| Independent tool work, output and completion delivery                       | Background                   |
+| Child delegation, concurrency policy and completion delivery                | Subagents                    |
+| Context preparation policy, token meter and derived usage statistics        | Context Management           |
+| Tool registrations and invocation contract                                  | Tools                        |
+| Provider credentials/catalog, recent application model                      | Models                       |
+| Shell approvals, conversation terminal IDs and command output               | Terminal                     |
+| Subprocess and PTY resources                                                | Process                      |
+| HTTP registrations and projection revisions                                 | Transport                    |
+| Selected workspace and conversation IDs                                     | Selection                    |
+| Browser Session metadata and list summaries                                 | Sessions Data                |
+| Current Run history, live replay and queue projection                       | Run Projection               |
+| Drafts, sending mode and input submission                                   | Composer                     |
+| Workspace-owned open tabs and page/dialog contributions                     | UI Layout                    |
+| Slot registry, contributions and renderer lifetime                          | UI Slots                     |
+| Theme configuration and visual tokens                                       | UI Theme                     |
 
 The owner exposes the authoritative contract; a derived view, historical record or transport projection is not another mutable owner.
 

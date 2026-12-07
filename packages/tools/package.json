@@ -6,13 +6,11 @@
   "exports": {
     "./api": "./src/api.ts",
     "./execution": "./src/execution.ts",
-    "./invocation": "./src/invocation.ts"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/tools": "./src/manifest.ts",
-      "@mini-harness/tool-executor": "./src/execution.ts#executor"
-    }
+    "./invocation": "./src/invocation.ts",
+    "./plugin/tool-executor": "./src/execution.ts",
+    "./plugin/tools": "./src/manifest.ts",
+    "./sdk/tools": "./src/api.ts",
+    "./sdk/tools/execution": "./src/execution.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

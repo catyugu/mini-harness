@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
-import { browserTest as test, settingsSection } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, settingsSection } from '../support/browser.ts';
 
 test('plugin settings keep their identity when renamed and disappear on disable', async ({
   page,
@@ -39,9 +39,7 @@ export function apply(ctx) {
 }
 `,
       );
-      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
-        plugins: [{ id: 'ui-example', name: '../../plugins/ui-example', client: true }],
-      });
+      addWebProfileEntries(paths, [{ id: 'ui-example', browser: '../../plugins/ui-example/web.js' }]);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);
@@ -66,8 +64,14 @@ test('a failed browser plugin reports the saved state and can be retried', async
       const folder = join(paths.plugins, 'retry-ui');
       mkdirSync(folder);
       writeFileSync(
-        join(folder, 'plugin.js'),
-        "import { defineConfig } from 'mini-harness/configuration';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));",
+        join(folder, 'plugin.mjs'),
+        `
+import { defineConfig } from 'mini-harness/configuration';
+import { readFileSync } from 'node:fs';
+export const metadata = { publicConfig: ['ready'] };
+export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
+export function apply() {}
+`,
       );
       writeFileSync(
         join(folder, 'schema.json'),
@@ -78,9 +82,8 @@ test('a failed browser plugin reports the saved state and can be retried', async
       );
       writeJson(join(folder, 'plugin.json'), {
         title: 'Retry UI',
-        browserDirectory: 'web',
+        browser: 'web.js',
       });
-      mkdirSync(join(folder, 'web'));
       writeFileSync(
         join(folder, 'web.js'),
         `
@@ -117,12 +120,10 @@ export function apply(ctx) {
 }
 `,
       );
-      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
-        plugins: [
-          { id: 'retry-ui', name: '../../plugins/retry-ui', disabled: true },
-          { id: 'retry-dependent', name: '../../plugins/retry-dependent', client: true },
-        ],
-      });
+      addWebProfileEntries(paths, [
+        { id: 'retry-ui', module: '../../plugins/retry-ui/plugin.mjs', disabled: true },
+        { id: 'retry-dependent', browser: '../../plugins/retry-dependent/web.js' },
+      ]);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);
@@ -139,7 +140,7 @@ export function apply(ctx) {
   const retry = await fetch(host.url + '/api/settings', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ entries: { 'retry-ui': { config: { ready: true } } } }),
+    body: JSON.stringify({ plugins: [{ id: 'retry-ui', config: { ready: true } }] }),
   });
   expect(retry.status, await retry.text()).toBe(200);
   await page.getByRole('button', { name: 'New conversation' }).click();
@@ -161,7 +162,6 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
     prepare(paths) {
       const folder = join(paths.plugins, 'replace-new');
       mkdirSync(folder);
-      writeJson(join(folder, 'plugin.json'), {});
       writeFileSync(
         join(folder, 'web.js'),
         `
@@ -180,18 +180,15 @@ export function apply(ctx) {
       cpSync(resolve('dist/docs/examples/browser-panel'), join(paths.plugins, 'browser-panel'), {
         recursive: true,
       });
-      writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), {
-        plugins: [
-          { id: 'composer-view', disabled: true },
-          { id: 'replace-new', name: '../../plugins/replace-new', client: true },
-          {
-            id: 'browser-panel',
-            name: '../../plugins/browser-panel',
-            client: true,
-            config: { replaceComposer: true },
-          },
-        ],
-      });
+      addWebProfileEntries(paths, [
+        { id: 'composer-view', disabled: true },
+        { id: 'replace-new', browser: '../../plugins/replace-new/web.js' },
+        {
+          id: 'browser-panel',
+          module: '../../plugins/browser-panel/plugin.js',
+          config: { replaceComposer: true },
+        },
+      ]);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);
@@ -222,11 +219,11 @@ export function apply(ctx) {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      entries: {
-        'replace-new': { disabled: true },
-        'browser-panel': { disabled: true },
-        'composer-view': { disabled: false },
-      },
+      plugins: [
+        { id: 'replace-new', disabled: true },
+        { id: 'browser-panel', disabled: true },
+        { id: 'composer-view', disabled: false },
+      ],
     }),
   });
   expect(settings.status).toBe(200);

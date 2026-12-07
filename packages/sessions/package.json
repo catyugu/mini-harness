@@ -10,14 +10,16 @@
     "./records": "./src/records.ts",
     "./display-record": "./src/shared/display-record.ts",
     "./persistence": "./src/persistence.ts",
-    "./jsonl": "./src/jsonl.ts"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/sessions": "./src/manifest.ts"
-    }
+    "./jsonl": "./src/jsonl.ts",
+    "./plugin/sessions": "./src/manifest.ts",
+    "./plugin/sessions-web": "./src/web.ts",
+    "./sdk/sessions": "./src/records.ts",
+    "./sdk/sessions/persistence": "./src/persistence.ts",
+    "./sdk/sessions/identity": "./src/shared/identity.ts",
+    "./sdk/sessions/display-record": "./src/shared/display-record.ts"
   },
   "dependencies": {
+    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",

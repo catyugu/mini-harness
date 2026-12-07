@@ -3,17 +3,7 @@ import type { ScopeKey } from './scopes.ts';
 import { Check } from 'typebox/value';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
-/** Configuration of one Cordis Entry, indexed by its stable ID in a Profile. */
-export interface EntryConfiguration {
-  name?: string;
-  client?: boolean;
-  disabled?: boolean;
-  live?: boolean;
-  config?: Record<string, unknown>;
-}
-
-/** Persistent address in a Profile, not a runtime scope key. */
-export type ScopeAddress = `${string}:${string}`;
+import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 
 /** A domain's binding from persistent composition to a runtime identity. */
 export interface ScopeBinding {
@@ -26,11 +16,13 @@ export type ScopeResolver = (id: string) => ScopeBinding | undefined;
 export interface ProfileScopes {
   /** Register a domain resolver for the lifetime of its owning Fiber. */
   register(owner: Context, namespace: string, resolve: ScopeResolver): () => void;
-  /** Notify configured compositions after a resource is added, removed or rebound. */
+  /** Notify configured compositions after membership changes. Lifecycle callbacks only schedule work. */
   changed(address: ScopeAddress): Promise<void>;
+  /** Wait for the composition from a runtime handler, subject to cancellation. */
   prepare(address: ScopeAddress, signal?: AbortSignal): Promise<void>;
   context(address?: ScopeAddress | null): Context;
   address(address: ScopeAddress): readonly ScopeAddress[];
+  forget(keys: readonly ScopeAddress[], signal: AbortSignal): Promise<void>;
 }
 
 declare module 'mini-harness/cordis' {
@@ -38,23 +30,11 @@ declare module 'mini-harness/cordis' {
     harnessProfileScopes: ProfileScopes;
   }
   interface Events {
-    'profile/scope-changed'(address: ScopeAddress): void | Promise<void>;
+    'profile/scopes-forgotten'(keys: readonly ScopeAddress[]): void;
   }
 }
 
-export interface ScopeSettings {
-  entries?: Record<string, EntryConfiguration>;
-  isolate?: string[];
-}
-
-export interface ProfileConfiguration {
-  entries: Record<string, EntryConfiguration>;
-  scopes: Partial<Record<ScopeAddress, ScopeSettings>>;
-}
-
-export function scopeAddresses(configuration: ProfileConfiguration) {
-  return Object.keys(configuration.scopes) as ScopeAddress[];
-}
+export type { ProfileConfiguration, ProfileEntry, ScopeAddress } from '@mini-harness/cordis-include/profile';
 
 /** A synchronous native Cordis configuration schema backed by JSON Schema. */
 export function defineConfig(

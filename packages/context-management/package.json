@@ -3,10 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/context-management": "./src/server/manifest.ts"
-    }
+  "exports": {
+    "./plugin/context-management": "./src/server/manifest.ts",
+    "./plugin/context-management-web": "./src/server/web.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

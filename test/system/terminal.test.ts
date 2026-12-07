@@ -1,3 +1,4 @@
+import { scopeComposition } from '../support/profile.ts';
 import type { Context } from 'mini-harness/cordis';
 import { runTool } from '@mini-harness/tools/execution';
 import { seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';
@@ -89,7 +90,7 @@ async function decideApproval(request: Request, id: string, choice: 'once' | 'de
 
 test('read-only ancestry hides Shell even for a child with Full access', async (t) => {
   const { app, mock } = await fixture(t);
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   const { id } = ctx.harnessSessions.create();
   const child = ctx.harnessSessions.create({ parentId: id });
   ctx.harnessConversationPermissions.set(id, 'readOnly');
@@ -102,7 +103,7 @@ test('read-only ancestry hides Shell even for a child with Full access', async (
 
 test('Shell preserves native workspace and environment', async (t) => {
   const { app, paths, request } = await fixture(t);
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   const previous = process.env.MINI_HARNESS_TEST_ENV;
   process.env.MINI_HARNESS_TEST_ENV = 'native-environment';
   t.after(() => {
@@ -156,9 +157,9 @@ test('Shell preserves native workspace and environment', async (t) => {
 
 test('independent shell calls use one task, retain output channels and do not duplicate process output', async (t) => {
   const { app, request } = await fixture(t);
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   await app.runtime.configuration.update({
-    entries: { terminal: { disabled: false, config: { timeoutMs: 1000 } } },
+    plugins: [{ id: 'terminal', disabled: false, config: { timeoutMs: 1000 } }],
   });
   const session = ctx.harnessSessions.create();
   ctx.harnessConversationPermissions.set(session.id, 'fullAccess');
@@ -195,10 +196,10 @@ test('foreground Shell streams live output and commits one final result', async 
   const { app, paths, request } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'shell', args: { command, timeoutMs: 15000 } },
   );
-  const { harnessConversationExecution: runs, harnessSessions: sessions } = app.runtime.plugins.ctx;
+  const { harnessConversationExecution: runs, harnessSessions: sessions } = app.runtime.ctx;
   const { id } = sessions.create();
   const events: StreamEvent[] = [];
-  const work = sendRun(app.runtime.plugins.ctx, id, 'Stream shell output', (event) => events.push(event));
+  const work = sendRun(app.runtime.ctx, id, 'Stream shell output', (event) => events.push(event));
   const release = () => writeFileSync(join(paths.cwd, 'release-shell-test'), '');
   try {
     await waitUntil(
@@ -230,7 +231,7 @@ test('foreground Shell streams live output and commits one final result', async 
 
 test('dangerous Shell commands require approval in Standard mode and expire without execution', async (t) => {
   const { app, paths, request } = await fixture(t);
-  const ctx = app.runtime.plugins.ctx;
+  const ctx = app.runtime.ctx;
   const session = ctx.harnessSessions.create();
   const shell = tool(ctx, session.id, 'shell');
   const target = join(paths.cwd, 'approval-target');
@@ -320,7 +321,9 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   assert.ok(!existsSync(target));
   mkdirSync(target);
   await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
-  await app.runtime.configuration.update({ entries: { terminal: { config: { approvalTimeoutMs: 50 } } } });
+  await app.runtime.configuration.update({
+    plugins: [{ id: 'terminal', config: { approvalTimeoutMs: 50 } }],
+  });
   const expired = await runTool(tool(ctx, session.id, 'shell'), 'expired-risk', { command });
   assert.equal(expired.state, 'denied');
   assert.match(JSON.stringify(expired.content), /approval expired/i);
@@ -340,7 +343,7 @@ test(
         return { tool: 'terminal_list', args: {} };
       return 'Done';
     });
-    const ctx = app.runtime.plugins.ctx;
+    const ctx = app.runtime.ctx;
     const { id } = ctx.harnessSessions.create();
     ctx.harnessConversationPermissions.set(id, 'fullAccess');
     const { id: sibling } = ctx.harnessSessions.create();
@@ -384,12 +387,14 @@ test(
     `,
     );
     await app.runtime.configuration.update({
-      scopes: {
-        [scoped]: {
-          isolate: ['harnessProcess'],
-          entries: { 'pipes-only': { name: '../../plugins/pipes-only' } },
-        },
-      },
+      plugins: [
+        scopeComposition({
+          [scoped]: {
+            isolate: ['harnessProcess'],
+            entries: [{ id: 'pipes-only', module: '../../plugins/pipes-only/plugin.js' }],
+          },
+        }),
+      ],
     });
     await ctx.harnessProfileScopes.prepare(scoped);
     assert.ok(!terminalNames(ctx, id).includes('terminal_open'));
@@ -468,7 +473,7 @@ test(
   { timeout: 30000 },
   async (t) => {
     const { app, request } = await fixture(t);
-    const ctx = app.runtime.plugins.ctx;
+    const ctx = app.runtime.ctx;
     const session = ctx.harnessSessions.create();
     const child = ctx.harnessSessions.create({ parentId: session.id });
     const permissions = ctx.harnessConversationPermissions;
@@ -534,8 +539,8 @@ test(
     const other = ctx.harnessSessions.create();
     permissions.set(other.id, 'fullAccess');
     assert.equal((await open(other.id)).state, 'finished');
-    await app.runtime.configuration.update({ entries: { terminal: { disabled: true } } });
-    await app.runtime.configuration.update({ entries: { terminal: { disabled: false } } });
+    await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: true }] });
+    await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: false }] });
     assert.deepEqual(await list(other.id), []);
     assert.equal((await open(other.id)).state, 'finished');
   },
@@ -546,7 +551,7 @@ test(
   { timeout: 30000 },
   async (t) => {
     const { app, request } = await fixture(t);
-    const ctx = app.runtime.plugins.ctx;
+    const ctx = app.runtime.ctx;
     const session = ctx.harnessSessions.create();
     const child = ctx.harnessSessions.create({ parentId: session.id });
     const downgrade = (permission: string) =>
@@ -572,7 +577,7 @@ test(
   { timeout: 35000 },
   async (t) => {
     const { app, paths, request } = await fixture(t);
-    const ctx = app.runtime.plugins.ctx;
+    const ctx = app.runtime.ctx;
     const sessions = ctx.harnessSessions;
     const { id, workspaceId } = sessions.create();
     ctx.harnessConversationPermissions.set(id, 'fullAccess');

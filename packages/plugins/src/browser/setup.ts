@@ -1,47 +1,39 @@
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { Context } from 'mini-harness/cordis';
-import type { ProfileConfiguration } from '@mini-harness/plugin-api/configuration';
 import type { PluginMetadata } from '../shared/metadata.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import { button, fromMarkup, saveToggle, toggle, required } from '@mini-harness/ui-primitives/primitives';
 
-type CatalogPlugin = Omit<PluginMetadata, 'instances'>;
+type CatalogPlugin = PluginMetadata;
 const optional = (plugin: CatalogPlugin) => !plugin.id.startsWith('core:');
 
 const setup = async (ctx: Context) => {
   const signal = ctx.fiber.signal;
-  const { miniSettingsData: settings, miniSwitch: syncPlugins, miniBrowserFailures: browserFailures } = ctx;
+  const { miniSwitch: syncPlugins, miniBrowserFailures: browserFailures } = ctx;
   const plugins = new RemoteStore(() => browserRequest<CatalogPlugin[]>(ctx, '/plugins'));
   await plugins.refresh();
   ctx.effect(() => ctx.miniProjections.register('plugins', plugins));
   const refresh = async () => {
-    await Promise.all([plugins.refresh(), settings.refresh()]);
+    await plugins.refresh();
     const failures = await syncPlugins();
     if (failures.size) throw new Error('Browser plugins failed: ' + [...failures.keys()].join(', '));
   };
   const catalog = pluginCatalog(
     ctx,
-    () => ({
-      plugins: plugins.get().map((plugin) => {
+    () =>
+      plugins.get().map((plugin) => {
         const error = browserFailures.get(plugin.id);
-        return error ? { ...plugin, state: 'failed' as const, error } : plugin;
+        return error ? { ...plugin, error } : plugin;
       }),
-      settings: settings.get(),
-    }),
     refresh,
   );
   plugins.subscribe(catalog.refresh, signal);
-  settings.subscribe(catalog.refresh, signal);
   browserFailures.subscribe(catalog.refresh, signal);
 };
 
-function pluginCatalog(
-  ctx: Context,
-  snapshot: () => { plugins: CatalogPlugin[]; settings: ProfileConfiguration },
-  refresh: () => Promise<void>,
-) {
+function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: () => Promise<void>) {
   const { miniPages: pages, miniSettingsRegistry: registry } = ctx;
   const entry = fromMarkup<HTMLButtonElement>(
     '<button type="button" class="ui-button ui-nav-action" data-variant="quiet" aria-label="Browse plugins" aria-controls="pluginCatalog"><span class="ui-nav-label ui-truncate">Plugins</span></button>',
@@ -140,7 +132,7 @@ function pluginCatalog(
     content.querySelector<HTMLButtonElement>('[data-plugin-row="' + id + '"]');
 
   function switchFor(plugin: CatalogPlugin, outcome: HTMLElement) {
-    const control = toggle(plugin.title, snapshot().settings.entries[plugin.id]?.disabled !== true);
+    const control = toggle(plugin.title, plugin.state !== 'disabled');
     control.dataset.pluginToggle = plugin.id;
     saveToggle(control, async (next) => {
       if (busy) return false;
@@ -158,14 +150,14 @@ function pluginCatalog(
             browserRequest(
               ctx,
               '/settings',
-              payload('PATCH', { entries: { [plugin.id]: { disabled: !next } } }),
+              payload('PATCH', { plugins: [{ id: plugin.id, disabled: !next }] }),
             ),
           (error) => {
             outcome.textContent = error.message;
           },
         );
         if (saved) {
-          const state = snapshot().plugins.find(({ id }) => id === plugin.id);
+          const state = snapshot().find(({ id }) => id === plugin.id);
           if (next && state?.error && !outcome.textContent)
             outcome.textContent = 'Configuration saved. Plugin failed to start: ' + state.error;
           if (!detailLifetime) render();
@@ -181,7 +173,7 @@ function pluginCatalog(
   }
 
   function renderBuiltins() {
-    const plugins = snapshot().plugins.filter((plugin) => !plugin.external);
+    const plugins = snapshot().filter((plugin) => !plugin.external);
     const focused = (document.activeElement as HTMLElement)?.dataset.pluginToggle;
     builtinList.replaceChildren(
       ...[
@@ -212,7 +204,7 @@ function pluginCatalog(
     detailLifetime?.abort();
     detailLifetime = undefined;
     header.hidden = false;
-    const { plugins } = snapshot();
+    const plugins = snapshot();
     const groups = [
       {
         title: 'Built-in configuration',
@@ -273,7 +265,6 @@ function pluginCatalog(
 export default {
   inject: [
     'miniProjections',
-    'miniSettingsData',
     'miniSettingsRegistry',
     'miniPages',
     'miniSwitch',

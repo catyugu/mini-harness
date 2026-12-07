@@ -10,4 +10,7 @@ declare module 'mini-harness/cordis' {
   interface Context {
     harnessModelPreference: ModelPreference;
   }
+  interface Events {
+    'models/recent-changed'(): void;
+  }
 }

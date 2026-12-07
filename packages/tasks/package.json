@@ -4,11 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/tasks": "./src/manifest.ts"
-    }
+    "./api": "./src/api.ts",
+    "./plugin/tasks": "./src/manifest.ts",
+    "./sdk/tasks": "./src/api.ts"
   }
 }

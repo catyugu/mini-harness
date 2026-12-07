@@ -1,0 +1,62 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { EntryTree, EntryOptions } from 'mini-harness/cordis';
+
+/** Persistent address in a Profile, not a runtime scope key. */
+export type ScopeAddress = `${string}:${string}`;
+
+export const pluginIdPattern = /^(?:core:)?[a-z][a-z0-9-]{0,63}$/;
+export const scopeAddressPattern = /^[a-z][a-z0-9-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+
+export function isScopeAddress(value: string): value is ScopeAddress {
+  return scopeAddressPattern.test(value);
+}
+
+const lifecycle = new AsyncLocalStorage<{ loader: EntryTree; active: boolean }>();
+
+export function inProfileLifecycle(loader: EntryTree): boolean {
+  const operation = lifecycle.getStore();
+  return operation?.loader === loader && operation.active;
+}
+
+/** Keep lifecycle provenance through calls into other Cordis services. */
+export async function runProfileLifecycle<T>(loader: EntryTree, work: () => Promise<T>): Promise<T> {
+  const operation = { loader, active: true };
+  try {
+    return await lifecycle.run(operation, work);
+  } finally {
+    operation.active = false;
+  }
+}
+
+export interface ProfileConfigurationStore {
+  readonly settings: ProfileConfiguration;
+  assertWritable(): void;
+  update(patch: unknown, signal?: AbortSignal): Promise<void>;
+  patchConfig(path: readonly string[], fields: Record<string, unknown>, signal?: AbortSignal): Promise<void>;
+}
+
+export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'entries' | 'resources' | 'placement'>> & {
+  id: string;
+  entries?: readonly ProfileEntry[];
+  required?: boolean;
+  browser?: string | false;
+  browserFor?: string;
+  browserSource?: string;
+  styles?: string[];
+  stylesSource?: string;
+};
+
+export interface ProfileConfiguration {
+  detached?: boolean;
+  plugins: ProfileEntry[];
+}
+
+declare module 'mini-harness/cordis' {
+  interface Context {
+    harnessLoader: EntryTree;
+    harnessProfile: ProfileConfigurationStore;
+  }
+  interface Events {
+    'profile/committed'(): void;
+  }
+}

@@ -2,7 +2,6 @@ import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { WorkspaceRecord } from '../shared/record.ts';
 
 export interface WorkspacePort {
-  readonly events: EventTarget;
   readonly defaultId: string | undefined;
   list(): WorkspaceRecord[];
   get(id: string): WorkspaceRecord;
@@ -13,6 +12,7 @@ export interface WorkspacePort {
   reorder(ids: string[]): WorkspaceRecord[];
   assertAvailable(id: string): void;
   beforeRemove(handler: (id: string) => Promise<string[]>): () => void;
+  remove(id: string): Promise<{ removed: string; deleted: string[] }>;
   browse(path: string): {
     path: string;
     parent: string | null;
@@ -23,5 +23,9 @@ export interface WorkspacePort {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessWorkspaces: WorkspacePort;
+  }
+  interface Events {
+    'workspaces/changed'(): void;
+    'workspace/files-changed'(workspaceId: string): void;
   }
 }

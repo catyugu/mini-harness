@@ -5,14 +5,21 @@
   "type": "module",
   "exports": {
     "./configuration": "./src/configuration.ts",
+    "./entry-address": "./src/entry-address.ts",
     "./descriptor": "./src/descriptor.ts",
-    "./selection": "./src/selection.ts",
     "./services": "./src/services.ts",
     "./plugin-configuration": "./src/shared/plugin-configuration.ts",
     "./scopes": "./src/scopes.ts",
-    "./profile": "./src/profile.ts"
+    "./profile": "./src/profile.ts",
+    "./plugin/plugin-data": "./src/data.ts",
+    "./plugin/profile-scopes": "./src/scope-binding.ts",
+    "./sdk/plugin-data": "./src/services.ts",
+    "./sdk/configuration": "./src/configuration.ts",
+    "./sdk/plugin-configuration": "./src/shared/plugin-configuration.ts",
+    "./sdk/scopes": "./src/scopes.ts"
   },
   "dependencies": {
+    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/platform": "workspace:*"
   }
 }

@@ -1,5 +1,15 @@
 @layer reset, theme, primitives, layout;
 
+@layer theme {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+}
+
 #startupStatus {
   margin: 1rem;
   color: #a12c39;

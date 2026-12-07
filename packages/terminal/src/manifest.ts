@@ -24,16 +24,16 @@ const Config = defineConfig({
 });
 
 export const metadata: PluginInfo = {
+  publicConfig: ['shell', 'executables', 'timeoutMs', 'approvalTimeoutMs', 'maxOutputBytes'],
   title: 'Terminal',
   description: 'Run commands and persistent interactive terminals with the host user’s permissions.',
   icon: 'terminal',
-  browser: 'packages/terminal/src/browser/setup.js',
-  browserStyles: ['packages/terminal/src/browser/style.css'],
 };
 
 const plugin: Plugin.Object = {
   Config,
-  inject: ['harnessSessions', 'harnessProcess', 'harnessTools', 'harnessChanges', 'harnessProfileScopes'],
+  inject: ['harnessSessions', 'harnessProcess', 'harnessTools', 'harnessProfileScopes'],
+  provide: ['harnessTerminal'],
   apply: setup,
 };
 

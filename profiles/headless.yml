@@ -1,0 +1,9 @@
+detached: false
+plugins:
+  - id: conversation-title
+    disabled: true
+  - id: terminal
+    disabled: true
+  - id: headless
+    module: mini-harness/plugins/headless
+    required: true

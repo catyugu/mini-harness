@@ -32,9 +32,9 @@ Writes prepare and sync a temporary file, recheck the destination, then publish 
 
 ## Activation and extension
 
-The base Profile activates `file-access` as `@mini-harness/file-access`. The shipped provider has no Config schema and owns no workspace registry. Other providers implement only the underlying operations in `FileAccessPort`, not the directory view, and replace `harnessFileAccess` through native [scoped composition](../../docs/scoped-providers.md). Consumers should resolve the service in the request's prepared scope.
+The base Profile activates `mini-harness/plugins/file-access` as `file-access`. The shipped provider has no Config schema and owns no workspace registry. Other providers implement only the underlying operations in `FileAccessPort`, not the directory view, and replace `harnessFileAccess` through native [scoped composition](../../docs/scoped-providers.md). Consumers should resolve the service in the request's prepared scope.
 
-[Files](../files/README.md), [File Preview](../file-preview/README.md) and [Git Diff](../git-diff/README.md) apply their own content policy and presentation. The shared [workspace resolver](../workspaces/src/server/file-request.ts) selects the scoped provider and excludes private harness state.
+[Files](../files/README.md), [File Preview](../file-preview/README.md) and [Git Diff](../git-diff/README.md) apply their own content policy and presentation. The shared [workspace resolver](../workspaces/src/server/file-scope.ts) selects the scoped provider and excludes private harness state.
 
 ## Testing
 

@@ -119,6 +119,8 @@ export interface EventOptions {
 export interface Hook extends EventOptions {
   ctx: Context
   callback: (...args: any[]) => any
+  /** Set once the listener is unregistered; an active dispatch snapshot skips it. */
+  removed?: boolean
 }
 
 /**
@@ -140,7 +142,17 @@ export class EventsService {
       if (name === 'internal/update' && !options.global) {
         const hooks = this.fiber._hooks['internal/update'] ??= new DisposableList()
         const method = options.prepend ? 'unshift' : 'push'
-        return this.fiber.effect(() => hooks[method](listener), 'ctx.on("internal/update")')
+        return this.fiber.effect(() => {
+          const signal = this.fiber.signal
+          let removed = false
+          const dispose = hooks[method](function (this: Fiber, config: any, next: () => any) {
+            return removed || signal.aborted ? next() : listener.call(this, config, next)
+          })
+          return () => {
+            removed = true
+            return dispose()
+          }
+        }, 'ctx.on("internal/update")')
       }
     })
 
@@ -165,11 +177,10 @@ export class EventsService {
       .filter(hook => !hook.ctx.fiber.signal.aborted && (hook.global || !filter || filter.call(scope, hook.ctx)))
   }
 
-  private callback(name: keyof Events, hook: Hook, skip?: (...args: any[]) => unknown) {
-    const service = this
+  private callback(hook: Hook, skip?: (...args: any[]) => unknown) {
     const signal = hook.ctx.fiber.signal
     return function (this: unknown, ...args: unknown[]) {
-      if (signal.aborted || !service._hooks[name]?.includes(hook)) return skip?.(...args)
+      if (signal.aborted || hook.removed) return skip?.(...args)
       return Reflect.apply(hook.callback, this, args)
     }
   }
@@ -178,7 +189,7 @@ export class EventsService {
   listeners<K extends keyof Events>(name: K, scope = this.ctx) {
     return this.select(name, scope).map(hook => ({
       context: hook.ctx,
-      callback: this.callback(name, hook) as Events[K],
+      callback: this.callback(hook) as Events[K],
     }))
   }
 
@@ -189,7 +200,7 @@ export class EventsService {
       this.emit('internal/dispatch', type, name, args, thisArg)
     }
     const skip = type === 'waterfall' ? (...args: any[]) => args.at(-1)() : undefined
-    const callbacks = this.select(name, thisArg ?? this.ctx).map(hook => this.callback(name, hook, skip))
+    const callbacks = this.select(name, thisArg ?? this.ctx).map(hook => this.callback(hook, skip))
     return [thisArg ?? null, callbacks, name] as const
   }
 
@@ -271,8 +282,9 @@ export class EventsService {
   waterfall(...args: any[]) {
     const [thisArg, callbacks] = this._resolve('waterfall', args)
     const inner = args.pop()
+    let index = 0
     const dispatch = () => {
-      const callback = callbacks.shift()
+      const callback = callbacks[index++]
       if (!callback) return inner()
       let called = false
       const next = () => {
@@ -296,6 +308,7 @@ export class EventsService {
   }
 
   private unregister(name: string | symbol, hook: Hook) {
+    hook.removed = true
     const hooks = this._hooks[name]
     if (!hooks) return
     const index = hooks.indexOf(hook)

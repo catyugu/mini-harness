@@ -1,11 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
-import type {} from 'mini-harness/conversation/run-projection';
+import type { RunProjection } from 'mini-harness/conversation/run-projection';
 import type { ComposerModel } from 'mini-harness/conversation/composer';
 import type { SlotRenderer } from 'mini-harness/ui-slots';
 
 export function replaceComposer(ctx: Context) {
   const model: ComposerModel = ctx.miniComposer;
-  const runs = ctx.miniRunProjection;
+  const runs: RunProjection = ctx.miniRunProjection;
   const renderComposer: SlotRenderer = (signal) => {
     const form = document.createElement('form');
     const prompt = document.createElement('textarea');

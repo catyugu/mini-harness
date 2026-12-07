@@ -1,122 +1,95 @@
 # Profiles
 
-A Profile is an independent private npm package under `~/.mini-harness/profiles/<name>/` (or the selected `MINI_HARNESS_HOME`). It declares the application's Cordis entries and scoped compositions. The launcher selects a named Profile; YAML files supply its layers rather than acting as standalone launch targets.
+A Profile is a private npm project in `~/.mini-harness/profiles/<name>/` under the selected `MINI_HARNESS_HOME`. Its `cordis.yml` declares the application. The adjacent `package.json` and lockfile manage npm dependencies.
 
-## Select, initialize and inspect
+## Select and inspect a Profile
 
-The first ordinary launch initializes the default `web` Profile. Other named Profiles must already exist or be initialized explicitly:
+`mini-harness` selects `web` by default. The first launch of `web` or `headless` copies its shipped template. To use an independent composition, create a Profile directory and write its `cordis.yml`.
 
-| Command                                             | Effect                                                                    |
-| --------------------------------------------------- | ------------------------------------------------------------------------- |
-| `mini-harness` or `mini-harness web`                | Start the default Web Profile                                             |
-| `mini-harness rescue --from-default-profile web`    | Replace the `rescue` Profile with the shipped Web template, then start it |
-| `mini-harness --profile rescue --patch ./extra.yml` | Start `rescue` with a temporary overlay; repeat `--patch` for more layers |
-| `mini-harness rescue --dump-config`                 | Print the composed raw configuration without mounting plugins             |
-| `mini-harness rescue --dump-default-config`         | Print root/bundle composition without user or CLI overlays                |
-| `mini-harness --dump-config-schema`                 | Print the YAML layer and Entry-envelope schema                            |
-| `mini-harness web --help`                           | Show application-specific options                                         |
+| Command                                                        | Effect                                                                   |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `mini-harness web --no-open`                                   | Start the default Web application without opening a browser              |
+| `mini-harness headless --prompt "Summarize this workspace"`    | Run one Agent request using the recent model                             |
+| `mini-harness rescue --from-default-profile web --dump-config` | Replace `rescue` with the shipped Web template and print its composition |
+| `mini-harness rescue --patch ./extra.yml`                      | Apply a temporary overlay for one launch                                 |
+| `mini-harness rescue --dump-default-config`                    | Print the included bundles before applying the user file or CLI overlays |
+| `mini-harness --dump-config-schema`                            | Print the YAML envelope schema                                           |
 
-`--from-default-profile web` removes and recreates the selected Profile directory, including its local dependencies and patches. It leaves session data and credentials elsewhere in the configuration directory intact. Use a fresh name for experiments. The operation and the package command require the instance to be stopped because they acquire the configuration-directory lock.
+`--from-default-profile` replaces the selected Profile directory and its local dependencies. Session data and credentials outside that directory survive. `--dump-config` reads declarations without importing plugin modules or applying their native schema defaults. `--detached` requires `detached: true` in the composition.
 
-Dumps do not import plugins or apply their native schema defaults. The configuration schema describes the layer envelope; each plugin owns its own Config schema. `--detached` is available when the composed layer sets `detached: true`, as the shipped Web bundle does.
+## Compose bundles and entries
 
-## Package layout and bundles
+```yaml
+include:
+  - mini-harness/profiles/base.yml
+  - mini-harness/profiles/web.yml
+  - ./local-tools.yml
 
-| Path inside the Profile              | Purpose                                                           |
-| ------------------------------------ | ----------------------------------------------------------------- |
-| `package.json`                       | Private npm package; dependencies and ordered bundle declarations |
-| `cordis.yml`                         | Root layer                                                        |
-| `cordis.patch.yml`                   | User overrides and edits accepted through the application         |
-| `package-lock.json`, `node_modules/` | Ordinary npm dependency environment, created during installation  |
-
-The manifest selects bundles independently of installed plugins:
-
-```json
-{
-  "name": "mini-harness-profile-custom",
-  "private": true,
-  "type": "module",
-  "dependencies": {},
-  "miniHarness": {
-    "profile": {
-      "bundles": ["@mini-harness/base", "@mini-harness/web"]
-    }
-  }
-}
+plugins:
+  - id: subagents
+    disabled: true
+  - id: greeting
+    module: '@example/greeting'
+    config:
+      prefix: Hello
+  - id: local-worker
+    module: ./plugins/worker.mjs
+  - id: indicator
+    browser: '@example/indicator/client'
 ```
 
-The built-in [base](../profiles/base.yml) and [Web](../profiles/web.yml) bundles ship inside the single mini-harness npm package. Their names do not require separate installations. A third-party bundle is an ordinary Profile dependency whose package.json declares `miniHarness.bundle.patch` as a relative YAML path or ordered list of paths within that package.
+Includes use the same resolution rules as modules. Give local file references an explicit `./`, `../`, or absolute path. For npm packages, export their YAML or plugin files from `package.json` and use the package name or its exported subpath. File and package references resolve from the YAML where they were declared. `mini-harness/plugins/*` and `mini-harness/profiles/*` resolve from the running installation. The Web template composes `base.yml` and `web.yml`. The Headless template composes `base.yml` and `headless.yml`.
 
-## Layer precedence
+Includes apply in order before the file that declares them. CLI `--patch` files apply in argument order after the user file. An ID identifies an entry within its containing list. Layers merge entries by ID, including the entries of a group or resource scope. A later `isolate` list replaces the earlier list. A supplied `config` replaces the entire lower-layer configuration. Omit `config` to inherit it, or use `config: {}` to use the plugin's defaults. Settings controls patch individual fields of the currently accepted declaration inside a single transaction. Remove a local override to inherit an included value. Use `remove: true` with an Entry ID to delete its declaration and descendants; a removal marker is retained only if it masks an included declaration. A later layer may declare that ID again, starting a new Entry. Cyclic includes, YAML aliases and executable tags are rejected.
 
-The loader applies layers in this order:
+| Entry field  | Meaning                                                                   |
+| ------------ | ------------------------------------------------------------------------- |
+| `id`         | Required stable identity within the containing list.                      |
+| `module`     | Server Cordis module specifier.                                           |
+| `browser`    | Browser module specifier or `false` to suppress publication.              |
+| `browserFor` | Publish this adapter's browser companion under another server Entry's ID. |
+| `styles`     | Ordered browser stylesheet specifiers.                                    |
+| `disabled`   | Keep the declaration without loading the entry.                           |
+| `required`   | Require the server Entry to be active after startup and Profile edits.    |
+| `live`       | Apply accepted configuration in place by default.                         |
+| `config`     | Plugin-specific data validated by native `Config` on activation.          |
+| `inject`     | Additional Cordis service dependencies for a server plugin.               |
+| `isolate`    | Start the Entry in fresh Cordis slots for the named services.             |
+| `entries`    | Child server Entries for a group or composition-owning plugin.            |
+| `remove`     | Delete an Entry by ID, including its children.                            |
 
-1. `cordis.yml` and its includes.
-2. Bundle layers in the manifest's declared order.
-3. `cordis.patch.yml` and its includes.
-4. Extra `--patch` layers in command-line order.
+The Web bundle adds adapters alongside the shared domain plugins. An adapter consumes the domain service through Cordis injection and can use `browserFor` to attach its browser UI to the domain's stable ID and settings. A browser-only entry runs in the browser's Cordis runtime. A paired entry exposes the server fields named by its configuration owner's `metadata.publicConfig`. See [Plugin SDK](plugins.md).
 
-Includes resolve relative to the declaring YAML file and are applied before that file. Cycles, YAML aliases and executable tags are rejected.
-
-Plugin rows merge by stable Entry ID. Later row fields override earlier ones; `config` merges at its top level, so replacing a nested object replaces that entire field. The last layer declaring `scopes` replaces the whole scopes map. The last declared `detached` value wins. Relative module paths resolve from the layer that declares the module name.
-
-CLI overlays are temporary. Saving unrelated runtime settings does not copy the whole overlay into the user layer. See the [Host implementation](../packages/host/src/profile.ts) and [Profile tests](../test/system/profiles.test.ts) for precedence and persistence contracts.
-
-## Entries and overrides
-
-Add entries and overrides to `cordis.patch.yml`:
+Use a group when related server plugins need to share isolated services. Child entries can contain their own groups. The group Fiber owns the lifetime of its descendants.
 
 ```yaml
 plugins:
-  - id: core:web-server
-    config:
-      port: 3838
-  - id: git-diff
-    disabled: true
-  - id: custom-provider
-    name: '@example/custom-provider'
-    live: true
-    config:
-      label: Progress
-  - id: local-tool
-    name: ./plugins/tool.mjs
-  - id: local-panel
-    name: /absolute/path/to/local-panel
-    client: true
+  - id: examples
+    module: cordis:group
+    isolate: [exampleGreeting]
+    entries:
+      - id: greeting
+        module: '@example/greeting'
+      - id: consumer
+        module: '@example/consumer'
+        inject: [exampleGreeting]
 ```
 
-| Field      | Meaning                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------- |
-| `id`       | Stable identity used for overrides and owned configuration                                  |
-| `name`     | Shipped module name, installed npm specifier, local built package or JavaScript module path |
-| `disabled` | Preserve the declaration/config but leave the entry inactive                                |
-| `client`   | Control publication of the entry's declared browser resources                               |
-| `live`     | Opt into in-place config updates when the plugin supports them                              |
-| `config`   | Raw user-supplied configuration validated by the native schema                              |
+Resource-bound groups use the same Entry list. See [Scoped providers](scoped-providers.md).
 
-An override can omit `name` when an earlier layer defines it. A name-only row receives a stable derived ID; use an explicit ID when referring to the entry from another layer. Duplicate IDs within a single layer are rejected. The fully composed entry must have a module name.
+## Install and update packages
 
-Disabled entries are not imported. Enabled server modules may export an ordinary Cordis function, class or object with `apply(ctx, config)`. A module can instead provide named `apply`, `inject`, `provide` and `Config` exports. YAML does not have a field for selecting an arbitrary exported plugin object. Static metadata is optional; native exports take precedence when loaded. [Plugins](../packages/plugins/README.md) owns resolution and activation, and [SDK packaging](plugins.md) documents public entry/assets conventions.
-
-A package's `/client` export can be declared as a separate Entry with its own config, including for shipped module names. Set `client: false` on the server Entry when publishing its UI separately. Browser entries receive their configuration, so use protected plugin storage for credentials.
-
-## Install and update dependencies
-
-Stop the running instance, then invoke npm through the Profile's package environment:
+Stop the instance and use npm through the Profile's package environment. Add the installed module or bundle to YAML to activate it.
 
 ```sh
 mini-harness stop
-mini-harness plugin --profile rescue add @example/plugin
-mini-harness plugin --profile rescue update @example/plugin
-mini-harness plugin --profile rescue remove @example/plugin
+mini-harness plugin --profile rescue add @example/greeting
 ```
 
-The three package commands show separate operations, not an installation sequence to run together. They accept ordinary npm arguments, including local directories, tarballs and Git references. npm lifecycle scripts are disabled by default; an explicit `--ignore-scripts=false` opts in. The launcher needs npm alongside Node, or a configured `MINI_HARNESS_NPM_CLI` path.
+The package command also accepts `update`, `remove`, local directories, tarballs and standard npm options. Lifecycle scripts are disabled by default. Set `--ignore-scripts=false` to opt in. Remove declarations for a dependency before booting after uninstall.
 
-Installing a dependency does not activate it. Add the corresponding Entry or bundle declaration, then start the Profile again. Remove or disable declarations that refer to a dependency before starting after removal.
+## Live configuration
 
-## Live configuration and scope composition
+The application writes accepted edits directly to the corresponding declaration in `cordis.yml`. A rejected update leaves the previous runtime configuration and the user file in place. Manual YAML edits take effect on the next launch. CLI overlays are temporary. Entries covered by a CLI overlay cannot be edited through the application while the overlay is active.
 
-The Web Plugins page and Built-in plugins settings manage top-level entries and write accepted changes to the active Profile's user layer. Plugins serializes candidate reconciliation, Cordis applies native schema/lifecycle behavior, and Host persists the accepted YAML. A rejected candidate restores the previous composition. By default, non-live changes restart the affected activation and live changes apply in place; native `internal/update` listeners can handle or reject the candidate. See [Cordis](cordis.md) for update semantics. Changing the live composition owner itself requires a Profile restart.
-
-Manual file edits take effect on the next launch. Scope entries and service isolation use the same plugin contract; see [scoped providers](scoped-providers.md) for their syntax and inheritance. Session history, model credentials and plugin-owned data remain separate from Profile configuration; the [configuration map](configuration.md) identifies their owners.
+A native `internal/update` listener can handle or reject a candidate. Otherwise a non-live update restarts the affected activation, and a live update preserves it. Cordis manages the consumers of changed services. [Cordis lifecycle](cordis.md)

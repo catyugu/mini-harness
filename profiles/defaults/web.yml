@@ -1,0 +1,3 @@
+include:
+  - mini-harness/profiles/base.yml
+  - mini-harness/profiles/web.yml

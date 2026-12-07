@@ -12,12 +12,12 @@ An effect owns registrations and their disposers: `ctx.effect(() => service.regi
 
 Each activation has a cancellation signal (`ctx.fiber.signal`). Use `ctx.fiber.run(work, requestSignal)` for asynchronous work whose completion must be drained during disposal. Teardown aborts and drains tracked work, then releases effects. Injected services stay available while their dependents dispose.
 
-Entry Trees reconcile named entries against a new configuration. Native Config schemas validate effective configuration; the Entry holds raw and effective values. Loaded Fibers receive `internal/update` and a listener can handle or reject the candidate. Without a handling listener, the default behavior accepts live updates in place and restarts non-live activations. Nested fibers read their owning Entry's configuration but retain their own lifetime.
+The Entry Tree serializes changes to named entries and their groups. Groups own child activations through their Cordis Fiber. A composition-owning plugin registers its child composer with the Entry Tree for the lifetime of its activation; the composer reconciles children in the same transaction. Native Config schemas validate effective configuration; the Entry holds raw and effective values. Loaded Fibers receive `internal/update` and a listener can handle or reject the candidate. Without a handling listener, the default behavior accepts live updates in place and restarts non-live activations. Nested fibers read their owning Entry's configuration but retain their own lifetime.
 
 For differences from upstream, see the [vendored source and local changes](../vendor/cordis/README.md) and [framework tests](../test/framework/cordis.test.ts).
 
 ## Product-specific mechanisms
 
-Host resolves Profile layers and persists accepted configuration. Plugins bind configured resource scopes and publish browser assets. Runtime scope keys and persistent Profile addresses are distinct; see [scoped providers](scoped-providers.md). Feature services own their own state. The browser has its own Context and fibers; the transport connects it to the server rather than sharing server objects.
+The vendored [Profile Include](../vendor/cordis-include/src/index.ts) resolves Profile layers and persists accepted configuration. The server Loader owns the Entry Tree. Profile Scopes binds configured resource identities to Loader groups, and UI Gateway publishes browser assets. Runtime scope keys and persistent Profile addresses are distinct. See [scoped providers](scoped-providers.md). Feature services own their state. The browser has its own Context and Fibers and connects to the server over HTTP.
 
 Read [composition](subsystems/composition.md) for the full application flow and [create a plugin](cookbook/creating-a-plugin.md) for an end-to-end example.

@@ -25,21 +25,21 @@ test('recent main model survives child overrides and a restart through the nativ
     rmSync(root, { recursive: true, force: true });
   });
   await runtime.start();
-  const old = runtime.plugins.ctx.harnessSessions.create();
-  const other = runtime.plugins.ctx.harnessSessions.create();
-  await sendRun(runtime.plugins.ctx, old.id, 'First');
-  const original = conversationHistory(runtime.plugins.ctx, old.id);
+  const old = runtime.ctx.harnessSessions.create();
+  const other = runtime.ctx.harnessSessions.create();
+  await sendRun(runtime.ctx, old.id, 'First');
+  const original = conversationHistory(runtime.ctx, old.id);
   await runtime.configuration.update({
-    entries: { 'recent-model': { config: { model: { provider: 'local-mock', id: 'second-model' } } } },
+    plugins: [{ id: 'recent-model', config: { model: { provider: 'local-mock', id: 'second-model' } } }],
   });
-  assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
-  assert.deepEqual(conversationHistory(runtime.plugins.ctx, old.id).timeline, original.timeline);
-  assert.deepEqual(conversationHistory(runtime.plugins.ctx, old.id).model, original.model);
-  await sendRun(runtime.plugins.ctx, old.id, 'Switch the recent model');
+  assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
+  assert.deepEqual(conversationHistory(runtime.ctx, old.id).timeline, original.timeline);
+  assert.deepEqual(conversationHistory(runtime.ctx, old.id).model, original.model);
+  await sendRun(runtime.ctx, old.id, 'Switch the recent model');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
   const delegate = expectPresent(
-    runtime.plugins.ctx.harnessTools
-      .list({ resourceId: old.id, scope: runtime.plugins.ctx.harnessSessions.runScope(old.id) })
+    runtime.ctx.harnessTools
+      .list({ resourceId: old.id, scope: runtime.ctx.harnessSessions.runScope(old.id) })
       .find(({ name }) => name === 'delegate'),
     'delegate tool',
   );
@@ -48,9 +48,9 @@ test('recent main model survives child overrides and a restart through the nativ
     provider: 'local-mock',
     model: 'mock-model',
   });
-  await runtime.plugins.ctx.harnessConversationExecution.currentRun(String(child.details?.sessionId))?.result;
-  assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
-  seedInbox(runtime.plugins.ctx.harnessSessions.log(other.id), {
+  await runtime.ctx.harnessConversationExecution.currentRun(String(child.details?.sessionId))?.result;
+  assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
+  seedInbox(runtime.ctx.harnessSessions.log(other.id), {
     id: 'recovered',
     mode: 'queue',
     text: 'Recovered user follow-up',
@@ -58,19 +58,19 @@ test('recent main model survives child overrides and a restart through the nativ
     images: [],
     model: { provider: 'local-mock', id: 'mock-model' },
   });
-  await sendRun(runtime.plugins.ctx, other.id, 'Scheduled work', undefined, { source: 'plugin' });
+  await sendRun(runtime.ctx, other.id, 'Scheduled work', undefined, { source: 'plugin' });
   assert.ok(mock.requests.some(({ model }) => model === 'mock-model'));
-  assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
-  await sendRun(runtime.plugins.ctx, other.id, 'Other conversation');
+  assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
+  await sendRun(runtime.ctx, other.id, 'Other conversation');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
   await runtime.stop();
   runtime = new MiniHarnessRuntime(paths);
   await runtime.start();
-  assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
-  await sendRun(runtime.plugins.ctx, old.id, 'After restart');
+  assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
+  await sendRun(runtime.ctx, old.id, 'After restart');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
-  await runtime.configuration.update({ entries: { 'pi-adapter': { disabled: true } } });
-  assert.deepEqual(runtime.plugins.ctx.harnessModelPreference.recent(), null);
+  await runtime.configuration.update({ plugins: [{ id: 'pi-adapter', disabled: true }] });
+  assert.deepEqual(runtime.ctx.harnessModelPreference.recent(), null);
 });
 
 test('a failed recent-model write does not delay accepted input or terminate execution', async (t) => {
@@ -90,10 +90,10 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     rmSync(root, { recursive: true, force: true });
   });
   await runtime.start();
-  const context = runtime.plugins.ctx;
+  const context = runtime.ctx;
   const { harnessSessions: registry, harnessConversationExecution: execution } = context;
   const session = registry.create();
-  const config = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
+  const config = join(paths.home, 'profiles', 'web', 'cordis.yml');
   const old = config + '.original';
   renameSync(config, old);
   mkdirSync(config);
@@ -105,7 +105,7 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     });
     assert.equal(execution.info(session.id)?.state, 'queued');
     await execution.currentRun(session.id)?.result;
-    assert.equal(runtime.plugins.ctx.harnessModelPreference.recent()?.id, 'second-model');
+    assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
     await sendRun(context, registry.create().id, 'Use the current preference despite the failed write');
     assert.equal(execution.info(session.id)?.state, 'completed');
     assert.equal(mock.requests.at(-1)?.model, 'second-model');
@@ -118,15 +118,14 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     });
     assert.equal(context.harnessModels.resolve({ provider: 'local-mock', id: 'second-model' }), undefined);
     assert.deepEqual(context.harnessModelPreference.recent(), null);
-    // The original persisted model is still valid; selecting it requires no write.
-    await context.harnessModelPreference.remember({ provider: 'local-mock', id: 'mock-model' });
-    assert.equal(context.harnessModelPreference.recent()?.id, 'mock-model');
-    await runtime.stop();
-    assert.ok(context.logger.buffer.some(({ args }) => args[0] === 'Could not save recent model: %s'));
   } finally {
     rmSync(config, { recursive: true, force: true });
     renameSync(old, config);
   }
+  await context.harnessModelPreference.remember({ provider: 'local-mock', id: 'mock-model' });
+  assert.equal(context.harnessModelPreference.recent()?.id, 'mock-model');
+  await runtime.stop();
+  assert.ok(context.logger.buffer.some(({ args }) => args[0] === 'Could not save recent model: %s'));
 });
 
 test('explicit and stored models work without the recent-model plugin', async (t) => {
@@ -139,8 +138,8 @@ test('explicit and stored models work without the recent-model plugin', async (t
     rmSync(root, { recursive: true, force: true });
   });
   await runtime.start();
-  await runtime.configuration.update({ entries: { 'recent-model': { disabled: true } } });
-  const ctx = runtime.plugins.ctx;
+  await runtime.configuration.update({ plugins: [{ id: 'recent-model', disabled: true }] });
+  const ctx = runtime.ctx;
   const session = ctx.harnessSessions.create();
   const model = { provider: 'local-mock', id: 'mock-model' };
   assert.equal(await sendRun(ctx, session.id, 'Explicit', undefined, { model }), 'Mock response');

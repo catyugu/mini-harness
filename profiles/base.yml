@@ -1,70 +1,68 @@
 plugins:
-  - id: core:transport
-    name: '@mini-harness/transport-runtime'
-  - id: core:plugins-runtime
-    name: '@mini-harness/plugins-runtime'
+  - id: core:plugin-data
+    module: mini-harness/plugins/plugin-data
+  - id: core:profile-scopes
+    module: mini-harness/plugins/profile-scopes
   - id: workspace
-    name: '@mini-harness/workspaces'
+    module: mini-harness/plugins/workspaces
   - id: tool-policy
-    name: '@mini-harness/tool-policy'
+    module: mini-harness/plugins/tool-policy
   - id: session-fs
-    name: '@mini-harness/session-fs'
+    module: mini-harness/plugins/session-fs
   - id: sessions
-    name: '@mini-harness/sessions'
+    module: mini-harness/plugins/sessions
   - id: core:tasks
-    name: '@mini-harness/tasks'
+    module: mini-harness/plugins/tasks
   - id: agent
-    name: '@mini-harness/agent'
+    module: mini-harness/plugins/agent
   - id: tool-executor
-    name: '@mini-harness/tool-executor'
+    module: mini-harness/plugins/tool-executor
   - id: context-management
-    name: '@mini-harness/context-management'
+    module: mini-harness/plugins/context-management
     live: true
   - id: prompt
-    name: '@mini-harness/agent-prompt'
+    module: mini-harness/plugins/agent-prompt
   - id: prompt-defaults
-    name: '@mini-harness/prompt-defaults'
+    module: mini-harness/plugins/prompt-defaults
   - id: model-store
-    name: '@mini-harness/model-store'
+    module: mini-harness/plugins/model-store
   - id: model-runtime
-    name: '@mini-harness/llm'
+    module: mini-harness/plugins/llm
   - id: pi-adapter
-    name: '@mini-harness/pi-adapter'
+    module: mini-harness/plugins/pi-adapter
   - id: model-selection
-    name: '@mini-harness/model-selection'
+    module: mini-harness/plugins/model-selection
   - id: conversation-execution
-    name: '@mini-harness/conversation-execution'
+    module: mini-harness/plugins/conversation-execution
   - id: run-execution
-    name: '@mini-harness/run-execution'
+    module: mini-harness/plugins/run-execution
   - id: model-audit
-    name: '@mini-harness/model-audit'
+    module: mini-harness/plugins/model-audit
   - id: tool-presentation
-    name: '@mini-harness/tool-presentation'
+    module: mini-harness/plugins/tool-presentation
   - id: agent-reasoning
-    name: '@mini-harness/agent-reasoning'
+    module: mini-harness/plugins/agent-reasoning
   - id: default-conversation-title
-    name: '@mini-harness/default-conversation-title'
+    module: mini-harness/plugins/default-conversation-title
   - id: conversation-title
-    name: '@mini-harness/conversation-title'
+    module: mini-harness/plugins/conversation-title
   - id: recent-model
-    name: '@mini-harness/models'
+    module: mini-harness/plugins/models
     live: true
   - id: file-access
-    name: '@mini-harness/file-access'
+    module: mini-harness/plugins/file-access
   - id: files
-    name: '@mini-harness/files'
+    module: mini-harness/plugins/files
   - id: skills
-    name: '@mini-harness/skills'
+    module: mini-harness/plugins/skills
   - id: background
-    name: '@mini-harness/background'
+    module: mini-harness/plugins/background
   - id: subagents
-    name: '@mini-harness/subagents'
+    module: mini-harness/plugins/subagents
     live: true
   - id: terminal
-    name: '@mini-harness/terminal'
-  - id: session-helper
-    name: '@mini-harness/session-helper'
+    module: mini-harness/plugins/terminal
   - id: process
-    name: '@mini-harness/process'
+    module: mini-harness/plugins/process
   - id: tools
-    name: '@mini-harness/tools'
+    module: mini-harness/plugins/tools

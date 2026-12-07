@@ -1,7 +1,6 @@
 import type { Plugin } from 'mini-harness/cordis';
 import { ConversationExecution } from './conversation.ts';
 import type { SessionChange } from '@mini-harness/sessions/records';
-import { registerRoutes } from './routes.ts';
 
 export const metadata = {
   title: 'Conversation execution',
@@ -34,11 +33,6 @@ const plugin: Plugin.Object = {
       catalog.events.addEventListener('change', changed);
       return () => catalog.events.removeEventListener('change', changed);
     });
-    ctx.inject(['harnessChanges'], (transport) => {
-      const changes = transport.harnessChanges;
-      transport.effect(() => changes.register('queue'));
-    });
-    ctx.inject(['harnessRoutes'], registerRoutes);
   },
 };
 

@@ -13,16 +13,18 @@ Open the URL printed by the detached command. Foreground startup (`mini-harness`
 
 Configuration and conversation data live in `~/.mini-harness`, or the directory selected by `MINI_HARNESS_HOME`. One process owns that directory at a time. The default application uses the Web [Profile](../profiles.md).
 
-| Command                               | Effect                                                                                      |
-| ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `mini-harness --cwd /path/to/project` | Start with a selected workspace directory                                                   |
-| `mini-harness --port 3838`            | Use a different Web port                                                                    |
-| `mini-harness --detached`             | Start independently of the current terminal                                                 |
-| `mini-harness status`                 | Show whether the instance is running and any discovered conversation-log errors             |
-| `mini-harness stop`                   | Stop the instance                                                                           |
-| `mini-harness reset-token`            | Stop the instance and revoke its browser credential; restart and open the newly printed URL |
+| Command                               | Effect                                                              |
+| ------------------------------------- | ------------------------------------------------------------------- |
+| `mini-harness --cwd /path/to/project` | Start with a selected workspace directory                           |
+| `mini-harness --port 3838`            | Use a different Web port                                            |
+| `mini-harness --detached`             | Start independently of the current terminal                         |
+| `mini-harness status`                 | Show the running instance's phase, Profile and PID                  |
+| `mini-harness stop`                   | Stop the instance                                                   |
+| `mini-harness web --reset-token`      | Start Web with a new browser credential after stopping the instance |
 
-An open tab reconnects after restart on the same port and configuration directory. Closing the terminal does not stop a detached instance.
+An open tab reconnects after restart on the same port and application home if the credential is unchanged. After rotating it, open the new launch URL. Closing the terminal does not stop a detached instance.
+
+To run one prompt without a browser, use `mini-harness headless --prompt 'Summarize this workspace'`. Headless uses configured providers and remembers its model selection separately from Web. See [Headless](../../packages/headless/README.md).
 
 ## Configure a model and workspace
 
@@ -64,7 +66,7 @@ Choose permissions from the left side of the composer:
 | Standard    | Run enabled tools with normal plugin policies.                                                                    |
 | Full access | Release pending plugin confirmations that opt into Full access, while retaining inherited read-only restrictions. |
 
-Permissions persist per conversation. In **Settings → Built-in plugins → Terminal**, choose an installed interpreter for one-shot commands. Use the terminal tools for commands that need shared state across turns, such as a REPL. Standard mode asks for each interactive terminal. **Revoke Shell approvals** clears remembered command grants and closes explicitly approved terminals in the current conversation. Read-only closes active terminals and prevents new ones, including in descendants. See [Terminal configuration and tools](../../packages/terminal/README.md) and [the security model](../../SECURITY.md).
+Permissions persist per conversation. Choose an installed interpreter for one-shot commands under **Plugins → Terminal**. Use the terminal tools for commands that need shared state across turns, such as a REPL. Standard mode asks for each interactive terminal. **Revoke Shell approvals** clears remembered command grants and closes explicitly approved terminals in the current conversation. Read-only closes active terminals and prevents new ones, including in descendants. See [Terminal configuration and tools](../../packages/terminal/README.md) and [the security model](../../SECURITY.md).
 
 ## Load skills and instructions
 

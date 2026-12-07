@@ -1,6 +1,6 @@
 # Security model
 
-mini-harness binds to `127.0.0.1` and requires a bearer credential on its API. The instance credential survives a restart. On Unix it is stored in an owner-only file. Windows protects the credential using DPAPI for the current user. The server metadata and detached log omit the credential. Run `mini-harness reset-token` to stop the instance and revoke its current credential.
+mini-harness binds to `127.0.0.1` and requires a bearer credential on its API. The instance credential survives a restart. On Unix it is stored in an owner-only file. Windows protects the credential using DPAPI for the current user. The server metadata and detached log omit the credential. To rotate the browser credential, stop the instance with `mini-harness stop`, then run `mini-harness web --reset-token` and use the new launch URL.
 
 ## Workspace and execution
 
@@ -21,6 +21,6 @@ Session messages and inbox acknowledgments are flushed before completion is repo
 
 The conversation catalog is validated at startup: invalid identities, unknown workspaces and broken ancestry are rejected instead of loading a partial index.
 
-A trusted gateway plugin may expose a separately authenticated viewer. The gateway owns viewer authentication, route authorization, pairing credentials and listener lifecycle. The Host forwards any authorized registered route without a business-route allowlist; it still checks the forwarded Origin/Host and restricts shutdown to local access. A gateway that intends read-only access must enforce that policy itself.
+A trusted gateway plugin may expose a separately authenticated viewer. That plugin owns viewer authentication, route authorization, pairing credentials and listener lifecycle. The Web listener can forward any registered route and checks the forwarded Origin and Host. Shutdown is restricted to local access. A viewer that promises read-only access must enforce that policy in its gateway.
 
-The Profile YAML parser accepts data-only configuration layers. Disabled entries are not imported; npm lifecycle scripts are disabled by default. Browser entries receive their configuration. Store credentials in the existing secrets service rather than in browser configuration. Preview routes use the selected scoped File Access provider or the owning conversation’s attachment store. Media uses temporary Blob URLs. Uploaded markup is displayed as source or passed through the app’s sanitized Markdown renderer.
+The Profile YAML parser accepts data-only configuration layers. Disabled entries are not imported; npm lifecycle scripts are disabled by default. Paired browser entries receive the configuration fields explicitly declared public by their server module. Store credentials in the secrets service. Preview routes use the selected scoped File Access provider or the owning conversation’s attachment store. Media uses temporary Blob URLs. Uploaded markup is displayed as source or passed through the app’s sanitized Markdown renderer.

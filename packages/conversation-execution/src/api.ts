@@ -90,6 +90,10 @@ declare module 'mini-harness/cordis' {
     harnessConversationExecution: ConversationExecutionPort;
   }
   interface Events {
+    /** The conversation's committed Inbox changed. */
+    'conversation/inbox-changed'(sessionId: string): void;
+    'conversation/waiting-for-user'(sessionId: string): true | void;
+    'conversation/waiting-for-user-changed'(sessionId: string): void;
     'runs/input-accepted'(input: AcceptedInput): void | Promise<void>;
     'runs/ended'(run: RunInfo): void | Promise<void>;
     'runs/setup'(

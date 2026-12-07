@@ -27,6 +27,8 @@ declare module 'mini-harness/cordis' {
     taskNotes: { label(): string };
   }
 }
+export const metadata = { publicConfig: ['label'] };
+
 export const Config = defineConfig(
   {
     type: 'object',

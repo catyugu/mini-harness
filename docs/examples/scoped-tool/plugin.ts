@@ -1,16 +1,16 @@
+import { scopeOf } from 'mini-harness/scopes';
 import type { Context } from 'mini-harness/cordis';
-import type {} from 'mini-harness/sessions';
+import type { Sessions } from 'mini-harness/sessions';
 import type { ToolPort } from 'mini-harness/tools';
 import type { ToolProjection } from 'mini-harness/conversation-execution/events';
 import type { Greeting } from '../greeting-service/plugin.ts';
 
 export const inject = ['exampleGreeting', 'harnessTools', 'harnessSessions'];
-import { scopeOf } from 'mini-harness/scopes';
 
 export function apply(ctx: Context) {
   const greeting: Greeting = ctx.exampleGreeting;
   const tools: ToolPort = ctx.harnessTools;
-  const sessions = ctx.harnessSessions;
+  const sessions: Sessions = ctx.harnessSessions;
   const sessionId = sessions.list().find(({ id }) => sessions.scope(id) === scopeOf(ctx))!.id;
   ctx.effect(() =>
     tools.register({

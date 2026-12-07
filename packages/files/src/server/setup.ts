@@ -1,17 +1,15 @@
-import { explicitFileReader, rootedFileAccess } from '@mini-harness/file-access/api';
+import { explicitFileReader, rootedFileAccess, type RootedFileAccess } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
+import type { Sessions } from '@mini-harness/sessions/records';
 import { resolve } from 'node:path';
 import type { Context } from 'mini-harness/cordis';
-import { workspaceFiles } from '@mini-harness/workspaces/file-request';
 import { fileTools, fileToolNames } from './tools.ts';
 import { WorkspaceSearch } from './search.ts';
 import { containsPath } from '@mini-harness/platform/paths';
 import { realpathSync } from 'node:fs';
 
 export function setup(ctx: Context) {
-  const { harnessChanges: changes } = ctx;
-  ctx.effect(() => changes.register('files'));
-  const sessions = ctx.harnessSessions;
+  const sessions: Sessions = ctx.harnessSessions;
   const state = realpathSync.native(ctx.harnessState.paths.home);
 
   for (const [index, name] of fileToolNames.entries()) {
@@ -19,7 +17,7 @@ export function setup(ctx: Context) {
     ctx.effect(() =>
       ctx.harnessTools.register({
         name,
-        visible: (id) => Boolean(sessions.get(id)?.workspaceId),
+        visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
         resolve(id, caller = ctx) {
           const root = sessions.workspacePath(id);
           const workspaceId = sessions.get(id)?.workspaceId;
@@ -39,7 +37,7 @@ export function setup(ctx: Context) {
             tags: writes ? undefined : ['readOnly'],
             async execute(...args: Parameters<typeof tool.execute>) {
               const result = await tool.execute(...args);
-              if (writes && result.state === 'finished') changes.invalidate('files', workspaceId);
+              if (writes && result.state === 'finished') ctx.emit('workspace/files-changed', workspaceId);
               return result;
             },
           };
@@ -48,18 +46,28 @@ export function setup(ctx: Context) {
     );
   }
 
-  ctx.inject(['harnessRoutes'], (web) => {
-    web.effect(() =>
-      web.harnessRoutes.register('GET', '/api/workspaces/:id/files/tree', async (req) => {
-        const { files, root, path } = await workspaceFiles(ctx, req);
-        return (await files.entries(resolve(root, path))).filter(({ name }) => name !== '.git');
-      }),
-    );
-    web.effect(() =>
-      web.harnessRoutes.register('GET', '/api/workspaces/:id/files/search', async (req) => {
-        const { files, root } = await workspaceFiles(ctx, req);
-        return new WorkspaceSearch(root, files).searchFiles(req.url.searchParams.get('q') ?? '', req.signal);
-      }),
-    );
+  ctx.provide('harnessFiles', {
+    async tree({ files, root }, path) {
+      return (await files.entries(resolve(root, path))).filter(({ name }) => name !== '.git');
+    },
+    search: ({ files, root }, query, signal) => new WorkspaceSearch(root, files).searchFiles(query, signal),
   });
+}
+
+interface WorkspaceFiles {
+  root: string;
+  files: RootedFileAccess;
+}
+
+declare module 'mini-harness/cordis' {
+  interface Context {
+    harnessFiles: {
+      tree(workspace: WorkspaceFiles, path: string): ReturnType<RootedFileAccess['entries']>;
+      search(
+        workspace: WorkspaceFiles,
+        query: string,
+        signal: AbortSignal,
+      ): ReturnType<WorkspaceSearch['searchFiles']>;
+    };
+  }
 }

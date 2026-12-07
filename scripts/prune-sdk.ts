@@ -5,8 +5,8 @@ import { moduleReferences } from './module-references.ts';
 
 // Retain public domain declaration dependencies without publishing private provider types.
 const declarationRoot = resolve('dist/types');
-const manifest: { exports: Record<string, { types: string }> } = JSON.parse(
-  readFileSync('package.json', 'utf8'),
+const manifest: { exports: Record<string, string | { types: string }> } = JSON.parse(
+  readFileSync('dist/package.json', 'utf8'),
 );
 const publicDeclarations = new Set<string>();
 function includeDeclaration(file: string) {
@@ -22,7 +22,9 @@ function includeDeclaration(file: string) {
       includeDeclaration(resolve(dirname(file), specifier.replace(/\.js$/, '.d.ts')));
   }
 }
-for (const { types } of Object.values(manifest.exports)) includeDeclaration(resolve(types));
+for (const target of Object.values(manifest.exports)) {
+  if (typeof target !== 'string') includeDeclaration(resolve('dist', target.types));
+}
 for (const entry of readdirSync(declarationRoot, { recursive: true, withFileTypes: true })) {
   const file = join(entry.parentPath, entry.name);
   if (entry.isFile() && !publicDeclarations.has(file)) rmSync(file);

@@ -15,18 +15,21 @@
     "./message": "./src/shared/message.ts",
     "./tool-record": "./src/shared/tool-record.ts",
     "./transcript": "./src/transcript.ts",
-    "./model-requests": "./src/model-requests.ts"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/tool-policy": "./src/permission-policy.ts",
-      "@mini-harness/run-execution": "./src/session-run.ts",
-      "@mini-harness/model-selection": "./src/input-model.ts",
-      "@mini-harness/tool-presentation": "./src/tool-presentation.ts",
-      "@mini-harness/agent-reasoning": "./src/reasoning.ts#plugin",
-      "@mini-harness/conversation-execution": "./src/conversation-manifest.ts",
-      "@mini-harness/model-audit": "./src/model-audit.ts"
-    }
+    "./model-requests": "./src/model-requests.ts",
+    "./plugin/agent-reasoning": "./src/reasoning.ts",
+    "./plugin/agent-reasoning-browser": "./src/browser/reasoning.ts",
+    "./plugin/conversation-execution": "./src/conversation-manifest.ts",
+    "./plugin/conversation-execution-web": "./src/conversation-web.ts",
+    "./plugin/model-audit": "./src/model-audit.ts",
+    "./plugin/model-selection": "./src/input-model.ts",
+    "./plugin/run-execution": "./src/session-run.ts",
+    "./plugin/tool-policy": "./src/permission-policy.ts",
+    "./plugin/tool-policy-web": "./src/permissions-web.ts",
+    "./plugin/tool-presentation": "./src/tool-presentation.ts",
+    "./sdk/conversation-execution": "./src/api.ts",
+    "./sdk/conversation-execution/events": "./src/execution-events.ts",
+    "./sdk/conversation-execution/strategy": "./src/execution-api.ts",
+    "./sdk/conversation-execution/model-audit": "./src/model-audit.ts"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",

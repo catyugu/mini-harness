@@ -1,4 +1,4 @@
-import { EntryTree, type Context, type EntryOptions, type Plugin } from 'mini-harness/cordis';
+import { EntryTree, pluginModule, type Context, type EntryOptions } from 'mini-harness/cordis';
 import type { BrowserBootstrap, BrowserEntry } from '../shared/bootstrap.ts';
 
 function stylesheet(href: string, ctx: Context) {
@@ -26,30 +26,20 @@ function stylesheet(href: string, ctx: Context) {
   });
 }
 
-function entry(item: BrowserEntry, context: Context): EntryOptions {
-  const { id, browser, styles = [], config, live } = item;
-  return {
-    id,
-    context,
-    config,
-    live,
-    module: JSON.stringify([browser, styles, live]),
-    async load() {
-      const exports = await import(browser);
-      return (exports.default ?? exports) as Plugin;
-    },
-    async prepare(ctx) {
-      await Promise.all(styles.map((href) => stylesheet(href, ctx)));
-    },
-  };
+function entry({ id, browser, styles, config, live }: BrowserEntry): EntryOptions {
+  return { id, config, live, module: browser, resources: styles };
 }
 
 export function browserModules(ctx: Context) {
-  const entries = new EntryTree();
-  let previous = Promise.resolve();
-  return (snapshot: BrowserBootstrap) => {
-    const update = previous.then(async () => {
-      const activationErrors = await entries.update(snapshot.ui.map((item) => entry(item, ctx)));
+  const entries = new EntryTree(ctx, async ({ module, resources = [] }) => ({
+    plugin: pluginModule(await import(module)),
+    async prepare(context) {
+      await Promise.all(resources.map((href) => stylesheet(href, context)));
+    },
+  }));
+  return (snapshot: BrowserBootstrap) =>
+    entries.run(async (composition) => {
+      const activationErrors = await composition.update(snapshot.ui.map(entry));
       const failures = new Map<string, unknown>();
       for (const { id } of snapshot.ui) {
         if (activationErrors.has(id)) {
@@ -60,10 +50,4 @@ export function browserModules(ctx: Context) {
       for (const { id } of snapshot.ui) if (entries.get(id)?.active) ctx.emit('browser/configured', id);
       return failures;
     });
-    previous = update.then(
-      () => {},
-      () => {},
-    );
-    return update;
-  };
 }

@@ -1,15 +1,18 @@
-import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
+import type { PromptSection } from '@mini-harness/agent/prompt-api';
+import type { InputContext } from '@mini-harness/conversation-execution/execution-events';
+import type { Sessions } from '@mini-harness/sessions/records';
 import { Type } from 'typebox';
 import { defineTool } from '@mini-harness/tools/api';
 import { SkillLoader, defaultSkillRoots, skillInstruction } from './loader.ts';
 
 export function setup(ctx: Context) {
-  const sessions = ctx.harnessSessions;
+  const sessions: Sessions = ctx.harnessSessions;
   const loader = new SkillLoader(defaultSkillRoots(ctx.harnessState.paths.home), (path, error) =>
     ctx.logger.warn('Could not discover skill at %s: %s', path, String(error)),
   );
-  ctx.on('runs/prepare-input', async (content, { source, original, cwd, signal }) => {
+  ctx.provide('harnessSkills', loader);
+  ctx.on('runs/prepare-input', async (content, { source, original, cwd, signal }: InputContext) => {
     if (source !== 'user') return;
     const invocation = await loader.invocation(cwd, original.userText);
     signal.throwIfAborted();
@@ -23,29 +26,12 @@ export function setup(ctx: Context) {
     }
     return [...content, instruction];
   });
-  ctx.effect(() =>
-    ctx.harnessPrompt.register({
-      id: 'skills',
-      order: 400,
-      render: ({ cwd }) => loader.prompt(typeof cwd === 'string' ? cwd : undefined),
-    }),
-  );
-  ctx.inject(['harnessRoutes'], (web) => {
-    web.effect(() =>
-      web.harnessRoutes.register('GET', '/api/workspaces/:id/skills', async ({ params, url, signal }) => {
-        const workspace = ctx.harnessWorkspaces.get(params.id);
-        const sessionId = url.searchParams.get('sessionId');
-        if (sessionId) {
-          if (sessions.get(sessionId)?.workspaceId !== workspace.id)
-            throw new DomainError('not_found', 'Conversation not found');
-          await ctx.harnessProfileScopes.prepare(`session:${sessionId}`, signal);
-          if (ctx.fiber.signal.aborted) return [];
-          return loader.list(sessions.workspacePath(sessionId));
-        }
-        return loader.list(ctx.harnessWorkspaces.resolveRoot(workspace.path, workspace.id));
-      }),
-    );
-  });
+  const skillPrompt: PromptSection = {
+    id: 'skills',
+    order: 400,
+    render: ({ cwd }) => loader.prompt(typeof cwd === 'string' ? cwd : undefined),
+  };
+  ctx.effect(() => ctx.harnessPrompt.register(skillPrompt));
   ctx.effect(() =>
     ctx.harnessTools.register({
       name: 'load_skill',
@@ -72,4 +58,10 @@ export function setup(ctx: Context) {
         }),
     }),
   );
+}
+
+declare module 'mini-harness/cordis' {
+  interface Context {
+    harnessSkills: Pick<SkillLoader, 'list'>;
+  }
 }

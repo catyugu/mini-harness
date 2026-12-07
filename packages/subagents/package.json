@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./plugin/subagents": "./src/manifest.ts",
+    "./plugin/subagents-browser": "./src/browser/setup.ts"
+  },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
@@ -14,10 +18,5 @@
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*"
-  },
-  "miniHarness": {
-    "profileModules": {
-      "@mini-harness/subagents": "./src/manifest.ts"
-    }
   }
 }

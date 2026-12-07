@@ -15,6 +15,7 @@ const Config = defineConfig(
 );
 
 export const metadata: PluginInfo = {
+  publicConfig: ['maxTurns'],
   title: 'Agent',
   description: 'Model and tool execution loop',
   browser: 'packages/agent/src/browser/setup.js',

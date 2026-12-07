@@ -54,8 +54,8 @@ test(
   { skip: process.platform === 'win32', timeout: 5000 },
   async (t) => {
     const context = new Context();
-    const entries = new EntryTree();
-    await entries.update([{ context, id: 'process', module: 'process', config: {}, load: () => provider }]);
+    const entries = new EntryTree(context, () => ({ plugin: provider }));
+    await entries.update([{ id: 'process', module: 'process' }]);
     const terminal = context.harnessProcess.startTerminal?.(
       node(
         'process.on("SIGHUP", () => {}); console.log("ready " + process.pid); setInterval(() => {}, 1000)',
@@ -103,11 +103,11 @@ test(
   { timeout: 15000 },
   async (t) => {
     const context = new Context();
-    const entries = new EntryTree();
+    const entries = new EntryTree(context, () => ({ plugin: provider }));
     t.after(async () => {
       await entries.update([]);
     });
-    await entries.update([{ context, id: 'process', module: 'process', config: {}, load: () => provider }]);
+    await entries.update([{ id: 'process', module: 'process' }]);
     const processes = context.harnessProcess;
     const code =
       'console.log((process.stdin.isTTY ? "tty-ready " : "pipe-ready ") + process.pid); setInterval(() => {}, 1000)';

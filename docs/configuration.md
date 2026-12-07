@@ -5,7 +5,8 @@ The application uses `~/.mini-harness` (or `MINI_HARNESS_HOME`) for private runt
 | Concern                                                         | Owner and reference                                                       |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Launch options, Profile selection, YAML layers and CLI overlays | [Profiles](profiles.md)                                                   |
-| Plugin activation, configuration schema and browser assets      | [Plugins](../packages/plugins/README.md)                                  |
+| Entry activation and configuration edits                        | [Application composition](subsystems/composition.md)                      |
+| Plugin schemas and browser resources                            | [Plugin SDK](plugins.md)                                                  |
 | Runtime scope identities and scoped service replacement         | [Scoped providers](scoped-providers.md)                                   |
 | Settings UI and configuration contributions                     | [Settings](../packages/settings/README.md)                                |
 | Provider definitions, credentials, model preference             | [Models](../packages/models/README.md)                                    |
