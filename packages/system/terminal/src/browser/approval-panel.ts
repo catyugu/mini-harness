@@ -1,12 +1,10 @@
 import type { Context } from 'mini-harness/cordis';
-import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
-import type { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import type { ShellApproval } from '../shared/approval.ts';
 
 const labels = { deny: 'Deny', once: 'Allow once', session: 'Allow for session' };
 
-export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApproval[]>, signal: AbortSignal) {
-  const { harnessBrowser: browser, miniPrimitives: primitives } = ctx;
+export function mountApprovals(ctx: Context, signal: AbortSignal) {
+  const { miniSelection: selection, miniShellApprovals: approvals, miniPrimitives: primitives } = ctx;
   const list = document.createElement('div');
   list.className = 'shell-approval-list ui-stack';
   const cards = new Map<string, HTMLElement>();
@@ -29,16 +27,13 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApprova
     for (const choice of approval.choices) {
       const action = primitives.button(labels[choice], choice === 'once' ? 'primary' : 'secondary');
       action.onclick = async () => {
-        if (browser.session()?.id !== approval.sessionId) return;
+        if (selection.activeConversation !== approval.sessionId) return;
         for (const item of actions.querySelectorAll('button')) item.disabled = true;
         try {
-          await browserRequest(ctx, '/shell/approvals', {
-            ...payload('POST', { id: approval.id, choice }),
-            signal,
-          });
-          await approvals.refresh();
+          await approvals.decide(approval.id, choice);
         } catch (error) {
-          if (!signal.aborted) browser.report(error instanceof Error ? error : new Error(String(error)));
+          if (!signal.aborted && selection.activeConversation === approval.sessionId)
+            ctx.emit('conversation/feedback', error);
         } finally {
           for (const item of actions.querySelectorAll('button')) item.disabled = false;
         }
@@ -49,8 +44,7 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApprova
     return card;
   }
   function render() {
-    const session = browser.session();
-    const pending = approvals.get().filter(({ sessionId }) => sessionId === session?.id);
+    const pending = approvals.get().filter(({ sessionId }) => sessionId === selection.activeConversation);
     const ids = new Set(pending.map(({ id }) => id));
     for (const [id, card] of cards) {
       if (ids.has(id)) continue;
@@ -66,7 +60,7 @@ export function mountApprovals(ctx: Context, approvals: RemoteStore<ShellApprova
     list.hidden = cards.size === 0;
   }
   approvals.subscribe(render, signal);
-  browser.onConversationChange(render, signal);
+  selection.subscribe(render, signal);
   render();
   return list;
 }

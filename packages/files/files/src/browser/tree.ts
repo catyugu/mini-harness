@@ -78,7 +78,7 @@ function breadcrumbs(ctx: Context, address: WorkspaceView, path: string, open: (
   const node = document.createElement('nav');
   node.className = 'file-breadcrumbs';
   node.setAttribute('aria-label', 'File path');
-  const name = ctx.harnessBrowser.workspaceRecord(address.workspaceId)?.name ?? 'Workspace';
+  const name = ctx.miniWorkspaces.find(address.workspaceId)?.name ?? 'Workspace';
   const crumbs = path === '.' ? [] : path.split('/');
   const root = control(name, 'quiet');
   root.onclick = () => open('.');

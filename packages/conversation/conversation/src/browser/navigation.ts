@@ -1,5 +1,4 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import type { SessionSummary } from '../shared/api.ts';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
@@ -14,27 +13,22 @@ import {
   confirmAction,
   bindPopover,
 } from '@mini-harness/ui-primitives/primitives';
-import { payload } from '@mini-harness/ui-runtime/http';
+import { workspaceDialogs } from './workspace/dialogs.ts';
 import { workspaceTree } from './navigation-tree.ts';
 import { sessionTree } from './sessions.ts';
 import { fileLabel, icon } from '@mini-harness/ui-primitives/icons';
 
 export function sessionNavigation(ctx: Context) {
   const signal = ctx.fiber.signal;
-  const {
-    miniSelection: state,
-    miniSessions: sessionStore,
-    miniWorkspaces: workspaceStore,
-    miniWorkspace: workspace,
-    harnessBrowser: browser,
-  } = ctx;
+  const { miniSelection: state, miniSessions: sessionStore, miniWorkspaces: workspaceStore } = ctx;
+  const workspace = workspaceDialogs(ctx, sessionStore.get);
+  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   function selectWorkspace(id: string, draft = false) {
-    const changed = state.selectedWorkspace !== id;
     state.selectWorkspace(id);
+    if (draft) state.clearConversation();
     ctx.miniPages.open();
-    if (draft || changed) state.dispatchEvent(new Event(draft ? 'draft' : 'clear'));
-    else state.changed();
-    if (!draft) ctx.miniLayout.closeDrawer();
+    ctx.miniLayout.closeDrawer();
+    if (draft) window.dispatchEvent(new Event('mini-harness:focus-composer'));
   }
   const panel = fromMarkup(`<div class="session-navigation">
     <div class="sidebar-caption">
@@ -99,7 +93,7 @@ export function sessionNavigation(ctx: Context) {
     };
     removeAction.onclick = () => {
       closeMenu();
-      void workspace.remove(record).catch(browser.report);
+      void workspace.remove(record).catch(report);
     };
     const show = bindPopover(trigger, menu, lifetime.signal);
     show();
@@ -148,13 +142,9 @@ export function sessionNavigation(ctx: Context) {
     workspace.open(
       workspaceStore.get().find(({ id }) => id === state.selectedWorkspace),
       (record) => {
-        void workspaceStore
-          .refresh()
-          .then(() => {
-            revealWorkspace(record.id);
-            selectWorkspace(record.id);
-          })
-          .catch(browser.report);
+        if (signal.aborted) return;
+        revealWorkspace(record.id);
+        selectWorkspace(record.id);
       },
     );
 
@@ -224,10 +214,9 @@ export function sessionNavigation(ctx: Context) {
       let next = 0;
       const ids = workspaces.map(({ id }) => (siblingSet.has(id) ? moved[next++] : id));
       try {
-        await browserRequest(ctx, '/workspaces', payload('PUT', { ids }));
-        await workspaceStore.refresh();
+        await workspaceStore.reorder(ids);
       } catch (error) {
-        browser.report(error instanceof Error ? error : new Error(String(error)));
+        report(error instanceof Error ? error : new Error(String(error)));
       }
     }
     function sessionBranch(items: SessionSummary[], matches: boolean) {
@@ -241,7 +230,11 @@ export function sessionNavigation(ctx: Context) {
         matches: contentMatches,
         render,
         selectionChanged,
-        activate: browser.openConversation,
+        activate(id) {
+          state.selectConversation(id);
+          ctx.miniPages.open();
+          ctx.miniLayout.closeDrawer();
+        },
         rename,
         remove(item) {
           void confirmAction('Permanently delete "' + item.title + '" and all child conversations?', {
@@ -249,7 +242,7 @@ export function sessionNavigation(ctx: Context) {
             signal,
           })
             .then((confirmed) => (confirmed ? sessionStore.remove([item.id]) : undefined))
-            .catch(browser.report);
+            .catch(report);
         },
       });
     }
@@ -400,28 +393,26 @@ export function sessionNavigation(ctx: Context) {
         .map(({ id }) => id),
     );
     for (const id of selection) if (!available.has(id)) selection.delete(id);
-    if (state.activeConversation && !available.has(state.activeConversation))
-      state.dispatchEvent(new Event('clear'));
-    else render();
+    render();
   }
-  state.subscribe(update, signal);
+  function revealSelection(reveal: boolean) {
+    const item = sessionStore.find(state.activeConversation);
+    if (!item) return;
+    if (reveal && item.workspaceId) revealWorkspace(item.workspaceId);
+    for (
+      let parent = item.ownerId;
+      parent && !expanded.has(parent);
+      parent = sessionStore.find(parent)?.ownerId ?? null
+    )
+      expanded.add(parent);
+  }
+  state.subscribe(() => {
+    revealSelection(true);
+    update();
+  }, signal);
   sessionStore.subscribe(update, signal);
-  state.addEventListener(
-    'selection',
-    (event: Event) => {
-      if (!(event instanceof CustomEvent)) return;
-      const item = sessionStore.get().find(({ id }) => id === state.activeConversation);
-      if (!item) return;
-      if (event.detail && item.workspaceId) revealWorkspace(item.workspaceId);
-      for (
-        let parent = item.ownerId;
-        parent && !expanded.has(parent);
-        parent = sessionStore.get().find(({ id }) => id === parent)?.ownerId ?? null
-      )
-        expanded.add(parent);
-    },
-    { signal },
-  );
+  workspaceStore.subscribe(update, signal);
+  revealSelection(false);
 
   selectMode.onclick = () => toggleSelection(!selecting);
   function updateSearch() {
@@ -442,7 +433,7 @@ export function sessionNavigation(ctx: Context) {
           render();
         })
         .catch((error) => {
-          if (!request.signal.aborted && revision === searchRevision) browser.report(error);
+          if (!request.signal.aborted && revision === searchRevision) report(error);
         });
     }, 250);
   }
@@ -474,8 +465,7 @@ export function sessionNavigation(ctx: Context) {
     for (const item of visible) selection.add(item.id);
     render();
   };
-  exportButton.onclick = () =>
-    void exportSessions(sessionStore, [...selection], signal).catch(browser.report);
+  exportButton.onclick = () => void exportSessions(sessionStore, [...selection], signal).catch(report);
   deleteButton.onclick = () => {
     const ids = [...selection];
     void confirmAction(
@@ -487,7 +477,7 @@ export function sessionNavigation(ctx: Context) {
         await sessionStore.remove(ids);
         toggleSelection(false);
       })
-      .catch(browser.report);
+      .catch(report);
   };
 
   render();

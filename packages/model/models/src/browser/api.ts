@@ -1,29 +1,20 @@
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { ModelCatalog, ModelSummary } from '../shared/catalog.ts';
+import type { ModelCatalog } from '../shared/catalog.ts';
+import type { ProviderInfo, ProtocolInfo } from '../shared/pi-provider.ts';
 
-export interface ModelPickerOptions {
-  emptyLabel?: string;
-  label?: string;
-  variant?: 'quiet' | 'secondary';
-  selectEmpty?(): void;
-}
-
-export interface ModelPicker {
-  node: HTMLElement;
-  open(): void;
-  update(choice: ModelChoice | null): ModelSummary | undefined;
+export interface ModelsData {
+  get(): ModelCatalog & {
+    providers: ProviderInfo[];
+    recent: ModelChoice | null;
+    protocols: ProtocolInfo[];
+    canManageProviders: boolean;
+  };
+  subscribe(listener: () => void, signal: AbortSignal): void;
+  refresh(): Promise<void>;
 }
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    miniModels: {
-      get(): ModelCatalog & { recent: ModelChoice | null };
-      createPicker(
-        onSelect: (choice: ModelChoice) => void,
-        signal: AbortSignal,
-        options?: ModelPickerOptions,
-      ): ModelPicker;
-      subscribe(listener: () => void, signal: AbortSignal): void;
-    };
+    miniModels: ModelsData;
   }
 }

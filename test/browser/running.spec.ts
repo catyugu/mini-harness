@@ -49,6 +49,14 @@ export function apply(ctx) {
     return node;
   }, { key: 'history', priority: 1 }));
   window.addEventListener('restore-history', remove, { once: true, signal: ctx.fiber.signal });
+  window.addEventListener('replace-composer', () => {
+    const restore = ctx.effect(() => ctx.miniSlots.register('conversation.composer-view', () => {
+      const node = document.createElement('div');
+      node.textContent = 'Replacement composer';
+      return node;
+    }, { key: 'composer', priority: 1 }));
+    window.addEventListener('restore-composer', restore, { once: true, signal: ctx.fiber.signal });
+  }, { signal: ctx.fiber.signal });
 }
 `,
       );
@@ -106,6 +114,12 @@ export function apply(ctx) {
     await page.getByRole('button', { name: 'Keep working', exact: true }).click();
     await expect(heading).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
+    await prompt.fill('Draft during streaming');
+    await page.evaluate(() => window.dispatchEvent(new Event('replace-composer')));
+    await expect(page.getByText('Replacement composer')).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('restore-composer')));
+    await expect(prompt).toHaveText('Draft during streaming');
+    await prompt.fill('');
     finish();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
     await expect(answers).toHaveCount(1);

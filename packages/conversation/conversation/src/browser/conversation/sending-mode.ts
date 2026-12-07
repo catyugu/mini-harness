@@ -1,101 +1,57 @@
-import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import {
-  defaultMessageMode,
-  messageModes,
-  isRunning,
-  type MessageMode,
-} from '@mini-harness/conversation-execution/stream';
-import { choicePicker, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
+import { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
+import { isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
 import type { Context } from 'mini-harness/cordis';
-import { modeLabel } from './queue-view.ts';
-import { createSendButton } from './composer.ts';
+
+export interface SendingModeData {
+  readonly configuration: PluginConfiguration;
+  get(): MessageMode;
+  set(mode: MessageMode): void;
+  subscribe(listener: () => void, signal: AbortSignal): void;
+}
+
+declare module 'mini-harness/cordis' {
+  interface Context {
+    miniSendingMode: SendingModeData;
+  }
+}
 
 const setup = (ctx: Context) => {
-  const settings = browserPluginSettings(ctx);
-  ctx.effect(() =>
-    ctx.miniSettingsRegistry.register(
-      browserPluginId(ctx),
-      {
-        id: 'message-mode',
-        sectionId: 'general',
-        render({ bind }) {
-          const content = fromMarkup(
-            '<div><label class="ui-field ui-field-wide"><span><strong>Default sending mode</strong><small>Default handling of new messages while the agent is running.</small></span></label></div>',
-          );
-          const control = document.createElement('select');
-          control.setAttribute('aria-label', 'Default sending mode');
-          for (const mode of messageModes) control.add(new Option(modeLabel[mode], mode));
-          required(content.querySelector('label')).append(control);
-          content.append(
-            bind<MessageMode>(control, 'messageMode', {
-              read: (value) => {
-                control.value = value;
-              },
-              write: () => control.value as MessageMode,
-            }),
-          );
-          return content;
-        },
-      },
-      settings,
-    ),
-  );
-  const { miniRunProjection: runs, miniSelection: selection } = ctx;
+  const configuration = browserPluginSettings(ctx);
+  const { miniRunProjection: runs, miniSelection: selection, miniSessions: sessions } = ctx;
   const changes = new EventTarget();
+  const choices = new Map<string, MessageMode>();
   const notify = () => {
     changes.dispatchEvent(new Event('change'));
     ctx.emit('composer/delivery-changed');
   };
-  settings.subscribe('messageMode', notify);
-  const choices = new Map<string, MessageMode>();
-  const getMode = () => {
+  configuration.subscribe('messageMode', notify);
+  sessions.subscribe(() => {
+    for (const id of choices.keys()) if (!sessions.find(id)) choices.delete(id);
+  }, ctx.fiber.signal);
+  function get() {
     const id = selection.activeConversation;
-    return (
-      (id ? choices.get(id) : undefined) ?? settings.get<MessageMode>('messageMode') ?? defaultMessageMode
-    );
-  };
-  ctx.on('composer/delivery', () => (isRunning(runs.get().run) ? getMode() : undefined));
-  ctx.effect(() =>
-    ctx.miniSlots.register(
-      'conversation.composer-submit',
-      (signal) => {
-        const button = createSendButton(ctx, signal, () =>
-          isRunning(runs.get().run) ? 'Send with ' + modeLabel[getMode()] : 'Send',
-        );
-        changes.addEventListener('change', button.render, { signal });
-        selection.subscribe(button.render, signal);
-        return button.node;
-      },
-      { key: 'send', priority: 1 },
-    ),
-  );
-  ctx.effect(() =>
-    ctx.miniSlots.register(
-      'conversation.composer-delivery',
-      (signal) => {
-        const modes = messageModes.map((value) => ({ value, label: modeLabel[value] }));
-        const picker = choicePicker<MessageMode>(
-          'Message sending mode',
-          (value) => {
-            const id = selection.activeConversation;
-            if (id) choices.set(id, value);
-            notify();
-          },
-          signal,
-        );
-        const render = () => picker.update(isRunning(runs.get().run) ? modes : [], getMode());
-        selection.subscribe(render, signal);
-        changes.addEventListener('change', render, { signal });
-        runs.subscribe(['run'], render, signal);
-        render();
-        return picker.node;
-      },
-      { key: 'send-mode' },
-    ),
-  );
+    return (id ? choices.get(id) : undefined) ?? configuration.get<MessageMode>('messageMode');
+  }
+  ctx.on('composer/delivery', () => (isRunning(runs.get().run) ? get() : undefined));
+  ctx.provide('miniSendingMode', {
+    configuration,
+    get,
+    set(mode) {
+      const id = selection.activeConversation;
+      if (!id) return;
+      choices.set(id, mode);
+      notify();
+    },
+    subscribe(listener, signal) {
+      changes.addEventListener('change', listener, { signal });
+      selection.subscribe(listener, signal);
+    },
+  });
 };
 
 export default {
-  inject: ['miniRunProjection', 'miniSelection', 'miniSlots', 'miniSettingsRegistry', 'miniComposer'],
+  inject: ['miniRunProjection', 'miniSelection', 'miniSessions'],
+  provide: ['miniSendingMode'],
   apply: setup,
 };

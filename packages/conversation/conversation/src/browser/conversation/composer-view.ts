@@ -5,7 +5,7 @@ import { createComposer, createSendButton } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 
 function mountComposer(ctx: Context, signal: AbortSignal) {
-  const { harnessBrowser: browser, miniRunProjection: runs, miniComposer: model } = ctx;
+  const { miniRunProjection: runs, miniComposer: model } = ctx;
   const composer = fromMarkup(`<form id="composer" class="composer">
           <div id="draftMode" class="draft-mode" hidden><span></span><button type="button" aria-label="Cancel editing">Cancel</button></div>
           <div id="attachments" class="attachments" hidden></div>
@@ -70,8 +70,16 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
       ui.resetSuggestions();
     }
     const banner = element('draftMode');
-    banner.hidden = !current.editTitle;
-    required(banner.querySelector('span')).textContent = current.editTitle ?? '';
+    banner.hidden = !current.revision;
+    if (current.revision) {
+      const missing = current.revision.missingAttachments;
+      required(banner.querySelector('span')).textContent =
+        current.revision.expectedLeafId !== state.history?.leafId
+          ? 'History changed. Copy your edits or cancel editing.'
+          : missing.length
+            ? 'Editing a new branch. Reattach: ' + missing.join(', ')
+            : 'Editing message · creates a new conversation branch';
+    }
     element<'button'>('stop').hidden = !running;
     element<'button'>('stop').disabled = state.status === 'cancelling';
     ui.render();
@@ -106,26 +114,20 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
   prompt.addEventListener('draft-change', () => model.setText(editor.value, editor.start, editor.end), {
     signal,
   });
-  element('stop').onclick = () => void runs.cancel().catch(browser.report);
+  element('stop').onclick = () =>
+    void runs.cancel().catch((error) => ctx.emit('conversation/feedback', error));
   model.subscribe((focus) => {
     render(focus);
     ui.refresh(true);
   }, signal);
-  runs.subscribe(['run', 'status'], () => render(), signal);
-  ctx.miniSelection.addEventListener('focus-composer', () => editor.focus(), { signal });
+  runs.subscribe(['run', 'status', 'history'], () => render(), signal);
+  window.addEventListener('mini-harness:focus-composer', () => editor.focus(), { signal });
   render();
   return composer;
 }
 
 export default {
-  inject: [
-    'harnessBrowser',
-    'miniComposer',
-    'miniRunProjection',
-    'miniSelection',
-    'miniSlots',
-    'miniPrimitives',
-  ],
+  inject: ['miniComposer', 'miniRunProjection', 'miniSelection', 'miniSlots', 'miniPrimitives'],
   apply(ctx: Context) {
     ctx.effect(() =>
       ctx.miniSlots.register('conversation.composer-view', (signal) => mountComposer(ctx, signal), {

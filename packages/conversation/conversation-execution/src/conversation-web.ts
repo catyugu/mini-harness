@@ -68,7 +68,8 @@ function setupRoutes(ctx: Context) {
     const input = await body(20 * 1024 * 1024);
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new HttpError('invalid_input', 'Invalid run request');
-    const { message, model, attachments, thinkingLevel, mode, messageId } = input;
+    const { message, model, attachments, thinkingLevel, mode, messageId, target } = input;
+    if (target === undefined) throw new HttpError('invalid_input', 'Input target is required');
     return new HttpReply(202, {
       messageId: execution.send(params.id, {
         message,
@@ -77,6 +78,7 @@ function setupRoutes(ctx: Context) {
         thinkingLevel,
         mode,
         messageId,
+        target,
         origin: { source: 'user' },
       }),
     });

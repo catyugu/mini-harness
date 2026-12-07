@@ -28,6 +28,7 @@ test('the web Profile runs end to end with a replacement session backend', async
   const bytes = Buffer.from([0, 1, 2, 3]);
   const attachment = createHash('sha256').update(bytes).digest('hex');
   const delivery = await request('/sessions/' + id + '/runs', 'POST', {
+    target: { leafId: null },
     message: 'Read the original upload',
     attachments: [
       { name: 'bytes.bin', mimeType: 'application/octet-stream', data: bytes.toString('base64') },

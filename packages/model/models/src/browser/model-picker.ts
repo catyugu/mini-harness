@@ -6,14 +6,26 @@ import {
   required,
 } from '@mini-harness/ui-primitives/primitives';
 import { icon } from '@mini-harness/ui-primitives/icons';
-import type { Context } from 'mini-harness/cordis';
-import type { ModelPicker, ModelPickerOptions } from './api.ts';
+import type { ModelsData } from './api.ts';
 import type { ModelSummary } from '../shared/catalog.ts';
+
+export interface ModelPickerOptions {
+  emptyLabel?: string;
+  label?: string;
+  variant?: 'quiet' | 'secondary';
+  selectEmpty?(): void;
+}
+
+export interface ModelPicker {
+  node: HTMLElement;
+  open(): void;
+  update(choice: ModelChoice | null): ModelSummary | undefined;
+}
 
 let nextPicker = 0;
 
 export function createModelPicker(
-  catalog: Pick<Context['miniModels'], 'get' | 'subscribe'>,
+  catalog: ModelsData,
   onSelect: (model: ModelChoice) => void,
   signal: AbortSignal,
   { emptyLabel = 'Choose model', selectEmpty, label: accessibleLabel, variant }: ModelPickerOptions = {},

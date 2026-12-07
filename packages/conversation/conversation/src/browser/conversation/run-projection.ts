@@ -7,11 +7,19 @@ import {
   type RunEvent,
   type RunProjection as ReplaySnapshot,
 } from '@mini-harness/conversation-execution/stream';
-import { discardQueuedInput, readQueue, stopRun } from '../inbox-client.ts';
+import {
+  discardQueuedInput,
+  readProjection,
+  readQueue,
+  reviseInput,
+  selectBranch,
+  sendInput,
+  stopRun,
+} from '../execution-client.ts';
 import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
-import { observeRun, readProjection } from '../run-client.ts';
+import { observeRun } from '../run-client.ts';
 
-type ProjectionContent = Omit<RunProjectionState, 'status'>;
+type ProjectionContent = Omit<RunProjectionState, 'status' | 'mutating'>;
 
 const resetPartial = (partial = '') => ({ partial, partialId: Symbol() });
 const emptyProjection = (): ProjectionContent => ({ ...resetPartial(), records: [], queue: [] });
@@ -39,15 +47,16 @@ function snapshotState({ timeline, leafId, model, thinkingLevel, partial, record
 }
 
 export function createRunProjection(ctx: Context): RunProjection {
-  const { miniSelection: selection, harnessBrowser: browser } = ctx;
+  const { miniSelection: selection, miniSessions: sessions } = ctx;
   const lifetime = ctx.fiber.signal;
   const subscriptions = new Set<{
     parts: readonly (keyof RunProjectionState)[];
     listener: () => void;
   }>();
+  const mutations = new Set<string>();
   let visit = selectedVisit();
   const initial = emptyProjection();
-  let state: RunProjectionState = { ...initial, status: status(visit, initial) };
+  let state: RunProjectionState = { ...initial, status: status(visit, initial), mutating: false };
 
   function selectedVisit(): Visit | undefined {
     const id = selection.activeConversation;
@@ -63,7 +72,11 @@ export function createRunProjection(ctx: Context): RunProjection {
 
   function replace(content: ProjectionContent) {
     const previous = state;
-    const next = { ...content, status: status(visit, content) };
+    const next = {
+      ...content,
+      status: status(visit, content),
+      mutating: !!visit && mutations.has(visit.id),
+    };
     state = next;
     for (const { parts, listener } of subscriptions) {
       if (!parts.some((part) => next[part] !== previous[part])) continue;
@@ -178,6 +191,20 @@ export function createRunProjection(ctx: Context): RunProjection {
     }));
   }
 
+  async function mutate<T>(id: string, operation: () => Promise<T>): Promise<T> {
+    if (mutations.has(id)) throw new Error('Wait for the current conversation operation to finish.');
+    mutations.add(id);
+    replace(state);
+    try {
+      const result = await operation();
+      if (visit?.id === id) await refresh();
+      return result;
+    } finally {
+      mutations.delete(id);
+      replace(state);
+    }
+  }
+
   async function syncQueue(current: Visit, request: () => Promise<QueueEntry[]>) {
     const revision = ++current.queueRevision;
     try {
@@ -192,9 +219,10 @@ export function createRunProjection(ctx: Context): RunProjection {
     if (visit ? !visit.signal.aborted : !selection.activeConversation) return;
     visit = selectedVisit();
     replace(emptyProjection());
+    void refresh();
   }, lifetime);
-  ctx.miniSessions.subscribe(() => {
-    const latest = browser.session()?.run;
+  sessions.subscribe(() => {
+    const latest = sessions.find(selection.activeConversation)?.run;
     if (latest && latest.id !== state.run?.id) void refresh();
   }, lifetime);
   ctx.effect(() =>
@@ -214,6 +242,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     }),
   );
 
+  void refresh();
   return {
     get: () => state,
     running: () => isRunning(state.run),
@@ -224,6 +253,13 @@ export function createRunProjection(ctx: Context): RunProjection {
       signal.addEventListener('abort', () => subscriptions.delete(entry), { once: true });
     },
     refresh,
+    async submit(id, input) {
+      await mutate(id, () => sendInput(id, input));
+    },
+    revise: (id, input) => mutate(id, () => reviseInput(id, input)),
+    async selectBranch(id, input) {
+      await mutate(id, () => selectBranch(id, input));
+    },
     async cancel() {
       const current = visit;
       const run = state.run;
@@ -237,7 +273,7 @@ export function createRunProjection(ctx: Context): RunProjection {
       current.cancelling = request;
       replace(state);
       try {
-        const { cancelled } = await stopRun(ctx, current.id, run.id);
+        const { cancelled } = await stopRun(current.id, run.id);
         if (!currentRequest()) return;
         if (!cancelled) clear();
         if (!current.observing) await refresh();
@@ -251,7 +287,15 @@ export function createRunProjection(ctx: Context): RunProjection {
     cancelQueue(item) {
       const current = visit;
       if (current && !current.signal.aborted)
-        return syncQueue(current, () => discardQueuedInput(ctx, current.id, item));
+        return syncQueue(current, () => discardQueuedInput(current.id, item));
     },
   };
 }
+
+export default {
+  inject: ['miniSelection', 'miniSessions', 'miniProjections'],
+  provide: ['miniRunProjection'],
+  apply(ctx: Context) {
+    ctx.provide('miniRunProjection', createRunProjection(ctx));
+  },
+};

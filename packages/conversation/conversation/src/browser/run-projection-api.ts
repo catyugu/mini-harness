@@ -1,4 +1,9 @@
 import type {
+  BranchSelectionInput,
+  RevisionInput,
+  RunSubmission,
+} from '@mini-harness/conversation-execution/api';
+import type {
   QueueEntry,
   RunActivity,
   RunHistory,
@@ -12,6 +17,8 @@ export interface RunProjectionState extends RunActivity {
   run?: RunInfo;
   queue: readonly QueueEntry[];
   status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
+  /** The selected session has an unconfirmed input or branch change. */
+  mutating: boolean;
   loadError?: string;
   connectionError?: string;
 }
@@ -21,6 +28,9 @@ export interface RunProjection {
   running(): boolean;
   subscribe(parts: readonly (keyof RunProjectionState)[], listener: () => void, signal: AbortSignal): void;
   refresh(): Promise<boolean>;
+  submit(id: string, input: RunSubmission & { target: NonNullable<RunSubmission['target']> }): Promise<void>;
+  revise(id: string, input: RevisionInput): Promise<RunInfo>;
+  selectBranch(id: string, input: BranchSelectionInput): Promise<void>;
   cancel(): Promise<void>;
   cancelQueue(id?: string): Promise<void> | undefined;
 }

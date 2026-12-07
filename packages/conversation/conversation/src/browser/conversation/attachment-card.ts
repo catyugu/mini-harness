@@ -1,10 +1,6 @@
 import type { ViewAttachment } from '@mini-harness/conversation-execution/message';
 import { icon } from '@mini-harness/ui-primitives/icons';
 
-export function decodedSize(data: string) {
-  return (data.length / 4) * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
-}
-
 function sizeLabel(size: number) {
   if (size < 1024) return size + ' B';
   const unit = size < 1024 * 1024 ? 'KB' : 'MB';

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import {
+  addWebProfileEntries,
   browserTest as test,
   modelSearch,
   suggestions,
@@ -181,4 +182,105 @@ test('video attachments play in a dialog and workspace references play in the pa
   const panel = page.getByRole('dialog', { name: 'Workspace panel' });
   await expect(panel.locator('video[controls]')).toBeVisible();
   await expect(page.locator('.file-media-dialog')).toHaveCount(0);
+});
+
+test('a profile can send and observe a run through a replacement conversation view', async ({
+  page,
+  launch,
+}) => {
+  const { host } = await launch({
+    prepare(paths) {
+      const folder = join(paths.plugins, 'simple-conversation');
+      mkdirSync(folder);
+      writeFileSync(
+        join(folder, 'web.js'),
+        `
+export const inject = [
+  'miniSessions', 'miniSelection', 'miniComposer', 'miniRunProjection',
+  'miniModels', 'miniShellApprovals', 'miniPermissions', 'miniSendingMode', 'miniSlots',
+];
+
+export function apply(ctx) {
+  ctx.effect(() => ctx.miniSlots.register('app.body', (signal) => {
+    const view = document.createElement('section');
+    const send = document.createElement('button');
+    const response = document.createElement('output');
+    const { miniComposer, miniRunProjection } = ctx;
+    send.textContent = 'Send from replacement';
+    send.onclick = async () => {
+      await ctx.miniPermissions.set('readOnly');
+      miniComposer.setText('Replacement view input');
+      await miniComposer.send();
+      view.dataset.sendingMode = ctx.miniSendingMode.get();
+    };
+    miniRunProjection.subscribe(['history'], () => {
+      const id = ctx.miniSelection.activeConversation;
+      if (!ctx.miniSessions.find(id)) return;
+      const reply = miniRunProjection.get().history?.timeline.findLast(
+        (entry) => entry.type === 'message' && entry.role === 'assistant',
+      );
+      if (reply) response.textContent = reply.content[0].text;
+    }, signal);
+    send.disabled = !ctx.miniModels.get().models.some((model) => model.configured)
+      || ctx.miniShellApprovals.get().length !== 0;
+    view.append(send, response);
+    return view;
+  }));
+}
+`,
+      );
+      addWebProfileEntries(paths, [
+        { id: 'conversation', disabled: true },
+        { id: 'composer-view', disabled: true },
+        { id: 'history', disabled: true },
+        { id: 'model-controls', disabled: true },
+        { id: 'model-settings', disabled: true },
+        { id: 'terminal-view', disabled: true },
+        { id: 'tool-policy-view', disabled: true },
+        { id: 'sending-mode-view', disabled: true },
+        { id: 'workspace-navigation', disabled: true },
+        { id: 'simple-conversation', browser: '../../plugins/simple-conversation/web.js' },
+      ]);
+    },
+  });
+  await page.goto(host.url + '/#token=' + host.token);
+  const permission = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.url().endsWith('/permissions'),
+  );
+  await page.getByRole('button', { name: 'Send from replacement' }).click();
+  expect(await (await permission).json()).toBe('readOnly');
+  await expect(page.getByRole('status').filter({ hasText: 'Mock response' })).toBeVisible();
+  await expect(page.locator('[data-sending-mode]')).toHaveAttribute('data-sending-mode', 'interrupt');
+});
+
+test('unavailable conversation permissions do not appear as Standard', async ({ page, launch }) => {
+  const { host } = await launch();
+  await page.goto(host.url + '/#token=' + host.token);
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Permission test');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  const headers = { Authorization: 'Bearer ' + host.token };
+  const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));
+  const permission = host.url + '/api/sessions/' + id + '/permissions';
+  const configured = await page.request.patch(permission, { headers, data: { permission: 'fullAccess' } });
+  expect(configured.ok()).toBe(true);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route(permission, async (route) => {
+    await promise;
+    await route.continue();
+  });
+  try {
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Permissions: Unavailable' })).toBeDisabled();
+  } finally {
+    resolve();
+  }
+  await expect(page.getByRole('button', { name: 'Permissions: Full access' })).toBeEnabled();
+  await page.unroute(permission);
+  await page.route(permission, (route) =>
+    route.fulfill({ status: 503, json: { error: 'Permission read failed' } }),
+  );
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Permissions: Unavailable' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Permissions: Standard' })).toHaveCount(0);
 });

@@ -3,7 +3,7 @@ import { icon } from '@mini-harness/ui-primitives/icons';
 import type { Context } from 'mini-harness/cordis';
 import type { Attachment } from '@mini-harness/input/message';
 import type { PreviewResource } from '@mini-harness/file-preview/browser/api';
-import { decodedSize } from './attachment-card.ts';
+import { decodedSize } from '@mini-harness/input/attachment';
 import { attachmentView } from './attachment-view.ts';
 import type { PromptEditor } from './prompt-editor.ts';
 import type { ComposerCommand, Suggestion } from '../composer-api.ts';
@@ -15,21 +15,24 @@ export function createSendButton(ctx: Context, signal: AbortSignal, label = () =
   ) as HTMLButtonElement;
   const render = () => {
     const draft = model.draft();
-    node.disabled = draft.loading || draft.awaitingAcceptance || runs.get().status === 'loading';
+    const state = runs.get();
+    node.disabled =
+      draft.loading ||
+      draft.awaitingAcceptance ||
+      state.status === 'loading' ||
+      state.mutating ||
+      (!!draft.revision && draft.revision.expectedLeafId !== state.history?.leafId);
     node.title = label();
     node.setAttribute('aria-label', node.title);
   };
   model.subscribe(render, signal);
-  runs.subscribe(['run', 'status'], render, signal);
+  runs.subscribe(['run', 'status', 'mutating', 'history'], render, signal);
   render();
   return { node, render };
 }
 
 export function createComposer(ctx: Context, root: HTMLElement, editor: PromptEditor, signal: AbortSignal) {
-  const {
-    miniComposer: model,
-    harnessBrowser: { report },
-  } = ctx;
+  const { miniComposer: model } = ctx;
   const { element } = scopedElements(root);
   const prompt = editor.element,
     form = element<'form'>('composer');
@@ -170,7 +173,7 @@ export function createComposer(ctx: Context, root: HTMLElement, editor: PromptEd
       try {
         await command.run();
       } catch (error) {
-        report(error instanceof Error ? error : new Error(String(error)));
+        ctx.emit('conversation/feedback', error);
       }
     } else {
       const space = !complete && !/^\s/.test(editor.value.slice(match.end)) ? ' ' : '';

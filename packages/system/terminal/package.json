@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     "./plugin/terminal": "./src/manifest.ts",
-    "./plugin/terminal-web": "./src/server/web.ts"
+    "./plugin/terminal-web": "./src/server/web.ts",
+    "./plugin/terminal-view": "./src/browser/setup.ts",
+    "./sdk/terminal/approvals": "./src/browser/approval-data.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

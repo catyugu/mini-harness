@@ -13,7 +13,8 @@
     "./browser/file-views": "./src/browser/file-views.ts",
     "./plugin/workspaces": "./src/manifests/workspaces.ts",
     "./plugin/workspaces-web": "./src/server/web.ts",
-    "./sdk/workspaces": "./src/server/api.ts"
+    "./sdk/workspaces": "./src/server/api.ts",
+    "./sdk/workspaces/browser": "./src/browser/api.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

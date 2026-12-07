@@ -3,9 +3,8 @@ import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { setup } from '../server/setup.ts';
 
 export const metadata: PluginInfo = {
-  title: 'Conversation state',
-  description: 'Selection and run projection',
-  browser: 'packages/conversation/conversation/src/browser/conversation/state-setup.js',
+  title: 'Conversation replay',
+  description: 'History snapshots and run event replay',
 };
 
 export default {

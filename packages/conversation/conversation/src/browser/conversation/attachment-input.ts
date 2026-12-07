@@ -11,7 +11,9 @@ function setup(ctx: Context) {
         input.multiple = true;
         input.hidden = true;
         input.onchange = () => {
-          void ctx.miniComposer.addFiles([...(input.files ?? [])]).catch(ctx.harnessBrowser.report);
+          void ctx.miniComposer
+            .addFiles([...(input.files ?? [])])
+            .catch((error) => ctx.emit('conversation/feedback', error));
           input.value = '';
         };
         const open = () => input.click();
@@ -36,6 +38,6 @@ function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['miniComposer', 'harnessBrowser', 'miniSlots', 'miniPrimitives'],
+  inject: ['miniComposer', 'miniSlots', 'miniPrimitives'],
   apply: setup,
 };

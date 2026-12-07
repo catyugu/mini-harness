@@ -57,7 +57,11 @@ test(
     const start = await fetch(base + '/api/sessions/' + item.id + '/runs', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ message: 'Keep working', messageId: 'reconnect-input' }),
+      body: JSON.stringify({
+        message: 'Keep working',
+        messageId: 'reconnect-input',
+        target: { leafId: null },
+      }),
     });
     assert.equal(start.status, 202);
     assert.deepEqual(await start.json(), { messageId: 'reconnect-input' });
@@ -371,9 +375,18 @@ test('the configured sending mode applies when a user submission omits its mode'
     assert.equal(settings.status, 200);
     const { body: session } = await request('/sessions', 'POST', {});
     const runs = '/sessions/' + session.id + '/runs';
-    assert.equal((await request(runs, 'POST', { message: 'Start a run' })).status, 202);
+    assert.equal(
+      (await request(runs, 'POST', { message: 'Start a run', target: { leafId: null } })).status,
+      202,
+    );
     await entered.promise;
-    const next = await request(runs, 'POST', { message: 'Wait for the active run' });
+    const {
+      body: { run },
+    } = await request(runs);
+    const next = await request(runs, 'POST', {
+      message: 'Wait for the active run',
+      target: { runId: run.id },
+    });
     assert.equal(next.status, 202);
     const { body: queue } = await request('/sessions/' + session.id + '/queue');
     const queued = queue.find(({ id }: { id: string }) => id === next.body.messageId);
@@ -477,9 +490,9 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
   const rejected = app.runtime.ctx.harnessSessions.create();
   for (const invalid of [
     null,
-    { message: 'Bad model', model: { provider: 42, id: 'invalid' } },
-    { message: 'Bad thinking', thinkingLevel: 'invalid' },
-    { message: 'Bad file', attachments: [{}] },
+    { message: 'Bad model', model: { provider: 42, id: 'invalid' }, target: { leafId: null } },
+    { message: 'Bad thinking', thinkingLevel: 'invalid', target: { leafId: null } },
+    { message: 'Bad file', attachments: [{}], target: { leafId: null } },
   ]) {
     const response = await fetch(base + '/api/sessions/' + rejected.id + '/runs', {
       method: 'POST',
@@ -636,7 +649,8 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   assert.deepEqual(storage.loadCatalog().pendingCleanup, [
     { id: deleted.id, workspaceId: deleted.workspaceId },
   ]);
-  const send = (id: string) => request('/sessions/' + id + '/runs', 'POST', { message: 'New input' });
+  const send = (id: string) =>
+    request('/sessions/' + id + '/runs', 'POST', { message: 'New input', target: { leafId: null } });
   assert.equal((await send(deleted.id)).status, 503);
   assert.equal((await send(survivor.id)).status, 503);
   assert.equal((await request('/sessions/' + survivor.id + '/context', 'PUT', null)).status, 503);

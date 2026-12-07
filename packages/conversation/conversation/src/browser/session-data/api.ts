@@ -1,9 +1,11 @@
 import type { SessionSummary } from '../../shared/api.ts';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
-import type { Selection } from '../selection.ts';
 
 export interface SessionsData {
   get(): readonly SessionSummary[];
+  find(id: string | undefined): SessionSummary | undefined;
+  refresh(id: string): Promise<void>;
+  readAttachment(sessionId: string, attachmentId: string, signal: AbortSignal): Promise<string>;
   subscribe(listener: () => void, signal: AbortSignal): void;
   create(workspaceId: string): Promise<SessionRecord>;
   rename(id: string, title: string): Promise<void>;
@@ -15,6 +17,5 @@ export interface SessionsData {
 declare module 'mini-harness/cordis' {
   interface Context {
     miniSessions: SessionsData;
-    miniSelection: Selection;
   }
 }

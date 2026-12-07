@@ -25,6 +25,8 @@ export interface RunSubmission extends MessageInput, ModelOptions {
   mode?: MessageMode;
   origin?: MessageOrigin;
   messageId?: string;
+  /** HTTP input requires a displayed history position or a live Run; native delivery may omit it. */
+  target?: { leafId: string | null } | { runId: string };
 }
 
 export interface RevisionTarget {
@@ -44,6 +46,11 @@ export interface RetryInput extends MessageInput, ModelOptions {
 export interface BranchSelectionInput {
   leafId: string | null;
   expectedLeafId: string | null;
+}
+
+export interface Branches {
+  leafId: string | null;
+  heads: string[];
 }
 
 export interface ForkInput {

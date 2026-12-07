@@ -1,49 +1,72 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ConversationPermission } from '@mini-harness/conversation-execution/permissions';
-import { bindPopover, fromMarkup, scopedElements } from '@mini-harness/ui-primitives/primitives';
-import { icon } from '@mini-harness/ui-primitives/icons';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 
+export interface PermissionsData {
+  get(): ConversationPermission | undefined;
+  set(mode: ConversationPermission): Promise<void>;
+  subscribe(listener: () => void, signal: AbortSignal): void;
+}
+
+declare module 'mini-harness/cordis' {
+  interface Context {
+    miniPermissions: PermissionsData;
+  }
+}
+
 function setup(ctx: Context) {
-  const { harnessBrowser: browser, miniSelection: selection } = ctx;
+  const selection = ctx.miniSelection;
+  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const draftModes = new Map<string, ConversationPermission>();
   const changes = new EventTarget();
-  let persisted: { id: string; mode: ConversationPermission } | undefined;
+  let persisted: ConversationPermission | undefined;
+  let revision = 0;
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/permissions';
   const changed = () => changes.dispatchEvent(new Event('change'));
   function permission() {
     const id = selection.activeConversation;
-    if (id) return persisted?.id === id ? persisted.mode : 'standard';
+    if (id) return persisted;
     const workspace = selection.selectedWorkspace;
     return (workspace && draftModes.get(workspace)) || 'standard';
   }
   async function setPermission(mode: ConversationPermission) {
     const id = selection.activeConversation;
     if (id) {
+      if (permission() === undefined) throw new Error('Conversation permissions are unavailable');
+      const visit = selection.signal;
       await browserRequest(ctx, path(id), payload('PATCH', { permission: mode }));
-      if (id === selection.activeConversation) persisted = { id, mode };
+      if (!visit.aborted) await refresh();
     } else if (selection.selectedWorkspace) {
       draftModes.set(selection.selectedWorkspace, mode);
+      changed();
     }
-    changed();
   }
   async function refresh() {
     const id = selection.activeConversation;
     if (!id) return;
-    const signal = AbortSignal.any([ctx.fiber.signal, selection.signal]);
-    const mode = await browserRequest<ConversationPermission>(ctx, path(id), { signal });
-    if (!signal.aborted) {
-      persisted = { id, mode };
-      changed();
+    const visit = selection.signal;
+    const signal = AbortSignal.any([ctx.fiber.signal, visit]);
+    const request = ++revision;
+    try {
+      const mode = await browserRequest<ConversationPermission>(ctx, path(id), { signal });
+      if (!signal.aborted && request === revision) {
+        persisted = mode;
+        changed();
+      }
+    } catch (error) {
+      if (!signal.aborted && request === revision) {
+        persisted = undefined;
+        changed();
+        throw error;
+      }
     }
   }
-  let visit: AbortSignal | undefined;
   function selected() {
-    if (visit === selection.signal) return;
-    const current = (visit = selection.signal);
+    const current = selection.signal;
+    persisted = undefined;
     changed();
     void refresh().catch((error) => {
-      if (current === selection.signal && error?.name !== 'AbortError') browser.report(error);
+      if (current === selection.signal && error?.name !== 'AbortError') report(error);
     });
   }
   selection.subscribe(selected, ctx.fiber.signal);
@@ -61,94 +84,17 @@ function setup(ctx: Context) {
       await browserRequest(ctx, path(id), payload('PATCH', { permission: mode }));
     draftModes.delete(workspace);
   });
-  ctx.effect(() =>
-    ctx.miniSlots.register(
-      'conversation.composer-policy',
-      (signal) => {
-        const node = fromMarkup(`<div>
-              <button id="permissionSelect" class="permission-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="permissionResults"></button>
-              <div id="permissionPicker" class="ui-popover permission-picker" popover="auto">
-                <div id="permissionResults" role="listbox" aria-label="Conversation permissions"></div>
-              </div>
-    </div>`);
-        const { element } = scopedElements(node);
-        const permissionButton = element<'button'>('permissionSelect');
-        const permissionPopup = element('permissionPicker');
-        const permissionResults = element('permissionResults');
-        const permissionLabels: Record<ConversationPermission, string> = {
-          standard: 'Standard',
-          readOnly: 'Read-only',
-          fullAccess: 'Full access',
-        };
-        let previousPermission: ConversationPermission | undefined;
-        const permissionOptions: Array<{ value: ConversationPermission; description: string }> = [
-          {
-            value: 'fullAccess',
-            description: 'Run enabled tools without optional policy restrictions',
-          },
-          {
-            value: 'standard',
-            description: 'Run enabled tools with their standard policies',
-          },
-          { value: 'readOnly', description: 'Only tools declared read-only' },
-        ];
-        function renderPermission() {
-          const current = permission();
-          if (current === previousPermission) return;
-          previousPermission = current;
-          const label = permissionLabels[current];
-          permissionButton.replaceChildren(
-            icon(current === 'readOnly' ? 'lock' : current === 'fullAccess' ? 'unlock' : 'shield'),
-            document.createTextNode(label),
-            icon('chevron'),
-          );
-          permissionButton.setAttribute('aria-label', 'Permissions: ' + label);
-          permissionButton.title = 'Conversation permissions: ' + label;
-          permissionResults.replaceChildren(
-            ...permissionOptions.map(({ value, description }) => {
-              const option = document.createElement('button');
-              option.type = 'button';
-              option.className = 'permission-option';
-              option.setAttribute('role', 'option');
-              option.setAttribute('aria-selected', String(value === current));
-              const name = document.createElement('strong');
-              name.textContent = permissionLabels[value];
-              const details = document.createElement('small');
-              details.textContent = description;
-              option.append(name, details);
-              option.onclick = async () => {
-                permissionPopup.hidePopover();
-                permissionButton.focus();
-                if (value === permission()) return;
-                permissionButton.disabled = true;
-                await setPermission(value).catch(browser.report);
-                permissionButton.disabled = false;
-              };
-              return option;
-            }),
-          );
-        }
-        const openPermission = bindPopover(permissionButton, permissionPopup, signal, {
-          width: 290,
-          prefer: 'above',
-        });
-        permissionButton.onclick = () => {
-          if (permissionPopup.matches(':popover-open')) permissionPopup.hidePopover();
-          else {
-            openPermission();
-            permissionResults.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
-          }
-        };
-        changes.addEventListener('change', renderPermission, { signal });
-        renderPermission();
-        return node;
-      },
-      { key: 'permissions' },
-    ),
-  );
+  ctx.provide('miniPermissions', {
+    get: permission,
+    set: setPermission,
+    subscribe(listener, signal) {
+      changes.addEventListener('change', listener, { signal });
+    },
+  });
 }
 
 export default {
-  inject: ['harnessBrowser', 'miniSelection', 'miniSlots', 'miniProjections'],
+  inject: ['miniSelection', 'miniProjections'],
+  provide: ['miniPermissions'],
   apply: setup,
 };

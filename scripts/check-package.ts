@@ -461,7 +461,8 @@ async function checkPackage() {
       body: { message: string; model?: { provider: string; id: string } },
     ) => {
       const path = '/api/sessions/' + sessionId;
-      assert.equal((await write(path + '/runs', 'POST', body)).status, 202);
+      const { leafId } = await (await get(path + '/history')).json();
+      assert.equal((await write(path + '/runs', 'POST', { ...body, target: { leafId } })).status, 202);
       const { run } = await (await get(path + '/runs')).json();
       const stream = await get(path + '/events?run=' + run.id);
       assert.equal(stream.status, 200);

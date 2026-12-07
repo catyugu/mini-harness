@@ -5,7 +5,6 @@ import { setupAdministration } from '../server/administration.ts';
 export const metadata: PluginInfo = {
   title: 'Models',
   description: 'Model endpoints and credentials',
-  browserStyles: ['packages/model/models/src/browser/style.css'],
   browser: 'packages/model/models/src/browser/setup.js',
 };
 

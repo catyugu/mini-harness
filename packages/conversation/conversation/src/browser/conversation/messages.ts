@@ -63,16 +63,16 @@ export function createMessageView(
       '.execution-group > .ui-record-body > .message.assistant.markdown a[href]',
     open(path) {
       if (path.startsWith('/')) {
-        ctx.harnessBrowser.report('Use a workspace-relative file link.');
+        ctx.emit('conversation/feedback', 'Use a workspace-relative file link.');
         return;
       }
       const { workspaceId } = current();
       const preview = ctx.get('miniFilePreview');
       if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
-      else ctx.harnessBrowser.report('Workspace file preview is unavailable.');
+      else ctx.emit('conversation/feedback', 'Workspace file preview is unavailable.');
     },
     report(message) {
-      ctx.harnessBrowser.report(message);
+      ctx.emit('conversation/feedback', message);
     },
   });
   let following = true;
@@ -212,7 +212,7 @@ export function createMessageView(
     if (notification) {
       const summary = document.createElement('summary');
       const sender = origin.senderSessionId;
-      const title = sender ? ctx.get('harnessBrowser')?.session(sender)?.title : undefined;
+      const title = sender ? ctx.miniSessions.find(sender)?.title : undefined;
       const label = document.createElement('span');
       label.className = 'ui-record-label';
       label.textContent = notification + (title ? ' · ' + title : '');

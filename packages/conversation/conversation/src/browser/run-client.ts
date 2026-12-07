@@ -1,10 +1,6 @@
 import { isRunning, type RunInfo } from '@mini-harness/conversation-execution/stream';
 import type { RunEvent } from '@mini-harness/conversation-execution/stream';
 import { api, AuthenticationError, data, readEvents, wait } from '@mini-harness/ui-runtime/http';
-import type { RunSnapshot } from '../shared/api.ts';
-
-export const readProjection = (id: string, signal: AbortSignal) =>
-  data<RunSnapshot>('/sessions/' + id + '/history', { signal });
 
 export async function observeRun(
   id: string,

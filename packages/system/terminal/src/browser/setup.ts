@@ -173,8 +173,8 @@ function renderDiagnostics({ details }: ToolView) {
   return node;
 }
 
-const setup = async (ctx: Context) => {
-  await registerApprovals(ctx);
+const setup = (ctx: Context) => {
+  ctx.inject(['miniSelection', 'miniShellApprovals', 'miniSlots', 'miniPrimitives'], registerApprovals);
   ctx.inject(['miniSettingsRegistry', 'miniPrimitives'], registerConfiguration);
   ctx.effect(() =>
     ctx.miniMessages.registerRecord(
@@ -203,4 +203,4 @@ const setup = async (ctx: Context) => {
     );
   }
 };
-export default { inject: ['miniMessages', 'miniProjections'], provide: [], apply: setup };
+export default { inject: ['miniMessages', 'miniShellApprovals'], provide: [], apply: setup };

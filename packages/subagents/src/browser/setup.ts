@@ -1,5 +1,4 @@
 import type { RecordRenderer } from '@mini-harness/conversation/browser/history-api';
-import type { ConversationBrowserPort } from '@mini-harness/conversation/browser/navigation-api';
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import { registerConfiguration } from './configuration.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -25,7 +24,7 @@ function childReceipt({ details }: ToolView) {
   if (typeof sessionId === 'string' && typeof runId === 'string') return { sessionId, runId };
 }
 
-function childToolCard(services: ConversationBrowserPort): RecordRenderer {
+function childToolCard({ miniSessions: sessions, miniSelection: selection }: Context): RecordRenderer {
   return (record, context) =>
     toolCard({
       output: (tool, lifetime) => {
@@ -39,11 +38,11 @@ function childToolCard(services: ConversationBrowserPort): RecordRenderer {
         button.className = 'link-button';
         button.append(icon('chevron'), document.createTextNode(' Open child conversation'));
         const ownedChild = () => {
-          const child = services.session(receipt.sessionId);
+          const child = sessions.find(receipt.sessionId);
           return child?.ownerId === context.sessionId ? child : undefined;
         };
         button.onclick = () => {
-          if (ownedChild()) services.openConversation(receipt.sessionId);
+          if (ownedChild()) selection.selectConversation(receipt.sessionId);
         };
         const update = () => {
           const child = ownedChild();
@@ -53,7 +52,7 @@ function childToolCard(services: ConversationBrowserPort): RecordRenderer {
           button.hidden = !child;
         };
         output.append(text, button);
-        services.onConversationChange(update, lifetime);
+        sessions.subscribe(update, lifetime);
         update();
         return output;
       },
@@ -69,7 +68,7 @@ function childToolCard(services: ConversationBrowserPort): RecordRenderer {
 const setup = (ctx: Context) => {
   ctx.inject(['miniSettingsRegistry', 'miniModels'], registerConfiguration);
   const signal = ctx.fiber.signal;
-  const services = ctx.harnessBrowser;
+  const { miniSessions: sessions, miniSelection: selection } = ctx;
   const trail = document.createElement('nav');
   trail.className = 'parent-conversations';
   trail.setAttribute('aria-label', 'Parent conversations');
@@ -89,13 +88,13 @@ const setup = (ctx: Context) => {
     for (const { time, run } of clocks) time.textContent = duration(run);
   };
   function render() {
-    const session = services.session();
+    const session = sessions.find(selection.activeConversation);
     const ownerId = session?.id;
     if (active !== ownerId && panel.matches(':popover-open')) panel.hidePopover();
     active = ownerId;
     const parents = [];
     for (let id = session?.ownerId; id; ) {
-      const parent = services.session(id);
+      const parent = sessions.find(id);
       if (!parent) break;
       parents.unshift(parent);
       id = parent.ownerId;
@@ -108,7 +107,7 @@ const setup = (ctx: Context) => {
         button.className = 'link-button';
         button.title = title;
         button.textContent = title;
-        button.onclick = () => services.openConversation(id);
+        button.onclick = () => selection.selectConversation(id);
         const step = document.createElement('span');
         step.append(button, icon('chevron'));
         return step;
@@ -163,7 +162,7 @@ const setup = (ctx: Context) => {
         row.append(icon('chevron'));
         row.onclick = () => {
           panel.hidePopover();
-          services.openConversation(id);
+          selection.selectConversation(id);
         };
         return row;
       }),
@@ -173,19 +172,20 @@ const setup = (ctx: Context) => {
 
   ctx.effect(() => ctx.miniSlots.register('header.context', trail));
   ctx.effect(() => ctx.miniSlots.register('header.actions', container));
-  services.onConversationChange(render, signal);
+  selection.subscribe(render, signal);
+  sessions.subscribe(render, signal);
   render();
   const timer = setInterval(() => {
     if (panel.matches(':popover-open')) tick();
   }, 1000);
   ctx.effect(() => () => clearInterval(timer));
-  const renderChildTool = childToolCard(services);
+  const renderChildTool = childToolCard(ctx);
   for (const name of ['spawn', 'fork']) {
     ctx.effect(() => ctx.miniMessages.registerRecord(toolRecordOwner, name, renderChildTool));
   }
 };
 export default {
-  inject: ['harnessBrowser', 'miniSessions', 'miniMessages', 'miniSlots'],
+  inject: ['miniSelection', 'miniSessions', 'miniMessages', 'miniSlots'],
   provide: [],
   apply: setup,
 };

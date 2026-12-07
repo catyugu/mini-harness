@@ -336,9 +336,9 @@ importers:
 
   packages/conversation/session-helper:
     dependencies:
-      '@mini-harness/ui-runtime':
+      '@mini-harness/conversation':
         specifier: workspace:*
-        version: link:../../web/ui-runtime
+        version: link:../conversation
 
   packages/files/file-access:
     dependencies:
@@ -563,6 +563,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../model/llm
+      '@mini-harness/models':
+        specifier: workspace:*
+        version: link:../model/models
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform

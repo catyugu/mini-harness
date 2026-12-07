@@ -113,6 +113,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(
     (
       await request('/sessions/' + session.id + '/runs', 'POST', {
+        target: { leafId: null },
         message: 'Read the image and text',
         attachments: [
           { name: 'one.png', mimeType: 'image/png', data: png },
@@ -245,6 +246,7 @@ test('unbound conversations can run, persist attachments and be deleted without 
   assert.equal(session.workspaceId, null);
   const data = Buffer.from('workspace-free attachment').toString('base64');
   const started = await request('/sessions/' + session.id + '/runs', 'POST', {
+    target: { leafId: null },
     message: 'Read attachment',
     attachments: [{ name: 'note.txt', mimeType: 'text/plain', data }],
   });

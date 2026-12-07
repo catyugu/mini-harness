@@ -1,10 +1,9 @@
 import type { Context } from 'mini-harness/cordis';
-import { attachmentLimits } from '@mini-harness/input/attachment';
-import { decodedSize } from './attachment-card.ts';
+import { attachmentLimits, decodedSize, imageMimeType } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
-import { readFailedInput, reviseInput, sendInput } from '../inbox-client.ts';
+import { readFailedInput } from '../execution-client.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import type { Completer, ComposerDraft, ComposerModel } from '../composer-api.ts';
 import { CommandRegistry } from './commands.ts';
@@ -13,7 +12,7 @@ interface Draft {
   text: string;
   attachments: (Attachment & { originalIndex?: number })[];
   options: ModelOptions;
-  revision?: { title: string; target: RevisionTarget; imageCount: number };
+  revision?: { target: RevisionTarget; imageCount: number; missingAttachments: readonly string[] };
   cursor?: { start: number; end: number };
   version: number;
   loading: number;
@@ -30,12 +29,7 @@ interface Drafts {
 
 export function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
-  const {
-    miniConversation: control,
-    miniSelection: selection,
-    miniRunProjection: runs,
-    miniSessions: sessions,
-  } = ctx;
+  const { miniSelection: selection, miniRunProjection: runs, miniSessions: sessions } = ctx;
   const changes = new EventTarget();
   const commands = new CommandRegistry(),
     completions = new Map<string, Completer>();
@@ -52,7 +46,15 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
   const entry = () => entryFor(key());
   const draft = () => entry().edit ?? entry().input;
-  const busy = () => runs.get().status === 'loading' || entry().submitting;
+  const busy = () => runs.get().status === 'loading' || runs.get().mutating || entry().submitting;
+  let pendingEdit: { controller: AbortController; leafId: string | null } | undefined;
+  runs.subscribe(
+    ['history'],
+    () => {
+      if (pendingEdit && pendingEdit.leafId !== runs.get().history?.leafId) pendingEdit.controller.abort();
+    },
+    signal,
+  );
   let snapshot: { owner: Draft; value: ComposerDraft } | undefined;
   function change(focus = false) {
     snapshot = undefined;
@@ -73,6 +75,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (next !== selected) {
       selected = next;
       change();
+    }
+  }, signal);
+  sessions.subscribe(() => {
+    for (const id of drafts.keys()) {
+      if (!id.startsWith('workspace:') && !sessions.find(id)) drafts.delete(id);
     }
   }, signal);
   function clearAccepted(owner: Drafts, current: Draft, version: number) {
@@ -96,10 +103,14 @@ export function createComposerModel(ctx: Context): ComposerModel {
     revision?: RevisionTarget & { removedImages: number[] },
   ) {
     let id = selection.activeConversation;
-    let visit = selection.signal;
+    const visit = selection.signal;
     const workspace = selection.selectedWorkspace;
-    const running = isRunning(runs.get().run);
-    if (revision && running) throw new Error('Wait for the current operation to finish.');
+    const { run, history } = runs.get();
+    if (revision && isRunning(run)) throw new Error('Wait for the current operation to finish.');
+    if (revision && history?.leafId !== revision.expectedLeafId)
+      throw new Error('History changed; copy your edits or cancel editing.');
+    if (id && !history) throw new Error('Conversation history is unavailable.');
+    const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
     input = { ...input, ...options, mode: ctx.bail('composer/delivery') ?? input.mode };
     const reason = ctx.bail('composer/before-send', input);
     if (reason !== undefined) throw new Error(reason);
@@ -108,21 +119,17 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const origin = 'workspace:' + workspace;
       const owner = entryFor(origin);
       id = (await sessions.create(workspace)).id;
+      await ctx.parallel('conversation/initialize', workspace, id);
       drafts.set(id, owner);
       drafts.delete(origin);
-      await ctx.parallel('conversation/initialize', workspace, id);
       if (!visit.aborted) {
-        void control.activate(id);
-        visit = selection.signal;
+        selection.selectConversation(id);
+      } else if (key() === origin) {
+        change();
       }
     }
-    if (revision) {
-      const run = await reviseInput(ctx, id, { ...input, ...revision });
-      if (!visit.aborted) await runs.refresh();
-      return run;
-    }
-    await sendInput(ctx, id, input);
-    if (!visit.aborted) void runs.refresh();
+    if (revision) return runs.revise(id, { ...input, ...revision });
+    await runs.submit(id, { ...input, target });
   }
 
   async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
@@ -145,6 +152,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const owner = entry();
     const current = owner.edit ?? owner.input;
     if (busy() || current.loading) return;
+    pendingEdit?.controller.abort();
     const { revision, version, text } = current;
     const attachments = current.attachments
       .filter(({ originalIndex }) => originalIndex === undefined)
@@ -172,7 +180,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (snapshot?.owner === current) return snapshot.value;
       const value = Object.freeze({
         text: current.text,
-        editTitle: current.revision?.title,
+        revision: current.revision && {
+          expectedLeafId: current.revision.target.expectedLeafId,
+          missingAttachments: current.revision.missingAttachments,
+        },
         loading: current.loading > 0,
         awaitingAcceptance: Boolean(entry().submitting),
         attachmentError: current.attachmentError,
@@ -271,29 +282,52 @@ export function createComposerModel(ctx: Context): ComposerModel {
       }
     },
     cancelEdit() {
+      pendingEdit?.controller.abort();
       delete entry().edit;
       change(true);
     },
-    beginEdit({ title, text, images, attachments, revision }) {
-      if (!selection.activeConversation) throw new Error('Open a conversation before editing a message.');
-      if (isRunning(runs.get().run) || busy()) throw new Error('Wait for the current operation to finish.');
-      const owner = entry();
-      const edit: Draft = {
-        ...blank(),
-        text,
-        revision: { title, target: structuredClone(revision), imageCount: images.length },
-        attachments: [
-          ...structuredClone(images).map((file, originalIndex) => ({ ...file, originalIndex })),
-          ...structuredClone(attachments),
-        ],
-      };
-      owner.edit = edit;
-      change(true);
-      return () => {
-        if (owner.edit !== edit) return;
-        delete owner.edit;
-        if (owner === entry() && !signal.aborted) change();
-      };
+    async beginEdit({ sessionId, message, text, expectedLeafId }, caller) {
+      if (selection.activeConversation !== sessionId) return;
+      function assertEditable() {
+        if (runs.running() || busy()) throw new Error('Wait for the current operation to finish.');
+        if (runs.get().history?.leafId !== expectedLeafId)
+          throw new Error('Conversation changed; refresh before editing.');
+      }
+      assertEditable();
+      pendingEdit?.controller.abort();
+      const controller = new AbortController();
+      pendingEdit = { controller, leafId: expectedLeafId };
+      const request = AbortSignal.any([signal, caller, selection.signal, controller.signal]);
+      try {
+        const missingAttachments: string[] = [];
+        let imageCount = 0;
+        const attachments = await Promise.all(
+          message.attachments.flatMap(({ id, data, name, mimeType }) => {
+            if (imageMimeType.test(mimeType)) {
+              return data ? [Promise.resolve({ name, mimeType, data, originalIndex: imageCount++ })] : [];
+            }
+            if (id)
+              return [
+                sessions.readAttachment(sessionId, id, request).then((data) => ({ name, mimeType, data })),
+              ];
+            missingAttachments.push(name);
+            return [];
+          }),
+        );
+        if (request.aborted) return;
+        assertEditable();
+        entry().edit = {
+          ...blank(),
+          text,
+          attachments,
+          revision: { target: { sourceEntryId: message.id, expectedLeafId }, imageCount, missingAttachments },
+        };
+        change(true);
+      } catch (error) {
+        if (!request.aborted) throw error;
+      } finally {
+        if (pendingEdit?.controller === controller) pendingEdit = undefined;
+      }
     },
     matchCommands: (query) => commands.match(query),
     completer: (trigger) => completions.get(trigger),
@@ -311,8 +345,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
     send,
     async retry() {
       const id = selection.activeConversation;
-      const { run } = runs.get();
-      if (!id || run?.state !== 'failed' || busy()) return;
+      const { run, history } = runs.get();
+      if (!id || !history || run?.state !== 'failed' || busy()) return;
       const owner = entry();
       const current = draft();
       if (current.failedRun === run.id) return send();
@@ -321,7 +355,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const version = current.version;
       await withSubmission(owner, current, async () => {
         const input = await readFailedInput(ctx, id, run.id, visit);
-        if (visit.aborted || runs.get().run?.id !== run.id) return;
+        if (visit.aborted) return;
+        const state = runs.get();
+        if (state.mutating || state.history?.leafId !== history.leafId || state.run?.id !== run.id) return;
         if (!input) throw new Error('This run did not accept a message. Check the draft and send it again.');
         const { missing, ...submission } = input;
         if (missing.length) {

@@ -1,3 +1,4 @@
+import { createModelPicker } from '@mini-harness/models/browser/model-picker';
 import type { Context } from 'mini-harness/cordis';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
@@ -34,7 +35,7 @@ export function registerConfiguration(ctx: Context) {
         choice = next;
         picker.update(choice);
       };
-      const picker = ctx.miniModels.createPicker(choose, signal, {
+      const picker = createModelPicker(ctx.miniModels, choose, signal, {
         label: 'Child model',
         emptyLabel: 'Inherit parent model',
         selectEmpty: () => choose(null),

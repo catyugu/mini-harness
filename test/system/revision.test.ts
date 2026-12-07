@@ -12,7 +12,11 @@ test('conversation edits branch the native session instead of appending and enfo
   );
   const session = (await request('/sessions', 'POST', {})).body;
   const send = async (message: string) => {
-    const started = await request('/sessions/' + session.id + '/runs', 'POST', { message });
+    const { body: history } = await request('/sessions/' + session.id + '/history');
+    const started = await request('/sessions/' + session.id + '/runs', 'POST', {
+      message,
+      target: { leafId: history.leafId },
+    });
     assert.equal(started.status, 202);
     const done = await finish(session.id);
     assert.equal(done.body.run.state, 'completed');
@@ -122,6 +126,20 @@ test('conversation edits branch the native session instead of appending and enfo
     [undefined, after.run.id],
   );
   assert.equal(execution.history(session.id, before.leafId)?.timeline.at(-1)?.id, 'discarded-run');
+  for (const [target, status] of [
+    [undefined, 400],
+    [{ leafId: before.leafId }, 409],
+    [{ runId: after.run.id }, 409],
+    [{ leafId: after.leafId, runId: after.run.id }, 400],
+  ] as const) {
+    const rejected = await request('/sessions/' + session.id + '/runs', 'POST', {
+      message: 'Stale or invalid input',
+      target,
+    });
+    assert.equal(rejected.status, status);
+  }
+  assert.equal(execution.history(session.id).leafId, after.leafId);
+  assert.deepEqual(execution.queue(session.id), []);
   const exportFile = app.runtime.ctx.harnessSessions.export([session.id])[0].log;
   for (const message of ['Original first', 'Original second', 'Revised first'])
     assert.ok(exportFile.includes(message));

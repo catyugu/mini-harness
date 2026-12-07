@@ -65,6 +65,7 @@ test(
     assert.equal(created.status, 201);
     const session = await created.json();
     const started = await post('/api/sessions/' + session.id + '/runs', {
+      target: { leafId: null },
       message: 'Test native integration',
     });
     assert.equal(started.status, 202);
@@ -93,7 +94,10 @@ test(
     assert.ok(stored.timeline.some((m: { role: string }) => m.role === 'assistant'));
 
     // Native skill command is resolved by the skills plugin, using the configured .mini-harness skill directory.
-    const skillRun = await post('/api/sessions/' + session.id + '/runs', { message: '/skill:verification' });
+    const skillRun = await post('/api/sessions/' + session.id + '/runs', {
+      message: '/skill:verification',
+      target: { leafId: stored.leafId },
+    });
     assert.equal(skillRun.status, 202);
     const { run: skill } = await (await get(sessionPath + '/runs')).json();
     const skillRequest = await get(sessionPath + '/events?run=' + skill.id);

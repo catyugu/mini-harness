@@ -55,4 +55,4 @@ The source tree keeps related private packages together at any workspace depth. 
 - [input](../packages/conversation/input/README.md): Message and attachment preparation.
 - [file-preview](../packages/files/file-preview/README.md): Typed resource preview and downloads.
 - [git-diff](../packages/git-diff/README.md): Workspace Git status and diffs.
-- [session-helper](../packages/conversation/session-helper/README.md): Copy and revision actions.
+- [session-helper](../packages/conversation/session-helper/README.md): Copy, revision and assistant-turn fork actions.

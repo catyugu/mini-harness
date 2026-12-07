@@ -328,6 +328,27 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
     if (inbox.has(messageId)) return messageId;
+    const target = input.target;
+    if (target !== undefined) {
+      if (
+        !target ||
+        typeof target !== 'object' ||
+        Array.isArray(target) ||
+        Object.hasOwn(target, 'leafId') === Object.hasOwn(target, 'runId')
+      )
+        throw new DomainError('invalid_input', 'Invalid input target');
+      if ('leafId' in target) {
+        assertHistoryPointer(target.leafId);
+        if (log.leafId !== target.leafId)
+          throw new DomainError('conflict', 'Conversation changed; refresh before sending');
+      } else {
+        if (typeof target.runId !== 'string' || !target.runId)
+          throw new DomainError('invalid_input', 'Invalid Run target');
+        const run = this.info(id);
+        if (!run || !isRunning(run) || run.id !== target.runId)
+          throw new DomainError('conflict', 'Conversation Run changed; refresh before sending');
+      }
+    }
     const preferredMode =
       origin.source === 'user' && input.mode === undefined
         ? this.ctx.bail(scopeTarget(this.ctx, this.registry.runScope(id)), 'runs/default-message-mode')

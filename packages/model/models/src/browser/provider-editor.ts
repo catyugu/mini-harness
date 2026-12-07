@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
+import { browserRequest, data, payload } from '@mini-harness/ui-runtime/http';
 import { button, confirmAction, field, fromMarkup, required } from '@mini-harness/ui-primitives/primitives';
 import { icon } from '@mini-harness/ui-primitives/icons';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
@@ -177,8 +177,9 @@ export function providerEditor(
             return;
           models = models.map(({ compat: _compat, thinkingLevelMap: _mapping, ...model }) => model);
         }
-        const { id: saved } = await browserRequest<{ id: string }>(ctx, '/providers', {
-          ...payload('PUT', {
+        const { id: saved } = await data<{ id: string }>(
+          '/providers',
+          payload('PUT', {
             id: id.value.trim(),
             create: custom && !provider,
             name: custom ? name.value.trim() : undefined,
@@ -187,9 +188,8 @@ export function providerEditor(
             key: key.value.trim(),
             models,
           }),
-          signal,
-        });
-        if (!signal.aborted) await actions.saved(saved);
+        );
+        await actions.saved(saved);
       }, true);
     };
   }

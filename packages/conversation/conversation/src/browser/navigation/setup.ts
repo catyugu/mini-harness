@@ -23,12 +23,11 @@ const setup = (ctx: Context) => {
 export default {
   inject: [
     'miniSelection',
-    'harnessBrowser',
     'miniSessions',
     'miniWorkspaces',
     'miniLayout',
     'miniPages',
-    'miniWorkspace',
+    'miniDialogs',
     'miniSlots',
   ],
   apply: setup,

@@ -17,10 +17,7 @@ function addVisionModel({ home }: { home: string }) {
   writeJson(file, config);
 }
 
-test('revising a message restores its image and can remove it on the new branch', async ({
-  page,
-  launch,
-}) => {
+test('editing and forking preserve the selected attachments', async ({ page, launch }) => {
   const { host, mock } = await launch({
     prepare: addVisionModel,
     reply: ({ messages }) => 'Response: ' + messages.filter(({ role }) => role === 'user').at(-1)?.content,
@@ -79,6 +76,15 @@ test('revising a message restores its image and can remove it on the new branch'
   await expect(assistant).toHaveText('Response: Revised prompt');
   await expect(thumbnail).toBeVisible();
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
+
+  await expect(user.getByRole('button', { name: 'Fork conversation here' })).toHaveCount(0);
+  const forkResponse = page.waitForResponse((response) => response.url().endsWith('/fork'));
+  await page.locator('.assistant-turn').getByRole('button', { name: 'Fork conversation here' }).click();
+  const fork = await (await forkResponse).json();
+  expect(fork.ownerId).toBeNull();
+  await expect(page.locator('#session-' + fork.id)).toHaveAttribute('aria-current', 'page');
+  await expect(assistant).toHaveText('Response: Revised prompt');
+  await expect(thumbnail).toBeVisible();
 
   await edit.click();
   await remove.click();
