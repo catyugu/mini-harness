@@ -223,7 +223,7 @@ export function setup(ctx: Context) {
           name: 'subagent_control',
           label: 'Subagent',
           description:
-            'Inspect or wait for a run in your ownership tree. Stop only an active run of a direct child. By default selects the active run or the latest settlement on the selected branch.',
+            'Inspect or wait for a run in your ownership tree. Stop only an active run of a direct child. By default selects the current run or the latest settlement on the selected branch.',
           parameters: Type.Object({
             action: Type.Union([Type.Literal('status'), Type.Literal('wait'), Type.Literal('stop')]),
             sessionId: Type.String({ minLength: 1, maxLength: 128 }),
@@ -235,17 +235,19 @@ export function setup(ctx: Context) {
             const identity = { sessionId, title };
             const current = execution.info(sessionId);
             const selected = runId ?? current?.id;
-            const live = isRunning(current) && current?.id === selected ? current : undefined;
+            const pending = isRunning(current) && current?.id === selected ? current : undefined;
             if (action === 'stop') {
               if (ownerId !== id)
                 throw new DomainError('invalid_input', 'Only a direct child run can be stopped');
-              if (!live || !execution.stop(sessionId, live.id))
+              if (!selected || !execution.stop(sessionId, selected))
                 throw new DomainError('conflict', 'No matching active run to stop');
-              return response({ ...identity, runId: live.id });
+              return response({ ...identity, runId: selected });
             }
-            if (action === 'status' && (!selected || live)) return response({ ...identity, run: live });
+            if (action === 'status' && (!selected || pending)) return response({ ...identity, run: pending });
             if (!selected) throw new DomainError('not_found', 'Agent run not found');
-            if (live) {
+            if (pending) {
+              if (execution.currentRun(sessionId)?.id !== selected)
+                throw new DomainError('unavailable', 'The agent run has not launched');
               if (!waitFor)
                 throw new DomainError('unavailable', 'This execution does not support cooperative waiting');
               await waitFor(selected);
@@ -253,7 +255,7 @@ export function setup(ctx: Context) {
             }
             const result = execution.result(sessionId, selected);
             if (!result) {
-              if (live) throw new Error('Agent run settlement could not be saved');
+              if (pending) throw new Error('Agent run settlement could not be saved');
               throw new DomainError('not_found', 'Agent run not found');
             }
             return response({ ...identity, ...result });

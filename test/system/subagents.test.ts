@@ -97,15 +97,35 @@ test(
     const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
     const root = sessions.create();
     await sendRun(ctx, root.id, 'Remember this context');
-    const published = new Map<string, { association?: string; admission?: RunInfo; active?: string }>();
+    const published = new Map<
+      string,
+      {
+        association?: string;
+        info?: RunInfo;
+        snapshot?: RunInfo;
+        beforeWake?: string;
+        stopped: boolean;
+        active?: string;
+      }
+    >();
     const observe = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
       if (sessions.get(id)?.ownerId !== root.id) return;
       const association = sessions.pluginRecords<string>(id, 'subagents/initial-run', { key: 'run' })[0]
         ?.data;
-      const admission = sessions.pluginRecords<RunInfo>(id, 'runs/history')[0]?.data;
+      const info = execution.info(id);
+      const snapshot = execution.snapshot(id).run;
+      const beforeWake = execution.currentRun(id)?.id;
+      const stopped = execution.stop(id, association ?? 'unknown');
       execution.send(id, { message: 'At publication', mode: 'queue', origin: { source: 'user' } });
-      published.set(id, { association, admission, active: execution.currentRun(id)?.id });
+      published.set(id, {
+        association,
+        info,
+        snapshot,
+        beforeWake,
+        stopped,
+        active: execution.currentRun(id)?.id,
+      });
     };
     sessions.events.addEventListener('membership', observe);
     t.after(() => sessions.events.removeEventListener('membership', observe));
@@ -141,7 +161,10 @@ test(
     for (const { sessionId, runId } of [fork, spawned]) {
       assert.partialDeepStrictEqual(published.get(sessionId), {
         association: runId,
-        admission: { id: runId, sessionId, state: 'queued' },
+        info: { id: runId, sessionId, state: 'queued', inputEntryId: null },
+        snapshot: { id: runId, sessionId, state: 'queued', inputEntryId: null },
+        beforeWake: undefined,
+        stopped: false,
         active: runId,
       });
       assert.equal(sessions.get(sessionId)?.ownerId, root.id);
@@ -257,27 +280,28 @@ test('an opening that fails before input acceptance stays with its original Run'
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   const parent = sessions.create();
   seedInboxPause(sessions.log(parent.id));
-  const observe = (event: Event) => {
-    const id = (event as CustomEvent<string>).detail;
-    if (sessions.get(id)?.ownerId !== parent.id) return;
-    execution.send(id, { message: 'Follow-up after failure', mode: 'queue' });
-  };
-  sessions.events.addEventListener('membership', observe);
-  t.after(() => sessions.events.removeEventListener('membership', observe));
   const child = receipt(
     await runTool(agentTool(ctx, parent.id, 'spawn'), 'bad-model', {
       task: 'Opening with an unknown model',
       provider: 'missing-provider',
     }),
   );
-  const [followUp] = await waitUntil(
-    () => inputs(ctx, child.sessionId),
-    (messages) => messages.length === 1,
-  );
-  await execution.currentRun(child.sessionId)?.result;
+  await execution.currentRun(child.sessionId)?.result.catch(() => {});
   const failed = expectPresent(execution.result(child.sessionId, child.runId), 'opening failure');
   assert.equal(failed.run.state, 'failed');
   assert.equal(failed.run.inputEntryId, null);
+  assert.equal(execution.snapshot(child.sessionId).run?.retryable, true);
+  assert.deepEqual(execution.retryInput(child.sessionId, child.runId), {
+    message: 'Opening with an unknown model',
+    model: { provider: 'missing-provider' },
+    thinkingLevel: undefined,
+    attachments: [],
+    missing: [],
+  });
+  assert.deepEqual(inputs(ctx, child.sessionId), []);
+  assert.equal(mock.requests.length, 0);
+  assert.equal(await sendRun(ctx, child.sessionId, 'Follow-up after failure'), 'Mock response');
+  const [followUp] = inputs(ctx, child.sessionId);
   const followUpRunId = expectPresent(
     transcriptMessage(sessions.entry(child.sessionId, followUp.id))?.runId,
     'follow-up Run',

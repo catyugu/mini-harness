@@ -315,7 +315,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (!id || run?.state !== 'failed' || busy()) return;
       const owner = entry();
       const current = draft();
-      if (run.inputEntryId === null && current.failedRun === run.id) return send();
+      if (current.failedRun === run.id) return send();
+      if (!run.retryable) return;
       const visit = selection.signal;
       const version = current.version;
       await withSubmission(owner, current, async () => {

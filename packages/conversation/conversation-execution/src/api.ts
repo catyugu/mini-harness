@@ -1,4 +1,4 @@
-import type { ModelChoice, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, InputSource, MessageOrigin } from '@mini-harness/input/message';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
@@ -36,7 +36,7 @@ export interface RevisionInput extends MessageInput, ModelOptions, RevisionTarge
   removedImages?: number[];
 }
 
-export interface RetryInput extends MessageInput, Partial<ResolvedModelOptions> {
+export interface RetryInput extends MessageInput, ModelOptions {
   attachments: Attachment[];
   missing: string[];
 }
@@ -69,8 +69,9 @@ type RunPolicy = Pick<TaskOptions, 'pool' | 'provider'>;
 
 export interface ConversationExecutionPort {
   readonly events: EventTarget;
+  /** Live Task handle, available after the admitted Run launches. */
   currentRun(id: string): TaskHandle<void> | undefined;
-  /** Active Run, or the latest settlement on the selected branch. */
+  /** Live Run, queued initial admission, or latest settlement on the selected branch. */
   info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
@@ -87,6 +88,7 @@ export interface ConversationExecutionPort {
   /** Pause the Inbox and cancel only the matching live Run. */
   stop(id: string, runId: string): boolean;
   reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;
+  /** Recover the current failed Run's effective submission for explicit resubmission. */
   retryInput(id: string, runId: string): RetryInput | undefined;
   selectBranch(id: string, input: BranchSelectionInput): void;
   fork(id: string, input: ForkInput): Promise<SessionRecord>;

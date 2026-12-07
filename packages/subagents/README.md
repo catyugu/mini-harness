@@ -12,7 +12,7 @@ Subagents is an optional Cordis plugin for cooperation between conversations in 
 
 Both creation tools return the same receipt with `sessionId` and `runId` once the child Run is admitted, including when queued. The child continues if the caller's Run ends or is cancelled. Ownership is independent of fork provenance. An unowned conversation that only inherits history belongs to a separate tree. Deleting an owner Session drains and removes its descendants.
 
-Pass `sessionId` to identify the target of a control action and an optional `runId` to select a specific Run. If you omit `runId`, the tool uses the active Run or the latest settlement on the selected branch. When the Session has no Run, status can still return its identity and title. Status and wait include the selected Run's outcome and saved answer when available.
+Pass `sessionId` to identify the target of a control action and an optional `runId` to select a specific Run. If you omit `runId`, the tool uses the live Run, the queued initial admission, or the latest settlement on the selected branch. When the Session has no Run, status can still return its identity and title. Status and wait include the selected Run's outcome and saved answer when available.
 
 Wait returns immediately for a settled Run. Waiting for a live Run requires the caller's cooperative wait capability, which yields pool capacity while retaining its exclusive Session lane. Wait captures the target Run ID before suspending, so a follow-up Run cannot replace the result. Cancelling the wait leaves the target Run active.
 

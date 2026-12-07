@@ -1,6 +1,11 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { addWebProfileEntries, browserTest as test, readWebProfile } from '../support/browser.ts';
+import {
+  addWebProfileEntries,
+  browserTest as test,
+  chooseModel,
+  readWebProfile,
+} from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
 test('child conversations can be opened, exported and deleted with their parent', async ({
@@ -13,8 +18,9 @@ test('child conversations can be opened, exported and deleted with their parent'
       if (last.role === 'tool') return 'Child accepted';
       const task = last.content.replace(/^\[agent[^\]]+\] /, '');
       if (task === 'Parent task') return { tool: 'spawn', args: { task: 'Child task' } };
-      if (task === 'Child task') return { tool: 'spawn', args: { task: 'Leaf task' } };
-      if (last.content.includes('Child run completed')) return 'Child report received';
+      if (task === 'Child task')
+        return { tool: 'spawn', args: { task: 'Leaf task', provider: 'missing-provider' } };
+      if (last.content.includes('Child run ')) return 'Child report received';
       return 'Leaf result';
     },
     prepare(paths) {
@@ -48,7 +54,12 @@ test('child conversations can be opened, exported and deleted with their parent'
   await ancestors.getByRole('button', { name: 'Child task', exact: true }).click();
   await page.locator('.subagent-tasks').getByRole('button', { name: 'Subagents', exact: true }).click();
   await page.getByRole('button', { name: 'Open conversation: Leaf task', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Leaf result');
+  const history = page.getByRole('region', { name: 'Messages' });
+  await expect(history.getByText(/^Run failed/)).toBeVisible();
+  await chooseModel(page, 'local-mock mock-model');
+  await history.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(history.getByText('Leaf task', { exact: true })).toBeVisible();
+  await expect(history.locator('.message.assistant')).toHaveText('Leaf result');
 
   await page.getByRole('button', { name: 'Select conversations' }).click();
   await page.getByRole('checkbox', { name: 'Select Parent task', exact: true }).check();

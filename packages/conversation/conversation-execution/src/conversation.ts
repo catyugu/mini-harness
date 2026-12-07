@@ -245,7 +245,15 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (run) return this.projectRun(id, run);
     if (this.registry.logError(id)) return;
     const position = this.registry.historyPosition(id);
-    if (position) return this.runHistory(id, position)?.latest(position);
+    if (!position) return;
+    const runs = this.runHistory(id, position);
+    if (!runs) return;
+    const opening = runs.opening(position);
+    if (opening && !runs.settlement(opening.id)) return opening;
+    const latest = runs.latest(position);
+    if (latest?.state === 'failed' && (latest.inputEntryId !== null || latest.id === opening?.id))
+      return { ...latest, retryable: true } as const;
+    return latest;
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
@@ -415,9 +423,9 @@ export class ConversationExecution implements ConversationExecutionPort {
         const { interrupted, wake } = this.registry.inspectLog(id, (log) => {
           const runs = position && this.runHistory(id, position, log);
           if (runs && position) runs.latest(position);
-          const info = runs?.entries().at(-1)?.data;
+          const unfinished = runs?.unfinished();
           const inbox = inboxProjection(log);
-          const interrupted = info && isRunning(info) ? this.interruptedRun(log, info) : undefined;
+          const interrupted = unfinished && this.interruptedRun(log, unfinished);
           return { interrupted, wake: !inbox.paused && inbox.pending.size > 0 };
         });
         if (interrupted) {
@@ -619,17 +627,16 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   history(id: string, leafId?: string | null) {
-    const { settled, ...history } = this.projectHistory(id, leafId);
-    return history;
+    return this.projectHistory(id, leafId);
   }
 
   snapshot(id: string) {
     const active = this.activeRuns.get(id);
-    const { settled, ...history } = this.projectHistory(id);
+    const history = this.projectHistory(id);
     return {
       ...history,
       ...(active?.activity() ?? { partial: '', records: [] }),
-      run: active ? this.projectRun(id, active) : settled,
+      run: this.info(id),
     };
   }
 
@@ -659,6 +666,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     };
     const active = this.activeRuns.get(id);
     if (active) return active.watch(after, emit, snapshot, end);
+    if (isRunning(run)) throw new DomainError('unavailable', 'Run replay is unavailable before task launch');
     snapshot();
     return () => {};
   }

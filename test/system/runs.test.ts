@@ -1007,6 +1007,8 @@ test('an unaccepted run belongs to its settlement point and summaries do not rea
   assert.notEqual(preparation, point);
   assert.equal(execution.info(id)?.id, failed.id);
   assert.equal(execution.info(id)?.state, 'failed');
+  assert.equal(execution.snapshot(id).run?.retryable, undefined);
+  assert.equal(execution.retryInput(id, failed.id), undefined);
   assert.equal(execution.history(id).timeline.at(-1)?.id, failed.id);
   for (const leaf of [point, firstLeaf, secondLeaf])
     assert.equal(

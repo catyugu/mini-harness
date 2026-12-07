@@ -16,7 +16,9 @@ export const runNamespace = 'runs/history';
 const openingKey = 'initial';
 export const openingNamespace = 'runs/opening-input';
 
-export function openingRecord(runId: string, input: PreparedInput): PluginRecord {
+type OpeningSubmission = { runId: string; input: PreparedInput };
+
+export function openingRecord(runId: string, input: PreparedInput): PluginRecord<OpeningSubmission> {
   return {
     type: 'plugin-record',
     namespace: openingNamespace,
@@ -27,10 +29,15 @@ export function openingRecord(runId: string, input: PreparedInput): PluginRecord
   };
 }
 
+export function savedOpening(sessions: Sessions, sessionId: string, runId: string) {
+  const opening = sessions.pluginRecords<OpeningSubmission>(sessionId, openingNamespace, {
+    key: openingKey,
+  })[0]?.data;
+  if (opening?.runId === runId) return opening.input;
+}
+
 export function initialAdmission(log: SessionLogReader) {
-  const opening = log.latest(openingNamespace, openingKey)?.data as
-    | { runId: string; input: PreparedInput }
-    | undefined;
+  const opening = log.latest(openingNamespace, openingKey)?.data as OpeningSubmission | undefined;
   if (!opening || log.latest(runNamespace, settledPrefix + opening.runId)) return;
   const admission = log.latest(runNamespace, activePrefix + opening.runId)!.data as RunInfo;
   return { admission, input: opening.input };
@@ -53,8 +60,15 @@ export class RunHistory {
     this.selected = undefined;
   }
 
-  entries() {
-    return [...this.records.values()];
+  opening(position: SessionHistoryPosition) {
+    if (!position.hasRecords(openingNamespace)) return;
+    // Initialization records the opening Run before any later Run can be admitted.
+    return this.records.values().next().value?.data;
+  }
+
+  unfinished() {
+    const last = [...this.records.values()].at(-1)?.data;
+    if (last && isRunning(last)) return last;
   }
 
   settlement(runId: string) {
@@ -62,7 +76,7 @@ export class RunHistory {
   }
 
   settlements(branch?: { leafId: string | null; contains: (id: string) => boolean }) {
-    return this.entries().filter((record) => {
+    return [...this.records.values()].filter((record) => {
       const { parentId, data } = record;
       if (isRunning(data)) return false;
       if (!branch) return true;

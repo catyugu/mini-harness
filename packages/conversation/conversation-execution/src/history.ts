@@ -48,7 +48,7 @@ export function projectTimeline(
     }
   }
   advance(Infinity);
-  return { timeline, leafId, model, thinkingLevel, settled: settlements.at(-1)?.data };
+  return { timeline, leafId, model, thinkingLevel };
 }
 
 /** Project the same committed entry for history and incremental replay. */
