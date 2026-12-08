@@ -133,31 +133,28 @@ export type NativeToolMessage = {
 export type NativeMessage = NativeUserMessage | NativeAssistantMessage | NativeToolMessage;
 
 /** Restore the fixed message shape at a transport or durable record boundary. */
-export function normalizeNativeMessage(message: NativeAssistantMessage): NativeAssistantMessage;
-export function normalizeNativeMessage(message: NativeToolMessage): NativeToolMessage;
-export function normalizeNativeMessage(
-  message: NativeAssistantMessage | NativeToolMessage,
-): NativeAssistantMessage | NativeToolMessage;
-export function normalizeNativeMessage(message: NativeMessage): NativeMessage;
-export function normalizeNativeMessage(message: NativeMessage): NativeMessage {
-  if (message.role === 'assistant')
-    return Object.freeze({
-      ...message,
-      provider: message.provider,
-      model: message.model,
-      usage: message.usage,
-      errorMessage: message.errorMessage,
-      errorKind: message.errorKind,
-      providerData: message.providerData,
-    });
-  if (message.role === 'toolResult')
-    return Object.freeze({
-      ...message,
-      details: message.details ?? {},
-      detailKeys: message.detailKeys ?? [],
-      elapsedMs: message.elapsedMs,
-    });
-  return message;
+export function normalizeNativeMessage<Message extends NativeMessage>(message: Message): Message {
+  if (message.role === 'user') return message;
+  return Object.freeze(
+    Object.assign(
+      {},
+      message,
+      message.role === 'assistant'
+        ? {
+            provider: message.provider,
+            model: message.model,
+            usage: message.usage,
+            errorMessage: message.errorMessage,
+            errorKind: message.errorKind,
+            providerData: message.providerData,
+          }
+        : {
+            details: message.details ?? {},
+            detailKeys: message.detailKeys ?? [],
+            elapsedMs: message.elapsedMs,
+          },
+    ),
+  );
 }
 export type ModelRequestSnapshot = {
   model: ModelChoice;
