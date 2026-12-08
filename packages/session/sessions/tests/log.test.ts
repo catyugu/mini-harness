@@ -60,7 +60,7 @@ test('selection restores a history node without changing the heads', async (t) =
   assert.deepEqual(notes(log), ['revised']);
   assert.throws(() => log.appendAt(note('stale revision'), null, first.id), /Conversation changed/);
   assert.equal(log.leafId, second.id);
-  assert.equal(log.branch(first.id)[0].id, first.id);
+  assert.equal(log.branch(first.id)[0]?.id, first.id);
   assert.deepEqual(notes(log, first.id), ['original']);
   assert.deepEqual(log.branch(null), []);
   log.select(null, second.id);

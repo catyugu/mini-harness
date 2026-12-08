@@ -28,7 +28,7 @@ test('model adapter streams native messages, tool calls and metadata through the
     discovered.map(({ id }) => id),
     ['mock-model', 'discovered-model'],
   );
-  assert.equal(discovered[1].contextWindow, 65536);
+  assert.equal(discovered[1]?.contextWindow, 65536);
   await assert.rejects(
     adapter.discoverModels({ ...connection, baseUrl: mock.url + '/missing' }, t.signal),
     /HTTP 404/,
@@ -125,6 +125,7 @@ test('model adapter streams native messages, tool calls and metadata through the
   });
   await adapter.refresh();
   const restored = adapter.providers().find(({ id }) => id === choice.provider)!.models[0];
+  assert.ok(restored);
   assert.deepEqual(restored.thinkingLevelMap, advanced.thinkingLevelMap);
   assert.deepEqual(restored.cost, advanced.cost);
   assert.deepEqual(restored.compat, { supportsDeveloperRole: false });
@@ -189,20 +190,21 @@ test('built-in edits retain native routing and credentials, including after rest
   await adapter.registerModels();
   const id = 'groq';
   const defaults = store.defaultModels(id);
-  assert.ok(defaults.length);
+  const [first, second] = defaults;
+  assert.ok(first && second);
 
   await store.saveProvider({ id, baseUrl: mock.url, key: 'groq-local-key', models: [] });
   assert.deepEqual(store.providers().find((provider) => provider.id === id)?.models, []);
-  assert.equal(store.resolve({ provider: id, id: defaults[0].id }), undefined);
+  assert.equal(store.resolve({ provider: id, id: first.id }), undefined);
   const model = { provider: id, id: 'registered-model' };
   await store.saveProvider({
     id,
     baseUrl: mock.url,
-    models: [{ ...defaults[0], id: model.id, contextWindow: 32768, maxTokens: 1024 }],
+    models: [{ ...first, id: model.id, contextWindow: 32768, maxTokens: 1024 }],
   });
   await store.refresh();
   assert.deepEqual(store.resolve(model)?.model, model);
-  assert.equal(store.resolve(model)?.capabilities.name, defaults[0].name);
+  assert.equal(store.resolve(model)?.capabilities.name, first.name);
   assert.equal(store.resolve({ ...model, id: 'unregistered-model' }), undefined);
   const events: LlmEvent[] = [];
   for await (const event of adapter.stream({
@@ -224,15 +226,15 @@ test('built-in edits retain native routing and credentials, including after rest
   await store.saveProvider({
     id,
     baseUrl: mock.url,
-    models: [{ ...defaults[0], id: defaults[1].id }],
+    models: [{ ...first, id: second.id }],
   });
-  const original = store.defaultModels(id).find((model) => model.id === defaults[1].id)!;
+  const original = store.defaultModels(id).find((model) => model.id === second.id)!;
   await store.saveProvider({
     id,
     baseUrl: mock.url,
     models: [{ ...original, name: 'Restored then edited' }],
   });
-  assert.equal(store.providers().find((provider) => provider.id === id)?.models[0].templateId, original.id);
+  assert.equal(store.providers().find((provider) => provider.id === id)?.models[0]?.templateId, original.id);
   const restoredChoice = { provider: id, id: original.id };
   const expected = store.requestModel(restoredChoice)?.model;
   assert.ok(expected);

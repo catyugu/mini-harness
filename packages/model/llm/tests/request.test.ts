@@ -55,7 +55,9 @@ test('cancellation records metrics only for stream invocations that started', as
   );
   assert.equal(requests, 2);
   assert.equal(attempts.length, 1);
-  assert.equal(attempts[0].usage, undefined);
+  const [attempt] = attempts;
+  assert.ok(attempt);
+  assert.equal(attempt.usage, undefined);
 });
 
 test('recovery opens a separate request version that owns its retries', async () => {
@@ -64,14 +66,15 @@ test('recovery opens a separate request version that owns its retries', async ()
   const binding: Pick<ModelBinding, 'stream'> = {
     async stream({ systemPrompt }, emit) {
       prompts.push(systemPrompt);
+      const { usage, ...response } = answer;
       const message: NativeAssistantMessage =
         prompts.length === 3
           ? answer
           : {
-              ...answer,
+              ...response,
               stopReason: 'error',
               errorKind: systemPrompt === 'original' ? 'context-overflow' : 'transient',
-              usage: systemPrompt === 'original' ? undefined : answer.usage,
+              ...(systemPrompt === 'original' ? {} : usage ? { usage } : {}),
             };
       emit({ type: 'done', message });
     },

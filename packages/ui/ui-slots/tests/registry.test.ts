@@ -70,12 +70,14 @@ test('single outlet rejects conflicting owners and contributions at the registra
   remove();
   const outlet = slots.declare('app.body', 'single');
   const first = outlet.getSnapshot();
-  assert.equal(first[0].View, ViewA);
+  const [selected] = first;
+  assert.ok(selected);
+  assert.equal(selected.View, ViewA);
   assert.throws(() => slots.declare('app.body', 'single'), /Duplicate slot owner/);
   assert.throws(() => slots.register('app.body', ViewC), /Multiple entries/);
   assert.throws(() => slots.register('app.body', ViewA), /Conflicting contribution priority/);
   assert.equal(outlet.getSnapshot(), first);
-  assert.equal(first[0].signal.aborted, false);
+  assert.equal(selected.signal.aborted, false);
   await ctx.fiber.dispose();
 });
 
@@ -86,8 +88,10 @@ test('priority changes reset only the replaced instance and publish after revoca
   const removeA = slots.register('sidebar.primary', ViewA, { key: 'action', order: 5 });
   const removeB = slots.register('sidebar.primary', ViewB, { order: 10 });
   const initial = outlet.getSnapshot();
+  const [original, other] = initial;
+  assert.ok(original && other);
   const notifications: boolean[] = [];
-  const unsubscribe = outlet.subscribe(() => notifications.push(initial[0].signal.aborted));
+  const unsubscribe = outlet.subscribe(() => notifications.push(original.signal.aborted));
 
   const removeIgnored = slots.register('sidebar.primary', ViewC, { key: 'action', priority: -1 });
   assert.equal(outlet.getSnapshot(), initial);
@@ -99,14 +103,16 @@ test('priority changes reset only the replaced instance and publish after revoca
     priority: 1,
   });
   const [sibling, replacement] = outlet.getSnapshot();
-  assert.equal(sibling, initial[1]);
+  assert.equal(sibling, other);
+  assert.ok(replacement);
   assert.equal(replacement.View, ViewC);
   assert.deepEqual(notifications, [true]);
   removeReplacement();
   assert.ok(replacement.signal.aborted);
   const [restored, untouched] = outlet.getSnapshot();
+  assert.ok(restored);
   assert.equal(restored.View, ViewA);
-  assert.notEqual(restored.id, initial[0].id);
+  assert.notEqual(restored.id, original.id);
   assert.equal(untouched, sibling);
 
   unsubscribe();

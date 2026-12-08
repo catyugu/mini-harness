@@ -125,8 +125,8 @@ async function fixture(
         original: { userText: text, attachments: [] },
         text,
         images: options.images ?? [],
-        model: options.choice,
-        thinkingLevel: options.thinkingLevel,
+        ...(options.choice ? { model: options.choice } : {}),
+        ...(options.thinkingLevel === undefined ? {} : { thinkingLevel: options.thinkingLevel }),
       });
       const fiber = ctx.isolate('harnessRunRecords').plugin({
         provide: ['harnessRunRecords'],
@@ -177,7 +177,7 @@ function queueInput(
     origin: { source: 'user' },
     ...prepared,
     ...options,
-    model,
+    ...(model ? { model } : {}),
   });
   return new Inbox(log).queue();
 }
@@ -702,8 +702,10 @@ test('the retry policy cannot replay a model attempt after output has streamed',
     .map(modelRecord)
     .filter((entry) => entry?.type === 'model-attempt');
   assert.equal(attempts.length, 1);
-  assert.equal(attempts[0].usage, undefined);
-  assert.ok(attempts[0].firstTokenMs !== undefined && attempts[0].firstTokenMs <= attempts[0].elapsedMs);
+  const [attempt] = attempts;
+  assert.ok(attempt);
+  assert.equal(attempt.usage, undefined);
+  assert.ok(attempt.firstTokenMs !== undefined && attempt.firstTokenMs <= attempt.elapsedMs);
 });
 
 test('request recovery composes with prepared parameters and repeatable message projection', async (t) => {
@@ -769,13 +771,13 @@ test('request recovery composes with prepared parameters and repeatable message 
     assert.equal(step.failure.kind, 'context-overflow');
     recoveries++;
     if (recoveries === 1) return { ...request, systemPrompt: request.systemPrompt + ' [repair]' };
+    const { inputMeasurement: _, ...settings } = request;
     return {
-      ...request,
+      ...settings,
       messages: await step.projectMessages(
         [{ role: 'user', timestamp: 0, content: [{ type: 'text', text: 'Rebuilt' }] }],
         step.signal,
       ),
-      inputMeasurement: undefined,
     };
   });
   assert.equal(

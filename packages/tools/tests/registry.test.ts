@@ -28,17 +28,19 @@ test('standalone tools support scoped replacement and restore inheritance on wit
   registry.register(make('application'));
   assert.deepEqual(registry.list({ resourceId: 'resource' }), []);
   const original = registry.list({ scope: child })[0];
+  assert.ok(original);
   assert.deepEqual((await runTool(original, 'base', {})).content, [{ type: 'text', text: 'application' }]);
   const remove = scoped.register(make('scoped'));
   assert.throws(() => scoped.register(make('duplicate')), /Duplicate entry in scope/);
   assert.equal(toolAvailable(original), false);
   assert.throws(() => runTool(original, 'old', {}), /no longer available/);
   const replacement = registry.list({ scope: child })[0];
+  assert.ok(replacement);
   assert.deepEqual((await runTool(replacement, 'call', {})).content, [{ type: 'text', text: 'scoped' }]);
-  assert.equal(registry.list()[0].description, 'application');
+  assert.equal(registry.list()[0]?.description, 'application');
   remove();
   assert.throws(() => runTool(replacement, 'disposed', {}), /no longer available/);
-  assert.equal(registry.list({ scope: child })[0].description, 'application');
+  assert.equal(registry.list({ scope: child })[0]?.description, 'application');
 });
 
 test('unregister cancels immediately and provider disposal drains before resource cleanup', async () => {
@@ -68,6 +70,7 @@ test('unregister cancels immediately and provider disposal drains before resourc
   try {
     await provider;
     const tool = ctx.harnessTools.list()[0];
+    assert.ok(tool);
     const pending = assert.rejects(runTool(tool, 'test', {}), { name: 'AbortError' });
     await started.promise;
     try {
@@ -115,6 +118,7 @@ test('tool admission applies to discovery, stale selections and resumed calls', 
   );
   try {
     const tool = ctx.harnessTools.list({ resourceId: 'resource' })[0];
+    assert.ok(tool);
     const pending = runTool(tool, 'pending', {});
     await entered.promise;
     allowed = false;
@@ -141,6 +145,7 @@ test('a contribution to another Fiber is withdrawn when either owner ends', asyn
       await Promise.all([provider, target]);
       const dispose = target.ctx.harnessTools.register(make('Temporary'), provider.ctx);
       const selected = ctx.harnessTools.list()[0];
+      assert.ok(selected);
       assert.equal(toolAvailable(selected), true);
       await (unloadProvider ? provider : target).dispose();
       assert.deepEqual(ctx.harnessTools.list(), []);

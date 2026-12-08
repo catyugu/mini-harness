@@ -108,6 +108,7 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
   assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
   assert.throws(() => sessions.inspectLog(session.id, () => {}), /unavailable/);
   const [recovered] = sessions.log(session.id).branch();
+  assert.ok(recovered);
   assert.equal(recovered.seq, 1);
   assert.equal(sessions.modifiedAt(session), recovered.timestamp);
   assert.deepEqual(commits, []);
