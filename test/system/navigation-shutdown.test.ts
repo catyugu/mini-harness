@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
+import { fixture } from '../support/api-fixture.ts';
 
 test('HTTP shutdown cancels active requests and closes projection streams', { timeout: 15000 }, async (t) => {
   const mock = await createMockProvider();
@@ -61,5 +62,38 @@ test('HTTP shutdown cancels active requests and closes projection streams', { ti
     assert.equal(tail.done, true, 'the server gracefully terminates the projection stream');
   } finally {
     await reader.cancel().catch(() => {});
+  }
+});
+
+test('unloading conversation routes disconnects replay without cancelling the run', { timeout: 15000 }, async (t) => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const { app, request, base, headers, finish } = await fixture(t, async () => {
+    entered.resolve();
+    await release.promise;
+    return 'Finished';
+  });
+  try {
+    const { id } = await app.runtime.ctx.harnessSessions.create();
+    await request('/sessions/' + id + '/runs', 'POST', { message: 'Wait', target: { leafId: null } });
+    await entered.promise;
+    const run = app.runtime.ctx.harnessConversationExecution.info(id);
+    assert.ok(run);
+    const response = await fetch(base + '/api/sessions/' + id + '/events?run=' + run.id, { headers });
+    assert.equal(response.status, 200);
+    assert.ok(response.body);
+    const reader = response.body.getReader();
+    try {
+      assert.equal((await reader.read()).done, false);
+      await app.runtime.configuration.update({ plugins: [{ id: 'conversation-services', disabled: true }] });
+      while (!(await reader.read()).done) {}
+      assert.equal(app.runtime.ctx.harnessConversationExecution.info(id)?.state, 'running');
+    } finally {
+      await reader.cancel();
+    }
+    release.resolve();
+    assert.equal((await finish(id)).body.run.state, 'completed');
+  } finally {
+    release.resolve();
   }
 });

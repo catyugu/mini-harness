@@ -74,5 +74,6 @@ export function setup(ctx: Context) {
     );
     response.once('close', detach);
     stream.start();
+    return stream.closed;
   });
 }

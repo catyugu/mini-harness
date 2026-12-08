@@ -65,9 +65,10 @@ export function setup(ctx: Context) {
     return bootstrap();
   });
   ctx.harnessRoutes.register('GET', '/api/changes', ({ response }) => {
-    const { send } = eventStream(response);
+    const { send, closed } = eventStream(response);
     response.once('close', changes.subscribe(send));
     send(changes.snapshot());
+    return closed;
   });
   refresh();
 }
