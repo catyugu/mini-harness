@@ -71,7 +71,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [unrelated] });
 });
 
-test('an uncertain write suppresses the commit and recovers the persisted leaf on reopen', (t) => {
+test('an uncertain write suppresses the commit and recovers the persisted leaf on reopen', async (t) => {
   class UncertainWrite extends MemorySessionPersistence {
     override openWriter(...args: Parameters<MemorySessionPersistence['openWriter']>) {
       const writer = super.openWriter(...args);
@@ -86,7 +86,7 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
   }
   const sessions = new SessionRegistry(new UncertainWrite());
   t.after(() => sessions.dispose());
-  const session = sessions.create();
+  const session = await sessions.create();
   assert.equal(sessions.modifiedAt(session), session.createdAt);
   const log = sessions.log(session.id);
   const commits: SessionEntry[] = [];
@@ -121,7 +121,7 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
   }
   const persistence = new UncertainCatalog();
   const sessions = new SessionRegistry(persistence);
-  const { id } = sessions.create({ title: 'Original title' });
+  const { id } = await sessions.create({ title: 'Original title' });
   const changes: Event[] = [];
   sessions.events.addEventListener('change', (event) => changes.push(event));
   sessions.beforeDelete({ quiesce: async () => assert.fail('Deletion must not start with a stale catalog') });
@@ -130,7 +130,7 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
   assert.throws(() => sessions.rename(id, 'Persisted title'), /Restart the Profile/);
   assert.equal(sessions.get(id)?.title, 'Original title');
   assert.deepEqual(changes, []);
-  assert.throws(() => sessions.create(), /Restart the Profile/);
+  await assert.rejects(sessions.create(), /Restart the Profile/);
   assert.throws(() => sessions.rename(id, 'Stale overwrite'), /Restart the Profile/);
   await assert.rejects(sessions.delete([id]), /Restart the Profile/);
   sessions.dispose();
@@ -141,11 +141,11 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
   assert.equal(restored.rename(id, 'After reload').title, 'After reload');
 });
 
-test('Sessions verifies attachment identities for every backend', (t) => {
+test('Sessions verifies attachment identities for every backend', async (t) => {
   const persistence = new MemorySessionPersistence();
   const sessions = new SessionRegistry(persistence);
   t.after(() => sessions.dispose());
-  const session = sessions.create();
+  const session = await sessions.create();
   const bytes = Buffer.from('original upload');
   const id = createHash('sha256').update(bytes).digest('hex');
   const wrong = Buffer.from('different bytes');
@@ -178,7 +178,7 @@ test('fresh initialization publishes committed records and original uploads toge
   const persistence = new MemorySessionPersistence();
   const sessions = new SessionRegistry(persistence);
   t.after(() => sessions.dispose());
-  const owner = sessions.create();
+  const owner = await sessions.create();
   const bytes = Buffer.from('initial upload');
   const id = createHash('sha256').update(bytes).digest('hex');
   const namespace = 'fixture';
@@ -192,7 +192,7 @@ test('fresh initialization publishes committed records and original uploads toge
     });
   });
   const create = (attachmentBytes: Buffer) =>
-    sessions.createInitialized({ ownerId: owner.id, title: 'Child' }, null, {
+    sessions.create({ ownerId: owner.id, title: 'Child' }, null, {
       initialization: [
         {
           type: 'plugin-record',
@@ -224,7 +224,7 @@ test('fresh initialization publishes committed records and original uploads toge
 test('fork titles inherit the current source title and remain independent', async (t) => {
   const sessions = new SessionRegistry(new MemorySessionPersistence());
   t.after(() => sessions.dispose());
-  const source = sessions.create();
+  const source = await sessions.create();
   sessions.rename(source.id, 'Original title', 'auto');
 
   const branch = await sessions.fork({ sessionId: source.id, entryId: null });
@@ -239,7 +239,7 @@ test('fork titles inherit the current source title and remain independent', asyn
 
   const explicit = await sessions.fork({ sessionId: source.id, entryId: null }, { title: 'Explicit title' });
   assert.equal(explicit.title, 'Explicit title');
-  const long = sessions.create({ title: 'x'.repeat(140) });
+  const long = await sessions.create({ title: 'x'.repeat(140) });
   const truncated = await sessions.fork({ sessionId: long.id, entryId: null });
   assert.equal(truncated.title, 'Branch · ' + 'x'.repeat(131));
 });
@@ -273,7 +273,7 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
     forgotten.push(...keys);
   });
   t.after(() => sessions.dispose());
-  const source = sessions.create();
+  const source = await sessions.create();
   const bytes = Buffer.from('original upload');
   const id = createHash('sha256').update(bytes).digest('hex');
   sessions.storeAttachments(source.id, [{ id, bytes }]);

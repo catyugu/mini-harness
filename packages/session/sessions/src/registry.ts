@@ -60,6 +60,7 @@ export class SessionRegistry implements Sessions {
     private readonly forgetScopes?: (keys: ScopeAddress[]) => Promise<void>,
     private readonly assertDeletable?: () => void,
     private readonly displayGroup: (id: string, record: LogRecord) => string | undefined = () => undefined,
+    private readonly initialize: (session: Readonly<SessionRecord>, records: LogRecord[]) => void = () => {},
   ) {
     this.state = persistence.loadCatalog();
     validateCatalog(this.state, workspaceService());
@@ -222,15 +223,11 @@ export class SessionRegistry implements Sessions {
     };
   }
 
-  create(input: Parameters<Sessions['create']>[0] = {}) {
-    return this.publish(this.newSession(input, null));
-  }
-
   fork(origin: SessionOrigin, input: Parameters<Sessions['fork']>[1] = {}) {
-    return this.createInitialized(input, origin);
+    return this.create(input, origin);
   }
 
-  createInitialized(...[input, origin, initialize]: Parameters<Sessions['createInitialized']>) {
+  create(...[input = {}, origin = null, initialize]: Parameters<Sessions['create']>) {
     return this.transactResources(async () => {
       await this.cleanResources();
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
@@ -255,7 +252,9 @@ export class SessionRegistry implements Sessions {
         });
       }
       const { initialization = [], attachments = [] } = initialize ?? {};
-      for (const event of initialization) {
+      const records: LogRecord[] = [];
+      if (origin === null) this.initialize(session, records);
+      for (const event of [...records, ...initialization]) {
         if (event.type !== 'plugin-record' || event.category === undefined)
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
         history.loadEntries([history.prepare(event, history.leafId)]);
@@ -266,6 +265,7 @@ export class SessionRegistry implements Sessions {
         uploads.set(file.id, file);
       }
 
+      if (!history.entries().length && !uploads.size) return this.publish(session, history);
       const identity = { id: session.id, workspaceId: session.workspaceId };
       this.commit({ ...this.state, pendingCleanup: [identity] });
       try {
@@ -297,11 +297,11 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  private publish(session: SessionRecord, history?: SessionHistory) {
+  private publish(session: SessionRecord, history: SessionHistory) {
     const state = { ...this.state, sessions: [...this.state.sessions, session] };
-    if (history) delete state.pendingCleanup;
+    delete state.pendingCleanup;
     this.commit(state);
-    if (history) this.indexes.set(session.id, history.index);
+    this.indexes.set(session.id, history.index);
     this.events.dispatchEvent(new CustomEvent('membership', { detail: session.id }));
     this.notify(session.id);
     return { ...session };

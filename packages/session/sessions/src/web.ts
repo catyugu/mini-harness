@@ -8,7 +8,7 @@ async function createSession(sessions: Sessions, body: RouteRequest['body'], wor
   const requested: unknown = workspaceId ?? input?.workspaceId;
   if (requested != null && typeof requested !== 'string')
     throw new HttpError('invalid_input', 'Invalid workspace ID');
-  return new HttpReply(201, sessions.create({ workspaceId: requested }));
+  return new HttpReply(201, await sessions.create({ workspaceId: requested }));
 }
 
 export default {

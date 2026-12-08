@@ -13,6 +13,7 @@ export function setup(ctx: Context) {
       (keys) => ctx.harnessProfileScopes.forget(keys, lifetime),
       () => ctx.harnessProfile.assertWritable(),
       (id, record) => ctx.bail('session/display-group', id, record),
+      (session, records) => ctx.emit('session/initialize', session, records),
     );
     yield owner.provide('harnessSessions', registry);
     yield async () => {

@@ -29,7 +29,7 @@ const user = (content: string) => ({
 test('transcript commits normalize once and model context shares the immutable message', async (t) => {
   const { app } = await fixture(t);
   const sessions = app.runtime.ctx.harnessSessions;
-  const log = sessions.log(sessions.create().id);
+  const log = sessions.log((await sessions.create()).id);
   let normalizations = 0;
   const content = [{ type: 'text' as const, text: 'saved' }];
   const record = messageRecord({
@@ -64,7 +64,7 @@ test('transcript commits normalize once and model context shares the immutable m
 test('transcript rejects attachment labels without stored upload metadata', async (t) => {
   const { app } = await fixture(t);
   const sessions = app.runtime.ctx.harnessSessions;
-  const log = sessions.log(sessions.create().id);
+  const log = sessions.log((await sessions.create()).id);
   for (const field of ['id', 'size']) {
     const upload = { id: 'a'.repeat(64), size: 0, name: 'note.txt', mimeType: 'text/plain' };
     Reflect.deleteProperty(upload, field);
@@ -87,7 +87,7 @@ test('transcript rejects attachment labels without stored upload metadata', asyn
 test('compaction and context edits change model context without deleting conversation history', async (t) => {
   const { app } = await fixture(t);
   const sessions = app.runtime.ctx.harnessSessions;
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   const log = sessions.log(id);
   log.append(
     messageRecord({
@@ -161,7 +161,7 @@ test('compaction and context edits change model context without deleting convers
 test('context replacement resets request validation to the effective messages', async (t) => {
   const { app, paths } = await fixture(t);
   const sessions = app.runtime.ctx.harnessSessions;
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   const log = sessions.log(id);
   const call: NativeAssistantMessage = {
     role: 'assistant',
@@ -204,7 +204,7 @@ test('context replacement resets request validation to the effective messages', 
 test('tool execution stays auditable while accepted content is stored as a compact reversible delta', async (t) => {
   const { app, paths } = await fixture(t);
   const sessions = app.runtime.ctx.harnessSessions;
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   const log = sessions.log(id);
   const content = 'x'.repeat(7200);
   const raw = recordToolExecution(log, 'tool-run', {
@@ -243,8 +243,8 @@ test('fork inherits complete context, accepted tool results and original uploads
     harnessConversationExecution: execution,
     harnessConversationPermissions: permissions,
   } = app.runtime.ctx;
-  const owner = sessions.create({ workspaceId: null });
-  const source = sessions.create({ ownerId: owner.id });
+  const owner = await sessions.create({ workspaceId: null });
+  const source = await sessions.create({ ownerId: owner.id });
   permissions.set(owner.id, 'readOnly');
   permissions.set(source.id, 'normal');
   assert.equal(permissions.get(source.id), 'normal');

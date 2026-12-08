@@ -59,7 +59,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
   const reopened = await bootProfile('web', paths, launch);
   try {
     assert.equal(reopened.ctx.harnessLoader.get('file-preview')?.fiber, undefined);
-    const session = reopened.ctx.harnessSessions.create();
+    const session = await reopened.ctx.harnessSessions.create();
     assert.equal(await sendRun(reopened.ctx, session.id, 'Profile after restart'), 'Mock response');
   } finally {
     await reopened.close();

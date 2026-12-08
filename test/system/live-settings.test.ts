@@ -34,7 +34,7 @@ test('appearance, parallelism and child defaults update without interrupting a r
     rmSync(root, { recursive: true, force: true });
   });
   await runtime.start();
-  const item = runtime.ctx.harnessSessions.create();
+  const item = await runtime.ctx.harnessSessions.create();
   const pending = sendRun(runtime.ctx, item.id, 'Hold');
   await waiting;
   const original = runtime.ctx.harnessSessions.log(item.id);
@@ -124,15 +124,15 @@ test(
       "export default () => globalThis[Symbol.for('mini-harness-test-admission')]();",
     );
     await runtime.start();
-    const target = runtime.ctx.harnessSessions.create();
-    const obsolete = runtime.ctx.harnessSessions.create();
+    const target = await runtime.ctx.harnessSessions.create();
+    const obsolete = await runtime.ctx.harnessSessions.create();
     const obsoleteScope = `session:${obsolete.id}` as const;
     const obsoleteConfig = { entries: [] };
     await runtime.configuration.update({ plugins: [scopeComposition({ [obsoleteScope]: obsoleteConfig })] });
     const otherDirectory = join(root, 'other');
     mkdirSync(otherDirectory);
     const otherWorkspace = runtime.ctx.harnessWorkspaces.register(otherDirectory);
-    const other = runtime.ctx.harnessSessions.create({ workspaceId: otherWorkspace.id });
+    const other = await runtime.ctx.harnessSessions.create({ workspaceId: otherWorkspace.id });
     const workspace = `workspace:${target.workspaceId}` as const;
     const updating = runtime.configuration.update({
       plugins: [

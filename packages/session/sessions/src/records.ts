@@ -51,7 +51,6 @@ export interface SessionHistoryPosition {
 /** The application conversation service. */
 export interface Sessions {
   /**
-   * `membership` carries the session ID after creation or deletion.
    * `change` carries SessionChange and includes log commits after a successful write.
    * `log-fault` carries the session ID after a log failure is recorded.
    */
@@ -74,11 +73,10 @@ export interface Sessions {
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
-  create(input?: SessionCreation): SessionRecord;
   /** Prepare the initial history and uploads before publishing a fresh or forked session. */
-  createInitialized(
-    input: SessionCreation,
-    origin: SessionOrigin | null,
+  create(
+    input?: SessionCreation,
+    origin?: SessionOrigin | null,
     initialize?: SessionInitialization,
   ): Promise<SessionRecord>;
   fork(origin: SessionOrigin, input?: Pick<SessionCreation, 'ownerId' | 'title'>): Promise<SessionRecord>;
@@ -97,6 +95,8 @@ export interface Sessions {
 
 declare module 'mini-harness/cordis' {
   interface Events {
+    /** Contribute initial records for a fresh session before it is persisted. */
+    'session/initialize'(session: Readonly<SessionRecord>, records: LogRecord[]): void;
     /** Resolve the display group for a new record before it is persisted. */
     'session/display-group'(sessionId: string, record: Readonly<LogRecord>): string | undefined;
   }

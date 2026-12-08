@@ -9,7 +9,6 @@ plugins:
     module: mini-harness/plugins/tool-policy
   - id: approval
     module: mini-harness/plugins/approval
-    live: true
   - id: session-fs
     module: mini-harness/plugins/session-fs
   - id: sessions

@@ -49,7 +49,7 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   const ctx = app.runtime.ctx;
   t.after(registerApprovalTool(ctx));
   const sessions = ctx.harnessSessions;
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   const invoke = (session = id, key = 'operation') =>
     runTool(approvalTool(ctx, session), 'fixture', { key }, { signal: AbortSignal.timeout(5000) });
   const decide = async (choice: 'once' | 'session' | 'deny', operation: Promise<unknown>) => {
@@ -72,7 +72,7 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   assert.equal((await invoke()).state, 'finished');
   const fork = await sessions.fork({ sessionId: id, entryId: null });
   assert.equal((await invoke(fork.id)).state, 'finished');
-  const child = sessions.create({ ownerId: id });
+  const child = await sessions.create({ ownerId: id });
   const cancelled = assert.rejects(invoke(child.id));
   assert.equal((await pendingApproval(request)).sessionId, child.id);
   await sessions.delete([child.id]);
@@ -98,7 +98,7 @@ test('the configured default applies only to new conversations', async (t) => {
   const ctx = app.runtime.ctx;
   t.after(registerApprovalTool(ctx));
   const sessions = ctx.harnessSessions;
-  const existing = sessions.create();
+  const existing = await sessions.create();
   const pending = runTool(
     approvalTool(ctx, existing.id),
     'fixture',
@@ -112,7 +112,7 @@ test('the configured default applies only to new conversations', async (t) => {
   assert.equal(ctx.harnessApprovals.getMode(existing.id), 'standard');
   await decideApproval(request, approval.id, 'once');
   assert.equal((await pending).state, 'finished');
-  const fresh = sessions.create();
+  const fresh = await sessions.create();
   assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'automatic');
   const oldFork = await sessions.fork({ sessionId: existing.id, entryId: null });
   assert.equal(ctx.harnessApprovals.getMode(oldFork.id), 'standard');
@@ -122,7 +122,7 @@ test('the configured default applies only to new conversations', async (t) => {
   assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'automatic');
   const fork = await sessions.fork({ sessionId: fresh.id, entryId: null });
   assert.equal(ctx.harnessApprovals.getMode(fork.id), 'automatic');
-  assert.equal(ctx.harnessApprovals.getMode(sessions.create().id), 'standard');
+  assert.equal(ctx.harnessApprovals.getMode((await sessions.create()).id), 'standard');
   ctx.harnessApprovals.setMode(fresh.id, 'standard');
   assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'standard');
   assert.equal(ctx.harnessApprovals.getMode(fork.id), 'automatic');
@@ -147,7 +147,7 @@ test(
     });
     writeFileSync(join(paths.cwd, 'steering.txt'), 'The read tool ran.');
     const ctx = app.runtime.ctx;
-    const { id } = ctx.harnessSessions.create();
+    const { id } = await ctx.harnessSessions.create();
     const execution = ctx.harnessConversationExecution;
     execution.send(id, { message: 'Hold this Run', origin: { source: 'user' } });
     const run = expectPresent(execution.currentRun(id), 'held Run');
@@ -229,7 +229,7 @@ test('an internal interrupt takes effect once approval clears', { timeout: 15000
   );
   t.after(registerApprovalTool(app.runtime.ctx));
   const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   execution.send(id, { message: 'Request approval', origin: { source: 'user' } });
   const run = expectPresent(execution.currentRun(id), 'approval Run');
   const approval = await pendingApproval(request);

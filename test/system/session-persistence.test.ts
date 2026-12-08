@@ -23,8 +23,8 @@ test('the web Profile runs end to end with a replacement session backend', async
   });
   const ctx = app.runtime.ctx;
   const sessions = ctx.harnessSessions;
-  const id = sessions.create().id;
-  const child = sessions.create({ ownerId: id });
+  const id = (await sessions.create()).id;
+  const child = await sessions.create({ ownerId: id });
   const bytes = Buffer.from([0, 1, 2, 3]);
   const attachment = createHash('sha256').update(bytes).digest('hex');
   const delivery = await request('/sessions/' + id + '/runs', 'POST', {
@@ -118,8 +118,8 @@ test('the web Profile runs end to end with a replacement session backend', async
 test('a corrupt log remains in the catalog, is isolated from healthy history and is deletable', async (t) => {
   const { app, paths } = await fixture(t);
   const sessions = app.runtime.ctx.harnessSessions;
-  const damaged = sessions.create({ workspaceId: null, title: 'Damaged' });
-  const healthy = sessions.create({ workspaceId: null, title: 'Healthy' });
+  const damaged = await sessions.create({ workspaceId: null, title: 'Damaged' });
+  const healthy = await sessions.create({ workspaceId: null, title: 'Healthy' });
   sessions.log(damaged.id).append({ type: 'plugin-record', namespace: 'fixture', data: null });
   const intact = sessions.log(healthy.id).append({ type: 'plugin-record', namespace: 'fixture', data: null });
   const file = join(paths.home, 'sessions', 'unbound', damaged.id + '.jsonl');
@@ -144,7 +144,7 @@ test('a corrupt log remains in the catalog, is isolated from healthy history and
 test('export rejects a replaced JSONL file while a writer is open', async (t) => {
   const { app, paths } = await fixture(t);
   const sessions = app.runtime.ctx.harnessSessions;
-  const { id } = sessions.create({ workspaceId: null });
+  const { id } = await sessions.create({ workspaceId: null });
   const log = sessions.log(id);
   log.append({ type: 'plugin-record', namespace: 'test', data: 'original' });
   const [original] = sessions.export([id]);

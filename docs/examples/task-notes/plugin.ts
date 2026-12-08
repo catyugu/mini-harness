@@ -122,7 +122,7 @@ export function apply(ctx: Context) {
       const model = execution.history(parentId)?.model;
       if (!model || !models.resolve(model))
         throw new HttpError('invalid_input', 'Send a message to the parent conversation first');
-      const child = sessions.create({ ownerId: parentId, title: 'Task follow-up' });
+      const child = await sessions.create({ ownerId: parentId, title: 'Task follow-up' });
       execution.send(child.id, {
         message,
         model,

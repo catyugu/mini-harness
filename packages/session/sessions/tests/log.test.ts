@@ -5,10 +5,10 @@ import { displayRecords } from '../src/projection.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionLogReader } from '../src/log-api.ts';
 
-function fixture(t: test.TestContext) {
+async function fixture(t: test.TestContext) {
   const persistence = new MemorySessionPersistence();
   const sessions = new SessionRegistry(persistence);
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   const reopen = () => {
     sessions.dispose();
     const restored = new SessionRegistry(persistence);
@@ -24,8 +24,8 @@ const notes = (log: SessionLogReader, leafId = log.leafId) =>
     .branch(leafId)
     .flatMap((entry) => (entry.type === 'plugin-record' && entry.namespace === 'notes' ? [entry.data] : []));
 
-test('native records survive reopen and reads cannot mutate the log', (t) => {
-  const { sessions, id, reopen } = fixture(t);
+test('native records survive reopen and reads cannot mutate the log', async (t) => {
+  const { sessions, id, reopen } = await fixture(t);
   const log = sessions.log(id);
   log.append(note('question'));
   const payload = { nested: { value: 'answer' } };
@@ -40,8 +40,8 @@ test('native records survive reopen and reads cannot mutate the log', (t) => {
   assert.deepEqual(restored.inspectLog(id, notes), ['question', { nested: { value: 'answer' } }]);
 });
 
-test('selection restores a history node without changing the heads', (t) => {
-  const { sessions, id, reopen } = fixture(t);
+test('selection restores a history node without changing the heads', async (t) => {
+  const { sessions, id, reopen } = await fixture(t);
   const log = sessions.log(id);
   const first = log.append(note('original'));
   const operational = log.append({
@@ -76,8 +76,8 @@ test('selection restores a history node without changing the heads', (t) => {
   });
 });
 
-test('display records resolve explicitly selected content on the committed branch', (t) => {
-  const { sessions, id, reopen } = fixture(t);
+test('display records resolve explicitly selected content on the committed branch', async (t) => {
+  const { sessions, id, reopen } = await fixture(t);
   const log = sessions.log(id);
   log.append(note('before'));
   const owner = { pluginId: 'notes', instanceId: 'notes' };

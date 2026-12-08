@@ -52,7 +52,7 @@ test(
     const port = await app.listen(0);
     const base = 'http://127.0.0.1:' + port;
     const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
-    const item = app.runtime.ctx.harnessSessions.create();
+    const item = await app.runtime.ctx.harnessSessions.create();
     const controller = new AbortController();
     const start = await fetch(base + '/api/sessions/' + item.id + '/runs', {
       method: 'POST',
@@ -204,7 +204,7 @@ test(
       rmSync(root, { recursive: true, force: true });
     });
     const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
-    const { id } = sessions.create();
+    const { id } = await sessions.create();
     let executions = 0;
     app.runtime.ctx.harnessTools.register({
       name: 'write_once',
@@ -324,8 +324,8 @@ test(
       await mock.close();
       rmSync(root, { recursive: true, force: true });
     });
-    const parent = app.runtime.ctx.harnessSessions.create(),
-      other = app.runtime.ctx.harnessSessions.create();
+    const parent = await app.runtime.ctx.harnessSessions.create(),
+      other = await app.runtime.ctx.harnessSessions.create();
     const first = sendRun(app.runtime.ctx, parent.id, 'Root one');
     const cancelled = assert.rejects(first, /cancelled/);
     const second = sendRun(app.runtime.ctx, other.id, 'Root two');
@@ -336,7 +336,7 @@ test(
       mode: 'queue',
     });
     assert.equal(app.runtime.ctx.harnessConversationExecution.queue(parent.id).at(-1)?.id, queued);
-    const child = app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
+    const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
     const childWork = sendRun(app.runtime.ctx, child.id, 'Child');
     const childCancelled = assert.rejects(childWork, /cancelled/);
     const deleted = await app.runtime.ctx.harnessSessions.delete([parent.id]);
@@ -394,8 +394,8 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     rmSync(root, { recursive: true, force: true });
   });
   const registry = initial.runtime.ctx.harnessSessions;
-  const parent = registry.create(),
-    child = registry.create({ ownerId: parent.id });
+  const parent = await registry.create(),
+    child = await registry.create({ ownerId: parent.id });
   registry.log(child.id).append({
     type: 'plugin-record',
     namespace: 'runs/history',
@@ -449,7 +449,7 @@ test('late observers receive a saved snapshot and stale cursors cannot attach to
   const { app } = await fixture(t);
   const ctx = app.runtime.ctx;
   const execution = ctx.harnessConversationExecution;
-  const { id } = ctx.harnessSessions.create();
+  const { id } = await ctx.harnessSessions.create();
   await sendRun(ctx, id, 'First');
   const first = expectPresent(execution.info(id), 'completed run');
   const events: RunEvent[] = [];
@@ -475,7 +475,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
   });
   const base = 'http://127.0.0.1:' + (await app.listen(0));
   const headers = { Authorization: 'Bearer ' + app.token };
-  const rejected = app.runtime.ctx.harnessSessions.create();
+  const rejected = await app.runtime.ctx.harnessSessions.create();
   for (const invalid of [
     null,
     { message: 'Bad model', model: { provider: 42, id: 'invalid' }, target: { leafId: null } },
@@ -490,9 +490,9 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     assert.equal(response.status, 400);
   }
   assert.equal(app.runtime.ctx.harnessConversationExecution.info(rejected.id), undefined);
-  const healthy = app.runtime.ctx.harnessSessions.create();
+  const healthy = await app.runtime.ctx.harnessSessions.create();
   for (const fault of ['append', 'torn', 'sync']) {
-    const session = app.runtime.ctx.harnessSessions.create();
+    const session = await app.runtime.ctx.harnessSessions.create();
     const readSummary = async () => {
       const response = await fetch(base + '/api/session-summaries?id=' + session.id, { headers });
       const [summary] = await response.json();
@@ -584,7 +584,7 @@ test('a stale HTTP Stop leaves the replacement run and its Inbox untouched', asy
     return 'Done';
   });
   const ctx = app.runtime.ctx;
-  const { id } = ctx.harnessSessions.create();
+  const { id } = await ctx.harnessSessions.create();
   const execution = ctx.harnessConversationExecution;
   execution.send(id, { message: 'First' });
   const first = expectPresent(execution.currentRun(id), 'first run');
@@ -618,11 +618,11 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
     harnessSessionPersistence: storage,
     harnessConversationExecution: execution,
   } = app.runtime.ctx;
-  const deleted = sessions.create();
+  const deleted = await sessions.create();
   const log = sessions.log(deleted.id);
   log.append({ type: 'plugin-record', namespace: 'fixture', data: null });
   const file = sessionLogFile(paths.home, deleted.id);
-  const survivor = sessions.create();
+  const survivor = await sessions.create();
   execution.send(survivor.id, { message: 'Already running' });
   const run = expectPresent(execution.currentRun(survivor.id), 'existing run');
   await entered.promise;
@@ -673,7 +673,7 @@ test('a settlement write failure closes replay and reports a Session Log diagnos
     return 'Answer';
   });
   const ctx = app.runtime.ctx;
-  const { id } = ctx.harnessSessions.create();
+  const { id } = await ctx.harnessSessions.create();
   const execution = ctx.harnessConversationExecution;
   execution.send(id, { message: 'Finish' });
   const run = expectPresent(execution.currentRun(id), 'active run');
@@ -723,7 +723,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
     rmSync(root, { recursive: true, force: true });
   });
   const { harnessSessions: registry, harnessConversationExecution: execution } = app.runtime.ctx;
-  const session = registry.create();
+  const session = await registry.create();
   await sendRun(app.runtime.ctx, session.id, 'Earlier user message');
   const log = registry.log(session.id);
   const beforeFailure = log.leafId;
@@ -835,7 +835,7 @@ test(
       await mock.close();
       rmSync(root, { recursive: true, force: true });
     });
-    const { id } = sessions.create();
+    const { id } = await sessions.create();
     const user = { source: 'user' } as const;
     execution.send(id, { message: 'Hold tool', origin: user });
     const first = expectPresent(execution.currentRun(id), 'original run');
@@ -884,7 +884,7 @@ test('independent work releases the conversation lane without consuming or inter
   });
   const ctx = app.runtime.ctx;
   const execution = ctx.harnessConversationExecution;
-  const { id } = ctx.harnessSessions.create();
+  const { id } = await ctx.harnessSessions.create();
   const independent = execution.runTask(ctx, id, async (_, { signal }) => {
     entered.release();
     await release.promise;
@@ -924,7 +924,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
   const { app } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   await sendRun(ctx, id, 'Original input');
   const original = expectPresent(execution.info(id), 'original run');
   const originalLeaf = execution.history(id).leafId;
@@ -995,7 +995,7 @@ test('an unaccepted run belongs to its settlement point and summaries do not rea
   const { app } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   await sendRun(ctx, id, 'Shared history');
   const point = execution.history(id).leafId;
   await sendRun(ctx, id, 'First branch');
@@ -1057,7 +1057,7 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const { id } = app.runtime.ctx.harnessSessions.create();
+  const { id } = await app.runtime.ctx.harnessSessions.create();
   const message = {
     message: 'Background work is complete',
     origin: { source: 'task', taskId: 'task-123' } as const,

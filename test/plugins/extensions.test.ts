@@ -59,9 +59,9 @@ export const apply = (ctx) => {
   };
 `,
   );
-  const parent = app.runtime.ctx.harnessSessions.create();
-  const child = app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
-  const sibling = app.runtime.ctx.harnessSessions.create();
+  const parent = await app.runtime.ctx.harnessSessions.create();
+  const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
+  const sibling = await app.runtime.ctx.harnessSessions.create();
   async function prompt(id: string) {
     const input = 'Inspect prompt for ' + id;
     await sendRun(app.runtime.ctx, id, input);
@@ -148,7 +148,7 @@ export const apply = (ctx) => {
   );
   const { ctx } = app.runtime;
   const registry = ctx.harnessSessions;
-  const session = registry.create();
+  const session = await registry.create();
   const log = registry.log(session.id);
   seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] });
   seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] });
@@ -266,7 +266,7 @@ export const apply = (ctx) => {
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   assert.deepEqual(app.runtime.ctx.harnessModels.list(), models.list());
   assert.equal(app.runtime.ctx.harnessModelStore, store);
-  const session = app.runtime.ctx.harnessSessions.create();
+  const session = await app.runtime.ctx.harnessSessions.create();
   assert.equal(await sendRun(app.runtime.ctx, session.id, 'Use the alternate LLM'), 'Alternate response');
   const log = modelContext(app.runtime.ctx.harnessSessions.log(session.id));
   assert.equal(log.entries.map(({ message }) => message).filter(({ role }) => role === 'user').length, 1);
@@ -357,7 +357,7 @@ test('foreground tool records preserve replay and detail boundaries when present
       }),
     ),
   );
-  const { id } = ctx.harnessSessions.create();
+  const { id } = await ctx.harnessSessions.create();
   const events: StreamEvent[] = [];
   const work = sendRun(ctx, id, 'Preview a result', (event) => events.push(event));
   try {
@@ -427,7 +427,7 @@ export const apply = (ctx) => {
     ).status,
     200,
   );
-  const session = app.runtime.ctx.harnessSessions.create();
+  const session = await app.runtime.ctx.harnessSessions.create();
   const events: unknown[] = [];
   await assert.rejects(
     sendRun(app.runtime.ctx, session.id, 'Use the tool', (event) => events.push(event)),
@@ -475,7 +475,7 @@ export const apply = (ctx) => {
     ).status,
     200,
   );
-  const session = app.runtime.ctx.harnessSessions.create();
+  const session = await app.runtime.ctx.harnessSessions.create();
   await assert.rejects(
     sendRun(app.runtime.ctx, session.id, 'Use this request'),
     /Unmatched model request tool result/,
@@ -543,7 +543,7 @@ export const apply = (ctx) => {
     ).status,
     200,
   );
-  const session = app.runtime.ctx.harnessSessions.create();
+  const session = await app.runtime.ctx.harnessSessions.create();
   const run = assert.rejects(
     sendRun(app.runtime.ctx, session.id, 'Unload the active hook'),
     /slow-transform could not prepare transformed data/,
@@ -610,7 +610,7 @@ export function apply(ctx) {
   );
   assert.equal(app.runtime.ctx.get('harnessModelStore'), undefined);
   assert.ok(models.body.models.some((model: { provider: string }) => model.provider === 'local-fixture'));
-  const session = app.runtime.ctx.harnessSessions.create({ workspaceId: null });
+  const session = await app.runtime.ctx.harnessSessions.create({ workspaceId: null });
   assert.equal(
     await sendRun(app.runtime.ctx, session.id, 'Use a dynamic model', undefined, {
       model: { provider: 'local-fixture', id: 'dynamic' },
@@ -663,7 +663,7 @@ export function apply(ctx) {
   };
   const list = () =>
     ctx.harnessModels.list().filter(({ provider, id }) => provider === model.provider && id === model.id);
-  const session = ctx.harnessSessions.create();
+  const session = await ctx.harnessSessions.create();
   await toggle('model-low', false);
   assert.equal(catalogChanges, 1);
   assert.equal(list()[0]?.name, 'model-low');
