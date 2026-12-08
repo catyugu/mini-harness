@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { type ResolvedTool, type ToolResult, type ToolUpdate } from './api.ts';
+import { type ResolvedTool, type ToolInvocation, type ToolResult, type ToolUpdate } from './api.ts';
 import { runBatch } from './batch.ts';
 import { invokeTool, prepareTool } from './invocation.ts';
 export { runTool, toolAvailable } from './invocation.ts';
@@ -21,7 +21,7 @@ export interface ToolTurn {
 export interface ToolExecution {
   readonly signal: AbortSignal;
   readonly executionId?: string;
-  waitFor?(id: string, signal: AbortSignal): Promise<void>;
+  waitFor?: ToolInvocation['waitFor'];
   /** Decides whether to start the call. A rejection still produces a model-visible result. */
   start?(call: ToolCallPart): { state: 'skipped' | 'denied'; reason: string } | undefined;
   update?(call: ToolCallPart, result: ToolUpdate): void;

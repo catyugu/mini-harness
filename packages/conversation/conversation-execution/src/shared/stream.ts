@@ -2,21 +2,21 @@ import type { HistoryEntry } from './message.ts';
 import type { TaskState } from '@mini-harness/tasks/api';
 import type { MessageOrigin } from '@mini-harness/input/message';
 import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { ModelChoice, ResolvedModelOptions, ThinkingPreference } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ResolvedModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 
 export interface RunInfo {
   inputEntryId: string | null;
-  answerEntryId: string | null;
+  answerEntryId?: string;
   sequence: number;
   id: string;
   sessionId: string;
   state: TaskState;
   createdAt: string;
-  startedAt: string | null;
-  finishedAt: string | null;
-  error: string | null;
+  startedAt?: string;
+  finishedAt?: string;
+  error?: string;
   /** The latest failed Run has input available for explicit resubmission. */
-  retryable: boolean;
+  retryable?: true;
 }
 
 export interface RunTermination {
@@ -24,8 +24,8 @@ export interface RunTermination {
   id: string;
   state: 'failed' | 'cancelled' | 'interrupted';
   createdAt: string;
-  finishedAt: string | null;
-  error: string | null;
+  finishedAt?: string;
+  error?: string;
 }
 
 export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'createdAt' | 'finishedAt' | 'error'>;
@@ -50,7 +50,7 @@ export interface QueueEntry {
 
 export interface RunHistory {
   model?: ModelChoice;
-  thinkingLevel: ThinkingPreference;
+  thinkingLevel?: ThinkingLevel;
   leafId: string | null;
   timeline: RunHistoryEntry[];
 }

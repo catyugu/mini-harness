@@ -656,7 +656,7 @@ export const apply = (ctx) => {
         ]);
         return {
           model: selected.model,
-          thinkingLevel: resolveThinking(selected.capabilities, requested, previous),
+          thinkingLevel: resolveThinking(selected.capabilities, requested.thinkingLevel, previous?.thinkingLevel),
         };
       });
     };

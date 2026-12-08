@@ -1,6 +1,6 @@
 import { onView } from '@mini-harness/ui-runtime/view-events';
 import type { Context } from 'mini-harness/cordis';
-import type { ThinkingLevel, ThinkingPreference } from '@mini-harness/llm/vocabulary';
+import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { choicePicker } from '@mini-harness/ui-components';
 import { thinkingPreference } from '../shared/selection.ts';
 
@@ -31,7 +31,7 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
     signal,
     { variant: 'quiet' },
   );
-  const thinkingPicker = choicePicker<ThinkingPreference>(
+  const thinkingPicker = choicePicker<ThinkingLevel | null>(
     'Thinking level',
     (thinkingLevel) => {
       const options = model.draft().options;
@@ -48,11 +48,11 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
   });
   signal.addEventListener('abort', removeCommand, { once: true });
   let previousModel: ReturnType<typeof previewModel>;
-  let previousThinking: ThinkingPreference | undefined;
+  let previousThinking: ThinkingLevel | undefined;
   function render() {
     const options = model.draft().options;
     const selected = previewModel(ctx, options);
-    const thinking = thinkingPreference(options, runs.get().history ?? null);
+    const thinking = thinkingPreference(options.thinkingLevel, runs.get().history?.thinkingLevel);
     if (previousModel === selected && previousThinking === thinking) return;
     previousModel = selected;
     previousThinking = thinking;
@@ -62,11 +62,11 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
     thinkingPicker.update(
       levels.length > 1
         ? [
-            { value: 'default', label: 'Default' },
+            { value: null, label: 'Default' },
             ...levels.map((value) => ({ value, label: thinkingLabels[value] })),
           ]
         : [],
-      thinking !== 'default' && levels.includes(thinking) ? thinking : 'default',
+      thinking && levels.includes(thinking) ? thinking : null,
     );
   }
   onView(ctx, signal, 'composer/changed', () => render());

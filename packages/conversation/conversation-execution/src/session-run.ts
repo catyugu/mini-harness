@@ -64,7 +64,7 @@ async function runAgent(
 ): Promise<void> {
   const {
     task: { signal, id: runId, waitFor },
-    revision,
+    revisionParentId,
     emit,
   } = options;
   const { harnessModels: models, harnessAgent: agent, harnessToolExecutor: executeTools } = ctx;
@@ -72,9 +72,9 @@ async function runAgent(
   signal.throwIfAborted();
   const log = sessions.log(id);
   const selection = (item: PreparedInput, leafId = log.leafId) => {
-    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId) ?? null);
+    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
     const { capabilities } = selectModel(models, [selected.model]);
-    resolveThinking(capabilities, selected);
+    resolveThinking(capabilities, selected.thinkingLevel);
     assertImageInput(capabilities, item.images.length);
     return { selected, capabilities };
   };
@@ -109,10 +109,10 @@ async function runAgent(
 
   const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
   const first = await options.deliver({
-    prepare: (item) => prepare(item, selection(item, revision ? revision.parentId : log.leafId)),
+    prepare: (item) => prepare(item, selection(item, revisionParentId)),
   });
   if (!first) return;
-  if (!revision)
+  if (revisionParentId === undefined)
     while (await options.deliver({ mode: 'interrupt', prepare: prepareInput })) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
@@ -162,11 +162,11 @@ async function runAgent(
         ...(protocol ? protocol.present(systemPrompt, schemas, step) : { systemPrompt, tools: schemas }),
         model,
         messages,
-        ...(thinkingLevel === 'default' ? {} : { thinkingLevel }),
+        thinkingLevel,
       },
       preparation,
     );
-    resolveThinking(capabilities, request);
+    resolveThinking(capabilities, request.thinkingLevel);
     const observers = ctx.events.listeners('runs/tool-activity', target);
     const source = Object.freeze({ sessionId: id, runId });
     const publishTool = (activity: ToolActivity) => {

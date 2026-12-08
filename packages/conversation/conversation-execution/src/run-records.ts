@@ -17,7 +17,7 @@ export function runRecord(entry: SessionEntry) {
 
 export class RunHistory {
   private readonly records = new Map<string, PluginEntry<RunInfo>>();
-  private selected: { leafId: string | null; run: RunInfo | undefined } | undefined;
+  private selected?: { leafId: string | null; run: RunInfo | undefined };
 
   constructor(records: readonly PluginEntry<RunInfo>[]) {
     for (const record of records) this.remember(record);

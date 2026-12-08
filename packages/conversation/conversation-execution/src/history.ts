@@ -3,7 +3,7 @@ import { displayMessage } from './message-view.ts';
 import type { HistoryEntry } from './shared/message.ts';
 import { transcriptMessage } from './transcript.ts';
 import { displayRecords } from '@mini-harness/sessions/projection';
-import type { ModelChoice, ThinkingPreference } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { NativeToolMessage } from '@mini-harness/llm/api';
 import { projectToolResult, type ToolContentProjection } from './tool-projection.ts';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
@@ -27,8 +27,7 @@ export function projectTimeline(
   const calls = new Map<string, unknown>();
   const toolArguments = ({ toolCallId }: NativeToolMessage, owner: string) =>
     calls.get(callKey(owner, toolCallId));
-  let model: ModelChoice | undefined;
-  let thinkingLevel: ThinkingPreference = 'default';
+  let model: ModelChoice | undefined, thinkingLevel: ThinkingLevel | undefined;
   let index = 0;
   function advance(before: number) {
     for (; settlements[index] && settlements[index].seq < before; index++) {

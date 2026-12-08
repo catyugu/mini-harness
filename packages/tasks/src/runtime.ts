@@ -14,8 +14,8 @@ import {
 interface Entry {
   snapshot: TaskSnapshot;
   handle: TaskHandle;
-  waitingFor: Entry | undefined;
-  onEvent: ((event: TaskEvent) => void) | undefined;
+  waitingFor?: Entry;
+  onEvent?: (event: TaskEvent) => void;
 }
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -55,9 +55,6 @@ export class TaskRuntime implements TaskPort {
       id,
       state: 'queued',
       createdAt: new Date().toISOString(),
-      startedAt: undefined,
-      finishedAt: undefined,
-      error: undefined,
       cancellationRequested: false,
     };
     let release: (() => void) | undefined;
@@ -181,7 +178,6 @@ export class TaskRuntime implements TaskPort {
     const entry: Entry = {
       snapshot,
       handle,
-      waitingFor: undefined,
       onEvent,
     };
     this.entries.set(handle.id, entry);

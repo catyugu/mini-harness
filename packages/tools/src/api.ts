@@ -14,7 +14,7 @@ export interface ToolResult {
   content: (TextPart | ImagePart)[];
   /** Compact description for consumers that display or retain the result separately. */
   summary?: string;
-  detailKeys?: NonNullable<NativeToolMessage['detailKeys']>;
+  detailKeys?: NativeToolMessage['detailKeys'];
   state: ToolResultState;
   details?: Record<string, unknown>;
   elapsedMs?: number;
@@ -57,15 +57,15 @@ export interface ToolSelection {
 
 export interface ToolContext {
   callId: string;
-  executionId: string | undefined;
+  executionId?: string;
   signal: AbortSignal;
   /** Recheck admission after asynchronous preparation, before starting a new side effect. */
   assertAllowed(): void;
   update(update: ToolUpdate): void;
   write(text: string, channel?: string): void;
-  report: ((message: string) => void) | undefined;
+  report?(message: string): void;
   /** For a serial tool, wait on behalf of the enclosing execution. */
-  waitFor: ((id: string) => Promise<void>) | undefined;
+  waitFor?(id: string): Promise<void>;
 }
 
 /** A policy or explicit approval refusal, not an execution failure. */

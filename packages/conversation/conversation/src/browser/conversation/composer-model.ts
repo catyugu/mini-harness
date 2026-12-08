@@ -11,19 +11,19 @@ interface Draft {
   text: string;
   attachments: (Attachment & { originalIndex?: number })[];
   options: ModelOptions;
-  revision: { target: RevisionTarget; imageCount: number; missingAttachments: readonly string[] } | undefined;
-  cursor: { start: number; end: number } | undefined;
+  revision?: { target: RevisionTarget; imageCount: number; missingAttachments: readonly string[] };
+  cursor?: { start: number; end: number };
   version: number;
   loading: number;
-  failedRun: string | undefined;
-  attachmentError: string | undefined;
-  submissionError: string | undefined;
+  failedRun?: string;
+  attachmentError?: string;
+  submissionError?: string;
 }
 
 interface Drafts {
   input: Draft;
-  edit: Draft | undefined;
-  submitting: boolean;
+  edit?: Draft;
+  submitting?: true;
 }
 
 export function createComposerModel(ctx: Context): ComposerModel {
@@ -31,24 +31,13 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const { miniSelection: selection, miniRunProjection: runs, miniSessions: sessions } = ctx;
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>();
-  const blank = (): Draft => ({
-    options: {},
-    text: '',
-    attachments: [],
-    version: 0,
-    loading: 0,
-    revision: undefined,
-    cursor: undefined,
-    failedRun: undefined,
-    attachmentError: undefined,
-    submissionError: undefined,
-  });
+  const blank = (): Draft => ({ options: {}, text: '', attachments: [], version: 0, loading: 0 });
   const drafts = new Map<string, Drafts>();
   const key = () => selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
   function entryFor(key: string) {
     let entry = drafts.get(key);
     if (!entry) {
-      entry = { input: blank(), edit: undefined, submitting: false };
+      entry = { input: blank() };
       drafts.set(key, entry);
     }
     return entry;
@@ -74,8 +63,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (current === draft()) change(focus);
   }
   function edited(current: Draft, focus = false) {
-    current.failedRun = undefined;
-    current.submissionError = undefined;
+    delete current.failedRun;
+    delete current.submissionError;
     changed(current, focus);
   }
   ctx.on('selection/changed', () => change());
@@ -86,7 +75,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }, signal);
   function clearAccepted(owner: Drafts, current: Draft, version: number) {
     if (current.version === version) {
-      if (owner.edit === current) owner.edit = undefined;
+      if (owner.edit === current) delete owner.edit;
       else if (owner.input === current) owner.input = blank();
     }
     if (entry() === owner) change();
@@ -130,7 +119,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
 
   async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
     const version = current.version;
-    current.submissionError = undefined;
+    delete current.submissionError;
     owner.submitting = true;
     change();
     try {
@@ -139,7 +128,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (version === current.version && !(error instanceof DOMException && error.name === 'AbortError'))
         current.submissionError = error instanceof Error ? error.message : String(error);
     } finally {
-      owner.submitting = false;
+      delete owner.submitting;
       if (entry() === owner) change();
     }
   }
@@ -181,7 +170,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
           missingAttachments: current.revision.missingAttachments,
         },
         loading: current.loading > 0,
-        awaitingAcceptance: entry().submitting,
+        awaitingAcceptance: Boolean(entry().submitting),
         attachmentError: current.attachmentError,
         submissionError: current.submissionError,
         options: Object.freeze({ ...current.options }),
@@ -195,7 +184,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     setOptions(options) {
       const current = draft();
       current.options = structuredClone(options);
-      current.submissionError = undefined;
+      delete current.submissionError;
       changed(current);
     },
     setText(text, start = text.length, end = start) {
@@ -228,7 +217,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         change();
         return;
       }
-      current.attachmentError = undefined;
+      delete current.attachmentError;
       current.loading += incoming.length;
       edited(current);
       try {
@@ -251,7 +240,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         )
           throw new Error('Attachments exceed 12 MiB per message');
         current.attachments = [...current.attachments, ...added];
-        current.submissionError = undefined;
+        delete current.submissionError;
         current.version++;
       } catch (error) {
         current.attachmentError = error instanceof Error ? error.message : String(error);
@@ -264,13 +253,13 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const current = draft();
       if (Number.isInteger(index) && index >= 0 && index < current.attachments.length) {
         current.attachments = current.attachments.filter((_, i) => i !== index);
-        current.attachmentError = undefined;
+        delete current.attachmentError;
         edited(current);
       }
     },
     cancelEdit() {
       pendingEdit?.controller.abort();
-      entry().edit = undefined;
+      delete entry().edit;
       change(true);
     },
     async beginEdit({ sessionId, message, text, expectedLeafId }, caller) {
