@@ -83,7 +83,9 @@ export function apply(ctx) {
   await expect(draft).toHaveValue('Unsaved input');
   const a = area.getByRole('button', { name: 'A', exact: true });
   await expect.poll(() => a.evaluate((node) => node.closest('.ui-action-item')?.assignedSlot?.name)).toBe('');
-  await expect.poll(() => draft.evaluate((node) => node.closest('.ui-action-item')?.assignedSlot?.name)).toBe('overflow');
+  await expect
+    .poll(() => draft.evaluate((node) => node.closest('.ui-action-item')?.assignedSlot?.name))
+    .toBe('overflow');
   const details = page.getByRole('button', { name: 'Open details' });
   await details.click();
   const action = page.getByRole('button', { name: 'Detail action' });

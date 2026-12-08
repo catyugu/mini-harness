@@ -1,10 +1,4 @@
-import {
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactElement,
-} from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { bindPopover } from './popover.ts';
 import { IconButton } from './icon-view.tsx';
 
@@ -85,7 +79,8 @@ export function OverflowActions({
       const index = items.findIndex((item) => item.contains(active));
       if (index !== -1) focus.current = next !== undefined && index >= next ? trigger : active;
       else if (active === trigger && next === undefined && boundary !== undefined)
-        focus.current = items[boundary]?.querySelector<HTMLElement>('button, input, a[href], [tabindex]') ?? null;
+        focus.current =
+          items[boundary]?.querySelector<HTMLElement>('button, input, a[href], [tabindex]') ?? null;
     }
     if (menu.current?.matches(':popover-open')) menu.current.hidePopover();
     setBoundary(next);
