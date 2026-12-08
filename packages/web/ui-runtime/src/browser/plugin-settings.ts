@@ -33,7 +33,11 @@ export function browserPluginSettings(ctx: Context) {
         const config = current();
         if (config === previous) return;
         previous = config;
-        listener();
+        try {
+          listener();
+        } catch (error) {
+          ctx.logger.error(error);
+        }
       });
     },
     async patch(values: Record<string, unknown>) {

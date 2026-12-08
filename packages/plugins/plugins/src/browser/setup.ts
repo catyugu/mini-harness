@@ -249,9 +249,9 @@ function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: (
     render();
     pages.open('plugins');
   };
-  registry.onPluginChange(() => {
+  ctx.on('settings/plugin-renderers-changed', () => {
     if (!detailLifetime) render();
-  }, ctx.fiber.signal);
+  });
   render();
   renderBuiltins();
   return {

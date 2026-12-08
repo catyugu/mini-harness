@@ -29,7 +29,6 @@ export interface RightPanelEntry {
 export interface RightTabsPort {
   register<T>(type: string, definition: RightTabType<T>): { open(tab: RightTab<T>): void };
   contribute(id: string, entry: RightPanelEntry): void;
-  onScopeChange(listener: () => void, signal: AbortSignal): () => void;
   inspect(title: string, node: HTMLElement, signal: AbortSignal): void;
 }
 
@@ -40,6 +39,9 @@ export interface PageContribution {
 }
 
 declare module 'mini-harness/cordis' {
+  interface Events {
+    'layout/tab-scope-changed'(): void;
+  }
   interface Context {
     miniLayout: { closeDrawer(restore?: boolean): void };
     miniHeader: { setTitle(title: string): void };

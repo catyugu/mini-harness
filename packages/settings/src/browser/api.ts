@@ -32,6 +32,10 @@ export interface SettingsContribution {
 export type PluginSettingsRenderer = (signal: AbortSignal) => HTMLElement;
 
 declare module 'mini-harness/cordis' {
+  interface Events {
+    'settings/plugin-renderers-changed'(): void;
+    'settings/sections-changed'(): void;
+  }
   interface Context {
     miniSettings: {
       open(sectionId?: string): void;
@@ -51,7 +55,6 @@ declare module 'mini-harness/cordis' {
       /** Register the configuration view for the owning browser Entry. */
       registerPlugin(owner: string, render: PluginSettingsRenderer): () => void;
       hasPlugin(owner: string): boolean;
-      onPluginChange(listener: () => void, signal: AbortSignal): void;
       mountPlugin(pluginId: string, container: HTMLElement, signal: AbortSignal): void;
     };
   }

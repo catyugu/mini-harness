@@ -18,8 +18,7 @@ const slots = {
 } as const;
 
 const setup = (ctx: Context) => {
-  const signal = ctx.fiber.signal;
-  const { layout, pages, header, tabs, dialogs, outlet } = createAppFrame(ctx.miniSlots, signal);
+  const { layout, pages, header, tabs, dialogs, outlet } = createAppFrame(ctx);
   ctx.provide('miniLayout', layout);
   ctx.provide('miniPages', pages);
   ctx.provide('miniHeader', header);
@@ -34,7 +33,9 @@ export default {
   apply: setup,
 };
 
-function createAppFrame(slotRegistry: Context['miniSlots'], signal: AbortSignal) {
+function createAppFrame(ctx: Context) {
+  const slotRegistry = ctx.miniSlots;
+  const signal = ctx.fiber.signal;
   const root = fromMarkup(`<div id="app" class="app">
   <aside id="sidebar" class="sidebar" aria-label="Conversations">
     <div id="sidebarResize" class="panel-resize" role="separator" aria-label="Resize navigation sidebar" aria-orientation="vertical" aria-controls="sidebar" tabindex="0"></div>
@@ -93,7 +94,7 @@ function createAppFrame(slotRegistry: Context['miniSlots'], signal: AbortSignal)
       toggle: element<'button'>('inspectorOpen'),
     },
     (focus) => layout.panelChanged(focus),
-    signal,
+    ctx,
   );
   const layout = createLayout(
     {

@@ -5,7 +5,7 @@ import { closeOnBackdrop, fromMarkup, required, scopedElements } from '@mini-har
 import { SettingsRegistry } from './registry.ts';
 
 function setup(ctx: Context) {
-  const registry = new SettingsRegistry();
+  const registry = new SettingsRegistry(ctx);
   registry.registerSection(
     { id: 'general', title: 'General', icon: 'settings', order: 10 },
     ctx.fiber.signal,
@@ -25,7 +25,6 @@ function setup(ctx: Context) {
 }
 
 function mountSettings(ctx: Context, registry: SettingsRegistry) {
-  const signal = ctx.fiber.signal;
   const panel =
     fromMarkup<HTMLDialogElement>(`<dialog id="settingsPanel" class="settings-panel" aria-labelledby="settingsTitle">
     <header class="ui-dialog-header">
@@ -123,7 +122,7 @@ function mountSettings(ctx: Context, registry: SettingsRegistry) {
     if (selected === undefined || !pages.has(selected)) select();
   }
 
-  registry.addEventListener('change', render, { signal });
+  ctx.on('settings/sections-changed', render);
   render();
   back.onclick = () => {
     body.classList.remove('settings-detail');

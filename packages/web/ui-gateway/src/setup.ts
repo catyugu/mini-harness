@@ -18,7 +18,6 @@ export function setup(ctx: Context) {
   const loader = ctx.harnessLoader;
   const changes = ctx.harnessChanges;
   let publication: ReturnType<typeof browserPublication> = { bootstrap: { ui: [] }, assets: new Map() };
-  let revision = 0;
   let queued = false;
   const signal = ctx.fiber.signal;
   function refresh(graphSettled = false) {
@@ -26,10 +25,7 @@ export function setup(ctx: Context) {
     const next = browserPublication(ctx);
     const changed = !isDeepStrictEqual(publication.bootstrap, next.bootstrap);
     publication = next;
-    if (changed || graphSettled) {
-      revision++;
-      changes.invalidate('plugins');
-    }
+    if (changed || graphSettled) changes.invalidate('plugins');
   }
   function refreshAfterStatus(fiber: Fiber) {
     const id = fiber.entry?.options.id;
@@ -46,7 +42,8 @@ export function setup(ctx: Context) {
   ctx.on('internal/status', refreshAfterStatus, { global: true });
   ctx.on('loader/settled', () => refresh(true));
 
-  const bootstrap = (): BrowserProfile => structuredClone({ ...publication.bootstrap, revision });
+  const bootstrap = (): BrowserProfile =>
+    structuredClone({ ...publication.bootstrap, revision: changes.snapshot().revisions.plugins ?? 0 });
   ctx.provide('harnessGateway', { bootstrap, asset: (pathname) => publication.assets.get(pathname) });
   ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/bootstrap', bootstrap));
   ctx.effect(() =>

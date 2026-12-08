@@ -1,3 +1,5 @@
+import type { Context } from 'mini-harness/cordis';
+import { onView } from '@mini-harness/ui-runtime/view-events';
 import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { PluginSettingsRenderer, SettingsContribution, SettingsSection } from './api.ts';
 
@@ -7,26 +9,28 @@ interface Entry {
   node: HTMLElement;
 }
 
-export class SettingsRegistry extends EventTarget {
+export class SettingsRegistry {
+  constructor(private readonly ctx: Context) {}
+
   private readonly details = new Map<string, PluginSettingsRenderer>();
 
   registerPlugin(owner: string, render: PluginSettingsRenderer) {
     if (this.details.has(owner)) throw new Error('Duplicate plugin settings renderer: ' + owner);
     this.details.set(owner, render);
-    this.dispatchEvent(new Event('plugin'));
+    void this.ctx
+      .parallel('settings/plugin-renderers-changed')
+      .catch((error) => this.ctx.logger.error(error));
     return () => {
       if (this.details.get(owner) !== render) return;
       this.details.delete(owner);
-      this.dispatchEvent(new Event('plugin'));
+      void this.ctx
+        .parallel('settings/plugin-renderers-changed')
+        .catch((error) => this.ctx.logger.error(error));
     };
   }
 
   hasPlugin(owner: string) {
     return this.details.has(owner);
-  }
-
-  onPluginChange(listener: () => void, signal: AbortSignal) {
-    this.addEventListener('plugin', listener, { signal });
   }
 
   mountPlugin(owner: string, container: HTMLElement, signal: AbortSignal) {
@@ -47,7 +51,7 @@ export class SettingsRegistry extends EventTarget {
         console.error('Plugin settings renderer failed', error);
       }
     };
-    this.onPluginChange(refresh, signal);
+    onView(this.ctx, signal, 'settings/plugin-renderers-changed', refresh);
     signal.addEventListener(
       'abort',
       () => {
@@ -71,14 +75,14 @@ export class SettingsRegistry extends EventTarget {
       if (!next.title.trim() || !Number.isFinite(next.order ?? 100))
         throw new Error('Invalid settings section metadata: ' + id);
       this.definitions.set(id, { ...next, id });
-      this.dispatchEvent(new Event('change'));
+      this.sectionsChanged();
     };
     update(metadata);
     signal.addEventListener(
       'abort',
       () => {
         this.definitions.delete(id);
-        this.dispatchEvent(new Event('change'));
+        this.sectionsChanged();
       },
       { once: true },
     );
@@ -100,7 +104,7 @@ export class SettingsRegistry extends EventTarget {
         bind: (control, field, binding) => bindControl(configuration, signal, control, field, binding),
       });
       this.entries.set(key, { sectionId, order, node });
-      this.dispatchEvent(new Event('change'));
+      this.sectionsChanged();
     } catch (error) {
       lifetime.abort();
       throw error;
@@ -108,8 +112,12 @@ export class SettingsRegistry extends EventTarget {
     return () => {
       if (!this.entries.delete(key)) return;
       lifetime.abort();
-      this.dispatchEvent(new Event('change'));
+      this.sectionsChanged();
     };
+  }
+
+  private sectionsChanged() {
+    void this.ctx.parallel('settings/sections-changed').catch((error) => this.ctx.logger.error(error));
   }
 
   sections() {
