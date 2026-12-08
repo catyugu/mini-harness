@@ -8,8 +8,8 @@ Use named function components and the automatic JSX runtime. Import Hooks and ty
 | --------------------------------------------------------------- | ---------------------------------------------------------- |
 | `useSyncExternalStore(store.subscribe, store.getSnapshot)`      | A state copy synchronized with an Effect                   |
 | A value computed from props or a snapshot                       | A second state variable for a derived value                |
-| A component key defining an editing or resource lifetime       | Resetting several state variables in an Effect             |
-| A selected resource ID                                         | Copying the selected domain object into view state         |
+| A component key defining an editing or resource lifetime        | Resetting several state variables in an Effect             |
+| A selected resource ID                                          | Copying the selected domain object into view state         |
 | Calling the owner in an event handler                           | Setting a flag so an Effect can call the owner             |
 | A stable key identifying the contribution or resource           | Position, label, or a new key each render                  |
 | An Effect that attaches and cleans up an editor or DOM observer | Starting a shared connection or business task in an Effect |

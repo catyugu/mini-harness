@@ -172,7 +172,13 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       tabs: tabs.map((tab) => {
         const definition = types.get(tab.type)!;
         const { data, lifetime } = tab.resource!;
-        return { id: tab.id, title: definition.title(data), View: definition.View, data, signal: lifetime?.signal };
+        return {
+          id: tab.id,
+          title: definition.title(data),
+          View: definition.View,
+          data,
+          signal: lifetime?.signal,
+        };
       }),
       active: active?.id,
       entries: scope ? [...entries].sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0)) : [],
