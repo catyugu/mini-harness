@@ -60,7 +60,7 @@ export const apply = (ctx) => {
 `,
   );
   const parent = await app.runtime.ctx.harnessSessions.create();
-  const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
+  const child = await app.runtime.ctx.harnessSessions.create({ placement: { ownerId: parent.id } });
   const sibling = await app.runtime.ctx.harnessSessions.create();
   async function prompt(id: string) {
     const input = 'Inspect prompt for ' + id;
@@ -610,7 +610,7 @@ export function apply(ctx) {
   );
   assert.equal(app.runtime.ctx.get('harnessModelStore'), undefined);
   assert.ok(models.body.models.some((model: { provider: string }) => model.provider === 'local-fixture'));
-  const session = await app.runtime.ctx.harnessSessions.create({ workspaceId: 'unbound' });
+  const session = await app.runtime.ctx.harnessSessions.create({ placement: { workspaceId: null } });
   assert.equal(
     await sendRun(app.runtime.ctx, session.id, 'Use a dynamic model', undefined, {
       model: { provider: 'local-fixture', id: 'dynamic' },

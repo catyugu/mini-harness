@@ -72,7 +72,7 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   assert.equal((await invoke()).state, 'finished');
   const fork = await sessions.fork({ sessionId: id, entryId: null });
   assert.equal((await invoke(fork.id)).state, 'finished');
-  const child = await sessions.create({ ownerId: id });
+  const child = await sessions.create({ placement: { ownerId: id } });
   const cancelled = assert.rejects(invoke(child.id));
   assert.equal((await pendingApproval(request)).sessionId, child.id);
   await sessions.delete([child.id]);

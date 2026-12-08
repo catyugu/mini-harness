@@ -31,7 +31,7 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   const { app, request } = await fixture(t, reply);
   const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
-  const child = await ctx.harnessSessions.create({ ownerId: id });
+  const child = await ctx.harnessSessions.create({ placement: { ownerId: id } });
   const execution = ctx.harnessConversationExecution;
   ctx.harnessConversationPermissions.set(id, 'readOnly');
   assert.ok(!ctx.harnessTools.list({ resourceId: child.id }).some(({ name }) => name === tool));

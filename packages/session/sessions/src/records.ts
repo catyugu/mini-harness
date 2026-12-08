@@ -29,10 +29,8 @@ export interface SessionChange {
 }
 
 export interface SessionCreation {
-  ownerId?: string;
+  placement?: { ownerId: string } | { workspaceId: string | null };
   title?: string;
-  /** Omit to use the owner's or application's default workspace; use 'unbound' for no workspace. */
-  workspaceId?: string;
   options?: Readonly<Record<string, unknown>>;
 }
 
@@ -43,7 +41,8 @@ export interface SessionInitialization {
   attachments: readonly SessionAttachment[];
 }
 
-export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
+export interface SessionForkOptions extends Pick<SessionCreation, 'title'> {
+  placement?: { ownerId: string };
   initial?: SessionInitialization;
 }
 

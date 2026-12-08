@@ -1,23 +1,19 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { HttpError, HttpReply, type RouteRequest } from '@mini-harness/transport/routes';
 import { waitFor } from '@mini-harness/platform/wait';
-import type { Sessions } from './records.ts';
+import type { SessionCreation, Sessions } from './records.ts';
 
 async function createSession(sessions: Sessions, body: RouteRequest['body'], workspaceId?: string) {
   const input = await body();
   const requested: unknown = workspaceId ?? input?.workspaceId;
-  if (requested !== undefined && typeof requested !== 'string')
+  if (requested !== undefined && requested !== null && typeof requested !== 'string')
     throw new HttpError('invalid_input', 'Invalid workspace ID');
   const options: unknown = input?.options;
   if (options !== undefined && (!options || typeof options !== 'object' || Array.isArray(options)))
     throw new HttpError('invalid_input', 'Session options must be an object');
-  return new HttpReply(
-    201,
-    await sessions.create({
-      workspaceId: requested,
-      options: options as Record<string, unknown> | undefined,
-    }),
-  );
+  const creation: SessionCreation = { options: (options ?? {}) as Record<string, unknown> };
+  if (requested !== undefined) creation.placement = { workspaceId: requested };
+  return new HttpReply(201, await sessions.create(creation));
 }
 
 export default {

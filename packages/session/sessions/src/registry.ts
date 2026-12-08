@@ -182,22 +182,22 @@ export class SessionRegistry implements Sessions {
   }
 
   private newSession(
-    { ownerId, title, workspaceId }: SessionCreation,
+    { placement, title }: SessionCreation,
     origin: SessionOrigin | null,
+    source: SessionRecord | null,
   ): SessionRecord {
     this.assertOpen();
     this.assertCatalogValid();
     if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
       throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
-    const owner = ownerId === undefined ? undefined : this.assertAvailable(ownerId);
-    const requestedWorkspace = workspaceId === 'unbound' ? null : workspaceId;
-    if (owner && workspaceId !== undefined && requestedWorkspace !== owner.workspaceId)
+    const owner = placement && 'ownerId' in placement ? this.assertAvailable(placement.ownerId) : null;
+    let targetWorkspace: string | null;
+    if (source) targetWorkspace = source.workspaceId;
+    else if (owner) targetWorkspace = owner.workspaceId;
+    else if (placement && 'workspaceId' in placement) targetWorkspace = placement.workspaceId;
+    else targetWorkspace = this.workspaceService()?.defaultId ?? null;
+    if (owner && targetWorkspace !== owner.workspaceId)
       throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
-    const targetWorkspace = owner
-      ? owner.workspaceId
-      : workspaceId === undefined
-        ? (this.workspaceService()?.defaultId ?? null)
-        : (requestedWorkspace ?? null);
     if (targetWorkspace !== null) {
       const workspaces = this.workspaceService();
       if (!workspaces) throw new DomainError('unavailable', 'Workspace service unavailable');
@@ -207,10 +207,10 @@ export class SessionRegistry implements Sessions {
     }
     return {
       id: randomUUID(),
-      title: title?.slice(0, 140) || 'New conversation',
-      titleSource: title ? 'manual' : 'auto',
+      title: title ?? (source ? `Branch · ${source.title}`.slice(0, 140) : 'New conversation'),
+      titleSource: title !== undefined || source !== null ? 'manual' : 'auto',
       workspaceId: targetWorkspace,
-      ownerId: ownerId ?? null,
+      ownerId: owner?.id ?? null,
       origin: origin === null ? null : Object.freeze({ ...origin }),
       createdAt: new Date().toISOString(),
     };
@@ -235,14 +235,8 @@ export class SessionRegistry implements Sessions {
   ) {
     return this.transactResources(async () => {
       await this.cleanResources();
-      const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
-      const { title = source && `Branch · ${source.title}`.slice(0, 140) } = input;
-      const session = Object.freeze(
-        this.newSession(
-          source ? { ...input, title, workspaceId: source.workspaceId ?? 'unbound' } : input,
-          origin,
-        ),
-      );
+      const source = origin === null ? null : this.assertAvailable(origin.sessionId);
+      const session = Object.freeze(this.newSession(input, origin, source));
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {

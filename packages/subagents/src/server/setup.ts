@@ -97,7 +97,7 @@ export function setup(ctx: Context) {
       origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
     });
     assertAllowed();
-    const input = { ownerId, title: childTitle(request.task) };
+    const input = { placement: { ownerId }, title: childTitle(request.task) };
     const initial: SessionInitialization = {
       records: [
         {

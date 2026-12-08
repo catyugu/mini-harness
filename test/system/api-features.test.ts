@@ -236,7 +236,7 @@ test('a trusted gateway can forward plugin routes without an additional host all
 
 test('unbound conversations can run, persist attachments and be deleted without workspace tools', async (t) => {
   const { request, finish } = await fixture(t);
-  const { body: session, status } = await request('/sessions', 'POST', { workspaceId: 'unbound' });
+  const { body: session, status } = await request('/sessions', 'POST', { workspaceId: null });
   assert.equal(status, 201);
   assert.equal(session.workspaceId, null);
   const data = Buffer.from('workspace-free attachment').toString('base64');

@@ -132,7 +132,7 @@ test(
     const otherDirectory = join(root, 'other');
     mkdirSync(otherDirectory);
     const otherWorkspace = runtime.ctx.harnessWorkspaces.register(otherDirectory);
-    const other = await runtime.ctx.harnessSessions.create({ workspaceId: otherWorkspace.id });
+    const other = await runtime.ctx.harnessSessions.create({ placement: { workspaceId: otherWorkspace.id } });
     const workspace = `workspace:${target.workspaceId}` as const;
     const updating = runtime.configuration.update({
       plugins: [

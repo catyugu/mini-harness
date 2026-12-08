@@ -577,7 +577,7 @@ test(
     seedInboxPause(sessions.log(parent.id));
     const receiver = await spawn(ctx, parent.id, 'Original child input');
     const sender = await spawn(ctx, parent.id, 'Sender input');
-    const niece = await sessions.create({ ownerId: sender.sessionId, title: 'Niece' });
+    const niece = await sessions.create({ placement: { ownerId: sender.sessionId }, title: 'Niece' });
     const receiverRun = expectPresent(execution.currentRun(receiver.sessionId), 'receiver run');
     await entered.promise;
 
@@ -782,7 +782,7 @@ test('restart projects an unknown creation outcome without starting another chil
   const { app } = await fixture(t);
   const { runtime } = app;
   const parent = await runtime.ctx.harnessSessions.create();
-  const existing = await runtime.ctx.harnessSessions.create({ ownerId: parent.id, title: 'Previous child' });
+  const existing = await runtime.ctx.harnessSessions.create({ placement: { ownerId: parent.id }, title: 'Previous child' });
   runtime.ctx.harnessSessions.log(parent.id).append(
     messageRecord({
       runId: 'interrupted-run',
