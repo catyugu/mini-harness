@@ -130,7 +130,11 @@ test('workspace registration, session navigation and scoped tools leave an activ
       );
       release();
       assert.equal((await finish(session.id)).body.run.state, 'completed');
+      const unlisten = app.runtime.ctx.on('workspaces/changed', () => {
+        throw new Error('Faulty workspace observer');
+      });
       const removal = await request(first, 'DELETE');
+      unlisten();
       assert.equal(removal.status, 200);
       assert.ok(removal.body.deleted.includes(session.id));
       assert.equal((await request(first + '/files/tree')).status, 404);

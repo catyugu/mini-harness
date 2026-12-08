@@ -78,7 +78,7 @@ Every mutable state and significant invariant MUST have one authority. Its contr
 
 A cross-domain transaction MUST have a domain owner responsible for admission, preconditions, concurrency, required participants, commit, publication, failure and recovery. Participants own their respective resources and state. Use explicit required participation contracts, not a generic application coordinator. For durable operations, document the commit point and interruption behavior in the relevant subsystem.
 
-Distinguish commands (requested operations), facts (committed occurrences), policies (decisions), records (durable facts or state), and projections (derived views). Publish facts after commit. Observer failure MUST NOT make a committed operation appear uncommitted. Required participants are not observers. Runtime events are not durable records; generic record infrastructure MUST NOT interpret feature-specific payloads. Feature plugins own their record production, interpretation and presentation. Projections MUST NOT become business authorities.
+Distinguish commands (requested operations), facts (committed occurrences), policies (decisions), records (durable facts or state), and projections (derived views). Publish facts after commit. Observer failure MUST NOT make a committed operation appear uncommitted. For committed facts, use native parallel dispatch and report observer failures independently of the operation. Required participants are not observers. Runtime events are not durable records; generic record infrastructure MUST NOT interpret feature-specific payloads. Feature plugins own their record production, interpretation and presentation. Projections MUST NOT become business authorities.
 
 ## Verification
 

@@ -264,7 +264,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       } else this.runHistory(id, position);
     }
     if (entry.type === 'plugin-record' && entry.namespace === inboxNamespace)
-      this.ctx.emit('conversation/inbox-changed', id);
+      void this.ctx.parallel('conversation/inbox-changed', id).catch(this.reportObserverError);
     const run = this.activeRuns.get(id);
     if (!run || entry.id !== leafId) return;
     try {
@@ -272,7 +272,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       if (message?.runId === run.handle.id) {
         if (isUserRecord(message)) {
           run.inputEntryId = entry.id;
-          if (message.messageId) this.ctx.emit('conversation/inbox-changed', id);
+          if (message.messageId) void this.ctx.parallel('conversation/inbox-changed', id).catch(this.reportObserverError);
           else run.takeRevisionReceipt()?.(this.projectRun(id, run));
         } else if (message.message.role === 'assistant') {
           run.answerEntryId = entry.id;

@@ -7,7 +7,7 @@ export function setup(ctx: Context) {
   const owner = applicationResources(ctx);
   const lifetime = ctx.fiber.signal;
   const catalog = new WorkspaceCatalog(ctx.harnessState.paths, {
-    change: () => ctx.emit('workspaces/changed'),
+    change: () => void ctx.parallel('workspaces/changed').catch((error) => ctx.logger.error(error)),
     membership(id) {
       void ctx.harnessProfileScopes.changed(`workspace:${id}`).catch((error) => ctx.logger.error(error));
     },

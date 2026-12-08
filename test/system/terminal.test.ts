@@ -508,7 +508,11 @@ test(
     ctx.harnessApprovals.setMode(child.id, 'automatic');
     assert.equal((await open(child.id)).state, 'finished');
     const stale = tool(ctx, child.id, 'terminal_open');
+    const unlisten = ctx.on('conversation/permission-changed', () => {
+      throw new Error('Faulty permission observer');
+    });
     permissions.set(session.id, 'readOnly');
+    unlisten();
     assert.equal((await runTool(stale, 'denied-terminal', {})).state, 'denied');
     permissions.set(session.id, 'normal');
     assert.deepEqual(await list(child.id), []);
