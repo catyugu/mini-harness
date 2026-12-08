@@ -267,28 +267,25 @@ export class ConversationExecution implements ConversationExecutionPort {
       } else this.runHistory(id, position);
     }
     const run = this.activeRuns.get(id);
-    const inboxChanged = entry.type === 'plugin-record' && entry.namespace === inboxNamespace;
-    if (!run || entry.id !== leafId) {
-      if (inboxChanged) this.ctx.emit('conversation/inbox-changed', id);
-      return;
-    }
-    try {
-      const message = transcriptMessage(entry);
-      if (message?.runId === run.handle.id) {
-        if (isUserRecord(message)) {
-          run.inputEntryId = entry.id;
-          if (!message.messageId) run.takeRevisionReceipt()?.(this.projectRun(id, run));
-        } else if (message.message.role === 'assistant') {
-          run.answerEntryId = entry.id;
+    let inboxChanged = entry.type === 'plugin-record' && entry.namespace === inboxNamespace;
+    if (run && entry.id === leafId) {
+      try {
+        const message = transcriptMessage(entry);
+        if (message?.runId === run.handle.id) {
+          if (isUserRecord(message)) {
+            run.inputEntryId = entry.id;
+            if (message.messageId) inboxChanged = true;
+            else run.takeRevisionReceipt()?.(this.projectRun(id, run));
+          } else if (message.message.role === 'assistant') {
+            run.answerEntryId = entry.id;
+          }
         }
+        const commit = projectEntry(this.registry.log(id), entry, this.toolContent(id));
+        run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
+      } catch (error) {
+        this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
+        run.resetReplay();
       }
-      const commit = projectEntry(this.registry.log(id), entry, this.toolContent(id));
-      run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
-      if (message?.runId === run.handle.id && isUserRecord(message) && message.messageId)
-        this.ctx.emit('conversation/inbox-changed', id);
-    } catch (error) {
-      this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
-      run.resetReplay();
     }
     if (inboxChanged) this.ctx.emit('conversation/inbox-changed', id);
   }

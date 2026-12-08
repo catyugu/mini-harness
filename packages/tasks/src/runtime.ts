@@ -216,16 +216,16 @@ export class TaskRuntime implements TaskPort {
     return this.waitForEntry(entry, signal ? AbortSignal.any([signal, lifetime]) : lifetime);
   }
 
-  private waitForEntry({ handle, snapshot }: Entry, signal?: AbortSignal): Promise<TaskSnapshot> {
+  private waitForEntry({ handle, snapshot }: Entry, signal: AbortSignal): Promise<TaskSnapshot> {
     return new Promise((resolve, reject) => {
       const finish = () => {
-        signal?.removeEventListener('abort', cancel);
+        signal.removeEventListener('abort', cancel);
         resolve(handle.snapshot());
       };
-      const cancel = () => (terminal(snapshot.state) ? finish() : reject(signal?.reason));
+      const cancel = () => (terminal(snapshot.state) ? finish() : reject(signal.reason));
       if (terminal(snapshot.state)) return finish();
-      if (signal?.aborted) return cancel();
-      signal?.addEventListener('abort', cancel, { once: true });
+      if (signal.aborted) return cancel();
+      signal.addEventListener('abort', cancel, { once: true });
       void handle.result.then(finish, finish);
     });
   }

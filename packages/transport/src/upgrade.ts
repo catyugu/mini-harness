@@ -17,9 +17,9 @@ export class Upgrades {
       if (this.entries.has(path)) throw new Error('Duplicate WebSocket path: ' + path);
       const entry = { handler, lifetime: caller.fiber.signal };
       this.entries.set(path, entry);
-      return async () => {
+      return () => {
         this.entries.delete(path);
-        await this.work.close(entry);
+        return this.work.close(entry);
       };
     });
   }

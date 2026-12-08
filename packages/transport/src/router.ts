@@ -90,9 +90,9 @@ export class RouteRegistry implements RoutePort {
         lifetime: caller.fiber.signal,
       };
       this.routes.set(key, entry);
-      return async () => {
+      return () => {
         this.routes.delete(key);
-        await this.work.close(entry, new HttpError('invalid_input', 'Route is no longer available'));
+        return this.work.close(entry, new HttpError('invalid_input', 'Route is no longer available'));
       };
     });
   }
@@ -112,9 +112,8 @@ export class RouteRegistry implements RoutePort {
       .sort(([, a], [, b]) => Number(a.names.length > 0) - Number(b.names.length > 0))
       .map(([, route]) => ({ route, match: route.pattern.exec(path) }))
       .find(({ match }) => match !== null);
-    if (!matching) return;
+    if (!matching?.match) return;
     const { route, match } = matching;
-    if (!match) return;
     let params: Record<string, string>;
     try {
       params = Object.fromEntries(route.names.map((name, i) => [name, decodeURIComponent(match[i + 1])]));

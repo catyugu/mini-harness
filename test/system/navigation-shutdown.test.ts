@@ -1,26 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
-import { createMiniHarnessServer } from '../support/profile.ts';
-import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 import { fixture } from '../support/api-fixture.ts';
 
 test('HTTP shutdown cancels active requests and closes projection streams', { timeout: 15000 }, async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const app = await createMiniHarnessServer(paths);
-  t.after(async () => {
-    await app.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  const port = await app.listen(0);
-  const base = 'http://127.0.0.1:' + port;
-  const headers = { Authorization: 'Bearer ' + app.token };
-  let markEntered = () => {};
-  const requestEntered = new Promise<void>((resolve) => {
-    markEntered = resolve;
-  });
+  const { app, base, headers } = await fixture(t);
+  const entered = Promise.withResolvers<void>();
   const release = app.runtime.ctx.harnessRoutes.register(
     'GET',
     '/api/fixture-pending',
@@ -28,7 +12,7 @@ test('HTTP shutdown cancels active requests and closes projection streams', { ti
       const cancelled = new Promise<void>((resolve) =>
         signal.addEventListener('abort', () => resolve(), { once: true }),
       );
-      markEntered();
+      entered.resolve();
       await cancelled;
     },
   );
@@ -52,7 +36,7 @@ test('HTTP shutdown cancels active requests and closes projection streams', { ti
 
   try {
     const pending = fetch(base + '/api/fixture-pending', { headers });
-    await bounded(requestEntered);
+    await bounded(entered.promise);
     const stopping = app.close();
     const cancelled = await bounded(pending);
     assert.equal(cancelled.status, 503);

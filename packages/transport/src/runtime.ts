@@ -20,9 +20,9 @@ export default {
     const drain = () => work.close();
     ctx.on('harness/seal', seal);
     ctx.on('harness/drain', drain);
-    ctx.effect(() => async () => {
+    ctx.effect(() => () => {
       seal();
-      await drain();
+      return drain();
     });
   },
 };
