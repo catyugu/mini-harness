@@ -8,7 +8,7 @@ export async function observeRun(
   signal: AbortSignal,
   accept: (event: RunEvent) => void,
   connection: (error?: string) => void,
-) {
+): Promise<RunInfo | undefined> {
   const url = '/sessions/' + id + '/events?run=' + run.id + '&after=';
   let cursor = run.sequence;
   let retries = 0;
@@ -17,14 +17,15 @@ export async function observeRun(
       const response = await api(url + cursor, { signal });
       if (signal.aborted) return;
       connection();
-      let ended = false;
+      let terminal: RunInfo | undefined;
       await readEvents<RunEvent>(response, (event) => {
         if (signal.aborted || (event.sequence <= cursor && event.type !== 'snapshot')) return;
         cursor = event.sequence;
         accept(event);
-        if (event.type === 'run' || event.type === 'snapshot') ended = !isRunning(event.run);
+        if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run))
+          terminal = event.run;
       });
-      if (ended) return;
+      if (terminal) return terminal;
       throw new Error('Run event stream closed before completion.');
     } catch (error) {
       if (signal.aborted) return;
@@ -35,7 +36,8 @@ export async function observeRun(
     if (signal.aborted) return;
     try {
       const latest = await data<{ run: RunInfo | null }>('/sessions/' + id + '/runs', { signal });
-      if (latest.run?.id !== run.id || !isRunning(latest.run)) return;
+      if (latest.run?.id !== run.id) return;
+      if (!isRunning(latest.run)) return latest.run;
     } catch (error) {
       if (error instanceof AuthenticationError) throw error;
     }

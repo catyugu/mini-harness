@@ -143,7 +143,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (!visit.aborted) selection.selectConversation(id);
       else if (key() === origin) change();
     }
-    await runs.submit(id, { ...input, target });
+    const accepted = await runs.submit(id, { ...input, target });
+    if (typeof accepted === 'string') return accepted;
   }
 
   async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<string | undefined>) {
@@ -256,6 +257,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         expectedLeafId: revision.expectedLeafId,
         removedImages,
       });
+      if (typeof result === 'string') return result;
       if (result.inputEntryId !== null) clearAccepted(owner, current, submitted);
       else if (submitted === current.content && result.state === 'failed') current.failedRun = result.id;
     });

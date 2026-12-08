@@ -96,12 +96,8 @@ export function createRunProjection(ctx: Context): RunProjection {
     const streamed = reply.partial !== partial.partial || reply.partialId !== partial.partialId;
     if (streamed) partial = reply;
     if (patch) {
-      state = {
-        ...state,
-        ...patch,
-        activity: activity(visit, { ...state, ...patch }),
-        mutating: !!visit && mutations.has(visit.id),
-      };
+      const next = { ...state, ...patch };
+      state = { ...next, activity: activity(visit, next), mutating: !!visit && mutations.has(visit.id) };
       events.dispatchEvent(new Event('change'));
     }
     if (streamed) events.dispatchEvent(new Event('partial'));
@@ -158,16 +154,8 @@ export function createRunProjection(ctx: Context): RunProjection {
     const { id, signal } = current;
     let terminal: RunInfo | undefined;
     try {
-      await observeRun(
-        id,
-        run,
-        signal,
-        (event) => {
-          if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run))
-            terminal = event.run;
-          accept(event);
-        },
-        (connectionError) => publish({ connectionError }),
+      terminal = await observeRun(id, run, signal, accept, (connectionError) =>
+        publish({ connectionError }),
       );
     } catch (error) {
       current.phase = 'idle';
@@ -178,7 +166,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     current.phase = 'idle';
     if (signal.aborted) return;
     await refresh();
-    if (!signal.aborted && state.history.error !== undefined) {
+    if (!signal.aborted && terminal && state.history.error !== undefined && state.run?.id === terminal.id) {
       current.cancelling = undefined;
       publish({ records: [], run: terminal, connectionError: undefined }, resetPartial());
     }
@@ -240,8 +228,8 @@ export function createRunProjection(ctx: Context): RunProjection {
     return loading.done;
   }
 
-  async function mutate<T>(id: string, operation: () => Promise<T>): Promise<T> {
-    if (mutations.has(id)) throw new Error('Wait for the current conversation operation to finish.');
+  async function mutate<T>(id: string, operation: () => Promise<T>): Promise<T | string> {
+    if (mutations.has(id)) return 'Wait for the current conversation operation to finish.';
     mutations.add(id);
     publish({});
     try {
@@ -297,13 +285,9 @@ export function createRunProjection(ctx: Context): RunProjection {
     subscribe: (listener, signal) => subscribe('change', listener, signal),
     getPartial: () => partial,
     subscribePartial: (listener) => subscribe('partial', listener),
-    async submit(id, input) {
-      await mutate(id, () => sendInput(id, input));
-    },
+    submit: (id, input) => mutate(id, () => sendInput(id, input)),
     revise: (id, input) => mutate(id, () => reviseInput(id, input)),
-    async selectBranch(id, input) {
-      await mutate(id, () => selectBranch(id, input));
-    },
+    selectBranch: (id, input) => mutate(id, () => selectBranch(id, input)),
     async cancel() {
       const current = visit;
       const run = state.run;

@@ -1,5 +1,6 @@
 import type {
   BranchSelectionInput,
+  Branches,
   RevisionInput,
   RunSubmission,
 } from '@mini-harness/conversation-execution/api';
@@ -38,9 +39,13 @@ export interface RunProjection {
   subscribe(listener: () => void, signal?: AbortSignal): () => void;
   getPartial(): Readonly<PartialReply>;
   subscribePartial(listener: () => void): () => void;
-  submit(id: string, input: RunSubmission & { target: NonNullable<RunSubmission['target']> }): Promise<void>;
-  revise(id: string, input: RevisionInput): Promise<RunInfo>;
-  selectBranch(id: string, input: BranchSelectionInput): Promise<void>;
+  /** A string is an admission rejection; accepted operations return their server receipt. */
+  submit(
+    id: string,
+    input: RunSubmission & { target: NonNullable<RunSubmission['target']> },
+  ): Promise<{ messageId: string } | string>;
+  revise(id: string, input: RevisionInput): Promise<RunInfo | string>;
+  selectBranch(id: string, input: BranchSelectionInput): Promise<Branches | string>;
   cancel(): Promise<void>;
   /** Omit the item ID to clear the queue. */
   cancelQueue(id?: string): Promise<void>;
