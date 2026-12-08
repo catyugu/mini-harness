@@ -147,6 +147,21 @@ export function registerComposer(ctx: Context) {
   const tools = slots.declare('conversation.composer', 'list');
   const input = { current: null as HTMLInputElement | null };
   const openAttachments = () => input.current?.click();
+  const mountInput = (node: HTMLInputElement | null) => {
+    if (!node) return;
+    input.current = node;
+    const remove = model.command({
+      name: 'file',
+      aliases: ['attach', 'upload'],
+      group: 'Add',
+      description: 'Upload files from your device',
+      run: () => node.click(),
+    });
+    return () => {
+      remove();
+      input.current = null;
+    };
+  };
   slots.register(
     'conversation.composer',
     () => <IconButton name="attach" label="Attach files" onClick={openAttachments} />,
@@ -173,17 +188,6 @@ export function registerComposer(ctx: Context) {
       const controller = useRef<ReturnType<typeof createComposer>>(null);
       const [dragging, setDragging] = useState(false);
 
-      useLayoutEffect(
-        () =>
-          model.command({
-            name: 'file',
-            aliases: ['attach', 'upload'],
-            group: 'Add',
-            description: 'Upload files from your device',
-            run: openAttachments,
-          }),
-        [],
-      );
       useLayoutEffect(() => {
         const lifetime = new AbortController();
         const own = AbortSignal.any([signal, lifetime.signal]);
@@ -243,7 +247,7 @@ export function registerComposer(ctx: Context) {
             </button>
           </div>
           <input
-            ref={input}
+            ref={mountInput}
             type="file"
             name="attachments"
             multiple

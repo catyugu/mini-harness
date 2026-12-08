@@ -109,7 +109,7 @@ export function ModelPicker({
       panel.current?.querySelector('.highlighted')?.scrollIntoView({ block: 'nearest' }),
     );
   }
-  useImperativeHandle(ref, () => ({ open }));
+  useImperativeHandle(ref, () => ({ open }), [signal]);
   function choose(model?: ModelChoice) {
     hide();
     trigger.current?.focus();
@@ -137,7 +137,7 @@ export function ModelPicker({
   return (
     <div className="model-picker-control">
       <Button
-        variant={variant}
+        variant={variant ?? 'secondary'}
         ref={trigger}
         className="model-select"
         aria-haspopup="listbox"

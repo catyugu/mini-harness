@@ -114,13 +114,14 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
 
 export function RightTabsBody({ tabs }: { tabs: Tabs }) {
   const state = useSyncExternalStore(tabs.subscribe, tabs.getSnapshot);
+  const scope = state.scope;
   return (
     <div id="inspectorContent" className="right-content">
       <div className="right-start" hidden={Boolean(state.active)}>
         <div className="right-start-menu">
-          {state.scope &&
+          {scope &&
             state.entries.map(([id, entry]) => (
-              <Button key={id} onClick={() => entry.open(state.scope!)}>
+              <Button key={id} onClick={() => entry.open(scope)}>
                 <Icon name={entry.icon} />
                 <span>
                   <strong>{entry.title}</strong>
@@ -130,29 +131,20 @@ export function RightTabsBody({ tabs }: { tabs: Tabs }) {
             ))}
         </div>
       </div>
-      {state.scope &&
-        state.tabs.map(
-          ({ id, View, data, signal }) =>
-            signal && (
-              <section
-                key={id}
-                id={id}
-                className="right-tab-content"
-                role="tabpanel"
-                aria-labelledby={id + '-select'}
-                hidden={state.active !== id}
-              >
-                <ViewBoundary fallback={<p role="alert">Could not display this tab.</p>}>
-                  <View
-                    data={data}
-                    scope={state.scope!}
-                    signal={signal}
-                    active={state.open && state.active === id}
-                  />
-                </ViewBoundary>
-              </section>
-            ),
-        )}
+      {state.views.map(({ id, View, data, signal, scope }) => (
+        <section
+          key={id}
+          id={id}
+          className="right-tab-content"
+          role="tabpanel"
+          aria-labelledby={id + '-select'}
+          hidden={state.active !== id}
+        >
+          <ViewBoundary fallback={<p role="alert">Could not display this tab.</p>}>
+            <View data={data} scope={scope} signal={signal} active={state.open && state.active === id} />
+          </ViewBoundary>
+        </section>
+      ))}
     </div>
   );
 }

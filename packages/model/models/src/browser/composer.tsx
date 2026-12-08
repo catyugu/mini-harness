@@ -19,16 +19,15 @@ const thinkingLabels: Record<ThinkingLevel, string> = {
 export function registerModelControls(ctx: Context) {
   const { miniComposer: model, miniRunProjection: runs, miniModels: catalog } = ctx;
   const readHistory = () => runs.get().history;
-  const picker = { current: null as ModelPickerHandle | null };
-  model.command({
-    name: 'model',
-    group: 'Conversation',
-    description: 'Choose a configured model',
-    run() {
-      if (!picker.current) throw new Error('Model picker is unavailable.');
-      picker.current.open();
-    },
-  });
+  const picker = (handle: ModelPickerHandle | null) => {
+    if (!handle) return;
+    return model.command({
+      name: 'model',
+      group: 'Conversation',
+      description: 'Choose a configured model',
+      run: handle.open,
+    });
+  };
   ctx.miniSlots.register(
     'conversation.composer-primary',
     function ModelControls({ signal }) {

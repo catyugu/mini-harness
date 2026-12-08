@@ -80,7 +80,7 @@ function setup(ctx: Context) {
   const body = slotRegistry.declare('app.body', 'single');
   const dialogOutlet = slotRegistry.declare('dialog.root', 'list');
   let title = 'New conversation';
-  let snapshot: { active?: string; pages: readonly Page[] } = { pages: [] };
+  let snapshot: { active: string | undefined; pages: readonly Page[] } = { active: undefined, pages: [] };
   const subscribe = (notify: () => void) => {
     updates.addEventListener('change', notify);
     return () => updates.removeEventListener('change', notify);
@@ -142,7 +142,7 @@ function setup(ctx: Context) {
               </Button>
             );
           },
-          { key: 'page:' + id, order },
+          { key: 'page:' + id, ...(order === undefined ? {} : { order }) },
         );
       });
     },
@@ -177,7 +177,7 @@ function setup(ctx: Context) {
           if (request === current) close();
         };
         return (
-          <ModalDialog key={current.id} title={title} close={dismiss} className={className}>
+          <ModalDialog key={current.id} title={title} close={dismiss} className={className ?? ''}>
             <View data={current.data} signal={lifetime} close={dismiss} />
           </ModalDialog>
         );
