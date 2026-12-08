@@ -46,7 +46,7 @@ export async function fixture(
     const response = await fetch(base + '/api' + path, {
       method,
       headers: { ...headers, ...extra },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     return { status: response.status, body: await response.json() };
   };

@@ -279,17 +279,19 @@ export const apply = (ctx) => {
   assert.match(await replay.text(), /Display value/);
   const requests = modelAuditEntries(sessionLog).filter((entry) => entry.type === 'model-request');
   assert.equal(requests.length, 2);
-  assert.match(requests[0].request.systemPrompt, /\[first\]\[second\]$/);
+  const [first, second] = requests;
+  assert.ok(first && second);
+  assert.match(first.request.systemPrompt, /\[first\]\[second\]$/);
   const attempts = sessionLog
     .entries()
     .map(modelRecord)
     .filter((entry) => entry?.type === 'model-attempt');
   assert.deepEqual(
     attempts.map(({ requestId }) => requestId),
-    [requests[0].id, requests[0].id, requests[1].id],
+    [first.id, first.id, second.id],
   );
   assert.deepEqual(
-    expectPresent(requestSnapshot(sessionLog, requests[0].id).messages.at(-1), 'model input message').content,
+    expectPresent(requestSnapshot(sessionLog, first.id).messages.at(-1), 'model input message').content,
     [{ type: 'text', text: 'Temporary context' }],
   );
   assert.deepEqual(
@@ -381,7 +383,8 @@ test('foreground tool records preserve replay and detail boundaries when present
     const { status, body: saved } = await request('/sessions/' + id + '/history');
     assert.equal(status, 200);
     const [result] = toolRecords(saved.timeline);
-    assert.equal(result.id, active.records[0].id);
+    assert.ok(result);
+    assert.equal(result.id, active.records[0]?.id);
     assert.deepEqual(result.content.arguments, { query: 'example' });
     assert.deepEqual(result.content.details, { count: 1 });
     assert.deepEqual(result.content.content, [{ type: 'text', text: 'Result' }]);

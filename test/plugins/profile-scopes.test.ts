@@ -21,7 +21,8 @@ const scopePlugin: EntryOptions = { id: 'profile-scopes', module: 'mini-harness/
 function fixture(t: TestContext, modules: Record<string, Plugin>, entries: EntryOptions[] = []) {
   const ctx = new Context();
   const tree = new EntryTree(ctx, async ({ module }) => {
-    if (modules[module]) return { plugin: modules[module] };
+    const plugin = modules[module];
+    if (plugin) return { plugin };
     const namespace = await import(module);
     return { plugin: pluginModule(namespace) };
   });
@@ -42,7 +43,7 @@ function fixture(t: TestContext, modules: Record<string, Plugin>, entries: Entry
               id: `profile-scopes/${id}`,
               module: 'cordis:group',
               ...group,
-              entries: group.entries?.map((child) => ({ ...child, id: `profile-scopes/${id}/${child.id}` })),
+              ...(group.entries ? { entries: group.entries.map((child) => ({ ...child, id: `profile-scopes/${id}/${child.id}` })) } : {}),
             })),
           },
     );

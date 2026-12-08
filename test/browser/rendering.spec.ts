@@ -84,7 +84,7 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
           tool: 'ls',
           args: { path: '.' },
           text: 'Checking the workspace ([intermediate file](<docs/Sample File.txt>)).',
-          thinking: last.content.startsWith('Show a result') ? 'Inspect the workspace first.' : undefined,
+          ...(last.content.startsWith('Show a result') ? { thinking: 'Inspect the workspace first.' } : {}),
           callId: 'reused-tool',
         };
       if (last.content.includes('sample.txt')) {

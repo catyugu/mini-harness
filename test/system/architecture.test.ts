@@ -60,8 +60,8 @@ function workspaceTarget(specifier: string, file: string) {
 test('workspace boundaries include tests and build scripts', () => {
   const support = join(root, 'test', 'support') + sep;
   for (const [directory, owner] of [
-    ...features.map(({ name, directory }) => [join(root, directory), name]),
-    ...['test', 'scripts', 'bin'].map((name) => [join(root, name), '']),
+    ...features.map(({ name, directory }) => [join(root, directory), name] as const),
+    ...['test', 'scripts', 'bin'].map((name) => [join(root, name), ''] as const),
   ]) {
     for (const file of sources(directory)) {
       for (const {
@@ -120,7 +120,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
         }
         if (specifier === 'mini-harness/cordis' || specifier.startsWith('@codemirror/')) continue;
         if (/^react(?:-dom)?(?:\/|$)/.test(specifier)) {
-          const dependency = specifier.split('/')[0];
+          const dependency = specifier.startsWith('react-dom') ? 'react-dom' : 'react';
           assert.ok(dependencies[dependency], reason + ' without a declared dependency');
           assert.ok(typeOnly || area === 'browser', reason);
           if (!typeOnly)

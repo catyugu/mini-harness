@@ -112,7 +112,7 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   const files = [
     'workspace-panel-overview-with-a-long-filename.md',
     'deployment-configuration-reference.txt',
-  ];
+  ] as const;
   const written = 'const updated = 2;\n';
   const longPath = './'.repeat(230) + 'update.js';
   const crlf = 'const updated = 2;\r\n';
