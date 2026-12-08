@@ -266,7 +266,7 @@ async function checkPackage() {
       // @ts-expect-error The contribution must be an element or a renderer.
       ctx.effect(() => ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' }));
       const tabs: RightTabsPort = ctx.miniTabs;
-      tabs.onScopeChange(() => {}, ctx.fiber.signal);
+      ctx.on('layout/tab-scope-changed', () => tabs.inspect('Preview', document.createElement('div'), ctx.fiber.signal));
       const composer: ComposerModel = ctx.miniComposer;
       // @ts-expect-error The draft snapshot cannot be edited directly.
       composer.draft().text = 'Replace this';
