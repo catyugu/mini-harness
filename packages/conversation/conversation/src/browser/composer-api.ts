@@ -19,7 +19,11 @@ export type Suggestion = {
   group?: string;
   id: string;
   run(complete?: boolean): void;
-} & ({ kind: 'command' } | { kind: 'file' | 'directory-reference'; depth: number } | { kind: 'folder'; depth: number; expanded: boolean });
+} & (
+  | { kind: 'command' }
+  | { kind: 'file' | 'directory-reference'; depth: number }
+  | { kind: 'folder'; depth: number; expanded: boolean }
+);
 export interface Completion {
   query: string;
   signal: AbortSignal;

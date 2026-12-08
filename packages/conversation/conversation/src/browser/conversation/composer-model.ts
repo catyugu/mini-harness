@@ -440,12 +440,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         const { missing, ...submission } = input;
         if (missing.length) {
           if (submitted !== current.content) return;
-          if (
-            current === draft() &&
-            !submitted.text &&
-            !submitted.attachments.length &&
-            !owner.edit
-          ) {
+          if (current === draft() && !submitted.text && !submitted.attachments.length && !owner.edit) {
             edit(
               current,
               {
@@ -453,7 +448,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
                 attachments: Object.freeze(submission.attachments.map(identify)),
                 options: Object.freeze({
                   ...(submission.model === undefined ? {} : { model: submission.model }),
-                  ...(submission.thinkingLevel === undefined ? {} : { thinkingLevel: submission.thinkingLevel }),
+                  ...(submission.thinkingLevel === undefined
+                    ? {}
+                    : { thinkingLevel: submission.thinkingLevel }),
                   ...submitted.options,
                 }),
               },

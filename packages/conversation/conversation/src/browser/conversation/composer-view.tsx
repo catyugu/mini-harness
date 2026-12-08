@@ -106,7 +106,9 @@ function SuggestionList({
               : entry.label + (entry.expanded ? ', collapse folder' : ', expand folder')
           }
           style={
-            entry.kind !== 'command' ? ({ '--file-depth': Math.min(entry.depth, 8) } as CSSProperties) : undefined
+            entry.kind !== 'command'
+              ? ({ '--file-depth': Math.min(entry.depth, 8) } as CSSProperties)
+              : undefined
           }
           onMouseDown={(event) => event.preventDefault()}
           onPointerMove={() => highlight(index)}
@@ -115,7 +117,17 @@ function SuggestionList({
           {entry.kind === 'folder' && (
             <Icon name="chevron" className={entry.expanded ? 'folder-chevron expanded' : 'folder-chevron'} />
           )}
-          {entry.kind !== 'command' && <Icon name={entry.kind === 'file' ? 'file' : entry.kind === 'folder' && entry.expanded ? 'folder-open' : 'folder'} />}
+          {entry.kind !== 'command' && (
+            <Icon
+              name={
+                entry.kind === 'file'
+                  ? 'file'
+                  : entry.kind === 'folder' && entry.expanded
+                    ? 'folder-open'
+                    : 'folder'
+              }
+            />
+          )}
           <strong>{entry.label}</strong>
           {entry.group && <small className="suggestion-group">{entry.group}</small>}
           {entry.description && <small className="suggestion-description">{entry.description}</small>}

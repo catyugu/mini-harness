@@ -29,7 +29,9 @@ export function fileCompletion(ctx: Context) {
     const options = (path: string, depth = 0): Suggestion[] =>
       (listing.get(path) ?? []).flatMap<Suggestion>((entry) => {
         if (!entry.directory)
-          return [{ id: entry.path, label: entry.name, kind: 'file', depth, run: () => reference(entry.path) }];
+          return [
+            { id: entry.path, label: entry.name, kind: 'file', depth, run: () => reference(entry.path) },
+          ];
         const expanded = open.has(entry.path);
         const row: Suggestion = {
           id: entry.path,
