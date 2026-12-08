@@ -27,14 +27,15 @@ test('catalog startup rejects old formats, invalid identity and ownership, and m
     /Unsupported conversation catalog version/,
   );
   assert.deepEqual(persistence.loadCatalog(), previous);
-  persistence.commitCatalog({ version: 2, sessions: [record(null), record(null)] });
+  persistence.commitCatalog({ version: 2, sessions: [record(null), record(null)], pendingCleanup: [] });
   assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid conversation index/);
   persistence.commitCatalog({
     version: 2,
     sessions: [record(null, { ownerId: '22222222-2222-4222-8222-222222222222' })],
+    pendingCleanup: [],
   });
   assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid conversation ancestry/);
-  persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)] });
+  persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)], pendingCleanup: [] });
   assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid session cleanup journal/);
 });
 
@@ -54,7 +55,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
     }
   }
   const persistence = new InterruptedRemoval();
-  persistence.commitCatalog({ version: 2, sessions: [parent, child, unrelated] });
+  persistence.commitCatalog({ version: 2, sessions: [parent, child, unrelated], pendingCleanup: [] });
   const bytes = Buffer.from('attachment awaiting cleanup');
   const id = createHash('sha256').update(bytes).digest('hex');
   persistence.storeAttachments(child, [{ id, bytes }]);
@@ -73,7 +74,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   assert.deepEqual(restored.list(), [unrelated]);
   assert.deepEqual(forgotten, ['session:' + parent.id, 'session:' + child.id]);
   assert.equal(persistence.readAttachment(child, id), undefined);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [unrelated] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [unrelated], pendingCleanup: [] });
 });
 
 test('an uncertain write suppresses the commit and recovers the persisted leaf on reopen', async (t) => {
@@ -221,14 +222,14 @@ test('fresh initialization publishes committed records and original uploads toge
     );
 
   await assert.rejects(create(Buffer.from('incorrect upload')), /Invalid attachment content identity/);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner], pendingCleanup: [] });
   assert.deepEqual(publications, []);
 
   const child = await create(bytes);
   assert.equal(child.origin, null);
   assert.equal(child.ownerId, owner.id);
   assert.deepEqual(publications, [{ id: child.id, data: 'initial', bytes }]);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner, child] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner, child], pendingCleanup: [] });
   assert.deepEqual(
     sessions.inspectLog(child.id, (log) => log.branch()),
     [],
@@ -276,7 +277,7 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
     }
     override commitCatalog(catalog: SessionCatalog) {
       super.commitCatalog(catalog);
-      if (this.failPublication && !catalog.pendingCleanup) {
+      if (this.failPublication && !catalog.pendingCleanup.length) {
         this.failPublication = false;
         throw new Error('Lost snapshot publication acknowledgement');
       }
@@ -311,7 +312,7 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   assert.ok(destination);
   assert.deepEqual(persistence.readHistory(destination), []);
   assert.equal(persistence.readAttachment(destination, id), undefined);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [source] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [source], pendingCleanup: [] });
   assert.deepEqual(published, []);
   assert.deepEqual(forgotten, []);
 

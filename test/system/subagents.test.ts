@@ -232,7 +232,7 @@ test('invalid input and failed initialization never publish a child', async (t) 
   const unpublishedId = expectPresent(failedId, 'unpublished session ID');
   assert.deepEqual(published, []);
   assert.deepEqual(sessions.descendants([parent.id]), [parent.id]);
-  assert.equal(storage.loadCatalog().pendingCleanup, undefined);
+  assert.deepEqual(storage.loadCatalog().pendingCleanup, []);
   const folder = join(paths.home, 'sessions');
   if (existsSync(folder))
     assert.ok(!readdirSync(folder, { recursive: true }).some((file) => String(file).includes(unpublishedId)));

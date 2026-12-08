@@ -8,20 +8,20 @@ export type SessionIdentity = Pick<SessionRecord, 'id' | 'workspaceId'>;
 
 export const sessionCatalogVersion = 2;
 
-export interface SessionCatalog {
+export type SessionCatalog = {
   readonly version: typeof sessionCatalogVersion;
   readonly sessions: readonly SessionRecord[];
-  readonly pendingCleanup?: readonly SessionIdentity[];
-}
+  readonly pendingCleanup: readonly SessionIdentity[];
+};
 
 export const attachmentIdPattern = /^[a-f0-9]{64}$/;
 export const attachmentId = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
-export interface SessionAttachment {
+export type SessionAttachment = {
   /** Lowercase SHA-256 digest of bytes. */
   id: string;
   bytes: Buffer;
-}
+};
 
 export interface SessionWriter {
   /** Persist one prepared entry before returning. A thrown append invalidates this writer. */

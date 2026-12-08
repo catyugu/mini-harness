@@ -26,7 +26,12 @@ export class SessionFS implements SessionPersistence {
   constructor(private readonly paths: Paths) {}
 
   loadCatalog() {
-    return readJson<SessionCatalog>(this.paths.registry, { version: sessionCatalogVersion, sessions: [] });
+    const { pendingCleanup = [], ...catalog } = readJson<SessionCatalog>(this.paths.registry, {
+      version: sessionCatalogVersion,
+      sessions: [],
+      pendingCleanup: [],
+    });
+    return { ...catalog, pendingCleanup };
   }
 
   commitCatalog(catalog: SessionCatalog) {

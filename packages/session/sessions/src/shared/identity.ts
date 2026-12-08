@@ -1,9 +1,9 @@
-export interface SessionOrigin {
+export type SessionOrigin = {
   readonly sessionId: string;
   readonly entryId: string | null;
-}
+};
 
-export interface SessionRecord {
+export type SessionRecord = {
   id: string;
   workspaceId: string | null;
   readonly ownerId: string | null;
@@ -11,11 +11,11 @@ export interface SessionRecord {
   title: string;
   titleSource: 'auto' | 'manual';
   createdAt: string;
-}
+};
 
-export interface SessionSearchResult {
+export type SessionSearchResult = {
   id: string;
   field: 'title' | 'message';
   snippet: string;
   match: [start: number, end: number];
-}
+};

@@ -34,11 +34,11 @@ export type SessionEntry<Data = unknown> = StoredData<
   }
 >;
 
-export interface SessionCommit {
+export type SessionCommit = {
   entry: SessionEntry;
   previousLeafId: string | null;
   leafId: string | null;
-}
+};
 
 export type PluginEntry<Data> = Extract<SessionEntry<Data>, { type: 'plugin-record' }>;
 

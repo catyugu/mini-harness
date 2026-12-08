@@ -309,9 +309,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private publish(session: SessionRecord, history: SessionHistory) {
-    const state = { ...this.state, sessions: [...this.state.sessions, session] };
-    delete state.pendingCleanup;
-    this.commit(state);
+    this.commit({ ...this.state, sessions: [...this.state.sessions, session], pendingCleanup: [] });
     this.indexes.set(session.id, history.index);
     void this.ctx
       .parallel('session/membership-changed', session.id)
@@ -658,7 +656,7 @@ export class SessionRegistry implements Sessions {
 
   private async cleanResources() {
     const pending = this.state.pendingCleanup;
-    if (!pending?.length) return;
+    if (!pending.length) return;
     this.assertCatalogValid();
     await this.forgetScopes?.(pending.map<ScopeAddress>(({ id }) => `session:${id}`));
     this.removePending(pending);
@@ -667,6 +665,6 @@ export class SessionRegistry implements Sessions {
   private removePending(pending: readonly SessionIdentity[]) {
     this.assertCatalogValid();
     for (const entry of pending) this.persistence.remove(entry);
-    this.commit({ version: this.state.version, sessions: this.state.sessions });
+    this.commit({ ...this.state, pendingCleanup: [] });
   }
 }
