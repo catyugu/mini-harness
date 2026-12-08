@@ -4,21 +4,21 @@ import { RequestWork } from './request-work.ts';
 import { HttpError, HttpReply, type RouteHandler, type RoutePort } from './routes.ts';
 import { json } from './http.ts';
 
-function requestBody(req: IncomingMessage, max = 1024 * 1024, signal?: AbortSignal): Promise<any> {
+function requestBody(req: IncomingMessage, signal: AbortSignal, max = 1024 * 1024): Promise<any> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
 
     const clear = () => {
       req.off('data', receive).off('end', finish).off('error', fail);
-      signal?.removeEventListener('abort', cancel);
+      signal.removeEventListener('abort', cancel);
     };
     const fail = (error: Error) => {
       clear();
       reject(error);
     };
     const cancel = () => {
-      fail(signal?.reason ?? new Error('Request aborted'));
+      fail(signal.reason);
       req.resume();
     };
     const receive = (data: Buffer) => {
@@ -39,11 +39,11 @@ function requestBody(req: IncomingMessage, max = 1024 * 1024, signal?: AbortSign
       }
     };
 
-    if (signal?.aborted) {
+    if (signal.aborted) {
       cancel();
       return;
     }
-    signal?.addEventListener('abort', cancel, { once: true });
+    signal.addEventListener('abort', cancel, { once: true });
     req.on('data', receive).once('end', finish).once('error', fail);
   });
 }
@@ -53,10 +53,8 @@ export class RouteRegistry implements RoutePort {
   private readonly routes = new Map<
     string,
     {
-      path: string;
       pattern: RegExp;
       names: string[];
-      literal: boolean;
       handler: RouteHandler;
       lifetime: AbortSignal;
     }
@@ -86,10 +84,8 @@ export class RouteRegistry implements RoutePort {
           return segment;
         });
       const entry = {
-        path,
         pattern: new RegExp('^/' + parts.join('/') + '$'),
         names,
-        literal: names.length === 0,
         handler,
         lifetime: caller.fiber.signal,
       };
@@ -113,7 +109,7 @@ export class RouteRegistry implements RoutePort {
       ([key, route]) => key.startsWith(method + ' ') && !route.lifetime.aborted,
     );
     const matching = entries
-      .sort(([, a], [, b]) => Number(b.literal) - Number(a.literal))
+      .sort(([, a], [, b]) => Number(a.names.length > 0) - Number(b.names.length > 0))
       .map(([, route]) => ({ route, match: route.pattern.exec(path) }))
       .find(({ match }) => match !== null);
     if (!matching) return;
@@ -146,7 +142,7 @@ export class RouteRegistry implements RoutePort {
         response: res,
         signal,
         async body(max) {
-          const result = await requestBody(req, max, signal);
+          const result = await requestBody(req, signal, max);
           signal.throwIfAborted();
           return result;
         },
