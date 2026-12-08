@@ -183,17 +183,20 @@ export function FileTree({
   const fetch = useCallback((signal: AbortSignal) => read(path, signal), [read, path]);
   const { snapshot, refresh } = useFileRead(ctx, signal, active, fetch, workspaceId);
   const preview = ctx.get('miniFilePreview');
-  const tree: Tree | undefined = 'data' in snapshot ? {
-    expanded,
-    signal,
-    read,
-    canPreview: Boolean(preview),
-    root: snapshot.data,
-    preview(path) {
-      if (!signal.aborted)
-        ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
-    },
-  } : undefined;
+  const tree: Tree | undefined =
+    'data' in snapshot
+      ? {
+          expanded,
+          signal,
+          read,
+          canPreview: Boolean(preview),
+          root: snapshot.data,
+          preview(path) {
+            if (!signal.aborted)
+              ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+          },
+        }
+      : undefined;
   const name = ctx.miniWorkspaces.find(workspaceId)?.name ?? 'Workspace';
   const crumbs = path === '.' ? [] : path.split('/');
   return (

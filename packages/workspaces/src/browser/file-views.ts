@@ -20,7 +20,9 @@ export function useFileRead<T>(
   fetch: (signal: AbortSignal) => Promise<T>,
   workspace?: string,
 ) {
-  const [snapshot, setSnapshot] = useState<{ state: 'loading' } | { state: 'ready' | 'refreshing'; data: T } | { state: 'failed'; error: string }>({ state: 'loading' });
+  const [snapshot, setSnapshot] = useState<
+    { state: 'loading' } | { state: 'ready' | 'refreshing'; data: T } | { state: 'failed'; error: string }
+  >({ state: 'loading' });
   const current = useRef<AbortController>(null);
   const refresh = useCallback(() => {
     if (signal.aborted || !active) return;
@@ -28,7 +30,9 @@ export function useFileRead<T>(
     const request = new AbortController();
     current.current = request;
     const lifetime = AbortSignal.any([signal, request.signal]);
-    setSnapshot((previous) => 'data' in previous ? { state: 'refreshing', data: previous.data } : { state: 'loading' });
+    setSnapshot((previous) =>
+      'data' in previous ? { state: 'refreshing', data: previous.data } : { state: 'loading' },
+    );
     void fetch(lifetime)
       .then((data) => {
         if (!lifetime.aborted) setSnapshot({ state: 'ready', data });

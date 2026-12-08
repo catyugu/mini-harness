@@ -49,7 +49,12 @@ function FileActions({
           setDownloading(true);
           report('');
           try {
-            await downloadFile(ctx, resource, sessionId === undefined ? { workspaceId } : { workspaceId, sessionId }, signal);
+            await downloadFile(
+              ctx,
+              resource,
+              sessionId === undefined ? { workspaceId } : { workspaceId, sessionId },
+              signal,
+            );
           } catch (error) {
             if (!signal.aborted) report(errorText(error));
           } finally {
@@ -68,7 +73,12 @@ function FileActions({
             setCopyState('pending');
             report('');
             try {
-              await copyFileText(ctx, resource, sessionId === undefined ? { workspaceId } : { workspaceId, sessionId }, signal);
+              await copyFileText(
+                ctx,
+                resource,
+                sessionId === undefined ? { workspaceId } : { workspaceId, sessionId },
+                signal,
+              );
               if (signal.aborted) return;
               setCopyState('copied');
               timer.current = setTimeout(() => setCopyState('idle'), actionFeedbackMs);
@@ -187,17 +197,18 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
   const ext = extension(name);
   const markdown = data?.kind === 'text' && (ext === 'md' || ext === 'markdown');
   const files = ctx.get('miniFileTree');
-  const status = snapshot.state === 'loading' || snapshot.state === 'refreshing'
-    ? 'Loading file…'
-    : (snapshot.state === 'failed' ? snapshot.error : undefined) ?? (
-      (reported && reported.data === data ? reported.message : undefined) ??
-      (data?.kind === 'binary'
-        ? 'Preview unavailable for this file.'
-        : data?.kind === 'text' && data.truncated
-          ? 'Preview shows the first 512 KiB.'
-          : data?.kind === 'directory' && !files
-            ? 'Workspace file browsing is unavailable.'
-            : ''));
+  const status =
+    snapshot.state === 'loading' || snapshot.state === 'refreshing'
+      ? 'Loading file…'
+      : ((snapshot.state === 'failed' ? snapshot.error : undefined) ??
+        (reported && reported.data === data ? reported.message : undefined) ??
+        (data?.kind === 'binary'
+          ? 'Preview unavailable for this file.'
+          : data?.kind === 'text' && data.truncated
+            ? 'Preview shows the first 512 KiB.'
+            : data?.kind === 'directory' && !files
+              ? 'Workspace file browsing is unavailable.'
+              : ''));
   return (
     <section>
       <header className="file-preview-header">
@@ -256,7 +267,13 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
   const [mediaError, setMediaError] = useState(false);
   const [actionError, setActionError] = useState('');
   const fetch = useCallback(
-    (request: AbortSignal) => fetchContent(ctx, resource, sessionId === undefined ? { workspaceId } : { workspaceId, sessionId }, request),
+    (request: AbortSignal) =>
+      fetchContent(
+        ctx,
+        resource,
+        sessionId === undefined ? { workspaceId } : { workspaceId, sessionId },
+        request,
+      ),
     [ctx, resource, workspaceId, sessionId],
   );
   const { snapshot } = useFileRead(ctx, signal, true, fetch);
@@ -272,14 +289,15 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
       if (restore instanceof HTMLElement && restore.isConnected) restore.focus();
     };
   }, []);
-  const status = snapshot.state === 'loading' || snapshot.state === 'refreshing'
-    ? 'Loading preview…'
-    : (snapshot.state === 'failed' ? snapshot.error : undefined) ?? (
-      (data?.kind !== 'bytes'
-        ? 'This file has no media preview.'
-        : mediaError
-          ? 'This media could not be played.'
-          : ''));
+  const status =
+    snapshot.state === 'loading' || snapshot.state === 'refreshing'
+      ? 'Loading preview…'
+      : ((snapshot.state === 'failed' ? snapshot.error : undefined) ??
+        (data?.kind !== 'bytes'
+          ? 'This file has no media preview.'
+          : mediaError
+            ? 'This media could not be played.'
+            : ''));
   return (
     <dialog
       ref={ref}
