@@ -65,7 +65,8 @@ test('appearance, parallelism and child defaults update without interrupting a r
   assert.equal(Boolean(runtime.ctx.harnessConversationExecution.currentRun(item.id)), true);
   release();
   assert.equal(await pending, 'Done');
-  const firstMessage = conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0].id;
+  const firstMessage = conversationHistory(runtime.ctx, item.id).timeline.find(isViewMessage)?.id;
+  assert.ok(firstMessage);
   await runtime.configuration.update({
     plugins: [
       { id: 'files', disabled: true },
@@ -73,7 +74,7 @@ test('appearance, parallelism and child defaults update without interrupting a r
     ],
   });
   await sendRun(runtime.ctx, item.id, 'After the policy changes');
-  assert.equal(conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0].id, firstMessage);
+  assert.equal(conversationHistory(runtime.ctx, item.id).timeline.find(isViewMessage)?.id, firstMessage);
   assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);
   const advertised = mock.requests.at(-1)?.tools as { function: { name: string } }[];
   assert.equal(

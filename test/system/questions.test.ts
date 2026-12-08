@@ -74,6 +74,7 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
     );
   const [steer, queue] = await waitUntil(followUps, (inputs) => inputs.length === 2);
   assert.deepEqual(steer, { text: 'steer follow-up', runId: run.id });
+  assert.ok(queue);
   assert.equal(queue.text, 'queue follow-up');
   assert.notEqual(queue.runId, run.id);
   await execution.currentRun(id)?.result;
@@ -154,7 +155,7 @@ test(
     assert.equal((await request(path, 'POST', valid)).status, 200);
     assert.equal((await request(path)).body.batches[0].state, 'queued');
     assert.equal((await request(path, 'POST', valid)).status, 409);
-    execution.cancelQueue(id, execution.queue(id)[0].id);
+    execution.cancelQueue(id, expectPresent(execution.queue(id)[0], 'queued question').id);
     assert.equal((await request(path)).body.batches[0].state, 'pending');
     execution.stop(id, stopped.id);
     await assert.rejects(stopped.result);

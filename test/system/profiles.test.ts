@@ -155,7 +155,7 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
     const scopeEdit = { entries: [{ id: 'provider', config: { value: 'local' } }] };
     await profile.update({ plugins: [{ id: 'removable', ...scopeEdit }] });
     assert.equal(
-      profile.settings.plugins.find(({ id }) => id === 'removable')?.entries?.[0].module,
+      profile.settings.plugins.find(({ id }) => id === 'removable')?.entries?.[0]?.module,
       './provider.mjs',
     );
     assert.deepEqual(
@@ -308,6 +308,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     assert.equal(app.ctx.get('harnessSessions'), undefined);
     assert.equal(app.ctx.get('harnessProfileScopes'), undefined);
     const [tool] = app.ctx.harnessTools.list();
+    assert.ok(tool);
     assert.equal(tool.name, 'read_model');
     assert.deepEqual((await runTool(tool, 'call', {})).content, [{ type: 'text', text: 'standalone' }]);
     assert.equal(

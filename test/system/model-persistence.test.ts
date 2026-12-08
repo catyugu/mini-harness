@@ -92,8 +92,8 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   const catalog = readJson<{ providers: Record<string, { models: { id: string }[] }> }>(file, {
     providers: {},
   });
-  const models = catalog.providers['local-mock'].models;
-  models.push({ ...models[0], id: 'second-model' });
+  const { models } = expectPresent(catalog.providers['local-mock'], 'local mock provider');
+  models.push({ ...expectPresent(models[0], 'original model'), id: 'second-model' });
   writeJson(file, catalog);
   const runtime = new MiniHarnessRuntime(paths);
   t.after(async () => {

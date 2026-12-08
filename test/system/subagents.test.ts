@@ -283,7 +283,7 @@ test('reopening a log after a failed settlement does not replay accepted input',
     assert.equal(await sendRun(ctx, child.sessionId, 'Only this input runs now'), 'Done');
     assert.equal(execution.result(child.sessionId, child.runId)?.run.state, 'interrupted');
     assert.deepEqual(
-      inputs(ctx, child.sessionId).map(({ content }) => content[0].text),
+      inputs(ctx, child.sessionId).map(({ content }) => content[0]?.text),
       ['Run exactly once', 'Only this input runs now'],
     );
     assert.equal(mock.requests.length, 2);
@@ -332,6 +332,7 @@ test('startup delivers an initial Inbox input after uncertain session publicatio
       (runs) => runs.length === 1,
     );
     const [run] = execution.settlements(child.id);
+    assert.ok(run);
     assert.equal(run.state, 'completed');
     assert.deepEqual(execution.queue(child.id), []);
     assert.equal(inputs(runtime.ctx, child.id).length, 1);
@@ -339,7 +340,7 @@ test('startup delivers an initial Inbox input after uncertain session publicatio
       () => execution.queue(parent.id),
       (items) => items.length === 1,
     );
-    assert.equal(notices[0].id, run.id + ':settled');
+    assert.equal(notices[0]?.id, run.id + ':settled');
   }
   assert.equal(mock.requests.length, 1);
 });
@@ -745,6 +746,7 @@ test(
       () => inputs(ctx, parent.id),
       (messages) => messages.length === 1,
     );
+    assert.ok(notice);
     assert.equal(notice.origin.senderSessionId, child.sessionId);
     assert.equal(notice.origin.taskId, child.runId);
     assert.match(notice.content[0].text, /^Child run completed/);
@@ -849,8 +851,10 @@ test(
     assert.equal(restored.result(child.sessionId, child.runId)?.run.state, 'interrupted');
     const notices = restored.queue(parent.id);
     assert.equal(notices.length, 1);
-    assert.equal(notices[0].origin.senderSessionId, child.sessionId);
-    assert.equal(notices[0].origin.taskId, child.runId);
-    assert.match(notices[0].summary, /^Child run interrupted/);
+    const [notice] = notices;
+    assert.ok(notice);
+    assert.equal(notice.origin.senderSessionId, child.sessionId);
+    assert.equal(notice.origin.taskId, child.runId);
+    assert.match(notice.summary, /^Child run interrupted/);
   },
 );
