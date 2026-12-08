@@ -29,7 +29,7 @@ export function setup(ctx: Context) {
   const skillPrompt: PromptSection = {
     id: 'skills',
     order: 400,
-    render: ({ cwd }) => typeof cwd === 'string' ? loader.prompt(cwd) : loader.prompt(),
+    render: ({ cwd }) => (typeof cwd === 'string' ? loader.prompt(cwd) : loader.prompt()),
   };
   ctx.harnessPrompt.register(skillPrompt);
   ctx.harnessTools.register({

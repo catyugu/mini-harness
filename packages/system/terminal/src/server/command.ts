@@ -50,7 +50,10 @@ export async function runShellCommand(
   command: ProcessCommand,
   timeoutMs: number,
   maxOutputBytes: number,
-  { signal, write }: { signal?: AbortSignal; write?: (text: string, channel: 'stdout' | 'stderr') => void } = {},
+  {
+    signal,
+    write,
+  }: { signal?: AbortSignal; write?: (text: string, channel: 'stdout' | 'stderr') => void } = {},
 ) {
   signal?.throwIfAborted();
   const controller = new AbortController();
