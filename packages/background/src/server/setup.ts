@@ -17,13 +17,7 @@ export function setup(ctx: Context) {
       busy: (id) => work.busy(id),
       drain: (ids) => work.drain(ids),
     });
-    return async () => {
-      try {
-        await work.settle();
-      } finally {
-        unregister();
-      }
-    };
+    return () => work.settle().finally(unregister);
   });
   ctx.on('harness/start', () => work.recover());
   ctx.harnessTools.register({

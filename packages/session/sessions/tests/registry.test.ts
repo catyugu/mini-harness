@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { Context, Service } from 'mini-harness/cordis';
+import { Context } from 'mini-harness/cordis';
 import assert from 'node:assert/strict';
 import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
@@ -132,8 +132,7 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
   ctx.on('session/changed', (change) => {
     changes.push(change);
   });
-  ctx.provide('harnessSessions', Service.track(sessions));
-  ctx.harnessSessions.registerResources({
+  sessions.registerResources({
     drain: () => assert.fail('Deletion must not start with a stale catalog'),
   });
 
@@ -338,13 +337,12 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
 test('session removal waits for resource participants even while their Fibers unload', async () => {
   const ctx = new Context();
   const sessions = new SessionRegistry(ctx, new MemorySessionPersistence());
-  ctx.provide('harnessSessions', Service.track(sessions));
   const { id } = await sessions.create();
   const hold = Promise.withResolvers<void>();
   const disposed = Promise.withResolvers<void>();
-  const participant = ctx.inject(['harnessSessions'], (plugin) => {
+  const participant = ctx.plugin((plugin) => {
     plugin.effect(() => {
-      const unregister = plugin.harnessSessions.registerResources({
+      const unregister = sessions.registerResources({
         drain: () => disposed.promise,
       });
       return async () => {

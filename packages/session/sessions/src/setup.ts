@@ -1,4 +1,4 @@
-import { Service, type Context } from 'mini-harness/cordis';
+import type { Context } from 'mini-harness/cordis';
 import { applicationResources } from '@mini-harness/plugin-api/scopes';
 import { SessionRegistry } from './registry.ts';
 
@@ -13,7 +13,7 @@ export function setup(ctx: Context) {
   );
   ctx.effect(function* () {
     yield ctx.harnessProfileScopes.register(owner, 'session', (id) => registry.scopeDescriptor(id));
-    yield owner.provide('harnessSessions', Service.track(registry));
+    yield owner.provide('harnessSessions', registry);
     yield async () => {
       await registry.close();
       registry.dispose();

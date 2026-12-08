@@ -64,14 +64,10 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
     const unregister = sessions.registerResources({
       drain: (ids) => closeAll([...terminals.values()].filter(({ sessionId }) => ids.includes(sessionId))),
     });
-    return async () => {
+    return () => {
       for (const timer of refreshes.values()) clearTimeout(timer);
       refreshes.clear();
-      try {
-        await closeAll([...terminals.values()]);
-      } finally {
-        unregister();
-      }
+      return closeAll([...terminals.values()]).finally(unregister);
     };
   });
   ctx.on('conversation/permission-changed', (id, mode) => {
