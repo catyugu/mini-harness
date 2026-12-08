@@ -541,6 +541,11 @@ test('steered and queued inputs apply the selected model and thinking level at d
     model: { provider: model.provider, id: 'new-model' },
     thinkingLevel: 'high',
   });
+  const inbox = new Inbox(log);
+  const fault = new Error('Unexpected selection failure');
+  assert.throws(() => inbox.findValidSteering('test-run', () => { throw fault; }), fault);
+  assert.equal(inbox.next('steer')?.id, 'stale-level');
+  assert.equal(inbox.queue()[0]?.state, 'pending');
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
   await queueInput(sessions, record.id, 'Switch to a reasoning model', 'queue', undefined, {
     model: { ...model, id: 'reasoning-model' },
@@ -573,8 +578,8 @@ test('steered and queued inputs apply the selected model and thinking level at d
   );
   assert.deepEqual(new Inbox(log).pending(), []);
   assert.deepEqual(
-    new Inbox(log).queue().map(({ id, state }) => [id, state]),
-    [['stale-level', 'failed']],
+    new Inbox(log).queue().map(({ id, state, reason }) => [id, state, reason]),
+    [['stale-level', 'failed', 'The selected model does not support thinking level: high']],
   );
   assert.equal(log.entries().filter((entry) => transcriptMessage(entry)?.messageId).length, 4);
 });
