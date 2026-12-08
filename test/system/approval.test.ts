@@ -99,7 +99,12 @@ test('the configured default applies only to new conversations', async (t) => {
   t.after(registerApprovalTool(ctx));
   const sessions = ctx.harnessSessions;
   const existing = sessions.create();
-  const pending = runTool(approvalTool(ctx, existing.id), 'fixture', {}, { signal: AbortSignal.timeout(5000) });
+  const pending = runTool(
+    approvalTool(ctx, existing.id),
+    'fixture',
+    {},
+    { signal: AbortSignal.timeout(5000) },
+  );
   const approval = await pendingApproval(request);
   await app.runtime.configuration.update({
     plugins: [{ id: 'approval', config: { defaultMode: 'automatic' } }],
