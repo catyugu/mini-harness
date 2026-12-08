@@ -22,17 +22,25 @@ import { observeRun } from '../run-client.ts';
 type ProjectionContent = Omit<RunProjectionState, 'status' | 'mutating'>;
 
 const resetPartial = (partial = '') => ({ partial, partialId: Symbol() });
-const emptyProjection = (): ProjectionContent => ({ ...resetPartial(), records: [], queue: [] });
+const emptyProjection = (): ProjectionContent => ({
+  ...resetPartial(),
+  records: [],
+  queue: [],
+  history: undefined,
+  run: undefined,
+  loadError: undefined,
+  connectionError: undefined,
+});
 
-interface Visit {
+type Visit = {
   id: string;
   signal: AbortSignal;
   historyRevision: number;
   queueRevision: number;
-  pending?: Promise<boolean>;
+  pending: Promise<boolean> | undefined;
   observing: boolean;
-  cancelling?: symbol;
-}
+  cancelling: symbol | undefined;
+};
 
 function status(visit: Visit | undefined, state: ProjectionContent): RunProjectionState['status'] {
   if (visit && !state.history && state.loadError === undefined) return 'loading';
@@ -67,6 +75,8 @@ export function createRunProjection(ctx: Context): RunProjection {
       historyRevision: 0,
       queueRevision: 0,
       observing: false,
+      pending: undefined,
+      cancelling: undefined,
     };
   }
 
@@ -104,7 +114,7 @@ export function createRunProjection(ctx: Context): RunProjection {
         update({
           history: { ...(event.selection ?? history), timeline, leafId: event.leafId },
           ...activity,
-          ...(state.partial && activity.partial === '' ? resetPartial() : {}),
+          partialId: state.partial && activity.partial === '' ? Symbol() : state.partialId,
         });
         break;
       }

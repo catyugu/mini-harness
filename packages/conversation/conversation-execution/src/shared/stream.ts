@@ -55,14 +55,14 @@ export type RunHistory = {
   timeline: RunHistoryEntry[];
 };
 
-export interface RunActivity {
+export type RunActivity = {
   partial: string;
   records: readonly Readonly<LiveRecord>[];
-}
+};
 
-export interface RunProjection extends RunHistory, RunActivity {
-  run?: RunInfo;
-}
+export type RunProjection = RunHistory & RunActivity & {
+  run: RunInfo | undefined;
+};
 
 export type StreamEvent =
   | RunStreamEvent
@@ -70,13 +70,13 @@ export type StreamEvent =
   | BranchCommit
   | (RunProjection & { type: 'snapshot'; run: RunInfo });
 
-interface BranchCommit {
+type BranchCommit = {
   type: 'branch';
   leafId: string;
   entries: HistoryEntry[];
-  selection?: ResolvedModelOptions;
+  selection: ResolvedModelOptions | undefined;
   forked: boolean;
-}
+};
 
 export type RunEvent = StreamEvent & { sequence: number };
 
@@ -128,18 +128,18 @@ function commitActivity({ partial, records }: RunActivity, entries: readonly His
   return { partial, records };
 }
 
-export function applyActivity(activity: RunActivity, event: StreamEvent): Partial<RunActivity> {
+export function applyActivity(activity: RunActivity, event: StreamEvent): RunActivity {
   switch (event.type) {
     case 'assistant-start':
-      return { partial: '' };
+      return { ...activity, partial: '' };
     case 'delta':
-      return { partial: activity.partial + event.text };
+      return { ...activity, partial: activity.partial + event.text };
     case 'record-update':
-      return { records: updateRecords(activity.records, event) };
+      return { ...activity, records: updateRecords(activity.records, event) };
     case 'branch':
       return commitActivity(activity, event.entries);
     default:
-      return {};
+      return activity;
   }
 }
 
