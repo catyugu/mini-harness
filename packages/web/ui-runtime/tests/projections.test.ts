@@ -74,7 +74,9 @@ test('a failing projection surfaces recovery while other owners still synchroniz
 });
 
 test('disposing an owner cancels a queued invalidation before its fetch begins', async () => {
+  const ctx = new Context();
   const registry = new BrowserProjections();
+  ctx.provide('miniProjections', Service.track(registry));
   let calls = 0;
   const owner = ctx.plugin({
     inject: ['miniProjections'],
