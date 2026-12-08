@@ -25,7 +25,8 @@
     "./plugin/conversation-services": "./src/manifests/session-data.ts",
     "./browser/composer-controls": "./src/browser/conversation/composer.ts",
     "./browser/queue-view": "./src/browser/conversation/queue-view.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./browser/conversation-mode": "./src/browser/conversation-mode.ts"
   },
   "dependencies": {
     "@mini-harness/file-preview": "workspace:*",

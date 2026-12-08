@@ -102,6 +102,7 @@ test('a single user turn supports repeated token-budget compaction while tools e
     ctx.harnessTools.register(
       defineTool({
         name: 'probe',
+        access: 'always',
         description: 'Run the next test step',
         parameters: Type.Object({}),
         async execute() {
@@ -262,8 +263,8 @@ test('context overflow repairs the current request and leaves raw tool results r
     ctx.harnessTools.register(
       defineTool({
         name: 'probe',
+        access: 'always',
         description: 'Return a stable diagnostic',
-        tags: ['readOnly'],
         parameters: Type.Object({}),
         async execute() {
           calls++;

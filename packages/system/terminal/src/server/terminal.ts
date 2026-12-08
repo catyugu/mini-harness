@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ProcessExit, RunningTerminal } from '@mini-harness/process/api';
 import type { ShellDialect } from '../shared/dialects.ts';
-import type { TerminalAccess } from './approval.ts';
+import type { ApprovalGrant } from '@mini-harness/approval/shared';
 import { TerminalOutput } from './terminal-output.ts';
 
 type State = { status: 'running' } | { status: 'exited'; exit: ProcessExit } | { status: 'closing' };
@@ -27,7 +27,7 @@ export class Terminal {
     readonly sessionId: string,
     readonly shell: ShellDialect,
     readonly cwd: string,
-    readonly access: TerminalAccess,
+    readonly access: ApprovalGrant,
     private readonly child: RunningTerminal,
     limit: number,
     private readonly callbacks: TerminalCallbacks,

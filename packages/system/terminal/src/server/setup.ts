@@ -2,12 +2,13 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
-import { setupApprovals, type ShellApprovals } from './approval.ts';
+import type {} from '@mini-harness/approval/api';
+import { dangerousCommand } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
 import type { ShellDialect, ShellInfo, ShellSetting } from '../shared/dialects.ts';
@@ -18,14 +19,12 @@ export function setup(ctx: Context) {
     shell: ShellSetting;
     executables?: Partial<Record<ShellDialect, string>>;
     timeoutMs: number;
-    approvalTimeoutMs: number;
     maxOutputBytes: number;
   };
-  const approvals = setupApprovals(ctx, options.approvalTimeoutMs);
   const shells = discoverShells(options.shell, options.executables);
-  ctx.provide('harnessTerminal', { approvals, dialects: shells.info });
+  ctx.provide('harnessTerminal', { dialects: shells.info });
   if (!shells.available.length) return;
-  registerTerminalTools(ctx, shells, approvals, options.maxOutputBytes);
+  registerTerminalTools(ctx, shells, options.maxOutputBytes);
   const tool = (sessionId: string, caller = ctx) =>
     defineTool({
       name: 'shell',
@@ -55,26 +54,28 @@ export function setup(ctx: Context) {
         },
         { additionalProperties: false },
       ),
+      access: 'normal',
       tags: ['background'],
-      execute: (args, { signal, write }) =>
-        approvals.execute(sessionId, 'shell', signal, caller, async (authorize) => {
-          const cwd = sessions.workspacePath(sessionId);
-          if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
-          const dialect = shells.select(args.shell);
-          await approvals.command(sessionId, cwd, dialect, args.command, signal, authorize);
-          const execution = caller.get('harnessProcess');
-          if (!execution) throw new Error('Process execution is unavailable');
+      async execute(args, invocation) {
+        const { signal, write, assertAllowed } = invocation;
+        sessions.assertAvailable(sessionId);
+        const cwd = sessions.workspacePath(sessionId);
+        if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
+        const dialect = shells.select(args.shell);
+        const execution = caller.get('harnessProcess');
+        if (!execution) throw new Error('Process execution is unavailable');
+        const risk = dangerousCommand(args.command, dialect.id);
+        const launch = async (): Promise<ToolResult> => {
           const attachments = args.attachmentIds ?? [];
+          assertAllowed();
           const directory = attachments.length
             ? await mkdtemp(join(tmpdir(), 'mini-harness-attachments-'))
             : undefined;
-          const { maxOutputBytes } = options;
-          const timeoutMs = args.timeoutMs ?? options.timeoutMs;
-          const env = shellEnvironment();
           try {
+            const env = shellEnvironment();
             if (directory) {
               for (const id of attachments) {
-                signal.throwIfAborted();
+                assertAllowed();
                 const bytes = sessions.readAttachment(sessionId, id);
                 if (!bytes) throw new DomainError('not_found', 'Missing uploaded attachment: ' + id);
                 await writeFile(join(directory, id), bytes, { mode: 0o600, flag: 'wx', signal });
@@ -88,34 +89,53 @@ export function setup(ctx: Context) {
               env,
               windowsVerbatimArguments: dialect.windowsVerbatimArguments,
             };
+            const timeoutMs = args.timeoutMs ?? options.timeoutMs;
+            assertAllowed();
             const startedAt = performance.now();
-            const output = await runShellCommand(
-              execution,
-              command,
-              timeoutMs,
-              maxOutputBytes,
-              signal,
-              write,
-            );
-            const cancelled = output.reason === 'cancelled';
-            return {
-              content: [{ type: 'text', text: JSON.stringify(output) }],
-              summary: output.reason ?? 'Exit ' + output.code,
-              state: cancelled ? 'cancelled' : output.reason || output.code !== 0 ? 'error' : 'finished',
-              detailKeys: ['exitCode', 'timeoutMs', 'stdoutOverflow', 'stderrOverflow'],
-              details: {
-                ...output,
+            try {
+              const output = await runShellCommand(
+                execution,
+                command,
                 timeoutMs,
-                exitCode: output.code,
-              },
-              elapsedMs: performance.now() - startedAt,
-            };
+                options.maxOutputBytes,
+                signal,
+                write,
+              );
+              return {
+                content: [{ type: 'text', text: JSON.stringify(output) }],
+                summary: output.reason ?? 'Exit ' + output.code,
+                state:
+                  output.reason === 'cancelled'
+                    ? 'cancelled'
+                    : output.reason || output.code !== 0
+                      ? 'error'
+                      : 'finished',
+                detailKeys: ['exitCode', 'timeoutMs', 'stdoutOverflow', 'stderrOverflow'],
+                details: { ...output, timeoutMs, exitCode: output.code },
+                elapsedMs: performance.now() - startedAt,
+              };
+            } finally {
+              const workspaceId = sessions.get(sessionId)?.workspaceId;
+              if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
+            }
           } finally {
             if (directory) await rm(directory, { recursive: true, force: true });
-            const workspaceId = sessions.get(sessionId)?.workspaceId;
-            if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
           }
-        }),
+        };
+        return risk
+          ? ctx.harnessApprovals.request(
+              sessionId,
+              {
+                key: JSON.stringify(['shell', dialect.id, dialect.file, cwd, args.command]),
+                source: dialect.file + ' · ' + cwd,
+                title: 'Dangerous command: ' + risk,
+                message: args.command,
+              },
+              invocation,
+              launch,
+            )
+          : launch();
+      },
     });
   ctx.effect(() =>
     ctx.harnessTools.register({
@@ -129,7 +149,6 @@ export function setup(ctx: Context) {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessTerminal: {
-      approvals: Pick<ShellApprovals, 'list' | 'decide' | 'revoke'>;
       dialects(): ShellInfo[];
     };
   }

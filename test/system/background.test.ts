@@ -123,6 +123,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
   await app.runtime.configuration.update({ plugins: [{ id: 'subagents', disabled: true }] });
   ctx.harnessTools.register({
     name: 'fixture_work',
+    access: 'normal',
     description: 'Produce output until cancelled',
     parameters: { type: 'object' },
     tags: ['background'],

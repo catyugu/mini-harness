@@ -1,11 +1,11 @@
 {
   "meta": {
     "mini-harness/plugins/tool-policy": {
-      "title": "Conversation tool policy",
-      "description": "Select tools according to the conversation mode"
+      "title": "Tool access",
+      "description": "Restrict tools that require normal access"
     },
     "mini-harness/plugins/tool-policy-web": {
-      "title": "Conversation tool policy UI",
+      "title": "Tool access UI",
       "description": "Expose conversation tool policy controls to the browser."
     }
   }

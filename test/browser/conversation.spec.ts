@@ -197,7 +197,7 @@ test('a profile can send and observe a run through a replacement conversation vi
         `
 export const inject = [
   'miniSessions', 'miniSelection', 'miniComposer', 'miniRunProjection',
-  'miniModels', 'miniShellApprovals', 'miniPermissions', 'miniSendingMode', 'miniSlots',
+  'miniModels', 'miniApprovals', 'miniPermissions', 'miniSendingMode', 'miniSlots',
 ];
 
 export function apply(ctx) {
@@ -222,7 +222,7 @@ export function apply(ctx) {
       if (reply) response.textContent = reply.content[0].text;
     }, signal);
     send.disabled = !ctx.miniModels.get().models.some((model) => model.configured)
-      || ctx.miniShellApprovals.get().length !== 0;
+      || ctx.miniApprovals.get().length !== 0;
     view.append(send, response);
     return view;
   }));
@@ -245,7 +245,7 @@ export function apply(ctx) {
   await expect(page.locator('[data-sending-mode]')).toHaveAttribute('data-sending-mode', 'interrupt');
 });
 
-test('unavailable conversation permissions do not appear as Standard', async ({ page, launch }) => {
+test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {
   const { host } = await launch();
   await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Permission test');
@@ -254,7 +254,14 @@ test('unavailable conversation permissions do not appear as Standard', async ({ 
   const headers = { Authorization: 'Bearer ' + host.token };
   const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));
   const permission = host.url + '/api/sessions/' + id + '/permissions';
-  const configured = await page.request.patch(permission, { headers, data: { permission: 'fullAccess' } });
+  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  const disabled = await page.request.patch(host.url + '/api/settings', {
+    headers,
+    data: { plugins: [{ id: 'terminal', disabled: true }] },
+  });
+  expect(disabled.ok()).toBe(true);
+  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  const configured = await page.request.patch(permission, { headers, data: { mode: 'readOnly' } });
   expect(configured.ok()).toBe(true);
   const { promise, resolve } = Promise.withResolvers<void>();
   await page.route(permission, async (route) => {
@@ -263,16 +270,16 @@ test('unavailable conversation permissions do not appear as Standard', async ({ 
   });
   try {
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Permissions: Unavailable' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Tool access: Unavailable' })).toBeDisabled();
   } finally {
     resolve();
   }
-  await expect(page.getByRole('button', { name: 'Permissions: Full access' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toBeEnabled();
   await page.unroute(permission);
   await page.route(permission, (route) =>
     route.fulfill({ status: 503, json: { error: 'Permission read failed' } }),
   );
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Permissions: Unavailable' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Permissions: Standard' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Tool access: Unavailable' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Tool access: Normal' })).toHaveCount(0);
 });

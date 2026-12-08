@@ -17,6 +17,7 @@ test('a scoped replacement invalidates already selected definitions and removal 
   const make = (text: string) =>
     defineTool({
       name: 'inspect',
+      access: 'always',
       description: text,
       parameters: Type.Object({}),
       async execute() {
@@ -49,6 +50,7 @@ test('Tools activates and registers a definition without Sessions or a policy pr
     const remove = tools.register(
       defineTool({
         name: 'example',
+        access: 'always',
         description: 'Standalone tool',
         parameters: Type.Object({}),
         async execute() {
@@ -57,6 +59,7 @@ test('Tools activates and registers a definition without Sessions or a policy pr
       }),
     );
     try {
+      assert.deepEqual(tools.list({ resourceId: 'resource' }), []);
       assert.deepEqual((await runTool(tools.list()[0], 'call', {})).content, [
         { type: 'text', text: 'ready' },
       ]);
@@ -94,6 +97,7 @@ test('unregister cancels immediately and provider disposal drains before resourc
       unregister = plugin.harnessTools.register(
         defineTool({
           name: 'inspect',
+          access: 'always',
           description: 'Inspect',
           parameters: Type.Object({}),
           async execute(_args, { signal }) {
@@ -129,5 +133,46 @@ test('unregister cancels immediately and provider disposal drains before resourc
     assert.equal(released, true);
   } finally {
     await tools.dispose();
+  }
+});
+
+test('tool admission applies to discovery, stale selections and resumed calls', async () => {
+  const ctx = new Context();
+  const fiber = ctx.plugin(toolsPlugin);
+  await fiber;
+  let allowed = true;
+  ctx.provide('harnessToolPolicy', () => allowed);
+  let effects = 0;
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const remove = ctx.harnessTools.register(
+    defineTool({
+      name: 'modify',
+      access: 'normal',
+      description: 'Modify a resource',
+      parameters: Type.Object({}),
+      async execute(_args, { assertAllowed }) {
+        entered.resolve();
+        await resume.promise;
+        assertAllowed();
+        effects++;
+        return { state: 'finished', content: [] };
+      },
+    }),
+  );
+  try {
+    const tool = ctx.harnessTools.list({ resourceId: 'resource' })[0];
+    const pending = runTool(tool, 'pending', {});
+    await entered.promise;
+    allowed = false;
+    assert.deepEqual(ctx.harnessTools.list({ resourceId: 'resource' }), []);
+    assert.equal((await runTool(tool, 'stale', {})).state, 'denied');
+    resume.resolve();
+    assert.equal((await pending).state, 'denied');
+    assert.equal(effects, 0);
+  } finally {
+    resume.resolve();
+    remove();
+    await fiber.dispose();
   }
 });

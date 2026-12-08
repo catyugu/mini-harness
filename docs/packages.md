@@ -18,7 +18,8 @@ The source tree keeps related private packages together at any workspace depth. 
 - [prompt-defaults](../packages/agent/prompt-defaults/README.md): Default prompt contributions.
 - [agent-reasoning](../packages/conversation/agent-reasoning/README.md): Optional reasoning records and rendering.
 - [model-audit](../packages/conversation/model-audit/README.md): Optional model request replay and diagnostics.
-- [tool-policy](../packages/conversation/tool-policy/README.md): Conversation tool permissions.
+- [tool-policy](../packages/conversation/tool-policy/README.md): Conversation tool access.
+- [approval](../packages/conversation/approval/README.md): Tool approval requests, decisions and grants.
 - [headless](../packages/app/headless/README.md): One-prompt CLI application using the base execution services.
 - [context-management](../packages/context-management/README.md): Context budget, pruning, checkpoints and usage projections.
 - [conversation-execution](../packages/conversation/conversation-execution/README.md): Conversation run submission and replay.
@@ -41,7 +42,7 @@ The source tree keeps related private packages together at any workspace depth. 
 - [process](../packages/system/process/README.md): Subprocess and native PTY lifetimes.
 - [file-access](../packages/files/file-access/README.md): Native and workspace directory access.
 - [files](../packages/files/files/README.md): Workspace file tools and browsing.
-- [terminal](../packages/system/terminal/README.md): Native command construction, command approvals, timeout and output, persistent terminals.
+- [terminal](../packages/system/terminal/README.md): Native command construction, timeout and output, persistent terminals.
 - [skills](../packages/skills/README.md): Skill discovery, loading and prompt contributions.
 
 ## UI infrastructure

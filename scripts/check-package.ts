@@ -501,15 +501,14 @@ async function checkPackage() {
       assert.equal(response.status, 200, await response.text());
     };
     assert.equal(
-      (await write('/api/sessions/' + scopedId + '/permissions', 'PATCH', { permission: 'fullAccess' }))
-        .status,
+      (await write('/api/sessions/' + scopedId + '/approval-mode', 'PATCH', { mode: 'automatic' })).status,
       200,
     );
     const runTerminal = async (message: string) => {
       await runIn(scopedId, { message });
       const history = (await (await get('/api/sessions/' + scopedId + '/history')).json()).timeline;
       const result = toolRecords(history).at(-1)?.content;
-      assert.equal(result?.state, 'finished');
+      assert.equal(result?.state, 'finished', JSON.stringify(result));
       const output = result?.content?.[0];
       if (output?.type !== 'text') throw new Error('Missing installed terminal tool result');
       return JSON.parse(output.text);

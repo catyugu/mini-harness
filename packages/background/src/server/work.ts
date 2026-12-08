@@ -70,8 +70,6 @@ export class Background {
       .find((candidate) => candidate.name === name);
     if (!tool?.tags?.includes('background'))
       throw new Error('Tool does not support background execution: ' + name);
-    const policy = () => provider.get('harnessToolPolicy')?.(sessionId, tool) !== false;
-    if (!policy()) throw new Error('Tool denied by conversation policy: ' + name);
     const argumentsSnapshot = structuredClone(args);
     const prepared = prepareTool(tool, argumentsSnapshot);
     const log = sessions.log(sessionId);
@@ -89,7 +87,6 @@ export class Background {
       },
       (task) => {
         sessions.assertAvailable(sessionId);
-        if (!policy()) throw new Error('Tool denied by conversation policy: ' + name);
         return executePreparedTool(prepared, callId, {
           signal: task.signal,
           update: (update) => {

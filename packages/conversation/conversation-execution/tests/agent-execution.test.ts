@@ -61,6 +61,7 @@ async function fixture(
     { id: 'sessions', module: 'mini-harness/plugins/sessions' },
     { id: 'tasks', module: 'mini-harness/plugins/tasks' },
     { id: 'tools', module: 'mini-harness/plugins/tools' },
+    { id: 'tool-policy', module: 'mini-harness/plugins/tool-policy' },
     { id: 'llm', module: 'mini-harness/plugins/llm' },
     { id: 'model-selection', module: 'mini-harness/plugins/model-selection' },
     { id: 'model-audit', module: 'mini-harness/plugins/model-audit' },
@@ -223,6 +224,7 @@ test('a custom tool protocol and executor can be selected independently', async 
   tools.register(
     defineTool({
       name: 'change',
+      access: 'normal',
       description: 'Change',
       parameters: Type.Object({}),
       async execute() {
@@ -258,6 +260,7 @@ test('duplicate tool call identities fail before executing any side effect', asy
   tools.register(
     defineTool({
       name: 'change',
+      access: 'normal',
       description: 'Change',
       parameters: Type.Object({}),
       async execute() {
@@ -290,6 +293,7 @@ test('tool execution uses the advertised registration and does not execute a hot
   const dispose = tools.register(
     defineTool({
       name: 'change',
+      access: 'normal',
       description: 'Original',
       parameters: Type.Object({}),
       async execute() {
@@ -303,6 +307,7 @@ test('tool execution uses the advertised registration and does not execute a hot
     tools.register(
       defineTool({
         name: 'change',
+        access: 'normal',
         description: 'Replacement',
         parameters: Type.Object({}),
         async execute() {
@@ -341,6 +346,7 @@ test('malformed tool arguments become durable error results without invoking the
   tools.register(
     defineTool({
       name: 'inspect',
+      access: 'always',
       description: 'Inspect',
       parameters: Type.Object({ path: Type.String() }),
       async execute() {
@@ -374,6 +380,7 @@ test('cancellation closes the whole tool batch durably and never executes later 
   tools.register(
     defineTool({
       name: 'first',
+      access: 'always',
       description: 'First',
       parameters: Type.Object({}),
       async execute(_args, { signal }) {
@@ -387,6 +394,7 @@ test('cancellation closes the whole tool batch durably and never executes later 
   tools.register(
     defineTool({
       name: 'second',
+      access: 'always',
       description: 'Second',
       parameters: Type.Object({}),
       async execute() {
@@ -504,6 +512,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
   tools.register(
     defineTool({
       name: 'first',
+      access: 'always',
       description: 'Should be skipped',
       parameters: Type.Object({}),
       async execute() {
@@ -603,6 +612,7 @@ test(
     tools.register(
       defineTool({
         name: 'parallel',
+        access: 'always',
         description: 'Parallel',
         parameters: Type.Object({ wait: Type.Boolean() }),
         isConcurrencySafe: ({ wait }) => typeof wait === 'boolean',
@@ -623,6 +633,7 @@ test(
     tools.register(
       defineTool({
         name: 'serial',
+        access: 'always',
         description: 'Serial',
         parameters: Type.Object({}),
         async execute(_args, { callId: id }) {

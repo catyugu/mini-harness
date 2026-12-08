@@ -6,7 +6,6 @@ import { FileTypeError, type FileReader, type RootedFileAccess } from '@mini-har
 import { DomainError } from '@mini-harness/platform/errors';
 import { WorkspaceSearch, readLimited } from './search.ts';
 
-export const fileToolNames = ['read', 'write', 'edit', 'ls', 'find', 'grep'] as const;
 const outputLimit = 48 * 1024;
 const pathSchema = Type.String({ minLength: 1, maxLength: 4096 });
 const limitSchema = Type.Optional(Type.Integer({ minimum: 1, maximum: 2000 }));
@@ -37,14 +36,18 @@ function imageType(prefix: Buffer) {
   return null;
 }
 
-export function fileTools(
-  cwd: string,
-  access: () => RootedFileAccess,
-  explicit: () => FileReader,
-): ToolDefinition[] {
-  return [
+interface FileToolBinding {
+  cwd: string;
+  access(): RootedFileAccess;
+  explicit(): FileReader;
+  changed(): void;
+}
+
+export const fileTools = {
+  read: ({ explicit }: FileToolBinding) =>
     defineTool({
       name: 'read',
+      access: 'always',
       label: 'Read',
       description:
         'Read the contents of a UTF-8 file or image. Use ls to list a directory. Text offsets are 1-based line numbers.',
@@ -86,8 +89,10 @@ export function fileTools(
         );
       },
     }),
+  write: ({ cwd, access, changed }: FileToolBinding) =>
     defineTool({
       name: 'write',
+      access: 'normal',
       label: 'Write',
       description: 'Create or replace a UTF-8 file inside the workspace. Creates parent directories.',
       metadata: { guidance: ['Write workspace files'] },
@@ -95,17 +100,23 @@ export function fileTools(
         { path: pathSchema, content: Type.String({ maxLength: 2 * 1024 * 1024 }) },
         { additionalProperties: false },
       ),
-      async execute({ path, content }, { signal }) {
+      async execute({ path, content }, { signal, assertAllowed }) {
         const files = access();
-        signal.throwIfAborted();
-        await files.mkdir(dirname(resolve(cwd, path)));
-        signal.throwIfAborted();
-        await files.writeFile(path, content, true, signal);
+        assertAllowed();
+        try {
+          await files.mkdir(dirname(resolve(cwd, path)));
+          assertAllowed();
+          await files.writeFile(path, content, true, signal);
+        } finally {
+          changed();
+        }
         return textResult(`Wrote ${Buffer.byteLength(content)} bytes to ${path}`);
       },
     }),
+  edit: ({ access, changed }: FileToolBinding) =>
     defineTool({
       name: 'edit',
+      access: 'normal',
       label: 'Edit',
       description:
         'Apply exact text replacements to a workspace file. Each oldText must occur exactly once. All edits are validated before writing.',
@@ -126,7 +137,7 @@ export function fileTools(
         },
         { additionalProperties: false },
       ),
-      async execute({ path, edits }, { signal }) {
+      async execute({ path, edits }, { signal, assertAllowed }) {
         const files = access();
         signal.throwIfAborted();
         let text = textFile(await readLimited(files, path, undefined, signal));
@@ -137,13 +148,16 @@ export function fileTools(
             throw new Error('Text to replace is ambiguous in ' + path + '; include more context');
           text = text.slice(0, index) + newText + text.slice(index + oldText.length);
         }
-        signal.throwIfAborted();
+        assertAllowed();
         await files.writeFile(path, text, false, signal);
+        changed();
         return textResult(`Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} to ${path}`);
       },
     }),
+  ls: ({ explicit }: FileToolBinding) =>
     defineTool({
       name: 'ls',
+      access: 'always',
       label: 'List',
       description: 'List directory entries by absolute or workspace-relative path.',
       parameters: Type.Object(
@@ -163,8 +177,10 @@ export function fileTools(
         );
       },
     }),
+  find: ({ cwd, access }: FileToolBinding) =>
     defineTool({
       name: 'find',
+      access: 'always',
       label: 'Find',
       description:
         'Find workspace-relative paths matching a glob. Directories end with /. Respects .gitignore and skips links.',
@@ -185,8 +201,10 @@ export function fileTools(
         return textResult(matches.join('\n') || 'No matches found');
       },
     }),
+  grep: ({ cwd, access }: FileToolBinding) =>
     defineTool({
       name: 'grep',
+      access: 'always',
       label: 'Search',
       description:
         'Search workspace text files with a literal or RE2 pattern. Respects .gitignore and skips links.',
@@ -212,5 +230,4 @@ export function fileTools(
         );
       },
     }),
-  ];
-}
+} satisfies Record<string, (binding: FileToolBinding) => ToolDefinition>;

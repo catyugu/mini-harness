@@ -74,7 +74,7 @@ export function setup(ctx: Context) {
     ownerId: string,
     kind: keyof typeof creationTools,
     request: ChildRequest,
-    { signal, executionId, callId }: ToolContext,
+    { signal, executionId, callId, assertAllowed }: ToolContext,
   ) {
     signal.throwIfAborted();
     sessions.assertAvailable(ownerId);
@@ -95,7 +95,7 @@ export function setup(ctx: Context) {
       mode: 'queue',
       origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
     });
-    signal.throwIfAborted();
+    assertAllowed();
     const { id: sessionId } = await sessions.createInitialized(
       { ownerId, title: childTitle(request.task) },
       origin,
@@ -127,6 +127,7 @@ export function setup(ctx: Context) {
         resolve: (ownerId) =>
           defineTool({
             name,
+            access: 'normal',
             label,
             description:
               context +
@@ -156,6 +157,7 @@ export function setup(ctx: Context) {
       resolve: (id) =>
         defineTool({
           name: 'list_agents',
+          access: 'always',
           label: 'List agents',
           description:
             'List the other agents in your ownership tree, with their sessions and latest run status.',
@@ -193,6 +195,7 @@ export function setup(ctx: Context) {
       resolve: (id) =>
         defineTool({
           name: 'send_message',
+          access: 'normal',
           label: 'Send message',
           description:
             'Send a message to another agent in your ownership tree. Steer is the default. Sending does not end your current run.',
@@ -228,6 +231,7 @@ export function setup(ctx: Context) {
       resolve: (id) =>
         defineTool({
           name: 'subagent_control',
+          access: 'normal',
           label: 'Subagent',
           description:
             'Inspect or wait for a run in your ownership tree. Stop only an active run of a direct child. By default selects the current run or the latest settlement on the selected branch.',

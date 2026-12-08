@@ -1,10 +1,10 @@
 # Terminal
 
-Terminal contributes the `shell` tool and the persistent `terminal_*` tools. It owns interpreter selection, Shell approvals, command output capture and conversation terminal IDs. [Process](../process/README.md) owns the native resources.
+Terminal contributes the `shell` tool and the persistent `terminal_*` tools. It owns interpreter selection, command output capture and conversation terminal IDs. [Process](../process/README.md) owns the native resources.
 
-Both surfaces come from one plugin, so they share the interpreter table, the workspace, the output limit and the approval boundary. **Plugins → Terminal** configures the default interpreter, per-interpreter executable paths, the command timeout, the approval timeout and the output byte limit. Disabling the entry removes both surfaces and drains the terminals it started.
+Both surfaces come from one plugin, so they share the interpreter table, the workspace, the output limit and the generic Approval service. **Plugins → Terminal** configures the default interpreter, per-interpreter executable paths, the command timeout and the output byte limit. Disabling the entry removes both surfaces and drains the terminals it started.
 
-The `terminal-web` adapter consumes the Terminal service. It adds interpreter discovery and approval routes and publishes [`miniShellApprovals`](src/browser/approval-data.ts) for pending approvals and decisions. Its browser entry owns the approval data independently of the optional UI contributions for tool cards, approval controls and settings. Pending approvals emit `shell/approvals-changed` and a conversation waiting-state event. Command completion and coalesced terminal activity emit `workspace/files-changed`.
+The `terminal-web` adapter serves interpreter discovery and contributes tool cards and settings. Command completion and coalesced terminal activity emit `workspace/files-changed`.
 
 ## One-shot commands
 
@@ -30,10 +30,4 @@ A conversation can hold up to eight running or exited terminals. An exited termi
 
 ## Approvals
 
-Pending approvals replace the Web composer for that conversation. The deadline defaults to 30 seconds and expiry denies the request. Terminal supplies a scoped input restriction while any approval is pending. Conversation Execution rejects new user input and holds Inbox delivery, including newly enqueued plugin messages, until the restriction clears. Stop can still cancel the active Run.
-
-Standard mode asks before a recognized dangerous command. Detection handles simple literal commands and options, including selected recursive removal, Git and disk operations. It is an accident-prevention heuristic. **Allow for session and forks** persists the exact interpreter, working directory and command. A later Fork copies the current grants, not the pending requests or one-time approvals. Full access runs commands without approval. Read-only conversations and their descendants cannot execute commands or terminal tools.
-
-Standard mode asks for explicit approval to open an interactive terminal. **Allow once** applies to the requested terminal. **Allow for session and forks** covers this conversation's pending and future terminal requests, including after restart. Fresh child conversations need their own grants; forks inherit the current grants. Revocation affects this conversation only, not already-created independent forks. Full access can open terminals directly. Terminal grants cover interactive program execution, including future raw input to an open terminal.
-
-The conversation's permissions are checked again before startup. **Revoke Shell approvals** clears remembered command and terminal grants and closes explicitly approved terminals. A terminal opened under Full access closes if it loses that access. Read-only closes all affected terminals. See [the security model](../../../SECURITY.md).
+Terminal requests generic [Approval](../../conversation/approval/README.md) for recognized dangerous one-shot commands and for opening interactive terminals. The heuristic is accident prevention, not containment. Command grant keys include the exact interpreter, working directory and command; terminal opening uses a single provider-owned key for that conversation. Terminal grants cover all subsequent interactive input. Revocation closes explicitly approved terminals, changing approval mode to Standard closes automatically approved terminals, and Read-only closes affected terminals. Tool admission is enforced by Tools, independently of approval mode. See [the security model](../../../SECURITY.md).

@@ -242,7 +242,7 @@ export const apply = (ctx) => {
       ...messages, { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() }
     ] : undefined);
     ctx.on("runs/model-retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? 0 : undefined);
-    ctx.effect(() => ctx.harnessTools.register({ name: 'check', description: 'Check mode', parameters: { type: 'object' },
+    ctx.effect(() => ctx.harnessTools.register({ name: 'check', access: 'always', description: 'Check mode', parameters: { type: 'object' },
       async execute({ mode }) {
         if (mode !== 'allowed') throw new Error('denied input');
         return { state: 'finished', content: [{ type: 'text', text: 'Value' }] };
@@ -337,6 +337,7 @@ test('foreground tool records preserve replay and detail boundaries when present
     ctx.harnessTools.register(
       defineTool({
         name: 'preview',
+        access: 'always',
         description: 'Return synthetic preview metadata',
         parameters: { type: 'object' },
         async execute(_args, { update }) {
@@ -405,7 +406,7 @@ test('a failed model-visible transform preserves the execution and never sends t
     `
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
-    ctx.effect(() => ctx.harnessTools.register({ name: 'sensitive', description: 'Read value', parameters: { type: 'object' },
+    ctx.effect(() => ctx.harnessTools.register({ name: 'sensitive', access: 'always', description: 'Read value', parameters: { type: 'object' },
       async execute(_args, { update }) {
         update({ content: [{ type: 'text', text: 'private progress' }] });
         return { state: 'finished', content: [{ type: 'text', text: 'private value' }] };

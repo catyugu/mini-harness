@@ -26,6 +26,7 @@ export function setup(ctx: Context) {
       resolve: (id) =>
         defineTool({
           name: 'start_background',
+          access: 'normal',
           label: 'Background work',
           description:
             'Start an eligible tool independently. Use background_control with the returned work ID.',
@@ -47,6 +48,7 @@ export function setup(ctx: Context) {
       resolve: (id) =>
         defineTool({
           name: 'background_control',
+          access: 'normal',
           label: 'Background work',
           description:
             'List, inspect, read output from, await, or cancel independent tool work in this conversation.',

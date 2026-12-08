@@ -30,6 +30,8 @@ flowchart TD
   Background --> Tools
   Terminal --> Tools
   Terminal --> Process
+  Terminal --> Approval
+  Approval --> Sessions
   Background --> ConversationExecution
   Subagents --> Sessions
   Subagents --> Tasks
@@ -99,7 +101,8 @@ A Run is a Task with a conversation-specific lane and durable projection. Conver
 | Context preparation policy, token meter and derived usage statistics        | Context Management           |
 | Tool registrations and invocation contract                                  | Tools                        |
 | Provider credentials/catalog, recent application model                      | Models                       |
-| Shell approvals, conversation terminal IDs and command output               | Terminal                     |
+| Approval mode, requests and durable grants                                  | Approval                     |
+| Conversation terminal IDs and command output                                | Terminal                     |
 | Subprocess and PTY resources                                                | Process                      |
 | HTTP registrations and projection revisions                                 | Transport                    |
 | Selected workspace and conversation IDs                                     | Selection                    |

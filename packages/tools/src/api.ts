@@ -19,7 +19,11 @@ export interface ToolResult {
   details?: Record<string, unknown>;
   elapsedMs?: number;
 }
+export type ToolAccess = 'normal' | 'always';
+
 export interface ToolDefinition<Arguments = Record<string, any>> extends ToolSchema {
+  /** always permits both access modes; normal requires Normal mode. */
+  access: ToolAccess;
   /** Tags are interpreted by the tool consumer. */
   tags?: readonly string[];
   label?: string;
@@ -36,6 +40,7 @@ export interface ResolvedTool extends ToolDefinition {
     provider: Context;
     signal: AbortSignal;
     available(): boolean;
+    allowed(): boolean;
   };
 }
 
@@ -54,12 +59,17 @@ export interface ToolContext {
   callId: string;
   executionId?: string;
   signal: AbortSignal;
+  /** Recheck admission after asynchronous preparation, before starting a new side effect. */
+  assertAllowed(): void;
   update(update: ToolUpdate): void;
   write(text: string, channel?: string): void;
   report?(message: string): void;
   /** For a serial tool, wait on behalf of the enclosing execution. */
   waitFor?(id: string): Promise<void>;
 }
+
+/** A policy or explicit approval refusal, not an execution failure. */
+export class ToolDenied extends Error {}
 
 export interface ToolInvocation {
   signal?: AbortSignal;
@@ -89,7 +99,7 @@ export function defineTool<Schema extends TSchema>(
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    harnessToolPolicy: (sessionId: string, tool: Pick<ToolDefinition, 'name' | 'tags'>) => boolean;
+    harnessToolPolicy: (sessionId: string, tool: Pick<ToolDefinition, 'name' | 'access'>) => boolean;
     harnessTools: ToolPort;
   }
 }

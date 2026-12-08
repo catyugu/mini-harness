@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ConversationPermission } from '../shared/permissions.ts';
+import type { ConversationPermission, EffectivePermission } from '../shared/permissions.ts';
 import { bindPopover, fromMarkup, scopedElements } from '@mini-harness/ui-components';
 import { icon } from '@mini-harness/ui-components';
 
@@ -13,41 +13,37 @@ export function registerPermissionsView(ctx: Context) {
         const node = fromMarkup(`<div>
               <button id="permissionSelect" class="permission-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="permissionResults"></button>
               <div id="permissionPicker" class="ui-popover permission-picker" popover="auto">
-                <div id="permissionResults" role="listbox" aria-label="Conversation permissions"></div>
+                <div id="permissionResults" role="listbox" aria-label="Tool access"></div>
               </div>
     </div>`);
         const { element } = scopedElements(node);
         const permissionButton = element<'button'>('permissionSelect');
         const permissionPopup = element('permissionPicker');
         const permissionResults = element('permissionResults');
-        const permissionLabels: Record<ConversationPermission, string> = {
-          standard: 'Standard',
+        const permissionLabels: Record<EffectivePermission, string> = {
+          normal: 'Normal',
           readOnly: 'Read-only',
-          fullAccess: 'Full access',
+          inheritedReadOnly: 'Read-only',
         };
         let saving = false;
         const permissionOptions: Array<{ value: ConversationPermission; description: string }> = [
-          {
-            value: 'fullAccess',
-            description: 'Run enabled tools without optional policy restrictions',
-          },
-          {
-            value: 'standard',
-            description: 'Run enabled tools with their standard policies',
-          },
-          { value: 'readOnly', description: 'Only tools declared read-only' },
+          { value: 'normal', description: 'Use enabled tools' },
+          { value: 'readOnly', description: 'Hide tools requiring normal access' },
         ];
         function renderPermission() {
           const current = permissions.get();
           permissionButton.disabled = saving || current === undefined;
           const label = current === undefined ? 'Unavailable' : permissionLabels[current];
           permissionButton.replaceChildren(
-            icon(current === 'readOnly' ? 'lock' : current === 'fullAccess' ? 'unlock' : 'shield'),
+            icon(current === 'normal' ? 'unlock' : 'lock'),
             document.createTextNode(label),
             icon('chevron'),
           );
-          permissionButton.setAttribute('aria-label', 'Permissions: ' + label);
-          permissionButton.title = 'Conversation permissions: ' + label;
+          permissionButton.setAttribute('aria-label', 'Tool access: ' + label);
+          permissionButton.title =
+            current === 'inheritedReadOnly'
+              ? 'Tool access: Read-only (parent conversation)'
+              : 'Tool access: ' + label;
           if (current === undefined) {
             if (permissionPopup.matches(':popover-open')) permissionPopup.hidePopover();
             permissionResults.replaceChildren();
@@ -59,11 +55,14 @@ export function registerPermissionsView(ctx: Context) {
               option.type = 'button';
               option.className = 'permission-option';
               option.setAttribute('role', 'option');
-              option.setAttribute('aria-selected', String(value === current));
+              const inherited = current === 'inheritedReadOnly';
+              option.disabled = inherited;
+              option.setAttribute('aria-selected', String(value === (inherited ? 'readOnly' : current)));
               const name = document.createElement('strong');
               name.textContent = permissionLabels[value];
               const details = document.createElement('small');
-              details.textContent = description;
+              details.textContent =
+                inherited && value === 'normal' ? 'Restricted by a parent conversation' : description;
               option.append(name, details);
               option.onclick = async () => {
                 permissionPopup.hidePopover();

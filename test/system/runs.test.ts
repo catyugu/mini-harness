@@ -208,6 +208,7 @@ test(
     let executions = 0;
     app.runtime.ctx.harnessTools.register({
       name: 'write_once',
+      access: 'normal',
       description: 'Record a side effect',
       parameters: { type: 'object' },
       async execute() {
@@ -815,6 +816,7 @@ test(
     const sessions = ctx.harnessSessions;
     const remove = ctx.harnessTools.register({
       name: 'hold_tool',
+      access: 'normal',
       description: 'Wait for cleanup',
       parameters: { type: 'object' },
       async execute(_, { signal }) {

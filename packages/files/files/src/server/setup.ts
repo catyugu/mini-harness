@@ -3,7 +3,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions/records';
 import { resolve } from 'node:path';
 import type { Context } from 'mini-harness/cordis';
-import { fileTools, fileToolNames } from './tools.ts';
+import { fileTools } from './tools.ts';
 import { WorkspaceSearch } from './search.ts';
 import { containsPath } from '@mini-harness/platform/paths';
 import { realpathSync } from 'node:fs';
@@ -12,8 +12,7 @@ export function setup(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
   const state = realpathSync.native(ctx.harnessState.paths.home);
 
-  for (const [index, name] of fileToolNames.entries()) {
-    const writes = name === 'edit' || name === 'write';
+  for (const [name, bind] of Object.entries(fileTools)) {
     ctx.effect(() =>
       ctx.harnessTools.register({
         name,
@@ -27,20 +26,12 @@ export function setup(ctx: Context) {
             if (!files) throw new DomainError('unavailable', 'File access is unavailable');
             return files;
           };
-          const tool = fileTools(
-            root,
-            () => rootedFileAccess(access(), root, { exclude: (path) => containsPath(state, path) }),
-            () => explicitFileReader(access(), root),
-          )[index];
-          return {
-            ...tool,
-            tags: writes ? undefined : ['readOnly'],
-            async execute(...args: Parameters<typeof tool.execute>) {
-              const result = await tool.execute(...args);
-              if (writes && result.state === 'finished') ctx.emit('workspace/files-changed', workspaceId);
-              return result;
-            },
-          };
+          return bind({
+            cwd: root,
+            access: () => rootedFileAccess(access(), root, { exclude: (path) => containsPath(state, path) }),
+            explicit: () => explicitFileReader(access(), root),
+            changed: () => ctx.emit('workspace/files-changed', workspaceId),
+          });
         },
       }),
     );

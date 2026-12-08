@@ -15,7 +15,6 @@ const Config = defineConfig({
         ),
       ),
       timeoutMs: Type.Integer(shellLimits.timeoutMs),
-      approvalTimeoutMs: Type.Integer(shellLimits.approvalTimeoutMs),
       maxOutputBytes: Type.Integer(shellLimits.maxOutputBytes),
     },
     { additionalProperties: false },
@@ -23,12 +22,12 @@ const Config = defineConfig({
 });
 
 export const metadata = {
-  publicConfig: ['shell', 'executables', 'timeoutMs', 'approvalTimeoutMs', 'maxOutputBytes'],
+  publicConfig: ['shell', 'executables', 'timeoutMs', 'maxOutputBytes'],
 };
 
 const plugin: Plugin.Object = {
   Config,
-  inject: ['harnessSessions', 'harnessProcess', 'harnessTools', 'harnessProfileScopes'],
+  inject: ['harnessSessions', 'harnessProcess', 'harnessTools', 'harnessProfileScopes', 'harnessApprovals'],
   provide: ['harnessTerminal'],
   apply: setup,
 };

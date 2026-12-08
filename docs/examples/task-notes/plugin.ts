@@ -62,6 +62,7 @@ export function apply(ctx: Context) {
       resolve(sessionId): ToolDefinition {
         return {
           name: 'save_task_note',
+          access: 'normal',
           description: 'Record one line of task progress.',
           parameters: {
             type: 'object',

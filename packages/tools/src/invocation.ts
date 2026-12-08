@@ -1,6 +1,6 @@
 import { isTextImageContent, toolResultStates } from '@mini-harness/llm/api';
 import { Check } from 'typebox/value';
-import { type ResolvedTool, type ToolInvocation, type ToolResult } from './api.ts';
+import { ToolDenied, type ResolvedTool, type ToolInvocation, type ToolResult } from './api.ts';
 
 export function toolAvailable(tool: ResolvedTool) {
   return tool.binding.available();
@@ -20,16 +20,27 @@ export async function executePreparedTool(
   options: ToolInvocation & { signal: AbortSignal },
 ): Promise<ToolResult> {
   const { signal, update, write, waitFor, ...metadata } = options;
-  signal.throwIfAborted();
-  if (!toolAvailable(tool)) throw new Error('Tool is no longer available: ' + tool.name);
-  const result = await tool.execute(args, {
-    callId,
-    ...metadata,
-    signal,
-    waitFor: waitFor && ((id) => waitFor(id, signal)),
-    update: update ?? (() => {}),
-    write: write ?? (() => {}),
-  });
+  const assertAllowed = () => {
+    signal.throwIfAborted();
+    if (!toolAvailable(tool)) throw new Error('Tool is no longer available: ' + tool.name);
+    if (!tool.binding.allowed()) throw new ToolDenied('Tool denied by conversation policy: ' + tool.name);
+  };
+  let result: ToolResult;
+  try {
+    assertAllowed();
+    result = await tool.execute(args, {
+      callId,
+      ...metadata,
+      signal,
+      assertAllowed,
+      waitFor: waitFor && ((id) => waitFor(id, signal)),
+      update: update ?? (() => {}),
+      write: write ?? (() => {}),
+    });
+  } catch (error) {
+    if (!(error instanceof ToolDenied)) throw error;
+    return { state: 'denied', content: [{ type: 'text', text: error.message }] };
+  }
   if (!result || !toolResultStates.includes(result.state) || !isTextImageContent(result.content))
     throw new Error('Invalid result from tool: ' + tool.name);
   return result;

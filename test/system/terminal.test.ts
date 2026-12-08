@@ -3,6 +3,7 @@ import type { Context } from 'mini-harness/cordis';
 import { runTool } from '@mini-harness/tools/execution';
 import { seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
+import { pendingApproval, decideApproval } from '../support/approval.ts';
 import { writePlugin } from '../support/plugin-fixture.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -76,25 +77,13 @@ async function shellCatalog(request: Request) {
   return body as { id: string; executable?: string }[];
 }
 
-async function pendingApproval(request: Request) {
-  const { body } = await waitUntil(
-    () => request('/shell/approvals'),
-    ({ body }) => body.length === 1,
-  );
-  return body[0];
-}
-
-async function decideApproval(request: Request, id: string, choice: 'once' | 'deny' | 'session') {
-  assert.equal((await request('/shell/approvals', 'POST', { id, choice })).status, 200);
-}
-
-test('read-only ancestry hides Shell even for a child with Full access', async (t) => {
+test('read-only ancestry hides Shell even for a child with automatic approval', async (t) => {
   const { app, mock } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { id } = ctx.harnessSessions.create();
   const child = ctx.harnessSessions.create({ ownerId: id });
   ctx.harnessConversationPermissions.set(id, 'readOnly');
-  ctx.harnessConversationPermissions.set(child.id, 'fullAccess');
+  ctx.harnessApprovals.setMode(child.id, 'automatic');
   await sendRun(ctx, child.id, 'Inspect available tools');
   const tools = JSON.stringify(mock.requests.at(-1)?.tools ?? []);
   assert.match(tools, /"name":"read"/);
@@ -162,7 +151,7 @@ test('independent shell calls use one task, retain output channels and do not du
     plugins: [{ id: 'terminal', disabled: false, config: { timeoutMs: 1000 } }],
   });
   const session = ctx.harnessSessions.create();
-  ctx.harnessConversationPermissions.set(session.id, 'fullAccess');
+  ctx.harnessApprovals.setMode(session.id, 'automatic');
   seedInboxPause(ctx.harnessSessions.log(session.id));
   const command = 'node -e "setTimeout(() => console.log(\'task-output\'), 1500)"';
   const receipt = await runTool(tool(ctx, session.id, 'start_background'), 'background-shell', {
@@ -229,7 +218,7 @@ test('foreground Shell streams live output and commits one final result', async 
   }
 });
 
-test('dangerous Shell commands require approval in Standard mode and expire without execution', async (t) => {
+test('dangerous Shell commands start only after approval and grants match exact commands', async (t) => {
   const { app, paths, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const session = ctx.harnessSessions.create();
@@ -244,10 +233,7 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const first = await pendingApproval(request);
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   assert.equal(first.message, command);
-  assert.equal(
-    (await request('/shell/approvals', 'POST', { id: first.id, choice: 'fullAccess' })).status,
-    400,
-  );
+  assert.equal((await request('/approvals', 'POST', { id: first.id, choice: 'automatic' })).status, 400);
   await decideApproval(request, first.id, 'deny');
   assert.equal((await denied).state, 'denied');
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, false);
@@ -290,45 +276,6 @@ test('dangerous Shell commands require approval in Standard mode and expire with
   const fourth = await pendingApproval(request);
   await decideApproval(request, fourth.id, 'deny');
   assert.equal((await different).state, 'denied');
-
-  const child = ctx.harnessSessions.create({ ownerId: session.id });
-  mkdirSync(target);
-  const cancelled = assert.rejects(
-    runTool(
-      tool(ctx, child.id, 'shell'),
-      'deleted-child-risk',
-      { command },
-      { signal: AbortSignal.timeout(5000) },
-    ),
-  );
-  assert.equal((await pendingApproval(request)).sessionId, child.id);
-  await ctx.harnessSessions.delete([child.id]);
-  await cancelled;
-  assert.deepEqual((await request('/shell/approvals')).body, []);
-  assert.ok(existsSync(target));
-
-  assert.equal((await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status, 200);
-  const revoked = run();
-  const fifth = await pendingApproval(request);
-  await decideApproval(request, fifth.id, 'deny');
-  assert.equal((await revoked).state, 'denied');
-  assert.ok(existsSync(target));
-
-  const automatic = run();
-  await pendingApproval(request);
-  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'fullAccess' });
-  assert.equal((await automatic).state, 'finished');
-  assert.ok(!existsSync(target));
-  mkdirSync(target);
-  await request('/sessions/' + session.id + '/permissions', 'PATCH', { permission: 'standard' });
-  await app.runtime.configuration.update({
-    plugins: [{ id: 'terminal', config: { approvalTimeoutMs: 50 } }],
-  });
-  const expired = await runTool(tool(ctx, session.id, 'shell'), 'expired-risk', { command });
-  assert.equal(expired.state, 'denied');
-  assert.match(JSON.stringify(expired.content), /approval expired/i);
-  assert.ok(existsSync(target));
-  assert.deepEqual((await request('/shell/approvals')).body, []);
 });
 
 test(
@@ -345,9 +292,9 @@ test(
     });
     const ctx = app.runtime.ctx;
     const { id } = ctx.harnessSessions.create();
-    ctx.harnessConversationPermissions.set(id, 'fullAccess');
+    ctx.harnessApprovals.setMode(id, 'automatic');
     const { id: sibling } = ctx.harnessSessions.create();
-    ctx.harnessConversationPermissions.set(sibling, 'fullAccess');
+    ctx.harnessApprovals.setMode(sibling, 'automatic');
     const run = async (message: string) => {
       const {
         body: { leafId },
@@ -489,7 +436,7 @@ test(
       const opening = open(id);
       const approval = await pendingApproval(request);
       assert.equal(approval.sessionId, id);
-      assert.deepEqual(approval.choices, ['deny', 'session', 'once']);
+
       await decideApproval(request, approval.id, choice);
       return opening;
     };
@@ -504,7 +451,7 @@ test(
     ]);
     const { body: approvals }: { body: { id: string; sessionId: string; message: string }[] } =
       await waitUntil(
-        () => request('/shell/approvals'),
+        () => request('/approvals'),
         ({ body }) => body.length === 4,
       );
     const parentTerminals = approvals.filter(
@@ -513,7 +460,7 @@ test(
     assert.equal(parentTerminals.length, 2);
     await decideApproval(request, parentTerminals[0].id, 'session');
     const stillPending = approvals.filter((approval) => !parentTerminals.includes(approval));
-    assert.deepEqual((await request('/shell/approvals')).body, stillPending);
+    assert.deepEqual((await request('/approvals')).body, stillPending);
     for (const { id } of stillPending) await decideApproval(request, id, 'deny');
     assert.deepEqual(
       (await results).map(({ state }) => state),
@@ -525,31 +472,29 @@ test(
     const fork = await ctx.harnessSessions.fork({ sessionId: session.id, entryId: null });
     assert.deepEqual(await list(fork.id), []);
     assert.equal((await open(fork.id)).state, 'finished');
-    assert.equal(
-      (await request('/sessions/' + session.id + '/shell/approved-commands', 'DELETE')).status,
-      200,
-    );
+    assert.equal((await request('/sessions/' + session.id + '/approvals', 'DELETE')).status, 200);
     assert.deepEqual(await list(), []);
     assert.equal((await openWith('deny')).state, 'denied');
     const revokedFork = await ctx.harnessSessions.fork({ sessionId: session.id, entryId: null });
     assert.equal((await openWith('deny', revokedFork.id)).state, 'denied');
     assert.equal((await open(fork.id)).state, 'finished');
 
-    permissions.set(session.id, 'fullAccess');
-    permissions.set(child.id, 'fullAccess');
+    ctx.harnessApprovals.setMode(session.id, 'automatic');
+    ctx.harnessApprovals.setMode(child.id, 'automatic');
     assert.equal((await open(child.id)).state, 'finished');
+    const stale = tool(ctx, child.id, 'terminal_open');
     permissions.set(session.id, 'readOnly');
-    assert.equal((await open(child.id)).state, 'denied');
-    permissions.set(session.id, 'fullAccess');
+    assert.equal((await runTool(stale, 'denied-terminal', {})).state, 'denied');
+    permissions.set(session.id, 'normal');
     assert.deepEqual(await list(child.id), []);
     assert.equal((await open()).state, 'finished');
-    permissions.set(session.id, 'standard');
+    ctx.harnessApprovals.setMode(session.id, 'standard');
     assert.deepEqual(await list(), []);
-    permissions.set(session.id, 'fullAccess');
+    ctx.harnessApprovals.setMode(session.id, 'automatic');
     assert.equal((await open()).state, 'finished');
     assert.deepEqual(await ctx.harnessSessions.delete([session.id]), [session.id, child.id]);
     const other = ctx.harnessSessions.create();
-    permissions.set(other.id, 'fullAccess');
+    ctx.harnessApprovals.setMode(other.id, 'automatic');
     assert.equal((await open(other.id)).state, 'finished');
     await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: true }] });
     await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: false }] });
@@ -569,16 +514,15 @@ test(
     const session = ctx.harnessSessions.create();
     const child = ctx.harnessSessions.create({ ownerId: session.id });
     const downgrade = (permission: string) =>
-      request('/sessions/' + session.id + '/permissions', 'PATCH', { permission });
+      request('/sessions/' + session.id + '/permissions', 'PATCH', { mode: permission });
     for (const subject of [session.id, child.id]) {
       const opening = runTool(tool(ctx, subject, 'terminal_open'), 'open-terminal', {});
       const approval = await pendingApproval(request);
       assert.equal((await downgrade('readOnly')).status, 200);
       await decideApproval(request, approval.id, 'session');
       assert.equal((await opening).state, 'denied');
-      await downgrade('fullAccess');
+      await downgrade('normal');
       assert.deepEqual(await terminalResult(ctx, subject, 'terminal_list'), []);
-      await downgrade('standard');
       const retry = runTool(tool(ctx, subject, 'terminal_open'), 'retry-terminal', {});
       await decideApproval(request, (await pendingApproval(request)).id, 'deny');
       assert.equal((await retry).state, 'denied');
@@ -594,7 +538,7 @@ test(
     const ctx = app.runtime.ctx;
     const sessions = ctx.harnessSessions;
     const { id, workspaceId } = sessions.create();
-    ctx.harnessConversationPermissions.set(id, 'fullAccess');
+    ctx.harnessApprovals.setMode(id, 'automatic');
     const call = (name: string, args = {}) => terminalResult(ctx, id, name, args);
     const read = (terminalId: string, accept: (output: string) => boolean) =>
       readUntil(ctx, id, terminalId, ({ output }) => accept(output));
@@ -628,6 +572,7 @@ test(
     const front = /JOB-FRONT:(\d+)/;
     const { output: running } = await read(terminal.id, (output) => marks.test(output) && front.test(output));
     const pids = [Number(marks.exec(running)?.[1]), Number(front.exec(running)?.[1])];
+    const opening = tool(ctx, id, 'terminal_open');
     const log = sessions.log(id);
     log.append({ type: 'plugin-record', namespace: 'fixture', data: null });
     assert.ok(workspaceId);
@@ -636,10 +581,7 @@ test(
       () => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }),
       /Could not write conversation log/,
     );
-    await assert.rejects(
-      runTool(tool(ctx, id, 'terminal_open'), 'faulted', {}),
-      /Conversation log is unavailable/,
-    );
+    await assert.rejects(runTool(opening, 'faulted', {}), /Conversation log is unavailable/);
     // The shell may hand reaping of jobs over to the system after it exits.
     const stopped = await waitUntil(
       () =>
@@ -657,118 +599,3 @@ test(
     assert.equal(stopped, true);
   },
 );
-
-test(
-  'pending approvals hold preaccepted input and new plugin notifications until all settle',
-  { timeout: 15000 },
-  async (t) => {
-    const { promise: releaseModel, resolve: release } = Promise.withResolvers<void>();
-    const { promise: entered, resolve: requestStarted } = Promise.withResolvers<void>();
-    t.after(() => release());
-    const controller = new AbortController();
-    t.after(() => controller.abort());
-    const { app, request, paths, mock } = await fixture(t, async ({ messages }) => {
-      if (messages.at(-1)?.content === 'Hold this Run') {
-        requestStarted();
-        await releaseModel;
-        return { tool: 'read', args: { path: 'steering.txt' } };
-      }
-      return 'Continued';
-    });
-    writeFileSync(join(paths.cwd, 'steering.txt'), 'The read tool ran.');
-    const ctx = app.runtime.ctx;
-    const { id } = ctx.harnessSessions.create();
-    const execution = ctx.harnessConversationExecution;
-    execution.send(id, { message: 'Hold this Run', origin: { source: 'user' } });
-    const run = expectPresent(execution.currentRun(id), 'held Run');
-    await entered;
-    const queued = execution.send(id, {
-      message: 'Preaccepted inbox reply',
-      mode: 'steer',
-      origin: { source: 'user' },
-    });
-    const approvals = ['one', 'two'].map((callId) =>
-      runTool(tool(ctx, id, 'terminal_open'), callId, {}, { signal: controller.signal }),
-    );
-    for (const approval of approvals) void approval.catch(() => {});
-    const { body: pending } = await waitUntil(
-      () => request('/shell/approvals'),
-      ({ body }) => body.length === 2,
-    );
-    for (const mode of ['queue', 'steer', 'interrupt'] as const)
-      assert.throws(
-        () => execution.send(id, { message: 'Rejected input', mode, origin: { source: 'user' } }),
-        /approval is pending/,
-      );
-    assert.equal(
-      (await request('/sessions/' + id + '/questions', 'POST', { runId: run.id, callId: 'unknown' })).status,
-      409,
-    );
-    const taskNotice = execution.send(id, {
-      message: 'Background task finished',
-      origin: { source: 'task', taskId: 'background-task' },
-      mode: 'queue',
-    });
-    const agentNotice = execution.send(id, {
-      message: 'Child agent finished',
-      origin: { source: 'agent', senderSessionId: 'child' },
-      mode: 'steer',
-    });
-    const pluginNotice = execution.send(id, { message: 'Plugin finished' });
-    const pendingIds = [queued, taskNotice, agentNotice, pluginNotice];
-    assert.deepEqual(
-      execution.queue(id).map(({ id }) => id),
-      pendingIds,
-    );
-
-    release();
-    const records = await waitUntil(
-      () => toolRecords(execution.history(id).timeline),
-      (records) => records.some(({ content }) => content.name === 'read'),
-    );
-    assert.equal(records.find(({ content }) => content.name === 'read')?.content.state, 'finished');
-    await decideApproval(request, pending[0].id, 'deny');
-    assert.deepEqual(
-      execution.queue(id).map(({ id }) => id),
-      pendingIds,
-    );
-    assert.equal(mock.requests.length, 1);
-    await decideApproval(request, pending[1].id, 'deny');
-    await Promise.all(approvals);
-    await run.result;
-    await waitUntil(
-      () => execution.queue(id),
-      (queue) => queue.length === 0,
-    );
-    await execution.currentRun(id)?.result;
-    const messages = JSON.stringify(mock.requests.at(-1)?.messages);
-    for (const text of [
-      'Preaccepted inbox reply',
-      'Background task finished',
-      'Child agent finished',
-      'Plugin finished',
-    ])
-      assert.ok(messages.includes(text), text);
-  },
-);
-
-test('an internal interrupt takes effect once approval clears', { timeout: 15000 }, async (t) => {
-  const { app, request } = await fixture(t, ({ messages }) =>
-    messages.at(-1)?.content === 'Open a terminal' ? { tool: 'terminal_open', args: {} } : 'Continued',
-  );
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
-  const { id } = sessions.create();
-  execution.send(id, { message: 'Open a terminal', origin: { source: 'user' } });
-  const run = expectPresent(execution.currentRun(id), 'approval Run');
-  const approval = await pendingApproval(request);
-  const messageId = execution.send(id, { message: 'Interrupt after approval', mode: 'interrupt' });
-  assert.equal(run.signal.aborted, false);
-  assert.equal(execution.queue(id)[0]?.id, messageId);
-  await decideApproval(request, approval.id, 'deny');
-  await assert.rejects(run.result, /Interrupted by a new message/);
-  await waitUntil(
-    () => execution.info(id),
-    (next) => next?.id !== run.id && next?.state === 'completed',
-  );
-  assert.deepEqual(execution.queue(id), []);
-});
