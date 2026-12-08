@@ -34,7 +34,9 @@ type MessageRecord =
       selection?: never;
     };
 
-export function isUserRecord(record?: StoredData<MessageRecord>): record is StoredData<UserMessageRecord> {
+export function isUserRecord(
+  record: StoredData<MessageRecord> | undefined,
+): record is StoredData<UserMessageRecord> {
   return record?.message.role === 'user';
 }
 
@@ -100,7 +102,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
       !selection.model.provider ||
       typeof selection.model.id !== 'string' ||
       !selection.model.id ||
-      (selection.thinkingLevel !== null && !isThinkingLevel(selection.thinkingLevel)))
+      (selection.thinkingLevel !== undefined && !isThinkingLevel(selection.thinkingLevel)))
   )
     throw new Error('Invalid transcript model selection');
 }
@@ -109,7 +111,7 @@ export class InvalidTranscript extends Error {}
 
 const decoded = new WeakMap<SessionEntry, StoredData<MessageRecord>>();
 
-export function transcriptMessage(entry?: SessionEntry): StoredData<MessageRecord> | undefined {
+export function transcriptMessage(entry: SessionEntry | undefined): StoredData<MessageRecord> | undefined {
   if (!entry) return;
   const cached = decoded.get(entry);
   if (cached) return cached;

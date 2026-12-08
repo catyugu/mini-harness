@@ -35,7 +35,7 @@ test('native records survive reopen and reads cannot mutate the log', async (t) 
   assert.ok(snapshot.type === 'plugin-record');
   assert.throws(() => ((snapshot.data as typeof payload).nested.value = 'reader edit'), TypeError);
   assert.strictEqual(log.entry(snapshot.id), snapshot);
-  assert.strictEqual(log.branch(log.leafId)[1], snapshot);
+  assert.strictEqual(log.branch()[1], snapshot);
   const restored = reopen();
   assert.deepEqual(restored.entry(id, snapshot.id), snapshot);
   assert.deepEqual(restored.inspectLog(id, notes), ['question', { nested: { value: 'answer' } }]);
@@ -88,7 +88,7 @@ test('display records resolve explicitly selected content on the committed branc
     data: { note: 'Done' },
     displays: [{ owner, kind: 'progress', title: 'Progress', source: ['data', 'note'] }],
   });
-  const branch = reopen().inspectLog(id, (history) => history.branch(history.leafId));
+  const branch = reopen().inspectLog(id, (history) => history.branch());
   assert.deepEqual(
     branch.flatMap((entry) => displayRecords(entry)),
     [

@@ -59,7 +59,7 @@ export const fileTools = {
       async execute({ path, offset = 1, limit = 2000 }, { signal }) {
         const files = explicit();
         signal.throwIfAborted();
-        const bytes = await readLimited(files, path, signal).catch((error: unknown) => {
+        const bytes = await readLimited(files, path, undefined, signal).catch((error: unknown) => {
           if (error instanceof FileTypeError && error.kind === 'directory')
             throw new DomainError(
               'invalid_input',
@@ -140,7 +140,7 @@ export const fileTools = {
       async execute({ path, edits }, { signal, assertAllowed }) {
         const files = access();
         signal.throwIfAborted();
-        let text = textFile(await readLimited(files, path, signal));
+        let text = textFile(await readLimited(files, path, undefined, signal));
         for (const { oldText, newText } of edits) {
           const index = text.indexOf(oldText);
           if (index === -1) throw new Error('Text to replace was not found in ' + path);

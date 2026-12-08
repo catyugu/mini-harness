@@ -33,7 +33,7 @@ test('workspace registration, session navigation and scoped tools leave an activ
   });
   const first = '/workspaces/' + app.runtime.ctx.harnessWorkspaces.defaultId;
   await assert.rejects(
-    app.runtime.ctx.harnessSessions.create({ placement: { workspaceId: 'f'.repeat(32) } }),
+    app.runtime.ctx.harnessSessions.create({ workspaceId: 'f'.repeat(32) }),
     /Workspace not found/,
   );
   const next = join(root, 'second');
@@ -86,14 +86,14 @@ test('workspace registration, session navigation and scoped tools leave an activ
       assert.equal(event.resourceId, other.id);
       assert.equal(other.workspaceId, workspace.id);
       assert.equal(
-        (await app.runtime.ctx.harnessSessions.create({ placement: { ownerId: other.id } })).workspaceId,
+        (await app.runtime.ctx.harnessSessions.create({ ownerId: other.id })).workspaceId,
         workspace.id,
       );
       await assert.rejects(
-        app.runtime.ctx.harnessSessions.fork(
-          { sessionId: session.id, entryId: null },
-          { placement: { ownerId: other.id } },
-        ),
+        app.runtime.ctx.harnessSessions.create({
+          ownerId: other.id,
+          workspaceId: session.workspaceId,
+        }),
         /does not match its owner/,
       );
       assert.deepEqual(
@@ -155,7 +155,7 @@ test('workspace removal requires the authoritative session provider', async (t) 
   const ctx = app.runtime.ctx;
   const workspaces = ctx.harnessWorkspaces;
   const workspaceId = expectPresent(workspaces.defaultId, 'startup workspace');
-  const session = await ctx.harnessSessions.create({ placement: { workspaceId } });
+  const session = await ctx.harnessSessions.create({ workspaceId });
   await app.runtime.configuration.update({ plugins: [{ id: 'sessions', disabled: true }] });
   await assert.rejects(workspaces.remove(workspaceId), /Session removal authority is unavailable/);
   assert.equal(workspaces.get(workspaceId).id, workspaceId);

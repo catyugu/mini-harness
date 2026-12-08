@@ -20,7 +20,7 @@ export interface ProfileScopes {
   changed(address: ScopeAddress): Promise<void>;
   /** Wait for the composition from a runtime handler, subject to cancellation. */
   resolve(address: ScopeAddress, signal?: AbortSignal): Promise<Context>;
-  context(address?: ScopeAddress): Context;
+  context(address?: ScopeAddress | null): Context;
   address(address: ScopeAddress): readonly ScopeAddress[];
   forget(keys: readonly ScopeAddress[], signal: AbortSignal): Promise<void>;
 }

@@ -36,7 +36,7 @@ type ProjectMessages = RequestPreparation['projectMessages'];
 
 function pendingInputStart(log: SessionLogPort, projection: SessionContext) {
   const pending = new Set<string>();
-  for (const entry of log.branch(log.leafId).reverse()) {
+  for (const entry of log.branch().reverse()) {
     const message = transcriptMessage(entry)?.message;
     if (!message) continue;
     if (message.role === 'assistant' && !assistantFailed(message)) break;

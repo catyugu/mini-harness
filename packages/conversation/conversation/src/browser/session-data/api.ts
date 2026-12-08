@@ -3,7 +3,7 @@ import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/
 
 export interface SessionsData {
   get(): readonly SessionSummary[];
-  find(id?: string): SessionSummary | undefined;
+  find(id: string | undefined): SessionSummary | undefined;
   refresh(id: string): Promise<void>;
   readAttachment(sessionId: string, attachmentId: string, signal: AbortSignal): Promise<string>;
   subscribe(listener: () => void, signal: AbortSignal): void;

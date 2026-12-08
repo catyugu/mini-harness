@@ -15,7 +15,7 @@ type ToolRecord =
 
 const namespace = 'tools/journal';
 
-export function toolRecord(entry?: SessionEntry) {
+export function toolRecord(entry: SessionEntry | undefined) {
   const record = recordIn<ToolRecord>(entry, namespace);
   if (!record) return;
   const { data, id, parentId } = record;
@@ -48,7 +48,7 @@ export function acceptToolResult(
   const { result, runId: owner } = execution(log, executionId);
   if (owner !== runId) throw new Error('Tool result does not belong to this run');
   validateNativeMessage({ ...result, content });
-  if (!log.branch(log.leafId).some(({ id }) => id === executionId))
+  if (!log.branch().some(({ id }) => id === executionId))
     throw new Error('Tool acceptance does not belong to the execution branch');
   const data: ToolRecord = {
     type: 'accepted',
@@ -61,7 +61,7 @@ export function acceptToolResult(
 
 export function storedMessage(
   log: Pick<SessionLogReader, 'entry'>,
-  entry?: SessionEntry,
+  entry: SessionEntry | undefined,
   raw = false,
 ): { message: NativeMessage; runId: string } | undefined {
   const message = transcriptMessage(entry);

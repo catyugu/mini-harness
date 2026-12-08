@@ -7,7 +7,7 @@ import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
-import { parseModelOptions } from '@mini-harness/llm/options';
+import { validateModelOptions } from '@mini-harness/llm/options';
 import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, recoverInput } from './inputs.ts';
 import {
@@ -18,14 +18,7 @@ import {
   inboxProjection,
   inboxRecord,
 } from './inbox.ts';
-import {
-  isRunning,
-  messageModes,
-  recordPublisher,
-  type RunEvent,
-  type RunInfo,
-  type RunStatus,
-} from './shared/stream.ts';
+import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { projectTool, type ToolContentProjection } from './tool-projection.ts';
@@ -182,9 +175,9 @@ export class ConversationExecution implements ConversationExecutionPort {
       sessionId: id,
       state,
       createdAt,
-      startedAt: startedAt ?? null,
-      finishedAt: finishedAt ?? null,
-      error: error ?? null,
+      startedAt,
+      finishedAt,
+      error,
       inputEntryId: run.inputEntryId,
       answerEntryId: run.answerEntryId,
       sequence: run.sequence,
@@ -208,7 +201,7 @@ export class ConversationExecution implements ConversationExecutionPort {
             this.ctx.logger.error('Could not record run ' + task.id, error);
           }
         }
-        run.publish({ type: 'run', run: { ...info, retryable: false } });
+        run.publish({ type: 'run', run: info });
       }
     } finally {
       if (ended) {
@@ -246,21 +239,22 @@ export class ConversationExecution implements ConversationExecutionPort {
     return runs;
   }
 
-  info(id: string): RunStatus | undefined {
+  info(id: string) {
     const run = this.activeRuns.get(id);
-    if (run) return { ...this.projectRun(id, run), retryable: false };
+    if (run) return this.projectRun(id, run);
     if (this.registry.logError(id)) return;
     const position = this.registry.historyPosition(id);
     if (!position) return;
     const runs = this.runHistory(id, position);
     if (!runs) return;
     const latest = runs.latest(position);
-    if (!latest) return;
-    const retryable =
-      latest.state === 'failed' &&
+    if (
+      latest?.state === 'failed' &&
       (latest.inputEntryId !== null ||
-        this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined));
-    return { ...latest, retryable };
+        this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined))
+    )
+      return { ...latest, retryable: true } as const;
+    return latest;
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
@@ -315,24 +309,18 @@ export class ConversationExecution implements ConversationExecutionPort {
     input: Omit<RunSubmission, 'target'> & { mode: NonNullable<RunSubmission['mode']> },
   ): PreparedSubmission {
     this.assertOpen();
-    const { mode, origin = { source: 'plugin' }, messageId = randomUUID() } = input;
+    const { model, thinkingLevel, mode, origin = { source: 'plugin' }, messageId = randomUUID() } = input;
     if (!isInputOrigin(origin)) throw new DomainError('invalid_input', 'Invalid input origin');
     if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
-    const modelOptions = parseModelOptions(input);
+    validateModelOptions(model, thinkingLevel);
     const { files, ...prepared } = prepareInput(input.message, input.attachments);
     return {
       messageId,
       record: inboxRecord({
         type: 'enqueue',
-        item: {
-          ...prepared,
-          id: messageId,
-          mode,
-          origin,
-          modelOptions,
-        },
+        item: { ...prepared, id: messageId, mode, origin, model, thinkingLevel },
       }),
       attachments: files,
     };
@@ -461,7 +449,7 @@ export class ConversationExecution implements ConversationExecutionPort {
 
   private interruptedRun(log: SessionLogReader, run: RunInfo): RunInfo {
     const input = log
-      .branch(log.leafId)
+      .branch()
       .reverse()
       .find((entry) => {
         const message = transcriptMessage(entry);
@@ -552,21 +540,22 @@ export class ConversationExecution implements ConversationExecutionPort {
       });
   }
 
-  private projectHistory(id: string, log: SessionLogReader, leafId: string | null) {
+  private projectHistory(id: string, leafId?: string | null) {
+    this.registry.assertAvailable(id);
     const position = this.registry.historyPosition(id);
-    const runs = position && this.runHistory(id, position, log);
-    return projectTimeline(log, leafId, this.toolContent(id), runs);
+    return this.registry.inspectLog(id, (log) => {
+      const runs = position && this.runHistory(id, position, log);
+      return projectTimeline(log, runs, leafId, this.toolContent(id));
+    });
   }
 
-  history(id: string, leafId: string | null) {
-    this.registry.assertAvailable(id);
-    return this.registry.inspectLog(id, (log) => this.projectHistory(id, log, leafId));
+  history(id: string, leafId?: string | null) {
+    return this.projectHistory(id, leafId);
   }
 
   snapshot(id: string) {
-    this.registry.assertAvailable(id);
     const active = this.activeRuns.get(id);
-    const history = this.registry.inspectLog(id, (log) => this.projectHistory(id, log, log.leafId));
+    const history = this.projectHistory(id);
     return {
       ...history,
       ...(active?.activity() ?? { partial: '', records: [] }),
@@ -613,7 +602,8 @@ export class ConversationExecution implements ConversationExecutionPort {
     return this.registry.inspectLog(id, (log) => inboxProjection(log).queue());
   }
 
-  cancelQueue(id: string, itemId?: string) {
+  cancelQueue(id: string, itemId?: string, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     this.assertOpen();
     return new Inbox(this.registry.log(id)).cancel(itemId);
   }

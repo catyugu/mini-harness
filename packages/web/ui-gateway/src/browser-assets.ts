@@ -69,7 +69,7 @@ function readBrowserAssets(
   root: string,
   entry: string,
   metadata: Record<string, unknown>,
-  styles?: readonly string[],
+  styles: readonly string[] | undefined,
 ) {
   const directory = metadata.browserDirectory;
   if (!publicPath(entry) || !['.js', '.mjs'].includes(extname(entry)))
@@ -141,7 +141,7 @@ function stylesheetPaths(value: unknown): string[] | undefined {
   return value;
 }
 
-function locateBrowser(plugin: ProfileEntry, loaded?: LoadedModule) {
+function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
   const { id, browser, browserSource, styles, stylesSource } = plugin;
   const explicit = typeof browser === 'string';
   const source = explicit ? resolveModule(browser, browserSource) : loaded?.url;

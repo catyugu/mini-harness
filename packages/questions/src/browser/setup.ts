@@ -136,7 +136,7 @@ async function setup(ctx: Context) {
       pane.querySelector('summary')?.focus({ preventScroll: true });
     };
     return toolCard({
-      input: () => 'hidden',
+      input: () => null,
       output: () => body,
       status(tool, signal) {
         const render = () => {

@@ -9,8 +9,8 @@ const readLimit = 16 * 1024 * 1024;
 export async function readLimited(
   files: Pick<RootedFileAccess, 'chunks'>,
   path: string,
-  signal?: AbortSignal,
   limit = readLimit,
+  signal?: AbortSignal,
 ) {
   const chunks: Uint8Array[] = [];
   let remaining = limit;
@@ -46,7 +46,7 @@ export class WorkspaceSearch {
     type Rules = { dir: string; matcher: ReturnType<typeof ignore> };
     const withRules = async (dir: string, inherited: Rules[]) => {
       try {
-        const rules = await readLimited(this.files, resolve(dir, '.gitignore'), signal, 128 * 1024);
+        const rules = await readLimited(this.files, resolve(dir, '.gitignore'), 128 * 1024, signal);
         return [...inherited, { dir, matcher: ignore().add(rules.toString('utf8')) }];
       } catch {
         /* An absent or unreadable optional ignore file adds no rules. */
@@ -143,7 +143,7 @@ export class WorkspaceSearch {
       if (entry.directory || (glob && !matchesGlob(glob.includes('/') ? name : entry.name, glob))) continue;
       const size = (await this.files.stat(entry.path)).size;
       if (size !== undefined && size > readLimit) continue;
-      const buffer = await readLimited(this.files, entry.path, signal);
+      const buffer = await readLimited(this.files, entry.path, readLimit, signal);
       total += buffer.length;
       if (total > 32 * 1024 * 1024)
         throw new Error('Search byte limit reached. Select a narrower directory.');

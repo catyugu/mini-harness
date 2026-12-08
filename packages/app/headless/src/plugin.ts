@@ -64,7 +64,7 @@ export default {
           const model = values.model === undefined ? undefined : parseModel(values.model);
           const message = await readPrompt(values.prompt, launch.signal);
           const { id: workspaceId } = ctx.harnessWorkspaces.register(ctx.harnessState.paths.cwd);
-          const { id: sessionId } = await ctx.harnessSessions.create({ placement: { workspaceId } });
+          const { id: sessionId } = await ctx.harnessSessions.create({ workspaceId });
           const execution = ctx.harnessConversationExecution;
           execution.send(sessionId, { message, model, origin: { source: 'user' } });
           const task = execution.currentRun(sessionId);

@@ -167,7 +167,10 @@ export function modelMessages(log: SessionLogReader, leafId = log.leafId) {
   return modelContext(log, leafId).entries.map(({ message }) => message);
 }
 
-export function transcriptSelection(log: SessionLogReader, leaf = log.leafId): ResolvedModelOptions | null {
+export function transcriptSelection(
+  log: SessionLogReader,
+  leaf = log.leafId,
+): ResolvedModelOptions | undefined {
   for (
     let entry = leaf === null ? undefined : log.entry(leaf);
     entry;
@@ -176,7 +179,6 @@ export function transcriptSelection(log: SessionLogReader, leaf = log.leafId): R
     const selection = transcriptMessage(entry)?.selection;
     if (selection) return selection;
   }
-  return null;
 }
 
 export function replaceContext(
@@ -191,5 +193,5 @@ export function replaceContext(
   const checker = new RequestMessages();
   checker.append(entries.map(({ message }) => message));
   checker.complete();
-  return log.appendAt({ type: 'plugin-record', namespace, data, displays }, leafId, leafId);
+  return log.append({ type: 'plugin-record', namespace, data, displays }, leafId);
 }

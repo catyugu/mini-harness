@@ -2,7 +2,7 @@ import type { Sessions } from '@mini-harness/sessions/records';
 import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { Attachment } from '@mini-harness/input/message';
 import { prepareInput } from '@mini-harness/input/prepare';
-import { parseModelOptions } from '@mini-harness/llm/options';
+import { validateModelOptions } from '@mini-harness/llm/options';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RetryInput, RevisionInput } from './api.ts';
 import type { RevisionSubmission } from './execution-input.ts';
@@ -20,7 +20,7 @@ export function prepareSubmission(registry: Sessions, id: string, text: string, 
 function revisionTarget(log: SessionLogReader, sourceEntryId: string) {
   if (typeof sourceEntryId !== 'string' || !entryIdPattern.test(sourceEntryId))
     throw new DomainError('invalid_input', 'Invalid revision target');
-  const source = log.branch(log.leafId).find((entry) => entry.id === sourceEntryId);
+  const source = log.branch().find((entry) => entry.id === sourceEntryId);
   const data = transcriptMessage(source);
   if (!source || !isUserRecord(data))
     throw new DomainError('invalid_input', 'User message not found on active branch');
@@ -46,12 +46,13 @@ export function prepareRevision(
   const attached = input.attachments ?? [];
   if (!Array.isArray(attached)) throw new DomainError('invalid_input', 'Invalid attachments');
   const attachments = [...target.images.filter((_, index) => !removed.includes(index)), ...attached];
-  const modelOptions = parseModelOptions(input);
+  validateModelOptions(input.model, input.thinkingLevel);
   return {
     input: {
       ...prepareSubmission(registry, log.sessionId, input.message, attachments),
       origin: { source: 'user' },
-      modelOptions,
+      model: input.model,
+      thinkingLevel: input.thinkingLevel,
     },
     revision: { parentId: target.parentId, expectedLeafId: input.expectedLeafId },
   };
@@ -61,21 +62,14 @@ function retrySubmission(registry: Sessions, run: RunInfo) {
   const { sessionId, inputEntryId } = run;
   if (inputEntryId === null) return registry.inspectLog(sessionId, (log) => failedSubmission(log, run.id));
   const input = transcriptMessage(registry.entry(sessionId, inputEntryId));
-  if (isUserRecord(input) && input.runId === run.id) {
-    const { selection } = input;
-    return {
-      original: input.presentation,
-      modelOptions: selection
-        ? { model: selection.model, thinkingLevel: selection.thinkingLevel ?? ('default' as const) }
-        : {},
-    };
-  }
+  if (isUserRecord(input) && input.runId === run.id)
+    return { original: input.presentation, ...input.selection };
 }
 
 export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | undefined {
   const submission = retrySubmission(registry, run);
   if (!submission) return;
-  const { original, modelOptions } = submission;
+  const { original, model, thinkingLevel } = submission;
   const attachments: Attachment[] = [],
     missing: string[] = [];
   for (const { name, mimeType, id } of original.attachments) {
@@ -87,6 +81,7 @@ export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | und
     message: original.userText,
     attachments,
     missing,
-    ...modelOptions,
+    model,
+    thinkingLevel,
   };
 }

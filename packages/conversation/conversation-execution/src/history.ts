@@ -16,9 +16,9 @@ const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId
 /** Project visible messages and run attribution without constructing model context. */
 export function projectTimeline(
   log: SessionLogReader,
-  leafId: string | null,
-  projectContent?: ToolContentProjection,
   runs?: RunHistory,
+  leafId = log.leafId,
+  projectContent?: ToolContentProjection,
 ) {
   const branch = log.branch(leafId);
   const branchIds = new Set(branch.map(({ id }) => id));
@@ -27,8 +27,7 @@ export function projectTimeline(
   const calls = new Map<string, unknown>();
   const toolArguments = ({ toolCallId }: NativeToolMessage, owner: string) =>
     calls.get(callKey(owner, toolCallId));
-  let model: ModelChoice | null = null,
-    thinkingLevel: ThinkingLevel | null = null;
+  let model: ModelChoice | undefined, thinkingLevel: ThinkingLevel | undefined;
   let index = 0;
   function advance(before: number) {
     for (; settlements[index] && settlements[index].seq < before; index++) {

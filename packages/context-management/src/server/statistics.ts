@@ -12,7 +12,7 @@ type Observation = { id: string; parentId: string | null } & (
   | { type: 'tool'; elapsedMs: number }
 );
 
-function addUsage(total?: TokenTotals, usage?: TokenTotals): TokenTotals | undefined {
+function addUsage(total: TokenTotals | undefined, usage: TokenTotals | undefined): TokenTotals | undefined {
   if (!usage) return total;
   return {
     input: (total?.input ?? 0) + usage.input,
@@ -25,7 +25,7 @@ function addUsage(total?: TokenTotals, usage?: TokenTotals): TokenTotals | undef
   };
 }
 
-function knownUsage(usage?: NativeUsage): TokenTotals | undefined {
+function knownUsage(usage: NativeUsage | undefined): TokenTotals | undefined {
   if (!usage || !(usage.totalTokens || usage.input || usage.cacheRead || usage.cacheWrite || usage.output))
     return;
   const { input, cacheRead, cacheWrite, output } = usage;
@@ -95,10 +95,10 @@ class BranchStatistics {
   private latencySamples = 0;
   private generationMs = 0;
   private generationTokens = 0;
-  private lastStep: string | undefined;
+  private lastStep?: string;
 
-  private assistant: { id: string; runId: string; usage: TokenTotals | undefined } | undefined;
-  private pending: { runId: string; usage: TokenTotals | undefined } | undefined;
+  private assistant?: { id: string; runId: string; usage?: TokenTotals };
+  private pending?: { runId: string; usage?: TokenTotals };
 
   append(entry: Observation) {
     const stats = this.totals;
@@ -116,7 +116,7 @@ class BranchStatistics {
         stats.modelMs = (stats.modelMs ?? 0) + entry.elapsedMs;
         const usage = knownUsage(entry.usage);
         stats.usage = addUsage(stats.usage, usage);
-        if (this.pending?.runId !== entry.taskId) this.pending = { runId: entry.taskId, usage: undefined };
+        if (this.pending?.runId !== entry.taskId) this.pending = { runId: entry.taskId };
         this.pending.usage = addUsage(this.pending.usage, usage);
         if (entry.firstTokenMs !== undefined) {
           this.latency += entry.firstTokenMs;
@@ -138,8 +138,7 @@ class BranchStatistics {
         this.pending = undefined;
         break;
       case 'assistant': {
-        if (this.assistant?.runId !== entry.runId)
-          this.assistant = { id: entry.id, runId: entry.runId, usage: undefined };
+        if (this.assistant?.runId !== entry.runId) this.assistant = { id: entry.id, runId: entry.runId };
         if (this.pending?.runId === entry.runId) {
           const usage = addUsage(this.assistant.usage, this.pending.usage);
           if (usage) this.assistant.usage = stats.assistantUsage[this.assistant.id] = usage;

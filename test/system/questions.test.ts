@@ -31,7 +31,7 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   const { app, request } = await fixture(t, reply);
   const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
-  const child = await ctx.harnessSessions.create({ placement: { ownerId: id } });
+  const child = await ctx.harnessSessions.create({ ownerId: id });
   const execution = ctx.harnessConversationExecution;
   ctx.harnessConversationPermissions.set(id, 'readOnly');
   assert.ok(!ctx.harnessTools.list({ resourceId: child.id }).some(({ name }) => name === tool));
@@ -60,12 +60,12 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   const submitted = await Promise.all([request(path, 'POST', valid), request(path, 'POST', valid)]);
   assert.deepEqual(submitted.map(({ status }) => status).sort(), [200, 409]);
   await run.result;
-  const last = toolRecords(execution.snapshot(id).timeline).at(-1)?.content;
+  const last = toolRecords(execution.history(id).timeline).at(-1)?.content;
   assert.match(JSON.stringify(last?.content), /Current module.*Skipped/);
   assert.equal((await request(path)).body.batches[0].state, 'answered');
   const followUps = () =>
     ctx.harnessSessions.inspectLog(id, (log) =>
-      log.branch(log.leafId).flatMap((entry) => {
+      log.branch().flatMap((entry) => {
         const record = transcriptMessage(entry);
         return isUserRecord(record) && record.presentation.userText.endsWith(' follow-up')
           ? [{ text: record.presentation.userText, runId: record.runId }]

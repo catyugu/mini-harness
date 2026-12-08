@@ -107,8 +107,7 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
   assert.deepEqual(commits, []);
   assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
   assert.throws(() => sessions.inspectLog(session.id, () => {}), /unavailable/);
-  const recoveredLog = sessions.log(session.id);
-  const [recovered] = recoveredLog.branch(recoveredLog.leafId);
+  const [recovered] = sessions.log(session.id).branch();
   assert.equal(recovered.seq, 1);
   assert.equal(sessions.modifiedAt(session), recovered.timestamp);
   assert.deepEqual(commits, []);
@@ -205,7 +204,7 @@ test('fresh initialization publishes committed records and original uploads toge
   });
   const create = (attachmentBytes: Buffer) =>
     sessions.createInitialized(
-      { placement: { ownerId: owner.id }, title: 'Child' },
+      { ownerId: owner.id, title: 'Child' },
       {
         records: [
           {
@@ -231,7 +230,7 @@ test('fresh initialization publishes committed records and original uploads toge
   assert.deepEqual(publications, [{ id: child.id, data: 'initial', bytes }]);
   assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner, child] });
   assert.deepEqual(
-    sessions.inspectLog(child.id, (log) => log.branch(log.leafId)),
+    sessions.inspectLog(child.id, (log) => log.branch()),
     [],
   );
 });

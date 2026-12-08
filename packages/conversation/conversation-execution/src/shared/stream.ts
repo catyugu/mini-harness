@@ -6,20 +6,17 @@ import type { ModelChoice, ResolvedModelOptions, ThinkingLevel } from '@mini-har
 
 export interface RunInfo {
   inputEntryId: string | null;
-  answerEntryId: string | null;
+  answerEntryId?: string;
   sequence: number;
   id: string;
   sessionId: string;
   state: TaskState;
   createdAt: string;
-  startedAt: string | null;
-  finishedAt: string | null;
-  error: string | null;
-}
-
-/** Current projection; retry availability is derived, never persisted. */
-export interface RunStatus extends RunInfo {
-  retryable: boolean;
+  startedAt?: string;
+  finishedAt?: string;
+  error?: string;
+  /** The latest failed Run has input available for explicit resubmission. */
+  retryable?: true;
 }
 
 export interface RunTermination {
@@ -27,8 +24,8 @@ export interface RunTermination {
   id: string;
   state: 'failed' | 'cancelled' | 'interrupted';
   createdAt: string;
-  finishedAt: string | null;
-  error: string | null;
+  finishedAt?: string;
+  error?: string;
 }
 
 export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'createdAt' | 'finishedAt' | 'error'>;
@@ -52,8 +49,8 @@ export interface QueueEntry {
 }
 
 export interface RunHistory {
-  model: ModelChoice | null;
-  thinkingLevel: ThinkingLevel | null;
+  model?: ModelChoice;
+  thinkingLevel?: ThinkingLevel;
   leafId: string | null;
   timeline: RunHistoryEntry[];
 }
@@ -64,14 +61,14 @@ export interface RunActivity {
 }
 
 export interface RunProjection extends RunHistory, RunActivity {
-  run?: RunStatus;
+  run?: RunInfo;
 }
 
 export type StreamEvent =
   | RunStreamEvent
-  | { type: 'run'; run: RunStatus }
+  | { type: 'run'; run: RunInfo }
   | BranchCommit
-  | (RunProjection & { type: 'snapshot'; run: RunStatus });
+  | (RunProjection & { type: 'snapshot'; run: RunInfo });
 
 interface BranchCommit {
   type: 'branch';

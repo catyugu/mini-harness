@@ -112,7 +112,7 @@ test('read-only ancestry hides Shell even for a child with automatic approval', 
   const { app, mock } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
-  const child = await ctx.harnessSessions.create({ placement: { ownerId: id } });
+  const child = await ctx.harnessSessions.create({ ownerId: id });
   ctx.harnessConversationPermissions.set(id, 'readOnly');
   ctx.harnessApprovals.setMode(child.id, 'automatic');
   await sendRun(ctx, child.id, 'Inspect available tools');
@@ -459,7 +459,7 @@ test(
     const { app, request } = await fixture(t);
     const ctx = app.runtime.ctx;
     const session = await ctx.harnessSessions.create();
-    const child = await ctx.harnessSessions.create({ placement: { ownerId: session.id } });
+    const child = await ctx.harnessSessions.create({ ownerId: session.id });
     const permissions = ctx.harnessConversationPermissions;
     const open = (id = session.id) => runTool(tool(ctx, id, 'terminal_open'), 'open-terminal', {});
     const list = (id = session.id) => terminalResult(ctx, id, 'terminal_list');
@@ -541,7 +541,7 @@ test(
     const { app, request } = await fixture(t);
     const ctx = app.runtime.ctx;
     const session = await ctx.harnessSessions.create();
-    const child = await ctx.harnessSessions.create({ placement: { ownerId: session.id } });
+    const child = await ctx.harnessSessions.create({ ownerId: session.id });
     const downgrade = (permission: string) =>
       request('/sessions/' + session.id + '/permissions', 'PATCH', { mode: permission });
     for (const subject of [session.id, child.id]) {

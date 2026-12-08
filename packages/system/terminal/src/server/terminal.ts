@@ -61,10 +61,10 @@ export class Terminal {
     return this.observe(revision, timeoutMs, signal);
   }
 
-  async read(revision: number | null, timeoutMs: number, signal: AbortSignal) {
+  async read(revision: number | undefined, timeoutMs: number, signal: AbortSignal) {
     signal.throwIfAborted();
     if (
-      revision !== null &&
+      revision !== undefined &&
       (!Number.isSafeInteger(revision) || revision < 0 || revision > this.output.revision)
     )
       throw new DomainError('invalid_input', 'Invalid terminal revision');
@@ -114,8 +114,8 @@ export class Terminal {
     }
   }
 
-  private async observe(revision: number | null, timeoutMs: number, signal: AbortSignal) {
-    const waiting = revision !== null && revision === this.output.revision && timeoutMs > 0;
+  private async observe(revision: number | undefined, timeoutMs: number, signal: AbortSignal) {
+    const waiting = revision !== undefined && revision === this.output.revision && timeoutMs > 0;
     if (waiting && this.state.status === 'running') await this.waitForOutput(timeoutMs, signal);
     signal.throwIfAborted();
     if (this.state.status === 'closing') throw new DomainError('not_found', 'Terminal is closed');

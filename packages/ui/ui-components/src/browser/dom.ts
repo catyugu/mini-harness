@@ -5,8 +5,8 @@ export function fromMarkup<T extends HTMLElement = HTMLElement>(markup: string):
 }
 
 /** Assert that a node declared by a component's own static markup actually exists. */
-export function required<T>(value: T): NonNullable<T> {
-  if (value == null) throw new Error('Required UI element is missing');
+export function required<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('Required UI element is missing');
   return value;
 }
 

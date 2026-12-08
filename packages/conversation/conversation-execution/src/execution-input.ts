@@ -53,7 +53,7 @@ export async function withExecutionInput(
   }
 
   function commit(
-    { origin, original, images, modelOptions }: PreparedInput,
+    { origin, original, images, model: requestedModel }: PreparedInput,
     { content, selection }: Awaited<ReturnType<PrepareDelivery>>,
     messageId?: string,
     edit?: RevisionSubmission['revision'],
@@ -78,7 +78,7 @@ export async function withExecutionInput(
         sessionId: log.sessionId,
         inputEntryId: entry.id,
         source: origin.source,
-        requestedModel: modelOptions.model,
+        requestedModel,
         model: selection?.model,
       })
       .catch((error) =>
@@ -89,7 +89,7 @@ export async function withExecutionInput(
   }
   const input: RunExecutionInput = {
     task,
-    revision: revision?.revision,
+    revisionParentId: revision?.revision.parentId,
     checkSteering(validate) {
       signal.throwIfAborted();
       return !inputRestriction() && inbox.findValidSteering(task.id, validate);

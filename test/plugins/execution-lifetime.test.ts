@@ -107,13 +107,13 @@ test(
     assert.equal(run.snapshot().state, 'cancelled');
     assert.equal(child.snapshot().state, 'running');
     assert.equal(
-      execution.snapshot(id).timeline.filter(({ type, id }) => type === 'record' && id === 'live').length,
+      execution.history(id).timeline.filter(({ type, id }) => type === 'record' && id === 'live').length,
       1,
     );
     assert.throws(() => records.append('live', 'text', 'Late record output'));
     const leafId = sessions.log(id).leafId;
     assert.equal(execution.result(id, run.id)?.run.answerEntryId, leafId);
-    const saved = execution.snapshot(id)?.timeline.find(({ id }) => id === leafId);
+    const saved = execution.history(id)?.timeline.find(({ id }) => id === leafId);
     assert.ok(saved?.type === 'message' && saved.role === 'assistant');
     assert.deepEqual(saved.content, answer.content);
     assert.throws(() => input.assistant({ ...answer, content: [] }), /strategy has finished/);

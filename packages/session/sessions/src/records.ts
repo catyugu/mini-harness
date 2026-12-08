@@ -29,8 +29,9 @@ export interface SessionChange {
 }
 
 export interface SessionCreation {
-  placement?: { ownerId: string } | { workspaceId: string | null };
+  ownerId?: string | null;
   title?: string;
+  workspaceId?: string | null;
   options?: Readonly<Record<string, unknown>>;
 }
 
@@ -41,8 +42,7 @@ export interface SessionInitialization {
   attachments: readonly SessionAttachment[];
 }
 
-export interface SessionForkOptions extends Pick<SessionCreation, 'title'> {
-  placement?: { ownerId: string };
+export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
   initial?: SessionInitialization;
 }
 
@@ -64,7 +64,7 @@ export interface Sessions {
   get(id: string): SessionRecord | undefined;
   scope(id: string): ScopeKey | undefined;
   runScope(id: string): ScopeKey | undefined;
-  list(workspaceId?: string): SessionRecord[];
+  list(workspaceId?: string | null): SessionRecord[];
   workspacePath(id: string): string | undefined;
   /** Immediate owner first, root last. */
   ancestors(id: string): SessionRecord[];

@@ -17,11 +17,7 @@ export function createMessageView(
   viewport: HTMLElement,
   messages: HTMLElement,
   extensions: MessageContributions,
-  current: () => {
-    workspaceId: string | undefined;
-    sessionId: string | undefined;
-    history: { leafId: string | null } | undefined;
-  },
+  current: () => { workspaceId?: string; sessionId?: string; leafId?: string | null },
   retryLast: () => void,
 ) {
   const resources = new Map<HTMLElement, AbortController>();
@@ -126,8 +122,8 @@ export function createMessageView(
       const lifetime = existing ? required(resources.get(existing)) : new AbortController();
       const at: MessageFooterContext = {
         sessionId: context.sessionId,
-        get history() {
-          return current().history;
+        get leafId() {
+          return current().leafId;
         },
         get target() {
           return required(footerContext.get(wrapper)).target;
@@ -380,9 +376,9 @@ export function createMessageView(
           return retain('run:' + row.id, retry, () => terminalNode(row, retry));
         }
         case 'message':
-          return retain('user:' + row.id, row.id, () => renderUser(row));
+          return retain('user:' + row.id, undefined, () => renderUser(row));
         case 'turn': {
-          const wrapper = retain('turn:' + row.id, row.id, () => {
+          const wrapper = retain('turn:' + row.id, undefined, () => {
             const node = document.createElement('div');
             node.className = 'message-row assistant assistant-turn';
             return node;
@@ -390,7 +386,7 @@ export function createMessageView(
           const { execution, reply } = splitTurn(row.parts);
           const children: HTMLElement[] = [];
           if (execution.length) {
-            const group = retain('execution:' + row.id, row.id, () => {
+            const group = retain('execution:' + row.id, undefined, () => {
               const node = recordRow('Execution details', document.createElement('div'));
               node.classList.add('execution-group');
               return node;

@@ -5,8 +5,7 @@ import { modelMessages } from '../src/model-context.ts';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/api';
 import { modelRecord } from '../src/model-requests.ts';
 import { isViewMessage } from '../src/shared/message.ts';
-import type { ModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
-import { parseModelOptions } from '@mini-harness/llm/options';
+import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { expectPresent } from '../../../../test/support/required.ts';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -113,9 +112,9 @@ async function fixture(
       emit: (event: RunStreamEvent) => void,
       options: {
         signal: AbortSignal;
-        choice?: NonNullable<ModelOptions['model']>;
+        choice?: InboxItem['model'];
         images?: InboxItem['images'];
-        thinkingLevel?: NonNullable<ModelOptions['thinkingLevel']>;
+        thinkingLevel?: InboxItem['thinkingLevel'];
       },
     ) {
       const log = sessions.log(record.id);
@@ -126,7 +125,8 @@ async function fixture(
         original: { userText: text, attachments: [] },
         text,
         images: options.images ?? [],
-        modelOptions: parseModelOptions({ model: options.choice, thinkingLevel: options.thinkingLevel }),
+        model: options.choice,
+        thinkingLevel: options.thinkingLevel,
       });
       const fiber = ctx.isolate('harnessRunRecords').plugin({
         provide: ['harnessRunRecords'],
@@ -164,11 +164,11 @@ function queueInput(
   id: string,
   text: string,
   mode: InboxItem['mode'],
-  { attachments = [], ...options }: ModelOptions & { attachments?: Attachment[] } = {},
+  attachments?: Attachment[],
+  options?: Pick<InboxItem, 'model' | 'thinkingLevel'>,
 ) {
   const log = sessions.log(id);
-  const model = options.model ?? projectTimeline(log, log.leafId).model;
-  if (model) options.model = model;
+  const model = options?.model ?? projectTimeline(log).model;
   const { files, ...prepared } = prepareInput(text, attachments);
   sessions.storeAttachments(id, files);
   new Inbox(log).enqueue({
@@ -176,7 +176,8 @@ function queueInput(
     mode,
     origin: { source: 'user' },
     ...prepared,
-    modelOptions: options,
+    ...options,
+    model,
   });
   return new Inbox(log).queue();
 }
@@ -447,16 +448,15 @@ test('identical queued text preserves each attachment identity and is delivered 
   });
   await ready;
   const data = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
-  await queueInput(sessions, record.id, 'Same text', 'queue', {
-    attachments: [{ name: 'first.png', mimeType: 'image/png', data }],
-  });
-  await queueInput(sessions, record.id, 'Same text', 'queue', {
-    attachments: [{ name: 'second.png', mimeType: 'image/png', data }],
-  });
+  await queueInput(sessions, record.id, 'Same text', 'queue', [
+    { name: 'first.png', mimeType: 'image/png', data },
+  ]);
+  await queueInput(sessions, record.id, 'Same text', 'queue', [
+    { name: 'second.png', mimeType: 'image/png', data },
+  ]);
   release();
   await run;
-  const historyLog = sessions.log(record.id);
-  const users = projectTimeline(historyLog, historyLog.leafId)
+  const users = projectTimeline(sessions.log(record.id))
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user');
   assert.equal(requests, 3);
@@ -534,14 +534,15 @@ test('steered and queued inputs apply the selected model and thinking level at d
     original: { userText: 'Stale instruction', attachments: [] },
     text: 'Stale instruction',
     images: [],
-    modelOptions: { model: { provider: model.provider, id: 'new-model' }, thinkingLevel: 'high' },
+    model: { provider: model.provider, id: 'new-model' },
+    thinkingLevel: 'high',
   });
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
-  await queueInput(sessions, record.id, 'Switch to a reasoning model', 'queue', {
+  await queueInput(sessions, record.id, 'Switch to a reasoning model', 'queue', undefined, {
     model: { ...model, id: 'reasoning-model' },
     thinkingLevel: 'high',
   });
-  await queueInput(sessions, record.id, 'Switch model', 'queue', {
+  await queueInput(sessions, record.id, 'Switch model', 'queue', undefined, {
     model: { ...model, id: 'new-model' },
   });
   const queue = await queueInput(sessions, record.id, 'Cancel me', 'queue');
@@ -559,7 +560,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
     ['reasoning-model', 'high'],
     ['new-model', undefined],
   ]);
-  assert.deepEqual(projectTimeline(log, log.leafId).model, { ...model, id: 'new-model' });
+  assert.deepEqual(projectTimeline(log).model, { ...model, id: 'new-model' });
   assert.equal(
     modelMessages(log)
       .filter((message) => message.role === 'toolResult')
@@ -597,7 +598,8 @@ test(
     });
     const log = () =>
       sessions
-        .inspectLog(record.id, (history) => history.branch(history.leafId))
+        .log(record.id)
+        .branch()
         .map((entry) => transcriptMessage(entry)?.message)
         .filter((message) => message?.role === 'toolResult');
     const started: string[] = [];
@@ -828,14 +830,11 @@ test('text models see historical placeholders in the request and audit snapshot,
   );
   assert.doesNotMatch(JSON.stringify(requestSnapshot(log, request.id)), /iVBORw0KGgo=/);
   assert.match(JSON.stringify(requestSnapshot(log, request.id)), /Image unavailable/);
-  assert.match(
-    JSON.stringify(projectTimeline(log, log.leafId).timeline.filter(isViewMessage)),
-    /iVBORw0KGgo=/,
-  );
-  const previous = projectTimeline(log, log.leafId);
+  assert.match(JSON.stringify(projectTimeline(log).timeline.filter(isViewMessage)), /iVBORw0KGgo=/);
+  const previous = projectTimeline(log);
   await assert.rejects(
     agent.prompt(ctx, record, 'New image', () => {}, { signal, choice, images: [image] }),
     /does not support image/,
   );
-  assert.deepEqual(projectTimeline(log, log.leafId), previous);
+  assert.deepEqual(projectTimeline(log), previous);
 });

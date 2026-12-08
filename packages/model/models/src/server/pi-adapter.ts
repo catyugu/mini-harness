@@ -62,11 +62,7 @@ export class PiLlm implements LlmAdapter {
           },
           async discoveryKey(credential, signal) {
             if (credential?.type === 'oauth') return;
-            const result = await provider.auth.apiKey?.resolve({
-              ctx: authContext,
-              credential: credential ?? undefined,
-              signal,
-            });
+            const result = await provider.auth.apiKey?.resolve({ ctx: authContext, credential, signal });
             return result?.auth.apiKey;
           },
         };

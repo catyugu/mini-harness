@@ -27,7 +27,7 @@ function mountHistory(ctx: Context, signal: AbortSignal) {
       return {
         workspaceId: selection.selectedWorkspace,
         sessionId: selection.activeConversation,
-        history,
+        leafId: history?.leafId,
       };
     },
     () => void composer.retry(),

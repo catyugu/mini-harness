@@ -9,14 +9,13 @@ import {
   type TaskOptions,
   type TaskPort,
   type TaskSnapshot,
-  type TaskState,
 } from './api.ts';
 
 interface Entry {
   snapshot: TaskSnapshot;
   handle: TaskHandle;
-  waitingFor: Entry | undefined;
-  onEvent: ((event: TaskEvent) => void) | undefined;
+  waitingFor?: Entry;
+  onEvent?: (event: TaskEvent) => void;
 }
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -56,9 +55,6 @@ export class TaskRuntime implements TaskPort {
       id,
       state: 'queued',
       createdAt: new Date().toISOString(),
-      startedAt: undefined,
-      finishedAt: undefined,
-      error: undefined,
       cancellationRequested: false,
     };
     let release: (() => void) | undefined;
@@ -67,16 +63,15 @@ export class TaskRuntime implements TaskPort {
       release = undefined;
       held?.();
     };
-    const transition = (state: TaskState) => {
-      snapshot.state = state;
+    const transition = (patch: Partial<TaskSnapshot>) => {
+      Object.assign(snapshot, patch);
       this.notify('transition', snapshot);
     };
     const enter = async () => {
       signal.throwIfAborted();
       release = await pool?.acquire(signal);
       signal.throwIfAborted();
-      snapshot.startedAt ??= new Date().toISOString();
-      transition('running');
+      transition({ state: 'running', startedAt: snapshot.startedAt ?? new Date().toISOString() });
     };
     const context: TaskContext = {
       id: snapshot.id,
@@ -103,7 +98,7 @@ export class TaskRuntime implements TaskPort {
         this.assertWait(entry, target);
         signal.throwIfAborted();
         entry.waitingFor = target;
-        transition('waiting');
+        transition({ state: 'waiting' });
         relinquish();
         try {
           return await this.waitForEntry(
@@ -114,7 +109,7 @@ export class TaskRuntime implements TaskPort {
           entry.waitingFor = undefined;
           signal.throwIfAborted();
           if (terminal(snapshot.state)) throw new Error('Task ended with an unawaited wait');
-          transition('queued');
+          transition({ state: 'queued' });
           await enter();
         }
       },
@@ -140,9 +135,14 @@ export class TaskRuntime implements TaskPort {
           ? 'interrupted'
           : 'cancelled'
         : 'failed';
-      snapshot.finishedAt = finishedAt;
-      if ('error' in outcome) snapshot.error = describe(reason);
-      transition('error' in outcome ? failureState : 'completed');
+      transition(
+        'error' in outcome
+          ? { state: failureState, error: describe(reason), finishedAt }
+          : {
+              state: 'completed',
+              finishedAt,
+            },
+      );
       this.entries.delete(snapshot.id);
       if ('error' in outcome) throw reason;
       return outcome.value;
@@ -178,7 +178,6 @@ export class TaskRuntime implements TaskPort {
     const entry: Entry = {
       snapshot,
       handle,
-      waitingFor: undefined,
       onEvent,
     };
     this.entries.set(handle.id, entry);

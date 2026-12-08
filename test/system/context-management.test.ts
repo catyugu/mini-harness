@@ -162,7 +162,7 @@ test('a single user turn supports repeated token-budget compaction while tools e
   assert.ok(run);
   const checkpointGroups = (id: string) =>
     execution
-      .snapshot(id)
+      .history(id)
       .timeline.flatMap((entry) =>
         entry.type === 'record' && entry.plugin === 'context-management' && entry.kind === 'checkpoint'
           ? [{ id: entry.id, runId: entry.runId }]
@@ -218,7 +218,7 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   assert.equal(checkpoints, 1);
   const log = ctx.harnessSessions.log(session.id);
   const submitted = log
-    .branch(log.leafId)
+    .branch()
     .map((entry) => ({ id: entry.id, message: transcriptMessage(entry)?.message }))
     .filter(({ message }) => message?.role === 'user')
     .at(-1);
@@ -279,7 +279,7 @@ test('context overflow repairs the current request and leaves raw tool results r
   assert.equal(calls, 2);
   assert.equal(overflowed, true);
   const log = ctx.harnessSessions.log(session.id);
-  const latest = log.branch(log.leafId).find((entry) => {
+  const latest = log.branch().find((entry) => {
     const message = storedMessage(log, entry)?.message;
     return message?.role === 'toolResult' && message.toolCallId === 'second-probe';
   });

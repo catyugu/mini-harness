@@ -10,7 +10,6 @@ import type {
   RunEvent,
   RunHistory,
   RunInfo,
-  RunStatus,
   RunProjection,
 } from './shared/stream.ts';
 
@@ -66,7 +65,7 @@ export interface ConversationExecutionPort {
   /** Live Task handle, available after the admitted Run launches. */
   currentRun(id: string): TaskHandle<void> | undefined;
   /** Live Run or latest settlement on the selected branch. */
-  info(id: string): RunStatus | undefined;
+  info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
   /** Execute provider-owned work in the conversation's exclusive lane and agent scope. */
@@ -91,7 +90,7 @@ export interface ConversationExecutionPort {
   selectBranch(id: string, input: BranchSelectionInput): void;
   /** Read the history position immediately before the Assistant message that issued a tool call. */
   toolCallParent(id: string, runId: string, callId: string): string | null;
-  history(id: string, leafId: string | null): RunHistory;
+  history(id: string, leafId?: string | null): RunHistory;
   snapshot(id: string): RunProjection;
   /** Read one settled run and its answer from the original Assistant message. */
   result(id: string, runId: string): { run: RunInfo; answer?: string } | undefined;
@@ -104,7 +103,7 @@ export interface ConversationExecutionPort {
   ): () => void;
   hasInbox(id: string, messageId: string): boolean;
   queue(id: string): QueueEntry[];
-  cancelQueue(id: string, itemId?: string): QueueEntry[];
+  cancelQueue(id: string, itemId?: string, signal?: AbortSignal): QueueEntry[];
 }
 
 declare module 'mini-harness/cordis' {

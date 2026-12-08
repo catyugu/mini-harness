@@ -16,7 +16,7 @@ export interface CatalogProvider extends ProviderConnection {
   /** Must settle on abort, including the store's authentication deadline. */
   authStatus?(signal: AbortSignal): Promise<boolean>;
   endpointOverride?: string;
-  discoveryKey?(credential: Credential | null, signal: AbortSignal): Promise<string | undefined>;
+  discoveryKey?(credential: Credential | undefined, signal: AbortSignal): Promise<string | undefined>;
 }
 
 /** Administration is available only while its adapter provides this capability. */

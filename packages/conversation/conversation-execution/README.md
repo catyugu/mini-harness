@@ -26,7 +26,7 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 
 `stop(id, runId)` persists a pause before cancelling the matching live Run. A stale Run ID leaves the current Run and Inbox untouched. Subsequent explicit user input resumes delivery. Notifications accumulate in the Session Log through a pause. `cancelQueue` discards specified pending messages. `reviseAndStart` handles an explicit branch revision, which supplies its own leaf identity.
 
-`history(id, leafId)` reads an explicit branch; `snapshot(id)` reads the current branch and live activity. `info` and `snapshot` show the live Run or the matching saved settlement. `currentRun` exposes the Task handle after launch. Use `watch` for incremental replay once the Task exists and `queue` for pending deliveries and their failures. History and Inbox reads propagate log errors.
+`history` reads the selected or supplied branch. `info` and `snapshot` show the live Run or the matching saved settlement. `currentRun` exposes the Task handle after launch. Use `watch` for incremental replay once the Task exists and `queue` for pending deliveries and their failures. History and Inbox reads propagate log errors.
 
 HTTP `POST /api/sessions/:id/runs` requires `target: { leafId }` for displayed history or `target: { runId }` for a live Run. An expired target is rejected before input is admitted. Native plugin deliveries may omit the target.
 
@@ -92,7 +92,7 @@ See [execution](../../../docs/subsystems/execution.md) and [the Session Log form
 
 The [Tool Policy plugin](../tool-policy/README.md) provides `harnessToolPolicy` for Tools to enforce at discovery and invocation and `harnessConversationPermissions.get/set` for the conversation's persisted mode. Read-only mode excludes tools that declare `access: 'normal'` for the conversation and its descendants. The policy persists mode as State and emits `conversation/permission-changed` for affected sessions. No permission-specific operation participates in Fork.
 
-Conversation Execution stores acceptance, pause, cancellation and failed delivery as execution records. Prepared inputs retain validated sparse model overrides in a single `modelOptions` object; the selection policy resolves those overrides at delivery. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs.
+Conversation Execution stores acceptance, pause, cancellation and failed delivery as execution records. The committed user message acknowledges its input ID in the same write that advances the branch. The default title plugin observes committed inputs.
 
 [Model request records](src/model-requests.ts) retain request settings, purpose, shared tool schemas and attempt metrics as execution records. The default strategy and Context Management use the same recording lifecycle. Each attempt points to its request version, which records the owning `taskId` and, for ordinary requests, the model step. Unchanged retries share that request ID. Recovery records a new request for the same step. The optional [Model Audit plugin](../model-audit/src/index.ts) records exact request replay data and diagnostics in its own namespace.
 

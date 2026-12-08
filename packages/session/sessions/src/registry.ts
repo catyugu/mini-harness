@@ -109,7 +109,7 @@ export class SessionRegistry implements Sessions {
       .catch((error) => this.ctx.logger.error(error));
   }
 
-  list(workspaceId?: string) {
+  list(workspaceId?: string | null) {
     return this.state.sessions
       .filter((entry) => workspaceId === undefined || entry.workspaceId === workspaceId)
       .map((entry) => ({ ...entry }));
@@ -182,22 +182,21 @@ export class SessionRegistry implements Sessions {
   }
 
   private newSession(
-    { placement, title }: SessionCreation,
+    { ownerId = null, title, workspaceId }: SessionCreation,
     origin: SessionOrigin | null,
-    source: SessionRecord | null,
   ): SessionRecord {
     this.assertOpen();
     this.assertCatalogValid();
     if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
       throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
-    const owner = placement && 'ownerId' in placement ? this.assertAvailable(placement.ownerId) : null;
-    let targetWorkspace: string | null;
-    if (source) targetWorkspace = source.workspaceId;
-    else if (owner) targetWorkspace = owner.workspaceId;
-    else if (placement && 'workspaceId' in placement) targetWorkspace = placement.workspaceId;
-    else targetWorkspace = this.workspaceService()?.defaultId ?? null;
-    if (owner && targetWorkspace !== owner.workspaceId)
+    const owner = ownerId === null ? undefined : this.assertAvailable(ownerId);
+    if (owner && workspaceId !== undefined && workspaceId !== owner.workspaceId)
       throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
+    const targetWorkspace = owner
+      ? owner.workspaceId
+      : workspaceId === undefined
+        ? (this.workspaceService()?.defaultId ?? null)
+        : workspaceId;
     if (targetWorkspace !== null) {
       const workspaces = this.workspaceService();
       if (!workspaces) throw new DomainError('unavailable', 'Workspace service unavailable');
@@ -207,10 +206,10 @@ export class SessionRegistry implements Sessions {
     }
     return {
       id: randomUUID(),
-      title: title ?? (source ? `Branch · ${source.title}`.slice(0, 140) : 'New conversation'),
-      titleSource: title !== undefined || source !== null ? 'manual' : 'auto',
+      title: title?.slice(0, 140) || 'New conversation',
+      titleSource: title ? 'manual' : 'auto',
       workspaceId: targetWorkspace,
-      ownerId: owner?.id ?? null,
+      ownerId,
       origin: origin === null ? null : Object.freeze({ ...origin }),
       createdAt: new Date().toISOString(),
     };
@@ -235,8 +234,11 @@ export class SessionRegistry implements Sessions {
   ) {
     return this.transactResources(async () => {
       await this.cleanResources();
-      const source = origin === null ? null : this.assertAvailable(origin.sessionId);
-      const session = Object.freeze(this.newSession(input, origin, source));
+      const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
+      const { title = source && `Branch · ${source.title}`.slice(0, 140) } = input;
+      const session = Object.freeze(
+        this.newSession(source ? { ...input, title, workspaceId: source.workspaceId } : input, origin),
+      );
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {
@@ -496,7 +498,7 @@ export class SessionRegistry implements Sessions {
     return {
       list: () =>
         this.inspectLog(id, (log) =>
-          log.branch(log.leafId).flatMap((entry) => {
+          log.branch().flatMap((entry) => {
             const record = recordIn<Data>(entry, namespace);
             return record ? [{ id: record.id, timestamp: record.timestamp, data: record.data }] : [];
           }),

@@ -1,6 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
 import type { RunSubmission } from '@mini-harness/conversation-execution/api';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { RunHistoryEntry, StreamEvent } from '@mini-harness/conversation-execution/stream';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
 import type { SessionLogPort } from '@mini-harness/sessions/records';
@@ -28,7 +27,7 @@ export async function sendRun(
 }
 
 export function conversationHistory(ctx: Pick<Context, 'harnessConversationExecution'>, id: string) {
-  return ctx.harnessConversationExecution.snapshot(id);
+  return ctx.harnessConversationExecution.history(id);
 }
 
 export function toolRecords(entries: readonly RunHistoryEntry[]) {
@@ -56,8 +55,7 @@ export function seedInboxPause(log: SessionLogPort) {
 /** Seed a durable input without admitting a task, to exercise replay and delivery. */
 export function seedInbox(
   log: SessionLogPort,
-  item: Pick<RunSubmission, 'origin'> & {
-    modelOptions?: ModelOptions;
+  item: Pick<RunSubmission, 'origin' | 'model' | 'thinkingLevel'> & {
     id: string;
     mode: NonNullable<RunSubmission['mode']>;
     text: string;
@@ -72,7 +70,6 @@ export function seedInbox(
       type: 'enqueue',
       item: {
         ...item,
-        modelOptions: item.modelOptions ?? {},
         origin: item.origin ?? { source: 'user' },
         original: { userText: item.text, attachments: [] },
       },

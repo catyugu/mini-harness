@@ -1,14 +1,14 @@
-import type { ModelChoice, ModelOptions, ModelSelection, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelSelection, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 
 export function modelCandidates(
-  requested: ModelOptions,
-  inherited: ModelChoice | null,
-  recent: ModelChoice | null,
+  requested: ModelSelection | undefined,
+  inherited: ModelChoice | undefined,
+  recent: ModelChoice | undefined,
 ): readonly ModelSelection[] {
-  if (requested.model) return [requested.model];
-  return [inherited, recent].filter((choice) => choice !== null);
+  if (requested) return [requested];
+  return [inherited, recent].filter((choice) => choice != null);
 }
 
-export function thinkingPreference(requested: ModelOptions, inherited: ThinkingLevel | null) {
-  return requested.thinkingLevel === 'default' ? null : (requested.thinkingLevel ?? inherited);
+export function thinkingPreference(explicit?: ThinkingLevel | null, inherited?: ThinkingLevel) {
+  return explicit === undefined ? inherited : (explicit ?? undefined);
 }

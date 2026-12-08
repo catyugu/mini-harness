@@ -21,7 +21,7 @@ test('configured scopes share application resource owners', async (t) => {
   const { app } = await fixture(t);
   const root = app.runtime.ctx;
   const workspace = root.harnessWorkspaces.defaultId!;
-  const session = await root.harnessSessions.create({ placement: { workspaceId: workspace } });
+  const session = await root.harnessSessions.create({ workspaceId: workspace });
   const address = `session:${session.id}` as const;
 
   for (const [name, service] of [
@@ -160,7 +160,7 @@ export const apply = (ctx, config) => {
       ctx.provide('exampleGreeting', { greet: (name) => workspaceId + ':' + name });
       const sessions = ctx.harnessSessions;
       const prefix = '/api/workspace-greeting/' + workspaceId;
-      ctx.harnessRoutes.register('POST', prefix + '/start', () => sessions.create({ title: 'Scoped root', placement: { workspaceId } }));
+      ctx.harnessRoutes.register('POST', prefix + '/start', () => sessions.create({ title: 'Scoped root', workspaceId }));
       ctx.harnessRoutes.register('POST', prefix + '/tools', async ({ body }) => {
         const { input: id } = await body();
         return ctx.harnessTools.list({ resourceId: id, scope: sessions.runScope(id) }).map(({ name }) => name);
@@ -178,9 +178,9 @@ export const apply = (ctx, config) => {
   mkdirSync(secondWorkspace);
   const workspace = (await request('/workspaces', 'POST', { path: secondWorkspace })).body;
   const parent = await app.runtime.ctx.harnessSessions.create();
-  const child = await app.runtime.ctx.harnessSessions.create({ placement: { ownerId: parent.id } });
+  const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
   const sibling = await app.runtime.ctx.harnessSessions.create();
-  const outside = await app.runtime.ctx.harnessSessions.create({ placement: { workspaceId: workspace.id } });
+  const outside = await app.runtime.ctx.harnessSessions.create({ workspaceId: workspace.id });
   const workspaceKey = 'workspace:' + parent.workspaceId;
   const sessionKey = 'session:' + parent.id;
   const scopes = {
@@ -311,7 +311,7 @@ export const apply = (ctx) => {
   const { ctx } = app.runtime;
   const registry = ctx.harnessSessions;
   const parent = await registry.create();
-  const child = await registry.create({ placement: { ownerId: parent.id } });
+  const child = await registry.create({ ownerId: parent.id });
   ctx.harnessConversationPermissions.set(parent.id, 'readOnly');
   ctx.harnessApprovals.setMode(child.id, 'automatic');
   const list = (id: string) => ctx.harnessTools.list({ resourceId: id, scope: registry.runScope(id) });
@@ -463,7 +463,7 @@ export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
 `,
   );
   const parent = await app.runtime.ctx.harnessSessions.create();
-  const child = await app.runtime.ctx.harnessSessions.create({ placement: { ownerId: parent.id } });
+  const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
   const sibling = await app.runtime.ctx.harnessSessions.create();
   const scope = (answer: string) => ({
     entries: [
@@ -547,7 +547,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
 `,
   );
   const parent = await app.runtime.ctx.harnessSessions.create();
-  const child = await app.runtime.ctx.harnessSessions.create({ placement: { ownerId: parent.id } });
+  const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
   const sibling = await app.runtime.ctx.harnessSessions.create();
   const configured = await request('/settings', 'PATCH', {
     plugins: [
@@ -656,7 +656,7 @@ export const apply = (ctx) => {
         ]);
         return {
           model: selected.model,
-          thinkingLevel: resolveThinking(selected.capabilities, requested, previous?.thinkingLevel ?? null),
+          thinkingLevel: resolveThinking(selected.capabilities, requested.thinkingLevel, previous?.thinkingLevel),
         };
       });
     };
@@ -823,7 +823,7 @@ export function apply(ctx) {
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   const root = app.runtime.ctx;
   const first = await root.harnessSessions.create();
-  const second = await root.harnessSessions.create({ placement: { workspaceId: null } });
+  const second = await root.harnessSessions.create({ workspaceId: null });
   const workspace = expectPresent(first.workspaceId, 'startup workspace');
   const replaced = await request('/settings', 'PATCH', {
     plugins: [
@@ -871,7 +871,7 @@ export function apply(ctx) {
   );
   const ctx = app.runtime.ctx;
   const parent = await ctx.harnessSessions.create();
-  const child = await ctx.harnessSessions.create({ placement: { ownerId: parent.id } });
+  const child = await ctx.harnessSessions.create({ ownerId: parent.id });
   const scope = 'workspace:' + parent.workspaceId;
   const workspaceKey = ctx.harnessWorkspaces.scope(parent.workspaceId!);
   const childKey = ctx.harnessSessions.runScope(child.id);

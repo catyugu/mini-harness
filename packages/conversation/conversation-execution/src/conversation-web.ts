@@ -46,12 +46,10 @@ function setupRoutes(ctx: Context) {
     return execution.reviseAndStart(params.id, input);
   });
   routes.register('DELETE', '/api/sessions/:id/queue', ({ params, signal }) => {
-    signal.throwIfAborted();
-    return execution.cancelQueue(params.id);
+    return execution.cancelQueue(params.id, undefined, signal);
   });
   routes.register('DELETE', '/api/sessions/:id/queue/:item', ({ params, signal }) => {
-    signal.throwIfAborted();
-    return execution.cancelQueue(params.id, params.item);
+    return execution.cancelQueue(params.id, params.item, signal);
   });
   routes.register('POST', '/api/sessions/:id/runs/:run/cancel', ({ params }) => {
     const cancelled = execution.stop(params.id, params.run);

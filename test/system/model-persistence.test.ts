@@ -68,7 +68,7 @@ test('recent main model survives child overrides and a restart through the nativ
     text: 'Recovered user follow-up',
     origin: { source: 'plugin' },
     images: [],
-    modelOptions: { model: { provider: 'local-mock', id: 'mock-model' } },
+    model: { provider: 'local-mock', id: 'mock-model' },
   });
   await sendRun(runtime.ctx, other.id, 'Scheduled work', undefined, { source: 'plugin' });
   assert.ok(mock.requests.some(({ model }) => model === 'mock-model'));

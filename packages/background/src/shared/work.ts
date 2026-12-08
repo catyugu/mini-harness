@@ -7,13 +7,13 @@ export interface Work {
   arguments: Record<string, unknown>;
   state: 'queued' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
   createdAt: string;
-  startedAt: string | null;
-  finishedAt: string | null;
+  startedAt?: string;
+  finishedAt?: string;
   cancellationRequested: boolean;
   outputCursor: number;
-  error: string | null;
-  progress: ToolUpdate | null;
-  result: { content: string[]; toolState: ToolResult['state']; details?: Record<string, unknown> } | null;
+  error?: string;
+  progress?: ToolUpdate;
+  result?: { content: string[]; toolState: ToolResult['state']; details?: Record<string, unknown> };
 }
 
 export interface OutputChunk {

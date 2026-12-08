@@ -68,7 +68,7 @@ function editInput({ arguments: args }: ToolView) {
       break;
     }
   }
-  return parts.length ? diffBlock(parts) : ('hidden' as const);
+  return parts.length ? diffBlock(parts) : null;
 }
 
 export function registerMutationRecords(ctx: Context) {
@@ -79,7 +79,7 @@ export function registerMutationRecords(ctx: Context) {
       toolCard({
         summary: fileSummary,
         input: (tool) => {
-          if (tool.state === 'running') return 'hidden';
+          if (tool.state === 'running') return null;
           if (tool.state === 'finished') return input(tool);
         },
       }),

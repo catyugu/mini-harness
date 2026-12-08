@@ -251,7 +251,7 @@ async function checkPackage() {
         if (!requested.model) throw new Error('Choose a model');
         const binding = scope.harnessModels.resolve(requested.model);
         if (!binding) throw new Error('Model unavailable');
-        return { model: binding.model, thinkingLevel: null };
+        return { model: binding.model };
       };
       ctx.provide('harnessModelSelection', select);
       ctx.get('harnessRunRecords')?.remove('note');

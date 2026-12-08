@@ -36,7 +36,7 @@ export async function searchSessions(sessions: Sessions, query: string, signal: 
     if (!hit && !sessions.logError(id)) {
       const messages = sessions.inspectLog(id, (log) =>
         log
-          .branch(log.leafId)
+          .branch()
           .flatMap((entry) => {
             const data = transcriptMessage(entry);
             return data && data.message.role !== 'toolResult' ? [data] : [];
