@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { bindPopover } from './popover.ts';
 import { IconButton } from './icon-view.tsx';
 
@@ -34,56 +34,59 @@ export function OverflowActions({
     return () => lifetime.abort();
   }, [boundary, overflow?.key]);
 
+  const measure = useEffectEvent((space: HTMLElement, items: readonly HTMLElement[]) => {
+    const host = ref.current!;
+    const trigger = more.current!;
+    const gap = parseFloat(getComputedStyle(host).columnGap) || 0;
+    const widths = items.map((item) => item.getBoundingClientRect().width);
+    const visible = widths.filter(Boolean);
+    const total = visible.reduce((sum, width) => sum + width, Math.max(0, visible.length - 1) * gap);
+    const width = available ? available(space) : space.clientWidth;
+    let next: number | undefined;
+    if (total > width) {
+      const budget = width - parseFloat(getComputedStyle(trigger).width);
+      let used = 0;
+      for (const [index, size] of widths.entries()) {
+        if (!size) continue;
+        used += size + gap;
+        if (used > budget) {
+          next = index;
+          break;
+        }
+      }
+    }
+    if (next === boundary) return;
+    const active = document.activeElement;
+    if (!focus.current && active instanceof HTMLElement) {
+      const index = items.findIndex((item) => item.contains(active));
+      if (index !== -1) focus.current = next !== undefined && index >= next ? trigger : active;
+      else if (active === trigger && next === undefined)
+        focus.current =
+          items[boundary!]?.querySelector<HTMLElement>('button, input, a[href], [tabindex]') ?? null;
+    }
+    if (menu.current?.matches(':popover-open')) menu.current.hidePopover();
+    setBoundary(next);
+  });
+
   useLayoutEffect(() => {
     const host = ref.current!;
     const space = spaceFor(host);
-    const trigger = more.current!;
     const items = [...host.querySelectorAll<HTMLElement>('.ui-action-item')].filter(
       (item) => item.closest('.ui-action-group') === host,
     );
-    function measure() {
-      const gap = parseFloat(getComputedStyle(host).columnGap) || 0;
-      const widths = items.map((item) => item.getBoundingClientRect().width);
-      const visible = widths.filter(Boolean);
-      const total = visible.reduce((sum, width) => sum + width, Math.max(0, visible.length - 1) * gap);
-      const width = available ? available(space) : space.clientWidth;
-      let next: number | undefined;
-      if (total > width) {
-        const budget = width - parseFloat(getComputedStyle(trigger).width);
-        let used = 0;
-        for (const [index, size] of widths.entries()) {
-          if (!size) continue;
-          used += size + gap;
-          if (used > budget) {
-            next = index;
-            break;
-          }
-        }
-      }
-      if (next === boundary) return;
-      const active = document.activeElement;
-      if (!focus.current && active instanceof HTMLElement) {
-        const index = items.findIndex((item) => item.contains(active));
-        if (index !== -1) focus.current = next !== undefined && index >= next ? trigger : active;
-        else if (active === trigger && next === undefined)
-          focus.current =
-            items[boundary!]?.querySelector<HTMLElement>('button, input, a[href], [tabindex]') ?? null;
-      }
-      if (menu.current?.matches(':popover-open')) menu.current.hidePopover();
-      setBoundary(next);
-    }
+    const check = () => measure(space, items);
 
-    const resize = new ResizeObserver(measure);
+    const resize = new ResizeObserver(check);
     resize.observe(space);
     for (const item of items) resize.observe(item);
-    const changes = new MutationObserver(measure);
+    const changes = new MutationObserver(check);
     changes.observe(space, { childList: true, subtree: true, attributeFilter: ['hidden'] });
-    measure();
+    check();
     return () => {
       resize.disconnect();
       changes.disconnect();
     };
-  }, [actions, spaceFor, available, boundary]);
+  }, [actions, spaceFor, available]);
 
   useLayoutEffect(() => {
     focus.current?.focus({ preventScroll: true });
