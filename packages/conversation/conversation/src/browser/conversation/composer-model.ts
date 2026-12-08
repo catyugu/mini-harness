@@ -273,7 +273,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
     async addFiles(incoming) {
       if (!incoming.length) return;
       const current = draft();
-      if (current.content.attachments.length + current.content.loading + incoming.length > attachmentLimits.count) {
+      if (
+        current.content.attachments.length + current.content.loading + incoming.length >
+        attachmentLimits.count
+      ) {
         current.attachmentError = 'Attach at most eight files';
         change();
         return;
@@ -295,7 +298,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
           }),
         );
         const attachments = [...current.content.attachments, ...added];
-        if (attachments.reduce((total, file) => total + decodedSize(file.data), 0) > attachmentLimits.totalBytes)
+        if (
+          attachments.reduce((total, file) => total + decodedSize(file.data), 0) > attachmentLimits.totalBytes
+        )
           throw new Error('Attachments exceed 12 MiB per message');
         current.content = { ...current.content, attachments: Object.freeze(attachments) };
         delete current.submissionError;
@@ -413,16 +418,25 @@ export function createComposerModel(ctx: Context): ComposerModel {
         const { missing, ...submission } = input;
         if (missing.length) {
           if (submitted !== current.content) return;
-          if (current === draft() && !submitted.text && !submitted.attachments.length && !submitted.revision) {
-            edit(current, {
-              text: submission.message,
-              attachments: Object.freeze(submission.attachments.map(identify)),
-              options: Object.freeze({
-                model: submission.model,
-                thinkingLevel: submission.thinkingLevel,
-                ...submitted.options,
-              }),
-            }, true);
+          if (
+            current === draft() &&
+            !submitted.text &&
+            !submitted.attachments.length &&
+            !submitted.revision
+          ) {
+            edit(
+              current,
+              {
+                text: submission.message,
+                attachments: Object.freeze(submission.attachments.map(identify)),
+                options: Object.freeze({
+                  model: submission.model,
+                  thinkingLevel: submission.thinkingLevel,
+                  ...submitted.options,
+                }),
+              },
+              true,
+            );
           }
           current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';
           return;
