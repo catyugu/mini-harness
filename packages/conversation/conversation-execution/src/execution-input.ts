@@ -68,8 +68,8 @@ export async function withExecutionInput(
       )
         ? original
         : { ...original, images },
-      selection,
-      messageId,
+      ...(selection ? { selection } : {}),
+      ...(messageId === undefined ? {} : { messageId }),
       origin,
     });
     const entry = edit ? log.appendAt(event, edit.parentId, edit.expectedLeafId) : log.append(event);
@@ -78,8 +78,8 @@ export async function withExecutionInput(
         sessionId: log.sessionId,
         inputEntryId: entry.id,
         source: origin.source,
-        requestedModel,
-        model: selection?.model,
+        ...(requestedModel ? { requestedModel } : {}),
+        ...(selection ? { model: selection.model } : {}),
       })
       .catch((error) =>
         ctx.logger.warn(
@@ -89,7 +89,7 @@ export async function withExecutionInput(
   }
   const input: RunExecutionInput = {
     task,
-    revisionParentId: revision?.revision.parentId,
+    ...(revision ? { revisionParentId: revision.revision.parentId } : {}),
     checkSteering(validate) {
       signal.throwIfAborted();
       return !inputRestriction() && inbox.findValidSteering(task.id, validate);
@@ -133,7 +133,7 @@ export async function withExecutionInput(
     },
     assistant(message, displays) {
       assertActive();
-      log.append({ ...messageRecord({ message, runId: task.id }), displays });
+      log.append({ ...messageRecord({ message, runId: task.id }), ...(displays ? { displays } : {}) });
     },
     toolResult(result) {
       assertActive();

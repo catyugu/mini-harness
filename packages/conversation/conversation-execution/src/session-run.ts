@@ -81,13 +81,14 @@ async function runAgent(
 
   const prepare = async (item: PreparedInput, { selected, capabilities }: ReturnType<typeof selection>) => {
     const { origin } = item;
+    const cwd = sessions.workspacePath(id);
     const context: InputContext = {
       sessionId: id,
       model: selected.model,
       source: origin.source,
       signal,
       original: { ...item.original, images: item.images },
-      cwd: sessions.workspacePath(id),
+      ...(cwd === undefined ? {} : { cwd }),
     };
     const sender = origin.senderSessionId ? ' from session ' + origin.senderSessionId : '';
     const taskRef = origin.taskId ? ' (task ' + origin.taskId + ')' : '';
@@ -125,7 +126,7 @@ async function runAgent(
     if (!current) throw new Error('Configure a model before sending a message');
     const { model, thinkingLevel } = current;
     const cwd = sessions.workspacePath(id);
-    const step: StepContext = { sessionId: id, turn, cwd, model, signal };
+    const step: StepContext = { sessionId: id, turn, ...(cwd === undefined ? {} : { cwd }), model, signal };
     const binding = selectModel(models, [model]);
     const { capabilities } = binding;
     const projectMessages = async (messages: NativeMessage[], requestSignal: AbortSignal) => {
@@ -145,7 +146,7 @@ async function runAgent(
       metadata,
     }));
     const systemPrompt =
-      (await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
+      (await ctx.get('harnessPrompt')?.build({ sessionId: id, ...(cwd === undefined ? {} : { cwd }), tools: metadata, signal })) ?? '';
     const messages = await projectMessages(modelMessages(log), signal);
     const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));
@@ -162,7 +163,7 @@ async function runAgent(
         ...(protocol ? protocol.present(systemPrompt, schemas, step) : { systemPrompt, tools: schemas }),
         model,
         messages,
-        thinkingLevel,
+        ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
       },
       preparation,
     );
@@ -189,7 +190,7 @@ async function runAgent(
           failure,
         }),
       executeTools,
-      protocol,
+      ...(protocol ? { protocol } : {}),
       tools: advertisedTools,
       execution: {
         executionId: runId,
@@ -204,7 +205,7 @@ async function runAgent(
           return undefined;
         },
         update: (call, update) => {
-          if (!toolTransforms().length) publishTool({ type: 'progress', call, content: update.content });
+          if (!toolTransforms().length) publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });
         },
         write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
         async deliver(output, toolSignal) {

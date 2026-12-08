@@ -135,6 +135,6 @@ export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord>
     type: 'plugin-record',
     namespace: transcriptNamespace,
     data: input,
-    attachments: input.presentation?.attachments.map(({ id }) => id),
+    ...(input.presentation ? { attachments: input.presentation.attachments.map(({ id }) => id) } : {}),
   };
 }
