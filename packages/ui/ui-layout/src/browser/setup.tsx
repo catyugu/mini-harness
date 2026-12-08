@@ -1,11 +1,13 @@
 import { Slot, ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ComponentType, type CSSProperties } from 'react';
 import {
-  Button,
-  closeOnBackdrop,
-  IconButton,
-  OverflowActions,
-} from '@mini-harness/ui-components';
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type ComponentType,
+  type CSSProperties,
+} from 'react';
+import { Button, closeOnBackdrop, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import { Service, type Context } from 'mini-harness/cordis';
 import type { DialogViewProps, PageContribution, PageViewProps } from './api.ts';
 import { createLayout } from './layout.ts';
@@ -252,7 +254,9 @@ function setup(ctx: Context) {
       }, [signal]);
 
       return (
-        <div id="app" ref={root}
+        <div
+          id="app"
+          ref={root}
           className={[
             'app',
             frame.mobile && 'navigation-drawer',
@@ -260,15 +264,25 @@ function setup(ctx: Context) {
             frame.panelOpen && 'right-open',
             frame.floating && 'panel-drawer',
             frame.resizing && 'resizing',
-          ].filter(Boolean).join(' ')}
-          style={{
-            '--left-width': frame.leftWidth + 'px',
-            '--right-width': frame.right + 'px',
-            '--app-height': frame.height + 'px',
-          } as CSSProperties}>
-          <aside id="sidebar" className={sidebarModal ? 'sidebar open' : 'sidebar'}
-            aria-label="Conversations" role={sidebarModal ? 'dialog' : undefined}
-            aria-modal={sidebarModal || undefined} inert={panelModal || (frame.mobile && !frame.drawer)}>
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          style={
+            {
+              '--left-width': frame.leftWidth + 'px',
+              '--right-width': frame.right + 'px',
+              '--app-height': frame.height + 'px',
+            } as CSSProperties
+          }
+        >
+          <aside
+            id="sidebar"
+            className={sidebarModal ? 'sidebar open' : 'sidebar'}
+            aria-label="Conversations"
+            role={sidebarModal ? 'dialog' : undefined}
+            aria-modal={sidebarModal || undefined}
+            inert={panelModal || (frame.mobile && !frame.drawer)}
+          >
             <div
               id="sidebarResize"
               className="panel-resize"
@@ -285,8 +299,13 @@ function setup(ctx: Context) {
                 <img src="/logo.svg" width="28" height="28" alt="" />
                 <span>mini-harness</span>
               </div>
-              <IconButton id="sidebarClose" name="close" label="Close navigation"
-                hidden={!frame.mobile} onClick={() => layout.closeDrawer()} />
+              <IconButton
+                id="sidebarClose"
+                name="close"
+                label="Close navigation"
+                hidden={!frame.mobile}
+                onClick={() => layout.closeDrawer()}
+              />
             </div>
             <div id="sidebarPrimary">
               <Slot outlet={sidebarPrimary} />
@@ -312,8 +331,14 @@ function setup(ctx: Context) {
           />
           <main className="main" id="main" inert={frame.modal !== undefined}>
             <header className="topbar">
-              <IconButton id="sidebarOpen" name="menu" label="Toggle navigation" aria-controls="sidebar"
-                aria-expanded={frame.mobile ? frame.drawer : frame.desktopSidebar} onClick={layout.toggleSidebar} />
+              <IconButton
+                id="sidebarOpen"
+                name="menu"
+                label="Toggle navigation"
+                aria-controls="sidebar"
+                aria-expanded={frame.mobile ? frame.drawer : frame.desktopSidebar}
+                onClick={layout.toggleSidebar}
+              />
               <div className="title-block" id="titleBlock" hidden={active !== undefined}>
                 <strong id="viewTitle">{title}</strong>
                 <div className="header-meta" id="headerMeta">
@@ -354,8 +379,14 @@ function setup(ctx: Context) {
               ))}
             </div>
           </main>
-          <aside id="inspector" className="right-panel" aria-label="Workspace panel"
-            role={panelModal ? 'dialog' : undefined} aria-modal={panelModal || undefined} inert={!frame.panelOpen}>
+          <aside
+            id="inspector"
+            className="right-panel"
+            aria-label="Workspace panel"
+            role={panelModal ? 'dialog' : undefined}
+            aria-modal={panelModal || undefined}
+            inert={!frame.panelOpen}
+          >
             <div
               id="panelResize"
               className="panel-resize"

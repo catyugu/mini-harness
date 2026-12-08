@@ -36,7 +36,13 @@ export function createLayout(
     const floating = mobile || space < panelMin;
     const panelOpen = tabs.panelOpen();
     return {
-      mobile, drawer, desktopSidebar, left, rightMax, floating, panelOpen,
+      mobile,
+      drawer,
+      desktopSidebar,
+      left,
+      rightMax,
+      floating,
+      panelOpen,
       leftWidth: desktopSidebar ? left : collapsedWidth,
       right: clamp(panelWidth, panelMin, rightMax),
       modal: floating && panelOpen ? 'inspector' : mobile && drawer ? 'sidebar' : undefined,
@@ -62,7 +68,8 @@ export function createLayout(
     if (open === snapshot.panelOpen) return;
     const origin = document.activeElement;
     if (open) {
-      panelTrigger = origin instanceof HTMLElement && !origin.closest('#inspector, #sidebar') ? origin : undefined;
+      panelTrigger =
+        origin instanceof HTMLElement && !origin.closest('#inspector, #sidebar') ? origin : undefined;
       drawer = false;
       if (focus) requestedFocus = 'inspectorClose';
     } else if (focus || origin?.closest('#inspector')) {
@@ -100,7 +107,10 @@ export function createLayout(
     } else if (target === 'inspectorClose' && panel.contains(active)) {
       // A newly opened tab may already have taken focus.
     } else if (target instanceof HTMLElement) {
-      (target.isConnected && !target.closest('[inert]') ? target : root.querySelector<HTMLElement>('#inspectorOpen'))?.focus();
+      (target.isConnected && !target.closest('[inert]')
+        ? target
+        : root.querySelector<HTMLElement>('#inspectorOpen')
+      )?.focus();
     } else if (target) {
       root.querySelector<HTMLElement>('#' + target)?.focus();
     }
@@ -115,13 +125,23 @@ export function createLayout(
     }
     if (event.key !== 'Tab' || !snapshot.modal) return;
     const container = root.querySelector<HTMLElement>('#' + snapshot.modal)!;
-    const controls = [...container.querySelectorAll<HTMLElement>(
-      'button, a[href], input, select, textarea, summary, [tabindex]',
-    )].filter((node) => node.tabIndex >= 0 && !node.matches(':disabled') &&
-      node.getClientRects().length && !node.closest('[inert]'));
-    const first = controls[0], last = controls.at(-1);
-    if (!container.contains(document.activeElement) ||
-      document.activeElement === (event.shiftKey ? first : last)) {
+    const controls = [
+      ...container.querySelectorAll<HTMLElement>(
+        'button, a[href], input, select, textarea, summary, [tabindex]',
+      ),
+    ].filter(
+      (node) =>
+        node.tabIndex >= 0 &&
+        !node.matches(':disabled') &&
+        node.getClientRects().length &&
+        !node.closest('[inert]'),
+    );
+    const first = controls[0],
+      last = controls.at(-1);
+    if (
+      !container.contains(document.activeElement) ||
+      document.activeElement === (event.shiftKey ? first : last)
+    ) {
       event.preventDefault();
       (event.shiftKey ? last : first)?.focus();
     }
@@ -129,9 +149,9 @@ export function createLayout(
 
   function handle(side: 'sidebar' | 'panel') {
     const left = side === 'sidebar';
-    const size = () => left ? snapshot.left : snapshot.right;
+    const size = () => (left ? snapshot.left : snapshot.right);
     const min = left ? sidebarMin : panelMin;
-    const max = () => left ? sidebarMax : snapshot.rightMax;
+    const max = () => (left ? sidebarMax : snapshot.rightMax);
     const direction = left ? 1 : -1;
     function setWidth(value: number) {
       const width = clamp(value, min, max());
@@ -139,8 +159,8 @@ export function createLayout(
       else panelWidth = width;
       publish();
     }
-    const save = () => localStorage.setItem(left ? sidebarWidthKey : panelWidthKey,
-      String(left ? sidebarWidth : panelWidth));
+    const save = () =>
+      localStorage.setItem(left ? sidebarWidthKey : panelWidthKey, String(left ? sidebarWidth : panelWidth));
     return {
       'aria-valuemin': min,
       'aria-valuemax': max(),
@@ -185,8 +205,16 @@ export function createLayout(
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
       listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      return () => {
+        listeners.delete(listener);
+      };
     },
-    closeDrawer, panelChanged, toggleSidebar, dismiss, focus, keydown, handle,
+    closeDrawer,
+    panelChanged,
+    toggleSidebar,
+    dismiss,
+    focus,
+    keydown,
+    handle,
   };
 }
