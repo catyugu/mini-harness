@@ -146,11 +146,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     await runs.submit(id, { ...input, target });
   }
 
-  async function withSubmission(
-    owner: Drafts,
-    current: Draft,
-    work: () => Promise<string | undefined>,
-  ) {
+  async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<string | undefined>) {
     const submitted = current.content;
     const reject = (reason: string) => {
       if (submitted === current.content) current.submissionError = reason;

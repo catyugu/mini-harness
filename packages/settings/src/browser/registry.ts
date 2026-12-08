@@ -96,10 +96,10 @@ export class SettingsRegistry {
   subscribe = (listener: () => void) => this.ctx.on('settings/sections-changed', listener);
 
   private sectionsChanged() {
-     const entries = [...this.entries].sort(
+    const entries = [...this.entries].sort(
       ([a, first], [b, second]) => first.order - second.order || a.localeCompare(b),
     );
-     this.snapshot = [...this.definitions.values()]
+    this.snapshot = [...this.definitions.values()]
       .sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id))
       .flatMap((section) => {
         const nodes = entries.filter(([, entry]) => entry.sectionId === section.id).map(([, entry]) => entry);
