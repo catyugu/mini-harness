@@ -1,6 +1,6 @@
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
-import type { ApprovalChoice, ApprovalMode, PendingApproval } from '../shared/approval.ts';
+import type { ApprovalChoice, ApprovalConfig, ApprovalMode, PendingApproval } from '../shared/approval.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import {
   conversationMode,
@@ -24,8 +24,18 @@ export async function setupApprovalData(ctx: Context) {
   const store = new RemoteStore(() => browserRequest<PendingApproval[]>(ctx, '/approvals'));
   await store.refresh();
   ctx.effect(() => ctx.miniProjections.register('approvals', store));
+  const mode = conversationMode<ApprovalMode>(
+    ctx,
+    'approval-mode',
+    'approval-mode',
+    () => (ctx.fiber.effectiveConfig as ApprovalConfig).defaultMode,
+  );
+  const id = ctx.fiber.entry!.options.id;
+  ctx.on('browser/configured', (entry) => {
+    if (entry === id) mode.refreshDraft();
+  });
   ctx.provide('miniApprovals', {
-    mode: conversationMode<ApprovalMode>(ctx, 'approval-mode', 'approval-mode', 'standard'),
+    mode,
     get: store.get,
     subscribe: store.subscribe,
     async decide(id, choice) {

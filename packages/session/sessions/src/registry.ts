@@ -14,7 +14,10 @@ import type {
   PluginRecordQuery,
   RecordOwner,
   SessionChange,
+  SessionCreation,
+  SessionForkOptions,
   SessionHistoryPosition,
+  SessionInitialization,
   SessionRecords,
   Sessions,
 } from './records.ts';
@@ -39,6 +42,7 @@ import {
 } from './persistence.ts';
 
 type Participant = Parameters<Sessions['beforeDelete']>[0];
+const emptyInitialization: SessionInitialization = { records: [], attachments: [] };
 
 export class SessionRegistry implements Sessions {
   private state: SessionCatalog;
@@ -60,6 +64,7 @@ export class SessionRegistry implements Sessions {
     private readonly forgetScopes?: (keys: ScopeAddress[]) => Promise<void>,
     private readonly assertDeletable?: () => void,
     private readonly displayGroup: (id: string, record: LogRecord) => string | undefined = () => undefined,
+    private readonly initialize: (session: Readonly<SessionRecord>, records: LogRecord[]) => void = () => {},
   ) {
     this.state = persistence.loadCatalog();
     validateCatalog(this.state, workspaceService());
@@ -189,7 +194,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private newSession(
-    { ownerId = null, title, workspaceId }: NonNullable<Parameters<Sessions['create']>[0]>,
+    { ownerId = null, title, workspaceId }: SessionCreation,
     origin: SessionOrigin | null,
   ): SessionRecord {
     this.assertOpen();
@@ -222,15 +227,23 @@ export class SessionRegistry implements Sessions {
     };
   }
 
-  create(input: Parameters<Sessions['create']>[0] = {}) {
-    return this.publish(this.newSession(input, null));
+  create(input: SessionCreation = {}) {
+    return this.createSnapshot(input, null, emptyInitialization);
   }
 
-  fork(origin: SessionOrigin, input: Parameters<Sessions['fork']>[1] = {}) {
-    return this.createInitialized(input, origin);
+  createInitialized(input: SessionCreation, initial: SessionInitialization) {
+    return this.createSnapshot(input, null, initial);
   }
 
-  createInitialized(...[input, origin, initialize]: Parameters<Sessions['createInitialized']>) {
+  fork(origin: SessionOrigin, { initial = emptyInitialization, ...input }: SessionForkOptions = {}) {
+    return this.createSnapshot(input, origin, initial);
+  }
+
+  private createSnapshot(
+    input: SessionCreation,
+    origin: SessionOrigin | null,
+    initial: SessionInitialization,
+  ) {
     return this.transactResources(async () => {
       await this.cleanResources();
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
@@ -254,18 +267,20 @@ export class SessionRegistry implements Sessions {
           }
         });
       }
-      const { initialization = [], attachments = [] } = initialize ?? {};
-      for (const event of initialization) {
+      const records: LogRecord[] = [];
+      if (origin === null) this.initialize(session, records);
+      for (const event of [...records, ...initial.records]) {
         if (event.type !== 'plugin-record' || event.category === undefined)
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
         history.loadEntries([history.prepare(event, history.leafId)]);
       }
       const uploads = new Map<string, SessionAttachment>();
-      for (const file of attachments) {
+      for (const file of initial.attachments) {
         this.assertAttachmentIdentity(file);
         uploads.set(file.id, file);
       }
 
+      if (!history.entries().length && !uploads.size) return this.publish(session, history);
       const identity = { id: session.id, workspaceId: session.workspaceId };
       this.commit({ ...this.state, pendingCleanup: [identity] });
       try {
@@ -297,11 +312,11 @@ export class SessionRegistry implements Sessions {
     }
   }
 
-  private publish(session: SessionRecord, history?: SessionHistory) {
+  private publish(session: SessionRecord, history: SessionHistory) {
     const state = { ...this.state, sessions: [...this.state.sessions, session] };
-    if (history) delete state.pendingCleanup;
+    delete state.pendingCleanup;
     this.commit(state);
-    if (history) this.indexes.set(session.id, history.index);
+    this.indexes.set(session.id, history.index);
     this.events.dispatchEvent(new CustomEvent('membership', { detail: session.id }));
     this.notify(session.id);
     return { ...session };

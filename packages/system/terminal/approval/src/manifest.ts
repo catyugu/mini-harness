@@ -5,12 +5,13 @@ import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import { DomainError } from '@mini-harness/platform/errors';
 import { ToolDenied } from '@mini-harness/tools/api';
 import type {} from '@mini-harness/conversation-execution/api';
-import type {} from '@mini-harness/sessions/records';
+import type { PluginRecord } from '@mini-harness/sessions/records';
 import type { ApprovalService } from './api.ts';
 import {
   approvalChoices,
   approvalTimeout,
   type ApprovalChoice,
+  type ApprovalConfig,
   type ApprovalMode,
   type PendingApproval,
 } from './shared/approval.ts';
@@ -18,12 +19,23 @@ import {
 type Decision = ApprovalChoice | 'automatic' | 'expired' | 'cancelled';
 const modeNamespace = 'approval/mode';
 const grantsNamespace = 'approval/grants';
+const modeRecord = (data: ApprovalMode): PluginRecord<ApprovalMode> => ({
+  type: 'plugin-record',
+  namespace: modeNamespace,
+  key: 'mode',
+  category: 'state',
+  data,
+});
 
-export const metadata = { publicConfig: ['timeoutMs'] };
+export const metadata = { publicConfig: ['defaultMode', 'timeoutMs'] };
 
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
-  const { timeoutMs } = ctx.fiber.effectiveConfig as { timeoutMs: number };
+  const config = () => ctx.fiber.effectiveConfig as ApprovalConfig;
+  ctx.on('internal/update', () => {});
+  ctx.on('session/initialize', (_session, records) => {
+    if (config().defaultMode === 'automatic') records.push(modeRecord('automatic'));
+  });
   const pending = new Map<string, { key: string; info: PendingApproval; settle(decision: Decision): void }>();
   const getMode = (id: string): ApprovalMode =>
     sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' })[0]?.data ?? 'standard';
@@ -73,13 +85,7 @@ function setup(ctx: Context) {
     setMode(id, mode) {
       sessions.assertAvailable(id);
       if (getMode(id) === mode) return;
-      sessions.log(id).append({
-        type: 'plugin-record',
-        namespace: modeNamespace,
-        key: 'mode',
-        category: 'state',
-        data: mode,
-      });
+      sessions.log(id).append(modeRecord(mode));
       if (mode === 'automatic') settleSession(id, 'automatic');
       ctx.emit('approval/mode-changed', id, mode);
     },
@@ -125,7 +131,7 @@ function setup(ctx: Context) {
           changed(sessionId);
         }
         const abort = () => finish('cancelled');
-        const timer = setTimeout(() => finish('expired'), timeoutMs);
+        const timer = setTimeout(() => finish('expired'), config().timeoutMs);
         timer.unref();
         signal.addEventListener('abort', abort, { once: true });
         pending.set(info.id, { key, info, settle });
@@ -153,7 +159,15 @@ function setup(ctx: Context) {
 
 export default {
   Config: defineConfig(
-    Type.Object({ timeoutMs: Type.Integer(approvalTimeout) }, { additionalProperties: false }),
+    Type.Object(
+      {
+        defaultMode: Type.Union([Type.Literal('standard'), Type.Literal('automatic')], {
+          default: 'standard',
+        }),
+        timeoutMs: Type.Integer(approvalTimeout),
+      },
+      { additionalProperties: false },
+    ),
   ),
   inject: ['harnessSessions'],
   provide: ['harnessApprovals'],

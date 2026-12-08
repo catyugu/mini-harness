@@ -1,16 +1,17 @@
 import type { Context } from 'mini-harness/cordis';
-import { bindFormSubmit, button, choicePicker, field } from '@mini-harness/ui-components';
+import { bindFormSubmit, button, choicePicker, field, icon } from '@mini-harness/ui-components';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { mountApprovals } from './approval-panel.ts';
 import { setupApprovalData } from './approval-data.ts';
 import { approvalTimeout, type ApprovalMode } from '../shared/approval.ts';
 
+const options: { value: ApprovalMode; label: string }[] = [
+  { value: 'standard', label: 'Ask when needed' },
+  { value: 'automatic', label: 'Auto-approve' },
+];
+
 function registerControl(ctx: Context) {
   const { mode } = ctx.miniApprovals;
-  const options: { value: ApprovalMode; label: string }[] = [
-    { value: 'standard', label: 'Ask when needed' },
-    { value: 'automatic', label: 'Auto-approve' },
-  ];
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   ctx.effect(() =>
     ctx.miniSlots.register(
@@ -22,12 +23,12 @@ function registerControl(ctx: Context) {
             if (value !== mode.get()) void mode.set(value).catch(report);
           },
           signal,
+          (trigger) => {
+            trigger.className = 'icon-button';
+            trigger.replaceChildren(icon('shield'));
+          },
         );
-        function render() {
-          const current = mode.get();
-          if (current === undefined) picker.update([], 'standard');
-          else picker.update(options, current);
-        }
+        const render = () => picker.update(options, mode.get());
         mode.subscribe(render, signal);
         render();
         return picker.node;
@@ -64,6 +65,9 @@ function registerSettings(ctx: Context) {
     ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
       const form = document.createElement('form');
       form.className = 'ui-stack';
+      const mode = document.createElement('select');
+      for (const { value, label } of options) mode.add(new Option(label, value));
+      mode.value = config.get<ApprovalMode>('defaultMode');
       const input = document.createElement('input');
       input.type = 'number';
       input.required = true;
@@ -73,9 +77,15 @@ function registerSettings(ctx: Context) {
       const save = button('Save configuration', 'primary');
       save.type = 'submit';
       form.append(
+        field('Default approval mode', mode),
         field('Approval timeout (ms)', input),
         save,
-        bindFormSubmit(form, save, () => config.patch({ timeoutMs: input.valueAsNumber }), 'Saved.'),
+        bindFormSubmit(
+          form,
+          save,
+          () => config.patch({ defaultMode: mode.value, timeoutMs: input.valueAsNumber }),
+          'Saved.',
+        ),
       );
       return form;
     }),

@@ -254,6 +254,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));
   const permission = host.url + '/api/sessions/' + id + '/permissions';
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toHaveText('');
   const approval = page.getByRole('listbox', { name: 'Approval' });
   await page.getByRole('button', { name: 'Approval: Ask when needed' }).click();
   await approval.getByRole('option', { name: 'Auto-approve' }).click();
@@ -304,4 +305,16 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await page.reload();
   await expect(page.getByRole('button', { name: 'Tool access: Unavailable' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Tool access: Normal' })).toHaveCount(0);
+  await page.unroute(permission);
+  await page.getByRole('button', { name: 'Browse plugins' }).click();
+  await page.getByRole('button', { name: 'Approval settings', exact: true }).click();
+  const defaultMode = page.getByRole('combobox', { name: 'Default approval mode' });
+  await expect(defaultMode).toHaveValue('standard');
+  await defaultMode.selectOption('automatic');
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' && response.url().endsWith('/settings/plugins/approval'),
+  );
+  await page.getByRole('button', { name: 'Save configuration', exact: true }).click();
+  expect((await saved).ok()).toBe(true);
 });

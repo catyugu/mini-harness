@@ -71,7 +71,7 @@ test(
     });
 
     await strategy;
-    const { id } = sessions.create();
+    const { id } = await sessions.create();
     execution.send(id, { message: 'Wait for work' });
     const run = expectPresent(execution.currentRun(id), 'current run');
     const { input, records } = await entered;

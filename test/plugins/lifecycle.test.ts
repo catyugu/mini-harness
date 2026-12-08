@@ -89,7 +89,7 @@ export const apply = (ctx) => {
   await runtime.configuration.update({
     plugins: [{ id: 'schema', module: '../../plugins/schema/plugin.js', disabled: false, live: true }],
   });
-  const item = runtime.ctx.harnessSessions.create();
+  const item = await runtime.ctx.harnessSessions.create();
   const tool = expectPresent(
     runtime.ctx.harnessTools
       .list({ resourceId: item.id, scope: runtime.ctx.harnessSessions.runScope(item.id) })
@@ -178,7 +178,7 @@ export const apply = (ctx, config) => {
     readFileSync(log, 'utf8'),
     /stop dependent\nstop base\nstart base\nstop base\nstart base\nstart dependent/,
   );
-  const item = runtime.ctx.harnessSessions.create();
+  const item = await runtime.ctx.harnessSessions.create();
   assert.equal(
     runtime.ctx.harnessTools
       .list({ resourceId: item.id, scope: runtime.ctx.harnessSessions.runScope(item.id) })
@@ -273,7 +273,7 @@ test('disabled optional builtins cannot block boot or reload because their confi
     /Invalid configuration|invalid config/,
   );
   await restored.configuration.update({ plugins: [{ id: 'theme', config: { appearance: 'dark' } }] });
-  const conversation = restored.ctx.harnessSessions.create();
+  const conversation = await restored.ctx.harnessSessions.create();
   assert.equal(await sendRun(restored.ctx, conversation.id, 'Main agent still works'), 'Mock response');
   await restored.configuration.update({
     plugins: [{ id: 'subagents', disabled: false, config: { maxDepth: 2, model: null } }],
@@ -383,7 +383,7 @@ export const apply = (ctx) => {
     };
 `,
   );
-  const session = app.runtime.ctx.harnessSessions.create();
+  const session = await app.runtime.ctx.harnessSessions.create();
   const scope = `session:${session.id}` as const;
   const toggle = (active: boolean) =>
     request('/settings', 'PATCH', {

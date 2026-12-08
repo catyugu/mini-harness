@@ -1,6 +1,11 @@
 export const approvalChoices = ['deny', 'session', 'once'] as const;
 export type ApprovalChoice = (typeof approvalChoices)[number];
 export type ApprovalMode = 'standard' | 'automatic';
+export interface ApprovalConfig {
+  defaultMode: ApprovalMode;
+  timeoutMs: number;
+}
+
 export type ApprovalGrant = 'explicit' | 'automatic';
 
 export interface PendingApproval {

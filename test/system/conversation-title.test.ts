@@ -91,7 +91,7 @@ test(
       if (event.source === 'user') observedTitles.set(event.sessionId, titleOf(event.sessionId));
     });
 
-    const historical = sessions.create();
+    const historical = await sessions.create();
     const original = 'First user input '.repeat(5).trim();
     assert.equal(await sendRun(ctx, historical.id, original, undefined, { model }), 'Main reply');
     assert.equal(titleOf(historical.id), original.slice(0, 72));
@@ -103,7 +103,7 @@ test(
     assert.equal(titleOf(historical.id), original.slice(0, 72));
     assert.equal(requests.length, 0);
 
-    const session = sessions.create();
+    const session = await sessions.create();
     await sendRun(ctx, session.id, 'Notification', undefined, { model, source: 'plugin' });
     assert.equal(titleOf(session.id), 'New conversation');
     const title = holdTitle('report.txt');
@@ -151,7 +151,7 @@ test(
     assert.equal(titleOf(session.id), 'Report summary');
     assert.equal(requests.length, 1);
 
-    const manual = sessions.create();
+    const manual = await sessions.create();
     const late = holdTitle('Name manually');
     await sendRun(ctx, manual.id, 'Name manually', undefined, { model });
     sessions.rename(manual.id, 'New conversation');
@@ -159,13 +159,13 @@ test(
     await setImmediate();
     assert.equal(titleOf(manual.id), 'New conversation');
     await sendRun(ctx, manual.id, 'Later input', undefined, { model });
-    const alreadyNamed = sessions.create({ title: 'Manual from creation' });
+    const alreadyNamed = await sessions.create({ title: 'Manual from creation' });
     await sendRun(ctx, alreadyNamed.id, 'Leave the title', undefined, { model });
     assert.equal(titleOf(alreadyNamed.id), 'Manual from creation');
     assert.equal(requests.length, 2);
 
     replies.set('Title fails', Promise.resolve(''));
-    const failed = sessions.create();
+    const failed = await sessions.create();
     assert.equal(await sendRun(ctx, failed.id, 'Title fails', undefined, { model }), 'Main reply');
     await waitUntil(
       () => warnings,
@@ -173,7 +173,7 @@ test(
     );
     assert.equal(titleOf(failed.id), 'Title fails');
 
-    const removed = sessions.create();
+    const removed = await sessions.create();
     const removedTitle = holdTitle('Delete session');
     await sendRun(ctx, removed.id, 'Delete session', undefined, { model });
     await sessions.delete([removed.id]);
@@ -184,7 +184,7 @@ test(
     );
     assert.equal(sessions.get(removed.id), undefined);
 
-    const stopped = sessions.create();
+    const stopped = await sessions.create();
     const stoppedTitle = holdTitle('Stop current run');
     const stop = assert.rejects(
       sendRun(ctx, stopped.id, 'Stop current run', undefined, { model }),
@@ -203,7 +203,7 @@ test(
       (value) => value === 'Stopped run title',
     );
 
-    const disabled = sessions.create();
+    const disabled = await sessions.create();
     holdTitle('Disable title plugin');
     await sendRun(ctx, disabled.id, 'Disable title plugin', undefined, { model });
     assert.equal(requests.length, 6);

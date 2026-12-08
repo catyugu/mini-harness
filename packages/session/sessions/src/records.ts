@@ -28,7 +28,7 @@ export interface SessionChange {
   commit?: SessionCommit;
 }
 
-interface SessionCreation {
+export interface SessionCreation {
   ownerId?: string | null;
   title?: string;
   workspaceId?: string | null;
@@ -36,9 +36,13 @@ interface SessionCreation {
 
 export interface SessionInitialization {
   /** Initial records to append after inherited data, in order. */
-  initialization?: readonly LogRecord[];
+  records: readonly LogRecord[];
   /** Original uploads supplied with the initialization records. */
-  attachments?: readonly SessionAttachment[];
+  attachments: readonly SessionAttachment[];
+}
+
+export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
+  initial?: SessionInitialization;
 }
 
 /** In-memory topology of the selected path. */
@@ -73,14 +77,12 @@ export interface Sessions {
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
-  create(input?: SessionCreation): SessionRecord;
-  /** Prepare the initial history and uploads before publishing a fresh or forked session. */
-  createInitialized(
-    input: SessionCreation,
-    origin: SessionOrigin | null,
-    initialize?: SessionInitialization,
-  ): Promise<SessionRecord>;
-  fork(origin: SessionOrigin, input?: Pick<SessionCreation, 'ownerId' | 'title'>): Promise<SessionRecord>;
+  /** Create a fresh session with plugin-provided initial state. */
+  create(input?: SessionCreation): Promise<SessionRecord>;
+  /** Create a fresh session with additional records and uploads. */
+  createInitialized(input: SessionCreation, initial: SessionInitialization): Promise<SessionRecord>;
+  /** Inherit the source history and state, then append any supplied initial records. */
+  fork(origin: SessionOrigin, input?: SessionForkOptions): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
   beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;
@@ -96,6 +98,8 @@ export interface Sessions {
 
 declare module 'mini-harness/cordis' {
   interface Events {
+    /** Contribute initial records for a fresh session before it is persisted. */
+    'session/initialize'(session: Readonly<SessionRecord>, records: LogRecord[]): void;
     /** Resolve the display group for a new record before it is persisted. */
     'session/display-group'(sessionId: string, record: Readonly<LogRecord>): string | undefined;
   }

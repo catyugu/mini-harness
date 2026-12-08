@@ -19,7 +19,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
     rmSync(root, { recursive: true, force: true });
   });
   const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   seedInboxPause(sessions.log(id));
   const text = 'x'.repeat(1024 * 1024);
   sessions.log(id).append({
@@ -134,7 +134,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
       });
     },
   });
-  const { id } = ctx.harnessSessions.create();
+  const { id } = await ctx.harnessSessions.create();
   const { harnessConversationExecution: execution } = ctx;
   const stopped = assert.rejects(sendRun(ctx, id, 'Start work'), /Stopped by the user/);
   const route = '/sessions/' + id + '/background';

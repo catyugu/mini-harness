@@ -12,8 +12,8 @@ export function conversationMode<T extends string, View extends string = T>(
   ctx: Context,
   endpoint: string,
   projection: string,
-  initial: T,
-): ConversationMode<T, View> {
+  initial: () => T,
+): ConversationMode<T, View> & { refreshDraft(): void } {
   const selection = ctx.miniSelection;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const draftModes = new Map<string, T>();
@@ -26,7 +26,7 @@ export function conversationMode<T extends string, View extends string = T>(
     const id = selection.activeConversation;
     if (id) return persisted;
     const workspace = selection.selectedWorkspace;
-    return (workspace && draftModes.get(workspace)) || initial;
+    return (workspace && draftModes.get(workspace)) || initial();
   }
   async function set(mode: T) {
     const id = selection.activeConversation;
@@ -79,12 +79,15 @@ export function conversationMode<T extends string, View extends string = T>(
   );
   ctx.on('conversation/initialize', async (workspace, id) => {
     const mode = draftModes.get(workspace);
-    if (mode && mode !== initial) await browserRequest(ctx, path(id), payload('PATCH', { mode }));
+    if (mode !== undefined) await browserRequest(ctx, path(id), payload('PATCH', { mode }));
     draftModes.delete(workspace);
   });
   return {
     get,
     set,
+    refreshDraft() {
+      if (!selection.activeConversation) changed();
+    },
     subscribe(listener, signal) {
       changes.addEventListener('change', listener, { signal });
     },

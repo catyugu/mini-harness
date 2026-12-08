@@ -24,7 +24,7 @@ export default {
         ctx,
         'permissions',
         'conversation-permissions',
-        'normal',
+        () => 'normal',
       ),
     );
     ctx.inject(['miniSlots'], registerPermissionsView);

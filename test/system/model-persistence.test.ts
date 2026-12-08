@@ -25,8 +25,8 @@ test('recent main model survives child overrides and a restart through the nativ
     rmSync(root, { recursive: true, force: true });
   });
   await runtime.start();
-  const old = runtime.ctx.harnessSessions.create();
-  const other = runtime.ctx.harnessSessions.create();
+  const old = await runtime.ctx.harnessSessions.create();
+  const other = await runtime.ctx.harnessSessions.create();
   await sendRun(runtime.ctx, old.id, 'First');
   const original = conversationHistory(runtime.ctx, old.id);
   await runtime.configuration.update({
@@ -38,7 +38,7 @@ test('recent main model survives child overrides and a restart through the nativ
   await sendRun(runtime.ctx, old.id, 'Retain the branch model');
   assert.equal(mock.requests.at(-1)?.model, 'mock-model');
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
-  await sendRun(runtime.ctx, runtime.ctx.harnessSessions.create().id, 'Use the application model');
+  await sendRun(runtime.ctx, (await runtime.ctx.harnessSessions.create()).id, 'Use the application model');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
   await runtime.configuration.update({
     plugins: [{ id: 'subagents', config: { model: { provider: 'local-mock', id: 'mock-model' } } }],
@@ -104,7 +104,7 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   await runtime.start();
   const context = runtime.ctx;
   const { harnessSessions: registry, harnessConversationExecution: execution } = context;
-  const session = registry.create();
+  const session = await registry.create();
   const config = join(paths.home, 'profiles', 'web', 'cordis.yml');
   const old = config + '.original';
   renameSync(config, old);
@@ -118,7 +118,11 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     assert.equal(execution.info(session.id)?.state, 'queued');
     await execution.currentRun(session.id)?.result;
     assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
-    await sendRun(context, registry.create().id, 'Use the current preference despite the failed write');
+    await sendRun(
+      context,
+      (await registry.create()).id,
+      'Use the current preference despite the failed write',
+    );
     assert.equal(execution.info(session.id)?.state, 'completed');
     assert.equal(mock.requests.at(-1)?.model, 'second-model');
     await context.harnessModelStore.saveProvider({
@@ -134,7 +138,7 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     rmSync(config, { recursive: true, force: true });
     renameSync(old, config);
   }
-  await sendRun(context, registry.create().id, 'Select another model', undefined, {
+  await sendRun(context, (await registry.create()).id, 'Select another model', undefined, {
     model: { provider: 'local-mock', id: 'mock-model' },
   });
   assert.equal(context.harnessModelPreference.recent()?.id, 'mock-model');
@@ -154,7 +158,7 @@ test('explicit and stored models work without the recent-model plugin', async (t
   await runtime.start();
   await runtime.configuration.update({ plugins: [{ id: 'recent-model', disabled: true }] });
   const ctx = runtime.ctx;
-  const session = ctx.harnessSessions.create();
+  const session = await ctx.harnessSessions.create();
   const model = { provider: 'local-mock', id: 'mock-model' };
   assert.equal(await sendRun(ctx, session.id, 'Explicit', undefined, { model }), 'Mock response');
   assert.equal(await sendRun(ctx, session.id, 'Stored'), 'Mock response');

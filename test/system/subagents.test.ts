@@ -94,7 +94,7 @@ test(
     );
     const ctx = app.runtime.ctx;
     const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-    const root = sessions.create();
+    const root = await sessions.create();
     await sendRun(ctx, root.id, 'Remember this context');
     const published = new Map<string, string[]>();
     const observe = (event: Event) => {
@@ -203,7 +203,7 @@ test('invalid input and failed initialization never publish a child', async (t) 
   const { app, mock, paths } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessSessionPersistence: storage } = ctx;
-  const parent = sessions.create();
+  const parent = await sessions.create();
   const published: string[] = [];
   const observe = (event: Event) => published.push((event as CustomEvent<string>).detail);
   sessions.events.addEventListener('membership', observe);
@@ -255,7 +255,7 @@ test('reopening a log after a failed settlement does not replay accepted input',
     harnessConversationExecution: execution,
     harnessSessionPersistence: storage,
   } = ctx;
-  const parent = sessions.create();
+  const parent = await sessions.create();
   seedInboxPause(sessions.log(parent.id));
   const open = storage.openWriter.bind(storage);
   const fault = t.mock.method(storage, 'openWriter', (...[session, validate]: Parameters<typeof open>) => {
@@ -302,7 +302,7 @@ test('startup delivers an initial Inbox input after uncertain session publicatio
   const { runtime } = app;
   const ctx = runtime.ctx;
   const { harnessSessions: sessions, harnessSessionPersistence: storage } = ctx;
-  const parent = sessions.create();
+  const parent = await sessions.create();
   seedInboxPause(sessions.log(parent.id));
   const commit = storage.commitCatalog.bind(storage);
   const loseAcknowledgement = t.mock.method(
@@ -356,7 +356,7 @@ test('tool call lookup ignores other branches even for the active Run', async (t
   });
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   const result = sendRun(ctx, id, 'Active branch');
   await entered.promise;
   const run = expectPresent(execution.currentRun(id), 'active Run');
@@ -419,7 +419,7 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
   });
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-  const root = sessions.create();
+  const root = await sessions.create();
   assert.equal(await sendRun(ctx, root.id, 'Root task'), 'Root finished');
   await waitUntil(
     () => activeRunCount(ctx),
@@ -470,7 +470,7 @@ test(
     });
     const ctx = app.runtime.ctx;
     const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-    const parent = sessions.create();
+    const parent = await sessions.create();
     let stopped = false;
     const stopParent = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
@@ -512,7 +512,7 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   await app.runtime.configuration.update({ plugins: [{ id: 'subagents', config: { maxParallel: 1 } }] });
-  const parent = sessions.create();
+  const parent = await sessions.create();
   seedInboxPause(sessions.log(parent.id));
   const first = await spawn(ctx, parent.id, 'First child');
   await firstEntered.promise;
@@ -576,11 +576,11 @@ test(
     });
     const ctx = app.runtime.ctx;
     const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-    const parent = sessions.create();
+    const parent = await sessions.create();
     seedInboxPause(sessions.log(parent.id));
     const receiver = await spawn(ctx, parent.id, 'Original child input');
     const sender = await spawn(ctx, parent.id, 'Sender input');
-    const niece = sessions.create({ ownerId: sender.sessionId, title: 'Niece' });
+    const niece = await sessions.create({ ownerId: sender.sessionId, title: 'Niece' });
     const receiverRun = expectPresent(execution.currentRun(receiver.sessionId), 'receiver run');
     await entered.promise;
 
@@ -681,7 +681,7 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
   });
   const ctx = app.runtime.ctx;
   const { harnessConversationExecution: execution } = ctx;
-  parentId = ctx.harnessSessions.create().id;
+  parentId = (await ctx.harnessSessions.create()).id;
   const child = await spawn(ctx, parentId, 'Report to owner');
   await entered.promise;
   const childRun = expectPresent(execution.currentRun(child.sessionId), 'reporting child');
@@ -725,7 +725,7 @@ test(
     const { runtime } = app;
     const ctx = runtime.ctx;
     const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-    const parent = sessions.create();
+    const parent = await sessions.create();
     const child = await spawn(ctx, parent.id, 'Start before disabling');
     await entered.promise;
     const childRun = expectPresent(execution.currentRun(child.sessionId), 'initial child run');
@@ -784,8 +784,8 @@ test(
 test('restart projects an unknown creation outcome without starting another child', async (t) => {
   const { app } = await fixture(t);
   const { runtime } = app;
-  const parent = runtime.ctx.harnessSessions.create();
-  const existing = runtime.ctx.harnessSessions.create({ ownerId: parent.id, title: 'Previous child' });
+  const parent = await runtime.ctx.harnessSessions.create();
+  const existing = await runtime.ctx.harnessSessions.create({ ownerId: parent.id, title: 'Previous child' });
   runtime.ctx.harnessSessions.log(parent.id).append(
     messageRecord({
       runId: 'interrupted-run',
@@ -834,7 +834,7 @@ test(
     const { runtime } = app;
     const ctx = runtime.ctx;
     const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-    const parent = sessions.create();
+    const parent = await sessions.create();
     seedInboxPause(sessions.log(parent.id));
     const child = await spawn(ctx, parent.id, 'Start before shutdown');
     await entered.promise;

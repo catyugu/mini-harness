@@ -80,7 +80,7 @@ async function shellCatalog(request: Request) {
 test('Approval can be disabled and re-enabled independently of Terminal', async (t) => {
   const { app, paths, request } = await fixture(t);
   const ctx = app.runtime.ctx;
-  const { id } = ctx.harnessSessions.create();
+  const { id } = await ctx.harnessSessions.create();
   const target = join(paths.cwd, 'approval-disabled-target');
   const command =
     process.platform === 'win32' ? 'rmdir /s /q approval-disabled-target' : 'rm -rf approval-disabled-target';
@@ -111,8 +111,8 @@ test('Approval can be disabled and re-enabled independently of Terminal', async 
 test('read-only ancestry hides Shell even for a child with automatic approval', async (t) => {
   const { app, mock } = await fixture(t);
   const ctx = app.runtime.ctx;
-  const { id } = ctx.harnessSessions.create();
-  const child = ctx.harnessSessions.create({ ownerId: id });
+  const { id } = await ctx.harnessSessions.create();
+  const child = await ctx.harnessSessions.create({ ownerId: id });
   ctx.harnessConversationPermissions.set(id, 'readOnly');
   ctx.harnessApprovals.setMode(child.id, 'automatic');
   await sendRun(ctx, child.id, 'Inspect available tools');
@@ -130,7 +130,7 @@ test('Shell preserves native workspace and environment', async (t) => {
     if (previous === undefined) delete process.env.MINI_HARNESS_TEST_ENV;
     else process.env.MINI_HARNESS_TEST_ENV = previous;
   });
-  const { id } = ctx.harnessSessions.create();
+  const { id } = await ctx.harnessSessions.create();
   const shell = tool(ctx, id, 'shell');
   const result = await runTool(shell, 'native-environment', {
     command: 'node -e "console.log(JSON.stringify([process.cwd(), process.env.MINI_HARNESS_TEST_ENV]))"',
@@ -181,7 +181,7 @@ test('independent shell calls use one task, retain output channels and do not du
   await app.runtime.configuration.update({
     plugins: [{ id: 'terminal', disabled: false, config: { timeoutMs: 1000 } }],
   });
-  const session = ctx.harnessSessions.create();
+  const session = await ctx.harnessSessions.create();
   ctx.harnessApprovals.setMode(session.id, 'automatic');
   seedInboxPause(ctx.harnessSessions.log(session.id));
   const command = 'node -e "setTimeout(() => console.log(\'task-output\'), 1500)"';
@@ -217,7 +217,7 @@ test('foreground Shell streams live output and commits one final result', async 
     messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'shell', args: { command, timeoutMs: 15000 } },
   );
   const { harnessConversationExecution: runs, harnessSessions: sessions } = app.runtime.ctx;
-  const { id } = sessions.create();
+  const { id } = await sessions.create();
   const events: StreamEvent[] = [];
   const work = sendRun(app.runtime.ctx, id, 'Stream shell output', (event) => events.push(event));
   const release = () => writeFileSync(join(paths.cwd, 'release-shell-test'), '');
@@ -252,7 +252,7 @@ test('foreground Shell streams live output and commits one final result', async 
 test('dangerous Shell commands start only after approval and grants match exact commands', async (t) => {
   const { app, paths, request } = await fixture(t);
   const ctx = app.runtime.ctx;
-  const session = ctx.harnessSessions.create();
+  const session = await ctx.harnessSessions.create();
   const shell = tool(ctx, session.id, 'shell');
   const target = join(paths.cwd, 'approval-target');
   mkdirSync(target);
@@ -322,9 +322,9 @@ test(
       return 'Done';
     });
     const ctx = app.runtime.ctx;
-    const { id } = ctx.harnessSessions.create();
+    const { id } = await ctx.harnessSessions.create();
     ctx.harnessApprovals.setMode(id, 'automatic');
-    const { id: sibling } = ctx.harnessSessions.create();
+    const { id: sibling } = await ctx.harnessSessions.create();
     ctx.harnessApprovals.setMode(sibling, 'automatic');
     const run = async (message: string) => {
       const {
@@ -458,8 +458,8 @@ test(
   async (t) => {
     const { app, request } = await fixture(t);
     const ctx = app.runtime.ctx;
-    const session = ctx.harnessSessions.create();
-    const child = ctx.harnessSessions.create({ ownerId: session.id });
+    const session = await ctx.harnessSessions.create();
+    const child = await ctx.harnessSessions.create({ ownerId: session.id });
     const permissions = ctx.harnessConversationPermissions;
     const open = (id = session.id) => runTool(tool(ctx, id, 'terminal_open'), 'open-terminal', {});
     const list = (id = session.id) => terminalResult(ctx, id, 'terminal_list');
@@ -518,7 +518,7 @@ test(
     ctx.harnessApprovals.setMode(session.id, 'automatic');
     assert.equal((await open()).state, 'finished');
     assert.deepEqual(await ctx.harnessSessions.delete([session.id]), [session.id, child.id]);
-    const other = ctx.harnessSessions.create();
+    const other = await ctx.harnessSessions.create();
     ctx.harnessApprovals.setMode(other.id, 'automatic');
     assert.equal((await open(other.id)).state, 'finished');
     await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: true }] });
@@ -536,8 +536,8 @@ test(
   async (t) => {
     const { app, request } = await fixture(t);
     const ctx = app.runtime.ctx;
-    const session = ctx.harnessSessions.create();
-    const child = ctx.harnessSessions.create({ ownerId: session.id });
+    const session = await ctx.harnessSessions.create();
+    const child = await ctx.harnessSessions.create({ ownerId: session.id });
     const downgrade = (permission: string) =>
       request('/sessions/' + session.id + '/permissions', 'PATCH', { mode: permission });
     for (const subject of [session.id, child.id]) {
@@ -562,7 +562,7 @@ test(
     const { app, paths, request } = await fixture(t);
     const ctx = app.runtime.ctx;
     const sessions = ctx.harnessSessions;
-    const { id, workspaceId } = sessions.create();
+    const { id, workspaceId } = await sessions.create();
     ctx.harnessApprovals.setMode(id, 'automatic');
     const call = (name: string, args = {}) => terminalResult(ctx, id, name, args);
     const read = (terminalId: string, accept: (output: string) => boolean) =>

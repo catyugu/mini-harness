@@ -102,7 +102,7 @@ async function fixture(
   if (protocol) ctx.provide('harnessToolProtocol', protocol);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
   if (retryModel) ctx.on('runs/model-retry', retryModel);
-  const record = sessions.create();
+  const record = await sessions.create();
   type Run = Parameters<typeof executeSession>;
   const agent = {
     async prompt(
