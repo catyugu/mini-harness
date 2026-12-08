@@ -320,14 +320,14 @@ export function createComposerModel(ctx: Context): ComposerModel {
     },
     completion(trigger, complete) {
       return Service.caller(this).effect(() => {
-      if (trigger === '/' || !/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
-        throw new Error('Invalid or duplicate completion trigger: ' + trigger);
-      completions.set(trigger, complete);
-      change();
-      return () => {
-        completions.delete(trigger);
+        if (trigger === '/' || !/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
+          throw new Error('Invalid or duplicate completion trigger: ' + trigger);
+        completions.set(trigger, complete);
         change();
-      };
+        return () => {
+          completions.delete(trigger);
+          change();
+        };
       });
     },
     send,

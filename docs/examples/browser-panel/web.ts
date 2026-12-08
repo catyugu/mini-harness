@@ -38,10 +38,10 @@ export async function apply(ctx: Context, config: { replaceComposer: boolean }) 
   );
   open.addEventListener('click', () => modal.showModal(), { signal });
   panel.append(open);
-  ctx.miniPages.contribute(
-    id + ':example',
-    { title: 'Example panel', content: panel } satisfies PageContribution,
-  );
+  ctx.miniPages.contribute(id + ':example', {
+    title: 'Example panel',
+    content: panel,
+  } satisfies PageContribution);
   ctx.miniSettingsRegistry.registerSection({ id: 'browser-panel', title: 'Browser panel' });
   ctx.miniSettingsRegistry.register(
     id,

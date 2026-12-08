@@ -54,9 +54,7 @@ function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: (
   const builtinList = required(builtins.querySelector('.builtin-list'));
   ctx.miniSlots.register('sidebar.actions', entry, { order: -10 });
   pages.register('plugins', page, entry);
-  registry.registerSection(
-    { id: 'built-in-plugins', title: 'Built-in plugins', icon: 'plugin', order: 30 },
-    );
+  registry.registerSection({ id: 'built-in-plugins', title: 'Built-in plugins', icon: 'plugin', order: 30 });
   registry.register(
     browserPluginId(ctx),
     {

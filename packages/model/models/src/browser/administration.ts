@@ -4,9 +4,7 @@ import type { Context } from 'mini-harness/cordis';
 
 export function registerModelSettings(ctx: Context) {
   const { miniSettings: settings, miniModels: models } = ctx;
-  ctx.miniSettingsRegistry.registerSection(
-    { id: 'model', title: 'Model', icon: 'model', order: 20 },
-    );
+  ctx.miniSettingsRegistry.registerSection({ id: 'model', title: 'Model', icon: 'model', order: 20 });
   ctx.miniSettingsRegistry.register(
     browserPluginId(ctx),
     {

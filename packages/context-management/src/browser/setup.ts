@@ -381,9 +381,12 @@ function setup(ctx: Context) {
   ctx.inject(['miniSettingsRegistry', 'miniModels'], (settings) => {
     const configuration = browserPluginSettings(settings);
     const read = () => profileSettings(ctx);
-    settings.miniSettingsRegistry.registerSection(
-      { id: 'context', title: 'Context', icon: 'file-text', order: 40 },
-    );
+    settings.miniSettingsRegistry.registerSection({
+      id: 'context',
+      title: 'Context',
+      icon: 'file-text',
+      order: 40,
+    });
     const contribution: SettingsContribution = {
       id: 'context-management',
       sectionId: 'context',

@@ -134,15 +134,15 @@ function createAppFrame(ctx: Context) {
     }
   }
   function registerPage(id: string, node: HTMLElement, trigger?: HTMLButtonElement) {
-      if (pageViews.has(id)) throw new Error('Duplicate page: ' + id);
-      pageViews.set(id, { view: node, trigger });
-      element('mainSlot').append(node);
-      node.hidden = true;
-      return () => {
-        if (selectedPage === id) selectPage();
-        pageViews.delete(id);
-        node.remove();
-      };
+    if (pageViews.has(id)) throw new Error('Duplicate page: ' + id);
+    pageViews.set(id, { view: node, trigger });
+    element('mainSlot').append(node);
+    node.hidden = true;
+    return () => {
+      if (selectedPage === id) selectPage();
+      pageViews.delete(id);
+      node.remove();
+    };
   }
   const pages = {
     open: selectPage,
