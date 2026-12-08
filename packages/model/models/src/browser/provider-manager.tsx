@@ -27,18 +27,23 @@ export function ProviderManager({
 
   useLayoutEffect(() => {
     const lifetime = new AbortController();
-    ctx.miniSettings.onClose(() => {
-      setEditing(undefined);
-      setStatus('');
-    }, AbortSignal.any([signal, lifetime.signal]));
+    ctx.miniSettings.onClose(
+      () => {
+        setEditing(undefined);
+        setStatus('');
+      },
+      AbortSignal.any([signal, lifetime.signal]),
+    );
     return () => lifetime.abort();
   }, [ctx, signal]);
 
   useLayoutEffect(() => {
     if (editing || focus.current === undefined) return;
-    root.current?.querySelector<HTMLButtonElement>(
-      focus.current ? '[data-provider="' + CSS.escape(focus.current) + '"]' : '[data-add-provider]',
-    )?.focus();
+    root.current
+      ?.querySelector<HTMLButtonElement>(
+        focus.current ? '[data-provider="' + CSS.escape(focus.current) + '"]' : '[data-add-provider]',
+      )
+      ?.focus();
     focus.current = undefined;
   }, [editing]);
 
@@ -52,17 +57,23 @@ export function ProviderManager({
     try {
       await ctx.miniModels.refresh();
     } catch (error) {
-      if (!signal.aborted) setStatus(message + ' Could not refresh models: ' + String(error instanceof Error ? error.message : error));
+      if (!signal.aborted)
+        setStatus(
+          message + ' Could not refresh models: ' + String(error instanceof Error ? error.message : error),
+        );
     }
   }
 
   async function remove(provider: ProviderInfo) {
-    if (!(await confirmAction(
-      provider.custom
-        ? 'Remove ' + provider.name + ' and its model catalog?'
-        : 'Clear saved settings and credentials for ' + provider.name + '?',
-      { title: 'Remove provider', confirmLabel: 'Remove', signal },
-    ))) return;
+    if (
+      !(await confirmAction(
+        provider.custom
+          ? 'Remove ' + provider.name + ' and its model catalog?'
+          : 'Clear saved settings and credentials for ' + provider.name + '?',
+        { title: 'Remove provider', confirmLabel: 'Remove', signal },
+      ))
+    )
+      return;
     setRemoving(provider.id);
     try {
       await data('/providers', payload('DELETE', { id: provider.id }));
@@ -103,34 +114,61 @@ export function ProviderManager({
                 <small className="provider-state">
                   {provider.configured
                     ? provider.models.length + (provider.models.length === 1 ? ' model' : ' models')
-                    : provider.canSetKey ? 'API key needed' : 'Authentication required'}
+                    : provider.canSetKey
+                      ? 'API key needed'
+                      : 'Authentication required'}
                 </small>
               </div>
               <div className="ui-actions">
-                <Button variant="quiet" aria-label={'Edit ' + provider.name} data-provider={provider.id}
+                <Button
+                  variant="quiet"
+                  aria-label={'Edit ' + provider.name}
+                  data-provider={provider.id}
                   disabled={!!editing || removing !== undefined}
-                  onClick={() => { setStatus(''); setEditing({ provider }); }}>Edit</Button>
+                  onClick={() => {
+                    setStatus('');
+                    setEditing({ provider });
+                  }}
+                >
+                  Edit
+                </Button>
                 {removable(provider) && (
-                  <IconButton name="trash" label={'Remove ' + provider.name}
-                    disabled={!!editing || removing !== undefined} onClick={() => void remove(provider)} />
+                  <IconButton
+                    name="trash"
+                    label={'Remove ' + provider.name}
+                    disabled={!!editing || removing !== undefined}
+                    onClick={() => void remove(provider)}
+                  />
                 )}
               </div>
             </div>
             {editing?.provider?.id === provider.id && editor(editing.provider)}
           </article>
         ))}
-        {!visible.length && <p className="hint">Add a provider to make its models available in the composer.</p>}
+        {!visible.length && (
+          <p className="hint">Add a provider to make its models available in the composer.</p>
+        )}
       </div>
       <div className="provider-add">
         {!editing && (
-          <Button variant="quiet" data-add-provider disabled={removing !== undefined}
-            onClick={() => { setStatus(''); setEditing({}); }}>
-            <Icon name="plus" />Add provider
+          <Button
+            variant="quiet"
+            data-add-provider
+            disabled={removing !== undefined}
+            onClick={() => {
+              setStatus('');
+              setEditing({});
+            }}
+          >
+            <Icon name="plus" />
+            Add provider
           </Button>
         )}
         {editing && !editing.provider && editor()}
       </div>
-      <p className="hint provider-status" role="status">{status}</p>
+      <p className="hint provider-status" role="status">
+        {status}
+      </p>
     </div>
   );
 }
