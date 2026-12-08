@@ -22,12 +22,7 @@ import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
-import {
-  prepareModelMessages,
-  resolveThinking,
-  selectModel,
-  assertImageInput,
-} from '@mini-harness/models/selection';
+import { imageInputRejection, prepareModelMessages, resolveThinking } from '@mini-harness/models/selection';
 
 export async function executeSession(
   sessions: Sessions,
@@ -72,18 +67,19 @@ async function runAgent(
   signal.throwIfAborted();
   const log = sessions.log(id);
   const selection = (item: PreparedInput, leafId = log.leafId) => {
-    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
-    const { capabilities } = selectModel(models, [selected.model]);
-    resolveThinking(capabilities, selected.thinkingLevel);
-    assertImageInput(capabilities, item.images.length);
-    return { selected, capabilities };
+    const decision = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
+    if ('rejection' in decision) return decision;
+    const rejection = imageInputRejection(decision.binding.capabilities, item.images.length);
+    return rejection === undefined ? decision : { rejection };
   };
 
-  const prepare = async (item: PreparedInput, { selected, capabilities }: ReturnType<typeof selection>) => {
+  const prepare = async (item: PreparedInput, decision: ReturnType<typeof selection>) => {
+    if ('rejection' in decision) return decision;
+    const { binding: { model, capabilities }, thinkingLevel } = decision;
     const { origin } = item;
     const context: InputContext = {
       sessionId: id,
-      model: selected.model,
+      model,
       source: origin.source,
       signal,
       original: { ...item.original, images: item.images },
@@ -101,10 +97,11 @@ async function runAgent(
     );
     validateNativeMessage({ role: 'user', content, timestamp: 0 });
     const preparedImages = content.filter((part) => part.type === 'image');
-    assertImageInput(capabilities, preparedImages.length);
+    const rejection = imageInputRejection(capabilities, preparedImages.length);
+    if (rejection !== undefined) return { rejection };
     signal.throwIfAborted();
     sessions.assertAvailable(id);
-    return { selection: selected, content };
+    return { selection: { model, thinkingLevel }, content };
   };
 
   const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
@@ -126,7 +123,8 @@ async function runAgent(
     const { model, thinkingLevel } = current;
     const cwd = sessions.workspacePath(id);
     const step: StepContext = { sessionId: id, turn, cwd, model, signal };
-    const binding = selectModel(models, [model]);
+    const binding = models.resolve(model);
+    if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
     const { capabilities } = binding;
     const projectMessages = async (messages: NativeMessage[], requestSignal: AbortSignal) => {
       const hooks = ctx.events.listeners('runs/project-messages', target);
@@ -168,7 +166,8 @@ async function runAgent(
       },
       preparation,
     );
-    resolveThinking(capabilities, request.thinkingLevel);
+    const thinking = resolveThinking(capabilities, request.thinkingLevel);
+    if ('rejection' in thinking) throw new DomainError('invalid_input', thinking.rejection);
     const observers = ctx.events.listeners('runs/tool-activity', target);
     const source = Object.freeze({ sessionId: id, runId });
     const publishTool = (activity: ToolActivity) => {
@@ -200,17 +199,10 @@ async function runAgent(
         },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
-          if (
-            options.checkSteering((item) => {
-              try {
-                selection(item);
-                return undefined;
-              } catch (error) {
-                if (error instanceof DomainError && error.code === 'invalid_input') return error.message;
-                throw error;
-              }
-            })
-          )
+          if (options.checkSteering((item) => {
+            const decision = selection(item);
+            return 'rejection' in decision ? decision.rejection : undefined;
+          }))
             return { state: 'skipped', reason: 'Skipped because a steering message arrived.' };
           publishTool({ type: 'progress', call });
           return undefined;

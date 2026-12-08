@@ -1,4 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
+import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { isDeepStrictEqual } from 'node:util';
@@ -17,6 +18,7 @@ export type RevisionSubmission = {
 
 const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
   content: [{ type: 'text', text }, ...images],
+  selection: undefined,
 });
 
 /** Bind submissions to the strategy call, including its cancellation cleanup. */
@@ -54,7 +56,7 @@ export async function withExecutionInput(
 
   function commit(
     { origin, original, images, model: requestedModel }: PreparedInput,
-    { content, selection }: Awaited<ReturnType<PrepareDelivery>>,
+    { content, selection }: Exclude<Awaited<ReturnType<PrepareDelivery>>, { rejection: string }>,
     messageId?: string,
     edit?: RevisionSubmission['revision'],
   ) {
@@ -106,13 +108,22 @@ export async function withExecutionInput(
         const outcome = await atDelivery(async () => {
           if (item && inbox.next(mode)?.id !== item.id) return;
           try {
-            return { kind: 'prepared', value: await prepare(input, item?.mode) } as const;
+            const value = await prepare(input, item?.mode);
+            if ('rejection' in value) return { kind: 'rejected', reason: value.rejection } as const;
+            return { kind: 'prepared', value } as const;
           } catch (error) {
             return { kind: 'failed', error } as const;
           }
         });
         if (!outcome) continue;
         const delivered = await atDelivery(() => {
+          if (outcome.kind === 'rejected') {
+            const error = new DomainError('invalid_input', outcome.reason);
+            if (!item) throw error;
+            failure = error;
+            inbox.fail(item, task.id, outcome.reason);
+            return;
+          }
           if (outcome.kind === 'failed') {
             if (!item) throw outcome.error;
             failure = outcome.error instanceof Error ? outcome.error : new Error(String(outcome.error));

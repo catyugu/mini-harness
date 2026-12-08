@@ -248,10 +248,10 @@ async function checkPackage() {
       });
       ctx.on('runs/ended', (run) => { void run.id; });
       const select: ModelSelectionPolicy = (scope, requested) => {
-        if (!requested.model) throw new Error('Choose a model');
+        if (!requested.model) return { rejection: 'Choose a model' };
         const binding = scope.harnessModels.resolve(requested.model);
-        if (!binding) throw new Error('Model unavailable');
-        return { model: binding.model, thinkingLevel: null };
+        if (!binding) return { rejection: 'Model unavailable' };
+        return { binding, thinkingLevel: null };
       };
       ctx.provide('harnessModelSelection', select);
       ctx.get('harnessRunRecords')?.remove('note');

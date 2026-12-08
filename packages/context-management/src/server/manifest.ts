@@ -4,7 +4,7 @@ import { latestRequestSettings } from '@mini-harness/conversation-execution/mode
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { modelRetry, type RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
 import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
-import { prepareModelMessages, selectModel } from '@mini-harness/models/selection';
+import { prepareModelMessages } from '@mini-harness/models/selection';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { defineTool } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -66,7 +66,8 @@ function setup(ctx: Context) {
         throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
       const models = scoped.get('harnessModels');
       if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
-      const binding = selectModel(models, [settingsForRequest.model]);
+      const binding = models.resolve(settingsForRequest.model);
+      if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
       const { model, capabilities } = binding;
       const manager = new ContextManagement(
         models,

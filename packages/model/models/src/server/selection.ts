@@ -1,6 +1,5 @@
 import { thinkingPreference } from '../shared/selection.ts';
 import { isThinkingLevel, type ThinkingLevel, type ModelSelection } from '@mini-harness/llm/vocabulary';
-import { DomainError } from '@mini-harness/platform/errors';
 import type { ModelCatalogPort } from './api.ts';
 import type { NativeMessage } from '@mini-harness/llm/api';
 
@@ -19,32 +18,24 @@ export function resolveThinking(
   capabilities: ProviderModel,
   explicit?: ThinkingLevel | null,
   inherited: ThinkingLevel | null = null,
-): ThinkingLevel | null {
+): { thinkingLevel: ThinkingLevel | null } | { rejection: string } {
   const level = thinkingPreference(explicit, inherited);
-  if (level === null || supportsThinking(level, capabilities)) return level;
+  if (level === null || supportsThinking(level, capabilities)) return { thinkingLevel: level };
   if (explicit !== undefined)
-    throw new DomainError('invalid_input', 'The selected model does not support thinking level: ' + explicit);
-  return null;
+    return { rejection: 'The selected model does not support thinking level: ' + explicit };
+  return { thinkingLevel: null };
 }
 
-export function selectModel(
-  catalog: ModelCatalogPort,
-  choices: readonly ModelSelection[],
-  unavailable = 'Configure a model before sending a message',
-) {
+export function findModel(catalog: ModelCatalogPort, choices: readonly ModelSelection[]) {
   for (const choice of choices) {
     const resolved = catalog.resolve(choice);
     if (resolved) return resolved;
   }
-  throw new DomainError('invalid_input', unavailable);
 }
 
-export function assertImageInput(capabilities: ProviderModel, count: number) {
+export function imageInputRejection(capabilities: ProviderModel, count: number): string | undefined {
   if (count && !capabilities.input.includes('image'))
-    throw new DomainError(
-      'invalid_input',
-      'The selected model does not support image input. Choose an image-capable model and retry.',
-    );
+    return 'The selected model does not support image input. Choose an image-capable model and retry.';
 }
 
 export function prepareModelMessages(

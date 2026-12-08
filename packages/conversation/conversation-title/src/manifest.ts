@@ -2,7 +2,6 @@ import type { AcceptedInput } from '@mini-harness/input/message';
 import type { Plugin } from 'mini-harness/cordis';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm/api';
 import { thinkingLevels } from '@mini-harness/llm/vocabulary';
-import { selectModel } from '@mini-harness/models/selection';
 import { firstInputText } from '@mini-harness/default-conversation-title/first-input';
 
 const plugin: Plugin.Object = {
@@ -20,7 +19,8 @@ const plugin: Plugin.Object = {
         const scope = scopes.context(`session:${sessionId}`);
         const models = scope.get('harnessModels');
         if (!models) throw new Error('AI titles require the model runtime');
-        const binding = selectModel(models, [model]);
+        const binding = models.resolve(model);
+        if (!binding) throw new Error('Selected model is no longer available');
         const { capabilities } = binding;
         const thinkingLevel =
           thinkingLevels.find((level) => capabilities.thinkingLevels?.includes(level)) ?? 'off';

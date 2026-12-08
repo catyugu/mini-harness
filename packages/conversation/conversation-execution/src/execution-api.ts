@@ -18,10 +18,7 @@ type PendingMode = Exclude<MessageMode, 'queue'>;
 export type PrepareDelivery = (
   item: PreparedInput,
   mode?: MessageMode,
-) => Promise<{
-  content: NativeUserMessage['content'];
-  selection?: ResolvedModelOptions;
-}>;
+) => Promise<{ content: NativeUserMessage['content']; selection: ResolvedModelOptions | undefined } | { rejection: string }>;
 
 export interface RunExecutionInput {
   task: TaskContext;
