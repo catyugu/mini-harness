@@ -2,12 +2,10 @@ import { Service, type Context } from 'mini-harness/cordis';
 import { ScopedLayers, scopeOf } from '@mini-harness/plugin-api/scopes';
 import type { PromptPort, PromptContext, PromptSection } from './api.ts';
 
+type Section = Required<PromptSection> & { owner: Context; signal: AbortSignal };
+
 export class Prompt implements PromptPort {
-  private readonly sections = new ScopedLayers<{
-    context: Context;
-    section: PromptSection;
-    signal: AbortSignal;
-  }>();
+  private readonly sections = new ScopedLayers<Section>();
 
   register(section: PromptSection, provider?: Context) {
     const caller = Service.caller(this);
@@ -17,9 +15,12 @@ export class Prompt implements PromptPort {
       const lifetime = new AbortController();
       const signal = AbortSignal.any([lifetime.signal, caller.fiber.signal, context.fiber.signal]);
       const remove = this.sections.add(scopeOf(caller), context.fiber.uid + '/' + id, {
-        context,
+        owner: context,
         signal,
-        section: { id, order, priority, render },
+        id,
+        order,
+        priority,
+        render,
       });
       return () => {
         remove();
@@ -31,27 +32,26 @@ export class Prompt implements PromptPort {
 
   async build(context: PromptContext) {
     const scope = scopeOf(Service.caller(this));
-    const sections = new Map<string, { context: Context; section: PromptSection; signal: AbortSignal }>();
+    const sections = new Map<string, Section>();
     for (const layer of this.sections.chain(scope)) {
       const candidates = [...layer.values()].filter(
-        ({ signal, section }) => !signal.aborted && !sections.has(section.id),
+        ({ signal, id }) => !signal.aborted && !sections.has(id),
       );
-      candidates.sort((a, b) => (b.section.priority ?? 0) - (a.section.priority ?? 0));
+      candidates.sort((a, b) => b.priority - a.priority);
       for (const item of candidates) {
-        const current = sections.get(item.section.id);
-        if (!current) sections.set(item.section.id, item);
-        else if (current.section.priority === item.section.priority)
-          throw new Error('Conflicting prompt section priority: ' + item.section.id);
+        const current = sections.get(item.id);
+        if (!current) sections.set(item.id, item);
+        else if (current.priority === item.priority)
+          throw new Error('Conflicting prompt section priority: ' + item.id);
       }
     }
     const parts: string[] = [];
     const { signal, ...input } = context;
-    for (const { context: owner, section, signal: registration } of [...sections.values()].sort(
-      (a, b) => (a.section.order ?? 0) - (b.section.order ?? 0) || a.section.id.localeCompare(b.section.id),
+    for (const { owner, render, signal: registration } of [...sections.values()].sort(
+      (a, b) => a.order - b.order || a.id.localeCompare(b.id),
     )) {
-      signal.throwIfAborted();
       const text = await owner.fiber.run(
-        (signal) => section.render({ ...input, signal }),
+        (signal) => render({ ...input, signal }),
         AbortSignal.any([signal, registration]),
       );
       if (text?.trim()) parts.push(text);

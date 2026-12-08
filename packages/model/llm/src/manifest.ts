@@ -12,13 +12,14 @@ import {
 import type { ModelChoice, ModelSummary } from './vocabulary.ts';
 
 type ContributionInput = {
-  adapter: LlmAdapter;
   priority: number;
   owner: Context;
-  scope?: ScopeKey;
-} & ({ source: ModelSource } | { accepts(model: Readonly<ModelChoice>): boolean });
+} & (
+  | { source: ModelSource; adapter: LlmAdapter }
+  | { adapter: LlmAdapter & { accepts(model: Readonly<ModelChoice>): boolean } }
+);
 
-type Contribution = ContributionInput & { signal: AbortSignal };
+type Contribution = ContributionInput & { scope?: ScopeKey; signal: AbortSignal };
 
 async function* streamAdapter(adapter: LlmAdapter, request: LlmRequest) {
   try {
@@ -51,7 +52,7 @@ const plugin: Plugin.Object = {
           if (!resolved) continue;
           if (definition && sameRank(definition.entry, entry)) return;
           definition ??= { entry, model: resolved };
-        } else if (!entry.accepts(model)) continue;
+        } else if (!entry.adapter.accepts(model)) continue;
         if (selected && sameRank(selected, entry)) return;
         selected ??= entry;
       }
@@ -104,7 +105,11 @@ const plugin: Plugin.Object = {
     function add(input: ContributionInput) {
       return input.owner.effect(() => {
         const lifetime = new AbortController();
-        const entry = { ...input, signal: AbortSignal.any([lifetime.signal, input.owner.fiber.signal]) };
+        const entry = {
+          ...input,
+          scope: scopeOf(input.owner),
+          signal: AbortSignal.any([lifetime.signal, input.owner.fiber.signal]),
+        };
         contributions.add(entry);
         changed('catalog');
         return () => {
@@ -119,7 +124,7 @@ const plugin: Plugin.Object = {
       Service.track<ModelCatalogPort>({
         register(source, adapter, priority = 0) {
           const owner = Service.caller(this);
-          return add({ source, adapter, priority, owner, scope: scopeOf(owner) });
+          return add({ source, adapter, priority, owner });
         },
         list() {
           return Array.from(models(visible(Service.caller(this))), ({ model }) => model);
@@ -127,21 +132,17 @@ const plugin: Plugin.Object = {
         async available() {
           const caller = Service.caller(this);
           const lists = await Promise.all(
-            visible(caller).flatMap((entry) =>
-              'source' in entry
-                ? [
-                    entry.owner.fiber
-                      .run(() => entry.source.available?.() ?? entry.source.list(), entry.signal)
-                      .then(
-                        (list) => [entry, list] as const,
-                        (error) => {
-                          if (!entry.signal.aborted) throw error;
-                          return [entry, [] as ModelSummary[]] as const;
-                        },
-                      ),
-                  ]
-                : [],
-            ),
+            visible(caller).filter((entry) => 'source' in entry).map(async (entry) => {
+              try {
+                const list = await entry.owner.fiber.run(
+                  () => entry.source.available?.() ?? entry.source.list(), entry.signal,
+                );
+                return [entry, list] as const;
+              } catch (error) {
+                if (!entry.signal.aborted) throw error;
+                return [entry, [] as ModelSummary[]] as const;
+              }
+            }),
           );
           return Array.from(models(visible(caller), new Map(lists)), ({ model }) => model);
         },
@@ -156,13 +157,7 @@ const plugin: Plugin.Object = {
         },
         registerOverride(adapter, priority = 0) {
           const owner = Service.caller(this);
-          return add({
-            adapter,
-            accepts: (model) => adapter.accepts(model),
-            priority,
-            owner,
-            scope: scopeOf(owner),
-          });
+          return add({ adapter, priority, owner });
         },
       }),
     );
