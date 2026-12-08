@@ -20,11 +20,7 @@ export function blobUrl(data: string, mimeType: string, signal: AbortSignal) {
   return url;
 }
 
-async function readOriginal(
-  ctx: Context,
-  resource: PreviewResource,
-  signal: AbortSignal,
-) {
+async function readOriginal(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
   if (resource.kind === 'memory') return resource.data;
   const path =
     resource.kind === 'workspace'
@@ -49,11 +45,7 @@ export async function fetchContent(
   return text === undefined ? { kind: 'binary' } : { kind: 'text', text, truncated };
 }
 
-export async function copyFileText(
-  ctx: Context,
-  resource: PreviewResource,
-  signal: AbortSignal,
-) {
+export async function copyFileText(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
   const clipboard = navigator.clipboard;
   if (!clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('Clipboard is unavailable.');
   // Start the write in the click handler while the browser still has user activation.
@@ -66,11 +58,7 @@ export async function copyFileText(
   await Promise.all([payload, clipboard.write([new ClipboardItem({ 'text/plain': payload })])]);
 }
 
-export async function downloadFile(
-  ctx: Context,
-  resource: PreviewResource,
-  signal: AbortSignal,
-) {
+export async function downloadFile(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
   const data = await readOriginal(ctx, resource, signal);
   signal.throwIfAborted();
   const url = URL.createObjectURL(new Blob([bytes(data)], { type: 'application/octet-stream' }));

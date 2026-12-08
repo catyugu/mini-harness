@@ -143,7 +143,10 @@ function TextPreview({
         const target = path.startsWith('/')
           ? '.' + path
           : resource.path.slice(0, resource.path.lastIndexOf('/') + 1) + path;
-        ctx.miniFilePreview.open({ kind: 'workspace', workspaceId: resource.workspaceId, path: target }, 'sidebar');
+        ctx.miniFilePreview.open(
+          { kind: 'workspace', workspaceId: resource.workspaceId, path: target },
+          'sidebar',
+        );
       },
       report,
     });
@@ -162,10 +165,7 @@ function TextPreview({
 function Sidebar(props: PreviewProps & { active: boolean }) {
   const { ctx, resource, signal, active } = props;
   const name = nameOf(resource);
-  const fetch = useCallback(
-    (request: AbortSignal) => fetchContent(ctx, resource, request),
-    [ctx, resource],
-  );
+  const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
   const { snapshot, refresh } = useFileRead(
     ctx,
     signal,
@@ -251,10 +251,7 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
   const [actual, setActual] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [actionError, setActionError] = useState('');
-  const fetch = useCallback(
-    (request: AbortSignal) => fetchContent(ctx, resource, request),
-    [ctx, resource],
-  );
+  const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
   const { snapshot } = useFileRead(ctx, signal, true, fetch);
   const data = 'data' in snapshot ? snapshot.data : undefined;
   const name = nameOf(resource);
@@ -346,9 +343,7 @@ function setup(ctx: Context) {
     },
     title: nameOf,
     View({ data: resource, signal, active }) {
-      return (
-        <Sidebar ctx={ctx} resource={resource} signal={signal} active={active} />
-      );
+      return <Sidebar ctx={ctx} resource={resource} signal={signal} active={active} />;
     },
   });
   const events = new EventTarget();
@@ -357,9 +352,7 @@ function setup(ctx: Context) {
     return () => events.removeEventListener('change', notify);
   };
   let nextId = 0;
-  let modal:
-    | { id: number; resource: PreviewResource; signal: AbortSignal; close(): void }
-    | undefined;
+  let modal: { id: number; resource: PreviewResource; signal: AbortSignal; close(): void } | undefined;
   const read = () => modal;
   ctx.on('layout/tab-scope-changed', () => modal?.close());
   ctx.miniSlots.register('dialog.root', function PreviewDialog() {

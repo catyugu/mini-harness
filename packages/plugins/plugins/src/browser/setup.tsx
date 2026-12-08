@@ -127,11 +127,14 @@ const setup = async (ctx: Context) => {
     );
   }
 
-  function Configuration({ contribution, signal }: { contribution: ReturnType<typeof readViews> extends ReadonlyMap<string, infer V> ? V : never; signal: AbortSignal }) {
-    const lifetime = useMemo(
-      () => AbortSignal.any([signal, contribution.signal]),
-      [contribution, signal],
-    );
+  function Configuration({
+    contribution,
+    signal,
+  }: {
+    contribution: ReturnType<typeof readViews> extends ReadonlyMap<string, infer V> ? V : never;
+    signal: AbortSignal;
+  }) {
+    const lifetime = useMemo(() => AbortSignal.any([signal, contribution.signal]), [contribution, signal]);
     return (
       <div>
         <ViewBoundary key={contribution.id}>
@@ -206,7 +209,9 @@ const setup = async (ctx: Context) => {
                 </p>
               </header>
               <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
-              {contribution && <Configuration key={contribution.id} contribution={contribution} signal={signal} />}
+              {contribution && (
+                <Configuration key={contribution.id} contribution={contribution} signal={signal} />
+              )}
             </section>
           ) : (
             groups.map((group) => (
