@@ -148,9 +148,11 @@ export function registerComposer(ctx: Context) {
   const tools = slots.declare('conversation.composer', 'list');
   const input = { current: null as HTMLInputElement | null };
   const openAttachments = () => input.current?.click();
-  slots.register('conversation.composer', () => (
-    <IconButton name="attach" label="Attach files" onClick={openAttachments} />
-  ), { key: 'attachments', order: -10 });
+  slots.register(
+    'conversation.composer',
+    () => <IconButton name="attach" label="Attach files" onClick={openAttachments} />,
+    { key: 'attachments', order: -10 },
+  );
   slots.register('conversation.composer-submit', () => <SendButton model={model} runs={runs} />, {
     key: 'send',
   });
@@ -173,13 +175,14 @@ export function registerComposer(ctx: Context) {
       const [dragging, setDragging] = useState(false);
 
       useLayoutEffect(
-        () => model.command({
-          name: 'file',
-          aliases: ['attach', 'upload'],
-          group: 'Add',
-          description: 'Upload files from your device',
-          run: openAttachments,
-        }),
+        () =>
+          model.command({
+            name: 'file',
+            aliases: ['attach', 'upload'],
+            group: 'Add',
+            description: 'Upload files from your device',
+            run: openAttachments,
+          }),
         [],
       );
       useLayoutEffect(() => {
