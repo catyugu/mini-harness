@@ -88,7 +88,15 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   let emptyOpen = false;
   let nextId = 0;
   const listeners = new Set<() => void>();
-  let snapshot: PanelView = { scope: undefined, active: undefined, tabs: [], views: [], entries: [], open: false, focus: 0 };
+  let snapshot: PanelView = {
+    scope: undefined,
+    active: undefined,
+    tabs: [],
+    views: [],
+    entries: [],
+    open: false,
+    focus: 0,
+  };
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -169,9 +177,13 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     const active = selected && (tabs.find((tab) => tab === selected) ?? tabs.at(-1));
     if (active && panelOpen()) active.resource.lifetime ??= new AbortController();
     const views: MountedTab[] = [];
-    if (scope) for (const { id, resource: { data, definition, lifetime } } of tabs) {
-      if (lifetime) views.push({ id, data, View: definition.View, signal: lifetime.signal, scope });
-    }
+    if (scope)
+      for (const {
+        id,
+        resource: { data, definition, lifetime },
+      } of tabs) {
+        if (lifetime) views.push({ id, data, View: definition.View, signal: lifetime.signal, scope });
+      }
 
     snapshot = {
       scope,
@@ -239,7 +251,11 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     delete resource.lifetime;
   }
 
-  function open(type: string, definition: RightTabType<unknown>, { owner: ownerId, key, data, signal }: RightTab<unknown>) {
+  function open(
+    type: string,
+    definition: RightTabType<unknown>,
+    { owner: ownerId, key, data, signal }: RightTab<unknown>,
+  ) {
     if (signal?.aborted) return;
     const target = state(ownerId);
     restorePanel(target, ownerId);

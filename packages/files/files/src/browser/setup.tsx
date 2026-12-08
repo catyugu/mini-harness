@@ -10,7 +10,8 @@ function setup(ctx: Context) {
   const tab = ctx.miniTabs.register<Directory>('files.directory', {
     persistence: {
       save: ({ path }) => path,
-      restore: (data) => (isCanonicalWorkspacePath(data) ? { path: data, expanded: createExpansion() } : undefined),
+      restore: (data) =>
+        isCanonicalWorkspacePath(data) ? { path: data, expanded: createExpansion() } : undefined,
     },
     title: ({ path }) => (path === '.' ? 'Files' : (path.split('/').at(-1) ?? path)),
     View({ data: { path, expanded }, scope, signal, active }) {

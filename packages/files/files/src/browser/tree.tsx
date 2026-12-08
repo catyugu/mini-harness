@@ -10,7 +10,11 @@ interface FileEntry {
 }
 
 export async function readDirectory(ctx: Context, scope: WorkspaceView, path: string, signal?: AbortSignal) {
-  const entries = await browserRequest<FileEntry[]>(ctx, fileRoute(scope, '/files/tree', { path }), signal ? { signal } : {});
+  const entries = await browserRequest<FileEntry[]>(
+    ctx,
+    fileRoute(scope, '/files/tree', { path }),
+    signal ? { signal } : {},
+  );
   return entries
     .sort((a, b) => Number(b.directory) - Number(a.directory))
     .map(({ name, directory }) => ({
@@ -139,10 +143,7 @@ function Directory({ entry, tree }: { entry: Entry; tree: Tree }) {
     return () => lifetime.abort();
   }, [open, branch?.root, entry.path, tree.root, tree.signal, tree.read]);
   return (
-    <details
-      open={open}
-      onToggle={({ currentTarget }) => tree.expanded.set(entry.path, currentTarget.open)}
-    >
+    <details open={open} onToggle={({ currentTarget }) => tree.expanded.set(entry.path, currentTarget.open)}>
       <summary title={entry.path}>
         <Icon name="chevron" />
         <Icon name={open ? 'folder-open' : 'folder'} />
