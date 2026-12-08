@@ -16,13 +16,13 @@ export function hasContent(entry: RunHistoryEntry) {
 
 type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
 
-interface Turn {
+type Turn = {
   type: 'turn';
   id: string;
-  runId?: string;
+  runId: string | undefined;
   parts: TurnPart[];
-  target?: Extract<MessageFooterTarget, { type: 'assistant-turn' }>;
-}
+  target: Extract<MessageFooterTarget, { type: 'assistant-turn' }> | undefined;
+};
 
 export function splitTurn(parts: TurnPart[]) {
   let boundary = parts.length;
@@ -61,7 +61,7 @@ export function groupHistory(
 
   function response(runId?: string) {
     if (turn?.runId !== runId) finish();
-    return (turn ??= { type: 'turn', id: JSON.stringify([boundary, runId]), runId, parts: [] });
+    return (turn ??= { type: 'turn', id: JSON.stringify([boundary, runId]), runId, parts: [], target: undefined });
   }
 
   for (const entry of entries) {

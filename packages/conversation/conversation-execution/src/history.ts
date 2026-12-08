@@ -75,9 +75,7 @@ export function projectEntry(
   const data = transcriptMessage(entry);
   const stored = data ?? storedMessage(log, entry);
   const displayRunId = stored?.runId ?? entry.displayGroup;
-  const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
-    displayRunId === undefined ? record : { ...record, runId: displayRunId },
-  );
+  const entries: HistoryEntry[] = displayRecords(entry).map((record) => ({ ...record, runId: displayRunId }));
   if (stored) {
     const { message, runId } = stored;
     if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));

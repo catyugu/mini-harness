@@ -6,14 +6,14 @@ export interface Attachment {
   mimeType: string;
   data: string;
 }
-export interface StoredAttachment {
+export type StoredAttachment = {
   readonly name: string;
   readonly mimeType: string;
   /** SHA-256 content identity of the original upload. */
   readonly id: string;
   /** Original size in bytes. */
   readonly size: number;
-}
+};
 export interface PreparedMessage {
   readonly userText: string;
   readonly attachments: readonly StoredAttachment[];
@@ -33,13 +33,13 @@ export interface MessageOrigin {
 }
 
 /** An input successfully committed to conversation history. */
-export interface AcceptedInput {
+export type AcceptedInput = {
   sessionId: string;
   inputEntryId: string;
   source: InputSource;
-  requestedModel?: ModelSelection;
-  model?: ModelChoice;
-}
+  requestedModel: ModelSelection | undefined;
+  model: ModelChoice | undefined;
+};
 
 declare module 'mini-harness/cordis' {
   interface Events {

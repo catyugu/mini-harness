@@ -22,11 +22,10 @@ export interface SessionRecords<Data = unknown> {
 
 export type PluginRecordQuery = { limit?: number; keyPrefix?: string } | { key: string };
 
-export interface SessionChange {
+export type SessionChange = {
   id: string;
-  deleted: boolean;
-  commit?: SessionCommit;
-}
+  commit: SessionCommit | undefined;
+};
 
 export interface SessionCreation {
   ownerId?: string;
@@ -35,12 +34,12 @@ export interface SessionCreation {
   options?: Readonly<Record<string, unknown>>;
 }
 
-export interface SessionInitialization {
+export type SessionInitialization = {
   /** Initial records to append after inherited data, in order. */
   records: readonly LogRecord[];
   /** Original uploads supplied with the initialization records. */
   attachments: readonly SessionAttachment[];
-}
+};
 
 export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
   initial?: SessionInitialization;

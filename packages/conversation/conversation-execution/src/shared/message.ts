@@ -12,30 +12,30 @@ export interface ViewAttachment {
   readonly data?: string;
 }
 
-interface MessageFields {
+type MessageFields = {
   type: 'message';
   id: string;
   parentId: string | null;
   timestamp: number;
-}
+};
 
-interface UserViewMessage extends MessageFields {
+type UserViewMessage = MessageFields & {
   role: 'user';
   content: TextPart[];
   attachments: ViewAttachment[];
-  messageId?: string;
+  messageId: string | undefined;
   origin: MessageOrigin;
-}
+};
 
-interface AssistantViewMessage extends MessageFields {
+type AssistantViewMessage = MessageFields & {
   role: 'assistant';
   runId: string;
   content: NativeAssistantMessage['content'];
-}
+};
 
 export type ViewMessage = UserViewMessage | AssistantViewMessage;
 
-export type HistoryEntry = ViewMessage | (SessionDisplayRecord & { runId?: string });
+export type HistoryEntry = ViewMessage | (SessionDisplayRecord & { runId: string | undefined });
 
 export function isViewMessage(entry: { type: string }): entry is ViewMessage {
   return entry.type === 'message';

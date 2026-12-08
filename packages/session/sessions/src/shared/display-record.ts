@@ -1,7 +1,7 @@
-export interface RecordOwner {
+export type RecordOwner = {
   pluginId: string;
   instanceId: string;
-}
+};
 
 export type RecordDisplay = {
   kind: string;

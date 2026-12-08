@@ -103,9 +103,9 @@ export class SessionRegistry implements Sessions {
     this.state = state;
   }
 
-  private notify(id: string, deleted = false, commit?: SessionCommit) {
+  private notify(id: string, commit?: SessionCommit) {
     void this.ctx
-      .parallel('session/changed', { id, deleted, commit })
+      .parallel('session/changed', { id, commit })
       .catch((error) => this.ctx.logger.error(error));
   }
 
@@ -408,7 +408,8 @@ export class SessionRegistry implements Sessions {
     if (log) return log.entry(entryId);
     const seq = index.entries.get(entryId)?.seq;
     if (seq === undefined) return;
-    const record = this.get(id)!;
+    const record = this.get(id);
+    if (!record) throw new Error('Missing conversation for indexed history');
     return this.accessHistory(id, () => {
       const entry = this.persistence.readEntry(record, seq);
       if (entry.id !== entryId || entry.seq !== seq) throw new Error('Indexed session record has changed');
@@ -464,7 +465,7 @@ export class SessionRegistry implements Sessions {
         new SessionLog(
           record,
           this.persistence,
-          (commit) => this.notify(id, false, commit),
+          (commit) => this.notify(id, commit),
           (error) => {
             this.logs.delete(id);
             this.indexes.delete(id);
@@ -528,7 +529,8 @@ export class SessionRegistry implements Sessions {
     let record = this.get(id);
     if (!record) throw new DomainError('not_found', 'Conversation not found');
     while (record.ownerId !== null) {
-      record = this.get(record.ownerId)!;
+      record = this.get(record.ownerId);
+      if (!record) throw new Error('Missing conversation owner');
       records.push(record);
     }
     return records;
@@ -636,7 +638,7 @@ export class SessionRegistry implements Sessions {
         void this.ctx
           .parallel('session/membership-changed', id)
           .catch((error) => this.ctx.logger.error(error));
-        this.notify(id, true);
+        this.notify(id);
       }
     }
   }
