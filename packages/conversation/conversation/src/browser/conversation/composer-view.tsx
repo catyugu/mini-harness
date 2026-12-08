@@ -1,11 +1,11 @@
 import { SendButton } from './send-button.tsx';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { onView } from '@mini-harness/ui-runtime/view-events';
-import { IconButton, OverflowActions } from '@mini-harness/ui-components';
+import { Icon, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { promptEditor } from './prompt-editor.ts';
-import { createComposer } from './composer.ts';
+import { createComposer, createSuggestions, positionSuggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
 import { attachmentPlacement } from '@mini-harness/file-preview/browser/api';
@@ -66,6 +66,39 @@ function DraftFile({
   );
 }
 
+function SuggestionList({ state, form, host }: {
+  state: ReturnType<typeof createSuggestions>;
+  form: RefObject<HTMLFormElement | null>;
+  host: RefObject<HTMLDivElement | null>;
+}) {
+  const { entries, selected, emptyText } = useSyncExternalStore(state.subscribe, state.get);
+  useLayoutEffect(() => {
+    if (form.current && host.current) positionSuggestions(form.current, host.current);
+  }, [entries, emptyText, form, host]);
+  return (
+    <div id="suggestions" className="suggestions" role="listbox" aria-label="Input suggestions"
+      ref={host} hidden={!entries.length && !emptyText}>
+      {entries.map((entry, index) => (
+        <button type="button" tabIndex={-1} key={index} id={'input-option-' + index}
+          className={entry.icon ? 'ui-option reference-option' : 'ui-option'}
+          role="option" aria-selected={index === selected}
+          aria-label={entry.expanded === undefined ? undefined : entry.label + (entry.expanded ? ', collapse folder' : ', expand folder')}
+          style={entry.icon ? { '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties : undefined}
+          onMouseDown={(event) => event.preventDefault()}
+          onPointerMove={() => state.highlight(index)}
+          onClick={() => entry.run()}>
+          {entry.expanded !== undefined && <Icon name="chevron" className={entry.expanded ? 'folder-chevron expanded' : 'folder-chevron'} />}
+          {entry.icon && <Icon name={entry.icon} />}
+          <strong>{entry.label}</strong>
+          {entry.group && <small className="suggestion-group">{entry.group}</small>}
+          {entry.description && <small className="suggestion-description">{entry.description}</small>}
+        </button>
+      ))}
+      {!entries.length && emptyText && <p className="suggestions-empty hint" role="status">{emptyText}</p>}
+    </div>
+  );
+}
+
 export function registerComposer(ctx: Context) {
   const { miniRunProjection: runs, miniComposer: model, miniSelection: selection } = ctx;
   const subscribeRun = (listener: () => void) => runs.subscribe(['run', 'status', 'history'], listener);
@@ -92,6 +125,7 @@ export function registerComposer(ctx: Context) {
       const run = useSyncExternalStore(subscribeRun, runs.get);
       const form = useRef<HTMLFormElement>(null);
       const suggestions = useRef<HTMLDivElement>(null);
+      const [suggestionState] = useState(createSuggestions);
       const editorHost = useRef<HTMLDivElement>(null);
       const controller = useRef<ReturnType<typeof createComposer>>(null);
       const [dragging, setDragging] = useState(false);
@@ -100,7 +134,7 @@ export function registerComposer(ctx: Context) {
         const lifetime = new AbortController();
         const own = AbortSignal.any([signal, lifetime.signal]);
         const editor = promptEditor(editorHost.current!, openFile, own);
-        const ui = createComposer(ctx, form.current!, suggestions.current!, editor, own);
+        const ui = createComposer(ctx, form.current!, suggestions.current!, suggestionState, editor, own);
         controller.current = ui;
         let previousScope = '';
         function sync(focus = false) {
@@ -115,7 +149,6 @@ export function registerComposer(ctx: Context) {
           if (focus) {
             editor.focus();
             editor.select(model.cursor());
-            ui.refresh(true);
           }
         }
         editor.element.addEventListener(
@@ -150,7 +183,7 @@ export function registerComposer(ctx: Context) {
           lifetime.abort();
           controller.current = null;
         };
-      }, [signal]);
+      }, [signal, suggestionState]);
 
       const revision = draft.revision;
       const label =
@@ -198,13 +231,7 @@ export function registerComposer(ctx: Context) {
               <DraftFile key={file.key} ctx={ctx} file={file} index={index} signal={signal} />
             ))}
           </div>
-          <div
-            id="suggestions"
-            className="suggestions"
-            role="listbox"
-            aria-label="Input suggestions"
-            ref={suggestions}
-          />
+          <SuggestionList state={suggestionState} form={form} host={suggestions} />
           <div id="promptEditor" ref={editorHost} />
           <div className="composer-footer ui-row">
             <div className="ui-row ui-fill">

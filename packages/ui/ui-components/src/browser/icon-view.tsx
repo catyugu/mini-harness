@@ -2,10 +2,11 @@ import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
 import type { ComponentProps } from 'react';
 import { iconGeometry } from './icons.ts';
 
-export function Icon({ name = 'plugin' }: { name?: PluginIcon }) {
+export function Icon({ name = 'plugin', className }: { name?: PluginIcon; className?: string }) {
   const value = iconGeometry(name);
   return (
     <svg
+      className={className}
       viewBox={value.viewBox}
       width={18}
       height={18}

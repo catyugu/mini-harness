@@ -1,19 +1,51 @@
-import { icon } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { PromptEditor } from './prompt-editor.ts';
 import type { ComposerCommand, Suggestion } from '../composer-api.ts';
+
+interface SuggestionSnapshot {
+  entries: readonly Suggestion[];
+  selected: number;
+  emptyText: string;
+}
+
+export function createSuggestions() {
+  const empty: SuggestionSnapshot = { entries: [], selected: -1, emptyText: '' };
+  let snapshot = empty;
+  const listeners = new Set<() => void>();
+  function publish(next: SuggestionSnapshot) {
+    if (snapshot === next) return;
+    snapshot = next;
+    listeners.forEach((listener) => listener());
+  }
+  return {
+    get: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    clear: () => publish(empty),
+    show(entries: Suggestion[], index = 0, emptyText = '') {
+      publish(entries.length || emptyText
+        ? { entries, selected: entries.length ? Math.min(index, entries.length - 1) : -1, emptyText }
+        : empty);
+    },
+    highlight(selected: number) {
+      if (snapshot.selected !== selected) publish({ ...snapshot, selected });
+    },
+  };
+}
 
 export function createComposer(
   ctx: Context,
   form: HTMLFormElement,
   suggestions: HTMLDivElement,
+  state: ReturnType<typeof createSuggestions>,
   editor: PromptEditor,
   signal: AbortSignal,
 ) {
   const { miniComposer: model } = ctx;
   const prompt = editor.element;
-  suggestions.hidden = true;
-  let completion: AbortController;
+  let completion: AbortController | undefined;
   prompt.addEventListener(
     'paste',
     (event) => {
@@ -28,9 +60,11 @@ export function createComposer(
   );
   type Token = { start: number; end: number; query: string; kind: string };
   let token: Token | undefined;
-  let completeSelected: (() => void)[] = [];
-  let buttons: HTMLButtonElement[] = [],
-    selected = -1;
+  const unsubscribe = state.subscribe(() => {
+    const { selected } = state.get();
+    if (selected < 0) prompt.removeAttribute('aria-activedescendant');
+    else prompt.setAttribute('aria-activedescendant', 'input-option-' + selected);
+  });
 
   function currentToken(): Token | undefined {
     if (editor.start !== editor.end) return;
@@ -47,18 +81,15 @@ export function createComposer(
       start: cursor - query.length - 1,
       end: cursor + tail.length,
       query,
-      kind: marker as Token['kind'],
+      kind: marker,
     };
   }
 
   function hide() {
     completion?.abort();
+    completion = undefined;
     token = undefined;
-    completeSelected = [];
-    buttons = [];
-    selected = -1;
-    suggestions.hidden = true;
-    prompt.removeAttribute('aria-activedescendant');
+    state.clear();
   }
 
   function replace(text: string, match: Pick<Token, 'start' | 'end'>) {
@@ -102,89 +133,7 @@ export function createComposer(
     return true;
   }
 
-  function positionSuggestions() {
-    if (suggestions.hidden) return;
-    const bounds = form.getBoundingClientRect();
-    const above = Math.max(0, bounds.top - 14);
-    const below = Math.max(0, (window.visualViewport?.height ?? innerHeight) - bounds.bottom - 14);
-    const openBelow = below > above && above < 230;
-    suggestions.classList.toggle('suggestions-below', openBelow);
-    suggestions.style.maxHeight = Math.min(285, openBelow ? below : above) + 'px';
-  }
-
-  function highlight(index: number, scroll = true) {
-    buttons[selected]?.setAttribute('aria-selected', 'false');
-    selected = index;
-    const item = buttons[index];
-    if (!item) {
-      prompt.removeAttribute('aria-activedescendant');
-      return;
-    }
-    item.setAttribute('aria-selected', 'true');
-    prompt.setAttribute('aria-activedescendant', item.id);
-    if (scroll) item.scrollIntoView({ block: 'nearest' });
-  }
-
-  function renderOptions(entries: Suggestion[], index = 0, emptyText = '') {
-    const scroll = suggestions.scrollTop;
-    buttons = entries.map((entry, position) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.tabIndex = -1;
-      button.className = 'ui-option';
-      button.id = 'input-option-' + position;
-      button.setAttribute('role', 'option');
-      button.setAttribute('aria-selected', 'false');
-      const name = document.createElement('strong');
-      name.textContent = entry.label;
-      if (entry.icon) {
-        button.classList.add('reference-option');
-        button.style.setProperty('--file-depth', String(Math.min(entry.depth ?? 0, 8)));
-        if (entry.expanded !== undefined) {
-          const arrow = icon('chevron');
-          arrow.classList.add('folder-chevron');
-          if (entry.expanded) arrow.classList.add('expanded');
-          button.setAttribute(
-            'aria-label',
-            name.textContent + (entry.expanded ? ', collapse folder' : ', expand folder'),
-          );
-          button.append(arrow);
-        }
-        button.append(icon(entry.icon));
-      }
-      button.append(name);
-      if (entry.group) {
-        const group = document.createElement('small');
-        group.className = 'suggestion-group';
-        group.textContent = entry.group;
-        button.append(group);
-      }
-      if (entry.description) {
-        const detail = document.createElement('small');
-        detail.className = 'suggestion-description';
-        detail.textContent = entry.description;
-        button.append(detail);
-      }
-      button.onmousedown = (event) => event.preventDefault();
-      button.onpointermove = () => highlight(position, false);
-      button.onclick = () => entry.run();
-      return button;
-    });
-    suggestions.replaceChildren(...buttons);
-    if (!buttons.length && emptyText) {
-      const hint = document.createElement('p');
-      hint.className = 'suggestions-empty hint';
-      hint.setAttribute('role', 'status');
-      hint.textContent = emptyText;
-      suggestions.append(hint);
-    }
-    suggestions.hidden = !buttons.length && !emptyText;
-    completeSelected = entries.map((entry) => () => entry.run(true));
-    selected = -1;
-    highlight(buttons.length ? Math.min(index, buttons.length - 1) : -1, false);
-    suggestions.scrollTop = scroll;
-    positionSuggestions();
-  }
+  const position = () => positionSuggestions(form, suggestions);
 
   function refresh(force = false) {
     const match = currentToken();
@@ -202,7 +151,7 @@ export function createComposer(
     if (!match) return;
     token = match;
     if (match.kind === '/') {
-      renderOptions(
+      state.show(
         model.matchCommands(match.query).map((command) => ({
           label: '/' + command.name,
           group: command.group ?? 'Plugin',
@@ -221,7 +170,7 @@ export function createComposer(
             query: match.query,
             signal: controller.signal,
             show: (entries, emptyText) => {
-              if (!controller.signal.aborted) renderOptions(entries, Math.max(selected, 0), emptyText);
+              if (!controller.signal.aborted) state.show(entries, Math.max(state.get().selected, 0), emptyText);
             },
             replace: (text) => {
               if (!controller.signal.aborted)
@@ -230,7 +179,7 @@ export function createComposer(
           }),
         )
         .catch((error) => {
-          if (!controller.signal.aborted) renderOptions([], 0, error.message);
+          if (!controller.signal.aborted) state.show([], 0, error.message);
         });
     }
   }
@@ -239,18 +188,18 @@ export function createComposer(
     'draft-change',
     () => {
       if (!editor.composing) refresh();
-      requestAnimationFrame(positionSuggestions);
+      requestAnimationFrame(position);
     },
     { signal },
   );
-  window.addEventListener('resize', positionSuggestions, { signal });
-  window.visualViewport?.addEventListener('resize', positionSuggestions, { signal });
+  window.addEventListener('resize', position, { signal });
+  window.visualViewport?.addEventListener('resize', position, { signal });
   prompt.addEventListener('compositionend', () => queueMicrotask(() => refresh()), { signal });
   prompt.addEventListener('click', () => refresh(), { signal });
   prompt.addEventListener(
     'keyup',
     (event) => {
-      if (!suggestions.hidden && buttons.length && ['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+      if (state.get().entries.length && ['ArrowDown', 'ArrowUp'].includes(event.key)) return;
       if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) refresh();
     },
     { signal },
@@ -258,22 +207,24 @@ export function createComposer(
   prompt.addEventListener(
     'keydown',
     (event) => {
-      if (event.isComposing || editor.composing || suggestions.hidden) return;
+      const { entries, selected, emptyText } = state.get();
+      if (event.isComposing || editor.composing || (!entries.length && !emptyText)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
         hide();
         return;
       }
-      if (!buttons.length) return;
+      if (!entries.length) return;
       if (event.key === 'Enter' && !event.shiftKey && submittedCommand()) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        highlight((selected + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length);
+        const index = (selected + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
+        state.highlight(index);
+        suggestions.children.item(index)?.scrollIntoView({ block: 'nearest' });
       } else if (!event.shiftKey && (event.key === 'Enter' || event.key === 'Tab')) {
         event.preventDefault();
-        if (event.key === 'Tab') completeSelected[selected]?.();
-        else buttons[selected]?.click();
+        entries[selected].run(event.key === 'Tab');
       }
     },
     { capture: true, signal },
@@ -285,10 +236,23 @@ export function createComposer(
     },
     { signal },
   );
-  signal.addEventListener('abort', hide, { once: true });
+  signal.addEventListener('abort', () => {
+    hide();
+    unsubscribe();
+  }, { once: true });
   return {
     resetSuggestions: hide,
     submitCommand,
     refresh,
   };
+}
+
+export function positionSuggestions(form: HTMLFormElement, suggestions: HTMLDivElement) {
+  if (suggestions.hidden) return;
+  const bounds = form.getBoundingClientRect();
+  const above = Math.max(0, bounds.top - 14);
+  const below = Math.max(0, (window.visualViewport?.height ?? innerHeight) - bounds.bottom - 14);
+  const openBelow = below > above && above < 230;
+  suggestions.classList.toggle('suggestions-below', openBelow);
+  suggestions.style.maxHeight = Math.min(285, openBelow ? below : above) + 'px';
 }

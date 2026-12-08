@@ -1,6 +1,6 @@
 # Add plugin settings
 
-Use the native Entry Config schema as the source of truth. Register a plugin-owned browser configuration view with `miniSettingsRegistry.registerPlugin(browserPluginId(ctx), render)` for the Plugins page, or contribute controls to a Settings section. The renderer owns all controls, layout and save behavior; the schema validates writes.
+Use the native Entry Config schema as the source of truth. Register a plugin-owned browser configuration view with `miniSettingsRegistry.registerPlugin(browserPluginId(ctx), View)` for the Plugins page, or contribute controls to a Settings section. The renderer owns all controls, layout and save behavior; the schema validates writes.
 
 ## 1. Define and validate configuration
 
@@ -12,7 +12,7 @@ Read the validated `config` argument in `apply`. Plugins that handle `internal/u
 
 The [Task notes browser entry](../examples/task-notes/web.tsx) injects `miniSettingsRegistry` and imports shared controls. It obtains its identity with `browserPluginId(ctx)` and its Entry configuration with `browserPluginSettings(ctx)` from `mini-harness/ui-runtime/plugin-settings`.
 
-Define a section with `registerSection` for your browser Entry lifetime or use an existing section ID such as `general`. Register a `SettingsContribution` with that `sectionId` and the Entry configuration directly on the registry. The contribution's `render({ bind })` creates a labeled input and binds it to `label`. The returned error element displays failed validation, and the supplied lifecycle keeps the control synchronized until the view is removed. Use primitives for controls and field layout, and the render context's signal for additional listeners.
+Define a section with `registerSection` for your browser Entry lifetime or use an existing section ID such as `general`. Register a `SettingsContribution` with that `sectionId` and the Entry configuration directly on the registry. The contribution's `View(context)` uses `useSettingsField(context, 'label')` from `mini-harness/ui-settings/field`. The hook reads the accepted value, writes through the configuration owner, and exposes pending status and validation errors. Use primitives for controls and field layout, and the render context's signal for additional listeners.
 
 ## 3. Enable and verify the example
 

@@ -42,9 +42,9 @@ export function replaceComposer(ctx: Context) {
             }}
           />
           <div>
-            {attachments.map(({ name }, index) => (
+            {attachments.map(({ name, key }, index) => (
               <Button
-                key={index}
+                key={key}
                 onClick={() => {
                   if (!signal.aborted) model.removeAttachment(index);
                 }}
