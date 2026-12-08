@@ -36,7 +36,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
   const { miniSelection: selection, miniRunProjection: runs, miniSessions: sessions } = ctx;
   const commands = new Map<string, ComposerCommand>(),
-    completions = new Map<string, Completer>();
+    completions = new Map<string, Completer>([['/', completeCommands]]);
   let nextAttachment = 0;
   const identify = (file: Attachment & { originalIndex?: number }) =>
     Object.freeze({ ...file, key: ++nextAttachment });
@@ -161,9 +161,56 @@ export function createComposerModel(ctx: Context): ComposerModel {
     }
   }
 
+  const names = (command: ComposerCommand) => [command.name, ...(command.aliases ?? [])];
+  function exactCommand() {
+    const name = /^\/([\w:-]+)$/.exec(draft().text.trim())?.[1];
+    if (!name) return;
+    return [...commands.values()].find((command) =>
+      command.run
+        ? names(command).some((key) => key.toLowerCase() === name.toLowerCase())
+        : command.name === name,
+    );
+  }
+
+  async function execute(command: ComposerCommand) {
+    try {
+      await command.run!();
+    } catch (error) {
+      ctx.emit('conversation/feedback', error);
+    }
+  }
+
+  function completeCommands({ query, show, replace }: Parameters<Completer>[0]) {
+    const prefix = query.toLowerCase();
+    show(
+      [...commands.values()]
+        .filter((command) => names(command).some((key) => key.toLowerCase().startsWith(prefix)))
+        .map((command) => ({
+          label: '/' + command.name,
+          group: command.group ?? 'Plugin',
+          description: command.description,
+          run(complete) {
+            if (command.run && !complete) {
+              replace('');
+              void execute(command);
+            } else {
+              replace('/' + command.name, complete ? 'complete' : undefined);
+            }
+          },
+        })),
+    );
+  }
+
   async function send() {
     const owner = entry();
     const current = owner.edit ?? owner.input;
+    const command = exactCommand();
+    if (command?.run) {
+      current.text = '';
+      current.cursor = { start: 0, end: 0 };
+      edited(current, true);
+      return execute(command);
+    }
     if (busy() || current.loading) return;
     pendingEdit?.controller.abort();
     const { revision, version, text } = current;
@@ -327,12 +374,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (pendingEdit?.controller === controller) pendingEdit = undefined;
       }
     },
-    matchCommands(query) {
-      const prefix = query.toLowerCase();
-      return [...commands.values()].filter(({ name, aliases = [] }) =>
-        [name, ...aliases].some((key) => key.toLowerCase().startsWith(prefix)),
-      );
-    },
+    isCommand: () => exactCommand() !== undefined,
     completer: (trigger) => completions.get(trigger),
     command(command) {
       return Service.caller(this).effect(() => {
@@ -349,7 +391,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     },
     completion(trigger, complete) {
       return Service.caller(this).effect(() => {
-        if (trigger === '/' || !/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
+        if (!/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
           throw new Error('Invalid or duplicate completion trigger: ' + trigger);
         completions.set(trigger, complete);
         ctx.emit('composer/completions-changed');

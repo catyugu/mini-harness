@@ -10,7 +10,6 @@ import {
 } from 'react';
 import { Icon, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import { promptEditor } from './prompt-editor.ts';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
@@ -139,10 +138,6 @@ export function registerComposer(ctx: Context) {
     ctx.on('internal/service', (name) => {
       if (name === 'miniFilePreview') listener();
     });
-  const openFile = (path: string) => {
-    const workspaceId = selection.scope()?.workspaceId;
-    if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
-  };
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   const slots = ctx.miniSlots;
@@ -175,35 +170,12 @@ export function registerComposer(ctx: Context) {
       useLayoutEffect(() => {
         const lifetime = new AbortController();
         const own = AbortSignal.any([signal, lifetime.signal]);
-        const editor = promptEditor(editorHost.current!, openFile, own, (text, start, end, composing) => {
-          model.setText(text, start, end);
-          if (!composing) controller.current?.refresh();
-        });
-        const ui = createComposer(ctx, form.current!, suggestions.current!, setSuggestions, editor, own);
-        controller.current = ui;
-        let previousVisit: AbortSignal | undefined;
-        function sync(focus = false) {
-          const { text } = model.draft();
-          const changedVisit = previousVisit !== selection.signal;
-          const changed = changedVisit || editor.value !== text;
-          if (changed) {
-            previousVisit = selection.signal;
-            editor.sync(text, model.cursor(), changedVisit);
-            ui.resetSuggestions();
-          }
-          if (focus) {
-            editor.focus();
-            editor.select(model.cursor());
-          }
-          if (changed || focus) ui.refresh();
-        }
-        const subscriptions = [
-          ctx.on('composer/changed', sync),
-          ctx.on('composer/completions-changed', () => ui.refresh(true)),
-          ctx.on('composer/focus', () => editor.focus()),
-        ];
-        own.addEventListener('abort', () => subscriptions.forEach((dispose) => dispose()), { once: true });
-        sync();
+        controller.current = createComposer(
+          ctx,
+          { form: form.current!, suggestions: suggestions.current!, host: editorHost.current! },
+          setSuggestions,
+          own,
+        );
         return () => {
           lifetime.abort();
           controller.current = null;
@@ -228,8 +200,7 @@ export function registerComposer(ctx: Context) {
           onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
           onSubmit={(event) => {
             event.preventDefault();
-            if (!signal.aborted && controller.current && !controller.current.submitCommand())
-              void model.send();
+            if (!signal.aborted) void model.send();
           }}
           onDragOver={(event) => {
             event.preventDefault();

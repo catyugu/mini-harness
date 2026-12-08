@@ -26,7 +26,8 @@ export interface Completion {
   query: string;
   signal: AbortSignal;
   show(entries: Suggestion[], emptyText?: string): void;
-  replace(text: string): void;
+  /** Replace the token; complete keeps the new token available for further completion. */
+  replace(text: string, mode?: 'complete'): void;
 }
 export type Completer = (request: Completion) => void | Promise<void>;
 
@@ -67,7 +68,7 @@ export interface ComposerModel {
   /** Submission and attachment failures are published on the originating draft. */
   send(): Promise<void>;
   retry(): Promise<void>;
-  matchCommands(query: string): ComposerCommand[];
+  isCommand(): boolean;
   completer(trigger: string): Completer | undefined;
   command(command: ComposerCommand): () => void;
   completion(trigger: string, complete: Completer): () => void;

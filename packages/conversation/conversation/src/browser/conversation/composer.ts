@@ -1,7 +1,8 @@
 import type { Context } from 'mini-harness/cordis';
 import type { Dispatch, SetStateAction, KeyboardEvent } from 'react';
-import type { PromptEditor } from './prompt-editor.ts';
-import type { ComposerCommand, Suggestion } from '../composer-api.ts';
+import { promptState } from './prompt-editor.ts';
+import { EditorView } from './editor-vendor.ts';
+import type { Suggestion } from '../composer-api.ts';
 
 export interface Suggestions {
   entries: readonly Suggestion[];
@@ -13,14 +14,25 @@ export const emptySuggestions: Suggestions = { entries: [], selected: -1, emptyT
 
 export function createComposer(
   ctx: Context,
-  form: HTMLFormElement,
-  suggestions: HTMLDivElement,
+  { form, suggestions, host }: { form: HTMLFormElement; suggestions: HTMLDivElement; host: HTMLElement },
   setSuggestions: Dispatch<SetStateAction<Suggestions>>,
-  editor: PromptEditor,
   signal: AbortSignal,
 ) {
-  const { miniComposer: model } = ctx;
-  const prompt = editor.element;
+  const { miniComposer: model, miniSelection: selection } = ctx;
+  const state = promptState(
+    (path) => {
+      const workspaceId = selection.selectedWorkspace;
+      if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+    },
+    (text, start, end, composing) => {
+      model.setText(text, start, end);
+      if (!composing) refresh();
+    },
+  );
+  const editor = new EditorView({ parent: host, state: state(model.draft().text, model.cursor()) });
+  const prompt = editor.contentDOM;
+  let visit = selection.signal;
+  const text = () => editor.state.doc.toString();
   let completion: AbortController | undefined;
   prompt.addEventListener(
     'paste',
@@ -49,14 +61,14 @@ export function createComposer(
   }
 
   function currentToken(): Token | undefined {
-    if (editor.start !== editor.end) return;
-    const cursor = editor.start;
-    const match = /(?:^|\s)([^\s\p{L}\p{N}])([^\s]*)$/u.exec(editor.value.slice(0, cursor));
+    const { from: cursor, to } = editor.state.selection.main;
+    if (cursor !== to) return;
+    const value = text();
+    const match = /(?:^|\s)([^\s\p{L}\p{N}])([^\s]*)$/u.exec(value.slice(0, cursor));
     if (!match) return;
     const [, marker, query] = match;
     if (marker === '@' && query.startsWith('"')) return;
-    if (marker !== '/' && !model.completer(marker)) return;
-    const tail = /^\S*/.exec(editor.value.slice(cursor))?.[0] ?? '';
+    const tail = /^\S*/.exec(value.slice(cursor))?.[0] ?? '';
     if (marker === '/' && !/^[\w:-]*$/.test(query + tail)) return;
 
     return {
@@ -74,45 +86,36 @@ export function createComposer(
     setSuggestions(emptySuggestions);
   }
 
-  function replace(text: string, match: Pick<Token, 'start' | 'end'>) {
-    hide();
-    editor.focus();
-    editor.replace(match.start, match.end, text);
-  }
-
-  async function useCommand(command: ComposerCommand, match: Pick<Token, 'start' | 'end'>, complete = false) {
-    if (command.run && !complete) {
-      replace('', match);
-      try {
-        await command.run();
-      } catch (error) {
-        ctx.emit('conversation/feedback', error);
+  function sync(focus = false) {
+    const value = model.draft().text;
+    const before = text();
+    const cursor = Math.min(model.cursor(), value.length);
+    if (visit !== selection.signal) {
+      visit = selection.signal;
+      hide();
+      editor.setState(state(value, cursor));
+    } else if (before !== value) {
+      hide();
+      let from = 0;
+      while (from < before.length && from < value.length && before[from] === value[from]) from++;
+      let to = before.length;
+      let end = value.length;
+      while (to > from && end > from && before[to - 1] === value[end - 1]) {
+        to--;
+        end--;
       }
+      editor.dispatch({
+        changes: { from, to, insert: value.slice(from, end) },
+        selection: { anchor: cursor },
+        userEvent: 'input.sync',
+      });
+    } else if (focus) {
+      editor.dispatch({ selection: { anchor: cursor }, userEvent: 'input.sync' });
     } else {
-      const space = !complete && !/^\s/.test(editor.value.slice(match.end)) ? ' ' : '';
-      replace('/' + command.name + space, match);
-      if (!complete) hide();
+      return;
     }
-  }
-
-  function submittedCommand() {
-    const match = /^\/([\w:-]+)$/.exec(editor.value.trim());
-    if (!match) return;
-    const name = match[1].toLowerCase();
-    return model
-      .matchCommands(name)
-      .find((command) =>
-        command.run
-          ? [command.name, ...(command.aliases ?? [])].some((key) => key.toLowerCase() === name)
-          : command.name === match[1],
-      );
-  }
-
-  function submitCommand() {
-    const command = submittedCommand();
-    if (!command?.run) return false;
-    void useCommand(command, { start: 0, end: editor.value.length });
-    return true;
+    if (focus) editor.focus();
+    refresh();
   }
 
   const position = () => positionSuggestions(form, suggestions);
@@ -131,39 +134,36 @@ export function createComposer(
       return;
     hide();
     if (!match) return;
+    const provider = model.completer(match.kind);
+    if (!provider) return;
     token = match;
-    if (match.kind === '/') {
-      show(
-        model.matchCommands(match.query).map((command) => ({
-          label: '/' + command.name,
-          group: command.group ?? 'Plugin',
-          description: command.description,
-          run: (complete) => void useCommand(command, match, complete),
-        })),
-      );
-    } else {
-      const provider = model.completer(match.kind);
-      if (!provider) return;
-      const controller = new AbortController();
-      completion = controller;
-      void Promise.resolve()
-        .then(() =>
-          provider({
-            query: match.query,
-            signal: controller.signal,
-            show: (entries, emptyText) => {
-              if (!controller.signal.aborted) show(entries, emptyText);
-            },
-            replace: (text) => {
-              if (!controller.signal.aborted)
-                replace(text + (/^\s/.test(editor.value.slice(match.end)) ? '' : ' '), match);
-            },
-          }),
-        )
-        .catch((error) => {
-          if (!controller.signal.aborted) show([], error instanceof Error ? error.message : String(error));
-        });
-    }
+    const controller = new AbortController();
+    completion = controller;
+    void Promise.resolve()
+      .then(() =>
+        provider({
+          query: match.query,
+          signal: controller.signal,
+          show: (entries, emptyText) => {
+            if (!controller.signal.aborted) show(entries, emptyText);
+          },
+          replace: (value, mode) => {
+            if (controller.signal.aborted) return;
+            const insert = value + (value && !mode && !/^\s/.test(text().slice(match.end)) ? ' ' : '');
+            hide();
+            editor.focus();
+            editor.dispatch({
+              changes: { from: match.start, to: match.end, insert },
+              selection: { anchor: match.start + insert.length },
+              userEvent: 'input.complete',
+            });
+            if (!mode) hide();
+          },
+        }),
+      )
+      .catch((error) => {
+        if (!controller.signal.aborted) show([], error instanceof Error ? error.message : String(error));
+      });
   }
 
   const resize = new ResizeObserver(position);
@@ -200,7 +200,7 @@ export function createComposer(
     } else if (
       !event.shiftKey &&
       entries.length &&
-      (event.key === 'Tab' || (event.key === 'Enter' && !submittedCommand()))
+      (event.key === 'Tab' || (event.key === 'Enter' && !model.isCommand()))
     ) {
       event.preventDefault();
       entries[selected].run(event.key === 'Tab');
@@ -216,18 +216,23 @@ export function createComposer(
     },
     { signal },
   );
+  const subscriptions = [
+    ctx.on('composer/changed', sync),
+    ctx.on('composer/completions-changed', () => refresh(true)),
+    ctx.on('composer/focus', () => editor.focus()),
+  ];
   signal.addEventListener(
     'abort',
     () => {
       completion?.abort();
       resize.disconnect();
+      subscriptions.forEach((dispose) => dispose());
+      editor.destroy();
     },
     { once: true },
   );
+  refresh();
   return {
-    resetSuggestions: hide,
-    submitCommand,
-    refresh,
     keydown,
     updateSuggestions(selected: number) {
       if (selected < 0) prompt.removeAttribute('aria-activedescendant');
