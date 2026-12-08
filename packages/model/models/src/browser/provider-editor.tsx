@@ -5,23 +5,19 @@ import { Button, Icon, confirmAction } from '@mini-harness/ui-components';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
 
-export function ProviderEditor({
-  ctx,
-  available,
-  provider,
-  protocols,
-  signal,
-  cancel,
-  saved,
-}: {
+interface EditorProps {
   ctx: Context;
-  available: readonly ProviderInfo[];
   provider?: ProviderInfo;
   protocols: readonly ProtocolInfo[];
   signal: AbortSignal;
   cancel(): void;
   saved(id: string, signal: AbortSignal): Promise<void>;
+}
+
+export function ProviderEditor({ available, ...props }: EditorProps & {
+  available: readonly ProviderInfo[];
 }) {
+  const { provider } = props;
   const [custom, setCustom] = useState(provider?.custom ?? false);
   const [selected, select] = useState('');
   const builtin = provider ?? available.find(({ id }) => id === selected);
@@ -29,14 +25,9 @@ export function ProviderEditor({
   return (
     <EditorForm
       key={custom ? 'custom' : (draft?.id ?? '')}
-      ctx={ctx}
-      provider={provider}
+      {...props}
       selected={draft}
       custom={custom}
-      protocols={protocols}
-      signal={signal}
-      cancel={cancel}
-      saved={saved}
       chooser={
         !provider && (
           <>
@@ -87,15 +78,9 @@ function EditorForm({
   cancel,
   saved,
   chooser,
-}: {
-  ctx: Context;
-  provider?: ProviderInfo;
+}: EditorProps & {
   selected?: ProviderInfo;
   custom: boolean;
-  protocols: readonly ProtocolInfo[];
-  signal: AbortSignal;
-  cancel(): void;
-  saved(id: string, signal: AbortSignal): Promise<void>;
   chooser: ReactNode;
 }) {
   const [endpoint, setEndpoint] = useState(
@@ -112,7 +97,6 @@ function EditorForm({
   const [found, setFound] = useState<ProviderModelDefinition[]>();
   const lifetime = useRef<AbortController>(null);
   const form = useRef<HTMLFormElement>(null);
-  const options = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
@@ -148,15 +132,16 @@ function EditorForm({
     }
   }
 
-  function field(name: string) {
-    return String(new FormData(form.current!).get(name) ?? '').trim();
+  function value(fields: FormData, name: string) {
+    return String(fields.get(name) ?? '').trim();
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!custom && !selected) return;
     let definitions = models();
-    const key = field('key');
+    const fields = new FormData(event.currentTarget);
+    const key = value(fields, 'key');
     if (
       !provider &&
       selected &&
@@ -168,8 +153,8 @@ function EditorForm({
       setError('Enter an API key or customize the provider to add it.');
       return;
     }
-    const id = custom ? field('id') : selected!.id;
-    const name = field('name');
+    const id = custom ? value(fields, 'id') : selected!.id;
+    const name = value(fields, 'name');
     void run('save', async (own) => {
       if (
         provider?.custom &&
@@ -206,7 +191,7 @@ function EditorForm({
   function discover() {
     const input = form.current!.elements.namedItem('endpoint') as HTMLInputElement;
     if (!input.reportValidity()) return;
-    const key = field('key');
+    const key = value(new FormData(form.current!), 'key');
     void run('discover', async (own) => {
       const result = await browserRequest<ProviderModelDefinition[]>(ctx, '/providers/discovery', {
         ...payload('POST', { ...connection, id: selected?.id, key }),
@@ -345,10 +330,7 @@ function EditorForm({
               ) : (
                 <details
                   className="ui-disclosure"
-                  ref={options}
-                  onInvalid={() => {
-                    options.current!.open = true;
-                  }}
+                  onInvalid={(event) => { event.currentTarget.open = true; }}
                 >
                   <summary>
                     <Icon name="chevron" />

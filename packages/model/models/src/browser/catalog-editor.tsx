@@ -7,6 +7,16 @@ interface Row {
   model: ProviderModelDefinition;
 }
 
+interface Drop {
+  key: number;
+  position: 'before' | 'after';
+}
+
+interface Drag {
+  key: number;
+  drop?: Drop;
+}
+
 export interface CatalogDraft {
   rows: Row[];
   customized: boolean;
@@ -24,7 +34,7 @@ export function CatalogEditor({
   actions: ReactNode;
 }) {
   const { rows } = catalog;
-  const [drag, setDrag] = useState<{ key: number; target?: number; before?: boolean }>();
+  const [drag, setDrag] = useState<Drag>();
   const root = useRef<HTMLDivElement>(null);
   const add = useRef<HTMLButtonElement>(null);
   const focus = useRef<number | 'add' | undefined>(undefined);
@@ -48,7 +58,48 @@ export function CatalogEditor({
     if (!candidate || candidate.parentElement !== root.current || Number(candidate.dataset.rowKey) === key)
       return;
     const rect = candidate.getBoundingClientRect();
-    return { target: Number(candidate.dataset.rowKey), before: event.clientY < rect.top + rect.height / 2 };
+    return {
+      key: Number(candidate.dataset.rowKey),
+      position: event.clientY < rect.top + rect.height / 2 ? 'before' : 'after',
+    } satisfies Drop;
+  }
+
+  function dragged(event: PointerEvent) {
+    const handle = (event.target as Element).closest<HTMLElement>('.model-catalog-drag');
+    if (handle) return {
+      handle,
+      key: Number(handle.closest<HTMLElement>('[data-row-key]')!.dataset.rowKey),
+    };
+  }
+
+  function start(event: PointerEvent) {
+    const item = dragged(event);
+    if (!item || !event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    item.handle.setPointerCapture(event.pointerId);
+    setDrag({ key: item.key });
+  }
+
+  function move(event: PointerEvent) {
+    const item = dragged(event);
+    if (item?.handle.hasPointerCapture(event.pointerId))
+      setDrag({ key: item.key, drop: target(event, item.key) });
+  }
+
+  function end(event: PointerEvent) {
+    const item = dragged(event);
+    if (!item?.handle.hasPointerCapture(event.pointerId)) return;
+    const destination = target(event, item.key);
+    if (destination) {
+      const next = rows.filter(({ key }) => key !== item.key);
+      next.splice(
+        next.findIndex(({ key }) => key === destination.key) + (destination.position === 'after' ? 1 : 0),
+        0,
+        rows.find(({ key }) => key === item.key)!,
+      );
+      update(next);
+    }
+    setDrag(undefined);
   }
 
   return (
@@ -57,13 +108,14 @@ export function CatalogEditor({
         <h3>Model catalog</h3>
         <div className="ui-actions">{actions}</div>
       </div>
-      <div className="model-catalog-rows ui-stack" ref={root}>
+      <div className="model-catalog-rows ui-stack" ref={root}
+        onPointerDown={start} onPointerMove={move} onPointerUp={end}
+        onLostPointerCapture={() => setDrag(undefined)}>
         {rows.map((row, index) => (
           <ModelRow
             key={row.key}
             row={row}
-            dragging={drag?.key === row.key}
-            drop={drag?.target === row.key ? (drag.before ? 'before' : 'after') : undefined}
+            drag={drag}
             change={(patch) =>
               update(
                 rows.map((item) =>
@@ -75,30 +127,6 @@ export function CatalogEditor({
               focus.current = (rows[index + 1] ?? rows[index - 1])?.key ?? 'add';
               update(rows.filter((item) => item.key !== row.key));
             }}
-            start={(event) => {
-              if (!event.isPrimary || event.button !== 0) return;
-              event.preventDefault();
-              event.currentTarget.setPointerCapture(event.pointerId);
-              setDrag({ key: row.key });
-            }}
-            move={(event) => {
-              if (event.currentTarget.hasPointerCapture(event.pointerId))
-                setDrag({ key: row.key, ...target(event, row.key) });
-            }}
-            end={(event) => {
-              const destination = target(event, row.key);
-              if (destination) {
-                const next = rows.filter((item) => item.key !== row.key);
-                next.splice(
-                  next.findIndex((item) => item.key === destination.target) + (destination.before ? 0 : 1),
-                  0,
-                  row,
-                );
-                update(next);
-              }
-              setDrag(undefined);
-            }}
-            lost={() => setDrag(undefined)}
           />
         ))}
       </div>
@@ -119,24 +147,14 @@ export function CatalogEditor({
 
 function ModelRow({
   row: { key, model },
-  dragging,
-  drop,
+  drag,
   change,
   remove,
-  start,
-  move,
-  end,
-  lost,
 }: {
   row: Row;
-  dragging: boolean;
-  drop?: 'before' | 'after';
+  drag?: Drag;
   change(patch: Partial<ProviderModelDefinition>): void;
   remove(): void;
-  start(event: PointerEvent<HTMLSpanElement>): void;
-  move(event: PointerEvent<HTMLSpanElement>): void;
-  end(event: PointerEvent<HTMLSpanElement>): void;
-  lost(): void;
 }) {
   const [expanded, setExpanded] = useState(!model.id);
   return (
@@ -145,8 +163,8 @@ function ModelRow({
       role="group"
       aria-label="Model"
       data-row-key={key}
-      data-dragging={dragging ? '' : undefined}
-      data-drop={drop}
+      data-dragging={drag?.key === key ? '' : undefined}
+      data-drop={drag?.drop?.key === key ? drag.drop.position : undefined}
       onInvalid={() => setExpanded(true)}
     >
       <div className="model-catalog-row">
@@ -154,10 +172,6 @@ function ModelRow({
           className="model-catalog-drag"
           title="Drag to reorder"
           aria-label="Drag to reorder"
-          onPointerDown={start}
-          onPointerMove={move}
-          onPointerUp={end}
-          onLostPointerCapture={lost}
         >
           <Icon name={{ path: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01' }} />
         </span>
@@ -188,28 +202,17 @@ function ModelRow({
       </div>
       <div className="model-catalog-advanced ui-stack" hidden={!expanded}>
         <div className="model-catalog-grid">
-          <label className="ui-field">
-            Context window
-            <input
-              type="number"
-              min={1}
-              max={maxModelTokens}
-              required
-              value={Number.isNaN(model.contextWindow) ? '' : model.contextWindow}
-              onChange={(event) => change({ contextWindow: event.currentTarget.valueAsNumber })}
-            />
-          </label>
-          <label className="ui-field">
-            Max output tokens
-            <input
-              type="number"
-              min={1}
-              max={maxModelTokens}
-              required
-              value={Number.isNaN(model.maxTokens) ? '' : model.maxTokens}
-              onChange={(event) => change({ maxTokens: event.currentTarget.valueAsNumber })}
-            />
-          </label>
+          {([
+            ['contextWindow', 'Context window'],
+            ['maxTokens', 'Max output tokens'],
+          ] as const).map(([field, label]) => (
+            <label className="ui-field" key={field}>
+              {label}
+              <input type="number" min={1} max={maxModelTokens} required
+                value={Number.isNaN(model[field]) ? '' : model[field]}
+                onChange={(event) => change({ [field]: event.currentTarget.valueAsNumber })} />
+            </label>
+          ))}
         </div>
         <div className="model-catalog-capabilities ui-row ui-wrap">
           <span>Input types</span>
