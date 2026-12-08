@@ -39,7 +39,7 @@ function execute(config: Config) {
 - Use `field?: T` only when omitting the property has a meaning in the contract, such as an input override or a partial update.
 - Use `field: T | undefined` for a fixed runtime structure whose value may be absent. Set it to `undefined` to clear it; do not delete the property.
 - Use `field: T | null` for explicit emptiness when it must survive serialization.
-- Avoid `field?: T | undefined` and `field?: T | null`. Allow both omission and an explicit empty value only when they cause different, documented domain operations (for example, inherit versus reset).
+- Never use `T | null | undefined`, `field?: T | null`, or `field?: T | undefined`. A contract must have at most one representation of absence. If distinct operations such as inherit and reset are necessary, name them explicitly or split the operations; do not encode them as two empty values.
 - Do not mechanically satisfy `exactOptionalPropertyTypes` with repeated conditional spreads, property deletion, casts, or generic omission helpers. Fix the producer and its data contract; omit properties at the boundary only when omission is meaningful.
 
 ```ts
@@ -95,7 +95,7 @@ These names illustrate distinct contracts; do not add both lookup methods withou
 | `T`                        | Required value.                                  |
 | `T \| undefined`           | A value is absent.                               |
 | `T \| null`                | Explicit emptiness or clearing.                  |
-| `T \| null \| undefined`   | Only when omission and clearing differ.          |
+| `T \| null \| undefined`   | Forbidden.                                       |
 | `T[]`                      | Collection, possibly empty.                      |
 | Exception or typed failure | Operation failure, following its error contract. |
 | `unknown`                  | Data not yet validated.                          |

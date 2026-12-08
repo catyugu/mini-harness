@@ -24,7 +24,7 @@ import type { CatalogModel, CatalogProvider, ModelStorePort } from './store-api.
 export class ModelStore implements ModelStorePort {
   private readonly file: string;
   private readonly authFile: string;
-  private storedCredentials?: Record<string, Credential>;
+  private storedCredentials: Record<string, Credential> | undefined;
   private defaults = new Set<readonly CatalogProvider[]>();
   private configuration: ProviderConfiguration = { providers: {}, builtins: {} };
   private readonly status = new Map<string, boolean>();
@@ -118,7 +118,7 @@ export class ModelStore implements ModelStorePort {
     return this.enqueue(() => {
       const configuration = parseConfiguration(readJson(this.file, { providers: {} }));
       const providers = this.buildCatalog(configuration);
-      delete this.storedCredentials;
+      this.storedCredentials = undefined;
       this.publishCatalog(configuration, undefined, providers);
     });
   }

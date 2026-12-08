@@ -14,8 +14,8 @@ import {
 interface Entry {
   snapshot: TaskSnapshot;
   handle: TaskHandle;
-  waitingFor?: Entry;
-  onEvent?: (event: TaskEvent) => void;
+  waitingFor: Entry | undefined;
+  onEvent: ((event: TaskEvent) => void) | undefined;
 }
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -106,7 +106,7 @@ export class TaskRuntime implements TaskPort {
             cancellation ? AbortSignal.any([signal, cancellation]) : signal,
           );
         } finally {
-          delete entry.waitingFor;
+          entry.waitingFor = undefined;
           signal.throwIfAborted();
           if (terminal(snapshot.state)) throw new Error('Task ended with an unawaited wait');
           transition({ state: 'queued' });
@@ -178,7 +178,8 @@ export class TaskRuntime implements TaskPort {
     const entry: Entry = {
       snapshot,
       handle,
-      ...(onEvent ? { onEvent } : {}),
+      waitingFor: undefined,
+      onEvent,
     };
     this.entries.set(handle.id, entry);
     void result.catch(() => {});

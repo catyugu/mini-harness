@@ -705,7 +705,7 @@ export const apply = (ctx) => {
     await sendRun(app.runtime.ctx, parent.id, 'Continue without an explicit model'),
     'Scoped parent-model',
   );
-  assert.deepEqual(conversationHistory(app.runtime.ctx, parent.id).model, scopedChoice);
+  assert.deepEqual(conversationHistory(app.runtime.ctx, parent.id).selection?.model, scopedChoice);
   const children = app.runtime.ctx.harnessSessions.list().filter(({ ownerId }) => ownerId === parent.id);
   await Promise.all(
     children.map(({ id }) => app.runtime.ctx.harnessConversationExecution.currentRun(id)?.result),
@@ -713,7 +713,7 @@ export const apply = (ctx) => {
   assert.equal(children.length, 3);
   const providerChild = children.find(({ title }) => title === 'Provider child task');
   assert.ok(providerChild);
-  assert.deepEqual(conversationHistory(app.runtime.ctx, providerChild.id).model, {
+  assert.deepEqual(conversationHistory(app.runtime.ctx, providerChild.id).selection?.model, {
     provider: 'scoped-only',
     id: 'child-model',
   });
@@ -722,8 +722,8 @@ export const apply = (ctx) => {
   const explicit = children.find(({ title }) => title === 'Explicit child task');
   assert.ok(inherited);
   assert.ok(explicit);
-  assert.deepEqual(conversationHistory(app.runtime.ctx, inherited.id).model, scopedChoice);
-  assert.deepEqual(conversationHistory(app.runtime.ctx, explicit.id).model, {
+  assert.deepEqual(conversationHistory(app.runtime.ctx, inherited.id).selection?.model, scopedChoice);
+  assert.deepEqual(conversationHistory(app.runtime.ctx, explicit.id).selection?.model, {
     provider: 'scoped-only',
     id: 'child-model',
   });
@@ -735,7 +735,7 @@ export const apply = (ctx) => {
   );
   assert.deepEqual(app.runtime.ctx.harnessModelPreference.recent(), applicationChoice);
   assert.equal(await sendRun(app.runtime.ctx, sibling.id, 'Use the application model'), 'Mock response');
-  assert.deepEqual(conversationHistory(app.runtime.ctx, sibling.id).model, applicationChoice);
+  assert.deepEqual(conversationHistory(app.runtime.ctx, sibling.id).selection?.model, applicationChoice);
   assert.equal(mock.requests.length, 1);
 });
 

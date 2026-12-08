@@ -372,7 +372,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   const expected = modelContext(log, leaf.id);
   const forkLog = sessions.log(fork.id);
   assert.deepEqual(modelContext(forkLog), expected);
-  assert.deepEqual(execution.history(fork.id).model, execution.history(source.id, leaf.id).model);
+  assert.deepEqual(execution.history(fork.id).selection, execution.history(source.id, leaf.id).selection);
   const reasoning = execution.history(fork.id).timeline.find(({ id }) => id === call.id);
   assert.equal(reasoning?.type, 'record');
   assert.equal(reasoning.runId, original.id);

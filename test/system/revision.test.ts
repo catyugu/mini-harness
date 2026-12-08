@@ -66,8 +66,7 @@ test('conversation edits branch the native session instead of appending and enfo
       beforeProjection.timeline,
     );
     if (result.status === 200) assert.equal(unchanged.timeline.at(-1)?.type, 'termination');
-    assert.deepEqual(unchanged.model, beforeProjection.model);
-    assert.equal(unchanged.thinkingLevel, beforeProjection.thinkingLevel);
+    assert.deepEqual(unchanged.selection, beforeProjection.selection);
   }
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   const priorRun = before.run;
