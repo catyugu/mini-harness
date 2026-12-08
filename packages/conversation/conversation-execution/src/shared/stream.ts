@@ -49,8 +49,8 @@ export interface QueueEntry {
 }
 
 export interface RunHistory {
-  model?: ModelChoice;
-  thinkingLevel?: ThinkingLevel;
+  model: ModelChoice | null;
+  thinkingLevel: ThinkingLevel | null;
   leafId: string | null;
   timeline: RunHistoryEntry[];
 }

@@ -1,5 +1,5 @@
 import { thinkingPreference } from '../shared/selection.ts';
-import { isThinkingLevel, type ThinkingLevel, type ModelSelection } from '@mini-harness/llm/vocabulary';
+import type { ThinkingLevel, ModelOptions, ModelSelection } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ModelCatalogPort } from './api.ts';
 import type { NativeMessage } from '@mini-harness/llm/api';
@@ -9,7 +9,6 @@ import type { ProviderModel } from '../shared/catalog.ts';
 function supportsThinking(level: ThinkingLevel, capabilities: ProviderModel) {
   if (level === 'off') return true;
   return (
-    isThinkingLevel(level) &&
     capabilities.reasoning &&
     (!capabilities.thinkingLevels || capabilities.thinkingLevels.includes(level))
   );
@@ -17,13 +16,18 @@ function supportsThinking(level: ThinkingLevel, capabilities: ProviderModel) {
 
 export function resolveThinking(
   capabilities: ProviderModel,
-  explicit?: ThinkingLevel | null,
-  inherited?: ThinkingLevel,
-) {
-  const level = thinkingPreference(explicit, inherited);
-  if (level === undefined || supportsThinking(level, capabilities)) return level;
-  if (explicit !== undefined)
-    throw new DomainError('invalid_input', 'The selected model does not support thinking level: ' + explicit);
+  requested: ModelOptions,
+  inherited: ThinkingLevel | null = null,
+): ThinkingLevel | null {
+  const level = thinkingPreference(requested, inherited);
+  if (level === null || supportsThinking(level, capabilities)) return level;
+  if (requested.thinkingLevel !== undefined) assertThinking(capabilities, level);
+  return null;
+}
+
+export function assertThinking(capabilities: ProviderModel, level: ThinkingLevel | null) {
+  if (level !== null && !supportsThinking(level, capabilities))
+    throw new DomainError('invalid_input', 'The selected model does not support thinking level: ' + level);
 }
 
 export function selectModel(

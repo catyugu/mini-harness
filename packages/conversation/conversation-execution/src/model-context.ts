@@ -170,7 +170,7 @@ export function modelMessages(log: SessionLogReader, leafId = log.leafId) {
 export function transcriptSelection(
   log: SessionLogReader,
   leaf = log.leafId,
-): ResolvedModelOptions | undefined {
+): ResolvedModelOptions | null {
   for (
     let entry = leaf === null ? undefined : log.entry(leaf);
     entry;
@@ -179,6 +179,7 @@ export function transcriptSelection(
     const selection = transcriptMessage(entry)?.selection;
     if (selection) return selection;
   }
+  return null;
 }
 
 export function replaceContext(
