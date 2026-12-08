@@ -14,7 +14,7 @@ export interface ToolResult {
   content: (TextPart | ImagePart)[];
   /** Compact description for consumers that display or retain the result separately. */
   summary?: string;
-  detailKeys?: NativeToolMessage['detailKeys'];
+  detailKeys?: NonNullable<NativeToolMessage['detailKeys']>;
   state: ToolResultState;
   details?: Record<string, unknown>;
   elapsedMs?: number;
@@ -51,7 +51,8 @@ export interface ToolFactory {
 }
 
 export interface ToolSelection {
-  scope?: ScopeKey;
+  /** Omit to inherit the caller scope; explicitly undefined selects the global scope. */
+  scope?: ScopeKey | undefined;
   resourceId?: string;
 }
 

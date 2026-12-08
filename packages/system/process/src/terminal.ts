@@ -25,6 +25,7 @@ async function terminateDescendants(pid: number) {
   const children = new Map<number, number[]>();
   for (const row of stdout.trim().split('\n')) {
     const [child, parent] = row.trim().split(/\s+/).map(Number);
+    if (child === undefined || parent === undefined || !Number.isInteger(child) || !Number.isInteger(parent)) continue;
     const siblings = children.get(parent) ?? [];
     siblings.push(child);
     children.set(parent, siblings);

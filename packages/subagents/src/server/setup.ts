@@ -87,14 +87,12 @@ export function setup(ctx: Context) {
         throw new DomainError('invalid_input', 'Fork requires a recorded conversation tool call');
       origin = { sessionId: ownerId, entryId: execution.toolCallParent(ownerId, executionId, callId) };
     }
+    const model = childModel(request, () => policy().model ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model));
     const prepared = execution.prepare({
       message: request.task,
-      model: childModel(
-        request,
-        () => policy().model ?? sessions.inspectLog(ownerId, (log) => transcriptSelection(log)?.model),
-      ),
+      ...(model === undefined ? {} : { model }),
       mode: 'queue',
-      origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
+      origin: { source: 'agent', senderSessionId: ownerId, ...(executionId === undefined ? {} : { taskId: executionId }), label: 'Agent message' },
     });
     assertAllowed();
     const input = { ownerId, title: childTitle(request.task) };
@@ -214,7 +212,7 @@ export function setup(ctx: Context) {
             message,
             mode,
             messageId: 'agent:' + deliveryId,
-            origin: { source: 'agent', senderSessionId: id, taskId: executionId, label: 'Agent message' },
+            origin: { source: 'agent', senderSessionId: id, ...(executionId === undefined ? {} : { taskId: executionId }), label: 'Agent message' },
           });
           return { ...response({ messageId }), details: { messageId } };
         },

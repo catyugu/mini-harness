@@ -22,7 +22,7 @@ export class ProjectionChanges implements ProjectionPort {
   invalidate(domain: string, resourceId?: string) {
     const state = this.domains.get(domain);
     if (!state?.mounts) return;
-    const notice: ProjectionNotice = { type: 'change', domain, revision: ++state.revision, resourceId };
+    const notice: ProjectionNotice = { type: 'change', domain, revision: ++state.revision, ...(resourceId === undefined ? {} : { resourceId }) };
     for (const send of this.listeners) send(notice);
   }
 
