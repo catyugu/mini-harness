@@ -20,7 +20,13 @@ export function AppFrame({ registry }: { registry: Context['miniSlots'] }) {
             <img src="/logo.svg" width="28" height="28" alt="" />
             <span>mini-harness</span>
           </div>
-          <button id="sidebarClose" className="icon-button" hidden type="button" aria-label="Close navigation">
+          <button
+            id="sidebarClose"
+            className="icon-button"
+            hidden
+            type="button"
+            aria-label="Close navigation"
+          >
             <Icon name="close" />
           </button>
         </div>
@@ -33,7 +39,14 @@ export function AppFrame({ registry }: { registry: Context['miniSlots'] }) {
           <Slot registry={registry} name="sidebar.footer" />
         </div>
       </aside>
-      <button id="overlay" className="overlay" type="button" aria-label="Close navigation" tabIndex={-1} hidden />
+      <button
+        id="overlay"
+        className="overlay"
+        type="button"
+        aria-label="Close navigation"
+        tabIndex={-1}
+        hidden
+      />
       <main className="main" id="main">
         <header className="topbar">
           <button
@@ -87,7 +100,12 @@ export function AppFrame({ registry }: { registry: Context['miniSlots'] }) {
           >
             <Icon name="plus" />
           </button>
-          <button id="inspectorClose" className="icon-button" type="button" aria-label="Close workspace panel">
+          <button
+            id="inspectorClose"
+            className="icon-button"
+            type="button"
+            aria-label="Close workspace panel"
+          >
             <Icon name="close" />
           </button>
         </header>
