@@ -8,8 +8,7 @@ export function validateCatalog(catalog: SessionCatalog, workspaces?: WorkspaceP
   if (!catalog || !Array.isArray(catalog.sessions)) throw new Error('Invalid conversation index');
   if (catalog.version !== sessionCatalogVersion) throw new Error('Unsupported conversation catalog version');
   const { sessions, pendingCleanup } = catalog;
-  if (!Array.isArray(pendingCleanup))
-    throw new Error('Invalid session cleanup journal');
+  if (!Array.isArray(pendingCleanup)) throw new Error('Invalid session cleanup journal');
   const records = new Map<string, SessionRecord>();
   for (const record of sessions) {
     if (

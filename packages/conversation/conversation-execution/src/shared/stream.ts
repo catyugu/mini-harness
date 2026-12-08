@@ -60,9 +60,10 @@ export type RunActivity = {
   records: readonly Readonly<LiveRecord>[];
 };
 
-export type RunProjection = RunHistory & RunActivity & {
-  run: RunInfo | undefined;
-};
+export type RunProjection = RunHistory &
+  RunActivity & {
+    run: RunInfo | undefined;
+  };
 
 export type StreamEvent =
   | RunStreamEvent
