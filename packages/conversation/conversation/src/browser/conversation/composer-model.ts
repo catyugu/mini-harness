@@ -119,7 +119,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
     let id = selection.activeConversation;
     const visit = selection.signal;
     const workspace = selection.selectedWorkspace;
-    const { run, history: { data: history } } = runs.get();
+    const {
+      run,
+      history: { data: history },
+    } = runs.get();
     if (revision && isRunning(run)) return { rejected: 'Wait for the current operation to finish.' };
     if (revision && history?.leafId !== revision.expectedLeafId)
       return { rejected: 'History changed; copy your edits or cancel editing.' };
@@ -349,11 +352,12 @@ export function createComposerModel(ctx: Context): ComposerModel {
     async beginEdit({ sessionId, message, text, expectedLeafId }, caller) {
       if (selection.activeConversation !== sessionId) return;
       function canEdit() {
-        const reason = runs.running() || busy()
-          ? 'Wait for the current operation to finish.'
-          : runs.get().history.data?.leafId !== expectedLeafId
-            ? 'Conversation changed; refresh before editing.'
-            : '';
+        const reason =
+          runs.running() || busy()
+            ? 'Wait for the current operation to finish.'
+            : runs.get().history.data?.leafId !== expectedLeafId
+              ? 'Conversation changed; refresh before editing.'
+              : '';
         if (reason) ctx.emit('conversation/feedback', new Error(reason));
         return !reason;
       }
@@ -426,7 +430,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
     send,
     async retry() {
       const id = selection.activeConversation;
-      const { run, history: { data: history } } = runs.get();
+      const {
+        run,
+        history: { data: history },
+      } = runs.get();
       if (!id || !history || run?.state !== 'failed' || busy()) return;
       const owner = entry();
       const current = draft();
@@ -438,7 +445,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
         const input = await readFailedInput(ctx, id, run.id, visit);
         if (visit.aborted) return;
         const state = runs.get();
-        if (state.mutating || state.history.data?.leafId !== history.leafId || state.run?.id !== run.id) return;
+        if (state.mutating || state.history.data?.leafId !== history.leafId || state.run?.id !== run.id)
+          return;
         if (!input) {
           current.submissionError = 'This run did not accept a message. Check the draft and send it again.';
           return;

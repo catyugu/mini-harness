@@ -16,7 +16,12 @@ import {
   sendInput,
   stopRun,
 } from '../execution-client.ts';
-import type { HistorySnapshot, PartialReply, RunProjection, RunProjectionState } from '../run-projection-api.ts';
+import type {
+  HistorySnapshot,
+  PartialReply,
+  RunProjection,
+  RunProjectionState,
+} from '../run-projection-api.ts';
 import { observeRun } from '../run-client.ts';
 
 type ProjectionContent = Omit<RunProjectionState, 'activity' | 'mutating'>;
@@ -129,7 +134,10 @@ export function createRunProjection(ctx: Context): RunProjection {
         }
         const activity = applyActivity({ ...state, ...partial }, event);
         update({
-          history: { ...history, data: { ...(event.selection ?? history.data), timeline, leafId: event.leafId } },
+          history: {
+            ...history,
+            data: { ...(event.selection ?? history.data), timeline, leafId: event.leafId },
+          },
           ...activity,
           ...(partial.partial && activity.partial === '' ? resetPartial() : {}),
         });
@@ -205,7 +213,12 @@ export function createRunProjection(ctx: Context): RunProjection {
     } catch (error) {
       if (!signal.aborted) {
         const history = state.history;
-        update({ history: history.state === 'ready' ? { ...history, error: errorMessage(error) } : { state: 'failed', error: errorMessage(error) } });
+        update({
+          history:
+            history.state === 'ready'
+              ? { ...history, error: errorMessage(error) }
+              : { state: 'failed', error: errorMessage(error) },
+        });
       }
       return false;
     }
