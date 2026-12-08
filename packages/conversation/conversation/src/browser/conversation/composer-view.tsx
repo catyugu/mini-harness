@@ -8,7 +8,6 @@ import {
   type CSSProperties,
   type RefObject,
 } from 'react';
-import { onView } from '@mini-harness/ui-runtime/view-events';
 import { Icon, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { promptEditor } from './prompt-editor.ts';
@@ -208,9 +207,12 @@ export function registerComposer(ctx: Context) {
           },
           { capture: true, signal: own },
         );
-        onView(ctx, own, 'composer/changed', sync);
-        onView(ctx, own, 'composer/completions-changed', () => ui.refresh(true));
-        onView(ctx, own, 'composer/focus', () => editor.focus());
+        const subscriptions = [
+          ctx.on('composer/changed', sync),
+          ctx.on('composer/completions-changed', () => ui.refresh(true)),
+          ctx.on('composer/focus', () => editor.focus()),
+        ];
+        own.addEventListener('abort', () => subscriptions.forEach((dispose) => dispose()), { once: true });
         sync();
         return () => {
           lifetime.abort();

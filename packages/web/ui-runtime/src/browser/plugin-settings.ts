@@ -1,6 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
 import { pluginEntryFiber } from '@mini-harness/plugin-api/plugin-configuration';
-import { onView } from './view-events.ts';
 import { browserRequest, payload } from './http.ts';
 import type { BrowserProfile } from '../shared/bootstrap.ts';
 
@@ -27,9 +26,9 @@ export function browserPluginSettings(ctx: Context) {
     get<T>(key: string): T {
       return current()[key] as T;
     },
-    onUpdate(listener: () => void, signal: AbortSignal) {
+    subscribe(listener: () => void) {
       let previous = current();
-      onView(ctx, signal, 'loader/settled', () => {
+      return ctx.on('loader/settled', () => {
         const config = current();
         if (config === previous) return;
         previous = config;

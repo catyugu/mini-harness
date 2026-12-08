@@ -138,7 +138,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   const current = () => (scope === undefined ? undefined : states.get(scope));
   const panelOpen = () => current()?.open ?? emptyOpen;
   function visible(panel: PanelTabs) {
-    return panel.tabs.filter((tab) => tab.resource !== undefined);
+    return panel.tabs.filter((tab) => types.has(tab.type) && tab.resource !== undefined);
   }
 
   /** Only an explicit restoration transition can reject a persisted descriptor. */

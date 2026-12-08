@@ -6,16 +6,11 @@ export const inject = ['miniSlots'];
 
 export function apply(ctx: Context) {
   const settings = browserPluginSettings(ctx);
-  const subscribe = (listener: () => void) => {
-    const controller = new AbortController();
-    settings.onUpdate(listener, controller.signal);
-    return () => controller.abort();
-  };
   const read = () => settings.get<string>('mode');
   ctx.miniSlots.register(
     'conversation.composer-policy',
     function ExamplePolicy({ signal }) {
-      const mode = useSyncExternalStore(subscribe, read);
+      const mode = useSyncExternalStore(settings.subscribe, read);
       return (
         <select
           aria-label="Example tool policy"

@@ -1,16 +1,8 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { SettingsContext } from './api.ts';
 
 export function useSettingsField({ configuration, signal }: SettingsContext, field: string) {
-  const subscribe = useCallback(
-    (listener: () => void) => {
-      const lifetime = new AbortController();
-      configuration.onUpdate(listener, AbortSignal.any([signal, lifetime.signal]));
-      return () => lifetime.abort();
-    },
-    [configuration, signal],
-  );
-  const value = useSyncExternalStore(subscribe, () => configuration.get<string>(field));
+  const value = useSyncExternalStore(configuration.subscribe, () => configuration.get<string>(field));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   async function set(next: string) {
