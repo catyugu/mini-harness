@@ -138,7 +138,8 @@ class BranchStatistics {
         this.pending = undefined;
         break;
       case 'assistant': {
-        if (this.assistant?.runId !== entry.runId) this.assistant = { id: entry.id, runId: entry.runId, usage: undefined };
+        if (this.assistant?.runId !== entry.runId)
+          this.assistant = { id: entry.id, runId: entry.runId, usage: undefined };
         if (this.pending?.runId === entry.runId) {
           const usage = addUsage(this.assistant.usage, this.pending.usage);
           if (usage) this.assistant.usage = stats.assistantUsage[this.assistant.id] = usage;
