@@ -310,11 +310,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
         const attachments = [...current.content.attachments, ...added];
         if (
           attachments.reduce((total, file) => total + decodedSize(file.data), 0) > attachmentLimits.totalBytes
-        )
-          {
-            current.attachmentError = 'Attachments exceed 12 MiB per message';
-            return;
-          }
+        ) {
+          current.attachmentError = 'Attachments exceed 12 MiB per message';
+          return;
+        }
         current.content = { ...current.content, attachments: Object.freeze(attachments) };
         delete current.submissionError;
       } catch (error) {

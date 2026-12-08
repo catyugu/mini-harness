@@ -63,13 +63,18 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
           const result = rejection
             ? toolFailure(call, rejection.reason, rejection.state)
             : tool && !issue
-              ? await executeTool(call, (signal) => invokeTool({ tool, args: call.arguments }, call.id, {
-                  signal,
-                  ...(execution.executionId === undefined ? {} : { executionId: execution.executionId }),
-                  ...(execution.waitFor === undefined ? {} : { waitFor: execution.waitFor }),
-                  update: (update) => execution.update?.(call, update),
-                  write: (text, channel = 'output') => execution.write?.(call, text, channel),
-                }), batchSignal)
+              ? await executeTool(
+                  call,
+                  (signal) =>
+                    invokeTool({ tool, args: call.arguments }, call.id, {
+                      signal,
+                      ...(execution.executionId === undefined ? {} : { executionId: execution.executionId }),
+                      ...(execution.waitFor === undefined ? {} : { waitFor: execution.waitFor }),
+                      update: (update) => execution.update?.(call, update),
+                      write: (text, channel = 'output') => execution.write?.(call, text, channel),
+                    }),
+                  batchSignal,
+                )
               : toolFailure(call, issue ?? 'Tool is no longer available: ' + call.name);
           await execution.deliver(result, batchSignal);
         },

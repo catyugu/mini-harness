@@ -49,7 +49,8 @@ const setup = async (ctx: Context) => {
       );
       try {
         const [failures] = await Promise.all([browserProfile.apply(profile), plugins.refresh()]);
-        if (failures.size) return 'Saved on the server. Browser plugins failed: ' + [...failures.keys()].join(', ');
+        if (failures.size)
+          return 'Saved on the server. Browser plugins failed: ' + [...failures.keys()].join(', ');
       } catch (error) {
         return 'Saved on the server. ' + (error instanceof Error ? error.message : String(error));
       }
