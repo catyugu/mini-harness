@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { fixture } from '../support/api-fixture.ts';
 import { toolRecords } from '../support/runs.ts';
+import type { ProjectionNotice } from '@mini-harness/transport/projection-notice';
 
 test('workspace registration, session navigation and scoped tools leave an active run executing', async (t) => {
   let release: () => void = () => {
@@ -74,16 +75,31 @@ test('workspace registration, session navigation and scoped tools leave an activ
     const events = expectPresent(stream.body, 'workspace event stream')
       .pipeThrough(new TextDecoderStream())
       .getReader();
+    let buffer = '';
+    async function readNotice(): Promise<ProjectionNotice> {
+      for (;;) {
+        const end = buffer.indexOf('\n');
+        if (end === -1) {
+          buffer += expectPresent((await events.read()).value, 'projection notice');
+          continue;
+        }
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 1);
+        if (line.trim()) return JSON.parse(line);
+      }
+    }
     try {
-      const snapshot = JSON.parse(expectPresent((await events.read()).value, 'initial stream event').trim());
-      assert.equal(snapshot.type, 'snapshot');
-      assert.ok(Number.isInteger(snapshot.revisions.sessions));
+      const snapshot = await readNotice();
+      assert.ok(snapshot.type === 'snapshot');
+      const revision = expectPresent(snapshot.revisions.sessions, 'sessions revision');
+      assert.ok(Number.isInteger(revision));
       const { body: other } = await request(second + '/sessions', 'POST');
-      const event = JSON.parse(expectPresent((await events.read()).value, 'next stream event').trim());
-      assert.equal(event.type, 'change');
-      assert.equal(event.domain, 'sessions');
-      assert.ok(event.revision > snapshot.revisions.sessions);
-      assert.equal(event.resourceId, other.id);
+      for (;;) {
+        const event = await readNotice();
+        if (event.type !== 'change' || event.domain !== 'sessions' || event.resourceId !== other.id) continue;
+        assert.ok(event.revision > revision);
+        break;
+      }
       assert.equal(other.workspaceId, workspace.id);
       assert.equal(
         (await app.runtime.ctx.harnessSessions.create({ ownerId: other.id })).workspaceId,
