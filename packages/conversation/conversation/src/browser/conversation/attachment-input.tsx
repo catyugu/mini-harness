@@ -23,7 +23,7 @@ export function registerAttachments(ctx: Context) {
         [signal],
       );
       return (
-        <span className="slot-portal">
+        <span className="ui-contents">
           <IconButton name="attach" label="Attach files" onClick={open} />
           <input
             ref={input}

@@ -1,7 +1,7 @@
 import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
-import type { createRightTabs, TabView } from './right-tabs.ts';
+import type { createRightTabs } from './right-tabs.ts';
 
 type Tabs = ReturnType<typeof createRightTabs>;
 
@@ -50,9 +50,8 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
         aria-label="Workspace tabs"
         onKeyDown={(event) => {
           if (!(event.target instanceof HTMLButtonElement) || event.target.role !== 'tab') return;
-          const index = state.tabs.findIndex(
-            ({ id }) => event.target === list.current?.querySelector('#' + id + '-select'),
-          );
+          const target = event.target;
+          const index = state.tabs.findIndex(({ id }) => target.id === id + '-select');
           const next =
             event.key === 'Home'
               ? 0
@@ -113,32 +112,6 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
   );
 }
 
-function TabContent({
-  id,
-  view: { View, props },
-  shown,
-  active,
-}: {
-  id: string;
-  view: TabView;
-  shown: boolean;
-  active: boolean;
-}) {
-  return (
-    <section
-      id={id}
-      className="right-tab-content"
-      role="tabpanel"
-      aria-labelledby={id + '-select'}
-      hidden={!active}
-    >
-      <ViewBoundary fallback={<p role="alert">Could not display this tab.</p>}>
-        <View {...props} active={shown} />
-      </ViewBoundary>
-    </section>
-  );
-}
-
 export function RightTabsBody({ tabs }: { tabs: Tabs }) {
   const state = useSyncExternalStore(tabs.subscribe, tabs.getSnapshot);
   return (
@@ -157,18 +130,23 @@ export function RightTabsBody({ tabs }: { tabs: Tabs }) {
             ))}
         </div>
       </div>
-      {state.tabs.map(
-        ({ id, view }) =>
-          view && (
-            <TabContent
+      {state.scope &&
+        state.tabs.map(({ id, View, data, signal }) =>
+          signal && (
+            <section
               key={id}
               id={id}
-              view={view}
-              active={state.active === id}
-              shown={state.open && state.active === id}
-            />
+              className="right-tab-content"
+              role="tabpanel"
+              aria-labelledby={id + '-select'}
+              hidden={state.active !== id}
+            >
+              <ViewBoundary fallback={<p role="alert">Could not display this tab.</p>}>
+                <View data={data} scope={state.scope!} signal={signal} active={state.open && state.active === id} />
+              </ViewBoundary>
+            </section>
           ),
-      )}
+        )}
     </div>
   );
 }

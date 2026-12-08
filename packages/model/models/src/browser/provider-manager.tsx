@@ -18,7 +18,7 @@ export function ProviderManager({
   snapshot: { providers: ProviderInfo[]; protocols: ProtocolInfo[] };
   signal: AbortSignal;
 }) {
-  const [editing, setEditing] = useState<{ provider?: ProviderInfo }>();
+  const [editing, setEditing] = useState<string>();
   const [status, setStatus] = useState('');
   const [removing, setRemoving] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
@@ -38,7 +38,7 @@ export function ProviderManager({
   }, [ctx, signal]);
 
   useLayoutEffect(() => {
-    if (editing || focus.current === undefined) return;
+    if (editing !== undefined || focus.current === undefined) return;
     root.current
       ?.querySelector<HTMLButtonElement>(
         focus.current ? '[data-provider="' + CSS.escape(focus.current) + '"]' : '[data-add-provider]',
@@ -124,10 +124,10 @@ export function ProviderManager({
                   variant="quiet"
                   aria-label={'Edit ' + provider.name}
                   data-provider={provider.id}
-                  disabled={!!editing || removing !== undefined}
+                  disabled={editing !== undefined || removing !== undefined}
                   onClick={() => {
                     setStatus('');
-                    setEditing({ provider });
+                    setEditing(provider.id);
                   }}
                 >
                   Edit
@@ -136,13 +136,13 @@ export function ProviderManager({
                   <IconButton
                     name="trash"
                     label={'Remove ' + provider.name}
-                    disabled={!!editing || removing !== undefined}
+                    disabled={editing !== undefined || removing !== undefined}
                     onClick={() => void remove(provider)}
                   />
                 )}
               </div>
             </div>
-            {editing?.provider?.id === provider.id && editor(editing.provider)}
+            {editing === provider.id && editor(provider)}
           </article>
         ))}
         {!visible.length && (
@@ -150,21 +150,21 @@ export function ProviderManager({
         )}
       </div>
       <div className="provider-add">
-        {!editing && (
+        {editing === undefined && (
           <Button
             variant="quiet"
             data-add-provider
             disabled={removing !== undefined}
             onClick={() => {
               setStatus('');
-              setEditing({});
+              setEditing('');
             }}
           >
             <Icon name="plus" />
             Add provider
           </Button>
         )}
-        {editing && !editing.provider && editor()}
+        {editing === '' && editor()}
       </div>
       <p className="hint provider-status" role="status">
         {status}

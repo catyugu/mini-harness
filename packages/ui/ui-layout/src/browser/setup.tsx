@@ -42,9 +42,9 @@ function PageView({ page, active }: { page: Page; active: boolean }) {
     }
   }, [active, title]);
   return (
-    <ViewBoundary key={page.id}>
+    <ViewBoundary>
       <section
-        className={title ? 'plugin-page ui-content-width' : 'slot-portal'}
+        className={title ? 'plugin-page ui-content-width' : 'ui-contents'}
         tabIndex={title ? -1 : undefined}
         ref={ref}
         hidden={!active}
@@ -69,7 +69,6 @@ function PageView({ page, active }: { page: Page; active: boolean }) {
 function setup(ctx: Context) {
   const tabs = createRightTabs((focus): void => layout.panelChanged(focus), ctx);
   const layout = createLayout(tabs, ctx.fiber.signal);
-  const pageViews = new Map<string, Page>();
   const updates = new EventTarget();
   const slotRegistry = ctx.miniSlots;
   const sidebarPrimary = slotRegistry.declare('sidebar.primary', 'list');
@@ -80,7 +79,6 @@ function setup(ctx: Context) {
   const headerContext = slotRegistry.declare('header.context', 'list');
   const body = slotRegistry.declare('app.body', 'single');
   const dialogOutlet = slotRegistry.declare('dialog.root', 'list');
-  let activePage: string | undefined;
   let title = 'New conversation';
   let snapshot: { active?: string; pages: readonly Page[] } = { pages: [] };
   const subscribe = (notify: () => void) => {
@@ -89,35 +87,34 @@ function setup(ctx: Context) {
   };
   const readPages = () => snapshot;
   const readTitle = () => title;
-  function publish() {
-    snapshot = { active: activePage, pages: [...pageViews.values()] };
+  function publish(next: typeof snapshot) {
+    snapshot = next;
     updates.dispatchEvent(new Event('change'));
   }
   function selectPage(id?: string) {
-    if (id && !pageViews.has(id)) throw new Error('Unknown page: ' + id);
-    activePage = id;
+    if (id && !snapshot.pages.some((page) => page.id === id)) throw new Error('Unknown page: ' + id);
     if (id) {
       tabs.setPanel(false);
       layout.closeDrawer(false);
     }
-    publish();
+    if (id !== snapshot.active) publish({ ...snapshot, active: id });
   }
   function registerPage(view: Omit<Page, 'signal'>) {
     const lifetime = new AbortController();
     const page = { ...view, signal: lifetime.signal };
-    if (pageViews.has(page.id)) throw new Error('Duplicate page: ' + page.id);
-    pageViews.set(page.id, page);
-    publish();
+    if (snapshot.pages.some(({ id }) => id === page.id)) throw new Error('Duplicate page: ' + page.id);
+    publish({ ...snapshot, pages: [...snapshot.pages, page] });
     return () => {
       lifetime.abort();
-      pageViews.delete(page.id);
-      if (activePage === page.id) activePage = undefined;
-      publish();
+      publish({
+        active: snapshot.active === page.id ? undefined : snapshot.active,
+        pages: snapshot.pages.filter((item) => item !== page),
+      });
     };
   }
 
   const pages = {
-    getActive: () => activePage,
+    getActive: () => snapshot.active,
     subscribe,
     open: selectPage,
     register(id: string, View: ComponentType<PageViewProps>) {

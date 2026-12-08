@@ -11,17 +11,18 @@ interface TabDescriptor extends TabIdentity {
   data: JsonValue;
 }
 
-type Tab = TabIdentity & { id: string } & ({ kind: 'persistent'; data: JsonValue } | { kind: 'temporary' });
-
-export interface TabView {
-  View: ComponentType<RightTabViewProps<unknown>>;
-  props: Omit<RightTabViewProps<unknown>, 'active'>;
+interface Tab extends TabIdentity {
+  id: string;
+  descriptor?: JsonValue;
+  resource?: TabResource;
 }
 
 interface TabItem {
   id: string;
   title: string;
-  view?: TabView;
+  View: ComponentType<RightTabViewProps<unknown>>;
+  data: unknown;
+  signal?: AbortSignal;
 }
 
 interface PanelView {
@@ -79,7 +80,6 @@ function readPanel(ownerId: string) {
 export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Context) {
   const signal = ctx.fiber.signal;
   const states = new Map<string, PanelTabs>();
-  const resources = new Map<Tab, TabResource>();
   const types = new Map<string, RightTabType<unknown>>();
   const entries = new Map<string, RightPanelEntry>();
   let scope: string | undefined;
@@ -103,8 +103,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
           id: nextTabId(),
           type,
           key,
-          kind: 'persistent',
-          data,
+          descriptor: data,
         }),
       );
       panel = {
@@ -120,7 +119,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   function persist(ownerId: string, panel: PanelTabs) {
     if (signal.aborted) return;
     const descriptions = panel.tabs.flatMap((tab): TabDescriptor[] =>
-      tab.kind === 'persistent' ? [{ type: tab.type, key: tab.key, data: tab.data }] : [],
+      tab.descriptor === undefined ? [] : [{ type: tab.type, key: tab.key, data: tab.descriptor }],
     );
     const active = panel.active
       ? (descriptions.find((tab) => tab.type === panel.active?.type && tab.key === panel.active.key) ??
@@ -139,22 +138,22 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   const current = () => (scope === undefined ? undefined : states.get(scope));
   const panelOpen = () => current()?.open ?? emptyOpen;
   function visible(panel: PanelTabs) {
-    return panel.tabs.filter((tab) => types.has(tab.type) && resources.has(tab));
+    return panel.tabs.filter((tab) => tab.resource !== undefined);
   }
 
   /** Only an explicit restoration transition can reject a persisted descriptor. */
   function restorePanel(panel: PanelTabs, owner: string) {
     let removed = false;
     for (const tab of [...panel.tabs]) {
-      if (tab.kind !== 'persistent' || resources.has(tab)) continue;
+      if (tab.resource || tab.descriptor === undefined) continue;
       const definition = types.get(tab.type);
       if (!definition) continue;
-      const data = definition.persistence?.restore(tab.data, owner);
+      const data = definition.persistence?.restore(tab.descriptor, owner);
       if (data === undefined) {
         remove(panel, tab);
         removed = true;
       } else {
-        resources.set(tab, { data });
+        tab.resource = { data };
       }
     }
     if (removed) persist(owner, panel);
@@ -166,24 +165,14 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     const tabs = panel ? visible(panel) : [];
     const selected = panel?.active;
     const active = selected && (tabs.includes(selected) ? selected : tabs.at(-1));
-    if (active && scope && panelOpen()) {
-      const resource = resources.get(active)!;
-      resource.lifetime ??= new AbortController();
-    }
+    if (active && panelOpen()) active.resource!.lifetime ??= new AbortController();
 
     snapshot = {
       scope,
       tabs: tabs.map((tab) => {
         const definition = types.get(tab.type)!;
-        const resource = resources.get(tab)!;
-        const view =
-          resource.lifetime && scope
-            ? {
-                View: definition.View,
-                props: { data: resource.data, scope, signal: resource.lifetime.signal },
-              }
-            : undefined;
-        return { id: tab.id, title: definition.title(resource.data), view };
+        const { data, lifetime } = tab.resource!;
+        return { id: tab.id, title: definition.title(data), View: definition.View, data, signal: lifetime?.signal };
       }),
       active: active?.id,
       entries: scope ? [...entries].sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0)) : [],
@@ -241,7 +230,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   }
 
   function unmount(tab: Tab) {
-    const resource = resources.get(tab);
+    const resource = tab.resource;
     if (!resource?.lifetime) return;
     resource.lifetime.abort();
     delete resource.lifetime;
@@ -254,15 +243,10 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     let tab = target.tabs.find((item) => item.type === type && item.key === key);
     if (!tab) {
       const descriptor = signal ? undefined : types.get(type)!.persistence?.save(data);
-      const identity = { id: nextTabId(), type, key };
-      const created: Tab =
-        descriptor === undefined
-          ? { ...identity, kind: 'temporary' }
-          : { ...identity, kind: 'persistent', data: descriptor };
+      const resource: TabResource = { data };
+      const created: Tab = { id: nextTabId(), type, key, descriptor, resource };
       tab = created;
       target.tabs.push(tab);
-      const resource: TabResource = { data };
-      resources.set(tab, resource);
       if (signal) {
         const close = () => {
           remove(target, created);
@@ -291,9 +275,9 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   }
 
   function release(tab: Tab) {
-    resources.get(tab)?.stop?.();
+    tab.resource?.stop?.();
     unmount(tab);
-    resources.delete(tab);
+    delete tab.resource;
   }
 
   function prune(owners: ReadonlySet<string>) {
@@ -342,7 +326,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
           let removed = false;
           for (const tab of [...target.tabs]) {
             if (tab.type !== type) continue;
-            if (tab.kind === 'temporary') {
+            if (tab.descriptor === undefined) {
               remove(target, tab);
               removed = true;
             } else {
