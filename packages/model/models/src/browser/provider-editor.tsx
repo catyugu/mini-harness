@@ -14,7 +14,10 @@ interface EditorProps {
   saved(id: string, signal: AbortSignal): Promise<void>;
 }
 
-export function ProviderEditor({ available, ...props }: EditorProps & {
+export function ProviderEditor({
+  available,
+  ...props
+}: EditorProps & {
   available: readonly ProviderInfo[];
 }) {
   const { provider } = props;
@@ -330,7 +333,9 @@ function EditorForm({
               ) : (
                 <details
                   className="ui-disclosure"
-                  onInvalid={(event) => { event.currentTarget.open = true; }}
+                  onInvalid={(event) => {
+                    event.currentTarget.open = true;
+                  }}
                 >
                   <summary>
                     <Icon name="chevron" />

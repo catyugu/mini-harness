@@ -66,10 +66,11 @@ export function CatalogEditor({
 
   function dragged(event: PointerEvent) {
     const handle = (event.target as Element).closest<HTMLElement>('.model-catalog-drag');
-    if (handle) return {
-      handle,
-      key: Number(handle.closest<HTMLElement>('[data-row-key]')!.dataset.rowKey),
-    };
+    if (handle)
+      return {
+        handle,
+        key: Number(handle.closest<HTMLElement>('[data-row-key]')!.dataset.rowKey),
+      };
   }
 
   function start(event: PointerEvent) {
@@ -108,9 +109,14 @@ export function CatalogEditor({
         <h3>Model catalog</h3>
         <div className="ui-actions">{actions}</div>
       </div>
-      <div className="model-catalog-rows ui-stack" ref={root}
-        onPointerDown={start} onPointerMove={move} onPointerUp={end}
-        onLostPointerCapture={() => setDrag(undefined)}>
+      <div
+        className="model-catalog-rows ui-stack"
+        ref={root}
+        onPointerDown={start}
+        onPointerMove={move}
+        onPointerUp={end}
+        onLostPointerCapture={() => setDrag(undefined)}
+      >
         {rows.map((row, index) => (
           <ModelRow
             key={row.key}
@@ -168,11 +174,7 @@ function ModelRow({
       onInvalid={() => setExpanded(true)}
     >
       <div className="model-catalog-row">
-        <span
-          className="model-catalog-drag"
-          title="Drag to reorder"
-          aria-label="Drag to reorder"
-        >
+        <span className="model-catalog-drag" title="Drag to reorder" aria-label="Drag to reorder">
           <Icon name={{ path: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01' }} />
         </span>
         <input
@@ -202,15 +204,22 @@ function ModelRow({
       </div>
       <div className="model-catalog-advanced ui-stack" hidden={!expanded}>
         <div className="model-catalog-grid">
-          {([
-            ['contextWindow', 'Context window'],
-            ['maxTokens', 'Max output tokens'],
-          ] as const).map(([field, label]) => (
+          {(
+            [
+              ['contextWindow', 'Context window'],
+              ['maxTokens', 'Max output tokens'],
+            ] as const
+          ).map(([field, label]) => (
             <label className="ui-field" key={field}>
               {label}
-              <input type="number" min={1} max={maxModelTokens} required
+              <input
+                type="number"
+                min={1}
+                max={maxModelTokens}
+                required
                 value={Number.isNaN(model[field]) ? '' : model[field]}
-                onChange={(event) => change({ [field]: event.currentTarget.valueAsNumber })} />
+                onChange={(event) => change({ [field]: event.currentTarget.valueAsNumber })}
+              />
             </label>
           ))}
         </div>
