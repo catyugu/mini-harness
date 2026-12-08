@@ -15,9 +15,9 @@ import type {
 
 interface Draft {
   text: string;
-  attachments: (DraftAttachment & { originalIndex?: number })[];
-  options: ModelOptions;
-  revision?: { target: RevisionTarget; imageCount: number; missingAttachments: readonly string[] };
+  attachments: readonly (DraftAttachment & { readonly originalIndex?: number })[];
+  options: Readonly<ModelOptions>;
+  revision?: Readonly<RevisionTarget & { imageCount: number; missingAttachments: readonly string[] }>;
   cursor?: { start: number; end: number };
   version: number;
   loading: number;
@@ -38,8 +38,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>();
   let nextAttachment = 0;
-  const identify = (file: Attachment & { originalIndex?: number }) => ({ ...file, key: ++nextAttachment });
-  const blank = (): Draft => ({ options: {}, text: '', attachments: [], version: 0, loading: 0 });
+  const identify = (file: Attachment & { originalIndex?: number }) => Object.freeze({ ...file, key: ++nextAttachment });
+  const blank = (): Draft => ({ options: Object.freeze({}), text: '', attachments: Object.freeze([]), version: 0, loading: 0 });
   const drafts = new Map<string, Drafts>();
   const key = () => selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
   function entryFor(key: string) {
@@ -65,20 +65,13 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const current = draft();
     return Object.freeze({
       text: current.text,
-      revision: current.revision && {
-        expectedLeafId: current.revision.target.expectedLeafId,
-        missingAttachments: current.revision.missingAttachments,
-      },
+      revision: current.revision,
       loading: current.loading > 0,
       awaitingAcceptance: Boolean(entry().submitting),
       attachmentError: current.attachmentError,
       submissionError: current.submissionError,
-      options: Object.freeze({ ...current.options }),
-      attachments: Object.freeze(
-        current.attachments.map(({ name, mimeType, data, key }) =>
-          Object.freeze({ name, mimeType, data, key }),
-        ),
-      ),
+      options: current.options,
+      attachments: current.attachments,
     });
   }
   let snapshot = readDraft();
@@ -181,7 +174,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (!text.trim() && !attachments.length && (revision?.imageCount ?? 0) === removedImages.length) return;
     const input = { message: text, attachments };
     await withSubmission(owner, current, async () => {
-      const run = await submit(input, current.options, revision && { ...revision.target, removedImages });
+      const run = await submit(input, current.options, revision && {
+        sourceEntryId: revision.sourceEntryId,
+        expectedLeafId: revision.expectedLeafId,
+        removedImages,
+      });
       if (!run || run.inputEntryId !== null) clearAccepted(owner, current, version);
       else if (version === current.version && run.state === 'failed') current.failedRun = run.id;
     });
@@ -192,7 +189,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     subscribe: (listener) => ctx.on('composer/changed', listener),
     setOptions(options) {
       const current = draft();
-      current.options = structuredClone(options);
+      current.options = Object.freeze(structuredClone(options));
       delete current.submissionError;
       changed(current);
     },
@@ -248,7 +245,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
           attachmentLimits.totalBytes
         )
           throw new Error('Attachments exceed 12 MiB per message');
-        current.attachments = [...current.attachments, ...added];
+        current.attachments = Object.freeze([...current.attachments, ...added]);
         delete current.submissionError;
         current.version++;
       } catch (error) {
@@ -261,7 +258,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     removeAttachment(index) {
       const current = draft();
       if (Number.isInteger(index) && index >= 0 && index < current.attachments.length) {
-        current.attachments = current.attachments.filter((_, i) => i !== index);
+        current.attachments = Object.freeze(current.attachments.filter((_, i) => i !== index));
         delete current.attachmentError;
         edited(current);
       }
@@ -304,8 +301,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
         entry().edit = {
           ...blank(),
           text,
-          attachments: attachments.map(identify),
-          revision: { target: { sourceEntryId: message.id, expectedLeafId }, imageCount, missingAttachments },
+          attachments: Object.freeze(attachments.map(identify)),
+          revision: Object.freeze({ sourceEntryId: message.id, expectedLeafId, imageCount, missingAttachments: Object.freeze(missingAttachments) }),
         };
         change(true);
       } catch (error) {
@@ -368,12 +365,12 @@ export function createComposerModel(ctx: Context): ComposerModel {
           if (version !== current.version) return;
           if (current === draft() && !current.text && !current.attachments.length && !current.revision) {
             current.text = submission.message;
-            current.attachments = submission.attachments.map(identify);
-            current.options = {
+            current.attachments = Object.freeze(submission.attachments.map(identify));
+            current.options = Object.freeze({
               model: submission.model,
               thinkingLevel: submission.thinkingLevel,
               ...current.options,
-            };
+            });
             edited(current, true);
           }
           current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';

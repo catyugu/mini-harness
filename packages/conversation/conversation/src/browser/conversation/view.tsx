@@ -79,9 +79,11 @@ export function mountConversationLayout(ctx: Context) {
     'app.body',
     function Conversation({ signal }) {
       const state = useSyncExternalStore(subscribeRun, runs.get);
-      const draft = useSyncExternalStore(composer.subscribe, composer.draft);
+      const awaitingAcceptance = useSyncExternalStore(composer.subscribe, () => composer.draft().awaitingAcceptance);
+      const attachmentError = useSyncExternalStore(composer.subscribe, () => composer.draft().attachmentError);
+      const submissionError = useSyncExternalStore(composer.subscribe, () => composer.draft().submissionError);
       const session = useSyncExternalStore(subscribeSession, readSession);
-      const busy = state.status === 'loading' || draft.awaitingAcceptance;
+      const busy = state.status === 'loading' || awaitingAcceptance;
       const showWelcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
       function cancel(id?: string) {
         if (!signal.aborted) void runs.cancelQueue(id)?.catch(report);
@@ -115,10 +117,10 @@ export function mountConversationLayout(ctx: Context) {
             </div>
             <Feedback />
             <div id="attachmentError" className="status error" role="status">
-              {draft.attachmentError}
+              {attachmentError}
             </div>
             <div id="submissionError" className="status error" role="status">
-              {draft.submissionError}
+              {submissionError}
             </div>
             <div id="composerOutlet">
               <Slot outlet={composerOutlet} />

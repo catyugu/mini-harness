@@ -33,7 +33,7 @@ export function registerModelControls(ctx: Context) {
   ctx.miniSlots.register(
     'conversation.composer-primary',
     function ModelControls({ signal }) {
-      const { options } = useSyncExternalStore(model.subscribe, model.draft);
+      const options = useSyncExternalStore(model.subscribe, () => model.draft().options);
       const previous = useSyncExternalStore(subscribeRun, readThinking);
       useSyncExternalStore(catalog.subscribe, catalog.get);
       const choice = previewModel(ctx, options);

@@ -23,16 +23,18 @@ function DraftFile({
   file,
   index,
   signal,
+  visit,
+  previewAvailable,
 }: {
   ctx: Context;
   file: DraftAttachment;
   index: number;
   signal: AbortSignal;
+  visit: AbortSignal;
+  previewAvailable: boolean;
 }) {
   const { miniComposer: model, miniSelection: selection } = ctx;
   const scope = selection.scope();
-  const visit = selection.signal;
-  const preview = scope && ctx.get('miniFilePreview');
   const lifetime = useRef<AbortController>(null);
   useLayoutEffect(
     () => () => {
@@ -47,9 +49,9 @@ function DraftFile({
       <FileAttachment
         file={{ ...file, size }}
         open={
-          preview && scope
+          previewAvailable && scope
             ? () =>
-                preview.open(
+                ctx.get('miniFilePreview')?.open(
                   {
                     kind: 'memory',
                     ...scope,
@@ -132,6 +134,10 @@ function SuggestionList({
 export function registerComposer(ctx: Context) {
   const { miniRunProjection: runs, miniComposer: model, miniSelection: selection } = ctx;
   const subscribeRun = (listener: () => void) => runs.subscribe(['run', 'status', 'history'], listener);
+  const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
+  const subscribePreview = (listener: () => void) => ctx.on('internal/service', (name) => {
+    if (name === 'miniFilePreview') listener();
+  });
   const openFile = (path: string) => {
     const workspaceId = selection.scope()?.workspaceId;
     if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
@@ -151,7 +157,10 @@ export function registerComposer(ctx: Context) {
   ctx.miniSlots.register(
     'conversation.composer-view',
     function Composer({ signal }) {
-      const draft = useSyncExternalStore(model.subscribe, model.draft);
+      const attachments = useSyncExternalStore(model.subscribe, () => model.draft().attachments);
+      const revision = useSyncExternalStore(model.subscribe, () => model.draft().revision);
+      const visit = useSyncExternalStore(subscribeSelection, () => selection.signal);
+      const previewAvailable = useSyncExternalStore(subscribePreview, () => Boolean(ctx.get('miniFilePreview')));
       const run = useSyncExternalStore(subscribeRun, runs.get);
       const form = useRef<HTMLFormElement>(null);
       const suggestions = useRef<HTMLDivElement>(null);
@@ -169,14 +178,13 @@ export function registerComposer(ctx: Context) {
         });
         const ui = createComposer(ctx, form.current!, suggestions.current!, setSuggestions, editor, own);
         controller.current = ui;
-        let previousScope = '';
+        let previousVisit: AbortSignal | undefined;
         function sync(focus = false) {
           const { text } = model.draft();
-          const scope = selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
-          const changedVisit = previousScope !== scope;
+          const changedVisit = previousVisit !== selection.signal;
           const changed = changedVisit || editor.value !== text;
           if (changed) {
-            previousScope = scope;
+            previousVisit = selection.signal;
             editor.sync(text, model.cursor(), changedVisit);
             ui.resetSuggestions();
           }
@@ -202,7 +210,6 @@ export function registerComposer(ctx: Context) {
         controller.current?.updateSuggestions(suggestionState.selected);
       }, [suggestionState]);
 
-      const revision = draft.revision;
       const label =
         revision &&
         (revision.expectedLeafId !== run.history?.leafId
@@ -244,9 +251,9 @@ export function registerComposer(ctx: Context) {
               Cancel
             </button>
           </div>
-          <div id="attachments" className="attachments" hidden={!draft.attachments.length}>
-            {draft.attachments.map((file, index) => (
-              <DraftFile key={file.key} ctx={ctx} file={file} index={index} signal={signal} />
+          <div id="attachments" className="attachments" hidden={!attachments.length}>
+            {attachments.map((file, index) => (
+              <DraftFile key={file.key} ctx={ctx} file={file} index={index} signal={signal} visit={visit} previewAvailable={previewAvailable} />
             ))}
           </div>
           <SuggestionList
