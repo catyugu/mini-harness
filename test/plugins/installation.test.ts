@@ -148,7 +148,7 @@ test(
 export const inject = ["harnessRoutes"];
 export const metadata = { publicConfig: ['greeting'] };
 import { label } from 'mini-setup-helper';
-export const apply = (ctx) => { ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/extensions/npm-plugin/label', () => label)); };
+export const apply = (ctx) => { ctx.harnessRoutes.register('GET', '/api/extensions/npm-plugin/label', () => label); };
 `,
       'plugin.json': JSON.stringify({ browserDirectory: 'web' }),
       'locale/en.json': JSON.stringify({
@@ -277,7 +277,7 @@ test('local modules mount and unmount without a separate installer', async (t) =
     `
 export const inject = ['harnessRoutes'];
 export function apply(ctx, config) {
-  ctx.effect(() => ctx.harnessRoutes.register('POST', '/api/extensions/local-module/echo', async ({ body }) => ({ echo: await body() })));
+  ctx.harnessRoutes.register('POST', '/api/extensions/local-module/echo', async ({ body }) => ({ echo: await body() }));
   if (config.fail) throw new Error('Setup failed after registering a route');
 }
 `,

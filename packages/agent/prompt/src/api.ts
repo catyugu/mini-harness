@@ -15,7 +15,7 @@ export interface PromptSection {
 
 export interface PromptPort {
   build(request: PromptContext): Promise<string>;
-  /** Register in the caller’s prompt service and scope under the provider Fiber. */
+  /** Register in the caller's prompt service and scope until either caller or provider is disposed. */
   register(section: PromptSection, provider?: Context): () => void;
 }
 

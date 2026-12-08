@@ -43,10 +43,7 @@ declare module 'mini-harness/cordis' {
     };
     miniSettingsRegistry: {
       /** Define a section for this lifetime and return its metadata updater. */
-      registerSection(
-        section: SettingsSection,
-        signal: AbortSignal,
-      ): (metadata: Omit<SettingsSection, 'id'>) => void;
+      registerSection(section: SettingsSection): (metadata: Omit<SettingsSection, 'id'>) => void;
       register(
         owner: string,
         contribution: SettingsContribution,

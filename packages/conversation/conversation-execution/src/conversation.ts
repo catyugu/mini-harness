@@ -95,10 +95,13 @@ export class ConversationExecution implements ConversationExecutionPort {
         lane,
         ...options,
         onEvent: (event) => this.taskChanged(id, event),
-        provider,
-        signal: AbortSignal.any([provider.fiber.signal, this.ctx.fiber.signal]),
+        provider: this.ctx,
+        signal: provider.fiber.signal,
       },
-      (task) => this.withRunContext(id, task, (ctx) => work(ctx, task)),
+      (task) =>
+        this.withRunContext(id, task, (ctx) =>
+          provider.fiber === this.ctx.fiber ? work(ctx, task) : task.runIn(provider, () => work(ctx, task)),
+        ),
     );
   }
 
@@ -263,27 +266,28 @@ export class ConversationExecution implements ConversationExecutionPort {
         if (saved) runs.remember(saved);
       } else this.runHistory(id, position);
     }
-    if (entry.type === 'plugin-record' && entry.namespace === inboxNamespace)
-      this.ctx.emit('conversation/inbox-changed', id);
     const run = this.activeRuns.get(id);
-    if (!run || entry.id !== leafId) return;
-    try {
-      const message = transcriptMessage(entry);
-      if (message?.runId === run.handle.id) {
-        if (isUserRecord(message)) {
-          run.inputEntryId = entry.id;
-          if (message.messageId) this.ctx.emit('conversation/inbox-changed', id);
-          else run.takeRevisionReceipt()?.(this.projectRun(id, run));
-        } else if (message.message.role === 'assistant') {
-          run.answerEntryId = entry.id;
+    let inboxChanged = entry.type === 'plugin-record' && entry.namespace === inboxNamespace;
+    if (run && entry.id === leafId) {
+      try {
+        const message = transcriptMessage(entry);
+        if (message?.runId === run.handle.id) {
+          if (isUserRecord(message)) {
+            run.inputEntryId = entry.id;
+            if (message.messageId) inboxChanged = true;
+            else run.takeRevisionReceipt()?.(this.projectRun(id, run));
+          } else if (message.message.role === 'assistant') {
+            run.answerEntryId = entry.id;
+          }
         }
+        const commit = projectEntry(this.registry.log(id), entry, this.toolContent(id));
+        run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
+      } catch (error) {
+        this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
+        run.resetReplay();
       }
-      const commit = projectEntry(this.registry.log(id), entry, this.toolContent(id));
-      run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
-    } catch (error) {
-      this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
-      run.resetReplay();
     }
+    if (inboxChanged) this.ctx.emit('conversation/inbox-changed', id);
   }
 
   settlements(id: string) {
@@ -634,12 +638,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           'runs/setup',
           scopeTarget(fiber.ctx),
         )) {
-          await context.fiber.run(async (signal) => {
-            const release = await callback(fiber.ctx, id, signal);
-            if (!release) return;
-            if (signal.aborted) await release();
-            else fiber.ctx.effect(() => context.effect(() => release));
-          }, signal);
+          await context.fiber.run((signal) => callback(fiber.ctx, id, signal), signal);
         }
         return work(fiber.ctx);
       });

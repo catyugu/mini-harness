@@ -7,7 +7,8 @@ export function onView<K extends keyof Events>(
   name: K,
   listener: Events[K],
 ) {
-  if (signal.aborted) return;
+  const lifetime = AbortSignal.any([ctx.fiber.signal, signal]);
+  if (lifetime.aborted) return;
   const dispose = ctx.on(name, listener);
-  signal.addEventListener('abort', dispose, { once: true });
+  lifetime.addEventListener('abort', dispose, { once: true });
 }

@@ -4,7 +4,7 @@ Mounts browser contributions into named outlets. The registry owns selection, or
 
 ## Usage and public API
 
-Import types from [`mini-harness/ui-slots`](src/browser/api.ts) and inject `miniSlots` in a browser plugin. `define(name, outlet, kind)` declares an empty element outlet or an owner-supplied placement callback receiving the ordered mounted nodes; `register(name, contribution, options)` contributes an element or renderer. Both return a disposer, which belongs in a Cordis effect.
+Import types from [`mini-harness/ui-slots`](src/browser/api.ts) and inject `miniSlots` in a browser plugin. `define(name, outlet, kind)` declares an empty element outlet or an owner-supplied placement callback receiving the ordered mounted nodes; `register(name, contribution, options)` contributes an element or renderer. Both are owned by the calling Cordis fiber and return an optional early disposer. View-scoped declarations may be disposed when the view ends.
 
 For example, a plugin can contribute a control to a Layout outlet:
 
@@ -27,9 +27,7 @@ const renderStatus: SlotRenderer = () => {
 };
 
 export function apply(ctx: Context) {
-  ctx.effect(() =>
-    ctx.miniSlots.register('sidebar.actions', renderStatus, { key: 'example-status', order: 20 }),
-  );
+  ctx.miniSlots.register('sidebar.actions', renderStatus, { key: 'example-status', order: 20 });
 }
 ```
 

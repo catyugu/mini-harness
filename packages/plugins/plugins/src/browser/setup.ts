@@ -15,7 +15,7 @@ const setup = async (ctx: Context) => {
   const { miniBrowserProfile: browserProfile } = ctx;
   const plugins = new RemoteStore(() => browserRequest<CatalogPlugin[]>(ctx, '/plugins'));
   await plugins.refresh();
-  ctx.effect(() => ctx.miniProjections.register('plugins', plugins));
+  ctx.miniProjections.register('plugins', plugins);
   const catalog = pluginCatalog(
     ctx,
     () =>
@@ -52,22 +52,17 @@ function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: (
   </div>`);
   const builtinStatus = required(builtins.querySelector<HTMLElement>('.catalog-status'));
   const builtinList = required(builtins.querySelector('.builtin-list'));
-  ctx.effect(() => ctx.miniSlots.register('sidebar.actions', entry, { order: -10 }));
-  ctx.effect(() => pages.register('plugins', page, entry));
-  registry.registerSection(
-    { id: 'built-in-plugins', title: 'Built-in plugins', icon: 'plugin', order: 30 },
-    ctx.fiber.signal,
-  );
-  ctx.effect(() =>
-    registry.register(
-      browserPluginId(ctx),
-      {
-        id: 'built-in-plugins',
-        sectionId: 'built-in-plugins',
-        render: () => builtins,
-      },
-      browserPluginSettings(ctx),
-    ),
+  ctx.miniSlots.register('sidebar.actions', entry, { order: -10 });
+  pages.register('plugins', page, entry);
+  registry.registerSection({ id: 'built-in-plugins', title: 'Built-in plugins', icon: 'plugin', order: 30 });
+  registry.register(
+    browserPluginId(ctx),
+    {
+      id: 'built-in-plugins',
+      sectionId: 'built-in-plugins',
+      render: () => builtins,
+    },
+    browserPluginSettings(ctx),
   );
 
   let detailLifetime: AbortController | undefined;

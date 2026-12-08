@@ -5,28 +5,26 @@ import { turnLimit } from '../shared/limits.ts';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
-  ctx.effect(() =>
-    ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
-      const form = document.createElement('form');
-      form.className = 'agent-config ui-stack';
-      const input = document.createElement('input');
-      input.type = 'number';
-      input.required = true;
-      input.min = String(turnLimit.minimum);
-      input.max = String(turnLimit.maximum);
-      input.valueAsNumber = configuration.get<number>('maxTurns');
-      const save = button('Save configuration', 'primary');
-      save.type = 'submit';
-      const status = bindFormSubmit(
-        form,
-        save,
-        () => configuration.patch({ maxTurns: input.valueAsNumber }),
-        'Saved.',
-      );
-      form.append(field('Maximum turns per run', input), save, status);
-      return form;
-    }),
-  );
+  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
+    const form = document.createElement('form');
+    form.className = 'agent-config ui-stack';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.required = true;
+    input.min = String(turnLimit.minimum);
+    input.max = String(turnLimit.maximum);
+    input.valueAsNumber = configuration.get<number>('maxTurns');
+    const save = button('Save configuration', 'primary');
+    save.type = 'submit';
+    const status = bindFormSubmit(
+      form,
+      save,
+      () => configuration.patch({ maxTurns: input.valueAsNumber }),
+      'Saved.',
+    );
+    form.append(field('Maximum turns per run', input), save, status);
+    return form;
+  });
 }
 
 export default { inject: ['miniSettingsRegistry'], apply: registerConfiguration };

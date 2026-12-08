@@ -53,9 +53,7 @@ function mountHistory(ctx: Context, signal: AbortSignal) {
 }
 
 export function registerHistory(ctx: Context) {
-  ctx.effect(() =>
-    ctx.miniSlots.register('conversation.history', (signal) => mountHistory(ctx, signal), {
-      key: 'history',
-    }),
-  );
+  ctx.miniSlots.register('conversation.history', (signal) => mountHistory(ctx, signal), {
+    key: 'history',
+  });
 }

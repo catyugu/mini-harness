@@ -31,14 +31,12 @@ const setup = (ctx: Context) => {
       if (refresh.aborted) return;
       for (const skill of skills)
         commands.push(
-          ctx.effect(() =>
-            ctx.miniComposer.command({
-              name: 'skill:' + skill.name,
-              aliases: [skill.name],
-              description: skill.description,
-              group: 'Skill',
-            }),
-          ),
+          ctx.miniComposer.command({
+            name: 'skill:' + skill.name,
+            aliases: [skill.name],
+            description: skill.description,
+            group: 'Skill',
+          }),
         );
     } catch (error) {
       if (!refresh.aborted) ctx.emit('conversation/feedback', error);
@@ -48,8 +46,8 @@ const setup = (ctx: Context) => {
 
   button.hidden = true;
   button.onclick = () => void update(() => ctx.miniComposer.insert('/skill:'));
-  ctx.effect(() => ctx.miniSlots.register('conversation.composer', button));
-  ctx.effect(() => ctx.miniProjections.register('plugins', { sync: () => update() }));
+  ctx.miniSlots.register('conversation.composer', button);
+  ctx.miniProjections.register('plugins', { sync: () => update() });
   ctx.on('selection/changed', () => void update());
   void update();
 };

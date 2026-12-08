@@ -25,7 +25,7 @@ export function setup(ctx: Context) {
   ctx.provide('harnessTerminal', { dialects: shells.info });
   if (!shells.available.length) return;
   registerTerminalTools(ctx, shells, options.maxOutputBytes);
-  const tool = (sessionId: string, caller = ctx) =>
+  const tool = (sessionId: string, caller: Context) =>
     defineTool({
       name: 'shell',
       label: 'Shell',
@@ -138,13 +138,11 @@ export function setup(ctx: Context) {
           : launch();
       },
     });
-  ctx.effect(() =>
-    ctx.harnessTools.register({
-      name: 'shell',
-      resolve: tool,
-      visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
-    }),
-  );
+  ctx.harnessTools.register({
+    name: 'shell',
+    resolve: tool,
+    visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
+  });
 }
 
 declare module 'mini-harness/cordis' {

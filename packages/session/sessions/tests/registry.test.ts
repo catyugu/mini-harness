@@ -132,7 +132,9 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
   ctx.on('session/changed', (change) => {
     changes.push(change);
   });
-  ctx.on('session/quiesce', () => assert.fail('Deletion must not start with a stale catalog'));
+  sessions.registerResources({
+    drain: () => assert.fail('Deletion must not start with a stale catalog'),
+  });
 
   loseAcknowledgement = true;
   assert.throws(() => sessions.rename(id, 'Persisted title'), /Restart the Profile/);
@@ -330,4 +332,37 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
     restored.inspectLog(fork.id, (log) => log.leafId),
     leaf.id,
   );
+});
+
+test('session removal waits for resource participants even while their Fibers unload', async () => {
+  const ctx = new Context();
+  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence());
+  const { id } = await sessions.create();
+  const hold = Promise.withResolvers<void>();
+  const disposed = Promise.withResolvers<void>();
+  const participant = ctx.plugin((plugin) => {
+    plugin.effect(() => {
+      const unregister = sessions.registerResources({
+        drain: () => disposed.promise,
+      });
+      return async () => {
+        await hold.promise;
+        disposed.resolve();
+        unregister();
+      };
+    });
+  });
+  await participant;
+  const unloading = participant.dispose();
+  const deletion = sessions.delete([id]);
+  try {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.ok(sessions.get(id));
+    assert.throws(() => sessions.assertAvailable(id), /being deleted/);
+  } finally {
+    hold.resolve();
+    await Promise.all([unloading, deletion]);
+    sessions.dispose();
+  }
+  assert.equal(sessions.get(id), undefined);
 });

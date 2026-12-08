@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SlotRegistry } from '../src/browser/registry.ts';
+import { Context } from 'mini-harness/cordis';
+import slots from '../src/browser/setup.ts';
+
+async function registryIn() {
+  const ctx = new Context();
+  await ctx.plugin(slots);
+  return ctx.miniSlots;
+}
 
 class ElementStub {
   children: ElementStub[] = [];
@@ -28,11 +35,24 @@ class ElementStub {
 const element = () => new ElementStub();
 const node = (item: ElementStub) => item as unknown as HTMLElement;
 
-test('slot contributions can precede their owner and survive remount', () => {
-  const registry = new SlotRegistry();
+test('slot contributions survive remount and disappear when their Fiber unloads', async () => {
+  const ctx = new Context();
+  await ctx.plugin(slots);
+  const registry = ctx.miniSlots;
   const alpha = element(),
     beta = element();
-  const removeAlpha = registry.register('sidebar.actions', node(alpha), { order: 20 });
+  const lifetimes: AbortSignal[] = [];
+  const contributor = ctx.inject(['miniSlots'], (caller) => {
+    caller.miniSlots.register(
+      'sidebar.actions',
+      (signal) => {
+        lifetimes.push(signal);
+        return node(alpha);
+      },
+      { order: 20 },
+    );
+  });
+  await contributor;
   const removeBeta = registry.register('sidebar.actions', node(beta), { order: 5 });
   const first = element();
   const stopFirst = registry.define('sidebar.actions', node(first));
@@ -44,43 +64,32 @@ test('slot contributions can precede their owner and survive remount', () => {
   assert.deepEqual(next.children, [beta, alpha]);
   removeBeta();
   assert.deepEqual(next.children, [alpha]);
-  removeAlpha();
+  await contributor.dispose();
   assert.deepEqual(next.children, []);
+  assert.ok(lifetimes.every((signal) => signal.aborted));
   stopNext();
 });
 
-test('owners and contributions have unique identities', () => {
-  const registry = new SlotRegistry();
-  const owner = element();
-  const close = registry.define('app.body', node(owner), 'single');
-  assert.throws(() => registry.define('app.body', node(element())), /Duplicate slot owner/);
+test('a single slot rejects conflicting owners and contributions without retaining failed registrations', async () => {
+  const registry = await registryIn();
   const child = element();
   const dispose = registry.register('app.body', node(child));
-  assert.throws(() => registry.register('app.body', node(element())), /Multiple entries/);
-  assert.throws(() => registry.register('app.body', node(child)), /Conflicting contribution priority/);
-  dispose();
-  close();
-  const later = element();
-  const stop = registry.define('app.body', node(later), 'single');
-  assert.deepEqual(later.children, []);
-  stop();
-});
-
-test('a late single owner rejects ambiguous earlier contributions without claiming the outlet', () => {
-  const registry = new SlotRegistry();
-  const first = registry.register('app.body', node(element()));
   const second = registry.register('app.body', node(element()));
   assert.throws(() => registry.define('app.body', node(element()), 'single'), /Multiple entries/);
   second();
-  const outlet = element();
-  const release = registry.define('app.body', node(outlet), 'single');
-  assert.equal(outlet.children.length, 1);
-  release();
-  first();
+  const owner = element();
+  const close = registry.define('app.body', node(owner), 'single');
+  assert.deepEqual(owner.children, [child]);
+  assert.throws(() => registry.define('app.body', node(element())), /Duplicate slot owner/);
+  assert.throws(() => registry.register('app.body', node(element())), /Multiple entries/);
+  assert.throws(() => registry.register('app.body', node(child)), /Conflicting contribution priority/);
+  dispose();
+  assert.deepEqual(owner.children, []);
+  close();
 });
 
-test('overrides restore the previous contribution and release its node', () => {
-  const registry = new SlotRegistry();
+test('keyed priority governs selection independently of display order and releases replaced nodes', async () => {
+  const registry = await registryIn();
   const outlet = element(),
     base = element(),
     replacement = element(),
@@ -105,11 +114,18 @@ test('overrides restore the previous contribution and release its node', () => {
       node: node(replacement),
       dispose: () => disposed.push('replacement'),
     }),
-    { key: 'button', priority: 1 },
+    { key: 'button', order: 30, priority: 1 },
   );
   assert.deepEqual(disposed, ['base']);
-  assert.ok(lifetimes.slice(0, 1).every(({ aborted }) => aborted));
-  assert.deepEqual(outlet.children, [replacement, sibling]);
+  assert.ok(lifetimes[0].aborted);
+  assert.deepEqual(outlet.children, [sibling, replacement]);
+  const removeLate = registry.register('sidebar.primary', node(element()), { key: 'button', priority: -1 });
+  assert.deepEqual(outlet.children, [sibling, replacement]);
+  assert.throws(
+    () => registry.register('sidebar.primary', node(element()), { key: 'button', priority: 1 }),
+    /Conflicting contribution priority/,
+  );
+  removeLate();
 
   removeReplacement();
   assert.deepEqual(disposed, ['base', 'replacement']);
@@ -119,8 +135,8 @@ test('overrides restore the previous contribution and release its node', () => {
   assert.ok(lifetimes.every(({ aborted }) => aborted));
 });
 
-test('a failed keyed replacement retains the mounted instance', () => {
-  const registry = new SlotRegistry();
+test('a failed keyed replacement retains the mounted instance', async () => {
+  const registry = await registryIn();
   const outlet = element(),
     preferred = element();
   const stop = registry.define('sidebar.primary', node(outlet));
@@ -150,33 +166,8 @@ test('a failed keyed replacement retains the mounted instance', () => {
   assert.equal(lifetime?.aborted, true);
 });
 
-test('keyed priority is independent of display order and activation order', () => {
-  const registry = new SlotRegistry();
-  const outlet = element(),
-    base = element(),
-    replacement = element(),
-    sibling = element();
-  const stop = registry.define('sidebar.primary', node(outlet));
-  const removeReplacement = registry.register('sidebar.primary', () => node(replacement), {
-    key: 'button',
-    order: 30,
-    priority: 1,
-  });
-  const removeBase = registry.register('sidebar.primary', () => node(base), { key: 'button', order: 0 });
-  registry.register('sidebar.primary', node(sibling), { order: 20 });
-  assert.deepEqual(outlet.children, [sibling, replacement]);
-  assert.throws(
-    () => registry.register('sidebar.primary', () => node(element()), { key: 'button', priority: 1 }),
-    /Conflicting contribution priority/,
-  );
-  removeReplacement();
-  assert.deepEqual(outlet.children, [base, sibling]);
-  removeBase();
-  stop();
-});
-
-test('an outlet can place the original ordered nodes across containers without remounting', () => {
-  const registry = new SlotRegistry();
+test('an outlet can place the original ordered nodes across containers without remounting', async () => {
+  const registry = await registryIn();
   const inline = element(),
     overflow = element(),
     alpha = element(),

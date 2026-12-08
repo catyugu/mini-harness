@@ -17,7 +17,7 @@ export function registerProject(ctx: Context, absolutePath: string) {
 
 Registration canonicalizes an existing absolute directory, reuses its identity if already registered, and persists a new catalog record otherwise. The configuration directory and its descendants cannot be workspace roots. `get` reports a missing workspace; `resolveRoot` verifies that a root still resolves to the registered identity. Consumers should call `assertAvailable` before starting work that must not race workspace removal.
 
-The [server API](src/server/api.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `remove` reserves the workspace and awaits its Sessions provider through `workspace/delete-sessions` before updating the catalog.
+The [server API](src/server/api.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `remove` reserves the workspace and calls its current `harnessWorkspaceSessionRemoval` provider before updating the catalog.
 
 ## Activation and projections
 
@@ -29,7 +29,7 @@ There is no plugin-specific Config schema. The registry persists to `workspaces.
 
 ## Removal and lifetime
 
-Removing a workspace marks it unavailable, awaits registered domain participants, forgets its Profile scope and persists the shortened catalog. Sessions participates by draining and permanently deleting the workspace's conversation trees. Removal from a Profile lifecycle callback fails with a conflict before it reserves the workspace. The actual project directory and its files stay on disk.
+Removing a workspace marks it unavailable, awaits registered domain participants, forgets its Profile scope and persists the shortened catalog. Sessions provides the removal capability, draining and permanently deleting the workspace's conversation trees. When the authority is unavailable, removal fails without changing the workspace catalog, rather than orphaning persisted conversations. Removal from a Profile lifecycle callback fails with a conflict before it reserves the workspace. The actual project directory and its files stay on disk.
 
 A disconnected HTTP client stops waiting for removal; the catalog still owns settlement of the admitted operation. Shutdown rejects new removals and drains admitted removals. Runtime scope keys stay stable for the resource's application lifetime across service reactivation and are released when the resource is removed.
 

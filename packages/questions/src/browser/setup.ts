@@ -16,23 +16,21 @@ import { createPane, questionStatus, type Draft } from './pane.ts';
 
 function registerSettings(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
-  ctx.effect(() =>
-    ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
-      const form = fromMarkup<HTMLFormElement>('<form class="ui-stack"></form>');
-      const input = fromMarkup<HTMLInputElement>('<input type="number" required>');
-      input.min = String(waitSeconds.minimum);
-      input.max = String(waitSeconds.maximum);
-      input.valueAsNumber = configuration.get<number>('waitSeconds');
-      const save = button('Save configuration', 'primary');
-      save.type = 'submit';
-      form.append(
-        field('Time to wait for an answer (seconds)', input),
-        save,
-        bindFormSubmit(form, save, () => configuration.patch({ waitSeconds: input.valueAsNumber }), 'Saved.'),
-      );
-      return form;
-    }),
-  );
+  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
+    const form = fromMarkup<HTMLFormElement>('<form class="ui-stack"></form>');
+    const input = fromMarkup<HTMLInputElement>('<input type="number" required>');
+    input.min = String(waitSeconds.minimum);
+    input.max = String(waitSeconds.maximum);
+    input.valueAsNumber = configuration.get<number>('waitSeconds');
+    const save = button('Save configuration', 'primary');
+    save.type = 'submit';
+    form.append(
+      field('Time to wait for an answer (seconds)', input),
+      save,
+      bindFormSubmit(form, save, () => configuration.patch({ waitSeconds: input.valueAsNumber }), 'Saved.'),
+    );
+    return form;
+  });
 }
 
 async function setup(ctx: Context) {
@@ -58,118 +56,112 @@ async function setup(ctx: Context) {
     for (const id of drafts.keys()) if (!ctx.miniSessions.find(id)) drafts.delete(id);
   }, signal);
 
-  ctx.effect(() =>
-    ctx.miniProjections.register('questions', {
-      sync(_revision, _reconnect, id) {
-        if (!id || id === selection.activeConversation) return store.refresh();
-      },
-    }),
-  );
+  ctx.miniProjections.register('questions', {
+    sync(_revision, _reconnect, id) {
+      if (!id || id === selection.activeConversation) return store.refresh();
+    },
+  });
   ctx.inject(['miniSettingsRegistry'], registerSettings);
   await store.refresh();
   if (signal.aborted) return;
 
   const paneId = (recordId: string) => 'question-pane-' + encodeURIComponent(recordId);
-  ctx.effect(() =>
-    ctx.miniSlots.register('conversation.composer-header', (signal) => {
-      const list = fromMarkup('<div class="ui-stack"></div>');
-      const panes = new Map<string, ReturnType<typeof createPane>>();
-      const tick = () => {
-        const snapshot = store.get();
-        if (!snapshot) return;
-        const now = snapshot.time + performance.now() - snapshot.received;
-        for (const view of panes.values()) view.tick(now);
-      };
-      function render() {
-        const visible = new Set<string>();
-        const snapshot = store.get();
-        if (snapshot && snapshot.id === selection.activeConversation) {
-          const { id, batches, blocked } = snapshot;
-          const answers = drafts.get(id) ?? new Map<string, Draft>();
-          for (const batch of batches) {
-            const { runId, callId } = batch;
-            const key = toolRecordId(runId, callId);
-            if (batch.state === 'answered') answers.delete(key);
-            if (batch.state === 'answered' || batch.state === 'closed') continue;
-            visible.add(key);
-            let view = panes.get(key);
-            if (!view) {
-              const draft = answers.get(key) ?? {
-                page: 0,
-                answers: batch.questions.map(() => undefined),
-                open: visible.size === 1,
-              };
-              answers.set(key, draft);
-              view = createPane(batch, draft, (answers) =>
-                browserRequest<void>(ctx, path(id), payload('POST', { runId, callId, answers })),
-              );
-              view.pane.id = paneId(key);
-              panes.set(key, view);
-              list.append(view.pane);
-            }
-            view.update(batch, blocked);
-            view.tick(snapshot.time + performance.now() - snapshot.received);
+  ctx.miniSlots.register('conversation.composer-header', (signal) => {
+    const list = fromMarkup('<div class="ui-stack"></div>');
+    const panes = new Map<string, ReturnType<typeof createPane>>();
+    const tick = () => {
+      const snapshot = store.get();
+      if (!snapshot) return;
+      const now = snapshot.time + performance.now() - snapshot.received;
+      for (const view of panes.values()) view.tick(now);
+    };
+    function render() {
+      const visible = new Set<string>();
+      const snapshot = store.get();
+      if (snapshot && snapshot.id === selection.activeConversation) {
+        const { id, batches, blocked } = snapshot;
+        const answers = drafts.get(id) ?? new Map<string, Draft>();
+        for (const batch of batches) {
+          const { runId, callId } = batch;
+          const key = toolRecordId(runId, callId);
+          if (batch.state === 'answered') answers.delete(key);
+          if (batch.state === 'answered' || batch.state === 'closed') continue;
+          visible.add(key);
+          let view = panes.get(key);
+          if (!view) {
+            const draft = answers.get(key) ?? {
+              page: 0,
+              answers: batch.questions.map(() => undefined),
+              open: visible.size === 1,
+            };
+            answers.set(key, draft);
+            view = createPane(batch, draft, (answers) =>
+              browserRequest<void>(ctx, path(id), payload('POST', { runId, callId, answers })),
+            );
+            view.pane.id = paneId(key);
+            panes.set(key, view);
+            list.append(view.pane);
           }
-          if (answers.size) drafts.set(id, answers);
-          else drafts.delete(id);
+          view.update(batch, blocked);
+          view.tick(snapshot.time + performance.now() - snapshot.received);
         }
-        for (const [key, view] of panes) {
-          if (visible.has(key)) continue;
-          view.pane.remove();
-          panes.delete(key);
-        }
-        list.hidden = !panes.size;
+        if (answers.size) drafts.set(id, answers);
+        else drafts.delete(id);
       }
-      store.subscribe(render, signal);
-      onView(ctx, signal, 'selection/changed', render);
-      const timer = setInterval(tick, 250);
-      signal.addEventListener('abort', () => clearInterval(timer), { once: true });
-      render();
-      return list;
-    }),
-  );
-  ctx.effect(() =>
-    ctx.miniMessages.registerRecord(toolRecordOwner, toolName, (record, context) => {
-      const status = document.createElement('span');
-      const body = document.createElement('div');
-      const text = fromMarkup('<div class="question-reply"></div>');
-      const open = button('Open questions');
-      body.append(text, open);
-      open.onclick = () => {
-        const pane = document.getElementById(paneId(record.id)) as HTMLDetailsElement | null;
-        if (!pane) return;
-        pane.open = true;
-        pane.scrollIntoView({ block: 'nearest' });
-        pane.querySelector('summary')?.focus({ preventScroll: true });
-      };
-      return toolCard({
-        input: () => null,
-        output: () => body,
-        status(tool, signal) {
-          const render = () => {
-            const snapshot = store.get();
-            const batch =
-              snapshot?.id === context.sessionId
-                ? snapshot.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === record.id)
-                : undefined;
-            status.textContent = batch
-              ? questionStatus[batch.state]
-              : questionStatus[tool.state === 'running' ? 'waiting' : 'closed'];
-            open.hidden = batch?.state !== 'waiting' && batch?.state !== 'pending';
-            text.textContent = batch
-              ? batch.state === 'answered'
-                ? batch.reply
-                : batch.questions.map(({ text }) => text).join('\n\n')
-              : (tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n') ?? '');
-            text.hidden = !text.textContent;
-          };
-          store.subscribe(render, signal);
-          render();
-          return status;
-        },
-      })(record, context);
-    }),
-  );
+      for (const [key, view] of panes) {
+        if (visible.has(key)) continue;
+        view.pane.remove();
+        panes.delete(key);
+      }
+      list.hidden = !panes.size;
+    }
+    store.subscribe(render, signal);
+    onView(ctx, signal, 'selection/changed', render);
+    const timer = setInterval(tick, 250);
+    signal.addEventListener('abort', () => clearInterval(timer), { once: true });
+    render();
+    return list;
+  });
+  ctx.miniMessages.registerRecord(toolRecordOwner, toolName, (record, context) => {
+    const status = document.createElement('span');
+    const body = document.createElement('div');
+    const text = fromMarkup('<div class="question-reply"></div>');
+    const open = button('Open questions');
+    body.append(text, open);
+    open.onclick = () => {
+      const pane = document.getElementById(paneId(record.id)) as HTMLDetailsElement | null;
+      if (!pane) return;
+      pane.open = true;
+      pane.scrollIntoView({ block: 'nearest' });
+      pane.querySelector('summary')?.focus({ preventScroll: true });
+    };
+    return toolCard({
+      input: () => null,
+      output: () => body,
+      status(tool, signal) {
+        const render = () => {
+          const snapshot = store.get();
+          const batch =
+            snapshot?.id === context.sessionId
+              ? snapshot.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === record.id)
+              : undefined;
+          status.textContent = batch
+            ? questionStatus[batch.state]
+            : questionStatus[tool.state === 'running' ? 'waiting' : 'closed'];
+          open.hidden = batch?.state !== 'waiting' && batch?.state !== 'pending';
+          text.textContent = batch
+            ? batch.state === 'answered'
+              ? batch.reply
+              : batch.questions.map(({ text }) => text).join('\n\n')
+            : (tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n') ?? '');
+          text.hidden = !text.textContent;
+        };
+        store.subscribe(render, signal);
+        render();
+        return status;
+      },
+    })(record, context);
+  });
 }
 
 export default {

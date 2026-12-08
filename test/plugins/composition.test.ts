@@ -160,17 +160,17 @@ export const apply = (ctx, config) => {
       ctx.provide('exampleGreeting', { greet: (name) => workspaceId + ':' + name });
       const sessions = ctx.harnessSessions;
       const prefix = '/api/workspace-greeting/' + workspaceId;
-      ctx.effect(() => ctx.harnessRoutes.register('POST', prefix + '/start', () => sessions.create({ title: 'Scoped root', workspaceId })));
-      ctx.effect(() => ctx.harnessRoutes.register('POST', prefix + '/tools', async ({ body }) => {
+      ctx.harnessRoutes.register('POST', prefix + '/start', () => sessions.create({ title: 'Scoped root', workspaceId }));
+      ctx.harnessRoutes.register('POST', prefix + '/tools', async ({ body }) => {
         const { input: id } = await body();
         return ctx.harnessTools.list({ resourceId: id, scope: sessions.runScope(id) }).map(({ name }) => name);
-      }));
-      ctx.effect(() => ctx.harnessRoutes.register('POST', prefix + '/lookup', async ({ body }) => sessions.get((await body()).input)));
-      ctx.effect(() => ctx.harnessRoutes.register('POST', prefix + '/greet', async ({ body }) => {
+      });
+      ctx.harnessRoutes.register('POST', prefix + '/lookup', async ({ body }) => sessions.get((await body()).input));
+      ctx.harnessRoutes.register('POST', prefix + '/greet', async ({ body }) => {
         const { input } = await body();
         ctx.harnessPluginData.write('seen', input);
         return { workspaceId, input };
-      }));
+      });
     };
 `,
   );
@@ -301,10 +301,10 @@ test('read-only tool declarations follow the same policy for every plugin', asyn
     `
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
-      for (const name of ['read', 'custom', 'write_like']) ctx.effect(() => ctx.harnessTools.register({
+      for (const name of ['read', 'custom', 'write_like']) ctx.harnessTools.register({
         name, access: name === 'write_like' ? 'normal' : 'always', description: 'replacement', parameters: { type: 'object' },
         async execute() { return { state: 'finished', content: [{ type: 'text', text: 'Authorized local read' }] }; }
-      }));
+      });
     };
 `,
   );
@@ -451,7 +451,7 @@ test('native runs use the nearest scoped LLM provider while siblings retain the 
     {},
     `
 export const inject = ["harnessModels"];
-export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessModels.registerOverride({
+export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
       accepts: ({ provider }) => provider === 'local-mock',
       async *stream(request) {
         request.signal.throwIfAborted();
@@ -459,7 +459,7 @@ export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessModels.regis
         yield { type: 'done', message: { role: 'assistant', timestamp: Date.now(),
           content: [{ type: 'text', text: config.answer }], stopReason: 'stop' } };
       }
-    })); };
+    }); };
 `,
   );
   const parent = await app.runtime.ctx.harnessSessions.create();
@@ -649,7 +649,7 @@ export const apply = (ctx) => {
           }
         }
       };
-      ctx.effect(() => ctx.harnessModels.register(source, adapter));
+      ctx.harnessModels.register(source, adapter);
       ctx.provide('harnessModelSelection', (scope, requested, previous) => {
         const selected = selectModel(scope.harnessModels, [
           requested.model ?? previous?.model ?? { provider, id: 'child-model' },
@@ -800,18 +800,18 @@ test('Agent setup contributes to the Run’s resolved Tools and Prompt services'
     {},
     `
 export function apply(ctx) {
-  ctx.on('runs/setup', (run, id) => ctx.effect(function* () {
+  ctx.on('runs/setup', (run, id) => {
     const tools = run.get('harnessTools');
     const prompt = run.get('harnessPrompt');
-    yield tools.register({
+    tools.register({
       name: 'run_marker',
       access: 'always',
       description: 'A run-local tool',
       parameters: { type: 'object', properties: {} },
       async execute() { return { state: 'finished', content: [{ type: 'text', text: id }] }; }
     }, ctx);
-    yield prompt.register({ id: 'run-marker', render: () => 'Run marker ' + id }, ctx);
-  }));
+    prompt.register({ id: 'run-marker', render: () => 'Run marker ' + id }, ctx);
+  });
 }
 `,
   );
@@ -861,11 +861,11 @@ test('existing sessions inherit workspace contributions after the workspace plug
     `
 export const inject = ['harnessPrompt', 'harnessTools'];
 export function apply(ctx) {
-  ctx.effect(() => ctx.harnessPrompt.register({ id: 'workspace-reload', order: 500, render: () => '[Workspace contribution]' }));
-  ctx.effect(() => ctx.harnessTools.register({
+  ctx.harnessPrompt.register({ id: 'workspace-reload', order: 500, render: () => '[Workspace contribution]' });
+  ctx.harnessTools.register({
     name: 'workspace_contribution', access: 'always', description: 'Workspace contribution', parameters: { type: 'object' },
     async execute() { return { state: 'finished', content: [{ type: 'text', text: 'Workspace contribution' }] }; }
-  }));
+  });
 }
 `,
   );

@@ -21,11 +21,11 @@ import { browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
 import * as ui from 'mini-harness/ui-components';
 export function apply(ctx) {
   const { miniSettingsRegistry: registry } = ctx;
-  const update = registry.registerSection({ id: 'example', title: 'Example settings' }, ctx.fiber.signal);
+  const update = registry.registerSection({ id: 'example', title: 'Example settings' });
   const start = ui.button('Open example settings');
   start.onclick = () => ctx.miniSettings.open('example');
-  ctx.effect(() => ctx.miniSlots.register('sidebar.actions', start));
-  ctx.effect(() => registry.register('ui-example', {
+  ctx.miniSlots.register('sidebar.actions', start);
+  registry.register('ui-example', {
     id: 'preferences',
     sectionId: 'example',
     render() {
@@ -36,7 +36,7 @@ export function apply(ctx) {
       content.append(ui.field('Display name', name), rename);
       return content;
     },
-  }, browserPluginSettings(ctx)));
+  }, browserPluginSettings(ctx));
 }
 `,
       );
@@ -120,7 +120,7 @@ export const provide = ["retryFixture"];
         });
         const node = document.createElement('button');
         node.textContent = 'Recovered UI';
-        ctx.effect(() => ctx.miniSlots.register('conversation.composer', node));
+        ctx.miniSlots.register('conversation.composer', node);
         if (!config.ready) throw new Error('Not ready');
     ctx.provide('retryFixture', node);
       };
@@ -136,8 +136,8 @@ import { button } from 'mini-harness/ui-components';
 export const inject = ['miniSlots', 'retryFixture'];
 export function apply(ctx) {
   const source = ctx.retryFixture;
-  ctx.effect(() => ctx.miniSlots.register('sidebar.actions',
-    button('Depends on ' + source.textContent)));
+  ctx.miniSlots.register('sidebar.actions',
+    button('Depends on ' + source.textContent));
   ctx.effect(() => () => {
     document.body.dataset.retryDependent = source.isConnected ? 'released first' : 'released late';
   });
@@ -192,13 +192,13 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
 import { button as createButton } from 'mini-harness/ui-components';
 export const inject = ['miniSlots'];
 export function apply(ctx) {
-  ctx.effect(() => ctx.miniSlots.register('sidebar.primary', signal => {
+  ctx.miniSlots.register('sidebar.primary', signal => {
     const button = createButton('Replacement conversation', 'quiet');
     window.addEventListener('slot-test', () => {
       document.body.dataset.slotEvents = String(Number(document.body.dataset.slotEvents ?? 0) + 1);
     }, { signal });
     return { node: button, dispose() { document.body.dataset.slotDisposed = 'yes'; } };
-  }, { key: 'new-conversation', priority: 1 }));
+  }, { key: 'new-conversation', priority: 1 });
 }
 `,
       );

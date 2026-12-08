@@ -10,40 +10,36 @@ export const inject = ['miniMessages', 'miniSettingsRegistry'];
 
 export function apply(ctx: Context) {
   const renderRecord: RecordRenderer = (record) => status(record.title + ': ' + String(record.content ?? ''));
-  ctx.effect(() => ctx.miniMessages.registerRecord(browserPluginId(ctx), 'note', renderRecord));
-  ctx.effect(() =>
-    ctx.miniMessages.registerRecord(
-      toolRecordOwner,
-      'save_task_note',
-      toolCard({
-        output: ({ state }) => (state === 'finished' ? status('Saved to task notes') : undefined),
-      }),
-    ),
+  ctx.miniMessages.registerRecord(browserPluginId(ctx), 'note', renderRecord);
+  ctx.miniMessages.registerRecord(
+    toolRecordOwner,
+    'save_task_note',
+    toolCard({
+      output: ({ state }) => (state === 'finished' ? status('Saved to task notes') : undefined),
+    }),
   );
-  ctx.miniSettingsRegistry.registerSection({ id: 'task-notes', title: 'Task notes' }, ctx.fiber.signal);
-  ctx.effect(() =>
-    ctx.miniSettingsRegistry.register(
-      browserPluginId(ctx),
-      {
-        sectionId: 'task-notes',
-        id: 'task-notes',
-        render({ bind }) {
-          const input = document.createElement('input');
-          const field = labeledField('Task note label', input);
-          field.append(
-            bind<string>(input, 'label', {
-              read(value) {
-                input.value = value;
-              },
-              write() {
-                return input.value;
-              },
-            }),
-          );
-          return field;
-        },
-      } satisfies SettingsContribution,
-      browserPluginSettings(ctx),
-    ),
+  ctx.miniSettingsRegistry.registerSection({ id: 'task-notes', title: 'Task notes' });
+  ctx.miniSettingsRegistry.register(
+    browserPluginId(ctx),
+    {
+      sectionId: 'task-notes',
+      id: 'task-notes',
+      render({ bind }) {
+        const input = document.createElement('input');
+        const field = labeledField('Task note label', input);
+        field.append(
+          bind<string>(input, 'label', {
+            read(value) {
+              input.value = value;
+            },
+            write() {
+              return input.value;
+            },
+          }),
+        );
+        return field;
+      },
+    } satisfies SettingsContribution,
+    browserPluginSettings(ctx),
   );
 }

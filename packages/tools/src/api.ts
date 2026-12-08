@@ -46,7 +46,7 @@ export interface ResolvedTool extends ToolDefinition {
 
 export interface ToolFactory {
   name: string;
-  resolve(resourceId: string, caller?: Context): ToolDefinition;
+  resolve(resourceId: string, caller: Context): ToolDefinition;
   visible?(resourceId: string): boolean;
 }
 
@@ -82,8 +82,8 @@ export interface ToolInvocation {
 
 export interface ToolPort {
   /**
-   * Register in the caller's tool service and scope. The provider Fiber owns execution.
-   * The disposer removes the registration and requests cancellation of accepted calls.
+   * Register in the caller's tool service and scope. Both the caller and provider activation own its lifetime.
+   * The provider Fiber owns execution. Early disposal removes the registration and requests cancellation of accepted calls.
    * Dispose the provider Fiber before releasing resources used by active calls.
    */
   register(tool: ToolDefinition | ToolFactory, provider?: Context): () => void;

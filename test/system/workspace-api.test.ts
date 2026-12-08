@@ -130,7 +130,11 @@ test('workspace registration, session navigation and scoped tools leave an activ
       );
       release();
       assert.equal((await finish(session.id)).body.run.state, 'completed');
+      const unlisten = app.runtime.ctx.on('workspaces/changed', () => {
+        throw new Error('Faulty workspace observer');
+      });
       const removal = await request(first, 'DELETE');
+      unlisten();
       assert.equal(removal.status, 200);
       assert.ok(removal.body.deleted.includes(session.id));
       assert.equal((await request(first + '/files/tree')).status, 404);
@@ -144,4 +148,19 @@ test('workspace registration, session navigation and scoped tools leave an activ
   } finally {
     release();
   }
+});
+
+test('workspace removal requires the authoritative session provider', async (t) => {
+  const { app } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const workspaces = ctx.harnessWorkspaces;
+  const workspaceId = expectPresent(workspaces.defaultId, 'startup workspace');
+  const session = await ctx.harnessSessions.create({ workspaceId });
+  await app.runtime.configuration.update({ plugins: [{ id: 'sessions', disabled: true }] });
+  await assert.rejects(workspaces.remove(workspaceId), /Session removal authority is unavailable/);
+  assert.equal(workspaces.get(workspaceId).id, workspaceId);
+  await app.runtime.configuration.update({ plugins: [{ id: 'sessions', disabled: false }] });
+  assert.equal(ctx.harnessSessions.get(session.id)?.workspaceId, workspaceId);
+  assert.deepEqual((await workspaces.remove(workspaceId)).deleted, [session.id]);
+  assert.equal(ctx.harnessSessions.get(session.id), undefined);
 });

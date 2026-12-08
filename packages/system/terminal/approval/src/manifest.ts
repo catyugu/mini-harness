@@ -31,12 +31,10 @@ export const metadata = { publicConfig: ['defaultMode', 'timeoutMs'] };
 
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
-  let config = ctx.fiber.effectiveConfig as ApprovalConfig;
-  ctx.on('internal/update', (candidate: ApprovalConfig) => {
-    config = candidate;
-  });
+  const config = () => ctx.fiber.effectiveConfig as ApprovalConfig;
+  ctx.on('internal/update', () => {});
   ctx.on('session/initialize', (_session, records, options) => {
-    const mode = options.has('approval-mode') ? options.get('approval-mode') : config.defaultMode;
+    const mode = options.has('approval-mode') ? options.get('approval-mode') : config().defaultMode;
     options.delete('approval-mode');
     if (mode !== 'standard' && mode !== 'automatic')
       throw new DomainError('invalid_input', 'Choose Standard or Automatic approval');
@@ -70,13 +68,13 @@ function setup(ctx: Context) {
       : undefined,
   );
   ctx.on('session/log-fault', (id) => settleSession(id, 'cancelled'));
-  ctx.on('session/quiesce', (ids) => {
-    for (const id of ids) settleSession(id, 'cancelled');
-  });
-  ctx.effect(() => () => {
-    for (const id of new Set([...pending.values()].map(({ info }) => info.sessionId)))
-      settleSession(id, 'cancelled');
-  });
+  ctx.effect(() =>
+    sessions.registerResources({
+      drain(ids) {
+        for (const id of ids) settleSession(id, 'cancelled');
+      },
+    }),
+  );
 
   const service: ApprovalService = {
     getMode,
@@ -85,10 +83,12 @@ function setup(ctx: Context) {
       if (getMode(id) === mode) return;
       sessions.log(id).append(modeRecord(mode));
       if (mode === 'automatic') settleSession(id, 'automatic');
-      ctx.emit('approval/mode-changed', id, mode);
+      void ctx.parallel('approval/mode-changed', id, mode).catch((error) => ctx.logger.error(error));
     },
-    async request(sessionId, request, { signal, assertAllowed }, execute) {
+    async request(sessionId, request, { signal: requestSignal, assertAllowed }, execute) {
+      const signal = AbortSignal.any([requestSignal, ctx.fiber.signal]);
       function validate() {
+        signal.throwIfAborted();
         assertAllowed();
         sessions.assertAvailable(sessionId);
         if (sessions.logError(sessionId))
@@ -129,7 +129,7 @@ function setup(ctx: Context) {
           changed(sessionId);
         }
         const abort = () => finish('cancelled');
-        const timer = setTimeout(() => finish('expired'), config.timeoutMs);
+        const timer = setTimeout(() => finish('expired'), config().timeoutMs);
         timer.unref();
         signal.addEventListener('abort', abort, { once: true });
         pending.set(info.id, { key, info, settle });

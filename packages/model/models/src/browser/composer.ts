@@ -77,9 +77,7 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
 }
 
 export function registerModelControls(ctx: Context) {
-  ctx.effect(() =>
-    ctx.miniSlots.register('conversation.composer-primary', (signal) => mountModelControls(ctx, signal), {
-      key: 'primary',
-    }),
-  );
+  ctx.miniSlots.register('conversation.composer-primary', (signal) => mountModelControls(ctx, signal), {
+    key: 'primary',
+  });
 }

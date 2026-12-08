@@ -4,25 +4,20 @@ import type { Context } from 'mini-harness/cordis';
 
 export function registerModelSettings(ctx: Context) {
   const { miniSettings: settings, miniModels: models } = ctx;
-  ctx.miniSettingsRegistry.registerSection(
-    { id: 'model', title: 'Model', icon: 'model', order: 20 },
-    ctx.fiber.signal,
-  );
-  ctx.effect(() =>
-    ctx.miniSettingsRegistry.register(
-      browserPluginId(ctx),
-      {
-        id: 'providers',
-        sectionId: 'model',
-        render({ signal }) {
-          const manager = providerManager(ctx, models.get, models.refresh, signal);
-          settings.onClose(manager.reset, signal);
-          models.subscribe(manager.render, signal);
-          return manager.content;
-        },
+  ctx.miniSettingsRegistry.registerSection({ id: 'model', title: 'Model', icon: 'model', order: 20 });
+  ctx.miniSettingsRegistry.register(
+    browserPluginId(ctx),
+    {
+      id: 'providers',
+      sectionId: 'model',
+      render({ signal }) {
+        const manager = providerManager(ctx, models.get, models.refresh, signal);
+        settings.onClose(manager.reset, signal);
+        models.subscribe(manager.render, signal);
+        return manager.content;
       },
-      browserPluginSettings(ctx),
-    ),
+    },
+    browserPluginSettings(ctx),
   );
   if (!models.get().models.some((model) => model.configured)) settings.open('model');
 }

@@ -142,13 +142,13 @@ Below display math`,
     export const inject = ["miniMessages"];
 
     export const apply = (ctx) => {
-          ctx.effect(() => ctx.miniMessages.registerRecord(toolRecordOwner, 'ls', toolCard({ output: (_tool, signal) => {
+          ctx.miniMessages.registerRecord(toolRecordOwner, 'ls', toolCard({ output: (_tool, signal) => {
             document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers ?? 0) + 1);
             signal.addEventListener('abort', () => {
               document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers) - 1);
             }, { once: true });
             throw new Error('broken fixture tool renderer');
-          } })));
+          } }));
         };
     `,
       );
@@ -342,7 +342,7 @@ test('keeps process cards open when parallel tools finish out of order', async (
         export const apply = (ctx) => {
           for (const name of ${JSON.stringify(names)}) {
             const release = join(${JSON.stringify(root)}, name);
-            ctx.effect(() => ctx.harnessTools.register({
+            ctx.harnessTools.register({
               name,
               access: 'always',
               description: 'Wait for the browser test to release this call.',
@@ -352,7 +352,7 @@ test('keeps process cards open when parallel tools finish out of order', async (
                 while (!existsSync(release)) await setTimeout(10, undefined, { signal });
                 return { state: 'finished', content: [{ type: 'text', text: name }] };
               },
-            }));
+            });
           }
         };
         `,

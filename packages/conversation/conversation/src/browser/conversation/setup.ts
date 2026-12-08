@@ -18,29 +18,27 @@ const setup = (ctx: Context) => {
     layout.closeDrawer();
     ctx.emit('composer/focus');
   }
-  ctx.effect(() =>
-    ctx.miniSlots.register(
-      'sidebar.primary',
-      (signal) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'ui-button ui-nav-action';
-        button.setAttribute('aria-label', 'New conversation');
-        button.innerHTML =
-          '<span data-icon="plus"></span><span class="ui-nav-label ui-truncate">New conversation</span>';
-        button.addEventListener(
-          'click',
-          () => {
-            pages.open();
-            state.clearConversation();
-            focusDraft();
-          },
-          { signal },
-        );
-        return button;
-      },
-      { key: 'new-conversation', order: -1 },
-    ),
+  ctx.miniSlots.register(
+    'sidebar.primary',
+    (signal) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ui-button ui-nav-action';
+      button.setAttribute('aria-label', 'New conversation');
+      button.innerHTML =
+        '<span data-icon="plus"></span><span class="ui-nav-label ui-truncate">New conversation</span>';
+      button.addEventListener(
+        'click',
+        () => {
+          pages.open();
+          state.clearConversation();
+          focusDraft();
+        },
+        { signal },
+      );
+      return button;
+    },
+    { key: 'new-conversation', order: -1 },
   );
   let active = state.activeConversation;
   ctx.on('selection/changed', () => {

@@ -29,7 +29,7 @@ function setup(ctx: Context) {
     description: 'Browse files and folders.',
     open: (workspaceId) => open('.', { workspaceId }),
   });
-  ctx.effect(() => fileCompletion(ctx));
+  fileCompletion(ctx);
   ctx.inject(['miniMessages'], registerMutationRecords);
 }
 

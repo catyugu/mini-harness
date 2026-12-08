@@ -10,7 +10,7 @@ export function registerWorkspaceBadges(ctx: Context) {
     const label = document.createElement('small');
     label.className = 'ui-truncate ui-meta';
     node.append(icon('folder'), label);
-    ctx.effect(() => ctx.miniSlots.register(slot, node, { order: -100 }));
+    ctx.miniSlots.register(slot, node, { order: -100 });
     return { node, label, slot };
   });
   const update = () => {

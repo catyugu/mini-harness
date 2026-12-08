@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import { Service, type Context } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { MessageAction, RecordRenderer, TurnFooterRenderer } from '../history-api.ts';
@@ -14,14 +14,16 @@ export class MessageExtensions {
   }
 
   registerRecord(plugin: string, kind: string, render: RecordRenderer, priority = 0) {
-    const key = JSON.stringify([plugin, kind]);
-    const remove = this.records.add(key, render, priority);
-    this.changed();
-    return () => {
-      const selected = this.records.get(key);
-      remove();
-      if (selected !== this.records.get(key)) this.changed();
-    };
+    return Service.caller(this).effect(() => {
+      const key = JSON.stringify([plugin, kind]);
+      const remove = this.records.add(key, render, priority);
+      this.changed();
+      return () => {
+        const selected = this.records.get(key);
+        remove();
+        if (selected !== this.records.get(key)) this.changed();
+      };
+    });
   }
 
   recordRenderer(plugin: string, kind: string) {
@@ -71,13 +73,15 @@ export class MessageExtensions {
   }
 
   registerTurnFooter(id: string, render: TurnFooterRenderer) {
-    if (this.footers.has(id)) throw new Error('Duplicate turn footer: ' + id);
-    this.footers.set(id, render);
-    this.changed();
-    return () => {
-      this.footers.delete(id);
+    return Service.caller(this).effect(() => {
+      if (this.footers.has(id)) throw new Error('Duplicate turn footer: ' + id);
+      this.footers.set(id, render);
       this.changed();
-    };
+      return () => {
+        this.footers.delete(id);
+        this.changed();
+      };
+    });
   }
 
   turnFooters() {
@@ -89,13 +93,15 @@ export class MessageExtensions {
   }
 
   registerAction(action: MessageAction) {
-    if (this.actions.has(action.id)) throw new Error('Duplicate message action: ' + action.id);
-    this.actions.set(action.id, action);
-    this.changed();
-    return () => {
-      this.actions.delete(action.id);
+    return Service.caller(this).effect(() => {
+      if (this.actions.has(action.id)) throw new Error('Duplicate message action: ' + action.id);
+      this.actions.set(action.id, action);
       this.changed();
-    };
+      return () => {
+        this.actions.delete(action.id);
+        this.changed();
+      };
+    });
   }
 }
 

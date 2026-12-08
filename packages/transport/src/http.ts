@@ -21,6 +21,7 @@ export function eventStream(res: ServerResponse) {
     res.once('close', () => clearInterval(heartbeat));
   }
   return {
+    closed: new Promise<void>((resolve) => res.once('close', resolve)),
     start,
     send(event: unknown) {
       if (res.destroyed || res.writableEnded) return;

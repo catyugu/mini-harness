@@ -14,7 +14,7 @@ Starts the browser's Cordis graph and connects it to the server. It owns browser
 
 `browserPluginSettings(ctx)` backs configuration editors. It reads the owning Fiber and sends patches to the Profile. The response and change feed reconcile the same revisioned browser graph. Browser activation failures are surfaced to the write caller. The [Task notes browser module](../../../docs/examples/task-notes/web.ts) demonstrates this public helper with Settings.
 
-For a feature-owned projection, inject `miniProjections` and retain the registration disposer in a Cordis effect. Its `sync(revision, reconnect, resourceId?)` callback refreshes the feature's own data. A reconnect snapshot reaches every registered domain, including domains missing from the snapshot; a change notice reaches only its domain. Invalidations are hints to fetch authoritative state, not payload storage or a durable event log.
+For a feature-owned projection, inject `miniProjections` and register directly. The calling Fiber owns the subscription and drains its accepted refreshes; use its disposer only to withdraw before that Fiber ends. Its `sync(revision, reconnect, resourceId?)` callback refreshes the feature's own data. A reconnect snapshot reaches every registered domain, including domains missing from the snapshot; a change notice reaches only its domain. Invalidations are hints to fetch authoritative state, not payload storage or a durable event log.
 
 ## Startup and lifecycle
 

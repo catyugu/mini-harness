@@ -108,6 +108,6 @@ export function toolCard(
 export default {
   inject: ['miniMessages'],
   apply(ctx: Context) {
-    ctx.effect(() => ctx.miniMessages.registerRecord(toolRecordOwner, '*', toolCard()));
+    ctx.miniMessages.registerRecord(toolRecordOwner, '*', toolCard());
   },
 };

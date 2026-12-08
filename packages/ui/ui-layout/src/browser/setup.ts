@@ -1,7 +1,7 @@
 import { overflowActions, button, dialog } from '@mini-harness/ui-components';
 import { fromMarkup, required, scopedElements } from '@mini-harness/ui-components';
 import type { PageContribution } from './api.ts';
-import type { Context } from 'mini-harness/cordis';
+import { Service, type Context } from 'mini-harness/cordis';
 import { createLayout } from './layout.ts';
 import { createRightTabs } from './right-tabs.ts';
 
@@ -20,12 +20,12 @@ const slots = {
 const setup = (ctx: Context) => {
   const { layout, pages, header, tabs, dialogs, outlet } = createAppFrame(ctx);
   ctx.provide('miniLayout', layout);
-  ctx.provide('miniPages', pages);
+  ctx.provide('miniPages', Service.track(pages));
   ctx.provide('miniHeader', header);
   ctx.provide('miniTabs', tabs);
-  ctx.provide('miniDialogs', dialogs);
+  ctx.provide('miniDialogs', Service.track(dialogs));
   for (const name of Object.keys(slots) as Array<keyof typeof slots>)
-    ctx.effect(() => ctx.miniSlots.define(name, outlet(name), name === 'app.body' ? 'single' : 'list'));
+    ctx.miniSlots.define(name, outlet(name), name === 'app.body' ? 'single' : 'list');
 };
 export default {
   inject: ['miniSlots'],
@@ -133,20 +133,25 @@ function createAppFrame(ctx: Context) {
       pageViews.get(id)?.view.focus();
     }
   }
+  function registerPage(id: string, node: HTMLElement, trigger?: HTMLButtonElement) {
+    if (pageViews.has(id)) throw new Error('Duplicate page: ' + id);
+    pageViews.set(id, { view: node, trigger });
+    element('mainSlot').append(node);
+    node.hidden = true;
+    return () => {
+      if (selectedPage === id) selectPage();
+      pageViews.delete(id);
+      node.remove();
+    };
+  }
   const pages = {
     open: selectPage,
     register(id: string, node: HTMLElement, trigger?: HTMLButtonElement) {
-      if (pageViews.has(id)) throw new Error('Duplicate page: ' + id);
-      pageViews.set(id, { view: node, trigger });
-      element('mainSlot').append(node);
-      node.hidden = true;
-      return () => {
-        if (selectedPage === id) selectPage();
-        pageViews.delete(id);
-        node.remove();
-      };
+      return Service.caller(this).effect(() => registerPage(id, node, trigger));
     },
-    contribute(id: string, { title, content, order }: PageContribution, lifetime: AbortSignal) {
+    contribute(id: string, { title, content, order }: PageContribution) {
+      const caller = Service.caller(this);
+      const lifetime = caller.fiber.signal;
       const entry = button(title, 'quiet');
       entry.classList.add('ui-nav-action', 'ui-truncate');
       entry.title = title;
@@ -156,33 +161,20 @@ function createAppFrame(ctx: Context) {
       );
       required(frame.querySelector('h1')).textContent = title;
       required(frame.querySelector('.plugin-page-body')).append(content);
-      const unregister = pages.register(id, frame, entry);
-      try {
-        const release = slotRegistry.register('sidebar.actions', entry, { order });
-        return () => {
-          try {
-            release();
-          } finally {
-            unregister();
-          }
-        };
-      } catch (error) {
-        unregister();
-        throw error;
-      }
+      return caller.effect(function* () {
+        yield registerPage(id, frame, entry);
+        yield slotRegistry.register('sidebar.actions', entry, { order });
+      });
     },
   };
   const dialogs = {
     create(title: string, content: HTMLElement) {
       const node = dialog(title, content);
-      const release = slotRegistry.register('dialog.root', node);
-      return {
-        node,
-        dispose() {
-          node.close();
-          release();
-        },
-      };
+      const dispose = Service.caller(this).effect(function* () {
+        yield slotRegistry.register('dialog.root', node);
+        yield () => node.close();
+      });
+      return { node, dispose };
     },
   };
   const header = {

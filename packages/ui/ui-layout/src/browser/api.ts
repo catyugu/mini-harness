@@ -48,7 +48,7 @@ declare module 'mini-harness/cordis' {
     miniPages: {
       open(id?: string): void;
       register(id: string, node: HTMLElement, trigger?: HTMLButtonElement): () => void;
-      contribute(id: string, entry: PageContribution, signal: AbortSignal): () => void;
+      contribute(id: string, entry: PageContribution): () => void;
     };
     miniTabs: RightTabsPort & {
       selectScope(id?: string): void;

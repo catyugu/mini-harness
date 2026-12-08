@@ -10,38 +10,36 @@ const setup = (ctx: Context) => {
   ctx.on('internal/update', ({ appearance }: ThemeConfig) => apply(appearance));
   const configuration = browserPluginSettings(ctx);
   ctx.inject(['miniSettingsRegistry'], (settings) => {
-    settings.effect(() =>
-      settings.miniSettingsRegistry.register(
-        browserPluginId(ctx),
-        {
-          id: 'theme',
-          sectionId: 'general',
-          order: -10,
-          render({ bind }) {
-            const content = document.createElement('label');
-            content.className = 'ui-field ui-field-wide';
-            const title = document.createElement('strong');
-            title.textContent = 'Theme';
-            const theme = document.createElement('select');
-            theme.name = 'appearance';
-            theme.add(new Option('System', 'system'));
-            theme.add(new Option('Light', 'light'));
-            theme.add(new Option('Dark', 'dark'));
-            content.append(
-              title,
-              theme,
-              bind<string>(theme, 'appearance', {
-                read: (value) => {
-                  theme.value = value;
-                },
-                write: () => theme.value,
-              }),
-            );
-            return content;
-          },
+    settings.miniSettingsRegistry.register(
+      browserPluginId(ctx),
+      {
+        id: 'theme',
+        sectionId: 'general',
+        order: -10,
+        render({ bind }) {
+          const content = document.createElement('label');
+          content.className = 'ui-field ui-field-wide';
+          const title = document.createElement('strong');
+          title.textContent = 'Theme';
+          const theme = document.createElement('select');
+          theme.name = 'appearance';
+          theme.add(new Option('System', 'system'));
+          theme.add(new Option('Light', 'light'));
+          theme.add(new Option('Dark', 'dark'));
+          content.append(
+            title,
+            theme,
+            bind<string>(theme, 'appearance', {
+              read: (value) => {
+                theme.value = value;
+              },
+              write: () => theme.value,
+            }),
+          );
+          return content;
         },
-        configuration,
-      ),
+      },
+      configuration,
     );
   });
   return () => {

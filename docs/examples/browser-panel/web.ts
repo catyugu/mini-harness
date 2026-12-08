@@ -32,44 +32,36 @@ export async function apply(ctx: Context, config: { replaceComposer: boolean }) 
   panel.tabIndex = -1;
   panel.append(ui.status('Example panel is ready.'));
   const open = ui.button('Preview', 'primary');
-  const { node: modal, dispose } = ctx.miniDialogs.create(
+  const { node: modal } = ctx.miniDialogs.create(
     'Example preview',
     ui.status('This dialog belongs to the example panel.'),
   );
-  ctx.effect(() => dispose);
   open.addEventListener('click', () => modal.showModal(), { signal });
   panel.append(open);
-  ctx.effect(() =>
-    ctx.miniPages.contribute(
-      id + ':example',
-      { title: 'Example panel', content: panel } satisfies PageContribution,
-      signal,
-    ),
+  ctx.miniPages.contribute(id + ':example', {
+    title: 'Example panel',
+    content: panel,
+  } satisfies PageContribution);
+  ctx.miniSettingsRegistry.registerSection({ id: 'browser-panel', title: 'Browser panel' });
+  ctx.miniSettingsRegistry.register(
+    id,
+    {
+      id: 'example-info',
+      sectionId: 'browser-panel',
+      render: () =>
+        ui.status(
+          status.replaceComposer
+            ? 'The host has enabled the replacement composer.'
+            : 'The example panel can also replace the conversation composer.',
+        ),
+    } satisfies SettingsContribution,
+    browserPluginSettings(ctx),
   );
-  ctx.miniSettingsRegistry.registerSection({ id: 'browser-panel', title: 'Browser panel' }, ctx.fiber.signal);
-  ctx.effect(() =>
-    ctx.miniSettingsRegistry.register(
-      id,
-      {
-        id: 'example-info',
-        sectionId: 'browser-panel',
-        render: () =>
-          ui.status(
-            status.replaceComposer
-              ? 'The host has enabled the replacement composer.'
-              : 'The example panel can also replace the conversation composer.',
-          ),
-      } satisfies SettingsContribution,
-      browserPluginSettings(ctx),
-    ),
-  );
-  ctx.effect(() =>
-    ctx.miniMessages.registerAction({
-      id: 'example-use-message',
-      label: 'Use message in draft',
-      icon: 'copy',
-      visible: ({ target }) => target.type === 'assistant-turn' && Boolean(target.rawText),
-      run: ({ target }) => miniComposer.insert(target.rawText),
-    } satisfies MessageAction),
-  );
+  ctx.miniMessages.registerAction({
+    id: 'example-use-message',
+    label: 'Use message in draft',
+    icon: 'copy',
+    visible: ({ target }) => target.type === 'assistant-turn' && Boolean(target.rawText),
+    run: ({ target }) => miniComposer.insert(target.rawText),
+  } satisfies MessageAction);
 }

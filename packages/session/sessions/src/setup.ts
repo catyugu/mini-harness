@@ -5,21 +5,23 @@ import { SessionRegistry } from './registry.ts';
 export function setup(ctx: Context) {
   const owner = applicationResources(ctx);
   const lifetime = ctx.fiber.signal;
+  const registry = new SessionRegistry(
+    ctx,
+    ctx.harnessSessionPersistence,
+    (keys) => ctx.harnessProfileScopes.forget(keys, lifetime),
+    () => ctx.harnessProfile.assertWritable(),
+  );
   ctx.effect(function* () {
     yield ctx.harnessProfileScopes.register(owner, 'session', (id) => registry.scopeDescriptor(id));
-    const registry = new SessionRegistry(
-      ctx,
-      ctx.harnessSessionPersistence,
-      (keys) => ctx.harnessProfileScopes.forget(keys, lifetime),
-      () => ctx.harnessProfile.assertWritable(),
-    );
     yield owner.provide('harnessSessions', registry);
     yield async () => {
       await registry.close();
       registry.dispose();
     };
     ctx.on('session/membership-changed', (id) => ctx.harnessProfileScopes.changed(`session:${id}`));
-    ctx.on('workspace/delete-sessions', (id) => registry.removeWorkspaceSessions(id));
+    yield owner.provide('harnessWorkspaceSessionRemoval', (id: string) =>
+      ctx.fiber.run(() => registry.removeWorkspaceSessions(id)),
+    );
     ctx.on('harness/ready', () => registry.recoverCleanup());
     ctx.on('harness/quiesce', () => registry.close());
   });

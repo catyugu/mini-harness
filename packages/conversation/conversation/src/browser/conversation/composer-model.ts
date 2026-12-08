@@ -1,12 +1,11 @@
-import type { Context } from 'mini-harness/cordis';
+import { Service, type Context } from 'mini-harness/cordis';
 import { attachmentLimits, decodedSize, imageMimeType } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
 import { readFailedInput } from '../execution-client.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
-import type { Completer, ComposerDraft, ComposerModel } from '../composer-api.ts';
-import { CommandRegistry } from './commands.ts';
+import type { Completer, ComposerCommand, ComposerDraft, ComposerModel } from '../composer-api.ts';
 
 interface Draft {
   text: string;
@@ -30,7 +29,7 @@ interface Drafts {
 export function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
   const { miniSelection: selection, miniRunProjection: runs, miniSessions: sessions } = ctx;
-  const commands = new CommandRegistry(),
+  const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>();
   const blank = (): Draft => ({ options: {}, text: '', attachments: [], version: 0, loading: 0 });
   const drafts = new Map<string, Drafts>();
@@ -81,14 +80,6 @@ export function createComposerModel(ctx: Context): ComposerModel {
     }
     if (entry() === owner) change();
   }
-  const register: ComposerModel['command'] = (command) => {
-    const dispose = commands.register(command);
-    change();
-    return () => {
-      dispose();
-      change();
-    };
-  };
   async function submit(
     input: RunSubmission,
     options: ModelOptions,
@@ -314,18 +305,37 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (pendingEdit?.controller === controller) pendingEdit = undefined;
       }
     },
-    matchCommands: (query) => commands.match(query),
+    matchCommands(query) {
+      const prefix = query.toLowerCase();
+      return [...commands.values()].filter(({ name, aliases = [] }) =>
+        [name, ...aliases].some((key) => key.toLowerCase().startsWith(prefix)),
+      );
+    },
     completer: (trigger) => completions.get(trigger),
-    command: register,
-    completion(trigger, complete) {
-      if (trigger === '/' || !/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
-        throw new Error('Invalid or duplicate completion trigger: ' + trigger);
-      completions.set(trigger, complete);
-      change();
-      return () => {
-        completions.delete(trigger);
+    command(command) {
+      return Service.caller(this).effect(() => {
+        const { name } = command;
+        if (!/^[a-z0-9][\w:-]*$/i.test(name) || commands.has(name))
+          throw new Error('Invalid or duplicate slash command: ' + name);
+        commands.set(name, command);
         change();
-      };
+        return () => {
+          commands.delete(name);
+          change();
+        };
+      });
+    },
+    completion(trigger, complete) {
+      return Service.caller(this).effect(() => {
+        if (trigger === '/' || !/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
+          throw new Error('Invalid or duplicate completion trigger: ' + trigger);
+        completions.set(trigger, complete);
+        change();
+        return () => {
+          completions.delete(trigger);
+          change();
+        };
+      });
     },
     send,
     async retry() {

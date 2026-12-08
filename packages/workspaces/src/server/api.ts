@@ -22,10 +22,11 @@ export interface WorkspacePort {
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessWorkspaces: WorkspacePort;
+    /** The authoritative session owner removes a reserved workspace's conversations. */
+    harnessWorkspaceSessionRemoval: (workspaceId: string) => Promise<string[]>;
   }
   interface Events {
     'workspaces/changed'(): void;
-    'workspace/delete-sessions'(id: string): Promise<string[]>;
     'workspace/files-changed'(workspaceId: string): void;
   }
 }

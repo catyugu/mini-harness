@@ -19,6 +19,7 @@ import type {
   SessionHistoryPosition,
   SessionInitialization,
   SessionRecords,
+  SessionResources,
   Sessions,
 } from './records.ts';
 import { createScopeKey, scopeParentOf, type ScopeKey } from '@mini-harness/plugin-api/scopes';
@@ -42,6 +43,7 @@ export class SessionRegistry implements Sessions {
   private state: SessionCatalog;
   private catalogFailure?: DomainError;
   private readonly deleting = new Set<string>();
+  private readonly resources = new Set<SessionResources>();
   private readonly deletions = new Set<Promise<string[]>>();
   private readonly logs = new Map<string, SessionLog>();
   private readonly runtimeScopes = new Map<string, ScopeKey>();
@@ -68,6 +70,17 @@ export class SessionRegistry implements Sessions {
         this.fault(record.id, error);
       }
     }
+  }
+
+  registerResources(resources: SessionResources) {
+    this.resources.add(resources);
+    return () => {
+      this.resources.delete(resources);
+    };
+  }
+
+  private busy(id: string) {
+    return [...this.resources].some((participant) => participant.busy?.(id));
   }
 
   private assertCatalogValid() {
@@ -445,7 +458,7 @@ export class SessionRegistry implements Sessions {
       return existing;
     }
     const record = this.assertAvailable(id);
-    if (this.logErrors.has(id) && this.ctx.bail('session/busy', id))
+    if (this.logErrors.has(id) && this.busy(id))
       throw new DomainError('unavailable', 'The conversation must finish before reopening its log');
     const log = this.accessHistory(
       id,
@@ -467,7 +480,7 @@ export class SessionRegistry implements Sessions {
     if (this.logErrors.delete(id)) this.notify(id);
     for (const [key, candidate] of this.logs) {
       if (this.logs.size <= 32) break;
-      if (key === id || this.ctx.bail('session/busy', key)) continue;
+      if (key === id || this.busy(key)) continue;
       candidate.close();
       this.logs.delete(key);
     }
@@ -545,7 +558,7 @@ export class SessionRegistry implements Sessions {
   export(ids: string[]) {
     return this.descendants(ids).map((id) => {
       const record = this.assertAvailable(id);
-      if (this.ctx.bail('session/busy', id))
+      if (this.busy(id))
         throw new DomainError('invalid_input', 'Stop active conversations before exporting them');
       this.assertLogReadable(id);
       const history = this.readHistory(record);
@@ -566,6 +579,7 @@ export class SessionRegistry implements Sessions {
 
   /** Workspace removal has already reserved its catalog entry. */
   removeWorkspaceSessions(workspaceId: string) {
+    this.assertOpen();
     return this.deleteOwnedTree(this.list(workspaceId).map(({ id }) => id));
   }
 
@@ -583,7 +597,12 @@ export class SessionRegistry implements Sessions {
       throw new DomainError('conflict', 'Conversation is being deleted');
     for (const id of all) this.deleting.add(id);
     try {
-      await this.ctx.parallel('session/quiesce', Object.freeze(all));
+      Object.freeze(all);
+      const settled = await Promise.allSettled(
+        [...this.resources].map(async (participant) => participant.drain(all)),
+      );
+      const errors = settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
+      if (errors.length) throw new AggregateError(errors, 'Session resources could not be drained');
       await this.transactResources(() => this.deleteRecords(all));
       return all;
     } finally {

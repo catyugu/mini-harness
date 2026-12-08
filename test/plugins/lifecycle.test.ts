@@ -83,14 +83,14 @@ export const apply = (ctx) => {
       if (previous !== count) changes.push(count);
       previous = count;
     });
-    ctx.effect(() => ctx.harnessTools.register({ name: 'schema_value', access: 'normal', description: 'Fixture', parameters: { type: 'object', properties: {} },
+    ctx.harnessTools.register({ name: 'schema_value', access: 'normal', description: 'Fixture', parameters: { type: 'object', properties: {} },
       async execute(changesToSave) {
         if (Object.keys(changesToSave).length) await ctx.harnessProfile.patchConfig(['schema'], changesToSave);
         const { count, options } = ctx.fiber.effectiveConfig;
         return { state: 'finished', content: [{ type: 'text', text: count + ':' +
           options.enabled + ':' + changes.join(',') }] };
       }
-    }));
+    });
   };
 `,
   );
@@ -165,8 +165,8 @@ import { appendFileSync } from 'node:fs';
 export const apply = (ctx, config) => {
         appendFileSync(${JSON.stringify(log)}, 'start ${id}\\n');
         ctx.effect(() => () => appendFileSync(${JSON.stringify(log)}, 'stop ${id}\\n'));
-        ctx.effect(() => ctx.harnessTools.register({ name: '${id}_tool', access: 'always', description: 'Fixture', parameters: {type: 'object', properties: {}},
-          execute: async () => ({state: 'finished', content: [{type: 'text', text: String(config.value ?? 'original')}]}) }));
+        ctx.harnessTools.register({ name: '${id}_tool', access: 'always', description: 'Fixture', parameters: {type: 'object', properties: {}},
+          execute: async () => ({state: 'finished', content: [{type: 'text', text: String(config.value ?? 'original')}]}) });
         if (config.fail) throw new Error('Partial setup failed');
         if ('${id}' === 'base') ctx.provide('fixtureBase', config.value ?? 'original');
       };
@@ -351,25 +351,20 @@ test('ordinary routes and upgrades drain on unload and can request their own rem
       `
 export const inject = ["harnessRoutes","harnessUpgrades","harnessProfile"];
 export const apply = (ctx) => {
-      ctx.effect(() => {
+      ctx.effect(function* () {
+        yield () => mark('app:disposed');
         const routes = ctx.harnessRoutes;
-        const dispose = [
-          routes.register('GET', '/api/extensions/drain/wait', ({ signal }) => wait('http', signal)),
-          routes.register('POST', '/api/extensions/drain/body', async ({ body }) => {
-            mark('body:entered');
-            try { return await body(); }
-            finally { mark('body:drained'); }
-          }),
-          routes.register('POST', '/api/extensions/drain/disable', async ({ signal }) => {
-            await ctx.harnessProfile.update({ plugins: [{ id: 'drain', disabled: true }] }, signal);
-            return { disabled: true };
-          }),
-          ctx.harnessUpgrades.register('/api/extensions/drain/socket', async (_request, _socket, _head, signal) => wait('ws', signal)),
-        ];
-        return async () => {
-          await Promise.all(dispose.map(fn => fn()));
-          mark('app:disposed');
-        };
+        yield routes.register('GET', '/api/extensions/drain/wait', ({ signal }) => wait('http', signal));
+        yield routes.register('POST', '/api/extensions/drain/body', async ({ body }) => {
+          mark('body:entered');
+          try { return await body(); }
+          finally { mark('body:drained'); }
+        });
+        yield routes.register('POST', '/api/extensions/drain/disable', async ({ signal }) => {
+          await ctx.harnessProfile.update({ plugins: [{ id: 'drain', disabled: true }] }, signal);
+          return { disabled: true };
+        });
+        yield ctx.harnessUpgrades.register('/api/extensions/drain/socket', async (_request, _socket, _head, signal) => wait('ws', signal));
       });
     };
 `,
@@ -382,12 +377,9 @@ export const apply = (ctx) => {
       `
 export const inject = ["harnessRoutes"];
 export const apply = (ctx) => {
-      ctx.effect(() => {
-        const dispose = ctx.harnessRoutes.register('POST', '/api/scoped-drain/wait', ({ signal }) => wait('scope', signal));
-        return async () => {
-          await dispose();
-          mark('scope:disposed');
-        };
+      ctx.effect(function* () {
+        yield () => mark('scope:disposed');
+        yield ctx.harnessRoutes.register('POST', '/api/scoped-drain/wait', ({ signal }) => wait('scope', signal));
       });
     };
 `,
@@ -504,4 +496,32 @@ test('an update cannot await another Profile transaction from a live callback', 
   );
   assert.deepEqual(loader.get('reentrant')?.fiber?.effectiveConfig, { value: 1 });
   assert.deepEqual(storedProfile(paths).plugins.find(({ id }) => id === 'reentrant')?.config, { value: 1 });
+});
+
+test('route admission closes before the owner finishes draining its Fiber', async (t) => {
+  const { app, request } = await fixture(t);
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const owner = app.runtime.ctx.plugin({
+    inject: ['harnessRoutes'],
+    apply(ctx) {
+      ctx.harnessRoutes.register('GET', '/api/extensions/draining', () => 'active');
+      void ctx.fiber
+        .run(async () => {
+          entered.resolve();
+          await release.promise;
+        })
+        .catch(() => {});
+    },
+  });
+  await owner;
+  await entered.promise;
+  assert.equal((await request('/extensions/draining')).status, 200);
+  const unloading = owner.dispose();
+  try {
+    assert.equal((await request('/extensions/draining')).status, 404);
+  } finally {
+    release.resolve();
+    await unloading;
+  }
 });

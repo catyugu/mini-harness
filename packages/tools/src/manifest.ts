@@ -1,10 +1,10 @@
-import type { Plugin } from 'mini-harness/cordis';
+import { Service, type Plugin } from 'mini-harness/cordis';
 import { ToolRegistry } from './registry.ts';
 
 const plugin: Plugin.Object = {
   provide: ['harnessTools'],
   apply(ctx) {
-    ctx.provide('harnessTools', new ToolRegistry().service());
+    ctx.provide('harnessTools', Service.track(new ToolRegistry()));
   },
 };
 

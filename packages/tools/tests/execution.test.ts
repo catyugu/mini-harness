@@ -4,12 +4,14 @@ import { Type } from 'typebox';
 import { defineTool } from '../src/api.ts';
 import { executeTools } from '../src/execution.ts';
 import { ToolRegistry } from '../src/registry.ts';
-import { Context } from 'mini-harness/cordis';
+import { Context, Service } from 'mini-harness/cordis';
 import type { ToolDefinition } from '../src/api.ts';
 
 const registered = (tool: ToolDefinition) => {
-  const registry = new ToolRegistry();
-  registry.register(tool, { context: new Context() });
+  const ctx = new Context();
+  ctx.provide('harnessTools', Service.track(new ToolRegistry()));
+  const registry = ctx.harnessTools;
+  registry.register(tool);
   return new Map(registry.list().map((tool) => [tool.name, tool]));
 };
 

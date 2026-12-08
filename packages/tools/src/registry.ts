@@ -1,4 +1,4 @@
-import { ScopedLayers, scopeOf, type ScopeKey } from '@mini-harness/plugin-api/scopes';
+import { ScopedLayers, scopeOf } from '@mini-harness/plugin-api/scopes';
 import { toolNamePattern } from '@mini-harness/llm/vocabulary';
 import { Service, type Context } from 'mini-harness/cordis';
 import {
@@ -14,79 +14,50 @@ function assertAccess(tool: ToolDefinition) {
 }
 
 interface ToolRegistration {
-  name: string;
-  resolve(selection: ToolSelection, caller?: Context): ResolvedTool;
-  visible(resourceId?: string): boolean;
+  definition: ToolDefinition | ToolFactory;
+  owner: Context;
+  signal: AbortSignal;
 }
 
-export class ToolRegistry {
+export class ToolRegistry implements ToolPort {
   private readonly tools = new ScopedLayers<ToolRegistration>();
 
-  service(): ToolPort {
-    const registry = this;
-    return Service.track<ToolPort>({
-      register(definition, provider) {
-        const caller = Service.caller(this);
-        return registry.register(definition, { context: provider ?? caller, scope: scopeOf(caller) });
-      },
-      list(selection) {
-        const caller = Service.caller(this);
-        return registry.list({ scope: scopeOf(caller), ...selection }, caller);
-      },
-    });
-  }
-
-  register(
-    definition: ToolDefinition | ToolFactory,
-    { context: owner, scope }: { context: Context; scope?: ScopeKey },
-  ) {
+  register(definition: ToolDefinition | ToolFactory, provider?: Context) {
+    const target = Service.caller(this);
+    const owner = provider ?? target;
+    const scope = scopeOf(target);
     const { name } = definition;
-    const factory = 'resolve' in definition ? definition : undefined;
     if ('execute' in definition) assertAccess(definition);
     if (!toolNamePattern.test(name)) throw new Error('Invalid tool name: ' + name);
     const lifetime = new AbortController();
-    const activation = owner.fiber.signal;
-    const registry = this;
-    const expired = () => lifetime.signal.aborted || activation.aborted;
-    const entry: ToolRegistration = {
-      name,
-      visible: (resourceId) =>
-        !expired() && (!factory || (resourceId !== undefined && (factory.visible?.(resourceId) ?? true))),
-      resolve(selection, caller) {
-        const tool = factory
-          ? factory.resolve(selection.resourceId!, caller)
-          : (definition as ToolDefinition);
-        if (factory) assertAccess(tool);
-        if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
-        return {
-          ...tool,
-          binding: {
-            provider: owner,
-            signal: lifetime.signal,
-            available: () => registry.selected(name, selection) === entry,
-            allowed: () =>
-              selection.resourceId === undefined ||
-              caller?.get('harnessToolPolicy')?.(selection.resourceId, tool) === true,
-          },
-        };
-      },
+    const signal = AbortSignal.any([lifetime.signal, owner.fiber.signal, target.fiber.signal]);
+    const entry = { definition, owner, signal };
+    const install = () => {
+      const remove = this.tools.add(scope, name, entry);
+      return () => {
+        remove();
+        lifetime.abort(new DOMException('Tool is no longer available: ' + name, 'AbortError'));
+      };
     };
-    const remove = this.tools.add(scope, name, entry);
-    return () => {
-      remove();
-      lifetime.abort(new DOMException('Tool is no longer available: ' + name, 'AbortError'));
-    };
+    return target.effect(() => (target.fiber === owner.fiber ? install() : owner.effect(install)));
   }
 
   private selected(name: string, { scope, resourceId }: ToolSelection) {
     for (const layer of this.tools.chain(scope)) {
       const candidate = layer.get(name);
-      if (candidate?.visible(resourceId)) return candidate;
+      if (!candidate || candidate.signal.aborted) continue;
+      const { definition } = candidate;
+      if (
+        !('resolve' in definition) ||
+        (resourceId !== undefined && (definition.visible?.(resourceId) ?? true))
+      )
+        return candidate;
     }
   }
 
-  list(selection: ToolSelection = {}, caller?: Context) {
-    selection = { ...selection };
+  list(selection: ToolSelection = {}) {
+    const caller = Service.caller(this);
+    selection = { scope: scopeOf(caller), ...selection };
     const names = new Set(
       this.tools
         .chain(selection.scope)
@@ -97,8 +68,24 @@ export class ToolRegistry {
     for (const name of names) {
       const selected = this.selected(name, selection);
       if (!selected) continue;
-      const tool = selected.resolve(selection, caller);
-      if (tool.binding.allowed()) available.push(tool);
+      const { definition, owner, signal } = selected;
+      const tool = 'resolve' in definition ? definition.resolve(selection.resourceId!, caller) : definition;
+      if ('resolve' in definition) assertAccess(tool);
+      if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
+      const allowed = () =>
+        selection.resourceId === undefined ||
+        caller.get('harnessToolPolicy')?.(selection.resourceId, tool) === true;
+      if (allowed()) {
+        available.push({
+          ...tool,
+          binding: {
+            provider: owner,
+            signal,
+            available: () => this.selected(name, selection) === selected,
+            allowed,
+          },
+        });
+      }
     }
     return available;
   }

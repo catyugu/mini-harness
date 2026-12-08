@@ -9,7 +9,7 @@ const plugin: Plugin.Object = {
     const adapter = new PiLlm(store);
     const removeDefaults = await adapter.registerModels();
     ctx.effect(() => removeDefaults);
-    ctx.effect(() => ctx.harnessModels.register(store, adapter, -1));
+    ctx.harnessModels.register(store, adapter, -1);
     ctx.provide('harnessProviderAdministration', store);
   },
 };

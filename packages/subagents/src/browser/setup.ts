@@ -170,8 +170,8 @@ const setup = (ctx: Context) => {
     if (focused) panel.querySelector<HTMLElement>('[data-child-session="' + focused + '"]')?.focus();
   }
 
-  ctx.effect(() => ctx.miniSlots.register('header.context', trail));
-  ctx.effect(() => ctx.miniSlots.register('header.actions', container));
+  ctx.miniSlots.register('header.context', trail);
+  ctx.miniSlots.register('header.actions', container);
   ctx.on('selection/changed', render);
   sessions.subscribe(render, signal);
   render();
@@ -181,7 +181,7 @@ const setup = (ctx: Context) => {
   ctx.effect(() => () => clearInterval(timer));
   const renderChildTool = childToolCard(ctx);
   for (const name of ['spawn', 'fork']) {
-    ctx.effect(() => ctx.miniMessages.registerRecord(toolRecordOwner, name, renderChildTool));
+    ctx.miniMessages.registerRecord(toolRecordOwner, name, renderChildTool);
   }
 };
 export default {

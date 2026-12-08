@@ -31,33 +31,31 @@ export function setup(ctx: Context) {
     order: 400,
     render: ({ cwd }) => loader.prompt(typeof cwd === 'string' ? cwd : undefined),
   };
-  ctx.effect(() => ctx.harnessPrompt.register(skillPrompt));
-  ctx.effect(() =>
-    ctx.harnessTools.register({
-      name: 'load_skill',
-      resolve: (sessionId) =>
-        defineTool({
-          name: 'load_skill',
-          access: 'always',
-          label: 'Load skill',
-          description: 'Read the instructions for an available skill by name.',
-          parameters: Type.Object(
-            { name: Type.String({ minLength: 1, maxLength: 64 }) },
-            { additionalProperties: false },
-          ),
-          async execute({ name }, { signal }) {
-            signal.throwIfAborted();
-            const skill = await loader.load(sessions.workspacePath(sessionId), name);
-            signal.throwIfAborted();
-            return {
-              state: 'finished',
-              content: [{ type: 'text', text: skillInstruction(skill) }],
-              details: { skill: skill.name },
-            };
-          },
-        }),
-    }),
-  );
+  ctx.harnessPrompt.register(skillPrompt);
+  ctx.harnessTools.register({
+    name: 'load_skill',
+    resolve: (sessionId) =>
+      defineTool({
+        name: 'load_skill',
+        access: 'always',
+        label: 'Load skill',
+        description: 'Read the instructions for an available skill by name.',
+        parameters: Type.Object(
+          { name: Type.String({ minLength: 1, maxLength: 64 }) },
+          { additionalProperties: false },
+        ),
+        async execute({ name }, { signal }) {
+          signal.throwIfAborted();
+          const skill = await loader.load(sessions.workspacePath(sessionId), name);
+          signal.throwIfAborted();
+          return {
+            state: 'finished',
+            content: [{ type: 'text', text: skillInstruction(skill) }],
+            details: { skill: skill.name },
+          };
+        },
+      }),
+  });
 }
 
 declare module 'mini-harness/cordis' {

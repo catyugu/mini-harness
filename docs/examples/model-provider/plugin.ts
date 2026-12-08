@@ -48,5 +48,5 @@ const adapter: LlmAdapter = {
 };
 
 export function apply(ctx: Context) {
-  ctx.effect(() => ctx.harnessModels.register(source, adapter));
+  ctx.harnessModels.register(source, adapter);
 }

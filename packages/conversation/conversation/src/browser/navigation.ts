@@ -41,7 +41,7 @@ export function sessionNavigation(ctx: Context) {
       <span id="selectedCount" aria-live="polite"></span>
     </div>
   </div>`);
-  ctx.effect(() => ctx.miniSlots.register('sidebar.navigation', panel));
+  ctx.miniSlots.register('sidebar.navigation', panel);
   const { element, value } = scopedElements(panel);
   const title = document.createElement('input');
   title.name = 'title';
@@ -56,7 +56,7 @@ export function sessionNavigation(ctx: Context) {
   save.type = 'submit';
   renameForm.append(field('Title', title), status, save);
   const renameDialog = dialog('Rename conversation', renameForm);
-  ctx.effect(() => ctx.miniSlots.register('dialog.root', renameDialog));
+  ctx.miniSlots.register('dialog.root', renameDialog);
   let renaming: string;
   const selection = new Set<string>(),
     expanded = new Set<string>();
@@ -76,7 +76,7 @@ export function sessionNavigation(ctx: Context) {
   removeAction.dataset.danger = 'true';
   removeAction.prepend(icon('trash'));
   menu.append(renameAction, removeAction);
-  ctx.effect(() => ctx.miniSlots.register('dialog.root', menu));
+  ctx.miniSlots.register('dialog.root', menu);
   let activeMenu: { trigger: HTMLElement; lifetime: AbortController } | undefined;
 
   function closeMenu() {

@@ -19,7 +19,7 @@ const setup = async (ctx: Context) => {
       protocols: ProtocolInfo[];
     }>(ctx, '/models'),
   );
-  ctx.effect(() => ctx.miniProjections.register('models', state));
+  ctx.miniProjections.register('models', state);
   await state.refresh();
   const models: ModelsData = {
     get: state.get,

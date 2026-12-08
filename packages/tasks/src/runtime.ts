@@ -28,7 +28,7 @@ export class TaskRuntime implements TaskPort {
   constructor(private readonly context: Context) {}
 
   get sealed() {
-    return this.closing;
+    return this.closing || this.context.fiber.signal.aborted;
   }
 
   active(lane: string) {
@@ -37,30 +37,9 @@ export class TaskRuntime implements TaskPort {
     )?.handle;
   }
 
-  service(): TaskPort {
-    const runtime = this;
-    return Service.track<TaskPort>({
-      get sealed() {
-        return runtime.sealed;
-      },
-      active: runtime.active.bind(runtime),
-      start<T>(options: TaskOptions, execute: (context: TaskContext) => Promise<T>) {
-        return runtime.start({ ...options, provider: options.provider ?? Service.caller(this) }, execute);
-      },
-      get: runtime.get.bind(runtime),
-      list: runtime.list.bind(runtime),
-      cancel: runtime.cancel.bind(runtime),
-      wait(id, signal) {
-        const lifetime = Service.caller(this).fiber.signal;
-        return runtime.wait(id, signal ? AbortSignal.any([signal, lifetime]) : lifetime);
-      },
-      removeOwner: runtime.removeOwner.bind(runtime),
-    });
-  }
-
   start<T>(options: TaskOptions, execute: (context: TaskContext) => Promise<T>): TaskHandle<T> {
-    if (this.closing) throw new Error('Task runtime is closing');
-    const { signal: lifetime, provider = this.context, pool, onEvent, owner, lane } = options;
+    if (this.sealed) throw new Error('Task runtime is closing');
+    const { signal: lifetime, provider = Service.caller(this), pool, onEvent, owner, lane } = options;
     if (this.removing.has(owner)) throw new Error('Task owner has been removed');
     if (lane !== undefined && this.active(lane)) throw new Error('Task lane is already occupied');
     const controller = new AbortController();
@@ -181,12 +160,10 @@ export class TaskRuntime implements TaskPort {
       }
       return settle(outcome);
     };
-    const result = Promise.resolve().then(() =>
-      provider.fiber.run(run, signal).catch((error) => {
-        if (terminal(snapshot.state)) throw error;
-        return settle({ error });
-      }),
-    );
+    const result = provider.fiber.run(run, signal).catch((error) => {
+      if (terminal(snapshot.state)) throw error;
+      return settle({ error });
+    });
     const handle: TaskHandle<T> = {
       id: snapshot.id,
       signal,
@@ -235,19 +212,20 @@ export class TaskRuntime implements TaskPort {
   wait(id: string, signal?: AbortSignal): Promise<TaskSnapshot> {
     const entry = this.entries.get(id);
     if (!entry) return Promise.reject(new Error('Task not found: ' + id));
-    return this.waitForEntry(entry, signal);
+    const lifetime = Service.caller(this).fiber.signal;
+    return this.waitForEntry(entry, signal ? AbortSignal.any([signal, lifetime]) : lifetime);
   }
 
-  private waitForEntry({ handle, snapshot }: Entry, signal?: AbortSignal): Promise<TaskSnapshot> {
+  private waitForEntry({ handle, snapshot }: Entry, signal: AbortSignal): Promise<TaskSnapshot> {
     return new Promise((resolve, reject) => {
       const finish = () => {
-        signal?.removeEventListener('abort', cancel);
+        signal.removeEventListener('abort', cancel);
         resolve(handle.snapshot());
       };
-      const cancel = () => (terminal(snapshot.state) ? finish() : reject(signal?.reason));
+      const cancel = () => (terminal(snapshot.state) ? finish() : reject(signal.reason));
       if (terminal(snapshot.state)) return finish();
-      if (signal?.aborted) return cancel();
-      signal?.addEventListener('abort', cancel, { once: true });
+      if (signal.aborted) return cancel();
+      signal.addEventListener('abort', cancel, { once: true });
       void handle.result.then(finish, finish);
     });
   }

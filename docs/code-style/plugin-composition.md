@@ -1,0 +1,47 @@
+# Native plugin composition contracts
+
+These rules apply to built-in and installed plugins on both server and browser. See [Cordis](../cordis.md) for framework semantics, [architecture](../architecture.md) for system boundaries, and the owning packages for domain contracts.
+
+## Services and behavior
+
+- Declare required services with `inject` and supplied services with `provide`. Let Cordis control activation. Use `ctx.get()` only for optional or runtime-selected capabilities; reject missing required providers at admission. Never poll for injection, import another plugin's private implementation or silently fall back to a parent provider.
+- Service contracts expose domain operations and readonly state. Provider, contract and consumer are roles, not a requirement for separate packages or forwarding services. Built-in and external plugins use the same contracts.
+
+| Interaction                                                 | Mechanism                       |
+| ----------------------------------------------------------- | ------------------------------- |
+| Invoke a domain operation                                   | Service method                  |
+| Replace a capability                                        | Service provision and isolation |
+| Contribute independent capabilities                         | Domain registration             |
+| Notify synchronous listeners                                | `ctx.emit()`                    |
+| Await independent participants or isolate listener failures | `ctx.parallel()`                |
+| Await ordered participants with short circuit               | `ctx.serial()`                  |
+| Select the first synchronous decision                       | `ctx.bail()`                    |
+| Wrap or replace behavior                                    | `ctx.waterfall()`               |
+| Transform values                                            | Explicit domain transform       |
+| Preserve facts across restarts                              | Durable record                  |
+
+- The semantic owner declares typed, namespaced extension points with explicit selection, scope, conflict, error and cancellation semantics where applicable. Do not turn a required transaction into a broadcast or add hooks without a demonstrated need.
+- `emit` does not await promises. `parallel` invokes independent listeners and aggregates failures. `serial` and `bail` stop on a value other than `false`, `null` or `undefined`. Waterfall listeners may invoke their continuation at most once. Do not build another event bus or middleware framework.
+
+## Contributions and scope
+
+- Domain registries own contribution identity, selection, ordering and conflicts. Bind ordinary registrations directly to the caller with native effects; do not wrap an already-owned registration in another effect. Use an explicitly owned effect when the resource must settle before registration withdrawal.
+- A contribution to another Fiber disappears when either activation ends. Pass the contributor explicitly when caller tracing identifies only the target. Early removal must revoke admission and be safe with ordinary disposal. Do not cache stale bindings or introduce a universal registry.
+- Application, workspace, session, run and view lifetimes are distinct. Use Cordis Context and isolation; the domain owner defines resource ancestry. Service inheritance is not contribution selection, and scope routing is not authorization.
+
+## Resource ownership and lifetime
+
+- Every mutable state, listener, timer, process, pending operation and render resource has one authoritative owner and the smallest relevant lifetime. Mutate through that owner's operations. Expose readonly snapshots, not writable internal references.
+- Use `ctx.fiber.run(work, requestSignal)` for activation-owned asynchronous work. Seal admission, cancel, await settlement, then release dependencies. A concurrent cleanup joins work already in progress. Failed setup releases acquired resources without publishing partial state. Do not create a second task or lifecycle manager.
+- Domain deletion waits for the selected resources, not the full plugin lifecycle. A plugin retains its deletion participation until its own resources settle. Browser disconnection and view replacement do not cancel independently owned server work. Durable records and external effects survive plugin unload.
+- Validate external input at the authoritative boundary and rely on internal invariants. Nullable fields and flags express domain semantics. Read accepted configuration from the Fiber rather than copying it through update listeners. Caches and projections define their source, invalidation and reconstruction.
+
+## Cross-domain transactions and facts
+
+- The transaction owner defines admission, preconditions, concurrency, required participation, commit, publication and failure or recovery. Core invariants and security checks cannot depend on optional observers or incidental activation order. Use explicit required participants; do not introduce a generic application coordinator or repository layer.
+- Commands request operations; facts describe committed occurrences. Complete required state updates synchronously or await them before dependent work proceeds. Publish observations after commit, using synchronous notification by default; isolate errors where listener failures must not prevent other participants or make a committed operation appear uncommitted.
+- Runtime events are not durable records. Feature owners interpret their own record payloads and provide presentation; generic record infrastructure does not. Projections are derived views, not business authorities.
+
+## Verification
+
+Verify actual domain behavior, composition, replacement, cancellation and cleanup at the owning or integration layer. Do not retest native Cordis guarantees in every plugin. Delete superseded contracts, callers, tests and documentation together. Prefer subtraction without weakening required behavior or security.

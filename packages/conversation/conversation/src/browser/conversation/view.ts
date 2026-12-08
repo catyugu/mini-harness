@@ -32,13 +32,13 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
         <div id="composerFooter"></div>
       </div>
     </div>`);
-  ctx.effect(() => ctx.miniSlots.register('app.body', view));
+  ctx.miniSlots.register('app.body', view);
   const { element } = scopedElements(view);
-  ctx.effect(() => ctx.miniSlots.define('conversation.composer-view', element('composerOutlet'), 'single'));
-  ctx.effect(() => ctx.miniSlots.define('conversation.composer-footer', element('composerFooter')));
-  ctx.effect(() => ctx.miniSlots.define('conversation.history', element('conversationHistory'), 'single'));
-  ctx.effect(() => ctx.miniSlots.define('conversation.composer-header', element('composerHeader')));
-  ctx.effect(() => ctx.miniSlots.define('workspace.welcome', element('workspaceWelcome'), 'single'));
+  ctx.miniSlots.define('conversation.composer-view', element('composerOutlet'), 'single');
+  ctx.miniSlots.define('conversation.composer-footer', element('composerFooter'));
+  ctx.miniSlots.define('conversation.history', element('conversationHistory'), 'single');
+  ctx.miniSlots.define('conversation.composer-header', element('composerHeader'));
+  ctx.miniSlots.define('workspace.welcome', element('workspaceWelcome'), 'single');
   const showRun = createRunSummary(element('runSummary'), (dispose) => ctx.effect(() => dispose));
   let previous: ReturnType<typeof runs.get> | undefined;
   const welcome = element('welcome');

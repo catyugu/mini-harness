@@ -11,12 +11,15 @@ import {
 } from './api.ts';
 import type { ModelChoice, ModelSummary } from './vocabulary.ts';
 
-type Contribution = {
-  adapter: LlmAdapter;
+type ContributionInput = {
   priority: number;
   owner: Context;
-  scope?: ScopeKey;
-} & ({ source: ModelSource } | { accepts(model: Readonly<ModelChoice>): boolean });
+} & (
+  | { source: ModelSource; adapter: LlmAdapter }
+  | { adapter: LlmAdapter & { accepts(model: Readonly<ModelChoice>): boolean } }
+);
+
+type Contribution = ContributionInput & { scope?: ScopeKey; signal: AbortSignal };
 
 async function* streamAdapter(adapter: LlmAdapter, request: LlmRequest) {
   try {
@@ -39,7 +42,7 @@ const plugin: Plugin.Object = {
     ctx.on('models/source-changed', changed);
 
     const visible = (caller: Context) =>
-      rankScoped(scopeOf(caller), contributions).filter(({ owner }) => !owner.fiber.signal.aborted);
+      rankScoped(scopeOf(caller), contributions).filter(({ signal }) => !signal.aborted);
     function match(ordered: Contribution[], model: ModelChoice) {
       let selected: Contribution | undefined;
       let definition: { entry: Contribution; model: ResolvedModel } | undefined;
@@ -49,7 +52,7 @@ const plugin: Plugin.Object = {
           if (!resolved) continue;
           if (definition && sameRank(definition.entry, entry)) return;
           definition ??= { entry, model: resolved };
-        } else if (!entry.accepts(model)) continue;
+        } else if (!entry.adapter.accepts(model)) continue;
         if (selected && sameRank(selected, entry)) return;
         selected ??= entry;
       }
@@ -58,14 +61,12 @@ const plugin: Plugin.Object = {
     function bind({ transport, definition }: NonNullable<ReturnType<typeof match>>): ModelBinding {
       const { adapter, owner } = transport;
       const { model, capabilities } = definition.model;
-      const signals = [owner.fiber.signal, definition.entry.owner.fiber.signal];
+      const signals = [transport.signal, definition.entry.signal];
       function requestSignal(request: LlmRequest) {
         if (request.model.provider !== model.provider || request.model.id !== model.id)
           throw new Error('Request does not match its selected model');
         const signal = AbortSignal.any([request.signal, ...signals]);
         signal.throwIfAborted();
-        if (!contributions.has(transport) || !contributions.has(definition.entry))
-          throw new Error('Selected model contribution was removed');
         return signal;
       }
       return {
@@ -101,19 +102,29 @@ const plugin: Plugin.Object = {
         }
       }
     }
-    function add(entry: Contribution) {
-      contributions.add(entry);
-      changed('catalog');
-      return () => {
-        if (contributions.delete(entry)) changed('catalog');
-      };
+    function add(input: ContributionInput) {
+      return input.owner.effect(() => {
+        const lifetime = new AbortController();
+        const entry = {
+          ...input,
+          scope: scopeOf(input.owner),
+          signal: AbortSignal.any([lifetime.signal, input.owner.fiber.signal]),
+        };
+        contributions.add(entry);
+        changed('catalog');
+        return () => {
+          contributions.delete(entry);
+          lifetime.abort(new Error('Selected model contribution was removed'));
+          changed('catalog');
+        };
+      });
     }
     ctx.provide(
       'harnessModels',
       Service.track<ModelCatalogPort>({
         register(source, adapter, priority = 0) {
           const owner = Service.caller(this);
-          return add({ source, adapter, priority, owner, scope: scopeOf(owner) });
+          return add({ source, adapter, priority, owner });
         },
         list() {
           return Array.from(models(visible(Service.caller(this))), ({ model }) => model);
@@ -121,15 +132,20 @@ const plugin: Plugin.Object = {
         async available() {
           const caller = Service.caller(this);
           const lists = await Promise.all(
-            visible(caller).flatMap((entry) =>
-              'source' in entry
-                ? [
-                    Promise.resolve(entry.source.available?.() ?? entry.source.list()).then(
-                      (list) => [entry, list] as const,
-                    ),
-                  ]
-                : [],
-            ),
+            visible(caller)
+              .filter((entry) => 'source' in entry)
+              .map(async (entry) => {
+                try {
+                  const list = await entry.owner.fiber.run(
+                    () => entry.source.available?.() ?? entry.source.list(),
+                    entry.signal,
+                  );
+                  return [entry, list] as const;
+                } catch (error) {
+                  if (!entry.signal.aborted) throw error;
+                  return [entry, [] as ModelSummary[]] as const;
+                }
+              }),
           );
           return Array.from(models(visible(caller), new Map(lists)), ({ model }) => model);
         },
@@ -144,13 +160,7 @@ const plugin: Plugin.Object = {
         },
         registerOverride(adapter, priority = 0) {
           const owner = Service.caller(this);
-          return add({
-            adapter,
-            accepts: (model) => adapter.accepts(model),
-            priority,
-            owner,
-            scope: scopeOf(owner),
-          });
+          return add({ adapter, priority, owner });
         },
       }),
     );

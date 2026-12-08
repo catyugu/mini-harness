@@ -12,7 +12,7 @@ The [Conversation Titles](../../packages/conversation/conversation-title/README.
 
 New work resolves session/workspace identity and configured scopes before using services. Editing a persisted user message checks its branch identity and selects a new branch. Queued messages have stable delivery IDs. A browser may reconnect to live run replay without creating new work.
 
-Session deletion marks affected resources unavailable and drains work, then commits catalog removal with the cleanup journal before removing configured scopes and stored history and attachments. Recovery finishes journaled cleanup. Workspace removal cascades through its sessions but does not delete project directories. There is no archive operation. See the owning packages for lifecycle contracts.
+Session deletion marks affected resources unavailable and awaits registered resource participants (including participants draining during plugin disposal), then commits catalog removal with the cleanup journal before removing configured scopes and stored history and attachments. Recovery finishes journaled cleanup. Workspace removal invokes the current session removal authority before committing its catalog change; it rejects removal when that authority is absent. It does not delete project directories. There is no archive operation. See the owning packages for lifecycle contracts.
 
 Forks stay readable after deletion of their source. Sessions copies the selected History path, current keyed State and referenced uploads before publication. Execution records stay in the source.
 

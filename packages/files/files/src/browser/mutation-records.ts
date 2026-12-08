@@ -73,18 +73,16 @@ function editInput({ arguments: args }: ToolView) {
 
 export function registerMutationRecords(ctx: Context) {
   for (const [name, input] of Object.entries({ write: writeInput, edit: editInput })) {
-    ctx.effect(() =>
-      ctx.miniMessages.registerRecord(
-        toolRecordOwner,
-        name,
-        toolCard({
-          summary: fileSummary,
-          input: (tool) => {
-            if (tool.state === 'running') return null;
-            if (tool.state === 'finished') return input(tool);
-          },
-        }),
-      ),
+    ctx.miniMessages.registerRecord(
+      toolRecordOwner,
+      name,
+      toolCard({
+        summary: fileSummary,
+        input: (tool) => {
+          if (tool.state === 'running') return null;
+          if (tool.state === 'finished') return input(tool);
+        },
+      }),
     );
   }
 }
