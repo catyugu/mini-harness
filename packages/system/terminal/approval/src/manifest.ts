@@ -68,11 +68,11 @@ function setup(ctx: Context) {
       : undefined,
   );
   ctx.on('session/log-fault', (id) => settleSession(id, 'cancelled'));
-  sessions.registerResources({
-    drain(ids = [...new Set([...pending.values()].map(({ info }) => info.sessionId))]) {
+  ctx.effect(() => sessions.registerResources({
+    drain(ids) {
       for (const id of ids) settleSession(id, 'cancelled');
     },
-  });
+  }));
 
   const service: ApprovalService = {
     getMode,
@@ -83,8 +83,10 @@ function setup(ctx: Context) {
       if (mode === 'automatic') settleSession(id, 'automatic');
       ctx.emit('approval/mode-changed', id, mode);
     },
-    async request(sessionId, request, { signal, assertAllowed }, execute) {
+    async request(sessionId, request, { signal: requestSignal, assertAllowed }, execute) {
+      const signal = AbortSignal.any([requestSignal, ctx.fiber.signal]);
       function validate() {
+        signal.throwIfAborted();
         assertAllowed();
         sessions.assertAvailable(sessionId);
         if (sessions.logError(sessionId))

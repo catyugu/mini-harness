@@ -95,10 +95,12 @@ export class ConversationExecution implements ConversationExecutionPort {
         lane,
         ...options,
         onEvent: (event) => this.taskChanged(id, event),
-        provider,
-        signal: AbortSignal.any([provider.fiber.signal, this.ctx.fiber.signal]),
+        provider: this.ctx,
+        signal: provider.fiber.signal,
       },
-      (task) => this.withRunContext(id, task, (ctx) => work(ctx, task)),
+      (task) => this.withRunContext(id, task, (ctx) =>
+        provider.fiber === this.ctx.fiber ? work(ctx, task) : task.runIn(provider, () => work(ctx, task)),
+      ),
     );
   }
 

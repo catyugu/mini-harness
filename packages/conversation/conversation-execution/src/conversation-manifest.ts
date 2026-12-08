@@ -15,12 +15,12 @@ const plugin: Plugin.Object = {
       if (record.type === 'plugin-record' && record.namespace !== transcriptNamespace)
         return execution.currentRun(id)?.id;
     });
-    catalog.registerResources({
+    ctx.effect(() => catalog.registerResources({
       busy: (id) => execution.busy(id),
-      async drain(ids = catalog.list().map(({ id }) => id)) {
+      async drain(ids) {
         await Promise.all(ids.map((id) => execution.remove(id)));
       },
-    });
+    }));
     ctx.on('session/changed', ({ id, commit }) => {
       if (commit) execution.committed(id, commit);
     });

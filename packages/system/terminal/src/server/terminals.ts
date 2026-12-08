@@ -54,24 +54,25 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
     refreshes.set(workspace, timer);
   }
 
-  sessions.registerResources({
-    async drain(ids) {
-      if (!ids) {
-        for (const timer of refreshes.values()) clearTimeout(timer);
-        refreshes.clear();
+  async function closeAll(selected: Terminal[]) {
+    const settled = await Promise.allSettled(selected.map(close));
+    const errors = settled.flatMap((result) => result.status === 'rejected' ? [result.reason] : []);
+    if (errors.length) throw new AggregateError(errors, 'Terminal cleanup failed');
+  }
+
+  ctx.effect(() => {
+    const unregister = sessions.registerResources({
+      drain: (ids) => closeAll([...terminals.values()].filter(({ sessionId }) => ids.includes(sessionId))),
+    });
+    return async () => {
+      for (const timer of refreshes.values()) clearTimeout(timer);
+      refreshes.clear();
+      try {
+        await closeAll([...terminals.values()]);
+      } finally {
+        unregister();
       }
-      const settled = await Promise.allSettled(
-        [...terminals.values()].filter(({ sessionId }) => !ids || ids.includes(sessionId)).map(close),
-      );
-      const errors = settled.filter(
-        (result): result is PromiseRejectedResult => result.status === 'rejected',
-      );
-      if (errors.length)
-        throw new AggregateError(
-          errors.map(({ reason }) => reason),
-          'Terminal cleanup failed',
-        );
-    },
+    };
   });
   ctx.on('conversation/permission-changed', (id, mode) => {
     if (mode === 'readOnly') mine(id).filter(isOperable).forEach(retire);
@@ -109,6 +110,7 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
       access: ApprovalGrant,
       start: NonNullable<ProcessPort['startTerminal']>,
     ) {
+      owner.throwIfAborted();
       if (mine(id).length >= maxTerminals)
         throw new DomainError('conflict', 'Close a terminal before opening another in this conversation');
       const child = start(command, owner);

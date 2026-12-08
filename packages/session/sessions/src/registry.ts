@@ -6,7 +6,7 @@ import {
   type SessionLogPort,
   type SessionLogReader,
 } from './log-api.ts';
-import { Service, type Context } from 'mini-harness/cordis';
+import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import { randomUUID } from 'node:crypto';
@@ -73,18 +73,10 @@ export class SessionRegistry implements Sessions {
   }
 
   registerResources(resources: SessionResources) {
-    const owner = Service.caller(this);
-    const participant = { ...resources };
-    owner.effect(() => {
-      this.resources.add(participant);
-      return async () => {
-        try {
-          await participant.drain();
-        } finally {
-          this.resources.delete(participant);
-        }
-      };
-    });
+    this.resources.add(resources);
+    return () => {
+      this.resources.delete(resources);
+    };
   }
 
   private busy(id: string) {

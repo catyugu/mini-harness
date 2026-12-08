@@ -56,8 +56,7 @@ export interface SessionHistoryPosition {
 /** Resources that must settle before a session log or its storage can be removed. */
 export interface SessionResources {
   busy?(id: string): boolean;
-  /** With no IDs, drain all resources during the contributing activation's disposal. */
-  drain(ids?: readonly string[]): void | Promise<void>;
+  drain(ids: readonly string[]): void | Promise<void>;
 }
 
 /** The application conversation service. */
@@ -90,8 +89,8 @@ export interface Sessions {
   assertAvailable(id: string): SessionRecord;
   export(ids: string[]): (SessionRecord & { log: string; attachments: Record<string, string> })[];
   delete(ids: string[]): Promise<string[]>;
-  /** Register a resource participant for the calling activation, including its drain phase. */
-  registerResources(resources: SessionResources): void;
+  /** Register deletion participation until the owner has settled its resources. */
+  registerResources(resources: SessionResources): () => void;
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
   /** Admit new work with assertAvailable. Active work may use its open log while draining. */
   log(id: string): SessionLogPort;

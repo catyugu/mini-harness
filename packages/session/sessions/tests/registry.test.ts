@@ -340,37 +340,30 @@ test('session removal waits for resource participants even while their Fibers un
   const sessions = new SessionRegistry(ctx, new MemorySessionPersistence());
   ctx.provide('harnessSessions', Service.track(sessions));
   const { id } = await sessions.create();
-  const disposing = Promise.withResolvers<void>();
-  const deleting = Promise.withResolvers<void>();
   const hold = Promise.withResolvers<void>();
+  const disposed = Promise.withResolvers<void>();
   const participant = ctx.inject(['harnessSessions'], (plugin) => {
-    plugin.harnessSessions.registerResources({
-      async drain(ids) {
-        if (ids) {
-          assert.deepEqual(ids, [id]);
-          deleting.resolve();
-        } else disposing.resolve();
+    plugin.effect(() => {
+      const unregister = plugin.harnessSessions.registerResources({
+        drain: () => disposed.promise,
+      });
+      return async () => {
         await hold.promise;
-      },
+        disposed.resolve();
+        unregister();
+      };
     });
   });
   await participant;
   const unloading = participant.dispose();
+  const deletion = sessions.delete([id]);
   try {
-    await disposing.promise;
-    const deletion = sessions.delete([id]);
-    try {
-      await deleting.promise;
-      assert.ok(sessions.get(id));
-      assert.throws(() => sessions.assertAvailable(id), /being deleted/);
-    } finally {
-      hold.resolve();
-      await deletion;
-    }
-    assert.equal(sessions.get(id), undefined);
+    assert.ok(sessions.get(id));
+    assert.throws(() => sessions.assertAvailable(id), /being deleted/);
   } finally {
     hold.resolve();
-    await unloading;
+    await Promise.all([unloading, deletion]);
     sessions.dispose();
   }
+  assert.equal(sessions.get(id), undefined);
 });
