@@ -3,11 +3,18 @@ import { onView } from '@mini-harness/ui-runtime/view-events';
 import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { PluginSettingsRenderer, SettingsContribution, SettingsSection } from './api.ts';
 
-interface Entry {
+type Section = {
+  id: string;
+  title: string;
+  icon: SettingsSection['icon'];
+  order: number;
+};
+
+type Entry = {
   sectionId: string;
   order: number;
   node: HTMLElement;
-}
+};
 
 export class SettingsRegistry {
   constructor(private readonly ctx: Context) {}
@@ -64,7 +71,7 @@ export class SettingsRegistry {
     refresh();
   }
 
-  private readonly definitions = new Map<string, SettingsSection>();
+  private readonly definitions = new Map<string, Section>();
   private readonly entries = new Map<string, Entry>();
 
   registerSection({ id, ...metadata }: SettingsSection) {
@@ -73,11 +80,11 @@ export class SettingsRegistry {
     if (!validId.test(id) || this.definitions.has(id))
       throw new Error('Invalid or duplicate settings section: ' + id);
     signal.throwIfAborted();
-    const update = (next: Omit<SettingsSection, 'id'>) => {
+    const update = ({ title, icon, order = 100 }: Omit<SettingsSection, 'id'>) => {
       signal.throwIfAborted();
-      if (!next.title.trim() || !Number.isFinite(next.order ?? 100))
+      if (!title.trim() || !Number.isFinite(order))
         throw new Error('Invalid settings section metadata: ' + id);
-      this.definitions.set(id, { ...next, id });
+      this.definitions.set(id, { id, title, icon, order });
       this.sectionsChanged();
     };
     owner.effect(() => {
@@ -135,7 +142,7 @@ export class SettingsRegistry {
       groups.set(sectionId, nodes);
     }
     return [...this.definitions.values()]
-      .sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id))
+      .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
       .flatMap((section) => {
         const nodes = groups.get(section.id);
         return nodes ? [{ section, nodes }] : [];

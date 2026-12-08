@@ -6,10 +6,10 @@ import { modelCapacity, providerIdPattern, type ProviderModelDefinition } from '
 import type { CatalogModel } from './store-api.ts';
 import { protocols } from './protocols.ts';
 
-export interface ProviderConnection {
+export type ProviderConnection = {
   api: string;
   baseUrl: string;
-}
+};
 
 type RecordValue = Record<string, unknown>;
 export type ProviderOverride = {
