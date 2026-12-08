@@ -64,7 +64,8 @@ export function setup(ctx: Context) {
         const dialect = shells.select(args.shell);
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
-        const risk = dangerousCommand(args.command, dialect.id);
+        const approvals = ctx.get('harnessApprovals');
+        const risk = approvals && dangerousCommand(args.command, dialect.id);
         const launch = async (): Promise<ToolResult> => {
           const attachments = args.attachmentIds ?? [];
           assertAllowed();
@@ -122,8 +123,8 @@ export function setup(ctx: Context) {
             if (directory) await rm(directory, { recursive: true, force: true });
           }
         };
-        return risk
-          ? ctx.harnessApprovals.request(
+        return approvals && risk
+          ? approvals.request(
               sessionId,
               {
                 key: JSON.stringify(['shell', dialect.id, dialect.file, cwd, args.command]),

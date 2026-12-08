@@ -21,7 +21,6 @@ export interface ApprovalService {
   ): Promise<T>;
   list(): PendingApproval[];
   decide(id: string, choice: unknown): void;
-  revoke(sessionId: string): Promise<void>;
 }
 
 declare module 'mini-harness/cordis' {
@@ -31,6 +30,5 @@ declare module 'mini-harness/cordis' {
   interface Events {
     'approval/changed'(sessionId: string): void;
     'approval/mode-changed'(sessionId: string, mode: ApprovalMode): void;
-    'approval/revoked'(sessionId: string): void | Promise<void>;
   }
 }

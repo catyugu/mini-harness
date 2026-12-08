@@ -197,7 +197,7 @@ test('a profile can send and observe a run through a replacement conversation vi
         `
 export const inject = [
   'miniSessions', 'miniSelection', 'miniComposer', 'miniRunProjection',
-  'miniModels', 'miniApprovals', 'miniPermissions', 'miniSendingMode', 'miniSlots',
+  'miniModels', 'miniPermissions', 'miniSendingMode', 'miniSlots',
 ];
 
 export function apply(ctx) {
@@ -221,8 +221,7 @@ export function apply(ctx) {
       );
       if (reply) response.textContent = reply.content[0].text;
     }, signal);
-    send.disabled = !ctx.miniModels.get().models.some((model) => model.configured)
-      || ctx.miniApprovals.get().length !== 0;
+    send.disabled = !ctx.miniModels.get().models.some((model) => model.configured);
     view.append(send, response);
     return view;
   }));
@@ -255,6 +254,29 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));
   const permission = host.url + '/api/sessions/' + id + '/permissions';
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  const approval = page.getByRole('listbox', { name: 'Approval' });
+  await page.getByRole('button', { name: 'Approval: Ask when needed' }).click();
+  await approval.getByRole('option', { name: 'Auto-approve' }).click();
+  await expect(approval).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Approval: Auto-approve' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Approval: Auto-approve' }).click();
+  await approval.getByRole('option', { name: 'Ask when needed' }).click();
+  await expect(approval).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+
+  const approvalDisabled = await page.request.patch(host.url + '/api/settings', {
+    headers,
+    data: { plugins: [{ id: 'approval', disabled: true }] },
+  });
+  expect(approvalDisabled.ok()).toBe(true);
+  await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
+  const approvalEnabled = await page.request.patch(host.url + '/api/settings', {
+    headers,
+    data: { plugins: [{ id: 'approval', disabled: false }] },
+  });
+  expect(approvalEnabled.ok()).toBe(true);
+  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+
   const disabled = await page.request.patch(host.url + '/api/settings', {
     headers,
     data: { plugins: [{ id: 'terminal', disabled: true }] },

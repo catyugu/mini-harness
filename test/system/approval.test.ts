@@ -43,7 +43,7 @@ function approvalTool(ctx: Context, id: string) {
   );
 }
 
-test('Approval owns decisions, grants, revocation, expiry and cancellation without Terminal', async (t) => {
+test('Approval owns decisions, grants, expiry and cancellation without Terminal', async (t) => {
   const { app, request } = await fixture(t);
   await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: true }] });
   const ctx = app.runtime.ctx;
@@ -77,9 +77,7 @@ test('Approval owns decisions, grants, revocation, expiry and cancellation witho
   assert.equal((await pendingApproval(request)).sessionId, child.id);
   await sessions.delete([child.id]);
   await cancelled;
-  assert.equal((await request('/sessions/' + id + '/approvals', 'DELETE')).status, 200);
-  await decide('deny', invoke());
-  const automatic = invoke();
+  const automatic = invoke(id, 'automatic-operation');
   await pendingApproval(request);
   ctx.harnessApprovals.setMode(id, 'automatic');
   assert.equal((await automatic).state, 'finished');
@@ -89,7 +87,7 @@ test('Approval owns decisions, grants, revocation, expiry and cancellation witho
   ctx.harnessConversationPermissions.set(id, 'normal');
   ctx.harnessApprovals.setMode(id, 'standard');
   await app.runtime.configuration.update({ plugins: [{ id: 'approval', config: { timeoutMs: 50 } }] });
-  const expired = await invoke();
+  const expired = await invoke(id, 'expired-operation');
   assert.equal(expired.state, 'denied');
   assert.match(JSON.stringify(expired.content), /approval expired/i);
   assert.deepEqual((await request('/approvals')).body, []);

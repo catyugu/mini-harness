@@ -12,7 +12,6 @@ export interface ApprovalsData {
   mode: ConversationMode<ApprovalMode>;
   subscribe(listener: () => void, signal: AbortSignal): void;
   decide(id: string, choice: ApprovalChoice): Promise<void>;
-  revoke(sessionId: string): Promise<void>;
 }
 
 declare module 'mini-harness/cordis' {
@@ -31,11 +30,6 @@ export async function setupApprovalData(ctx: Context) {
     subscribe: store.subscribe,
     async decide(id, choice) {
       await browserRequest(ctx, '/approvals', payload('POST', { id, choice }));
-    },
-    async revoke(sessionId) {
-      await browserRequest(ctx, '/sessions/' + encodeURIComponent(sessionId) + '/approvals', {
-        method: 'DELETE',
-      });
     },
   });
 }

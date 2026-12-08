@@ -147,12 +147,6 @@ function setup(ctx: Context) {
       entry.settle(choice);
       changed(entry.info.sessionId);
     },
-    async revoke(id) {
-      sessions.assertAvailable(id);
-      save(id, []);
-      settleSession(id, 'cancelled');
-      await ctx.parallel('approval/revoked', id);
-    },
   };
   ctx.provide('harnessApprovals', service);
 }

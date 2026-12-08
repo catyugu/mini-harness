@@ -2,7 +2,7 @@ import type { Context, Plugin } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type {} from '@mini-harness/transport/routes';
 
-export const metadata = { browser: 'packages/conversation/approval/src/browser/setup.js' };
+export const metadata = { browser: 'packages/system/terminal/approval/src/browser/setup.js' };
 
 function setup(ctx: Context) {
   const {
@@ -22,12 +22,6 @@ function setup(ctx: Context) {
       if (typeof input?.id !== 'string')
         throw new DomainError('invalid_input', 'Choose an approval decision');
       approvals.decide(input.id, input.choice);
-      return { ok: true };
-    }),
-  );
-  ctx.effect(() =>
-    routes.register('DELETE', '/api/sessions/:id/approvals', async ({ params }) => {
-      await approvals.revoke(params.id);
       return { ok: true };
     }),
   );

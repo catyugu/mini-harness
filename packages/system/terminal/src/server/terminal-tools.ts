@@ -3,6 +3,7 @@ import { defineTool, type ToolAccess, type ToolContext } from '@mini-harness/too
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
 import type {} from '@mini-harness/approval/api';
+import type { ApprovalGrant } from '@mini-harness/approval/shared';
 import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
 
@@ -76,7 +77,13 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
       if (!provider?.startTerminal)
         throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
       const start = provider.startTerminal.bind(provider);
-      return ctx.harnessApprovals.request(
+      const open = (grant: ApprovalGrant) => {
+        invocation.assertAllowed();
+        return { ...terminals.open(id, dialect.id, command, grant, start), revision: 0 };
+      };
+      const approvals = ctx.get('harnessApprovals');
+      if (!approvals) return open('automatic');
+      return approvals.request(
         id,
         {
           key: 'terminal/open',
@@ -86,7 +93,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
             'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
         },
         invocation,
-        (grant) => ({ ...terminals.open(id, dialect.id, command, grant, start), revision: 0 }),
+        open,
       );
     },
   });
