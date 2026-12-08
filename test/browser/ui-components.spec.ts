@@ -37,14 +37,19 @@ function Details({ signal }) {
 }
 export function apply(ctx) {
   ctx.miniSlots.register('dialog.root', function Fixture({ signal }) {
-    return jsx('section', {
+    const [extra, setExtra] = useState(false);
+    return jsxs('section', {
       'aria-label': 'Action fixture',
       style: { position: 'fixed', top: '50px', left: '16px', width: '560px', zIndex: 5 },
-      children: jsx(OverflowActions, { id: 'fixture-actions', label: 'More actions', actions: [
-        jsx(Button, { children: 'A' }, 'a'),
-        jsx('input', { style: { width: '100%' }, size: 16, 'aria-label': 'Draft' }, 'draft'),
-        jsx(Details, { signal }, 'details'),
-      ] }),
+      children: [
+        jsx(OverflowActions, { id: 'fixture-actions', label: 'More actions', actions: [
+          jsx(Button, { children: 'A' }, 'a'),
+          ...(extra ? [jsx(Button, { children: 'Extra' }, 'extra')] : []),
+          jsx('input', { style: { width: '100%' }, size: 16, 'aria-label': 'Draft' }, 'draft'),
+          jsx(Details, { signal }, 'details'),
+        ] }),
+        jsx(Button, { onClick: () => setExtra(!extra), children: 'Toggle extra' }),
+      ],
     });
   });
 }
@@ -61,14 +66,24 @@ export function apply(ctx) {
   const draft = page.getByRole('textbox', { name: 'Draft' });
   const more = page.getByRole('button', { name: 'More actions' });
   await draft.fill('Unsaved input');
+  const identity = await draft.elementHandle();
+  for (let index = 0; index < 2; index++) {
+    await area.getByRole('button', { name: 'Toggle extra' }).click();
+    await expect(draft).toHaveValue('Unsaved input');
+    expect(await identity?.evaluate((node) => node.isConnected)).toBe(true);
+  }
+  await draft.focus();
   await area.evaluate((node) => (node.style.width = '145px'));
   await expect(more).toBeFocused();
   await expect(area.getByRole('button', { name: 'A', exact: true })).toBeVisible();
   await expect(draft).toBeHidden();
   await more.click();
   const overflow = page.getByRole('region', { name: 'More actions' });
-  await expect(overflow.getByRole('button', { name: 'A', exact: true })).toHaveCount(0);
-  await expect(overflow.getByRole('textbox', { name: 'Draft' })).toHaveValue('Unsaved input');
+  await expect(overflow).toBeVisible();
+  await expect(draft).toHaveValue('Unsaved input');
+  const a = area.getByRole('button', { name: 'A', exact: true });
+  await expect.poll(() => a.evaluate((node) => node.closest('.ui-action-item')?.assignedSlot?.name)).toBe('');
+  await expect.poll(() => draft.evaluate((node) => node.closest('.ui-action-item')?.assignedSlot?.name)).toBe('overflow');
   const details = page.getByRole('button', { name: 'Open details' });
   await details.click();
   const action = page.getByRole('button', { name: 'Detail action' });
@@ -78,7 +93,7 @@ export function apply(ctx) {
   await expect.poll(async () => (await action.boundingBox())?.y ?? 0).toBeGreaterThan(initial + 30);
   await page.keyboard.press('Escape');
   await expect(details).toBeFocused();
-  const anchor = overflow.locator('button', { hasText: 'Open details' });
+  const anchor = details;
   for (const blockedBy of ['inert', 'visibility']) {
     await details.click();
     await expect(action).toBeFocused();

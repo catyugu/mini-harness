@@ -1,5 +1,6 @@
 @layer components {
-  .ui-popover {
+  .ui-popover,
+  .ui-action-group::part(overflow-menu) {
     position: fixed;
     inset: auto;
     margin: 0;
