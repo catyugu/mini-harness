@@ -506,10 +506,12 @@ test('route admission closes before the owner finishes draining its Fiber', asyn
     inject: ['harnessRoutes'],
     apply(ctx) {
       ctx.harnessRoutes.register('GET', '/api/extensions/draining', () => 'active');
-      void ctx.fiber.run(async () => {
-        entered.resolve();
-        await release.promise;
-      }).catch(() => {});
+      void ctx.fiber
+        .run(async () => {
+          entered.resolve();
+          await release.promise;
+        })
+        .catch(() => {});
     },
   });
   await owner;
