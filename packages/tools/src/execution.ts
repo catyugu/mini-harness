@@ -56,7 +56,8 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
         : tool
           ? prepareTool(tool, call.arguments)
           : { rejection: 'Tool is no longer available: ' + call.name };
-      const parallel = !('rejection' in prepared) && (prepared.tool.isConcurrencySafe?.(prepared.args) ?? false);
+      const parallel =
+        !('rejection' in prepared) && (prepared.tool.isConcurrencySafe?.(prepared.args) ?? false);
       yield {
         parallel,
         async run(batchSignal: AbortSignal) {

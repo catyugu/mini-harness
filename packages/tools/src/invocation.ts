@@ -1,6 +1,12 @@
 import { isTextImageContent, toolResultStates } from '@mini-harness/llm/api';
 import { Check } from 'typebox/value';
-import { ToolDenied, type ResolvedTool, type ToolInvocation, type ToolResult, type ToolResultInput } from './api.ts';
+import {
+  ToolDenied,
+  type ResolvedTool,
+  type ToolInvocation,
+  type ToolResult,
+  type ToolResultInput,
+} from './api.ts';
 
 export function toolAvailable(tool: ResolvedTool) {
   return tool.binding.available();
@@ -8,7 +14,10 @@ export function toolAvailable(tool: ResolvedTool) {
 
 export type PreparedTool = { tool: ResolvedTool; args: Record<string, unknown> };
 
-export function prepareTool(tool: ResolvedTool, args: Record<string, unknown>): PreparedTool | { rejection: string } {
+export function prepareTool(
+  tool: ResolvedTool,
+  args: Record<string, unknown>,
+): PreparedTool | { rejection: string } {
   if (!toolAvailable(tool)) return { rejection: 'Tool is no longer available: ' + tool.name };
   if (!Check(tool.parameters, args))
     return { rejection: 'Invalid arguments for ' + tool.name + ': Schema mismatch' };
