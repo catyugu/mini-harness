@@ -24,10 +24,32 @@ export class RunHistory {
   }
 
   remember(record: PluginEntry<RunRecord>) {
-    const { id, sessionId, inputEntryId, answerEntryId, sequence, state, createdAt, startedAt, finishedAt, error } = record.data;
+    const {
+      id,
+      sessionId,
+      inputEntryId,
+      answerEntryId,
+      sequence,
+      state,
+      createdAt,
+      startedAt,
+      finishedAt,
+      error,
+    } = record.data;
     this.records.set(record.key ?? record.id, {
       ...record,
-      data: Object.freeze({ id, sessionId, inputEntryId, answerEntryId, sequence, state, createdAt, startedAt, finishedAt, error }),
+      data: Object.freeze({
+        id,
+        sessionId,
+        inputEntryId,
+        answerEntryId,
+        sequence,
+        state,
+        createdAt,
+        startedAt,
+        finishedAt,
+        error,
+      }),
     });
     this.selected = undefined;
   }

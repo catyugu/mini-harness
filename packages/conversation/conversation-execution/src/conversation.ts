@@ -16,7 +16,14 @@ import {
   inboxProjection,
   inboxRecord,
 } from './inbox.ts';
-import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo, type RunRecord } from './shared/stream.ts';
+import {
+  isRunning,
+  messageModes,
+  recordPublisher,
+  type RunEvent,
+  type RunInfo,
+  type RunRecord,
+} from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { projectTool, type ToolContentProjection } from './tool-projection.ts';
@@ -251,8 +258,8 @@ export class ConversationExecution implements ConversationExecutionPort {
       latest.state === 'failed' &&
       (latest.inputEntryId !== null ||
         this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined))
-      ? true
-      : undefined;
+        ? true
+        : undefined;
     return { ...latest, retryable } satisfies RunInfo;
   }
 
