@@ -231,8 +231,18 @@ function compose(declarations: readonly Declaration[]): ProfileConfiguration {
 }
 
 function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
-  const { id: localId, module, entries, browser, browserFor, styles,
-    required: _required, browserSource: _browserSource, stylesSource: _stylesSource, ...options } = entry;
+  const {
+    id: localId,
+    module,
+    entries,
+    browser,
+    browserFor,
+    styles,
+    required: _required,
+    browserSource: _browserSource,
+    stylesSource: _stylesSource,
+    ...options
+  } = entry;
   const id = prefix + localId;
   if (!module) throw new DomainError('invalid_input', 'Server entry requires a module: ' + id);
   if (module === 'cordis:group') {
@@ -241,7 +251,12 @@ function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
       throw new DomainError('invalid_input', 'A Cordis group declares child entries and isolation: ' + id);
     return { ...group, id, module, entries: (entries ?? []).map((child) => serverEntry(child, id + '/')) };
   }
-  return { ...options, id, module, ...(entries ? { entries: entries.map((child) => serverEntry(child, id + '/')) } : {}) };
+  return {
+    ...options,
+    id,
+    module,
+    ...(entries ? { entries: entries.map((child) => serverEntry(child, id + '/')) } : {}),
+  };
 }
 
 function serverEntries(settings: ProfileConfiguration): EntryOptions[] {
