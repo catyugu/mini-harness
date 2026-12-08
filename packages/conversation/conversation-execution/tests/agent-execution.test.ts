@@ -164,10 +164,7 @@ function queueInput(
   id: string,
   text: string,
   mode: InboxItem['mode'],
-  {
-    attachments = [],
-    ...options
-  }: ModelOptions & { attachments?: Attachment[] } = {},
+  { attachments = [], ...options }: ModelOptions & { attachments?: Attachment[] } = {},
 ) {
   const log = sessions.log(id);
   const model = options.model ?? projectTimeline(log, log.leafId).model;

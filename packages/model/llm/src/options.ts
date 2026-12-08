@@ -1,7 +1,13 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { isThinkingLevel, type ModelOptions } from './vocabulary.ts';
 
-export function parseModelOptions({ model, thinkingLevel }: { model?: unknown; thinkingLevel?: unknown }): ModelOptions {
+export function parseModelOptions({
+  model,
+  thinkingLevel,
+}: {
+  model?: unknown;
+  thinkingLevel?: unknown;
+}): ModelOptions {
   const options: ModelOptions = {};
   if (thinkingLevel !== undefined) {
     if (thinkingLevel !== 'default' && !isThinkingLevel(thinkingLevel))
