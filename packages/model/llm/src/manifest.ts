@@ -105,9 +105,10 @@ const plugin: Plugin.Object = {
     function add(input: ContributionInput) {
       return input.owner.effect(() => {
         const lifetime = new AbortController();
+        const scope = scopeOf(input.owner);
         const entry = {
           ...input,
-          scope: scopeOf(input.owner),
+          ...(scope === undefined ? {} : { scope }),
           signal: AbortSignal.any([lifetime.signal, input.owner.fiber.signal]),
         };
         contributions.add(entry);

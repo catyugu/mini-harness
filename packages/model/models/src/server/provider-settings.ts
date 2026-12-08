@@ -112,9 +112,9 @@ function parseModel(entry: RecordValue): ModelConfig {
     maxTokens,
     ...(thinkingLevelMap === undefined
       ? {}
-      : { thinkingLevelMap: thinkingLevelMap as ModelConfig['thinkingLevelMap'] }),
-    ...(compat === undefined ? {} : { compat: compat as ModelConfig['compat'] }),
-    ...(cost === undefined ? {} : { cost: cost as ModelConfig['cost'] }),
+      : { thinkingLevelMap: thinkingLevelMap as NonNullable<ModelConfig['thinkingLevelMap']> }),
+    ...(compat === undefined ? {} : { compat: compat as NonNullable<ModelConfig['compat']> }),
+    ...(cost === undefined ? {} : { cost: cost as NonNullable<ModelConfig['cost']> }),
   };
 }
 
@@ -148,8 +148,8 @@ export function parseCustom(id: string, value: unknown): CustomConfig {
     api,
     baseUrl: endpoint(entry.baseUrl),
     models,
-    apiKey: entry.apiKey,
-    headers: headers as CustomConfig['headers'],
+    ...(entry.apiKey === undefined ? {} : { apiKey: entry.apiKey }),
+    ...(headers ? { headers: headers as NonNullable<CustomConfig['headers']> } : {}),
   };
 }
 
@@ -157,17 +157,14 @@ export function parseOverride(value: unknown): ProviderOverride {
   const entry = record(value);
   if (!entry) throw invalid('Invalid built-in provider override');
   return {
-    baseUrl: entry.baseUrl === undefined || entry.baseUrl === '' ? undefined : endpoint(entry.baseUrl),
-    models:
-      entry.models === undefined
-        ? undefined
-        : parseModels(
+    ...(entry.baseUrl === undefined || entry.baseUrl === '' ? {} : { baseUrl: endpoint(entry.baseUrl) }),
+    ...(entry.models === undefined ? {} : { models: parseModels(
             entry.models,
             ({ templateId, ...model }): ProviderModelDefinition => ({
               ...parseModel(model),
               ...(templateId === undefined ? {} : { templateId: modelId(templateId) }),
             }),
-          ),
+          ) }),
   };
 }
 

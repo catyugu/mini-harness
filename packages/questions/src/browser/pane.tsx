@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import { type QuestionBatch, callKey, maxCustomLength } from '../shared/questions.ts';
-import type { Answer } from '../shared/schema.ts';
+import type { Answer, Question } from '../shared/schema.ts';
 
 export const questionStatus: Record<QuestionBatch['state'], string> = {
   waiting: 'Awaiting an answer',
@@ -34,18 +34,18 @@ function Deadline({ deadline, time, received }: { deadline: number; time: number
 
 function QuestionPage({
   batch,
-  index,
+  question,
   answer,
   setAnswer,
   hidden,
 }: {
   batch: QuestionBatch;
-  index: number;
+  question: Question;
   answer: Answer | undefined;
   setAnswer(value: Answer | undefined): void;
   hidden: boolean;
 }) {
-  const { text, selection, options, recommended } = batch.questions[index];
+  const { text, selection, options, recommended } = question;
   const single = selection === 'single';
   const custom = answer?.custom;
   const customOpen = custom !== undefined;
@@ -72,7 +72,7 @@ function QuestionPage({
                     if (currentTarget.checked) selected.push(index);
                     const text = single && customOpen ? '' : custom;
                     setAnswer(
-                      selected.length || customOpen ? { options: selected, custom: text } : undefined,
+                      selected.length || customOpen ? { options: selected, ...(text === undefined ? {} : { custom: text }) } : undefined,
                     );
                   }}
                 />
@@ -142,6 +142,8 @@ export function QuestionPane({
   const [error, setError] = useState('');
   const { questions, state } = batch;
   const { page, answers, open } = draft;
+  const question = questions[page];
+  if (!question) throw new Error('Invalid question page');
   const current = answers[page];
   const single = questions.length === 1;
   const queued = state === 'queued';
@@ -195,7 +197,7 @@ export function QuestionPane({
         <QuestionPage
           key={page + ':' + (current === null)}
           batch={batch}
-          index={page}
+          question={question}
           answer={current}
           setAnswer={setAnswer}
           hidden={queued}

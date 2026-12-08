@@ -13,7 +13,7 @@ export const extension = (name: string) =>
     .split('/')
     .at(-1)
     ?.match(/\.([^.]*)$/)?.[1]
-    .toLowerCase() ?? '';
+    ?.toLowerCase() ?? '';
 export const codeExtensions = new Set([
   'ts',
   'tsx',

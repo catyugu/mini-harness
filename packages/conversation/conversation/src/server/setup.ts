@@ -28,17 +28,18 @@ export function setupSessionData(ctx: Context) {
         id: info.id,
         state: info.state,
         createdAt: info.createdAt,
-        finishedAt: info.finishedAt,
-        error: info.error,
+        ...(info.finishedAt === undefined ? {} : { finishedAt: info.finishedAt }),
+        ...(info.error === undefined ? {} : { error: info.error }),
       };
       const lastRun = run?.finishedAt ?? run?.createdAt;
       const scope = scopeTarget(ctx, sessions.runScope(record.id));
+      const logError = sessions.logError(record.id);
       return {
         ...record,
         updatedAt: lastRun && lastRun > modified ? lastRun : modified,
         waitingForUser: scope.bail(scope, 'conversation/waiting-for-user', record.id) === true,
-        logError: sessions.logError(record.id),
-        run,
+        ...(logError === undefined ? {} : { logError }),
+        ...(run ? { run } : {}),
       };
     });
   });

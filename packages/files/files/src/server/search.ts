@@ -152,13 +152,11 @@ export class WorkspaceSearch {
       let previous = -1;
       for (const [index, line] of lines.entries()) {
         if (!expression.test(line)) continue;
-        for (
-          let i = Math.max(previous + 1, index - context, 0);
-          i <= Math.min(lines.length - 1, index + context);
-          i++
-        ) {
-          matches.push(name + (i === index ? ':' : '-') + (i + 1) + ': ' + lines[i].slice(0, 500));
-          previous = i;
+        const start = Math.max(previous + 1, index - context, 0);
+        const end = Math.min(lines.length, index + context + 1);
+        for (const [offset, line] of lines.slice(start, end).entries()) {
+          previous = start + offset;
+          matches.push(name + (previous === index ? ':' : '-') + (previous + 1) + ': ' + line.slice(0, 500));
         }
         if (++count >= limit) break search;
       }
