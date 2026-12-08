@@ -782,7 +782,10 @@ test('restart projects an unknown creation outcome without starting another chil
   const { app } = await fixture(t);
   const { runtime } = app;
   const parent = await runtime.ctx.harnessSessions.create();
-  const existing = await runtime.ctx.harnessSessions.create({ placement: { ownerId: parent.id }, title: 'Previous child' });
+  const existing = await runtime.ctx.harnessSessions.create({
+    placement: { ownerId: parent.id },
+    title: 'Previous child',
+  });
   runtime.ctx.harnessSessions.log(parent.id).append(
     messageRecord({
       runId: 'interrupted-run',

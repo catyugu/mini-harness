@@ -392,7 +392,10 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal(execution.info(fork.id), undefined);
   assert.throws(() => execution.retryInput(fork.id, original.id), /no longer the failed/);
 
-  const child = await sessions.fork({ sessionId: source.id, entryId: null }, { placement: { ownerId: owner.id } });
+  const child = await sessions.fork(
+    { sessionId: source.id, entryId: null },
+    { placement: { ownerId: owner.id } },
+  );
   assert.equal(scopeParentOf(sessions.scope(child.id)!), sessions.runScope(owner.id));
   assert.deepEqual(execution.snapshot(child.id).timeline, []);
   assert.deepEqual(await sessions.delete([owner.id]), [owner.id, source.id, child.id]);
