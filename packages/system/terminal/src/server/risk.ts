@@ -97,7 +97,7 @@ function options(args: string[], valueOptions: string[] = []) {
 
 function detectGit(args: string[]) {
   let i = 0;
-  for (let arg; (arg = args[i]) !== undefined;) {
+  for (let arg; (arg = args[i]) !== undefined; ) {
     if (['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env'].includes(arg)) i += 2;
     else if (
       /^--(?:git-dir|work-tree|namespace|config-env)=/.test(arg) ||
