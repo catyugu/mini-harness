@@ -1,49 +1,21 @@
 import type { Context } from 'mini-harness/cordis';
+import type { Dispatch, SetStateAction, KeyboardEvent } from 'react';
 import type { PromptEditor } from './prompt-editor.ts';
 import type { ComposerCommand, Suggestion } from '../composer-api.ts';
 
-interface SuggestionSnapshot {
+export interface Suggestions {
   entries: readonly Suggestion[];
   selected: number;
   emptyText: string;
 }
 
-export function createSuggestions() {
-  const empty: SuggestionSnapshot = { entries: [], selected: -1, emptyText: '' };
-  let snapshot = empty;
-  const listeners = new Set<() => void>();
-  function publish(next: SuggestionSnapshot) {
-    if (snapshot === next) return;
-    snapshot = next;
-    listeners.forEach((listener) => listener());
-  }
-  return {
-    get: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    clear: () => publish(empty),
-    show(entries: Suggestion[], index = 0, emptyText = '') {
-      publish(
-        entries.length || emptyText
-          ? { entries, selected: entries.length ? Math.min(index, entries.length - 1) : -1, emptyText }
-          : empty,
-      );
-    },
-    highlight(selected: number) {
-      if (snapshot.selected !== selected) publish({ ...snapshot, selected });
-    },
-  };
-}
+export const emptySuggestions: Suggestions = { entries: [], selected: -1, emptyText: '' };
 
 export function createComposer(
   ctx: Context,
   form: HTMLFormElement,
   suggestions: HTMLDivElement,
-  state: ReturnType<typeof createSuggestions>,
+  setSuggestions: Dispatch<SetStateAction<Suggestions>>,
   editor: PromptEditor,
   signal: AbortSignal,
 ) {
@@ -64,11 +36,13 @@ export function createComposer(
   );
   type Token = { start: number; end: number; query: string; kind: string };
   let token: Token | undefined;
-  const unsubscribe = state.subscribe(() => {
-    const { selected } = state.get();
-    if (selected < 0) prompt.removeAttribute('aria-activedescendant');
-    else prompt.setAttribute('aria-activedescendant', 'input-option-' + selected);
-  });
+  function show(entries: Suggestion[], emptyText = '') {
+    setSuggestions((previous) =>
+      entries.length || emptyText
+        ? { entries, selected: entries.length ? Math.min(Math.max(previous.selected, 0), entries.length - 1) : -1, emptyText }
+        : emptySuggestions,
+    );
+  }
 
   function currentToken(): Token | undefined {
     if (editor.start !== editor.end) return;
@@ -93,7 +67,7 @@ export function createComposer(
     completion?.abort();
     completion = undefined;
     token = undefined;
-    state.clear();
+    setSuggestions(emptySuggestions);
   }
 
   function replace(text: string, match: Pick<Token, 'start' | 'end'>) {
@@ -155,7 +129,7 @@ export function createComposer(
     if (!match) return;
     token = match;
     if (match.kind === '/') {
-      state.show(
+      show(
         model.matchCommands(match.query).map((command) => ({
           label: '/' + command.name,
           group: command.group ?? 'Plugin',
@@ -175,7 +149,7 @@ export function createComposer(
             signal: controller.signal,
             show: (entries, emptyText) => {
               if (!controller.signal.aborted)
-                state.show(entries, Math.max(state.get().selected, 0), emptyText);
+                show(entries, emptyText);
             },
             replace: (text) => {
               if (!controller.signal.aborted)
@@ -184,7 +158,7 @@ export function createComposer(
           }),
         )
         .catch((error) => {
-          if (!controller.signal.aborted) state.show([], 0, error.message);
+          if (!controller.signal.aborted) show([], error instanceof Error ? error.message : String(error));
         });
     }
   }
@@ -193,41 +167,36 @@ export function createComposer(
   resize.observe(form);
   window.addEventListener('resize', position, { signal });
   window.visualViewport?.addEventListener('resize', position, { signal });
-  prompt.addEventListener('compositionend', () => queueMicrotask(() => refresh()), { signal });
+  prompt.addEventListener('compositionend', () => queueMicrotask(() => {
+    if (!signal.aborted) refresh();
+  }), { signal });
   prompt.addEventListener('click', () => refresh(), { signal });
-  prompt.addEventListener(
-    'keyup',
-    (event) => {
-      if (state.get().entries.length && ['ArrowDown', 'ArrowUp'].includes(event.key)) return;
-      if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) refresh();
-    },
-    { signal },
-  );
-  prompt.addEventListener(
-    'keydown',
-    (event) => {
-      const { entries, selected, emptyText } = state.get();
-      if (event.isComposing || editor.composing || (!entries.length && !emptyText)) return;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        hide();
-        return;
-      }
-      if (!entries.length) return;
-      if (event.key === 'Enter' && !event.shiftKey && submittedCommand()) return;
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        const index = (selected + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
-        state.highlight(index);
-        suggestions.children.item(index)?.scrollIntoView({ block: 'nearest' });
-      } else if (!event.shiftKey && (event.key === 'Enter' || event.key === 'Tab')) {
-        event.preventDefault();
-        entries[selected].run(event.key === 'Tab');
-      }
-    },
-    { capture: true, signal },
-  );
+  function keydown(event: KeyboardEvent<HTMLFormElement>, { entries, selected, emptyText }: Suggestions) {
+    if (
+      !prompt.contains(event.target as Node) ||
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      editor.composing ||
+      event.keyCode === 229
+    ) return;
+    if (event.key === 'Escape' && (entries.length || emptyText)) {
+      event.preventDefault();
+      event.stopPropagation();
+      hide();
+    } else if (entries.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      const index = (selected + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
+      setSuggestions((previous) => ({ ...previous, selected: index }));
+      suggestions.children.item(index)?.scrollIntoView({ block: 'nearest' });
+    } else if (!event.shiftKey && entries.length &&
+      (event.key === 'Tab' || (event.key === 'Enter' && !submittedCommand()))) {
+      event.preventDefault();
+      entries[selected].run(event.key === 'Tab');
+    } else if (!event.shiftKey && event.key === 'Enter') {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  }
   document.addEventListener(
     'pointerdown',
     (event) => {
@@ -238,9 +207,8 @@ export function createComposer(
   signal.addEventListener(
     'abort',
     () => {
-      hide();
+      completion?.abort();
       resize.disconnect();
-      unsubscribe();
     },
     { once: true },
   );
@@ -248,10 +216,16 @@ export function createComposer(
     resetSuggestions: hide,
     submitCommand,
     refresh,
+    keydown,
+    updateSuggestions(selected: number) {
+      if (selected < 0) prompt.removeAttribute('aria-activedescendant');
+      else prompt.setAttribute('aria-activedescendant', 'input-option-' + selected);
+      position();
+    },
   };
 }
 
-export function positionSuggestions(form: HTMLFormElement, suggestions: HTMLDivElement) {
+function positionSuggestions(form: HTMLFormElement, suggestions: HTMLDivElement) {
   if (suggestions.hidden) return;
   const bounds = form.getBoundingClientRect();
   const above = Math.max(0, bounds.top - 14);

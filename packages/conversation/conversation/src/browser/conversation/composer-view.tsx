@@ -11,7 +11,7 @@ import {
 import { Icon, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { promptEditor } from './prompt-editor.ts';
-import { createComposer, createSuggestions, positionSuggestions } from './composer.ts';
+import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
 import { attachmentPlacement } from '@mini-harness/file-preview/browser/api';
@@ -73,18 +73,14 @@ function DraftFile({
 }
 
 function SuggestionList({
-  state,
-  form,
+  state: { entries, selected, emptyText },
   host,
+  highlight,
 }: {
-  state: ReturnType<typeof createSuggestions>;
-  form: RefObject<HTMLFormElement | null>;
+  state: Suggestions;
   host: RefObject<HTMLDivElement | null>;
+  highlight(index: number): void;
 }) {
-  const { entries, selected, emptyText } = useSyncExternalStore(state.subscribe, state.get);
-  useLayoutEffect(() => {
-    if (form.current && host.current) positionSuggestions(form.current, host.current);
-  }, [entries, emptyText, form, host]);
   return (
     <div
       id="suggestions"
@@ -112,7 +108,7 @@ function SuggestionList({
             entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
           }
           onMouseDown={(event) => event.preventDefault()}
-          onPointerMove={() => state.highlight(index)}
+          onPointerMove={() => highlight(index)}
           onClick={() => entry.run()}
         >
           {entry.expanded !== undefined && (
@@ -159,7 +155,7 @@ export function registerComposer(ctx: Context) {
       const run = useSyncExternalStore(subscribeRun, runs.get);
       const form = useRef<HTMLFormElement>(null);
       const suggestions = useRef<HTMLDivElement>(null);
-      const [suggestionState] = useState(createSuggestions);
+      const [suggestionState, setSuggestions] = useState(emptySuggestions);
       const editorHost = useRef<HTMLDivElement>(null);
       const controller = useRef<ReturnType<typeof createComposer>>(null);
       const [dragging, setDragging] = useState(false);
@@ -171,7 +167,7 @@ export function registerComposer(ctx: Context) {
           model.setText(text, start, end);
           if (!composing) controller.current?.refresh();
         });
-        const ui = createComposer(ctx, form.current!, suggestions.current!, suggestionState, editor, own);
+        const ui = createComposer(ctx, form.current!, suggestions.current!, setSuggestions, editor, own);
         controller.current = ui;
         let previousScope = '';
         function sync(focus = false) {
@@ -190,23 +186,6 @@ export function registerComposer(ctx: Context) {
           }
           if (changed || focus) ui.refresh();
         }
-        editor.element.addEventListener(
-          'keydown',
-          (event) => {
-            if (
-              !event.defaultPrevented &&
-              event.key === 'Enter' &&
-              !event.shiftKey &&
-              !event.isComposing &&
-              !editor.composing &&
-              event.keyCode !== 229
-            ) {
-              event.preventDefault();
-              form.current?.requestSubmit();
-            }
-          },
-          { capture: true, signal: own },
-        );
         const subscriptions = [
           ctx.on('composer/changed', sync),
           ctx.on('composer/completions-changed', () => ui.refresh(true)),
@@ -218,7 +197,10 @@ export function registerComposer(ctx: Context) {
           lifetime.abort();
           controller.current = null;
         };
-      }, [signal, suggestionState]);
+      }, [signal]);
+      useLayoutEffect(() => {
+        controller.current?.updateSuggestions(suggestionState.selected);
+      }, [suggestionState]);
 
       const revision = draft.revision;
       const label =
@@ -233,6 +215,7 @@ export function registerComposer(ctx: Context) {
           id="composer"
           className={dragging ? 'composer dragging' : 'composer'}
           ref={form}
+          onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
           onSubmit={(event) => {
             event.preventDefault();
             if (!signal.aborted && controller.current && !controller.current.submitCommand())
@@ -266,7 +249,13 @@ export function registerComposer(ctx: Context) {
               <DraftFile key={file.key} ctx={ctx} file={file} index={index} signal={signal} />
             ))}
           </div>
-          <SuggestionList state={suggestionState} form={form} host={suggestions} />
+          <SuggestionList
+            state={suggestionState}
+            host={suggestions}
+            highlight={(selected) => setSuggestions((previous) =>
+              previous.selected === selected ? previous : { ...previous, selected },
+            )}
+          />
           <div id="promptEditor" ref={editorHost} />
           <div className="composer-footer ui-row">
             <div className="ui-row ui-fill">
