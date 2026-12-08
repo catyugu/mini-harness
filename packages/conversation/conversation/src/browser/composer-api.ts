@@ -18,7 +18,7 @@ export type Suggestion = {
   description?: string;
   group?: string;
   id: string;
-  run(complete?: boolean): void;
+  run(action: 'choose' | 'complete'): void;
 } & (
   | { kind: 'command' }
   | { kind: 'file' | 'directory-reference'; depth: number }
@@ -43,13 +43,14 @@ export interface EditInput {
 export type DraftAttachment = Readonly<Attachment> & { readonly key: number };
 
 export interface ComposerDraft {
+  readonly id: number;
   readonly text: string;
   readonly attachments: readonly DraftAttachment[];
   readonly options: Readonly<ModelOptions>;
-  readonly revision?: {
+  readonly revision: {
     readonly expectedLeafId: string | null;
     readonly missingAttachments: readonly string[];
-  };
+  } | undefined;
   readonly loading: boolean;
   readonly awaitingAcceptance: boolean;
   readonly attachmentError: string;
@@ -88,7 +89,7 @@ declare module 'mini-harness/cordis' {
     /** Return a reason to reject input before it is submitted. */
     'composer/before-send'(input: Readonly<RunSubmission>): string | undefined;
     'composer/delivery-changed'(): void;
-    'composer/changed'(focus: boolean): void;
+    'composer/changed'(): void;
     'composer/completions-changed'(): void;
     'composer/focus'(): void;
   }

@@ -32,6 +32,7 @@ export function createComposer(
   const editor = new EditorView({ parent: host, state: state(model.draft().text, model.cursor()) });
   const prompt = editor.contentDOM;
   let visit = selection.signal;
+  let draftId = model.draft().id;
   const text = () => editor.state.doc.toString();
   let completion: AbortController | undefined;
   prompt.addEventListener(
@@ -87,11 +88,12 @@ export function createComposer(
     setSuggestions(emptySuggestions);
   }
 
-  function sync(focus = false) {
-    const value = model.draft().text;
+  function sync() {
+    const { text: value, id } = model.draft();
     const before = text();
     const cursor = Math.min(model.cursor(), value.length);
-    if (visit !== selection.signal) {
+    if (draftId !== id || visit !== selection.signal) {
+      draftId = id;
       visit = selection.signal;
       hide();
       editor.setState(state(value, cursor));
@@ -110,12 +112,9 @@ export function createComposer(
         selection: { anchor: cursor },
         userEvent: 'input.sync',
       });
-    } else if (focus) {
-      editor.dispatch({ selection: { anchor: cursor }, userEvent: 'input.sync' });
     } else {
       return;
     }
-    if (focus) editor.focus();
     refresh();
   }
 
@@ -204,7 +203,7 @@ export function createComposer(
       (event.key === 'Tab' || (event.key === 'Enter' && !model.isCommand()))
     ) {
       event.preventDefault();
-      entries[selected]?.run(event.key === 'Tab');
+      entries[selected]?.run(event.key === 'Tab' ? 'complete' : 'choose');
     } else if (!event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
       form.requestSubmit();

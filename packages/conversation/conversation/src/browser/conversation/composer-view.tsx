@@ -112,7 +112,7 @@ function SuggestionList({
           }
           onMouseDown={(event) => event.preventDefault()}
           onPointerMove={() => highlight(index)}
-          onClick={() => entry.run()}
+          onClick={() => entry.run('choose')}
         >
           {entry.kind === 'folder' && (
             <Icon name="chevron" className={entry.expanded ? 'folder-chevron expanded' : 'folder-chevron'} />
@@ -157,26 +157,35 @@ export function registerComposer(ctx: Context) {
   const primary = slots.declare('conversation.composer-primary', 'single');
   const submit = slots.declare('conversation.composer-submit', 'single');
   const tools = slots.declare('conversation.composer', 'list');
-  const input = { current: null as HTMLInputElement | null };
-  const openAttachments = () => input.current?.click();
-  const mountInput = (node: HTMLInputElement | null) => {
-    if (!node) return;
-    input.current = node;
-    const remove = model.command({
-      name: 'file',
-      aliases: ['attach', 'upload'],
-      group: 'Add',
-      description: 'Upload files from your device',
-      run: () => node.click(),
-    });
-    return () => {
-      remove();
-      input.current = null;
-    };
-  };
   slots.register(
     'conversation.composer',
-    () => <IconButton name="attach" label="Attach files" onClick={openAttachments} />,
+    function AttachFiles() {
+      const input = useRef<HTMLInputElement>(null);
+      const open = () => input.current?.click();
+      useLayoutEffect(() => model.command({
+        name: 'file',
+        aliases: ['attach', 'upload'],
+        group: 'Add',
+        description: 'Upload files from your device',
+        run: open,
+      }), []);
+      return (
+        <>
+          <input
+            ref={input}
+            type="file"
+            name="attachments"
+            multiple
+            hidden
+            onInput={({ currentTarget }) => {
+              void model.addFiles([...(currentTarget.files ?? [])]).catch(report);
+              currentTarget.value = '';
+            }}
+          />
+          <IconButton name="attach" label="Attach files" onClick={open} />
+        </>
+      );
+    },
     { key: 'attachments', order: -10 },
   );
   slots.register('conversation.composer-submit', () => <SendButton model={model} runs={runs} />, {
@@ -258,17 +267,6 @@ export function registerComposer(ctx: Context) {
               Cancel
             </button>
           </div>
-          <input
-            ref={mountInput}
-            type="file"
-            name="attachments"
-            multiple
-            hidden
-            onInput={({ currentTarget }) => {
-              void model.addFiles([...(currentTarget.files ?? [])]).catch(report);
-              currentTarget.value = '';
-            }}
-          />
           <div id="attachments" className="attachments" hidden={!attachments.length}>
             {attachments.map((file, index) => (
               <DraftFile

@@ -39,8 +39,8 @@ export function fileCompletion(ctx: Context) {
           kind: 'folder',
           expanded,
           depth,
-          run: (complete) => {
-            if (complete) {
+          run: (action) => {
+            if (action === 'complete') {
               reference(entry.path + '/');
               return;
             }
