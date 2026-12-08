@@ -35,7 +35,7 @@ test('catalog startup rejects old formats, invalid identity and ownership, and m
     pendingCleanup: [],
   });
   assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid conversation ancestry/);
-  persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)], pendingCleanup: [] });
+  persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)] });
   assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid session cleanup journal/);
 });
 
