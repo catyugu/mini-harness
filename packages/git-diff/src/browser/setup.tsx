@@ -46,7 +46,8 @@ function Inspection<T>({
         <IconButton label={'Refresh ' + title} name="refresh" onClick={refresh} />
       </header>
       <div aria-busy={snapshot.state === 'loading' || snapshot.state === 'refreshing'}>
-        {snapshot.state === 'failed' ? snapshot.error : 'data' in snapshot && children(snapshot.data)}
+        {snapshot.state === 'failed' && <p role="status">{snapshot.error}</p>}
+        {snapshot.data !== undefined && children(snapshot.data)}
       </div>
     </section>
   );

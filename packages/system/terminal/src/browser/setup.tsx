@@ -39,7 +39,7 @@ function registerConfiguration(ctx: Context) {
         className="shell-config"
         signal={signal}
         save={async (data) => {
-          const shell = [defaultShell, ...shellIds].find((id) => id === data.get('shell'));
+          const shell = ([defaultShell, ...shellIds] as const).find((id) => id === data.get('shell'));
           if (!shell) throw new Error('Invalid interpreter');
           await configuration.patch({
             shell,

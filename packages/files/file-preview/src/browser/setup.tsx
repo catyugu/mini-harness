@@ -173,7 +173,7 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
     fetch,
     resource.kind === 'workspace' ? resource.workspaceId : undefined,
   );
-  const data = 'data' in snapshot ? snapshot.data : undefined;
+  const data = snapshot.data;
   const [showSource, setShowSource] = useState(false);
   const [actionError, setActionError] = useState('');
   const [reported, setReported] = useState<{ data: PreviewContent | undefined; message: string }>();
@@ -253,7 +253,7 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
   const [actionError, setActionError] = useState('');
   const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
   const { snapshot } = useFileRead(ctx, signal, true, fetch);
-  const data = 'data' in snapshot ? snapshot.data : undefined;
+  const data = snapshot.data;
   const name = nameOf(resource);
   useLayoutEffect(() => {
     const dialog = ref.current!;

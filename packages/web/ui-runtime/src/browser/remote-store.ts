@@ -4,11 +4,11 @@ interface ScopedRefresh<T> {
 }
 
 export class RemoteStore<T> extends EventTarget {
-  private snapshot?: T;
+  private snapshot: T | undefined;
   private revision = -1;
   private full = false;
   private readonly dirty = new Set<string>();
-  private pending?: Promise<void>;
+  private pending: Promise<void> | undefined;
 
   constructor(
     private readonly fetchSnapshot: () => Promise<T>,
@@ -49,7 +49,7 @@ export class RemoteStore<T> extends EventTarget {
 
   private schedule() {
     this.pending ??= this.load().finally(() => {
-      delete this.pending;
+      this.pending = undefined;
     });
     return this.pending;
   }

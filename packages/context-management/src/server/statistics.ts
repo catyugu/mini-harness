@@ -98,8 +98,8 @@ class BranchStatistics {
   private generationTokens = 0;
   private lastStep?: string;
 
-  private assistant?: { id: string; runId: string; usage?: TokenTotals };
-  private pending?: { runId: string; usage?: TokenTotals };
+  private assistant: { id: string; runId: string; usage?: TokenTotals } | undefined;
+  private pending: { runId: string; usage?: TokenTotals } | undefined;
 
   append(entry: Observation) {
     const stats = this.totals;
@@ -138,15 +138,15 @@ class BranchStatistics {
         break;
       case 'user':
         stats.turns++;
-        delete this.assistant;
-        delete this.pending;
+        this.assistant = undefined;
+        this.pending = undefined;
         break;
       case 'assistant': {
         if (this.assistant?.runId !== entry.runId) this.assistant = { id: entry.id, runId: entry.runId };
         if (this.pending?.runId === entry.runId) {
           const usage = addUsage(this.assistant.usage, this.pending.usage);
           if (usage) this.assistant.usage = stats.assistantUsage[this.assistant.id] = usage;
-          delete this.pending;
+          this.pending = undefined;
         }
         break;
       }

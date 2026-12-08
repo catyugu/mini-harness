@@ -4,7 +4,7 @@ import { browserRequest, payload } from './http.ts';
 import type { BrowserProfile } from '../shared/bootstrap.ts';
 
 export function browserPluginId(ctx: Context) {
-  return pluginEntryFiber(ctx).entry!.options.id;
+  return pluginEntryFiber(ctx).entry.options.id;
 }
 
 export type BrowserPluginSettings<C extends object> = ReturnType<typeof browserPluginSettings<C>>;
@@ -12,7 +12,7 @@ export type BrowserPluginSettings<C extends object> = ReturnType<typeof browserP
 /** Configuration editor for the owning browser Entry. */
 export function browserPluginSettings<C extends object>(ctx: Context) {
   const fiber = pluginEntryFiber(ctx);
-  const id = fiber.entry!.options.id;
+  const id = fiber.entry.options.id;
   const signal = ctx.fiber.signal;
   // Only an update matching a submitted configuration may retain the editor.
   const current = () => fiber.effectiveConfig as Readonly<C>;

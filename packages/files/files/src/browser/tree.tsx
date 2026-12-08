@@ -184,7 +184,7 @@ export function FileTree({
   const { snapshot, refresh } = useFileRead(ctx, signal, active, fetch, workspaceId);
   const preview = ctx.get('miniFilePreview');
   const tree: Tree | undefined =
-    'data' in snapshot
+    snapshot.data !== undefined
       ? {
           expanded,
           signal,
@@ -229,12 +229,9 @@ export function FileTree({
         <IconButton name="refresh" label="Refresh files" onClick={refresh} />
       </div>
       <div aria-busy={snapshot.state === 'loading' || snapshot.state === 'refreshing'}>
-        {tree ? (
-          <TreeRows entries={tree.root} tree={tree} />
-        ) : (
-          <p className="hint" role="status">
-            {snapshot.state === 'failed' ? snapshot.error : 'Loading files…'}
-          </p>
+        {snapshot.state === 'failed' && <p className="hint" role="status">{snapshot.error}</p>}
+        {tree ? <TreeRows entries={tree.root} tree={tree} /> : snapshot.state !== 'failed' && (
+          <p className="hint" role="status">Loading files…</p>
         )}
       </div>
     </section>

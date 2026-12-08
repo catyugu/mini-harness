@@ -18,7 +18,6 @@ import {
 } from '../execution-client.ts';
 import type {
   HistorySnapshot,
-  PartialReply,
   RunProjection,
   RunProjectionState,
 } from '../run-projection-api.ts';
