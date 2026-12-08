@@ -102,7 +102,7 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
         hidden={!state.tabs.length}
         onClick={() => tabs.select()}
       />
-      <IconButton ref={close} id="inspectorClose" name="close" label="Close workspace panel" />
+      <IconButton ref={close} id="inspectorClose" name="close" label="Close workspace panel" onClick={() => tabs.setPanel(false, true)} />
     </header>
   );
 }

@@ -1,11 +1,10 @@
 import { Slot, ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ComponentType } from 'react';
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ComponentType, type CSSProperties } from 'react';
 import {
   Button,
   closeOnBackdrop,
   IconButton,
   OverflowActions,
-  scopedElements,
 } from '@mini-harness/ui-components';
 import { Service, type Context } from 'mini-harness/cordis';
 import type { DialogViewProps, PageContribution, PageViewProps } from './api.ts';
@@ -67,8 +66,8 @@ function PageView({ page, active }: { page: Page; active: boolean }) {
 }
 
 function setup(ctx: Context) {
-  let geometry: ReturnType<typeof createLayout> | undefined;
-  const tabs = createRightTabs((focus) => geometry?.panelChanged(focus), ctx);
+  const tabs = createRightTabs((focus): void => layout.panelChanged(focus), ctx);
+  const layout = createLayout(tabs, ctx.fiber.signal);
   const pageViews = new Map<string, Page>();
   const updates = new EventTarget();
   const slotRegistry = ctx.miniSlots;
@@ -98,7 +97,7 @@ function setup(ctx: Context) {
     activePage = id;
     if (id) {
       tabs.setPanel(false);
-      geometry?.closeDrawer(false);
+      layout.closeDrawer(false);
     }
     publish();
   }
@@ -223,7 +222,7 @@ function setup(ctx: Context) {
       };
     },
   };
-  ctx.provide('miniLayout', { closeDrawer: (restore) => geometry?.closeDrawer(restore) });
+  ctx.provide('miniLayout', { closeDrawer: layout.closeDrawer });
   ctx.provide('miniPages', Service.track(pages));
   ctx.provide('miniHeader', {
     setTitle(next) {
@@ -242,37 +241,34 @@ function setup(ctx: Context) {
       const { active, pages } = useSyncExternalStore(subscribe, readPages);
       const title = useSyncExternalStore(subscribe, readTitle);
 
+      const frame = useSyncExternalStore(layout.subscribe, layout.getSnapshot);
+      const sidebarModal = frame.modal === 'sidebar';
+      const panelModal = frame.modal === 'inspector';
+      useLayoutEffect(() => layout.focus(root.current!), [frame]);
       useLayoutEffect(() => {
-        const node = root.current!;
-        const { element } = scopedElements(node);
-        const lifetime = new AbortController();
-        const own = AbortSignal.any([signal, lifetime.signal]);
-        geometry = createLayout(
-          {
-            root: node,
-            sidebar: element('sidebar'),
-            sidebarButton: element('sidebarOpen'),
-            sidebarClose: element('sidebarClose'),
-            sidebarResize: element('sidebarResize'),
-            main: element('main'),
-            overlay: element('overlay'),
-            panel: element('inspector'),
-            panelButton: element('inspectorOpen'),
-            panelClose: element('inspectorClose'),
-            panelResize: element('panelResize'),
-          },
-          own,
-          tabs,
-        );
-        return () => {
-          lifetime.abort();
-          geometry = undefined;
-        };
+        const keydown = (event: KeyboardEvent) => layout.keydown(event, root.current!);
+        document.addEventListener('keydown', keydown, { signal });
+        return () => document.removeEventListener('keydown', keydown);
       }, [signal]);
 
       return (
-        <div id="app" className="app" ref={root}>
-          <aside id="sidebar" className="sidebar" aria-label="Conversations">
+        <div id="app" ref={root}
+          className={[
+            'app',
+            frame.mobile && 'navigation-drawer',
+            !frame.mobile && !frame.desktopSidebar && 'sidebar-collapsed',
+            frame.panelOpen && 'right-open',
+            frame.floating && 'panel-drawer',
+            frame.resizing && 'resizing',
+          ].filter(Boolean).join(' ')}
+          style={{
+            '--left-width': frame.leftWidth + 'px',
+            '--right-width': frame.right + 'px',
+            '--app-height': frame.height + 'px',
+          } as CSSProperties}>
+          <aside id="sidebar" className={sidebarModal ? 'sidebar open' : 'sidebar'}
+            aria-label="Conversations" role={sidebarModal ? 'dialog' : undefined}
+            aria-modal={sidebarModal || undefined} inert={panelModal || (frame.mobile && !frame.drawer)}>
             <div
               id="sidebarResize"
               className="panel-resize"
@@ -280,6 +276,8 @@ function setup(ctx: Context) {
               aria-label="Resize navigation sidebar"
               aria-orientation="vertical"
               aria-controls="sidebar"
+              hidden={frame.mobile || !frame.desktopSidebar}
+              {...layout.handle('sidebar')}
               tabIndex={0}
             />
             <div className="sidebar-top">
@@ -287,7 +285,8 @@ function setup(ctx: Context) {
                 <img src="/logo.svg" width="28" height="28" alt="" />
                 <span>mini-harness</span>
               </div>
-              <IconButton id="sidebarClose" name="close" label="Close navigation" hidden />
+              <IconButton id="sidebarClose" name="close" label="Close navigation"
+                hidden={!frame.mobile} onClick={() => layout.closeDrawer()} />
             </div>
             <div id="sidebarPrimary">
               <Slot outlet={sidebarPrimary} />
@@ -306,13 +305,15 @@ function setup(ctx: Context) {
             id="overlay"
             className="overlay"
             type="button"
-            aria-label="Close navigation"
+            aria-label={panelModal ? 'Dismiss workspace panel' : 'Close navigation'}
             tabIndex={-1}
-            hidden
+            hidden={!frame.modal}
+            onClick={layout.dismiss}
           />
-          <main className="main" id="main">
+          <main className="main" id="main" inert={frame.modal !== undefined}>
             <header className="topbar">
-              <IconButton id="sidebarOpen" name="menu" label="Toggle navigation" aria-controls="sidebar" />
+              <IconButton id="sidebarOpen" name="menu" label="Toggle navigation" aria-controls="sidebar"
+                aria-expanded={frame.mobile ? frame.drawer : frame.desktopSidebar} onClick={layout.toggleSidebar} />
               <div className="title-block" id="titleBlock" hidden={active !== undefined}>
                 <strong id="viewTitle">{title}</strong>
                 <div className="header-meta" id="headerMeta">
@@ -338,6 +339,7 @@ function setup(ctx: Context) {
                 name="panel-right"
                 label="Open workspace panel"
                 aria-controls="inspector"
+                aria-expanded={frame.panelOpen}
                 onClick={() => {
                   if (!signal.aborted) tabs.setPanel(!tabs.panelOpen(), true);
                 }}
@@ -352,7 +354,8 @@ function setup(ctx: Context) {
               ))}
             </div>
           </main>
-          <aside id="inspector" className="right-panel" aria-label="Workspace panel" inert>
+          <aside id="inspector" className="right-panel" aria-label="Workspace panel"
+            role={panelModal ? 'dialog' : undefined} aria-modal={panelModal || undefined} inert={!frame.panelOpen}>
             <div
               id="panelResize"
               className="panel-resize"
@@ -360,6 +363,8 @@ function setup(ctx: Context) {
               aria-label="Resize workspace panel"
               aria-orientation="vertical"
               aria-controls="inspector"
+              hidden={!frame.panelOpen || frame.floating}
+              {...layout.handle('panel')}
               tabIndex={0}
             />
             <RightTabsHeader tabs={tabs} />
