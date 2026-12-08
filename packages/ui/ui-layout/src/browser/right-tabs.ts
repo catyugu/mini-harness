@@ -176,9 +176,13 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       tabs: tabs.map((tab) => {
         const definition = types.get(tab.type)!;
         const resource = resources.get(tab)!;
-        const view = resource.lifetime && scope
-          ? { View: definition.View, props: { data: resource.data, scope, signal: resource.lifetime.signal } }
-          : undefined;
+        const view =
+          resource.lifetime && scope
+            ? {
+                View: definition.View,
+                props: { data: resource.data, scope, signal: resource.lifetime.signal },
+              }
+            : undefined;
         return { id: tab.id, title: definition.title(resource.data), view };
       }),
       active: active?.id,
