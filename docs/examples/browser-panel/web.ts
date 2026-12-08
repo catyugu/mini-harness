@@ -2,7 +2,7 @@ import type { Context } from 'mini-harness/cordis';
 import * as ui from 'mini-harness/ui-components';
 import type { PageContribution } from 'mini-harness/ui-layout';
 import type { SettingsContribution } from 'mini-harness/ui-settings';
-import type { MessageAction } from 'mini-harness/conversation/history';
+import { actionControl } from 'mini-harness/conversation/history';
 
 import { browserPluginId, browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
 import { browserRequest } from 'mini-harness/ui-runtime/http';
@@ -57,11 +57,13 @@ export async function apply(ctx: Context, config: { replaceComposer: boolean }) 
     } satisfies SettingsContribution,
     browserPluginSettings(ctx),
   );
-  ctx.miniMessages.registerAction({
-    id: 'example-use-message',
-    label: 'Use message in draft',
-    icon: 'copy',
-    visible: ({ target }) => target.type === 'assistant-turn' && Boolean(target.rawText),
-    run: ({ target }) => miniComposer.insert(target.rawText),
-  } satisfies MessageAction);
+  ctx.miniMessages.registerControl(
+    actionControl({
+      id: 'example-use-message',
+      label: 'Use message in draft',
+      icon: 'copy',
+      visible: ({ target }) => target.type === 'assistant-turn' && Boolean(target.rawText),
+      run: ({ target }) => miniComposer.insert(target.rawText),
+    }),
+  );
 }

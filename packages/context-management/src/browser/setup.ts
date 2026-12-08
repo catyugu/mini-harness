@@ -332,21 +332,29 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   );
 
   ctx.inject(['miniMessages'], (history) => {
-    history.miniMessages.registerTurnFooter('token-usage', ({ sessionId, messageId, signal }) => {
-      const usage = detail('Turn token usage', signal);
-      usage.node.className = 'turn-usage';
-      const list = document.createElement('dl');
-      usage.panel.append(list);
-      const render = () => {
-        const total = sessionId === active() ? state?.assistantUsage[messageId] : undefined;
-        usage.node.hidden = !total;
-        if (!total) return;
-        usage.trigger.textContent = short.format(totalInput(total) + total.output) + ' tok';
-        showUsage(list, total);
-      };
-      updates.addEventListener('change', render, { signal });
-      render();
-      return usage.node;
+    history.miniMessages.registerControl({
+      id: 'token-usage',
+      order: 0,
+      visible: ({ target }) => target.type === 'assistant-turn',
+      render({ sessionId, target, signal }) {
+        const usage = detail('Turn token usage', signal);
+        usage.node.className = 'turn-usage';
+        const list = document.createElement('dl');
+        usage.panel.append(list);
+        const render = () => {
+          const total =
+            target.type === 'assistant-turn' && sessionId === active()
+              ? state?.assistantUsage[target.id]
+              : undefined;
+          usage.node.hidden = !total;
+          if (!total) return;
+          usage.trigger.textContent = short.format(totalInput(total) + total.output) + ' tok';
+          showUsage(list, total);
+        };
+        updates.addEventListener('change', render, { signal });
+        render();
+        return usage.node;
+      },
     });
   });
   ctx.inject(['miniComposer'], (composer) => {

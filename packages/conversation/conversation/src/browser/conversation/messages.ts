@@ -1,20 +1,8 @@
 import type { Context } from 'mini-harness/cordis';
 import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
-import type {
-  MessageAction,
-  MessageActionContext,
-  MessageActionTarget,
-  TurnFooterRenderer,
-} from '../history-api.ts';
-import { icon } from '@mini-harness/ui-components';
-import {
-  actionFeedbackMs,
-  iconButton,
-  recordRow,
-  required,
-  setIconButtonContent,
-} from '@mini-harness/ui-components';
+import type { MessageControl, MessageControlContext, MessageControlTarget } from '../history-api.ts';
+import { icon, recordRow, required } from '@mini-harness/ui-components';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
 import { attachmentView } from './attachment-view.ts';
@@ -42,9 +30,8 @@ export function createMessageView(
     },
     { once: true },
   );
-  const footers = new WeakMap<HTMLElement, Map<TurnFooterRenderer, HTMLElement>>();
-  const actionContext = new WeakMap<HTMLElement, Omit<MessageActionContext, 'signal'>>();
-  const actionOwners = new WeakMap<HTMLButtonElement, MessageAction>();
+  const controlNodes = new WeakMap<HTMLElement, Map<MessageControl, HTMLElement>>();
+  const controlContext = new WeakMap<HTMLElement, Pick<MessageControlContext, 'sessionId' | 'target'>>();
   const nodes = new Map<string, { node: HTMLElement; source: unknown }>();
   const recordUpdates = new WeakMap<HTMLElement, (record: LiveRecord) => void>();
   const preview = document.createElement('div');
@@ -106,9 +93,9 @@ export function createMessageView(
     });
   }
 
-  function messageActions(wrapper: HTMLElement, target: MessageActionTarget, timestamp: number) {
-    const { sessionId, leafId } = current();
-    if (sessionId) actionContext.set(wrapper, { sessionId, leafId, target });
+  function messageActions(wrapper: HTMLElement, target: MessageControlTarget, timestamp: number) {
+    const { sessionId } = current();
+    if (sessionId) controlContext.set(wrapper, { sessionId, target });
     let group = wrapper.querySelector<HTMLElement>(':scope > .message-actions');
     if (!group) {
       group = document.createElement('div');
@@ -117,82 +104,57 @@ export function createMessageView(
       group.setAttribute('aria-label', 'Message actions');
       const time = document.createElement('time');
       time.className = 'message-time';
-      const metadata = document.createElement('div');
-      metadata.className = 'message-metadata';
-      group.append(time, metadata);
+      group.append(time);
+      controlNodes.set(group, new Map());
     }
     updateTimestamp(required(group.querySelector<HTMLTimeElement>(':scope > time')), timestamp);
     return group;
   }
 
-  function renderMessageActions(wrapper: HTMLElement) {
+  function renderMessageControls(wrapper: HTMLElement) {
     const group = wrapper.querySelector<HTMLElement>(':scope > .message-actions');
-    const context = actionContext.get(wrapper);
+    const context = controlContext.get(wrapper);
     if (!group || !context) return;
-    const available = new Map(
-      [...group.querySelectorAll<HTMLButtonElement>('[data-message-action]')].map((button) => [
-        button.dataset.messageAction,
-        button,
-      ]),
-    );
-    const at = { ...context, leafId: current().leafId };
-    for (const extension of extensions.actionsForMessage()) {
-      const existing = available.get(extension.id);
-      const retained = existing && actionOwners.get(existing) === extension ? existing : undefined;
-      const lifetime = (retained && resources.get(retained)) ?? new AbortController();
-      const { signal } = lifetime;
+    const rendered = required(controlNodes.get(group));
+    const desired = [required(group.querySelector<HTMLElement>(':scope > time'))];
+    for (const control of extensions.controlsForMessage()) {
+      const existing = rendered.get(control);
+      const lifetime = existing ? required(resources.get(existing)) : new AbortController();
+      const at: MessageControlContext = {
+        sessionId: context.sessionId,
+        get leafId() {
+          return current().leafId;
+        },
+        get target() {
+          return required(controlContext.get(wrapper)).target;
+        },
+        signal: lifetime.signal,
+      };
       try {
-        if (!extension.visible({ ...at, signal })) {
+        if (!control.visible(at)) {
           lifetime.abort();
           continue;
         }
+        const node = existing ?? control.render(at);
+        rendered.set(control, node);
+        resources.set(node, lifetime);
+        desired.push(node);
       } catch (error) {
         lifetime.abort();
         console.error('Conversation extension failed', error);
-        continue;
       }
-      available.delete(extension.id);
-      if (retained) continue;
-      if (existing) remove(existing);
-
-      const { label, successLabel, icon: actionIcon } = extension;
-      const button = iconButton(label, actionIcon, 'message-action');
-      button.dataset.messageAction = extension.id;
-      resources.set(button, lifetime);
-      actionOwners.set(button, extension);
-      let timer: number | undefined;
-      const restore = () => setIconButtonContent(button, label, actionIcon);
-      signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
-      button.onclick = async () => {
-        if (signal.aborted) return;
-        clearTimeout(timer);
-        restore();
-        button.disabled = true;
-        try {
-          await extension.run({
-            ...required(actionContext.get(wrapper)),
-            leafId: current().leafId,
-            signal,
-          });
-          if (signal.aborted || successLabel === undefined) return;
-          setIconButtonContent(button, successLabel, 'check');
-          timer = window.setTimeout(restore, actionFeedbackMs);
-        } catch (error) {
-          if (signal.aborted) return;
-          button.title = error instanceof Error ? error.message : String(error);
-          button.setAttribute('aria-label', 'Action failed: ' + button.title);
-        } finally {
-          if (!signal.aborted) button.disabled = false;
-        }
-      };
-      group.append(button);
     }
-    for (const button of available.values()) remove(button);
+    for (const [control, node] of rendered) {
+      if (desired.includes(node)) continue;
+      rendered.delete(control);
+      remove(node);
+    }
+    reconcile(group, desired);
   }
 
-  function refreshActions() {
+  function refreshControls() {
     for (const wrapper of messages.querySelectorAll<HTMLElement>('.message-row'))
-      renderMessageActions(wrapper);
+      renderMessageControls(wrapper);
   }
 
   function renderUser(message: Extract<ViewMessage, { role: 'user' }>) {
@@ -254,7 +216,6 @@ export function createMessageView(
       entry.append(
         messageActions(entry, { type: 'user-message', message, rawText: text }, message.timestamp),
       );
-      renderMessageActions(entry);
     }
     return entry;
   }
@@ -439,38 +400,8 @@ export function createMessageView(
             children.push(group);
           }
           children.push(...reply.map(renderPart));
-          if (row.target) {
-            const group = messageActions(wrapper, row.target, row.target.messages.at(-1)!.timestamp);
-            children.push(group);
-            if (sessionId) {
-              let rendered = footers.get(wrapper);
-              if (!rendered) footers.set(wrapper, (rendered = new Map()));
-              const metadata = required(group.querySelector<HTMLElement>(':scope > .message-metadata'));
-              const active = new Set(extensions.turnFooters());
-              for (const render of active) {
-                let node = rendered.get(render);
-                if (!node) {
-                  const lifetime = new AbortController();
-                  const context = { sessionId, messageId: row.target.id, signal: lifetime.signal };
-                  try {
-                    node = render(context);
-                    rendered.set(render, node);
-                    resources.set(node, lifetime);
-                    metadata.append(node);
-                  } catch (error) {
-                    lifetime.abort();
-                    console.error('Conversation extension failed', error);
-                    continue;
-                  }
-                }
-              }
-              for (const [render, node] of rendered) {
-                if (active.has(render)) continue;
-                remove(node);
-                rendered.delete(render);
-              }
-            }
-          }
+          if (row.target)
+            children.push(messageActions(wrapper, row.target, row.target.messages.at(-1)!.timestamp));
           reconcile(wrapper, children);
           return wrapper;
         }
@@ -481,7 +412,7 @@ export function createMessageView(
     reconcile(messages, desired);
     updatePartial();
     for (const node of resources.keys()) if (!messages.contains(node)) remove(node);
-    refreshActions();
+    refreshControls();
     scrollToEnd();
   }
 

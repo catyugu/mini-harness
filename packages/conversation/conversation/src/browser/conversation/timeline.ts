@@ -1,6 +1,6 @@
 import type { LiveRecord, RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
-import type { MessageActionTarget } from '../history-api.ts';
+import type { MessageControlTarget } from '../history-api.ts';
 
 export const textOf = (content: MessageContent = []) =>
   content
@@ -21,7 +21,7 @@ interface Turn {
   id: string;
   runId?: string;
   parts: TurnPart[];
-  target?: Extract<MessageActionTarget, { type: 'assistant-turn' }>;
+  target?: Extract<MessageControlTarget, { type: 'assistant-turn' }>;
 }
 
 export function splitTurn(parts: TurnPart[]) {
