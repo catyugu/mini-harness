@@ -84,7 +84,7 @@ export function actionControl({
       />
     );
   }
-  return { id, order, View: (context) => (visible(context) ? <Control {...context} /> : null) };
+  return { id, ...(order === undefined ? {} : { order }), View: (context) => (visible(context) ? <Control {...context} /> : null) };
 }
 
 export interface MessageFooterContribution extends MessageFooterItem {
@@ -123,7 +123,7 @@ export interface MessageContributions {
     priority?: number,
   ): () => void;
   registerToolLabel(kind: string, label: ToolLabel): () => void;
-  toolLabel(kind: string, tool: ToolDisplay): string | undefined;
+  toolLabels(): ReadonlyMap<string, ToolLabel>;
   registerFooterItem(item: MessageFooterItem): () => void;
 }
 

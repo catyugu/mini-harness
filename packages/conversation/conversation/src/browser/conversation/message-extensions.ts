@@ -1,6 +1,5 @@
 import { Service, type Context } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
-import type { ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
 import type {
   MessageFooterContribution,
   MessageFooterItem,
@@ -11,7 +10,7 @@ import type {
 export class MessageExtensions {
   private items: readonly MessageFooterContribution[] = [];
   private readonly records = new KeyedRegistry<string, RecordContribution>();
-  private readonly labels = new Map<string, ToolLabel>();
+  private labels = new Map<string, ToolLabel>();
   private nextId = 0;
   constructor(private readonly ctx: Context) {}
 
@@ -45,18 +44,18 @@ export class MessageExtensions {
   registerToolLabel(kind: string, label: ToolLabel) {
     return Service.caller(this).effect(() => {
       if (this.labels.has(kind)) throw new Error('Duplicate tool label: ' + kind);
-      this.labels.set(kind, label);
+      this.labels = new Map(this.labels).set(kind, label);
       this.changed();
       return () => {
-        this.labels.delete(kind);
+        const labels = new Map(this.labels);
+        labels.delete(kind);
+        this.labels = labels;
         this.changed();
       };
     });
   }
 
-  toolLabel(kind: string, tool: ToolDisplay) {
-    return this.labels.get(kind)?.(tool);
-  }
+  toolLabels = (): ReadonlyMap<string, ToolLabel> => this.labels;
 
   footerItems = () => this.items;
 

@@ -21,7 +21,7 @@ const failedTool = ({ result }: Work) =>
 function status(task: Work) {
   if (task.cancellationRequested && live(task)) return 'Cancelling';
   if (task.state === 'completed' && failedTool(task)) return 'Failed';
-  return task.state[0].toUpperCase() + task.state.slice(1);
+  return task.state.charAt(0).toUpperCase() + task.state.slice(1);
 }
 
 function toolView(work: Work): ToolView {
@@ -29,7 +29,7 @@ function toolView(work: Work): ToolView {
     name: work.tool,
     arguments: work.arguments,
     state: work.result?.toolState ?? 'running',
-    details: work.result?.details,
+    ...(work.result?.details === undefined ? {} : { details: work.result.details }),
   };
 }
 
@@ -54,8 +54,8 @@ function setup(ctx: Context) {
   const signal = ctx.fiber.signal;
   const events = new EventTarget();
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/background';
-  type Snapshot = { active?: string; tasks: readonly Work[]; notice: string; request?: { id: string } };
-  let snapshot: Snapshot = { tasks: [], notice: '' };
+  type Snapshot = { active: string | undefined; tasks: readonly Work[]; notice: string; request?: { id: string } };
+  let snapshot: Snapshot = { active: undefined, tasks: [], notice: '' };
   let refreshRequest: AbortController | undefined;
   const read = () => snapshot;
   const publish = (next: Snapshot) => {
@@ -66,11 +66,11 @@ function setup(ctx: Context) {
     events.addEventListener('change', listener);
     return () => events.removeEventListener('change', listener);
   };
-  function toolLabel(task: Work, field: 'input' | 'summary' | 'diagnostics') {
-    return ctx.miniMessages.toolLabel(field + ':' + task.tool, toolView(task));
+  function useLabels(task: Work) {
+    const labels = useSyncExternalStore(ctx.miniMessages.subscribe, ctx.miniMessages.toolLabels);
+    const label = (field: 'input' | 'summary' | 'diagnostics') => labels.get(field + ':' + task.tool)?.(toolView(task));
+    return { title: label('input') || task.name, status: label('summary') || status(task), diagnostics: label('diagnostics'), input: label('input') };
   }
-  const label = (task: Work) => toolLabel(task, 'input') || task.name;
-  const statusLabel = (task: Work) => toolLabel(task, 'summary') || status(task);
 
   async function refresh() {
     const active = selection.activeConversation;
@@ -94,7 +94,6 @@ function setup(ctx: Context) {
   ctx.on('selection/changed', () => {
     if (selection.activeConversation !== snapshot.active) void refresh();
   });
-  ctx.on('conversation/extensions-changed', () => publish({ ...snapshot }));
 
   function Output({ task, sessionId, signal }: { task: Work; sessionId: string; signal: AbortSignal }) {
     const [content, setContent] = useState({ output: '', truncated: false, error: '' });
@@ -107,8 +106,6 @@ function setup(ctx: Context) {
       let cursor = 0;
       let wanted = 0;
       let active = false;
-      let collected = '';
-      let truncated = false;
       async function load(next: number) {
         wanted = next;
         if (active || own.aborted || cursor >= wanted) return;
@@ -121,14 +118,14 @@ function setup(ctx: Context) {
               { signal: own },
             );
             if (own.aborted || data.cursor <= cursor) break;
-            const joined = (data.truncated ? '' : collected) + data.chunks.map(({ text }) => text).join('');
-            truncated ||= data.truncated || joined.length > 1024 * 1024;
-            collected = joined.slice(-1024 * 1024);
             cursor = data.cursor;
-            setContent({ output: collected, truncated, error: '' });
+            setContent((previous) => {
+              const joined = (data.truncated ? '' : previous.output) + data.chunks.map(({ text }) => text).join('');
+              return { output: joined.slice(-1024 * 1024), truncated: previous.truncated || data.truncated || joined.length > 1024 * 1024, error: '' };
+            });
           }
         } catch (error) {
-          if (!own.aborted) setContent({ output: collected, truncated, error: String(error) });
+          if (!own.aborted) setContent((previous) => ({ ...previous, error: String(error) }));
         } finally {
           active = false;
         }
@@ -140,14 +137,15 @@ function setup(ctx: Context) {
       };
     }, [task.id, sessionId, signal]);
     useEffect(() => fetchTo.current?.(task.outputCursor), [task.outputCursor]);
-    const command = toolLabel(task, 'input') ?? JSON.stringify(task.arguments, null, 2);
+    const { input, diagnostics } = useLabels(task);
+    const command = input ?? JSON.stringify(task.arguments, null, 2);
     const fallback =
       task.result?.content.join('\n') ||
       task.progress?.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
     const text = content.output || fallback || (live(task) ? 'Waiting for output…' : 'No output');
     const warning = [
       content.truncated ? 'Earlier output was truncated' : '',
-      toolLabel(task, 'diagnostics'),
+      diagnostics,
       content.error || task.error,
     ]
       .filter(Boolean)
@@ -213,8 +211,8 @@ function setup(ctx: Context) {
     toggle(): void;
   }) {
     const [cancelling, setCancelling] = useState(false);
-    const title = label(task);
-    const name = title + ' · ' + statusLabel(task);
+    const { title, status: summary } = useLabels(task);
+    const name = title + ' · ' + summary;
     const tone =
       task.cancellationRequested && live(task)
         ? 'warning'
@@ -237,7 +235,7 @@ function setup(ctx: Context) {
               {task.name}
             </span>
             <span className="task-label ui-fill ui-truncate">{title}</span>
-            <span className="task-state ui-meta">{statusLabel(task)}</span>
+            <span className="task-state ui-meta">{summary}</span>
             <time>{duration(task, now)}</time>
             <span className={expanded ? 'task-chevron-open' : undefined}>
               <Icon name="chevron" />
@@ -272,10 +270,7 @@ function setup(ctx: Context) {
     );
   }
 
-  ctx.miniSlots.register(
-    'header.actions',
-    function TasksButton({ signal }) {
-      const data = useSyncExternalStore(subscribe, read);
+  function TasksButton({ signal, data }: { signal: AbortSignal; data: Snapshot }) {
       const { active, tasks, notice, request } = data;
       const { trigger, panel, show, hide } = usePopover(signal, placement);
       const [expanded, setExpanded] = useState<string>();
@@ -283,12 +278,6 @@ function setup(ctx: Context) {
       const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
       const [open, setOpen] = useState(false);
       const [now, setNow] = useState(Date.now);
-      useLayoutEffect(() => {
-        hide();
-        setExpanded(undefined);
-        setFinishedOpen(undefined);
-        setDismissed(new Set());
-      }, [active]);
       useLayoutEffect(() => {
         if (!request) return;
         setDismissed((previous) => new Set([...previous].filter((id) => id !== request.id)));
@@ -399,20 +388,26 @@ function setup(ctx: Context) {
           </div>
         </div>
       );
-    },
-    { key: 'tasks' },
-  );
+  }
+  ctx.miniSlots.register('header.actions', ({ signal }) => {
+    const data = useSyncExternalStore(subscribe, read);
+    return <TasksButton key={data.active} data={data} signal={signal} />;
+  }, { key: 'tasks' });
 
   function Receipt({ taskId, signal }: { taskId: string; signal: AbortSignal }) {
     const { tasks } = useSyncExternalStore(subscribe, read);
     const task = tasks.find(({ id }) => id === taskId);
+    return task ? <TaskReceipt task={task} signal={signal} /> : <span>Accepted</span>;
+  }
+  function TaskReceipt({ task, signal }: { task: Work; signal: AbortSignal }) {
+    const { title, status } = useLabels(task);
     return (
       <div className="task-receipt">
-        <span>{task ? label(task) + ' · ' + statusLabel(task) : 'Accepted'}</span>
+        <span>{title + ' · ' + status}</span>
         <Button
           variant="quiet"
           onClick={() => {
-            if (task && !signal.aborted) publish({ ...snapshot, request: { id: taskId } });
+            if (!signal.aborted) publish({ ...snapshot, request: { id: task.id } });
           }}
         >
           View task
