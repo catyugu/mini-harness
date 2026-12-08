@@ -75,7 +75,10 @@ async function runAgent(
 
   const prepare = async (item: PreparedInput, decision: ReturnType<typeof selection>) => {
     if ('rejection' in decision) return decision;
-    const { binding: { model, capabilities }, thinkingLevel } = decision;
+    const {
+      binding: { model, capabilities },
+      thinkingLevel,
+    } = decision;
     const { origin } = item;
     const context: InputContext = {
       sessionId: id,
@@ -199,10 +202,12 @@ async function runAgent(
         },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
-          if (options.checkSteering((item) => {
-            const decision = selection(item);
-            return 'rejection' in decision ? decision.rejection : undefined;
-          }))
+          if (
+            options.checkSteering((item) => {
+              const decision = selection(item);
+              return 'rejection' in decision ? decision.rejection : undefined;
+            })
+          )
             return { state: 'skipped', reason: 'Skipped because a steering message arrived.' };
           publishTool({ type: 'progress', call });
           return undefined;
