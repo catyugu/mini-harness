@@ -810,7 +810,16 @@ test(
     assert.ok(binding);
     const settled = assert.rejects(
       binding.stream(
-        { model, messages: [], systemPrompt: '', signal: new AbortController().signal },
+        {
+          model,
+          messages: [],
+          systemPrompt: '',
+          tools: undefined,
+          thinkingLevel: null,
+          maxTokens: undefined,
+          inputMeasurement: undefined,
+          signal: new AbortController().signal,
+        },
         received,
       ),
       { name: 'AbortError' },

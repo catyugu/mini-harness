@@ -32,7 +32,9 @@ const plugin: Plugin.Object = {
             messages: [
               { role: 'user', content: [{ type: 'text', text: text.slice(0, 2000) }], timestamp: Date.now() },
             ],
+            tools: undefined,
             thinkingLevel,
+            inputMeasurement: undefined,
             maxTokens: Math.min(64, capabilities.maxTokens),
             signal,
           },

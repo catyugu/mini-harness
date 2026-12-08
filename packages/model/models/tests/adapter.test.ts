@@ -42,6 +42,9 @@ test('model adapter streams native messages, tool calls and metadata through the
     model: choice,
     systemPrompt: 'You inspect files.',
     messages: [input],
+    thinkingLevel: null,
+    maxTokens: undefined,
+    inputMeasurement: undefined,
     tools: [
       {
         name: 'inspect',
@@ -208,6 +211,10 @@ test('built-in edits retain native routing and credentials, including after rest
   for await (const event of adapter.stream({
     model,
     systemPrompt: '',
+    tools: undefined,
+    thinkingLevel: null,
+    maxTokens: undefined,
+    inputMeasurement: undefined,
     messages: [
       {
         role: 'user',
@@ -279,6 +286,10 @@ test('invalid provider refresh leaves the working catalog intact and unsupported
     for await (const _ of new PiLlm(adapter).stream({
       model,
       systemPrompt: '',
+      tools: undefined,
+      thinkingLevel: null,
+      maxTokens: undefined,
+      inputMeasurement: undefined,
       signal: new AbortController().signal,
       messages: [
         {
@@ -323,6 +334,10 @@ test('abort reaches the model transport and yields a native terminal message wit
     for await (const event of new PiLlm(adapter).stream({
       model: { provider: 'local-mock', id: 'mock-model' },
       systemPrompt: '',
+      tools: undefined,
+      thinkingLevel: null,
+      maxTokens: undefined,
+      inputMeasurement: undefined,
       messages: [{ role: 'user', content: [{ type: 'text', text: 'Wait' }], timestamp: Date.now() }],
       signal: controller.signal,
     }))

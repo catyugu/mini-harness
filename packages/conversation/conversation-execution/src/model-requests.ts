@@ -9,7 +9,7 @@ import {
 } from '@mini-harness/sessions/log-api';
 
 type RequestOrigin = { taskId: string } & ({ purpose: 'step'; step: number } | { purpose: 'summary' });
-type RecordedSettings = Omit<ModelRequestMetadata, 'tools'> & { toolSchema?: string };
+type RecordedSettings = Omit<ModelRequestMetadata, 'tools'> & { toolSchema: string | undefined };
 type ModelRecord =
   | ({ type: 'model-request'; request: RecordedSettings } & RequestOrigin)
   | { type: 'tool-schema'; tools: ToolSchema[] }
@@ -55,7 +55,7 @@ export function recordModelRequests(
 
 export function requestSettings(log: SessionLogReader, request: RecordedSettings): ModelRequestMetadata {
   const { toolSchema, ...metadata } = request;
-  if (!toolSchema) return metadata;
+  if (!toolSchema) return { ...metadata, tools: undefined };
   const schema = modelRecord(log.latest(namespace, toolSchema));
   if (schema?.type !== 'tool-schema') throw new Error('Missing recorded tool schema');
   return { ...metadata, tools: [...schema.tools] };

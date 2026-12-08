@@ -202,6 +202,7 @@ test('a custom tool protocol and executor can be selected independently', async 
     {
       present: (systemPrompt, tools) => ({
         systemPrompt: systemPrompt + ' custom protocol: ' + tools.map((tool) => tool.name).join(', '),
+        tools: undefined,
       }),
       interpret: (message) =>
         message.content.some((part) => part.type === 'text' && part.text === 'call change')
@@ -489,7 +490,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
     release = resolve;
   });
   t.after(() => release());
-  const requests: [string, ThinkingLevel | undefined][] = [];
+  const requests: [string, ThinkingLevel | null][] = [];
   const { agent, ctx, sessions, record, tools } = await fixture(
     t,
     {
@@ -561,7 +562,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
     ['native', 'off'],
     ['native', 'off'],
     ['reasoning-model', 'high'],
-    ['new-model', undefined],
+    ['new-model', null],
   ]);
   assert.deepEqual(projectTimeline(log).model, { ...model, id: 'new-model' });
   assert.equal(

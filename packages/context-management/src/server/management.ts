@@ -126,6 +126,8 @@ export class ContextManagement {
         checkpointTarget +
         ' tokens of checkpoint text.',
       messages: [],
+      tools: undefined,
+      inputMeasurement: undefined,
       thinkingLevel: 'off',
       maxTokens: capabilities.maxTokens,
       signal: request.signal,

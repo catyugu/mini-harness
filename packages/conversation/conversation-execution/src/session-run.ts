@@ -162,7 +162,9 @@ async function runAgent(
         ...(protocol ? protocol.present(systemPrompt, schemas, step) : { systemPrompt, tools: schemas }),
         model,
         messages,
-        ...(thinkingLevel === null ? {} : { thinkingLevel }),
+        thinkingLevel,
+        maxTokens: undefined,
+        inputMeasurement: undefined,
       },
       preparation,
     );

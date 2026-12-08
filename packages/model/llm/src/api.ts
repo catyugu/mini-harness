@@ -1,4 +1,4 @@
-import type { ImagePart, ModelChoice, ThinkingLevel, ToolSchema } from './vocabulary.ts';
+import { isThinkingLevel, type ImagePart, type ModelChoice, type ThinkingLevel, type ToolSchema } from './vocabulary.ts';
 
 /** Harness-owned transcript. Provider details stay opaque outside the adapter. */
 export interface TextPart {
@@ -125,18 +125,17 @@ export interface NativeToolMessage {
   readonly elapsedMs?: number;
 }
 export type NativeMessage = NativeUserMessage | NativeAssistantMessage | NativeToolMessage;
-export interface LlmRequest {
+export type ModelRequestSnapshot = {
   model: ModelChoice;
   systemPrompt: string;
   messages: NativeMessage[];
-  tools?: ToolSchema[];
-  thinkingLevel?: ThinkingLevel;
-  signal: AbortSignal;
-  maxTokens?: number;
-  inputMeasurement?: InputMeasurement;
-}
+  tools: ToolSchema[] | undefined;
+  thinkingLevel: ThinkingLevel | null;
+  maxTokens: number | undefined;
+  inputMeasurement: InputMeasurement | undefined;
+};
 
-export type ModelRequestSnapshot = Omit<LlmRequest, 'signal'>;
+export type LlmRequest = ModelRequestSnapshot & { signal: AbortSignal };
 export type ModelRequestMetadata = Omit<ModelRequestSnapshot, 'messages'>;
 
 export function validateRequestMetadata(request: ModelRequestMetadata) {
@@ -148,8 +147,7 @@ export function validateRequestMetadata(request: ModelRequestMetadata) {
     typeof request.model.id !== 'string' ||
     !request.model.id ||
     typeof request.systemPrompt !== 'string' ||
-    (request.thinkingLevel !== undefined &&
-      !['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(request.thinkingLevel)) ||
+    (request.thinkingLevel !== null && !isThinkingLevel(request.thinkingLevel)) ||
     (request.maxTokens !== undefined && (!Number.isSafeInteger(request.maxTokens) || request.maxTokens < 1))
   )
     throw new Error('Invalid model request');
