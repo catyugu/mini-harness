@@ -79,7 +79,7 @@ Never combine absence representations: `T | null | undefined`, `field?: T | unde
 
 ## Function parameters
 
-Use `param?: T` when a caller may omit a parameter, or a default parameter when the function owns its default. Omit optional arguments rather than passing `undefined` explicitly. Use `param: T | null` when an explicit empty value or reset is part of the call contract. Never declare a parameter as `T | undefined` or pass `undefined` as an argument. If omission and clearing have different meanings, express them through distinct operations rather than an optional nullable parameter. TypeScript permits explicit `undefined` at optional parameters; this is a source-level convention, not a reason to add runtime checks. The rule concerns parameters, not fixed-shape internal state or lookup return values.
+Use `param?: T` when a caller may omit a parameter, or a default parameter when the function owns its default. Omit optional arguments rather than passing `undefined` explicitly. Use `param: T | null` when an explicit empty value or reset is part of the call contract. Never declare a parameter as `T | undefined` or pass `undefined` as an argument. An optional nullable parameter (`param?: T | null`) is allowed if and only if omission and `null` have distinct domain semantics. Otherwise, use a single absence representation. Prefer explicit arguments when omission adds no necessary behavior. TypeScript permits explicit `undefined` at optional parameters; this is a source-level convention, not a reason to add runtime checks. The rule concerns parameters, not fixed-shape internal state or lookup return values.
 
 ```ts
 // Avoid: the caller must pass an unnecessary placeholder.
@@ -90,6 +90,12 @@ declare function findByName(name: string, scope?: Scope): Item | undefined;
 declare function selectScope(scope: Scope | null): void;
 findByName('item');
 selectScope(null);
+
+// Valid: omission retains the setting; null explicitly disables the timeout.
+declare function updateTimeout(timeoutMs?: number | null): void;
+updateTimeout();
+updateTimeout(null);
+updateTimeout(30000);
 ```
 
 Do not use overloads, argument-count dispatch, or sentinel values in unconstrained types merely to bypass optionality rules. Prefer a single explicit contract; distinguish operations by domain semantics rather than argument presence.
