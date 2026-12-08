@@ -47,7 +47,7 @@ function QuestionPage({
 }) {
   const { text, selection, options, recommended } = batch.questions[index];
   const single = selection === 'single';
-  const [custom, setCustom] = useState(answer?.custom ?? '');
+  const custom = answer?.custom ?? '';
   const [customOpen, setCustomOpen] = useState(Boolean(answer?.custom));
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -70,8 +70,7 @@ function QuestionPage({
                   onChange={({ currentTarget }) => {
                     const selected = single ? [] : (answer?.options ?? []).filter((value) => value !== index);
                     if (currentTarget.checked) selected.push(index);
-                    const text = single ? '' : custom.trim();
-                    if (single) setCustom('');
+                    const text = single ? '' : custom;
                     setAnswer(
                       selected.length || text ? { options: selected, custom: text || undefined } : undefined,
                     );
@@ -106,10 +105,8 @@ function QuestionPage({
               maxLength={maxCustomLength}
               value={custom}
               onChange={({ currentTarget }) => {
-                const value = currentTarget.value;
-                setCustom(value);
-                const text = value.trim();
-                const selected = single && text ? [] : (answer?.options ?? []);
+                const text = currentTarget.value;
+                const selected = single && text.trim() ? [] : (answer?.options ?? []);
                 setAnswer(
                   selected.length || text ? { options: selected, custom: text || undefined } : undefined,
                 );
@@ -151,6 +148,9 @@ export function QuestionPane({
   const single = questions.length === 1;
   const queued = state === 'queued';
   const disabled = sending || blocked;
+  const complete = answers.every(
+    (value) => value === null || Boolean(value && (value.options.length || value.custom?.trim())),
+  );
   const label = questions.length + (single ? ' question' : ' questions');
   const title = queued
     ? single
@@ -246,7 +246,7 @@ export function QuestionPane({
             </Button>
             <Button
               variant="primary"
-              disabled={disabled || answers.includes(undefined)}
+              disabled={disabled || !complete}
               onClick={() => {
                 if (answers.every((value) => value !== undefined)) void answer(answers);
               }}

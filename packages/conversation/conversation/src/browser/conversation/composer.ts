@@ -189,14 +189,8 @@ export function createComposer(
     }
   }
 
-  prompt.addEventListener(
-    'draft-change',
-    () => {
-      if (!editor.composing) refresh();
-      requestAnimationFrame(position);
-    },
-    { signal },
-  );
+  const resize = new ResizeObserver(position);
+  resize.observe(form);
   window.addEventListener('resize', position, { signal });
   window.visualViewport?.addEventListener('resize', position, { signal });
   prompt.addEventListener('compositionend', () => queueMicrotask(() => refresh()), { signal });
@@ -245,6 +239,7 @@ export function createComposer(
     'abort',
     () => {
       hide();
+      resize.disconnect();
       unsubscribe();
     },
     { once: true },

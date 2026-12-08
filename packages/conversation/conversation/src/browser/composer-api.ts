@@ -86,6 +86,7 @@ declare module 'mini-harness/cordis' {
     'composer/before-send'(input: Readonly<RunSubmission>): string | undefined;
     'composer/delivery-changed'(): void;
     'composer/changed'(focus: boolean): void;
+    'composer/completions-changed'(): void;
     'composer/focus'(): void;
   }
 }

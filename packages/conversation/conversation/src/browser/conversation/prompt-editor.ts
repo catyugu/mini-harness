@@ -12,7 +12,12 @@ import {
 } from './editor-vendor.ts';
 import { referenceButton, references } from './file-references.ts';
 
-export function promptEditor(parent: HTMLElement, open: (path: string) => void, signal: AbortSignal) {
+export function promptEditor(
+  parent: HTMLElement,
+  open: (path: string) => void,
+  signal: AbortSignal,
+  change: (value: string, start: number, end: number, composing: boolean) => void,
+) {
   class FileReference extends WidgetType {
     constructor(readonly path: string) {
       super();
@@ -67,7 +72,8 @@ export function promptEditor(parent: HTMLElement, open: (path: string) => void, 
     }),
     EditorView.updateListener.of((update) => {
       if (!syncing && (update.docChanged || update.selectionSet)) {
-        update.view.contentDOM.dispatchEvent(new Event('draft-change'));
+        const { from, to } = update.state.selection.main;
+        change(update.state.doc.toString(), from, to, update.view.composing);
       }
     }),
   ];

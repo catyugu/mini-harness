@@ -168,7 +168,10 @@ export function registerComposer(ctx: Context) {
       useLayoutEffect(() => {
         const lifetime = new AbortController();
         const own = AbortSignal.any([signal, lifetime.signal]);
-        const editor = promptEditor(editorHost.current!, openFile, own);
+        const editor = promptEditor(editorHost.current!, openFile, own, (text, start, end, composing) => {
+          model.setText(text, start, end);
+          if (!composing) controller.current?.refresh();
+        });
         const ui = createComposer(ctx, form.current!, suggestions.current!, suggestionState, editor, own);
         controller.current = ui;
         let previousScope = '';
@@ -176,7 +179,8 @@ export function registerComposer(ctx: Context) {
           const { text } = model.draft();
           const scope = selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
           const changedVisit = previousScope !== scope;
-          if (changedVisit || editor.value !== text) {
+          const changed = changedVisit || editor.value !== text;
+          if (changed) {
             previousScope = scope;
             editor.sync(text, model.cursor(), changedVisit);
             ui.resetSuggestions();
@@ -185,6 +189,7 @@ export function registerComposer(ctx: Context) {
             editor.focus();
             editor.select(model.cursor());
           }
+          if (changed || focus) ui.refresh();
         }
         editor.element.addEventListener(
           'keydown',
@@ -203,15 +208,8 @@ export function registerComposer(ctx: Context) {
           },
           { capture: true, signal: own },
         );
-        editor.element.addEventListener(
-          'draft-change',
-          () => model.setText(editor.value, editor.start, editor.end),
-          { signal: own },
-        );
-        onView(ctx, own, 'composer/changed', (focus) => {
-          sync(focus);
-          ui.refresh(true);
-        });
+        onView(ctx, own, 'composer/changed', sync);
+        onView(ctx, own, 'composer/completions-changed', () => ui.refresh(true));
         onView(ctx, own, 'composer/focus', () => editor.focus());
         sync();
         return () => {

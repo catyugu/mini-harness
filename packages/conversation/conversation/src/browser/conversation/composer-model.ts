@@ -327,10 +327,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (!/^[a-z0-9][\w:-]*$/i.test(name) || commands.has(name))
           throw new Error('Invalid or duplicate slash command: ' + name);
         commands.set(name, command);
-        change();
+        ctx.emit('composer/completions-changed');
         return () => {
           commands.delete(name);
-          change();
+          ctx.emit('composer/completions-changed');
         };
       });
     },
@@ -339,10 +339,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (trigger === '/' || !/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
           throw new Error('Invalid or duplicate completion trigger: ' + trigger);
         completions.set(trigger, complete);
-        change();
+        ctx.emit('composer/completions-changed');
         return () => {
           completions.delete(trigger);
-          change();
+          ctx.emit('composer/completions-changed');
         };
       });
     },

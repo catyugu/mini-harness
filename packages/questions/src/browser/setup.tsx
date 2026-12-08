@@ -83,6 +83,14 @@ async function setup(ctx: Context) {
   const draftRevision = () => revision;
   const current = () => selection.activeConversation;
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
+  function updateDraft(id: string, key: string, change: Partial<Draft>) {
+    if (current() !== id) return;
+    const answers = drafts.get(id);
+    const prior = answers?.get(key);
+    if (!prior) return;
+    answers!.set(key, { ...prior, ...change });
+    publishDraft();
+  }
   function reconcile() {
     const snapshot = store.get();
     if (!snapshot || current() !== snapshot.id) return;
@@ -133,10 +141,7 @@ async function setup(ctx: Context) {
                 blocked={blocked}
                 signal={signal}
                 update={(change) => {
-                  const prior = answers.get(key);
-                  if (!prior || signal.aborted || current() !== id) return;
-                  answers.set(key, { ...prior, ...change });
-                  publishDraft();
+                  if (!signal.aborted) updateDraft(id, key, change);
                 }}
                 submit={(answers) =>
                   browserRequest<void>(ctx, path(id), payload('POST', { runId, callId, answers }))
@@ -201,7 +206,7 @@ async function setup(ctx: Context) {
               if (signal.aborted) return;
               const pane = document.getElementById(paneId(id)) as HTMLDetailsElement | null;
               if (!pane) return;
-              pane.open = true;
+              updateDraft(sessionId, id, { open: true });
               pane.scrollIntoView({ block: 'nearest' });
               pane.querySelector('summary')?.focus({ preventScroll: true });
             }}
