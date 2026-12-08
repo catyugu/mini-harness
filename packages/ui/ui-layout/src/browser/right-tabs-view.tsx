@@ -131,20 +131,21 @@ export function RightTabsBody({ tabs }: { tabs: Tabs }) {
             ))}
         </div>
       </div>
-      {scope && state.views.map(({ id, render, signal }) => (
-        <section
-          key={id}
-          id={id}
-          className="right-tab-content"
-          role="tabpanel"
-          aria-labelledby={id + '-select'}
-          hidden={state.active !== id}
-        >
-          <ViewBoundary fallback={<p role="alert">Could not display this tab.</p>}>
-            {render({ scope, signal, active: state.open && state.active === id })}
-          </ViewBoundary>
-        </section>
-      ))}
+      {scope &&
+        state.views.map(({ id, render, signal }) => (
+          <section
+            key={id}
+            id={id}
+            className="right-tab-content"
+            role="tabpanel"
+            aria-labelledby={id + '-select'}
+            hidden={state.active !== id}
+          >
+            <ViewBoundary fallback={<p role="alert">Could not display this tab.</p>}>
+              {render({ scope, signal, active: state.open && state.active === id })}
+            </ViewBoundary>
+          </section>
+        ))}
     </div>
   );
 }

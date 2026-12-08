@@ -347,7 +347,8 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     panelOpen,
     setPanel,
     register<T>(type: string, definition: RightTabType<T>) {
-      if (!type || type === inspector || types.has(type)) throw new Error('Invalid or duplicate tab type: ' + type);
+      if (!type || type === inspector || types.has(type))
+        throw new Error('Invalid or duplicate tab type: ' + type);
       const owner = Service.caller(this).fiber;
       types.set(type, (descriptor, scope) => {
         const data = definition.persistence?.restore(descriptor, scope);
