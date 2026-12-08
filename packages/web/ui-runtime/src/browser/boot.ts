@@ -101,7 +101,7 @@ async function boot() {
   }
   try {
     await refresh();
-    ctx.effect(() => projections.register('plugins', { sync: refresh }));
+    ctx.miniProjections.register('plugins', { sync: refresh });
     void ctx.fiber
       .run((signal) => observe(projections, signal))
       .catch((error) => {
