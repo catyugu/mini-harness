@@ -34,9 +34,7 @@ type MessageRecord =
       selection?: never;
     };
 
-export function isUserRecord(
-  record?: StoredData<MessageRecord>,
-): record is StoredData<UserMessageRecord> {
+export function isUserRecord(record?: StoredData<MessageRecord>): record is StoredData<UserMessageRecord> {
   return record?.message.role === 'user';
 }
 
