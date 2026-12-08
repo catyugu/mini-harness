@@ -138,8 +138,7 @@ test('owner removal rejects new work immediately and drains until cleanup', asyn
 
 test('preallocated IDs identify tasks and are reserved until settlement', async () => {
   const ctx = new Context();
-  const runtime = await runtimeIn(ctx);
-  const tasks = ctx.harnessTasks;
+  const tasks = await runtimeIn(ctx);
   const id = 'preallocated';
   const events: string[] = [];
   let terminalCollision: unknown;
@@ -224,7 +223,7 @@ test('a cancellation during running observation prevents invocation of executor 
 
 test('creator disposal does not cancel a task executed by another provider fiber', async () => {
   const ctx = new Context();
-  const runtime = await runtimeIn(ctx);
+  await runtimeIn(ctx);
   const entered = gate();
   const cleaning = gate();
   const release = gate();
