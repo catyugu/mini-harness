@@ -50,16 +50,16 @@ function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePa
   return { start, deleteCount: endBase - start, insert: actual.slice(start, endActual) };
 }
 
-function auditedRequest(log: SessionLogReader, entry: SessionEntry | undefined) {
+function auditedRequest(log: SessionLogReader, entry?: SessionEntry) {
   const request = modelRecord(entry);
   if (request?.type !== 'model-request') return;
-  const replay = recordIn<AuditedRequest>(log.latest(namespace, request.id), namespace)?.data;
+  const replay = recordIn<AuditedRequest>(namespace, log.latest(namespace, request.id))?.data;
   if (replay?.type === 'request-replay') return { ...request, messagesPatch: replay.messagesPatch };
 }
 
 export function modelAuditEntries(log: SessionLogReader) {
   return log.entries().flatMap((entry) => {
-    const diagnostic = recordIn<ModelDiagnostic>(entry, namespace);
+    const diagnostic = recordIn<ModelDiagnostic>(namespace, entry);
     if (diagnostic?.data.type !== 'diagnostic') return auditedRequest(log, entry) ?? [];
     const { id, seq, parentId, data } = diagnostic;
     return { ...data, id, seq, parentId };

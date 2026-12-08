@@ -68,7 +68,7 @@ interface ContextSplice {
 const namespace = 'context-management/splice';
 
 export function contextSplice(entry: SessionEntry): ContextSplice | undefined {
-  return recordIn<ContextSplice>(entry, namespace)?.data;
+  return recordIn<ContextSplice>(namespace, entry)?.data;
 }
 
 function applyReplacements(

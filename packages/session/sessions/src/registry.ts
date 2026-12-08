@@ -41,7 +41,7 @@ const emptyInitialization: SessionInitialization = { records: [], attachments: [
 
 export class SessionRegistry implements Sessions {
   private state: SessionCatalog;
-  private catalogFailure?: DomainError;
+  private catalogFailure: DomainError | undefined;
   private readonly deleting = new Set<string>();
   private readonly resources = new Set<SessionResources>();
   private readonly deletions = new Set<Promise<string[]>>();
@@ -182,14 +182,14 @@ export class SessionRegistry implements Sessions {
   }
 
   private newSession(
-    { ownerId = null, title, workspaceId }: SessionCreation,
+    { ownerId, title, workspaceId }: SessionCreation,
     origin: SessionOrigin | null,
   ): SessionRecord {
     this.assertOpen();
     this.assertCatalogValid();
     if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
       throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
-    const owner = ownerId === null ? undefined : this.assertAvailable(ownerId);
+    const owner = ownerId === undefined ? undefined : this.assertAvailable(ownerId);
     if (owner && workspaceId !== undefined && workspaceId !== owner.workspaceId)
       throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
     const targetWorkspace = owner
@@ -206,10 +206,10 @@ export class SessionRegistry implements Sessions {
     }
     return {
       id: randomUUID(),
-      title: title?.slice(0, 140) || 'New conversation',
-      titleSource: title ? 'manual' : 'auto',
+      title: title ?? 'New conversation',
+      titleSource: title === undefined ? 'auto' : 'manual',
       workspaceId: targetWorkspace,
-      ownerId,
+      ownerId: ownerId ?? null,
       origin: origin === null ? null : Object.freeze({ ...origin }),
       createdAt: new Date().toISOString(),
     };
@@ -444,7 +444,7 @@ export class SessionRegistry implements Sessions {
     const limit = query && 'limit' in query ? query.limit : undefined;
     const selected = candidates.slice(limit === undefined ? 0 : Math.max(0, candidates.length - limit));
     return selected.map((entryId) => {
-      const entry = recordIn<Data>(this.readEntry(id, entryId, index), namespace);
+      const entry = recordIn<Data>(namespace, this.readEntry(id, entryId, index));
       if (!entry) throw new Error('Invalid indexed plugin record');
       return entry;
     });
@@ -499,7 +499,7 @@ export class SessionRegistry implements Sessions {
       list: () =>
         this.inspectLog(id, (log) =>
           log.branch().flatMap((entry) => {
-            const record = recordIn<Data>(entry, namespace);
+            const record = recordIn<Data>(namespace, entry);
             return record ? [{ id: record.id, timestamp: record.timestamp, data: record.data }] : [];
           }),
         ),

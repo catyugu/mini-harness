@@ -21,7 +21,7 @@ export class Terminal {
   private readonly output: TerminalOutput;
   private readonly watchers = new Set<() => void>();
   private readonly providerReleased: () => void;
-  private closed?: Promise<void>;
+  private closed: Promise<void> | undefined;
 
   constructor(
     readonly sessionId: string,
@@ -58,17 +58,17 @@ export class Terminal {
     const revision = this.output.revision;
     if (!this.child.write(input)) throw new DomainError('conflict', 'Terminal is no longer accepting input');
     this.callbacks.filesChanged();
-    return this.observe(revision, timeoutMs, signal);
+    return this.observe(timeoutMs, signal, revision);
   }
 
-  async read(revision: number | undefined, timeoutMs: number, signal: AbortSignal) {
+  async read(timeoutMs: number, signal: AbortSignal, revision?: number) {
     signal.throwIfAborted();
     if (
       revision !== undefined &&
       (!Number.isSafeInteger(revision) || revision < 0 || revision > this.output.revision)
     )
       throw new DomainError('invalid_input', 'Invalid terminal revision');
-    return this.observe(revision, timeoutMs, signal);
+    return this.observe(timeoutMs, signal, revision);
   }
 
   close() {
@@ -114,7 +114,7 @@ export class Terminal {
     }
   }
 
-  private async observe(revision: number | undefined, timeoutMs: number, signal: AbortSignal) {
+  private async observe(timeoutMs: number, signal: AbortSignal, revision?: number) {
     const waiting = revision !== undefined && revision === this.output.revision && timeoutMs > 0;
     if (waiting && this.state.status === 'running') await this.waitForOutput(timeoutMs, signal);
     signal.throwIfAborted();

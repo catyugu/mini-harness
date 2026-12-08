@@ -12,7 +12,7 @@ const activePrefix = 'active:';
 const settledPrefix = 'settled:';
 export const runNamespace = 'runs/history';
 export function runRecord(entry: SessionEntry) {
-  return recordIn<RunInfo>(entry, runNamespace);
+  return recordIn<RunInfo>(runNamespace, entry);
 }
 
 export class RunHistory {

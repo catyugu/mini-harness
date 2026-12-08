@@ -41,9 +41,9 @@ export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
 }
 
 export function failedSubmission(log: SessionLogReader, runId: string) {
-  const failure = recordIn<InboxEvent>(log.latest(inboxNamespace, 'failure:' + runId), inboxNamespace)?.data;
+  const failure = recordIn<InboxEvent>(inboxNamespace, log.latest(inboxNamespace, 'failure:' + runId))?.data;
   if (failure?.type !== 'fail') return;
-  const input = recordIn<InboxEvent>(log.latest(inboxNamespace, 'input:' + failure.id), inboxNamespace)?.data;
+  const input = recordIn<InboxEvent>(inboxNamespace, log.latest(inboxNamespace, 'input:' + failure.id))?.data;
   if (input?.type === 'enqueue') return input.item;
 }
 
@@ -66,7 +66,7 @@ class InboxProjection {
 
   sync(log: SessionLogReader) {
     for (const entry of log.entries(this.seq)) {
-      const event = recordIn<InboxEvent>(entry, inboxNamespace)?.data;
+      const event = recordIn<InboxEvent>(inboxNamespace, entry)?.data;
       switch (event?.type) {
         case 'enqueue': {
           const { item } = event;

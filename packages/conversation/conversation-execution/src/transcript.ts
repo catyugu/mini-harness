@@ -113,7 +113,7 @@ export function transcriptMessage(entry?: SessionEntry): StoredData<MessageRecor
   if (!entry) return;
   const cached = decoded.get(entry);
   if (cached) return cached;
-  const record = recordIn(entry, transcriptNamespace);
+  const record = recordIn(transcriptNamespace, entry);
   if (!record) return;
   const { data } = record;
   try {

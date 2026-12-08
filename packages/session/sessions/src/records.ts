@@ -29,7 +29,7 @@ export interface SessionChange {
 }
 
 export interface SessionCreation {
-  ownerId?: string | null;
+  ownerId?: string;
   title?: string;
   workspaceId?: string | null;
   options?: Readonly<Record<string, unknown>>;

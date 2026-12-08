@@ -51,7 +51,7 @@ export class SessionHistory implements SessionLogReader {
 
   latest(namespace: string, key: string) {
     const id = this.index.records.get(namespace)?.get(key);
-    if (id !== undefined) return recordIn(this.entry(id), namespace);
+    if (id !== undefined) return recordIn(namespace, this.entry(id));
   }
 
   branch(leafId: string | null = this.leafId) {

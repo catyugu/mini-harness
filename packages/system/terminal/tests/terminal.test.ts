@@ -69,7 +69,7 @@ function create() {
 function failureFixture(t: TestContext) {
   const fixture = create();
   const dispose = t.mock.method(TerminalOutput.prototype, 'dispose');
-  const read = assert.rejects(fixture.terminal.read(0, 10_000, fixture.signal), /Terminal is closed/);
+  const read = assert.rejects(fixture.terminal.read(10_000, fixture.signal, 0), /Terminal is closed/);
   return { ...fixture, dispose, read };
 }
 
@@ -82,10 +82,10 @@ test('a terminal stops answering protocol queries once its process exits', async
   await terminal.drained;
   assert.deepEqual(child.writes, []);
   assert.deepEqual(failures, []);
-  const snapshot = await terminal.read(undefined, 0, signal);
+  const snapshot = await terminal.read(0, signal);
   assert.equal(snapshot.status, 'exited');
   assert.equal(snapshot.output, '');
-  await assert.rejects(terminal.read(snapshot.revision + 1, 0, signal), /Invalid terminal revision/);
+  await assert.rejects(terminal.read(0, signal, snapshot.revision + 1), /Invalid terminal revision/);
   await assert.rejects(terminal.send('x', 0, signal), /no longer accepting input/);
   await terminal.close();
 });

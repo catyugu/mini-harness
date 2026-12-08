@@ -15,8 +15,8 @@ type ToolRecord =
 
 const namespace = 'tools/journal';
 
-export function toolRecord(entry: SessionEntry | undefined) {
-  const record = recordIn<ToolRecord>(entry, namespace);
+export function toolRecord(entry?: SessionEntry) {
+  const record = recordIn<ToolRecord>(namespace, entry);
   if (!record) return;
   const { data, id, parentId } = record;
   if (data.type === 'execution' && (typeof data.runId !== 'string' || !data.runId))
