@@ -27,8 +27,8 @@ const emptyProjection = (): ProjectionContent => ({ ...resetPartial(), records: 
 interface Visit {
   id: string;
   signal: AbortSignal;
-  historyRevision: number;
-  queueRevision: number;
+  reloadRequested: boolean;
+  queueRequest?: AbortController;
   pending?: Promise<boolean>;
   observing: boolean;
   cancelling?: symbol;
@@ -65,8 +65,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     return {
       id,
       signal: AbortSignal.any([selection.signal, lifetime]),
-      historyRevision: 0,
-      queueRevision: 0,
+      reloadRequested: false,
       observing: false,
     };
   }
@@ -157,19 +156,20 @@ export function createRunProjection(ctx: Context): RunProjection {
     const { id, signal } = current;
     try {
       for (;;) {
-        const { historyRevision, queueRevision } = current;
+        current.reloadRequested = false;
+        const queueRequest = current.queueRequest;
         const item = await readProjection(id, signal);
         if (signal.aborted) return false;
         const active = item.run && isRunning(item.run) ? item.run : undefined;
         // Active replay covers changes after the snapshot's cursor. Settled history cannot catch up that way.
-        if (!active && historyRevision !== current.historyRevision) continue;
+        if (!active && current.reloadRequested) continue;
         const sameRun = active && active.id === state.run?.id;
         if (!sameRun) current.cancelling = undefined;
         current.observing = !!active;
         update({
           ...snapshotState(item),
           run: item.run,
-          queue: queueRevision === current.queueRevision ? item.queue : state.queue,
+          queue: queueRequest === current.queueRequest ? item.queue : state.queue,
           loadError: undefined,
           connectionError: sameRun ? state.connectionError : undefined,
         });
@@ -186,7 +186,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     const current = visit;
     if (!current || current.signal.aborted) return Promise.resolve(false);
     if (current.observing) return Promise.resolve(true);
-    current.historyRevision++;
+    current.reloadRequested = true;
     return (current.pending ??= load(current).finally(() => {
       current.pending = undefined;
     }));
@@ -206,13 +206,16 @@ export function createRunProjection(ctx: Context): RunProjection {
     }
   }
 
-  async function syncQueue(current: Visit, request: () => Promise<QueueEntry[]>) {
-    const revision = ++current.queueRevision;
+  async function syncQueue(current: Visit, request: (signal: AbortSignal) => Promise<QueueEntry[]>) {
+    current.queueRequest?.abort();
+    const controller = new AbortController();
+    current.queueRequest = controller;
+    const signal = AbortSignal.any([current.signal, controller.signal]);
     try {
-      const queue = await request();
-      if (!current.signal.aborted && revision === current.queueRevision) update({ queue });
+      const queue = await request(signal);
+      if (!signal.aborted) update({ queue });
     } catch (error) {
-      if (!current.signal.aborted && revision === current.queueRevision) throw error;
+      if (!signal.aborted) throw error;
     }
   }
 
@@ -235,7 +238,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     async sync(_revision, reconnect, changedId) {
       const current = visit;
       if (current && !current.signal.aborted && (reconnect || !changedId || current.id === changedId))
-        await syncQueue(current, () => readQueue(ctx, current.id, current.signal));
+        await syncQueue(current, (signal) => readQueue(ctx, current.id, signal));
     },
   });
 

@@ -33,12 +33,11 @@ function toolView(work: Work): ToolView {
   };
 }
 
-function duration(task: Work) {
+function duration(task: Work, now: number) {
   const seconds = Math.max(
     0,
     Math.floor(
-      (Date.parse(task.finishedAt ?? new Date().toISOString()) -
-        Date.parse(task.startedAt ?? task.createdAt)) /
+      ((task.finishedAt ? Date.parse(task.finishedAt) : now) - Date.parse(task.startedAt ?? task.createdAt)) /
         1000,
     ),
   );
@@ -57,7 +56,7 @@ function setup(ctx: Context) {
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/background';
   type Snapshot = { active?: string; tasks: readonly Work[]; notice: string; request?: { id: string } };
   let snapshot: Snapshot = { tasks: [], notice: '' };
-  let revision = 0;
+  let refreshRequest: AbortController | undefined;
   const read = () => snapshot;
   const publish = (next: Snapshot) => {
     snapshot = next;
@@ -75,14 +74,16 @@ function setup(ctx: Context) {
 
   async function refresh() {
     const active = selection.activeConversation;
-    const request = ++revision;
+    refreshRequest?.abort();
     if (active !== snapshot.active) publish({ active, tasks: [], notice: '' });
     if (!active) return;
+    refreshRequest = new AbortController();
+    const request = AbortSignal.any([signal, selection.signal, refreshRequest.signal]);
     try {
-      const tasks = await browserRequest<Work[]>(ctx, path(active), { signal });
-      if (!signal.aborted && request === revision) publish({ ...snapshot, tasks, notice: '' });
+      const tasks = await browserRequest<Work[]>(ctx, path(active), { signal: request });
+      if (!request.aborted) publish({ ...snapshot, tasks, notice: '' });
     } catch (error) {
-      if (!signal.aborted && request === revision) publish({ ...snapshot, notice: String(error) });
+      if (!request.aborted) publish({ ...snapshot, notice: String(error) });
     }
   }
   ctx.miniProjections.register('background', {
@@ -200,12 +201,14 @@ function setup(ctx: Context) {
     task,
     sessionId,
     signal,
+    now,
     expanded,
     toggle,
   }: {
     task: Work;
     sessionId: string;
     signal: AbortSignal;
+    now: number;
     expanded: boolean;
     toggle(): void;
   }) {
@@ -235,7 +238,7 @@ function setup(ctx: Context) {
             </span>
             <span className="task-label ui-fill ui-truncate">{title}</span>
             <span className="task-state ui-meta">{statusLabel(task)}</span>
-            <time>{duration(task)}</time>
+            <time>{duration(task, now)}</time>
             <span className={expanded ? 'task-chevron-open' : undefined}>
               <Icon name="chevron" />
             </span>
@@ -279,7 +282,7 @@ function setup(ctx: Context) {
       const [finishedOpen, setFinishedOpen] = useState<boolean>();
       const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
       const [open, setOpen] = useState(false);
-      const [, tick] = useState(0);
+      const [now, setNow] = useState(Date.now);
       useLayoutEffect(() => {
         hide();
         setExpanded(undefined);
@@ -295,7 +298,7 @@ function setup(ctx: Context) {
       }, [request]);
       useEffect(() => {
         if (!open) return;
-        const timer = setInterval(() => tick((value) => value + 1), 1000);
+        const timer = setInterval(() => setNow(Date.now()), 1000);
         return () => clearInterval(timer);
       }, [open]);
       const pending = tasks.filter(live);
@@ -314,6 +317,7 @@ function setup(ctx: Context) {
             task={task}
             sessionId={active}
             signal={signal}
+            now={now}
             expanded={task.id === expanded}
             toggle={() => setExpanded(task.id === expanded ? undefined : task.id)}
           />
@@ -346,7 +350,10 @@ function setup(ctx: Context) {
             onToggle={({ currentTarget }) => {
               const visible = currentTarget.matches(':popover-open');
               setOpen(visible);
-              if (visible) void refresh();
+              if (visible) {
+                setNow(Date.now());
+                void refresh();
+              }
               else setExpanded(undefined);
             }}
           >

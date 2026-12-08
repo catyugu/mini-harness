@@ -25,7 +25,7 @@ export class SettingsRegistry {
     return Service.caller(this).effect(() => {
       if (this.details.has(owner)) throw new Error('Duplicate plugin settings renderer: ' + owner);
       const lifetime = new AbortController();
-      this.details.set(owner, { View, id: this.version++, signal: lifetime.signal });
+      this.details.set(owner, { View, id: this.nextId++, signal: lifetime.signal });
       void this.ctx
         .parallel('settings/plugin-renderers-changed')
         .catch((error) => this.ctx.logger.error(error));
@@ -48,7 +48,7 @@ export class SettingsRegistry {
   }
 
   private readonly definitions = new Map<string, SettingsSection>();
-  private version = 0;
+  private nextId = 0;
   private readonly entries = new Map<string, Entry>();
 
   registerSection({ id, ...metadata }: SettingsSection) {
@@ -83,7 +83,7 @@ export class SettingsRegistry {
       if (this.entries.has(key)) throw new Error('Duplicate settings contribution: ' + key);
       const lifetime = new AbortController();
       const context = { signal: lifetime.signal, configuration };
-      this.entries.set(key, { sectionId, order, View, context, id: this.version++ });
+      this.entries.set(key, { sectionId, order, View, context, id: this.nextId++ });
       this.sectionsChanged();
       return () => {
         this.entries.delete(key);
