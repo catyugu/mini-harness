@@ -33,7 +33,7 @@ export async function executePreparedTool(
       ...metadata,
       signal,
       assertAllowed,
-      waitFor: waitFor && ((id) => waitFor(id, signal)),
+      ...(waitFor ? { waitFor: (id: string) => waitFor(id, signal) } : {}),
       update: update ?? (() => {}),
       write: write ?? (() => {}),
     });

@@ -281,12 +281,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
         change();
         return;
       }
-      const size = current.content.attachments.reduce((total, file) => total + decodedSize(file.data), 0);
       const issue = incoming.some((file) => file.size > attachmentLimits.fileBytes)
         ? 'Files: up to 6 MiB each'
-        : size + incoming.reduce((total, file) => total + file.size, 0) > attachmentLimits.totalBytes
-          ? 'Attachments exceed 12 MiB per message'
-          : '';
+        : undefined;
       if (issue) {
         current.attachmentError = issue;
         change();
@@ -426,7 +423,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (visit.aborted) return;
         const state = runs.get();
         if (state.mutating || state.history?.leafId !== history.leafId || state.run?.id !== run.id) return;
-        if (!input) throw new Error('This run did not accept a message. Check the draft and send it again.');
+        if (!input) {
+          current.submissionError = 'This run did not accept a message. Check the draft and send it again.';
+          return;
+        }
         const { missing, ...submission } = input;
         if (missing.length) {
           if (submitted !== current.content) return;

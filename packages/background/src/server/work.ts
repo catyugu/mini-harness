@@ -4,7 +4,7 @@ import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions/r
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { terminal, type TaskHandle } from '@mini-harness/tasks/api';
-import { executePreparedTool, prepareTool } from '@mini-harness/tools/invocation';
+import { executePreparedTool, toolInputIssue } from '@mini-harness/tools/invocation';
 import type { ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools/api';
 import type { Work, WorkOutput } from '../shared/work.ts';
 import { WorkOutputRing, readWorkOutput } from './output.ts';
@@ -66,12 +66,13 @@ export class Background {
     sessions.assertAvailable(sessionId);
     const provider = this.ctx.harnessProfileScopes.context(`session:${sessionId}`);
     const tool = provider.harnessTools
-      .list({ resourceId: sessionId, scope: sessions.scope(sessionId) })
+      .list({ resourceId: sessionId, ...(sessions.scope(sessionId) === undefined ? {} : { scope: sessions.scope(sessionId)! }) })
       .find((candidate) => candidate.name === name);
     if (!tool?.tags?.includes('background'))
       throw new Error('Tool does not support background execution: ' + name);
     const argumentsSnapshot = structuredClone(args);
-    const prepared = prepareTool(tool, argumentsSnapshot);
+    const issue = toolInputIssue(tool, argumentsSnapshot);
+    if (issue) throw new DomainError('invalid_input', issue);
     const log = sessions.log(sessionId);
     const output = new WorkOutputRing();
     let reports = 0;
@@ -87,7 +88,7 @@ export class Background {
       },
       (task) => {
         sessions.assertAvailable(sessionId);
-        return executePreparedTool(prepared, callId, {
+        return executePreparedTool({ tool, args: argumentsSnapshot }, callId, {
           signal: task.signal,
           update: (update) => {
             progress = update;
@@ -113,7 +114,7 @@ export class Background {
     const saveWork = (work: Work) => save(log, namespace, input.id, work);
     const snapshot = (): Work => {
       const { id: _, owner: _owner, lane: _lane, ...state } = handle.snapshot();
-      return { ...input, ...state, outputCursor: output.cursor, progress };
+      return { ...input, ...state, outputCursor: output.cursor, ...(progress ? { progress } : {}) };
     };
     const settle = (result?: ToolResult) => {
       const { progress: _, ...work } = snapshot();

@@ -166,8 +166,10 @@ export class WorkspaceCatalog {
         try {
           if (lstatSync(child).isSymbolicLink() || relative(child, canonicalWorkspacePath(child))) return [];
           return [{ name: entry.name, path: child }];
-        } catch {
-          return [];
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code;
+          if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EACCES' || code === 'EPERM') return [];
+          throw error;
         }
       })
       .sort((a, b) => a.name.localeCompare(b.name));

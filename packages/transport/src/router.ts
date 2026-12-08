@@ -54,7 +54,7 @@ export class RouteRegistry implements RoutePort {
     string,
     {
       pattern: RegExp;
-      names: string[];
+      parameterized: boolean;
       handler: RouteHandler;
       lifetime: AbortSignal;
     }
@@ -62,7 +62,7 @@ export class RouteRegistry implements RoutePort {
 
   constructor(private readonly work: RequestWork) {}
 
-  register(method: string, path: string, handler: RouteHandler) {
+  register<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>) {
     const caller = Service.caller(this);
     return caller.effect(() => {
       this.admission.signal.throwIfAborted();
@@ -70,23 +70,22 @@ export class RouteRegistry implements RoutePort {
         throw new Error('Invalid route: ' + method + ' ' + path);
       const key = method + ' ' + path;
       if (this.routes.has(key)) throw new Error('Duplicate route: ' + key);
-      const names: string[] = [];
       const parts = path
         .split('/')
         .slice(1)
         .map((segment) => {
           if (segment.startsWith(':')) {
             if (!/^:[a-zA-Z][a-zA-Z0-9_]*$/.test(segment)) throw new Error('Invalid route parameter');
-            names.push(segment.slice(1));
-            return '([^/]+)';
+            return '(?<' + segment.slice(1) + '>[^/]+)';
           }
           if (!/^[a-zA-Z0-9_-]+$/.test(segment)) throw new Error('Invalid route segment');
           return segment;
         });
       const entry = {
         pattern: new RegExp('^/' + parts.join('/') + '$'),
-        names,
-        handler,
+        parameterized: path.includes(':'),
+        // The compiled pattern guarantees the named parameters of this route.
+        handler: handler as RouteHandler,
         lifetime: caller.fiber.signal,
       };
       this.routes.set(key, entry);
@@ -109,14 +108,14 @@ export class RouteRegistry implements RoutePort {
       ([key, route]) => key.startsWith(method + ' ') && !route.lifetime.aborted,
     );
     const matching = entries
-      .sort(([, a], [, b]) => Number(a.names.length > 0) - Number(b.names.length > 0))
+      .sort(([, a], [, b]) => Number(a.parameterized) - Number(b.parameterized))
       .map(([, route]) => ({ route, match: route.pattern.exec(path) }))
       .find(({ match }) => match !== null);
     if (!matching?.match) return;
     const { route, match } = matching;
     let params: Record<string, string>;
     try {
-      params = Object.fromEntries(route.names.map((name, i) => [name, decodeURIComponent(match[i + 1])]));
+      params = Object.fromEntries(Object.entries(match.groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]));
     } catch {
       throw new HttpError('invalid_input', 'Invalid URL encoding');
     }

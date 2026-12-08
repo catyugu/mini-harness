@@ -32,7 +32,11 @@ const setup = async (ctx: Context) => {
   ctx.inject(['miniComposer', 'miniRunProjection'], (composer) => {
     composer.on('composer/before-send', ({ model, attachments }) => {
       if (composer.miniRunProjection.running()) return;
-      const selected = previewModel(composer, { model });
+      const selected = previewModel(
+        models.get(),
+        model === undefined ? {} : { model },
+        composer.miniRunProjection.get().history?.model,
+      );
       if (!selected) return 'Choose a configured model before sending.';
       if (
         !selected.input.includes('image') &&

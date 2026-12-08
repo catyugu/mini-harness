@@ -145,7 +145,7 @@ const setup = async (ctx: Context) => {
 
   function Catalog({ signal }: { signal: AbortSignal }) {
     const snapshot = useSyncExternalStore(plugins.subscribe, plugins.get);
-    useSyncExternalStore(subscribe, getChanges);
+    const pending = useSyncExternalStore(subscribe, getPending);
     const detail = useSyncExternalStore(subscribe, getDetail);
     const failures = useSyncExternalStore(subscribeFailures, readFailures);
     const views = useSyncExternalStore(subscribeViews, readViews);
