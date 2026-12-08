@@ -1,7 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
 import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions/records';
-import type { StoredData } from '@mini-harness/sessions/log-api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { terminal, type TaskHandle } from '@mini-harness/tasks/api';
@@ -57,7 +56,7 @@ export class Background {
     }
   }
 
-  private notify(id: string, work: StoredData<Work>) {
+  private notify(id: string, work: Pick<Work, 'id' | 'name' | 'state' | 'error'> & { result: unknown }) {
     const description = JSON.stringify(work.result ?? work.error ?? null).slice(0, 4200);
     this.notice(id, work.id, work.name, work.state + ' ' + description, 'settled');
   }
