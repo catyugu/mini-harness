@@ -1,3 +1,7 @@
+import type { ReactElement } from 'react';
+
+export { Slot } from './slot.tsx';
+
 /** Plugins declare their own slot names via TypeScript module augmentation. */
 export interface SlotMap {}
 export type SlotName = keyof SlotMap & string;
@@ -7,6 +11,11 @@ export interface SlotMount {
   dispose?(): void;
 }
 export type SlotRenderer = (signal: AbortSignal) => HTMLElement | SlotMount;
+
+export interface SlotEntry {
+  readonly id: number;
+  readonly view: ReactElement;
+}
 
 export interface SlotOptions {
   key?: string;
@@ -18,12 +27,20 @@ export interface SlotOptions {
 declare module 'mini-harness/cordis' {
   interface Context {
     miniSlots: {
+      declare(name: SlotName, kind?: SlotKind): () => void;
+      snapshot(name: SlotName): readonly SlotEntry[];
+      subscribe(name: SlotName, listener: () => void): () => void;
+      // DOM outlets and contributions remain only until their consumers are migrated.
       define(
         name: SlotName,
         outlet: HTMLElement | ((nodes: readonly HTMLElement[]) => void),
         kind?: SlotKind,
       ): () => void;
-      register(name: SlotName, contribution: HTMLElement | SlotRenderer, options?: SlotOptions): () => void;
+      register(
+        name: SlotName,
+        contribution: ReactElement | HTMLElement | SlotRenderer,
+        options?: SlotOptions,
+      ): () => void;
     };
   }
 }

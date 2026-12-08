@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Context } from 'mini-harness/cordis';
+import { createElement } from 'react';
 import slots from '../src/browser/setup.ts';
 
 async function registryIn() {
@@ -197,4 +198,53 @@ test('an outlet can place the original ordered nodes across containers without r
   removeAlpha();
   close();
   assert.equal(lifetimes[0]?.aborted, true);
+});
+
+test('React slots publish stable ordered snapshots and restore contributions on owner disposal', async () => {
+  const ctx = new Context();
+  await ctx.plugin(slots);
+  const registry = ctx.miniSlots;
+  const first = createElement('button', {}, 'First');
+  const second = createElement('button', {}, 'Second');
+  const replacement = createElement('button', {}, 'Replacement');
+  const contributor = ctx.inject(['miniSlots'], (caller) => {
+    caller.miniSlots.register('sidebar.primary', first, { key: 'first', order: 10 });
+  });
+  await contributor;
+  const releaseSecond = registry.register('sidebar.primary', second, { key: 'second', order: 20 });
+  const undeclare = registry.declare('sidebar.primary');
+  const initial = registry.snapshot('sidebar.primary');
+  assert.deepEqual(initial.map(({ view }) => view), [first, second]);
+  let changes = 0;
+  const unsubscribe = registry.subscribe('sidebar.primary', () => changes++);
+  const releaseShadowed = registry.register('sidebar.primary', replacement, { key: 'first', priority: -1 });
+  assert.equal(registry.snapshot('sidebar.primary'), initial);
+  assert.equal(changes, 0);
+  releaseShadowed();
+  const releaseReplacement = registry.register('sidebar.primary', replacement, {
+    key: 'first',
+    priority: 1,
+    order: 30,
+  });
+  const replaced = registry.snapshot('sidebar.primary');
+  assert.deepEqual(replaced.map(({ view }) => view), [second, replacement]);
+  assert.equal(replaced[0], initial[1]);
+  assert.notEqual(replaced[1].id, initial[0].id);
+  assert.throws(
+    () => registry.register('sidebar.primary', first, { key: 'first', priority: 1 }),
+    /Conflicting contribution priority/,
+  );
+  assert.equal(registry.snapshot('sidebar.primary'), replaced);
+  releaseReplacement();
+  assert.equal(registry.snapshot('sidebar.primary')[0], initial[0]);
+  undeclare();
+  assert.deepEqual(registry.snapshot('sidebar.primary'), []);
+  const stop = registry.declare('sidebar.primary');
+  assert.equal(registry.snapshot('sidebar.primary')[0], initial[0]);
+  await contributor.dispose();
+  assert.deepEqual(registry.snapshot('sidebar.primary').map(({ view }) => view), [second]);
+  releaseSecond();
+  stop();
+  unsubscribe();
+  assert.deepEqual(registry.snapshot('sidebar.primary'), []);
 });

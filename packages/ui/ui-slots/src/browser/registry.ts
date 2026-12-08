@@ -1,51 +1,91 @@
-/** Browser-facing slot registry: declarations and contributions have independent lifetimes.
- * Contributions can arrive before their owner and are restored when an owner remounts.
- * Cordis owns declarations and contributions; the registry owns their mounted views.
- */
 import { Service } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
-import type { SlotOptions, SlotKind, SlotName, SlotRenderer } from './api.ts';
+import { isValidElement, type ReactElement } from 'react';
+import type { SlotEntry, SlotOptions, SlotKind, SlotName, SlotRenderer } from './api.ts';
 
-interface Entry {
+interface DomEntry {
+  type: 'dom';
+  order: number;
   render: SlotRenderer;
+}
+interface ReactEntry extends SlotEntry {
+  type: 'react';
   order: number;
 }
-type SlotKey = string | HTMLElement | SlotRenderer;
+type Entry = DomEntry | ReactEntry;
+type Contribution = ReactElement | HTMLElement | SlotRenderer;
+type SlotKey = string | Contribution;
 
 interface Mounted {
   node: HTMLElement;
   release(): void;
 }
-interface Outlet {
-  place(nodes: readonly HTMLElement[]): void;
+interface DomOutlet {
+  type: 'dom';
   kind: SlotKind;
-  active: Map<Entry, Mounted>;
+  place(nodes: readonly HTMLElement[]): void;
+  active: Map<DomEntry, Mounted>;
 }
+interface ReactOutlet {
+  type: 'react';
+  kind: SlotKind;
+}
+type Outlet = DomOutlet | ReactOutlet;
 
+const empty: readonly SlotEntry[] = [];
+
+/** The registry selects contributions; React owns their view instances. */
 export class SlotRegistry {
   private readonly owners = new Map<SlotName, Outlet>();
   private readonly entries = new Map<SlotName, KeyedRegistry<SlotKey, Entry>>();
+  private readonly snapshots = new Map<SlotName, readonly SlotEntry[]>();
+  private readonly listeners = new Map<SlotName, Set<() => void>>();
+  private nextId = 0;
+
+  declare(name: SlotName, kind: SlotKind = 'list') {
+    return this.claim(name, { type: 'react', kind });
+  }
+
+  snapshot(name: SlotName): readonly SlotEntry[] {
+    return this.snapshots.get(name) ?? empty;
+  }
+
+  subscribe(name: SlotName, listener: () => void) {
+    const listeners = this.listeners.get(name) ?? new Set();
+    this.listeners.set(name, listeners);
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+      if (!listeners.size) this.listeners.delete(name);
+    };
+  }
 
   define(
     name: SlotName,
     outlet: HTMLElement | ((nodes: readonly HTMLElement[]) => void),
     kind: SlotKind = 'list',
-  ): () => void {
+  ) {
+    if (typeof outlet !== 'function' && outlet.childElementCount)
+      throw new Error('Slot outlet must start empty: ' + name);
+    const place =
+      typeof outlet === 'function' ? outlet : (nodes: readonly HTMLElement[]) => placeNodes(outlet, nodes);
+    return this.claim(name, { type: 'dom', kind, place, active: new Map() });
+  }
+
+  private claim(name: SlotName, owner: Outlet): () => void {
     return Service.caller(this).effect(() => {
       if (this.owners.has(name)) throw new Error('Duplicate slot owner: ' + name);
-      if (typeof outlet !== 'function' && outlet.childElementCount)
-        throw new Error('Slot outlet must start empty: ' + name);
-      const place =
-        typeof outlet === 'function' ? outlet : (nodes: readonly HTMLElement[]) => placeNodes(outlet, nodes);
-      const owner: Outlet = { place, kind, active: new Map() };
       this.owners.set(name, owner);
       const dispose = () => {
         this.owners.delete(name);
-        for (const [entry, active] of owner.active) this.unmount(owner, entry, active);
-        owner.place([]);
+        if (owner.type === 'react') this.publish(name, empty);
+        else {
+          for (const [entry, active] of owner.active) this.unmount(owner, entry, active);
+          owner.place([]);
+        }
       };
       try {
-        this.render(name);
+        this.refresh(name);
       } catch (error) {
         dispose();
         throw error;
@@ -56,29 +96,58 @@ export class SlotRegistry {
 
   register(
     name: SlotName,
-    contribution: HTMLElement | SlotRenderer,
+    contribution: Contribution,
     { key, order = 0, priority = 0 }: SlotOptions = {},
   ): () => void {
     return Service.caller(this).effect(() => {
       const entries = this.entries.get(name) ?? new KeyedRegistry<SlotKey, Entry>();
-      const render = typeof contribution === 'function' ? contribution : () => contribution;
+      const entry: Entry = isValidElement(contribution)
+        ? { type: 'react', id: ++this.nextId, view: contribution, order }
+        : { type: 'dom', render: typeof contribution === 'function' ? contribution : () => contribution, order };
       const identity = key ?? contribution;
-      const remove = entries.add(identity, { render, order }, priority);
+      const previous = entries.get(identity);
+      const remove = entries.add(identity, entry, priority);
       this.entries.set(name, entries);
       const dispose = () => {
         const prior = entries.get(identity);
         remove();
         if (!entries.size) this.entries.delete(name);
-        if (prior !== entries.get(identity)) this.render(name);
+        if (prior !== entries.get(identity)) this.refresh(name);
       };
       try {
-        this.render(name);
+        if (previous !== entries.get(identity)) this.refresh(name);
       } catch (error) {
         dispose();
         throw error;
       }
       return dispose;
     });
+  }
+
+  private publish(name: SlotName, entries: readonly SlotEntry[]) {
+    const previous = this.snapshot(name);
+    if (previous.length === entries.length && previous.every((entry, index) => entry === entries[index]))
+      return;
+    if (entries.length) this.snapshots.set(name, Object.freeze(entries));
+    else this.snapshots.delete(name);
+    for (const listener of this.listeners.get(name) ?? []) listener();
+  }
+
+  private refresh(name: SlotName) {
+    const owner = this.owners.get(name);
+    if (!owner) return;
+    const entries = [...(this.entries.get(name)?.values() ?? [])].sort((a, b) => a.order - b.order);
+    if (owner.kind === 'single' && entries.length > 1)
+      throw new Error('Multiple entries for single slot: ' + name);
+    if (owner.type === 'react') {
+      if (!entries.every((entry): entry is ReactEntry => entry.type === 'react'))
+        throw new Error('DOM contribution to React slot: ' + name);
+      this.publish(name, entries);
+    } else {
+      if (!entries.every((entry): entry is DomEntry => entry.type === 'dom'))
+        throw new Error('React contribution to DOM slot: ' + name);
+      this.renderDom(owner, entries);
+    }
   }
 
   private mount(render: SlotRenderer): Mounted {
@@ -105,20 +174,13 @@ export class SlotRegistry {
     }
   }
 
-  private unmount(outlet: Outlet, entry: Entry, active: Mounted) {
+  private unmount(outlet: DomOutlet, entry: DomEntry, active: Mounted) {
     outlet.active.delete(entry);
     active.release();
   }
 
-  private render(name: SlotName) {
-    const owner = this.owners.get(name);
-    if (!owner) return;
-    const entries = [...(this.entries.get(name)?.values() ?? [])].sort((a, b) => a.order - b.order);
-    if (owner.kind === 'single' && entries.length > 1)
-      throw new Error('Multiple entries for single slot: ' + name);
-    const visible = new Set(entries);
-    for (const [entry, active] of owner.active) if (!visible.has(entry)) this.unmount(owner, entry, active);
-    const staged = new Map<Entry, Mounted>();
+  private renderDom(owner: DomOutlet, entries: readonly DomEntry[]) {
+    const staged = new Map<DomEntry, Mounted>();
     try {
       for (const entry of entries) {
         if (owner.active.has(entry)) continue;
@@ -128,6 +190,8 @@ export class SlotRegistry {
       for (const mount of staged.values()) mount.release();
       throw error;
     }
+    const visible = new Set(entries);
+    for (const [entry, active] of owner.active) if (!visible.has(entry)) this.unmount(owner, entry, active);
     for (const [entry, active] of staged) owner.active.set(entry, active);
     owner.place(entries.map((entry) => owner.active.get(entry)!.node));
   }
