@@ -1,4 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
+import { Icon } from '@mini-harness/ui-components';
 import { mountConversationLayout } from './view.ts';
 import { registerComposer } from './composer-view.ts';
 import { registerHistory } from './history.ts';
@@ -20,24 +21,21 @@ const setup = (ctx: Context) => {
   }
   ctx.miniSlots.register(
     'sidebar.primary',
-    (signal) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'ui-button ui-nav-action';
-      button.setAttribute('aria-label', 'New conversation');
-      button.innerHTML =
-        '<span data-icon="plus"></span><span class="ui-nav-label ui-truncate">New conversation</span>';
-      button.addEventListener(
-        'click',
-        () => {
-          pages.open();
-          state.clearConversation();
-          focusDraft();
-        },
-        { signal },
-      );
-      return button;
-    },
+    <button
+      type="button"
+      className="ui-button ui-nav-action"
+      aria-label="New conversation"
+      onClick={() => {
+        pages.open();
+        state.clearConversation();
+        focusDraft();
+      }}
+    >
+      <span>
+        <Icon name="plus" />
+      </span>
+      <span className="ui-nav-label ui-truncate">New conversation</span>
+    </button>,
     { key: 'new-conversation', order: -1 },
   );
   let active = state.activeConversation;

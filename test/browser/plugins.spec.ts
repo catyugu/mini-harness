@@ -189,16 +189,24 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
       writeFileSync(
         join(folder, 'web.js'),
         `
-import { button as createButton } from 'mini-harness/ui-components';
+import { createElement, useEffect } from 'react';
 export const inject = ['miniSlots'];
 export function apply(ctx) {
-  ctx.miniSlots.register('sidebar.primary', signal => {
-    const button = createButton('Replacement conversation', 'quiet');
-    window.addEventListener('slot-test', () => {
-      document.body.dataset.slotEvents = String(Number(document.body.dataset.slotEvents ?? 0) + 1);
-    }, { signal });
-    return { node: button, dispose() { document.body.dataset.slotDisposed = 'yes'; } };
-  }, { key: 'new-conversation', priority: 1 });
+  function Replacement() {
+    useEffect(() => {
+      const controller = new AbortController();
+      const signal = AbortSignal.any([controller.signal, ctx.fiber.signal]);
+      window.addEventListener('slot-test', () => {
+        document.body.dataset.slotEvents = String(Number(document.body.dataset.slotEvents ?? 0) + 1);
+      }, { signal });
+      return () => {
+        controller.abort();
+        document.body.dataset.slotDisposed = 'yes';
+      };
+    }, []);
+    return createElement('button', { type: 'button', className: 'ui-button', 'data-variant': 'quiet' }, 'Replacement conversation');
+  }
+  ctx.miniSlots.register('sidebar.primary', createElement(Replacement), { key: 'new-conversation', priority: 1 });
 }
 `,
       );

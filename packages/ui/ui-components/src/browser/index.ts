@@ -9,3 +9,4 @@ export { positionFloating, bindPopover, type FloatingOptions } from './popover.t
 export { overflowActions } from './actions.ts';
 export { fromMarkup, required, scopedElements } from './dom.ts';
 export { icon, fileLabel } from './icons.ts';
+export { Icon } from './icon-view.tsx';

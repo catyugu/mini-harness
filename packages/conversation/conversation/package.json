@@ -9,7 +9,7 @@
     "./browser/tool-record": "./src/browser/tool-record.ts",
     "./browser/history-api": "./src/browser/history-api.ts",
     "./session-data": "./src/shared/api.ts",
-    "./plugin/conversation": "./src/browser/conversation/setup.ts",
+    "./plugin/conversation": "./src/browser/conversation/setup.tsx",
     "./sdk/conversation/composer": "./src/browser/composer-api.ts",
     "./sdk/conversation/run-projection": "./src/browser/run-projection-api.ts",
     "./sdk/conversation/tool-record": "./src/browser/tool-record.ts",

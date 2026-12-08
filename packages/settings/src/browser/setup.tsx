@@ -1,5 +1,5 @@
 import { Service, type Context } from 'mini-harness/cordis';
-import { icon } from '@mini-harness/ui-components';
+import { Icon, icon } from '@mini-harness/ui-components';
 import { closeOnBackdrop, fromMarkup, required, scopedElements } from '@mini-harness/ui-components';
 
 import { SettingsRegistry } from './registry.ts';
@@ -11,14 +11,24 @@ function setup(ctx: Context) {
   const layout = ctx.miniLayout;
   const settings = mountSettings(ctx, registry);
   ctx.provide('miniSettings', settings);
-  const launcher = fromMarkup<HTMLButtonElement>(
-    '<button type="button" class="ui-button ui-nav-action" data-variant="quiet" aria-label="Settings"><span data-icon="settings"></span><span class="ui-nav-label ui-truncate">Settings</span></button>',
+  ctx.miniSlots.register(
+    'sidebar.footer',
+    <button
+      type="button"
+      className="ui-button ui-nav-action"
+      data-variant="quiet"
+      aria-label="Settings"
+      onClick={() => {
+        layout.closeDrawer();
+        settings.open();
+      }}
+    >
+      <span>
+        <Icon name="settings" />
+      </span>
+      <span className="ui-nav-label ui-truncate">Settings</span>
+    </button>,
   );
-  launcher.onclick = () => {
-    layout.closeDrawer();
-    settings.open();
-  };
-  ctx.miniSlots.register('sidebar.footer', launcher);
 }
 
 function mountSettings(ctx: Context, registry: SettingsRegistry) {

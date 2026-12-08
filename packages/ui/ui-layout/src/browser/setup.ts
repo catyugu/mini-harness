@@ -2,15 +2,17 @@ import { overflowActions, button, dialog } from '@mini-harness/ui-components';
 import { fromMarkup, required, scopedElements } from '@mini-harness/ui-components';
 import type { PageContribution } from './api.ts';
 import { Service, type Context } from 'mini-harness/cordis';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { AppFrame } from './frame.tsx';
 import { createLayout } from './layout.ts';
 import { createRightTabs } from './right-tabs.ts';
 
 /** App frame owns geometry and slot declarations, never feature navigation controls. */
 const slots = {
-  'sidebar.primary': 'sidebarPrimary',
   'sidebar.actions': 'sidebarExtensions',
   'sidebar.navigation': 'navigationSlot',
-  'sidebar.footer': 'sidebarFooter',
   'header.actions': 'headerActions',
   'header.context': 'headerContext',
   'app.body': 'bodySlot',
@@ -18,6 +20,8 @@ const slots = {
 } as const;
 
 const setup = (ctx: Context) => {
+  ctx.miniSlots.declare('sidebar.primary');
+  ctx.miniSlots.declare('sidebar.footer');
   const { layout, pages, header, tabs, dialogs, outlet } = createAppFrame(ctx);
   ctx.provide('miniLayout', layout);
   ctx.provide('miniPages', Service.track(pages));
@@ -36,41 +40,20 @@ export default {
 function createAppFrame(ctx: Context) {
   const slotRegistry = ctx.miniSlots;
   const signal = ctx.fiber.signal;
-  const root = fromMarkup(`<div id="app" class="app">
-  <aside id="sidebar" class="sidebar" aria-label="Conversations">
-    <div id="sidebarResize" class="panel-resize" role="separator" aria-label="Resize navigation sidebar" aria-orientation="vertical" aria-controls="sidebar" tabindex="0"></div>
-    <div class="sidebar-top">
-      <div class="brand"><img src="/logo.svg" width="28" height="28" alt=""><span>mini-harness</span></div>
-      <button id="sidebarClose" class="icon-button" hidden type="button" aria-label="Close navigation" data-icon="close"></button>
-    </div>
-    <div id="sidebarPrimary"></div>
-    <div id="sidebarExtensions"></div>
-    <div id="navigationSlot"></div>
-    <div class="sidebar-bottom" id="sidebarFooter"></div>
-  </aside>
-  <button id="overlay" class="overlay" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
-  <main class="main" id="main">
-    <header class="topbar">
-      <button id="sidebarOpen" class="icon-button" type="button" aria-label="Toggle navigation" aria-controls="sidebar" data-icon="menu"></button>
-      <div class="title-block" id="titleBlock"><strong id="viewTitle">New conversation</strong><div class="header-meta" id="headerMeta"><div class="header-context" id="headerContext"></div><div id="headerActions"></div></div></div>
-      <button id="inspectorOpen" class="icon-button" type="button" aria-label="Open workspace panel" aria-controls="inspector" data-icon="panel-right"></button>
-    </header>
-    <div id="bodySlot"></div>
-    <div id="mainSlot" hidden></div>
-  </main>
-  <aside id="inspector" class="right-panel" aria-label="Workspace panel" inert>
-    <div id="panelResize" class="panel-resize" role="separator" aria-label="Resize workspace panel" aria-orientation="vertical" aria-controls="inspector" tabindex="0"></div>
-    <header>
-      <div id="rightTabList" class="right-tab-list" role="tablist" aria-label="Workspace tabs"></div>
-      <button id="inspectorHome" class="icon-button" type="button" aria-label="Workspace panel home" title="Workspace panel home" data-icon="plus" hidden></button>
-      <button id="inspectorClose" class="icon-button" type="button" aria-label="Close workspace panel" data-icon="close"></button>
-    </header>
-    <div id="inspectorContent" class="right-content"></div>
-  </aside>
-  <div id="dialogSlot"></div>
-</div>`);
+  const root = document.createElement('div');
+  root.id = 'app';
+  root.className = 'app';
   document.body.append(root);
-  signal.addEventListener('abort', () => root.remove(), { once: true });
+  const reactRoot = createRoot(root);
+  signal.addEventListener(
+    'abort',
+    () => {
+      reactRoot.unmount();
+      root.remove();
+    },
+    { once: true },
+  );
+  flushSync(() => reactRoot.render(createElement(AppFrame, { registry: slotRegistry })));
   const { element } = scopedElements(root);
   const meta = element('headerMeta');
   const context = element('headerContext');
