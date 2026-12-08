@@ -36,9 +36,9 @@ interface SessionCreation {
 
 export interface SessionInitialization {
   /** Initial records to append after inherited data, in order. */
-  initialization?: readonly LogRecord[];
+  records: readonly LogRecord[];
   /** Original uploads supplied with the initialization records. */
-  attachments?: readonly SessionAttachment[];
+  attachments: readonly SessionAttachment[];
 }
 
 /** In-memory topology of the selected path. */
@@ -73,13 +73,15 @@ export interface Sessions {
   pluginRecords<Data>(id: string, namespace: string, query?: PluginRecordQuery): PluginEntry<Data>[];
   logError(id: string): string | undefined;
   diagnostics(): { id: string; message: string }[];
-  /** Prepare the initial history and uploads before publishing a fresh or forked session. */
-  create(
-    input?: SessionCreation,
-    origin?: SessionOrigin | null,
-    initialize?: SessionInitialization,
+  /** Create a fresh session with plugin-provided initial state. */
+  create(input?: SessionCreation): Promise<SessionRecord>;
+  /** Create a fresh session with additional records and uploads. */
+  createInitialized(input: SessionCreation, initial: SessionInitialization): Promise<SessionRecord>;
+  /** Inherit the source history and state, then append any supplied initial records. */
+  fork(
+    origin: SessionOrigin,
+    input?: Pick<SessionCreation, 'ownerId' | 'title'> & { initial?: SessionInitialization },
   ): Promise<SessionRecord>;
-  fork(origin: SessionOrigin, input?: Pick<SessionCreation, 'ownerId' | 'title'>): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
   beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;

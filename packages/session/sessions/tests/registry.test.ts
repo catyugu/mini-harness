@@ -192,8 +192,8 @@ test('fresh initialization publishes committed records and original uploads toge
     });
   });
   const create = (attachmentBytes: Buffer) =>
-    sessions.create({ ownerId: owner.id, title: 'Child' }, null, {
-      initialization: [
+    sessions.createInitialized({ ownerId: owner.id, title: 'Child' }, {
+      records: [
         {
           type: 'plugin-record',
           category: 'execution',

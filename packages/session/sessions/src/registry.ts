@@ -15,6 +15,7 @@ import type {
   RecordOwner,
   SessionChange,
   SessionHistoryPosition,
+  SessionInitialization,
   SessionRecords,
   Sessions,
 } from './records.ts';
@@ -39,6 +40,7 @@ import {
 } from './persistence.ts';
 
 type Participant = Parameters<Sessions['beforeDelete']>[0];
+const emptyInitialization: SessionInitialization = { records: [], attachments: [] };
 
 export class SessionRegistry implements Sessions {
   private state: SessionCatalog;
@@ -223,11 +225,23 @@ export class SessionRegistry implements Sessions {
     };
   }
 
-  fork(origin: SessionOrigin, input: Parameters<Sessions['fork']>[1] = {}) {
-    return this.create(input, origin);
+  create(input: NonNullable<Parameters<Sessions['create']>[0]> = {}) {
+    return this.createSnapshot(input, null, emptyInitialization);
   }
 
-  create(...[input = {}, origin = null, initialize]: Parameters<Sessions['create']>) {
+  createInitialized(input: Parameters<Sessions['createInitialized']>[0], initial: SessionInitialization) {
+    return this.createSnapshot(input, null, initial);
+  }
+
+  fork(origin: SessionOrigin, { initial = emptyInitialization, ...input }: NonNullable<Parameters<Sessions['fork']>[1]> = {}) {
+    return this.createSnapshot(input, origin, initial);
+  }
+
+  private createSnapshot(
+    input: Parameters<Sessions['createInitialized']>[0],
+    origin: SessionOrigin | null,
+    initial: SessionInitialization,
+  ) {
     return this.transactResources(async () => {
       await this.cleanResources();
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
@@ -251,16 +265,15 @@ export class SessionRegistry implements Sessions {
           }
         });
       }
-      const { initialization = [], attachments = [] } = initialize ?? {};
       const records: LogRecord[] = [];
       if (origin === null) this.initialize(session, records);
-      for (const event of [...records, ...initialization]) {
+      for (const event of [...records, ...initial.records]) {
         if (event.type !== 'plugin-record' || event.category === undefined)
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
         history.loadEntries([history.prepare(event, history.leafId)]);
       }
       const uploads = new Map<string, SessionAttachment>();
-      for (const file of attachments) {
+      for (const file of initial.attachments) {
         this.assertAttachmentIdentity(file);
         uploads.set(file.id, file);
       }

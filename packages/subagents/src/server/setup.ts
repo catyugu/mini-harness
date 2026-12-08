@@ -5,6 +5,7 @@ import { transcriptSelection } from '@mini-harness/conversation-execution/model-
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
+import type { SessionInitialization } from '@mini-harness/sessions/records';
 import { TaskPool } from '@mini-harness/tasks/api';
 import { defineTool, type ToolContext } from '@mini-harness/tools/api';
 import { Type, type Static } from 'typebox';
@@ -96,8 +97,9 @@ export function setup(ctx: Context) {
       origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
     });
     assertAllowed();
-    const { id: sessionId } = await sessions.create({ ownerId, title: childTitle(request.task) }, origin, {
-      initialization: [
+    const input = { ownerId, title: childTitle(request.task) };
+    const initial: SessionInitialization = {
+      records: [
         {
           type: 'plugin-record',
           namespace: managedNamespace,
@@ -108,7 +110,10 @@ export function setup(ctx: Context) {
         prepared.record,
       ],
       attachments: prepared.attachments,
-    });
+    };
+    const { id: sessionId } = origin
+      ? await sessions.fork(origin, { ...input, initial })
+      : await sessions.createInitialized(input, initial);
     const run = execution.wake(sessionId);
     if (!run) throw new DomainError('unavailable', 'Could not admit child input');
     return { sessionId, runId: run.id };
