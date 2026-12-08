@@ -1,19 +1,16 @@
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
-import {
-  defaultMessageMode,
-  messageModes,
-} from '@mini-harness/conversation-execution/stream';
+import { defaultMessageMode, messageModes } from '@mini-harness/conversation-execution/stream';
 import type { Context } from 'mini-harness/cordis';
 import { Type, type Static } from 'typebox';
 
 const schema = Type.Object(
-    {
-      messageMode: Type.Union(
-        messageModes.map((mode) => Type.Literal(mode)),
-        { default: defaultMessageMode },
-      ),
-    },
-    { additionalProperties: false },
+  {
+    messageMode: Type.Union(
+      messageModes.map((mode) => Type.Literal(mode)),
+      { default: defaultMessageMode },
+    ),
+  },
+  { additionalProperties: false },
 );
 export type SendingModeConfig = Static<typeof schema>;
 export const Config = defineConfig(schema);

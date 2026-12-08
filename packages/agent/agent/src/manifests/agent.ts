@@ -16,10 +16,7 @@ const plugin: Plugin.Object = {
   Config,
   provide: ['harnessAgent'],
   apply(ctx) {
-    ctx.provide(
-      'harnessAgent',
-      new AgentLoop(() => (ctx.fiber.effectiveConfig as AgentConfig).maxTurns),
-    );
+    ctx.provide('harnessAgent', new AgentLoop(() => (ctx.fiber.effectiveConfig as AgentConfig).maxTurns));
   },
 };
 
