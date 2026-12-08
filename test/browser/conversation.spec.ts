@@ -255,6 +255,23 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));
   const permission = host.url + '/api/sessions/' + id + '/permissions';
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  const approvalPicker = page.getByRole('listbox', { name: 'Approval' });
+  const accessPicker = page.getByRole('listbox', { name: 'Tool access' });
+  await page.getByRole('button', { name: 'Approval: Ask when needed' }).click();
+  await approvalPicker.getByRole('option', { name: /Auto-approve/ }).click();
+  await expect(approvalPicker).toBeHidden();
+  const automatic = page.getByRole('button', { name: 'Approval: Auto-approve' });
+  await expect(automatic).toBeEnabled();
+  await automatic.click();
+  await page.getByRole('button', { name: 'Tool access: Normal' }).click();
+  await expect(approvalPicker).toBeHidden();
+  await expect(accessPicker).toBeVisible();
+  await accessPicker.getByRole('option', { name: /Read-only/ }).click();
+  await expect(accessPicker).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toBeEnabled();
+  await automatic.click();
+  await approvalPicker.getByRole('option', { name: /Ask when needed/ }).click();
+  await expect(approvalPicker).toBeHidden();
   const disabled = await page.request.patch(host.url + '/api/settings', {
     headers,
     data: { plugins: [{ id: 'terminal', disabled: true }] },

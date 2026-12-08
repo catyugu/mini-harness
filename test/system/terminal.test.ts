@@ -422,7 +422,7 @@ test(
 );
 
 test(
-  'terminal grants are scoped to a resource or conversation and respect revocation and teardown',
+  'terminal grants are scoped to a resource or conversation and respect access changes and teardown',
   { timeout: 30000 },
   async (t) => {
     const { app, request } = await fixture(t);
@@ -471,12 +471,6 @@ test(
     assert.equal((await open()).state, 'finished');
     const fork = await ctx.harnessSessions.fork({ sessionId: session.id, entryId: null });
     assert.deepEqual(await list(fork.id), []);
-    assert.equal((await open(fork.id)).state, 'finished');
-    assert.equal((await request('/sessions/' + session.id + '/approvals', 'DELETE')).status, 200);
-    assert.deepEqual(await list(), []);
-    assert.equal((await openWith('deny')).state, 'denied');
-    const revokedFork = await ctx.harnessSessions.fork({ sessionId: session.id, entryId: null });
-    assert.equal((await openWith('deny', revokedFork.id)).state, 'denied');
     assert.equal((await open(fork.id)).state, 'finished');
 
     ctx.harnessApprovals.setMode(session.id, 'automatic');

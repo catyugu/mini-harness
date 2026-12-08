@@ -25,12 +25,6 @@ function setup(ctx: Context) {
       return { ok: true };
     }),
   );
-  ctx.effect(() =>
-    routes.register('DELETE', '/api/sessions/:id/approvals', async ({ params }) => {
-      await approvals.revoke(params.id);
-      return { ok: true };
-    }),
-  );
   const path = '/api/sessions/:id/approval-mode';
   ctx.effect(() =>
     routes.register('GET', path, ({ params }) => {

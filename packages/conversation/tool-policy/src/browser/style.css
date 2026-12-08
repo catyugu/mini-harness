@@ -25,59 +25,9 @@
   height: 11px;
   transform: rotate(90deg);
 }
-.permission-picker {
-  padding: var(--space);
-  min-height: 0;
-  overflow: hidden;
-  font-size: var(--font-ui);
-  max-width: calc(100vw - 16px);
-}
-.permission-picker .permission-option {
-  display: grid;
-  gap: 5px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink);
-  text-align: left;
-  font-size: var(--font-ui);
-  cursor: pointer;
-}
-.permission-picker .permission-option strong,
-.permission-picker .permission-option small {
-  display: block;
-  min-width: 0;
-  white-space: normal;
-  line-height: 1.45;
-}
-.permission-picker .permission-option strong {
-  font-weight: 600;
-}
-.permission-picker .permission-option small {
-  color: var(--muted);
-  font-size: var(--font-caption);
-}
-.permission-picker .permission-option:is(:hover, :focus-visible) {
-  background: var(--hover);
-}
-.permission-picker .permission-option[aria-selected='true'] {
-  background: var(--selected);
-}
-.permission-picker .permission-option[aria-selected='true'] strong::after {
-  content: ' ✓';
-  color: var(--focus);
-}
 @media (max-width: 560px) {
   .permission-select {
     min-height: 40px;
     padding-inline: 4px;
   }
-}
-
-.permission-picker:popover-open {
-  display: flex;
-  flex-direction: column;
-  animation: popup-in var(--motion-popup) ease-out;
 }

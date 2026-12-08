@@ -1,10 +1,15 @@
 import { button } from './button.ts';
 import { icon } from './icons.ts';
-import { bindPopover } from './popover.ts';
+import { bindPopover, type FloatingOptions } from './popover.ts';
 
 let nextChoiceList = 0;
 
-export function choicePicker<T>(label: string, onSelect: (value: T) => void, signal: AbortSignal) {
+export function choicePicker<T>(
+  label: string,
+  onSelect: (value: T) => void | Promise<void>,
+  signal: AbortSignal,
+  floating: FloatingOptions = {},
+) {
   const node = document.createElement('div');
   node.className = 'ui-row';
   node.hidden = true;
@@ -25,14 +30,16 @@ export function choicePicker<T>(label: string, onSelect: (value: T) => void, sig
     maxHeight: 320,
     align: 'end',
     prefer: 'above',
+    ...floating,
   });
   const open = () => panel.matches(':popover-open');
   let options: HTMLButtonElement[] = [];
   let selected = -1;
+  let selecting = false;
   function showChoices() {
     if (open()) return;
     show();
-    options[Math.max(0, selected)]?.focus();
+    (options[selected]?.disabled ? options.find((option) => !option.disabled) : options[Math.max(0, selected)])?.focus();
   }
   trigger.onclick = () => {
     if (open()) panel.hidePopover();
@@ -44,24 +51,27 @@ export function choicePicker<T>(label: string, onSelect: (value: T) => void, sig
     showChoices();
   };
   panel.onkeydown = (event) => {
-    const index = options.findIndex((option) => option === document.activeElement);
-    const last = options.length - 1;
+    const enabled = options.filter((option) => !option.disabled);
+    const index = enabled.findIndex((option) => option === document.activeElement);
+    const last = enabled.length - 1;
     let next: number;
-    if (event.key === 'ArrowDown') next = (index + 1) % options.length;
+    if (event.key === 'ArrowDown') next = (index + 1) % enabled.length;
     else if (event.key === 'ArrowUp') next = index <= 0 ? last : index - 1;
     else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = last;
     else return;
     event.preventDefault();
-    options[next]?.focus();
+    enabled[next]?.focus();
   };
   return {
     node,
-    update(choices: readonly { value: T; label: string }[], value: T) {
+    trigger,
+    update(choices: readonly { value: T; label: string; description?: string; disabled?: boolean }[], value: T | undefined) {
       node.hidden = !choices.length;
-      if (node.hidden && open()) panel.hidePopover();
       selected = choices.findIndex((choice) => choice.value === value);
-      const text = choices[selected]?.label ?? label;
+      trigger.disabled = selecting || selected < 0;
+      if ((node.hidden || trigger.disabled) && open()) panel.hidePopover();
+      const text = choices[selected]?.label ?? 'Unavailable';
       trigger.replaceChildren(text, icon('chevron'));
       trigger.title = label + ': ' + text;
       trigger.setAttribute('aria-label', trigger.title);
@@ -72,11 +82,28 @@ export function choicePicker<T>(label: string, onSelect: (value: T) => void, sig
         option.className = 'ui-option';
         option.setAttribute('role', 'option');
         option.setAttribute('aria-selected', String(index === selected));
-        option.textContent = choice.label;
-        option.onclick = () => {
+        option.disabled = choice.disabled === true;
+        if (choice.description) {
+          const name = document.createElement('strong');
+          name.textContent = choice.label;
+          const details = document.createElement('small');
+          details.textContent = choice.description;
+          option.append(name, details);
+        } else {
+          option.textContent = choice.label;
+        }
+        option.onclick = async () => {
           panel.hidePopover();
-          onSelect(choice.value);
           trigger.focus({ preventScroll: true });
+          if (index === selected) return;
+          selecting = true;
+          trigger.disabled = true;
+          try {
+            await onSelect(choice.value);
+          } finally {
+            selecting = false;
+            trigger.disabled = selected < 0;
+          }
         };
         return option;
       });

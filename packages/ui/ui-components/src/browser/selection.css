@@ -74,6 +74,24 @@
     margin-inline-start: auto;
     color: var(--focus);
   }
+  .ui-choice-list > .ui-option:has(small) {
+    display: grid;
+    gap: var(--space-1);
+    padding: 10px 12px;
+    white-space: normal;
+    line-height: 1.45;
+  }
+  .ui-choice-list > .ui-option:has(small)[aria-selected='true']::after {
+    content: none;
+  }
+  .ui-choice-list > .ui-option[aria-selected='true'] strong::after {
+    content: ' ✓';
+    color: var(--focus);
+  }
+  .ui-choice-list > .ui-option small {
+    font-size: var(--font-caption);
+    font-weight: 400;
+  }
   .ui-option strong {
     font-weight: 600;
   }

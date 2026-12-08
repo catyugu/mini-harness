@@ -54,13 +54,6 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
     refreshes.set(workspace, timer);
   }
 
-  ctx.on('approval/revoked', async (id) => {
-    await Promise.all(
-      mine(id)
-        .filter(({ access }) => access === 'explicit')
-        .map(close),
-    );
-  });
   ctx.effect(() =>
     sessions.beforeDelete({
       async quiesce(ids) {
