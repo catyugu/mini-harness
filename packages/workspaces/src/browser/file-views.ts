@@ -31,8 +31,7 @@ export function useFileRead<T>(
     setSnapshot((previous) => ({ ...previous, error: undefined, pending: true }));
     void fetch(lifetime)
       .then((data) => {
-        if (!lifetime.aborted)
-          setSnapshot({ data, pending: false });
+        if (!lifetime.aborted) setSnapshot({ data, pending: false });
       })
       .catch((error) => {
         if (!lifetime.aborted)

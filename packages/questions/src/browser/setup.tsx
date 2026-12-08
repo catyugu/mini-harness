@@ -113,7 +113,7 @@ async function setup(ctx: Context) {
     function Questions({ signal }) {
       const active = useSyncExternalStore(subscribeSelection, current);
       const snapshot = useSyncExternalStore(store.subscribe, store.get);
-      const answers = useSyncExternalStore(subscribeDrafts, () => active ? drafts.get(active) : undefined);
+      const answers = useSyncExternalStore(subscribeDrafts, () => (active ? drafts.get(active) : undefined));
       if (!snapshot || snapshot.id !== active) return null;
       const { id, batches, blocked, time, received } = snapshot;
       if (!answers?.size) return null;

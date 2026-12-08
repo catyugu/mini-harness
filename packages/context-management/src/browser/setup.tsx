@@ -329,7 +329,9 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       const draft = useSyncExternalStore(subscribe, readDraft);
       const visit = useSyncExternalStore(subscribeSelection, () => selection.signal);
       const status = useSyncExternalStore(subscribeRun, () => runs.get().status);
-      const submitting = useSyncExternalStore(subscribeComposer, () => Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance));
+      const submitting = useSyncExternalStore(subscribeComposer, () =>
+        Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance),
+      );
       const { trigger, panel, isOpen, hide, show } = usePopover(signal, settingsPlacement);
       const [open, setOpen] = useState(false);
       const id = active();
@@ -352,17 +354,19 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
             aria-label="Context settings"
             onToggle={({ currentTarget }) => setOpen(currentTarget.matches(':popover-open'))}
           >
-            {open && <ContextSettingsForm
-              models={ctx.miniModels}
-              initial={currentSettings()}
-              signal={signal}
-              write={write}
-              canRestore={Boolean(id ? state?.customized : draft)}
-              restore={async () => {
-                await write(null);
-                return currentSettings();
-              }}
-            />}
+            {open && (
+              <ContextSettingsForm
+                models={ctx.miniModels}
+                initial={currentSettings()}
+                signal={signal}
+                write={write}
+                canRestore={Boolean(id ? state?.customized : draft)}
+                restore={async () => {
+                  await write(null);
+                  return currentSettings();
+                }}
+              />
+            )}
           </div>
         </div>
       );
