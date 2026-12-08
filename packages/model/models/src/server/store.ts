@@ -119,14 +119,14 @@ export class ModelStore implements ModelStorePort {
       const configuration = parseConfiguration(readJson(this.file, { providers: {} }));
       const providers = this.buildCatalog(configuration);
       this.storedCredentials = undefined;
-      this.publishCatalog(configuration, undefined, providers);
+      this.publishCatalog(configuration, providers);
     });
   }
 
   private replaceDefaults(next: typeof this.defaults, ids: string[]) {
     const providers = this.buildCatalog(this.configuration, this.defaultProviders(next));
     this.defaults = next;
-    this.publishCatalog(this.configuration, ids, providers);
+    this.publishCatalog(this.configuration, providers, ids);
   }
 
   private defaultProviders(sources = this.defaults) {
@@ -181,8 +181,8 @@ export class ModelStore implements ModelStorePort {
 
   private publishCatalog(
     configuration: ProviderConfiguration,
+    providers: readonly CatalogProvider[],
     ids?: Iterable<string>,
-    providers = this.buildCatalog(configuration),
   ) {
     this.effective = new Map(providers.map((provider) => [provider.id, provider]));
     this.configuration = configuration;
@@ -217,12 +217,12 @@ export class ModelStore implements ModelStorePort {
     for (const provider of providers)
       this.refreshStatus(
         provider,
-        Object.hasOwn(credentials, provider.id) ? credentials[provider.id] : undefined,
+        Object.hasOwn(credentials, provider.id) ? credentials[provider.id] : null,
       );
   }
 
   /** Only state changes start checks. Replacements drain their cancelled predecessor. */
-  private refreshStatus(provider: CatalogProvider, credential: Credential | undefined) {
+  private refreshStatus(provider: CatalogProvider, credential: Credential | null) {
     const { id } = provider;
     const previous = this.checks.get(id);
     previous?.controller.abort();
@@ -356,12 +356,12 @@ export class ModelStore implements ModelStorePort {
     return builtin.models.map((model) => ({ ...definition(model), templateId: model.id }));
   }
 
-  private commit(id: string, configuration: ProviderConfiguration, key?: string | null) {
+  private commit(id: string, configuration: ProviderConfiguration, change?: { credential: Credential | null }) {
     const structural = !isDeepStrictEqual(configuration, this.configuration);
     const providers = structural ? this.buildCatalog(configuration) : undefined;
     if (structural) writeJson(this.file, configuration);
     try {
-      if (key !== undefined) this.writeCredential(id, key === null ? null : { type: 'api_key', key });
+      if (change) this.writeCredential(id, change.credential);
     } catch (error) {
       try {
         if (structural) writeJson(this.file, this.configuration);
@@ -370,8 +370,8 @@ export class ModelStore implements ModelStorePort {
       }
       throw error;
     }
-    if (providers) this.publishCatalog(configuration, [id], providers);
-    else if (key !== undefined) {
+    if (providers) this.publishCatalog(configuration, providers, [id]);
+    else if (change) {
       this.refreshStatuses([id]);
       this.notify('auth');
     }
@@ -408,7 +408,8 @@ export class ModelStore implements ModelStorePort {
           headers: previous?.headers,
         });
       }
-      this.commit(id, next, key || undefined);
+      if (key) this.commit(id, next, { credential: { type: 'api_key', key } });
+      else this.commit(id, next);
       return id;
     });
   }
@@ -420,7 +421,7 @@ export class ModelStore implements ModelStorePort {
       const next = structuredClone(this.configuration);
       delete next.providers[id];
       delete next.builtins[id];
-      this.commit(id, next, null);
+      this.commit(id, next, { credential: null });
       return id;
     });
   }
@@ -432,7 +433,7 @@ export class ModelStore implements ModelStorePort {
   }
 
   async apiKey(provider: CatalogProvider) {
-    return resolveKey(provider, await this.credentials.read(provider.id));
+    return resolveKey(provider, (await this.credentials.read(provider.id)) ?? null);
   }
 
   async discoverModels(input: unknown, signal: AbortSignal) {
@@ -447,7 +448,7 @@ export class ModelStore implements ModelStorePort {
     if (!key && provider?.baseUrl === baseUrl && provider.api === api)
       key =
         (provider.discoveryKey
-          ? await provider.discoveryKey(await this.credentials.read(provider.id), signal)
+          ? await provider.discoveryKey((await this.credentials.read(provider.id)) ?? null, signal)
           : await this.apiKey(provider)) ?? '';
     return discover({ api, baseUrl }, key, signal);
   }
@@ -461,7 +462,7 @@ function capabilities(model: CatalogModel) {
   return { ...definition(model), thinkingLevels: getSupportedThinkingLevels(model) };
 }
 
-function resolveKey(provider: CatalogProvider, stored: Credential | undefined) {
+function resolveKey(provider: CatalogProvider, stored: Credential | null) {
   return (
     ((stored?.type === 'api_key' ? stored.key : undefined) ??
       (provider.key ? (process.env[provider.key] ?? provider.key) : undefined)) ||
