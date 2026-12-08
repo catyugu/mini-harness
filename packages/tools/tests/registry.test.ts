@@ -28,10 +28,7 @@ test('a scoped replacement invalidates already selected definitions and removal 
   registry.register(make('application'));
   const original = registry.list({ scope: child })[0];
   const remove = scoped.register(make('scoped'));
-  assert.throws(
-    () => scoped.register(make('duplicate')),
-    /Duplicate entry in scope/,
-  );
+  assert.throws(() => scoped.register(make('duplicate')), /Duplicate entry in scope/);
   assert.equal(toolAvailable(original), false);
   assert.throws(() => runTool(original, 'old', {}), /no longer available/);
   const replacement = registry.list({ scope: child })[0];
