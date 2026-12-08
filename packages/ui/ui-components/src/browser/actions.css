@@ -11,16 +11,13 @@
     flex: none;
     gap: inherit;
   }
-  .ui-action-items:not(:has(> .ui-action-item > :not([hidden]))) {
+  .ui-action-items:not(:has(> .ui-action-item:not([hidden]))) {
     display: none;
   }
   .ui-action-item {
     flex: none;
     inline-size: max-content;
     max-inline-size: calc(100vw - 32px);
-  }
-  .ui-action-item:has(> [hidden]) {
-    display: none;
   }
   .ui-action-more {
     flex: none;

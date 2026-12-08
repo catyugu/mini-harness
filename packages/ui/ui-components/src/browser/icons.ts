@@ -97,17 +97,3 @@ export function icon(spec: PluginIcon = 'plugin') {
   svg.append(path);
   return svg;
 }
-export function hydrateIcons(root: ParentNode = document) {
-  const nodes = [...root.querySelectorAll<HTMLElement>('[data-icon]')];
-  if (root instanceof HTMLElement && root.matches('[data-icon]')) nodes.unshift(root);
-  for (const node of nodes) {
-    node.replaceChildren(icon(node.dataset.icon ?? 'plugin'));
-    node.removeAttribute('data-icon');
-  }
-}
-
-export function fileLabel(node: HTMLElement, name: string, kind: 'file' | 'folder' | 'folder-open') {
-  const label = document.createElement('span');
-  label.textContent = name;
-  node.append(icon(kind), label);
-}

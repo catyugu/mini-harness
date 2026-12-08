@@ -1,5 +1,7 @@
 import type { ComponentProps } from 'react';
 
+export const actionFeedbackMs = 1500;
+
 type ButtonProps = ComponentProps<'button'> & {
   variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
 };
