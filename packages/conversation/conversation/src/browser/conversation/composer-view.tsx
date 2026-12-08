@@ -7,6 +7,45 @@ import type { Context } from 'mini-harness/cordis';
 import { promptEditor } from './prompt-editor.ts';
 import { createComposer } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
+import { decodedSize } from '@mini-harness/input/attachment';
+import { attachmentPlacement } from '@mini-harness/file-preview/browser/api';
+import type { DraftAttachment } from '../composer-api.ts';
+import { FileAttachment } from './attachment-view.tsx';
+
+function DraftFile({ ctx, file, index, signal }: {
+  ctx: Context;
+  file: DraftAttachment;
+  index: number;
+  signal: AbortSignal;
+}) {
+  const { miniComposer: model, miniSelection: selection } = ctx;
+  const scope = selection.scope();
+  const visit = selection.signal;
+  const preview = scope && ctx.get('miniFilePreview');
+  const lifetime = useRef<AbortController>(null);
+  useLayoutEffect(() => () => {
+    lifetime.current?.abort();
+    lifetime.current = null;
+  }, [visit, signal]);
+  const size = decodedSize(file.data);
+  return (
+    <div className="attachment">
+      <FileAttachment
+        file={{ ...file, size }}
+        open={preview && scope ? () => preview.open({
+          kind: 'memory',
+          ...scope,
+          ...file,
+          key: 'draft:' + file.key,
+          size,
+          signal: AbortSignal.any([signal, visit, (lifetime.current ??= new AbortController()).signal]),
+        }, attachmentPlacement(file.name, file.mimeType)) : undefined}
+      />
+      <IconButton name="close" label={'Remove ' + file.name} onClick={() => model.removeAttachment(index)} />
+    </div>
+  );
+}
+
 
 export function registerComposer(ctx: Context) {
   const { miniRunProjection: runs, miniComposer: model, miniSelection: selection } = ctx;
@@ -33,7 +72,6 @@ export function registerComposer(ctx: Context) {
       const draft = useSyncExternalStore(model.subscribe, model.draft);
       const run = useSyncExternalStore(subscribeRun, runs.get);
       const form = useRef<HTMLFormElement>(null);
-      const attachments = useRef<HTMLDivElement>(null);
       const suggestions = useRef<HTMLDivElement>(null);
       const editorHost = useRef<HTMLDivElement>(null);
       const controller = useRef<ReturnType<typeof createComposer>>(null);
@@ -46,7 +84,6 @@ export function registerComposer(ctx: Context) {
         const ui = createComposer(
           ctx,
           form.current!,
-          attachments.current!,
           suggestions.current!,
           editor,
           own,
@@ -62,7 +99,6 @@ export function registerComposer(ctx: Context) {
             editor.sync(text, model.cursor(), changedVisit);
             ui.resetSuggestions();
           }
-          ui.render();
           if (focus) {
             editor.focus();
             editor.select(model.cursor());
@@ -144,7 +180,11 @@ export function registerComposer(ctx: Context) {
               Cancel
             </button>
           </div>
-          <div id="attachments" className="attachments" ref={attachments} />
+          <div id="attachments" className="attachments" hidden={!draft.attachments.length}>
+            {draft.attachments.map((file, index) => (
+              <DraftFile key={file.key} ctx={ctx} file={file} index={index} signal={signal} />
+            ))}
+          </div>
           <div
             id="suggestions"
             className="suggestions"

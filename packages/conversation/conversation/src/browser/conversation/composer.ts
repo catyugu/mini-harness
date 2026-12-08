@@ -1,90 +1,19 @@
 import { icon } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import type { Attachment } from '@mini-harness/input/message';
-import type { PreviewResource } from '@mini-harness/file-preview/browser/api';
-import { decodedSize } from '@mini-harness/input/attachment';
-import { attachmentView } from './attachment-view.ts';
 import type { PromptEditor } from './prompt-editor.ts';
 import type { ComposerCommand, Suggestion } from '../composer-api.ts';
 
 export function createComposer(
   ctx: Context,
   form: HTMLFormElement,
-  attachmentList: HTMLDivElement,
   suggestions: HTMLDivElement,
   editor: PromptEditor,
   signal: AbortSignal,
 ) {
   const { miniComposer: model } = ctx;
   const prompt = editor.element;
-  attachmentList.hidden = true;
   suggestions.hidden = true;
   let completion: AbortController;
-  let files: { file: Attachment; controller: AbortController; key: string }[] = [];
-  let previousScope = '';
-  let nextAttachment = 0;
-  const same = (left: Attachment, right: Attachment) =>
-    left.name === right.name && left.mimeType === right.mimeType && left.data === right.data;
-  signal.addEventListener(
-    'abort',
-    () => {
-      files.forEach(({ controller }) => controller.abort());
-    },
-    { once: true },
-  );
-  const render = () => {
-    const current = model.draft();
-    const scope = ctx.miniSelection.scope();
-    const identity = JSON.stringify(scope);
-    if (
-      previousScope === identity &&
-      files.length === current.attachments.length &&
-      files.every(({ file }, index) => same(file, current.attachments[index]))
-    )
-      return;
-    if (previousScope !== identity) {
-      files.forEach(({ controller }) => controller.abort());
-      files = [];
-      previousScope = identity;
-    }
-    const previous = [...files];
-    files = current.attachments.map((file) => {
-      const index = previous.findIndex((item) => !item.controller.signal.aborted && same(item.file, file));
-      if (index >= 0) return previous.splice(index, 1)[0];
-      return { file, controller: new AbortController(), key: 'draft:' + ++nextAttachment };
-    });
-    previous.forEach(({ controller }) => controller.abort());
-    attachmentList.replaceChildren(
-      ...files.map(({ file, controller, key }, index) => {
-        const size = decodedSize(file.data);
-        const resource: PreviewResource | undefined = scope
-          ? {
-              kind: 'memory',
-              ...scope,
-              ...file,
-              key,
-              size,
-              signal: controller.signal,
-            }
-          : undefined;
-        const wrapper = document.createElement('div');
-        wrapper.className = 'attachment';
-        const card = attachmentView(ctx, { ...file, size }, resource);
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'icon-button';
-        remove.setAttribute('aria-label', 'Remove ' + file.name);
-        remove.append(icon('close'));
-        remove.onclick = () => {
-          controller.abort();
-          model.removeAttachment(index);
-        };
-        wrapper.append(card, remove);
-        return wrapper;
-      }),
-    );
-    attachmentList.hidden = !files.length;
-  };
   prompt.addEventListener(
     'paste',
     (event) => {
@@ -358,7 +287,6 @@ export function createComposer(
   );
   signal.addEventListener('abort', hide, { once: true });
   return {
-    render,
     resetSuggestions: hide,
     submitCommand,
     refresh,

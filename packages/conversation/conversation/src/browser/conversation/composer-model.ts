@@ -5,11 +5,11 @@ import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
 import { readFailedInput } from '../execution-client.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
-import type { Completer, ComposerCommand, ComposerDraft, ComposerModel } from '../composer-api.ts';
+import type { Completer, ComposerCommand, ComposerDraft, ComposerModel, DraftAttachment } from '../composer-api.ts';
 
 interface Draft {
   text: string;
-  attachments: (Attachment & { originalIndex?: number })[];
+  attachments: (DraftAttachment & { originalIndex?: number })[];
   options: ModelOptions;
   revision?: { target: RevisionTarget; imageCount: number; missingAttachments: readonly string[] };
   cursor?: { start: number; end: number };
@@ -31,6 +31,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const { miniSelection: selection, miniRunProjection: runs, miniSessions: sessions } = ctx;
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>();
+  let nextAttachment = 0;
+  const identify = (file: Attachment & { originalIndex?: number }) => ({ ...file, key: ++nextAttachment });
   const blank = (): Draft => ({ options: {}, text: '', attachments: [], version: 0, loading: 0 });
   const drafts = new Map<string, Drafts>();
   const key = () => selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
@@ -67,7 +69,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       submissionError: current.submissionError,
       options: Object.freeze({ ...current.options }),
       attachments: Object.freeze(
-        current.attachments.map(({ name, mimeType, data }) => Object.freeze({ name, mimeType, data })),
+        current.attachments.map(({ name, mimeType, data, key }) => Object.freeze({ name, mimeType, data, key })),
       ),
     });
   }
@@ -230,7 +232,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
               reader.readAsDataURL(file);
             });
             signal.throwIfAborted();
-            return { name: file.name, mimeType: file.type || 'application/octet-stream', data };
+            return identify({ name: file.name, mimeType: file.type || 'application/octet-stream', data });
           }),
         );
         if (
@@ -294,7 +296,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         entry().edit = {
           ...blank(),
           text,
-          attachments,
+          attachments: attachments.map(identify),
           revision: { target: { sourceEntryId: message.id, expectedLeafId }, imageCount, missingAttachments },
         };
         change(true);
@@ -358,7 +360,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
           if (version !== current.version) return;
           if (current === draft() && !current.text && !current.attachments.length && !current.revision) {
             current.text = submission.message;
-            current.attachments = submission.attachments;
+            current.attachments = submission.attachments.map(identify);
             current.options = {
               model: submission.model,
               thinkingLevel: submission.thinkingLevel,

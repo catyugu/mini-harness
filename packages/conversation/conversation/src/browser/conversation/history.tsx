@@ -5,7 +5,6 @@ import type { ViewAttachment, ViewMessage } from '@mini-harness/conversation-exe
 import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
 import { attachmentPlacement, type PreviewResource } from '@mini-harness/file-preview/browser/api';
-import { imageMimeType } from '@mini-harness/input/attachment';
 import { Icon } from '@mini-harness/ui-components';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
 import type {
@@ -16,7 +15,7 @@ import type {
   MessageFooterTarget,
 } from '../history-api.tsx';
 import type { RunProjection } from '../run-projection-api.ts';
-import { attachmentCardLabel } from './attachment-card.ts';
+import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
 import { groupHistory, splitTurn, textOf } from './timeline.ts';
@@ -184,47 +183,6 @@ function Termination({ run, retry }: { run: RunTermination; retry?: () => void }
 }
 
 type UserMessage = Extract<ViewMessage, { role: 'user' }>;
-
-function FileAttachment({ file, open }: { file: ViewAttachment; open?: () => void }) {
-  const label = 'Preview ' + file.name;
-  const popup = attachmentPlacement(file.name, file.mimeType) === 'dialog' ? 'dialog' : undefined;
-  if (file.data && imageMimeType.test(file.mimeType)) {
-    const image = <img alt={file.name} src={'data:' + file.mimeType + ';base64,' + file.data} />;
-    return open ? (
-      <button
-        type="button"
-        className="message-image-trigger"
-        title={file.name}
-        aria-label={label}
-        aria-haspopup={popup}
-        onClick={open}
-      >
-        {image}
-      </button>
-    ) : (
-      image
-    );
-  }
-  const { pdf, detail } = attachmentCardLabel(file);
-  const contents = (
-    <>
-      <span className={pdf ? 'file-card-icon pdf' : 'file-card-icon'} aria-hidden="true">
-        {pdf ? 'PDF' : <Icon name="file" />}
-      </span>
-      <span className="file-card-meta">
-        <strong title={file.name}>{file.name}</strong>
-        <small>{detail}</small>
-      </span>
-    </>
-  );
-  return open ? (
-    <button type="button" className="file-card" aria-label={label} aria-haspopup={popup} onClick={open}>
-      {contents}
-    </button>
-  ) : (
-    <div className="file-card">{contents}</div>
-  );
-}
 
 function UserText({ text, open }: { text: string; open(path: string): void }) {
   let offset = 0;

@@ -37,9 +37,11 @@ export interface EditInput {
   expectedLeafId: string | null;
 }
 
+export type DraftAttachment = Readonly<Attachment> & { readonly key: number };
+
 export interface ComposerDraft {
   readonly text: string;
-  readonly attachments: readonly Readonly<Attachment>[];
+  readonly attachments: readonly DraftAttachment[];
   readonly options: Readonly<ModelOptions>;
   readonly revision?: {
     readonly expectedLeafId: string | null;
