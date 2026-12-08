@@ -146,6 +146,11 @@ export function registerComposer(ctx: Context) {
   const primary = slots.declare('conversation.composer-primary', 'single');
   const submit = slots.declare('conversation.composer-submit', 'single');
   const tools = slots.declare('conversation.composer', 'list');
+  const input = { current: null as HTMLInputElement | null };
+  const openAttachments = () => input.current?.click();
+  slots.register('conversation.composer', () => (
+    <IconButton name="attach" label="Attach files" onClick={openAttachments} />
+  ), { key: 'attachments', order: -10 });
   slots.register('conversation.composer-submit', () => <SendButton model={model} runs={runs} />, {
     key: 'send',
   });
@@ -167,6 +172,16 @@ export function registerComposer(ctx: Context) {
       const controller = useRef<ReturnType<typeof createComposer>>(null);
       const [dragging, setDragging] = useState(false);
 
+      useLayoutEffect(
+        () => model.command({
+          name: 'file',
+          aliases: ['attach', 'upload'],
+          group: 'Add',
+          description: 'Upload files from your device',
+          run: openAttachments,
+        }),
+        [],
+      );
       useLayoutEffect(() => {
         const lifetime = new AbortController();
         const own = AbortSignal.any([signal, lifetime.signal]);
@@ -225,6 +240,17 @@ export function registerComposer(ctx: Context) {
               Cancel
             </button>
           </div>
+          <input
+            ref={input}
+            type="file"
+            name="attachments"
+            multiple
+            hidden
+            onInput={({ currentTarget }) => {
+              void model.addFiles([...(currentTarget.files ?? [])]).catch(report);
+              currentTarget.value = '';
+            }}
+          />
           <div id="attachments" className="attachments" hidden={!attachments.length}>
             {attachments.map((file, index) => (
               <DraftFile

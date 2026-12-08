@@ -176,6 +176,21 @@ test('video attachments play in a dialog and workspace references play in the pa
   expect(readFileSync(await saved.path()).equals(video)).toBe(true);
   await media.getByRole('button', { name: 'Close preview' }).click();
   await expect(card).toBeFocused();
+
+  // Changing the toolbar contributions must not detach an in-flight file chooser.
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Attach files' }).click();
+  const chooser = await choosing;
+  const disabled = await page.request.patch(host.url + '/api/settings', {
+    headers: { Authorization: 'Bearer ' + host.token },
+    data: { plugins: [{ id: 'approval', disabled: true }] },
+  });
+  expect(disabled.ok()).toBe(true);
+  await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
+  await chooser.setFiles({ name: 'second.webm', mimeType: 'video/webm', buffer: video });
+  await expect(page.getByRole('button', { name: 'Preview second.webm' })).toBeVisible();
+  await expect(card).toBeVisible();
+
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Watch @"clip.webm"');
   const reference = page.locator('#prompt').getByRole('button', { name: 'clip.webm', exact: true });
   await reference.click();

@@ -1,6 +1,6 @@
 # UI Slots
 
-UI Slots owns the Web application's React root and the selection and ordering of contributions. An outlet owner declares the outlet during activation. React mounts selected views and preserves component identity across ordinary updates.
+UI Slots owns the Web application's React root and the selection and ordering of contributions. The root renders after the initial loader composition settles, so users cannot interact with a partially activated application. An outlet owner declares the outlet during activation. React mounts selected views and preserves component identity across ordinary updates.
 
 ```tsx
 import type { Context } from 'mini-harness/cordis';

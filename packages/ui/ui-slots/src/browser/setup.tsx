@@ -19,8 +19,11 @@ function setup(ctx: Context) {
       onUncaughtError: report,
       onRecoverableError: report,
     });
-    root.render(<Slot outlet={outlet} />);
-    return () => root.unmount();
+    const dispose = ctx.once('loader/settled', () => root.render(<Slot outlet={outlet} />));
+    return () => {
+      dispose();
+      root.unmount();
+    };
   });
 }
 

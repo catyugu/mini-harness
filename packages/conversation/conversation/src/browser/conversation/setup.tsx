@@ -3,7 +3,6 @@ import type { Context } from 'mini-harness/cordis';
 import { mountConversationLayout } from './view.tsx';
 import { registerComposer } from './composer-view.tsx';
 import { registerHistory } from './history.tsx';
-import { registerAttachments } from './attachment-input.tsx';
 import { registerNavigation } from '../navigation/setup.ts';
 import { registerWorkspaceBadges } from '../workspace/setup.tsx';
 
@@ -12,7 +11,6 @@ const setup = (ctx: Context) => {
   mountConversationLayout(ctx);
   registerComposer(ctx);
   registerHistory(ctx);
-  registerAttachments(ctx);
   registerNavigation(ctx);
   registerWorkspaceBadges(ctx);
   function focusDraft() {
