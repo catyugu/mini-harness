@@ -74,12 +74,31 @@
     margin-inline-start: auto;
     color: var(--focus);
   }
+  .ui-choice-list > .ui-choice-detail {
+    display: grid;
+    gap: 5px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    white-space: normal;
+    line-height: 1.45;
+    font-weight: normal;
+  }
+  .ui-choice-list > .ui-choice-detail[aria-selected='true']::after {
+    content: none;
+  }
+  .ui-choice-detail[aria-selected='true'] > strong::after {
+    content: ' ✓';
+    color: var(--focus);
+  }
   .ui-option strong {
     font-weight: 600;
   }
   .ui-option small {
     font-size: var(--font-meta);
     color: var(--muted);
+  }
+  .ui-choice-list > .ui-choice-detail > small {
+    font-size: var(--font-caption);
   }
   .ui-list-item {
     min-width: 0;

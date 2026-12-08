@@ -1,11 +1,10 @@
 import type { Context } from 'mini-harness/cordis';
 import {
   bindFormSubmit,
-  bindPopover,
+  choicePicker,
   button,
   field,
   iconButton,
-  setIconButtonContent,
 } from '@mini-harness/ui-components';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { mountApprovals } from './approval-panel.ts';
@@ -13,64 +12,32 @@ import { setupApprovalData } from './approval-data.ts';
 import { approvalTimeout, type ApprovalMode } from '../shared/approval.ts';
 
 function registerControl(ctx: Context) {
-  const { miniApprovals: approvals, miniSelection: selection } = ctx;
+  const mode = ctx.miniApprovals.mode;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   ctx.effect(() =>
     ctx.miniSlots.register(
       'conversation.composer',
       (signal) => {
-        const node = document.createElement('div');
-        const toggle = iconButton('Approval mode', 'shield', 'approval-toggle');
-        toggle.setAttribute('aria-haspopup', 'true');
-        toggle.setAttribute('aria-expanded', 'false');
-        const menu = document.createElement('div');
-        menu.className = 'ui-popover approval-menu ui-stack';
-        menu.popover = 'auto';
-        const options: { mode: ApprovalMode; label: string; description: string }[] = [
-          {
-            mode: 'standard',
-            label: 'Ask when needed',
-            description: 'Confirm operations that require approval',
+        const trigger = iconButton('Approval', 'shield', 'approval-toggle');
+        const picker = choicePicker<ApprovalMode>(
+          'Approval',
+          (value) => {
+            if (value !== mode.get()) void mode.set(value).catch(report);
           },
-          {
-            mode: 'automatic',
-            label: 'Auto-approve',
-            description: 'Automatically approve requests; tool access still applies',
-          },
-        ];
-        const choices = options.map(({ mode, label, description }) => {
-          const choice = button(label, 'quiet');
-          choice.title = description;
-          choice.onclick = () => {
-            menu.hidePopover();
-            void approvals.mode.set(mode).catch(report);
-          };
-          return { mode, choice };
-        });
-        const revoke = button('Revoke session approvals', 'quiet');
-        revoke.onclick = () => {
-          const id = selection.activeConversation;
-          menu.hidePopover();
-          if (id) void approvals.revoke(id).catch(report);
-        };
-        menu.append(...choices.map(({ choice }) => choice), document.createElement('hr'), revoke);
-        node.append(toggle, menu);
-        const open = bindPopover(toggle, menu, signal, { width: 240, prefer: 'above' });
-        toggle.onclick = () => (menu.matches(':popover-open') ? menu.hidePopover() : open());
+          signal,
+          { trigger, width: 290, align: 'start' },
+        );
         function render() {
-          const mode = approvals.mode.get();
-          const label =
-            mode === undefined ? 'Unavailable' : options.find((option) => option.mode === mode)!.label;
-          setIconButtonContent(toggle, 'Approval: ' + label, 'shield');
-          toggle.dataset.automatic = String(mode === 'automatic');
-          toggle.disabled = mode === undefined;
-          for (const item of choices) item.choice.setAttribute('aria-pressed', String(item.mode === mode));
-          revoke.disabled = !selection.activeConversation;
+          const current = mode.get();
+          picker.update([
+            { value: 'standard', label: 'Ask when needed', description: 'Confirm operations that require approval' },
+            { value: 'automatic', label: 'Auto-approve', description: 'Approve requests without confirmation' },
+          ], current);
+          trigger.dataset.automatic = String(current === 'automatic');
         }
-        approvals.mode.subscribe(render, signal);
-        selection.subscribe(render, signal);
+        mode.subscribe(render, signal);
         render();
-        return node;
+        return picker.node;
       },
       { key: 'approval', order: -100 },
     ),

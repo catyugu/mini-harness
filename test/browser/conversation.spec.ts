@@ -245,7 +245,7 @@ export function apply(ctx) {
   await expect(page.locator('[data-sending-mode]')).toHaveAttribute('data-sending-mode', 'interrupt');
 });
 
-test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {
+test('permission menus close on selection and dismissal and report unavailable access', async ({ page, launch }) => {
   const { host } = await launch();
   await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Permission test');
@@ -260,7 +260,33 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
     data: { plugins: [{ id: 'terminal', disabled: true }] },
   });
   expect(disabled.ok()).toBe(true);
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  const access = page.getByRole('button', { name: 'Tool access: Normal' });
+  const approval = page.getByRole('button', { name: 'Approval: Ask when needed' });
+  const accessMenu = page.locator('[role="listbox"][aria-label="Tool access"]');
+  const approvalMenu = page.locator('[role="listbox"][aria-label="Approval"]');
+  await expect(accessMenu).toBeHidden();
+  await expect(approvalMenu).toBeHidden();
+  await approval.click();
+  await expect(approvalMenu).toBeVisible();
+  await access.click();
+  await expect(approvalMenu).toBeHidden();
+  await expect(accessMenu).toBeVisible();
+  await approval.click();
+  await expect(accessMenu).toBeHidden();
+  await expect(approvalMenu).toBeVisible();
+  await approvalMenu.getByRole('option', { name: /Auto-approve/ }).click();
+  await expect(approvalMenu).toBeHidden();
+  const automatic = page.getByRole('button', { name: 'Approval: Auto-approve' });
+  await automatic.click();
+  await expect(approvalMenu.getByRole('option')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(approvalMenu).toBeHidden();
+  await access.click();
+  await accessMenu.getByRole('option', { name: /Normal/ }).click();
+  await expect(accessMenu).toBeHidden();
+  await automatic.click();
+  await page.getByRole('textbox', { name: 'Message', exact: true }).click();
+  await expect(approvalMenu).toBeHidden();
   const configured = await page.request.patch(permission, { headers, data: { mode: 'readOnly' } });
   expect(configured.ok()).toBe(true);
   const { promise, resolve } = Promise.withResolvers<void>();

@@ -1,4 +1,7 @@
 @layer components {
+  .ui-popover[popover]:not(:popover-open) {
+    display: none;
+  }
   .ui-popover {
     position: fixed;
     inset: auto;

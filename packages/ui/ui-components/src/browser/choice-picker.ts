@@ -1,15 +1,27 @@
 import { button } from './button.ts';
 import { icon } from './icons.ts';
-import { bindPopover } from './popover.ts';
+import { bindPopover, type FloatingOptions } from './popover.ts';
+
+interface Choice<T> {
+  value: T;
+  label: string;
+  description?: string;
+  disabled?: boolean;
+}
 
 let nextChoiceList = 0;
 
-export function choicePicker<T>(label: string, onSelect: (value: T) => void, signal: AbortSignal) {
+export function choicePicker<T>(
+  label: string,
+  onSelect: (value: T) => void,
+  signal: AbortSignal,
+  { trigger: customTrigger, ...placement }: FloatingOptions & { trigger?: HTMLButtonElement } = {},
+) {
   const node = document.createElement('div');
   node.className = 'ui-row';
   node.hidden = true;
-  const trigger = button(label, 'quiet');
-  trigger.classList.add('ui-choice-trigger');
+  const trigger = customTrigger ?? button(label, 'quiet');
+  if (!customTrigger) trigger.classList.add('ui-choice-trigger');
   trigger.setAttribute('aria-haspopup', 'listbox');
   trigger.setAttribute('aria-expanded', 'false');
   const panel = document.createElement('div');
@@ -25,6 +37,7 @@ export function choicePicker<T>(label: string, onSelect: (value: T) => void, sig
     maxHeight: 320,
     align: 'end',
     prefer: 'above',
+    ...placement,
   });
   const open = () => panel.matches(':popover-open');
   let options: HTMLButtonElement[] = [];
@@ -32,7 +45,7 @@ export function choicePicker<T>(label: string, onSelect: (value: T) => void, sig
   function showChoices() {
     if (open()) return;
     show();
-    options[Math.max(0, selected)]?.focus();
+    (options[selected]?.disabled ? options.find((option) => !option.disabled) : options[selected] ?? options[0])?.focus();
   }
   trigger.onclick = () => {
     if (open()) panel.hidePopover();
@@ -57,12 +70,13 @@ export function choicePicker<T>(label: string, onSelect: (value: T) => void, sig
   };
   return {
     node,
-    update(choices: readonly { value: T; label: string }[], value: T) {
+    update(choices: readonly Choice<T>[], value: T | undefined) {
       node.hidden = !choices.length;
-      if (node.hidden && open()) panel.hidePopover();
+      trigger.disabled = value === undefined;
+      if ((node.hidden || trigger.disabled) && open()) panel.hidePopover();
       selected = choices.findIndex((choice) => choice.value === value);
-      const text = choices[selected]?.label ?? label;
-      trigger.replaceChildren(text, icon('chevron'));
+      const text = value === undefined ? 'Unavailable' : choices[selected]?.label ?? label;
+      if (!customTrigger) trigger.replaceChildren(text, icon('chevron'));
       trigger.title = label + ': ' + text;
       trigger.setAttribute('aria-label', trigger.title);
       options = choices.map((choice, index) => {
@@ -72,7 +86,15 @@ export function choicePicker<T>(label: string, onSelect: (value: T) => void, sig
         option.className = 'ui-option';
         option.setAttribute('role', 'option');
         option.setAttribute('aria-selected', String(index === selected));
-        option.textContent = choice.label;
+        option.disabled = choice.disabled ?? false;
+        if (choice.description) {
+          option.classList.add('ui-choice-detail');
+          const title = document.createElement('strong');
+          title.textContent = choice.label;
+          const description = document.createElement('small');
+          description.textContent = choice.description;
+          option.append(title, description);
+        } else option.textContent = choice.label;
         option.onclick = () => {
           panel.hidePopover();
           onSelect(choice.value);
@@ -81,7 +103,7 @@ export function choicePicker<T>(label: string, onSelect: (value: T) => void, sig
         return option;
       });
       panel.replaceChildren(...options);
-      if (open()) options[Math.max(0, selected)]?.focus();
+      if (open()) (options[selected]?.disabled ? options.find((option) => !option.disabled) : options[selected] ?? options[0])?.focus();
     },
   };
 }

@@ -31,19 +31,13 @@
   gap: var(--space);
 }
 
-.approval-menu {
-  padding: var(--space);
-}
-.approval-menu .ui-button {
-  justify-content: flex-start;
-}
-.approval-menu [aria-pressed='true'] {
-  background: var(--selected);
-}
 .approval-toggle[data-automatic='true'] {
   color: var(--danger);
 }
 .approval-toggle svg {
   width: 14px;
   height: 14px;
+}
+.approval-toggle[aria-expanded='true'] {
+  background: var(--hover);
 }
