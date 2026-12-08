@@ -329,8 +329,10 @@ export class ModelStore implements ModelStorePort {
         builtin && Object.hasOwn(this.configuration.builtins, id)
           ? this.configuration.builtins[id]
           : undefined;
-      const custom = this.configuration.providers[id];
-      if (!builtin && !custom) throw new Error('Missing provider configuration: ' + id);
+      const definitions = builtin
+        ? (override?.models ?? models.map((model) => ({ ...definition(model), templateId: model.id })))
+        : this.configuration.providers[id]?.models;
+      if (!definitions) throw new Error('Missing provider configuration: ' + id);
       return {
         id,
         name,
@@ -340,11 +342,7 @@ export class ModelStore implements ModelStorePort {
         custom: !builtin,
         baseUrl,
         api,
-        models: structuredClone(
-          builtin
-            ? (override?.models ?? models.map((model) => ({ ...definition(model), templateId: model.id })))
-            : custom!.models,
-        ),
+        models: structuredClone(definitions),
         defaultBaseUrl: builtin?.baseUrl ?? '',
         endpointCustomized: override?.baseUrl !== undefined,
         modelsCustomized: override?.models !== undefined,

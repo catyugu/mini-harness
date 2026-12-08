@@ -131,7 +131,7 @@ export function RightTabsBody({ tabs }: { tabs: Tabs }) {
             ))}
         </div>
       </div>
-      {state.views.map(({ id, View, data, signal, scope }) => (
+      {scope && state.views.map(({ id, render, signal }) => (
         <section
           key={id}
           id={id}
@@ -141,7 +141,7 @@ export function RightTabsBody({ tabs }: { tabs: Tabs }) {
           hidden={state.active !== id}
         >
           <ViewBoundary fallback={<p role="alert">Could not display this tab.</p>}>
-            <View data={data} scope={scope} signal={signal} active={state.open && state.active === id} />
+            {render({ scope, signal, active: state.open && state.active === id })}
           </ViewBoundary>
         </section>
       ))}

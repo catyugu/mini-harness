@@ -1,4 +1,4 @@
-import { createElement, type ComponentType } from 'react';
+import { createElement, type ComponentType, type ReactElement } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
 import type { JsonValue, RightPanelEntry, RightTab, RightTabType, RightTabViewProps } from './api.ts';
 
@@ -13,16 +13,16 @@ interface TabDescriptor extends TabIdentity {
 
 interface Tab extends TabIdentity {
   id: string;
-  descriptor?: JsonValue;
-  resource?: TabResource;
+  descriptor: JsonValue | undefined;
+  resource: TabResource | undefined;
 }
+
+type RenderTab = (props: Omit<RightTabViewProps<never>, 'data'>) => ReactElement;
 
 interface MountedTab {
   id: string;
-  View: ComponentType<RightTabViewProps<unknown>>;
-  data: unknown;
+  render: RenderTab;
   signal: AbortSignal;
-  scope: string;
 }
 
 interface PanelView {
@@ -36,10 +36,19 @@ interface PanelView {
 }
 
 interface TabResource {
-  definition: RightTabType<unknown>;
-  data: unknown;
-  lifetime?: AbortController;
-  stop?: () => void;
+  title(): string;
+  render: RenderTab;
+  lifetime: AbortController | undefined;
+  stop: (() => void) | undefined;
+}
+
+function bind<T>(definition: RightTabType<T>, data: T): TabResource {
+  return {
+    title: () => definition.title(data),
+    render: (props) => createElement(definition.View, { ...props, data }),
+    lifetime: undefined,
+    stop: undefined,
+  };
 }
 
 interface PanelTabs {
@@ -82,7 +91,7 @@ function readPanel(ownerId: string) {
 export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Context) {
   const signal = ctx.fiber.signal;
   const states = new Map<string, PanelTabs>();
-  const types = new Map<string, RightTabType<unknown>>();
+  const types = new Map<string, (data: JsonValue, scope: string) => TabResource | undefined>();
   const entries = new Map<string, RightPanelEntry>();
   let scope: string | undefined;
   let emptyOpen = false;
@@ -114,6 +123,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
           type,
           key,
           descriptor: data,
+          resource: undefined,
         }),
       );
       panel = {
@@ -156,38 +166,40 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     let removed = false;
     for (const tab of [...panel.tabs]) {
       if (tab.resource || tab.descriptor === undefined) continue;
-      const definition = types.get(tab.type);
-      if (!definition) continue;
-      const data = definition.persistence?.restore(tab.descriptor, owner);
-      if (data === undefined) {
+      const restore = types.get(tab.type);
+      if (!restore) continue;
+      tab.resource = restore(tab.descriptor, owner);
+      if (!tab.resource) {
         remove(panel, tab);
         removed = true;
-      } else {
-        tab.resource = { data, definition };
       }
     }
     if (removed) persist(owner, panel);
+  }
+
+  function activeTab(panel: PanelTabs, tabs = visible(panel)) {
+    return panel.active && (tabs.find((tab) => tab === panel.active) ?? tabs.at(-1));
+  }
+
+  function present(focus = false) {
+    const panel = current();
+    const active = panel?.open && activeTab(panel);
+    if (active) active.resource.lifetime ??= new AbortController();
+    publish(focus);
   }
 
   function publish(focus = false) {
     if (signal.aborted) return;
     const panel = current();
     const tabs = panel ? visible(panel) : [];
-    const selected = panel?.active;
-    const active = selected && (tabs.find((tab) => tab === selected) ?? tabs.at(-1));
-    if (active && panelOpen()) active.resource.lifetime ??= new AbortController();
-    const views: MountedTab[] = [];
-    if (scope)
-      for (const {
-        id,
-        resource: { data, definition, lifetime },
-      } of tabs) {
-        if (lifetime) views.push({ id, data, View: definition.View, signal: lifetime.signal, scope });
-      }
+    const active = panel && activeTab(panel, tabs);
+    const views = tabs.flatMap(({ id, resource }): MountedTab[] =>
+      resource.lifetime ? [{ id, render: resource.render, signal: resource.lifetime.signal }] : [],
+    );
 
     snapshot = {
       scope,
-      tabs: tabs.map(({ id, resource }) => ({ id, title: resource.definition.title(resource.data) })),
+      tabs: tabs.map(({ id, resource }) => ({ id, title: resource.title() })),
       views,
       active: active?.id,
       entries: scope ? [...entries].sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0)) : [],
@@ -206,7 +218,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       panel.active = tab;
       persist(scope, panel);
     }
-    publish(true);
+    present(true);
   }
 
   function close(id: string) {
@@ -216,7 +228,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     if (!tab) return;
     remove(panel, tab);
     persist(scope, panel);
-    publish(true);
+    present(true);
   }
 
   function setPanel(open: boolean, focus = false) {
@@ -229,7 +241,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       emptyOpen = open;
     }
     panelChanged(focus);
-    publish();
+    present();
   }
 
   function selectScope(ownerId?: string) {
@@ -241,20 +253,20 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     if (scope) restorePanel(state(scope, open), scope);
     void ctx.parallel('layout/tab-scope-changed').catch((error) => ctx.logger.error(error));
     panelChanged(false);
-    publish();
+    present();
   }
 
   function unmount(tab: Tab) {
     const resource = tab.resource;
     if (!resource?.lifetime) return;
     resource.lifetime.abort();
-    delete resource.lifetime;
+    resource.lifetime = undefined;
   }
 
-  function open(
+  function open<T>(
     type: string,
-    definition: RightTabType<unknown>,
-    { owner: ownerId, key, data, signal }: RightTab<unknown>,
+    definition: RightTabType<T>,
+    { owner: ownerId, key, data, signal }: RightTab<T>,
   ) {
     if (signal?.aborted) return;
     const target = state(ownerId);
@@ -262,16 +274,15 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     let tab = target.tabs.find((item) => item.type === type && item.key === key);
     if (!tab) {
       const descriptor = signal ? undefined : definition.persistence?.save(data);
-      const resource: TabResource = { data, definition };
-      const created: Tab = { id: nextTabId(), type, key, resource };
-      if (descriptor !== undefined) created.descriptor = descriptor;
+      const resource = bind(definition, data);
+      const created: Tab = { id: nextTabId(), type, key, resource, descriptor };
       tab = created;
       target.tabs.push(tab);
       if (signal) {
         const close = () => {
           remove(target, created);
           persist(ownerId, target);
-          if (scope === ownerId) publish();
+          if (scope === ownerId) present();
         };
         signal.addEventListener('abort', close, { once: true });
         resource.stop = () => signal.removeEventListener('abort', close);
@@ -284,7 +295,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     }
     if (scope === ownerId) {
       panelChanged(true);
-      publish(true);
+      present(true);
     }
   }
 
@@ -297,7 +308,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   function release(tab: Tab) {
     tab.resource?.stop?.();
     unmount(tab);
-    delete tab.resource;
+    tab.resource = undefined;
   }
 
   function prune(owners: ReadonlySet<string>) {
@@ -319,14 +330,12 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     },
     { once: true },
   );
-  const inspectorType: RightTabType<unknown> = {
-    title: (data) => (data as { title: string }).title,
+  const inspectorType: RightTabType<{ title: string; View: ComponentType<{ signal: AbortSignal }> }> = {
+    title: (data) => data.title,
     View({ data, signal }) {
-      const { View } = data as { View: ComponentType<{ signal: AbortSignal }> };
-      return createElement(View, { signal });
+      return createElement(data.View, { signal });
     },
   };
-  types.set(inspector, inspectorType);
 
   return Service.track({
     subscribe,
@@ -338,10 +347,12 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     panelOpen,
     setPanel,
     register<T>(type: string, definition: RightTabType<T>) {
-      if (!type || types.has(type)) throw new Error('Invalid or duplicate tab type: ' + type);
+      if (!type || type === inspector || types.has(type)) throw new Error('Invalid or duplicate tab type: ' + type);
       const owner = Service.caller(this).fiber;
-      const binding = definition as RightTabType<unknown>;
-      types.set(type, binding);
+      types.set(type, (descriptor, scope) => {
+        const data = definition.persistence?.restore(descriptor, scope);
+        return data === undefined ? undefined : bind(definition, data);
+      });
       owner.effect(() => () => {
         types.delete(type);
         for (const [ownerId, target] of states) {
@@ -357,14 +368,14 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
           }
           if (removed) persist(ownerId, target);
         }
-        publish();
+        present();
       });
       const panel = current();
       if (scope && panel) restorePanel(panel, scope);
-      publish();
+      present();
       return {
         open(tab: RightTab<T>) {
-          if (!owner.signal.aborted) open(type, binding, tab);
+          if (!owner.signal.aborted) open(type, definition, tab);
         },
       };
     },
