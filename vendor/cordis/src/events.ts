@@ -332,7 +332,7 @@ export class EventsService {
    */
   on(name: string | symbol, listener: (...args: any) => any, options?: boolean | EventOptions) {
     if (typeof options !== 'object') {
-      options = { prepend: options }
+      options = { prepend: options ?? false }
     }
 
     // handle special events
