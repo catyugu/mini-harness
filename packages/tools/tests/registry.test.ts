@@ -2,13 +2,12 @@ import { runTool, toolAvailable } from '../src/execution.ts';
 import { Context } from 'mini-harness/cordis';
 import toolsPlugin from '../src/manifest.ts';
 import { createScopeKey, tagScope } from '@mini-harness/plugin-api/scopes';
-import { expectPresent } from '../../../test/support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Type } from 'typebox';
 import { defineTool } from '../src/api.ts';
 
-test('a scoped replacement invalidates already selected definitions and removal restores inheritance', async () => {
+test('standalone tools support scoped replacement and restore inheritance on withdrawal', async () => {
   const parent = createScopeKey();
   const child = createScopeKey(() => parent);
   const context = new Context();
@@ -26,7 +25,9 @@ test('a scoped replacement invalidates already selected definitions and removal 
       },
     });
   registry.register(make('application'));
+  assert.deepEqual(registry.list({ resourceId: 'resource' }), []);
   const original = registry.list({ scope: child })[0];
+  assert.deepEqual((await runTool(original, 'base', {})).content, [{ type: 'text', text: 'application' }]);
   const remove = scoped.register(make('scoped'));
   assert.throws(() => scoped.register(make('duplicate')), /Duplicate entry in scope/);
   assert.equal(toolAvailable(original), false);
@@ -39,52 +40,13 @@ test('a scoped replacement invalidates already selected definitions and removal 
   assert.equal(registry.list({ scope: child })[0].description, 'application');
 });
 
-test('Tools activates and registers a definition without Sessions or a policy provider', async () => {
-  const ctx = new Context();
-  const fiber = ctx.plugin(toolsPlugin);
-  try {
-    await fiber;
-    const tools = expectPresent(ctx.get('harnessTools'), 'standalone tools');
-    const remove = tools.register(
-      defineTool({
-        name: 'example',
-        access: 'always',
-        description: 'Standalone tool',
-        parameters: Type.Object({}),
-        async execute() {
-          return { state: 'finished', content: [{ type: 'text', text: 'ready' }] };
-        },
-      }),
-    );
-    try {
-      assert.deepEqual(tools.list({ resourceId: 'resource' }), []);
-      assert.deepEqual((await runTool(tools.list()[0], 'call', {})).content, [
-        { type: 'text', text: 'ready' },
-      ]);
-    } finally {
-      remove();
-    }
-  } finally {
-    await fiber.dispose();
-  }
-});
-
 test('unregister cancels immediately and provider disposal drains before resource cleanup', async () => {
   const ctx = new Context();
   const tools = ctx.plugin(toolsPlugin);
   await tools;
-  let entered!: () => void;
-  let aborted!: () => void;
-  let finish!: () => void;
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
-  const cancelled = new Promise<void>((resolve) => {
-    aborted = resolve;
-  });
-  const hold = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
+  const started = Promise.withResolvers<void>();
+  const cancelled = Promise.withResolvers<void>();
+  const hold = Promise.withResolvers<void>();
   let released = false;
   let unregister!: () => void;
   const provider = ctx.inject(['harnessTools'], (plugin) => {
@@ -98,9 +60,9 @@ test('unregister cancels immediately and provider disposal drains before resourc
         description: 'Inspect',
         parameters: Type.Object({}),
         async execute(_args, { signal }) {
-          signal.addEventListener('abort', aborted, { once: true });
-          entered();
-          await hold;
+          signal.addEventListener('abort', () => cancelled.resolve(), { once: true });
+          started.resolve();
+          await hold.promise;
           signal.throwIfAborted();
           return { state: 'finished', content: [] };
         },
@@ -111,17 +73,17 @@ test('unregister cancels immediately and provider disposal drains before resourc
     await provider;
     const tool = ctx.harnessTools.list()[0];
     const pending = assert.rejects(runTool(tool, 'test', {}), { name: 'AbortError' });
-    await started;
+    await started.promise;
     try {
-      assert.equal(unregister(), undefined);
-      await cancelled;
+      unregister();
+      await cancelled.promise;
       assert.equal(released, false);
       assert.equal(toolAvailable(tool), false);
       assert.deepEqual(ctx.harnessTools.list(), []);
     } finally {
       const unload = provider.dispose();
       assert.equal(released, false);
-      finish();
+      hold.resolve();
       await unload;
     }
     await pending;
