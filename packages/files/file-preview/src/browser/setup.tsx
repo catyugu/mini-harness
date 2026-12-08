@@ -2,13 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { useFileRead, type WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { renderMarkdown } from '@mini-harness/ui-markdown';
-import { Button, IconButton } from '@mini-harness/ui-components';
+import { actionFeedbackMs, Button, IconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension, imageMime, type PreviewContent } from '../shared/content.ts';
 import type { PreviewPlacement, PreviewResource } from './api.ts';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkIcon } from './navigation.ts';
-import { source } from './source.ts';
+import { Source } from './source.tsx';
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -34,9 +34,8 @@ function FileActions({
   copy?: boolean;
   report(message: string): void;
 }) {
-  const [copying, setCopying] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'pending' | 'copied'>('idle');
   const [downloading, setDownloading] = useState(false);
-  const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
@@ -60,24 +59,24 @@ function FileActions({
       />
       {copy && (
         <IconButton
-          label={copied ? 'Copied' : 'Copy file'}
-          name={copied ? 'check' : 'copy'}
-          disabled={copying}
+          label={copyState === 'copied' ? 'Copied' : 'Copy file'}
+          name={copyState === 'copied' ? 'check' : 'copy'}
+          disabled={copyState === 'pending'}
           onClick={async () => {
             if (signal.aborted) return;
             clearTimeout(timer.current);
-            setCopying(true);
-            setCopied(false);
+            setCopyState('pending');
             report('');
             try {
               await copyFileText(ctx, resource, { workspaceId, sessionId }, signal);
               if (signal.aborted) return;
-              setCopied(true);
-              timer.current = setTimeout(() => setCopied(false), 1500);
+              setCopyState('copied');
+              timer.current = setTimeout(() => setCopyState('idle'), actionFeedbackMs);
             } catch (error) {
-              if (!signal.aborted) report(errorText(error));
-            } finally {
-              if (!signal.aborted) setCopying(false);
+              if (!signal.aborted) {
+                report(errorText(error));
+                setCopyState('idle');
+              }
             }
           }}
         />
@@ -133,12 +132,8 @@ function TextPreview({
   markdown: boolean;
   report(message: string): void;
 }) {
-  const raw = useRef<HTMLDivElement>(null);
   const rendered = useRef<HTMLDivElement>(null);
   const ext = extension(nameOf(resource));
-  useLayoutEffect(() => {
-    raw.current!.replaceChildren(source(text, codeExtensions.has(ext)));
-  }, [text, ext]);
   useLayoutEffect(() => {
     if (!markdown) return;
     const content = rendered.current!;
@@ -161,7 +156,9 @@ function TextPreview({
   }, [ctx, markdown, report, resource, signal, text, workspaceId]);
   return (
     <>
-      <div ref={raw} hidden={markdown && !showSource} />
+      <div hidden={markdown && !showSource}>
+        <Source content={text} highlight={codeExtensions.has(ext)} />
+      </div>
       {markdown && <div ref={rendered} hidden={showSource} />}
     </>
   );
