@@ -96,7 +96,8 @@ declare module 'mini-harness/cordis' {
 
 export interface MessageContributions {
   footerItems(): MessageFooterItem[];
-  subscribe(listener: () => void, signal: AbortSignal): void;
+  getRevision(): number;
+  subscribe(listener: () => void): () => void;
   recordRenderer(plugin: string, kind: string): RecordRenderer | undefined;
   renderRecord(
     render: RecordRenderer | undefined,

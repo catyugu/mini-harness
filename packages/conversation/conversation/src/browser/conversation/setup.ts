@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { mountConversationLayout } from './view.tsx';
-import { registerComposer } from './composer-view.ts';
-import { registerHistory } from './history.ts';
+import { registerComposer } from './composer-view.tsx';
+import { registerHistory } from './history.tsx';
 import { registerAttachments } from './attachment-input.ts';
 import { registerNavigation } from '../navigation/setup.ts';
 import { registerWorkspaceBadges } from '../workspace/setup.ts';

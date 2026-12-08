@@ -119,27 +119,31 @@ export class SettingsRegistry {
     });
   }
 
-  private sectionsChanged() {
-    void this.ctx.parallel('settings/sections-changed').catch((error) => this.ctx.logger.error(error));
-  }
+  private snapshot: readonly {
+    section: SettingsSection;
+    entries: readonly { key: string; node: HTMLElement }[];
+  }[] = [];
+  getSnapshot = () => this.snapshot;
+  subscribe = (listener: () => void) => this.ctx.on('settings/sections-changed', listener);
 
-  sections() {
-    const groups = new Map<string, HTMLElement[]>();
+  private sectionsChanged() {
+    const groups = new Map<string, { key: string; node: HTMLElement }[]>();
     const entries = [...this.entries].sort(
       ([a, first], [b, second]) => first.order - second.order || a.localeCompare(b),
     );
-    for (const [, { sectionId, node }] of entries) {
+    for (const [key, { sectionId, node }] of entries) {
       if (!this.definitions.has(sectionId)) continue;
       const nodes = groups.get(sectionId) ?? [];
-      nodes.push(node);
+      nodes.push({ key, node });
       groups.set(sectionId, nodes);
     }
-    return [...this.definitions.values()]
+    this.snapshot = [...this.definitions.values()]
       .sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id))
       .flatMap((section) => {
         const nodes = groups.get(section.id);
-        return nodes ? [{ section, nodes }] : [];
+        return nodes ? [{ section, entries: nodes }] : [];
       });
+    void this.ctx.parallel('settings/sections-changed').catch((error) => this.ctx.logger.error(error));
   }
 }
 

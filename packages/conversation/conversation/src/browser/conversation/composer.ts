@@ -1,5 +1,5 @@
 import { onView } from '@mini-harness/ui-runtime/view-events';
-import { fromMarkup, scopedElements } from '@mini-harness/ui-components';
+import { fromMarkup } from '@mini-harness/ui-components';
 import { icon } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { Attachment } from '@mini-harness/input/message';
@@ -32,13 +32,18 @@ export function createSendButton(ctx: Context, signal: AbortSignal, label = () =
   return { node, render };
 }
 
-export function createComposer(ctx: Context, root: HTMLElement, editor: PromptEditor, signal: AbortSignal) {
+export function createComposer(
+  ctx: Context,
+  form: HTMLFormElement,
+  attachmentList: HTMLDivElement,
+  suggestions: HTMLDivElement,
+  editor: PromptEditor,
+  signal: AbortSignal,
+) {
   const { miniComposer: model } = ctx;
-  const { element } = scopedElements(root);
-  const prompt = editor.element,
-    form = element<'form'>('composer');
-  const attachmentList = element('attachments'),
-    suggestions = element('suggestions');
+  const prompt = editor.element;
+  attachmentList.hidden = true;
+  suggestions.hidden = true;
   let completion: AbortController;
   let files: { file: Attachment; controller: AbortController; key: string }[] = [];
   let previousScope = '';
@@ -105,16 +110,6 @@ export function createComposer(ctx: Context, root: HTMLElement, editor: PromptEd
     );
     attachmentList.hidden = !files.length;
   };
-  form.addEventListener('dragover', (event) => {
-    event.preventDefault();
-    form.classList.add('dragging');
-  });
-  form.addEventListener('dragleave', () => form.classList.remove('dragging'));
-  form.addEventListener('drop', (event) => {
-    event.preventDefault();
-    form.classList.remove('dragging');
-    void model.addFiles([...(event.dataTransfer?.files ?? [])]);
-  });
   prompt.addEventListener(
     'paste',
     (event) => {
@@ -348,10 +343,14 @@ export function createComposer(ctx: Context, root: HTMLElement, editor: PromptEd
   window.visualViewport?.addEventListener('resize', positionSuggestions, { signal });
   prompt.addEventListener('compositionend', () => queueMicrotask(() => refresh()), { signal });
   prompt.addEventListener('click', () => refresh(), { signal });
-  prompt.addEventListener('keyup', (event) => {
-    if (!suggestions.hidden && buttons.length && ['ArrowDown', 'ArrowUp'].includes(event.key)) return;
-    if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) refresh();
-  });
+  prompt.addEventListener(
+    'keyup',
+    (event) => {
+      if (!suggestions.hidden && buttons.length && ['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+      if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) refresh();
+    },
+    { signal },
+  );
   prompt.addEventListener(
     'keydown',
     (event) => {

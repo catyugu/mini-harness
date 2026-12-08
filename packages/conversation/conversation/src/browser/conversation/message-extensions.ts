@@ -4,11 +4,16 @@ import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { MessageFooterItem, RecordRenderer } from '../history-api.ts';
 
 export class MessageExtensions {
+  private revision = 0;
   private readonly items = new Map<string, MessageFooterItem>();
   private readonly records = new KeyedRegistry<string, RecordRenderer>();
   constructor(private readonly ctx: Context) {}
 
+  getRevision = () => this.revision;
+  subscribe = (listener: () => void) => this.ctx.on('conversation/extensions-changed', listener);
+
   private changed() {
+    this.revision++;
     void this.ctx.parallel('conversation/extensions-changed').catch((error) => this.ctx.logger.error(error));
   }
 

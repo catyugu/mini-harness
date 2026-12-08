@@ -97,8 +97,29 @@ export function promptEditor(parent: HTMLElement, open: (path: string) => void, 
     focus() {
       editor.focus();
     },
-    sync(value: string, cursor: number) {
-      editor.setState(state(value, cursor));
+    sync(value: string, cursor: number, changedVisit: boolean) {
+      if (changedVisit) {
+        editor.setState(state(value, cursor));
+        return;
+      }
+      const before = editor.state.doc.toString();
+      let from = 0;
+      while (from < before.length && from < value.length && before[from] === value[from]) from++;
+      let end = before.length;
+      let nextEnd = value.length;
+      while (end > from && nextEnd > from && before[end - 1] === value[nextEnd - 1]) {
+        end--;
+        nextEnd--;
+      }
+      syncing = true;
+      try {
+        editor.dispatch({
+          changes: { from, to: end, insert: value.slice(from, nextEnd) },
+          selection: { anchor: Math.min(cursor, value.length) },
+        });
+      } finally {
+        syncing = false;
+      }
     },
     select(cursor: number) {
       syncing = true;

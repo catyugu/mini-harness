@@ -8,13 +8,24 @@ function sizeLabel(size: number) {
   return Number(value.toFixed(value < 10 ? 1 : 0)) + ' ' + unit;
 }
 
+export function attachmentCardLabel({
+  name,
+  mimeType,
+  size,
+}: Pick<ViewAttachment, 'name' | 'mimeType' | 'size'>) {
+  const pdf = mimeType === 'application/pdf' || /\.pdf$/i.test(name);
+  const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1].toUpperCase();
+  const detail = (pdf ? 'PDF' : (extension ?? 'FILE')) + (size === undefined ? '' : ' · ' + sizeLabel(size));
+  return { pdf, detail };
+}
+
 export function fileCard(file: Pick<ViewAttachment, 'name' | 'mimeType' | 'size'>, clickable = false) {
   const card = document.createElement(clickable ? 'button' : 'div');
   card.className = 'file-card';
   if (card instanceof HTMLButtonElement) card.type = 'button';
   const symbol = document.createElement('span');
   symbol.className = 'file-card-icon';
-  const pdf = file.mimeType === 'application/pdf' || /\.pdf$/i.test(file.name);
+  const { pdf, detail } = attachmentCardLabel(file);
   if (pdf) {
     symbol.classList.add('pdf');
     symbol.textContent = 'PDF';
@@ -25,11 +36,9 @@ export function fileCard(file: Pick<ViewAttachment, 'name' | 'mimeType' | 'size'
   const name = document.createElement('strong');
   name.textContent = file.name;
   name.title = file.name;
-  const detail = document.createElement('small');
-  const extension = file.name.match(/\.([a-z0-9]{1,10})$/i)?.[1].toUpperCase();
-  detail.textContent =
-    (pdf ? 'PDF' : (extension ?? 'FILE')) + (file.size === undefined ? '' : ' · ' + sizeLabel(file.size));
-  meta.append(name, detail);
+  const detailNode = document.createElement('small');
+  detailNode.textContent = detail;
+  meta.append(name, detailNode);
   card.append(symbol, meta);
   return card;
 }
