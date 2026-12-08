@@ -10,5 +10,5 @@ export function modelCandidates(
 }
 
 export function thinkingPreference(requested: ModelOptions, inherited: ThinkingLevel | null) {
-  return requested.thinkingLevel === 'default' ? null : requested.thinkingLevel ?? inherited;
+  return requested.thinkingLevel === 'default' ? null : (requested.thinkingLevel ?? inherited);
 }

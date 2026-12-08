@@ -167,10 +167,7 @@ export function modelMessages(log: SessionLogReader, leafId = log.leafId) {
   return modelContext(log, leafId).entries.map(({ message }) => message);
 }
 
-export function transcriptSelection(
-  log: SessionLogReader,
-  leaf = log.leafId,
-): ResolvedModelOptions | null {
+export function transcriptSelection(log: SessionLogReader, leaf = log.leafId): ResolvedModelOptions | null {
   for (
     let entry = leaf === null ? undefined : log.entry(leaf);
     entry;
