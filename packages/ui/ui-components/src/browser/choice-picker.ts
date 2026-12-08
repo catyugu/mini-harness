@@ -4,7 +4,16 @@ import { bindPopover } from './popover.ts';
 
 let nextChoiceList = 0;
 
-export function choicePicker<T>(label: string, onSelect: (value: T) => void, signal: AbortSignal) {
+export function choicePicker<T>(
+  label: string,
+  onSelect: (value: T) => void,
+  signal: AbortSignal,
+  renderTrigger: (trigger: HTMLButtonElement, value: T | undefined, text: string) => void = (
+    trigger,
+    _value,
+    text,
+  ) => trigger.replaceChildren(text, icon('chevron')),
+) {
   const node = document.createElement('div');
   node.className = 'ui-row';
   node.hidden = true;
@@ -57,12 +66,13 @@ export function choicePicker<T>(label: string, onSelect: (value: T) => void, sig
   };
   return {
     node,
-    update(choices: readonly { value: T; label: string }[], value: T) {
+    update(choices: readonly { value: T; label: string }[], value: T | undefined) {
       node.hidden = !choices.length;
-      if (node.hidden && open()) panel.hidePopover();
+      trigger.disabled = value === undefined;
+      if ((node.hidden || trigger.disabled) && open()) panel.hidePopover();
       selected = choices.findIndex((choice) => choice.value === value);
-      const text = choices[selected]?.label ?? label;
-      trigger.replaceChildren(text, icon('chevron'));
+      const text = value === undefined ? 'Unavailable' : (choices[selected]?.label ?? label);
+      renderTrigger(trigger, value, text);
       trigger.title = label + ': ' + text;
       trigger.setAttribute('aria-label', trigger.title);
       options = choices.map((choice, index) => {

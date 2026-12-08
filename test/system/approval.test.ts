@@ -94,14 +94,19 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
 });
 
 test('the configured default applies only to new conversations', async (t) => {
-  const { app } = await fixture(t);
+  const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
+  t.after(registerApprovalTool(ctx));
   const sessions = ctx.harnessSessions;
   const existing = sessions.create();
+  const pending = runTool(approvalTool(ctx, existing.id), 'fixture', {}, { signal: AbortSignal.timeout(5000) });
+  const approval = await pendingApproval(request);
   await app.runtime.configuration.update({
     plugins: [{ id: 'approval', config: { defaultMode: 'automatic' } }],
   });
   assert.equal(ctx.harnessApprovals.getMode(existing.id), 'standard');
+  await decideApproval(request, approval.id, 'once');
+  assert.equal((await pending).state, 'finished');
   const fresh = sessions.create();
   assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'automatic');
   const oldFork = await sessions.fork({ sessionId: existing.id, entryId: null });

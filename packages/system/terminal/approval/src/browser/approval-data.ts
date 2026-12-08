@@ -24,13 +24,18 @@ export async function setupApprovalData(ctx: Context) {
   const store = new RemoteStore(() => browserRequest<PendingApproval[]>(ctx, '/approvals'));
   await store.refresh();
   ctx.effect(() => ctx.miniProjections.register('approvals', store));
+  const mode = conversationMode<ApprovalMode>(
+    ctx,
+    'approval-mode',
+    'approval-mode',
+    () => (ctx.fiber.effectiveConfig as ApprovalConfig).defaultMode,
+  );
+  const id = ctx.fiber.entry!.options.id;
+  ctx.on('browser/configured', (entry) => {
+    if (entry === id) mode.refreshDraft();
+  });
   ctx.provide('miniApprovals', {
-    mode: conversationMode<ApprovalMode>(
-      ctx,
-      'approval-mode',
-      'approval-mode',
-      () => (ctx.fiber.effectiveConfig as ApprovalConfig).defaultMode,
-    ),
+    mode,
     get: store.get,
     subscribe: store.subscribe,
     async decide(id, choice) {

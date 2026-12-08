@@ -24,7 +24,7 @@ export const metadata = { publicConfig: ['defaultMode', 'timeoutMs'] };
 
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
-  const { defaultMode, timeoutMs } = ctx.fiber.effectiveConfig as ApprovalConfig;
+  const config = () => ctx.fiber.effectiveConfig as ApprovalConfig;
   const pending = new Map<string, { key: string; info: PendingApproval; settle(decision: Decision): void }>();
   const getMode = (id: string): ApprovalMode =>
     sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' })[0]?.data ?? 'standard';
@@ -126,7 +126,7 @@ function setup(ctx: Context) {
           changed(sessionId);
         }
         const abort = () => finish('cancelled');
-        const timer = setTimeout(() => finish('expired'), timeoutMs);
+        const timer = setTimeout(() => finish('expired'), config().timeoutMs);
         timer.unref();
         signal.addEventListener('abort', abort, { once: true });
         pending.set(info.id, { key, info, settle });
@@ -150,19 +150,19 @@ function setup(ctx: Context) {
     },
   };
   ctx.provide('harnessApprovals', service);
-  if (defaultMode === 'automatic')
-    ctx.effect(() => {
-      const initialize = (event: Event) => {
-        const id = (event as CustomEvent<string>).detail;
-        if (
-          sessions.get(id)?.origin === null &&
-          !sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' }).length
-        )
-          service.setMode(id, defaultMode);
-      };
-      sessions.events.addEventListener('membership', initialize);
-      return () => sessions.events.removeEventListener('membership', initialize);
-    });
+  ctx.effect(() => {
+    const initialize = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      if (
+        config().defaultMode === 'automatic' &&
+        sessions.get(id)?.origin === null &&
+        !sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' }).length
+      )
+        service.setMode(id, 'automatic');
+    };
+    sessions.events.addEventListener('membership', initialize);
+    return () => sessions.events.removeEventListener('membership', initialize);
+  });
 }
 
 export default {

@@ -13,7 +13,7 @@ export function conversationMode<T extends string, View extends string = T>(
   endpoint: string,
   projection: string,
   initial: () => T,
-): ConversationMode<T, View> {
+): ConversationMode<T, View> & { refreshDraft(): void } {
   const selection = ctx.miniSelection;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const draftModes = new Map<string, T>();
@@ -70,9 +70,6 @@ export function conversationMode<T extends string, View extends string = T>(
   }
   selection.subscribe(selected, ctx.fiber.signal);
   selected();
-  ctx.on('browser/configured', (id) => {
-    if (id === ctx.fiber.entry?.options.id && !selection.activeConversation) changed();
-  });
   ctx.effect(() =>
     ctx.miniProjections.register(projection, {
       async sync(_revision, reconnect, id) {
@@ -88,6 +85,9 @@ export function conversationMode<T extends string, View extends string = T>(
   return {
     get,
     set,
+    refreshDraft() {
+      if (!selection.activeConversation) changed();
+    },
     subscribe(listener, signal) {
       changes.addEventListener('change', listener, { signal });
     },

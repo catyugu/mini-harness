@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { bindFormSubmit, bindPopover, button, field, iconButton } from '@mini-harness/ui-components';
+import { bindFormSubmit, button, choicePicker, field, icon } from '@mini-harness/ui-components';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { mountApprovals } from './approval-panel.ts';
 import { setupApprovalData } from './approval-data.ts';
@@ -17,66 +17,21 @@ function registerControl(ctx: Context) {
     ctx.miniSlots.register(
       'conversation.composer',
       (signal) => {
-        const node = document.createElement('div');
-        const trigger = iconButton('Approval', 'shield');
-        const panel = document.createElement('div');
-        panel.className = 'ui-popover ui-choice-list';
-        panel.popover = 'auto';
-        panel.id = 'approval-modes';
-        panel.setAttribute('role', 'listbox');
-        panel.setAttribute('aria-label', 'Approval');
-        trigger.setAttribute('aria-haspopup', 'listbox');
-        trigger.setAttribute('aria-expanded', 'false');
-        trigger.setAttribute('aria-controls', panel.id);
-        const choices = options.map(({ value, label }) => {
-          const choice = button(label, 'quiet');
-          choice.className = 'ui-option';
-          choice.tabIndex = -1;
-          choice.setAttribute('role', 'option');
-          choice.onclick = () => {
-            panel.hidePopover();
-            trigger.focus();
+        const picker = choicePicker<ApprovalMode>(
+          'Approval',
+          (value) => {
             if (value !== mode.get()) void mode.set(value).catch(report);
-          };
-          return choice;
-        });
-        panel.onkeydown = (event) => {
-          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-          event.preventDefault();
-          const index = choices.findIndex((choice) => choice === document.activeElement);
-          const offset = event.key === 'ArrowDown' ? 1 : choices.length - 1;
-          choices[(index + offset) % choices.length]?.focus();
-        };
-        panel.append(...choices);
-        node.append(trigger, panel);
-        const open = bindPopover(trigger, panel, signal, { width: 180, prefer: 'above' });
-        const show = () => {
-          open();
-          panel.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
-        };
-        trigger.onclick = () => {
-          if (panel.matches(':popover-open')) panel.hidePopover();
-          else show();
-        };
-        trigger.onkeydown = (event) => {
-          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-          event.preventDefault();
-          if (!panel.matches(':popover-open')) show();
-        };
-        function render() {
-          const current = mode.get();
-          trigger.disabled = current === undefined;
-          trigger.title =
-            'Approval: ' + (options.find(({ value }) => value === current)?.label ?? 'Unavailable');
-          trigger.setAttribute('aria-label', trigger.title);
-          choices.forEach((choice, index) => {
-            choice.setAttribute('aria-selected', String(options[index].value === current));
-          });
-          if (trigger.disabled && panel.matches(':popover-open')) panel.hidePopover();
-        }
+          },
+          signal,
+          (trigger) => {
+            trigger.className = 'icon-button';
+            trigger.replaceChildren(icon('shield'));
+          },
+        );
+        const render = () => picker.update(options, mode.get());
         mode.subscribe(render, signal);
         render();
-        return node;
+        return picker.node;
       },
       { key: 'approval', order: -100 },
     ),
