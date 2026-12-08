@@ -11,7 +11,15 @@ interface DialogState {
   lifetime: AbortController;
 }
 
-function SettingsControl({ View, context, signal }: { View: SettingsContribution['View']; context: SettingsContext; signal: AbortSignal }) {
+function SettingsControl({
+  View,
+  context,
+  signal,
+}: {
+  View: SettingsContribution['View'];
+  context: SettingsContext;
+  signal: AbortSignal;
+}) {
   const own = useMemo(() => AbortSignal.any([context.signal, signal]), [context.signal, signal]);
   return <View {...context} signal={own} />;
 }
@@ -35,7 +43,11 @@ function setup(ctx: Context) {
   const settings = {
     open(id?: string) {
       const selected = registry.getSnapshot().some(({ section }) => section.id === id) ? id : undefined;
-      update({ selected, detail: selected !== undefined, lifetime: state?.lifetime ?? new AbortController() });
+      update({
+        selected,
+        detail: selected !== undefined,
+        lifetime: state?.lifetime ?? new AbortController(),
+      });
     },
   };
   ctx.provide('miniSettings', settings);
