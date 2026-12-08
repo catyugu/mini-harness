@@ -77,6 +77,18 @@ Property omission means that no value is supplied. In an override, it preserves 
 
 Never combine absence representations: `T | null | undefined`, `field?: T | undefined`, and `field?: T | null` are forbidden, including equivalent aliases and mapped types. If omission and an explicit reset are both meaningful, represent reset as a named domain operation or value, not a second absence marker.
 
+## Function parameters
+
+Use `param?: T` when a caller may omit a parameter, or a default parameter when the function owns its default. Do not write `param: T | undefined` merely to make the argument optional. This rule concerns the call signature, not the shape of a stored object. A required argument may carry `undefined` only when absence is itself part of the value being passed. Do not add `| undefined` to an optional parameter.
+
+```ts
+// Avoid: the caller must pass an unnecessary placeholder.
+declare function findByName(name: string, scope: Scope | undefined): Item | undefined;
+
+// Prefer: the scope argument can actually be omitted.
+declare function findByName(name: string, scope?: Scope): Item | undefined;
+```
+
 Separate drafts and overrides from resolved data. Resolve defaults, inheritance and external uncertainty at the owning boundary. Do not reuse a weak input contract for validated runtime state or mechanically replace optional properties with required undefined-valued properties.
 
 Use empty collections for empty collections, `unknown` for unvalidated input, and the established error contract for failures.
@@ -87,4 +99,4 @@ Do not use `undefined` interchangeably for cancellation, failed execution, missi
 
 Keep `strict` enabled. The recommended target also includes `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`; actual options live in [tsconfig.json](../../tsconfig.json). Address diagnostics with better contracts, narrowing, iteration, or tuples rather than scattered fallbacks and assertions.
 
-Repeated downstream null checks are a reason to reconsider the producer and its contract, not to propagate optionality further.
+Do not use optional chaining, nullish defaults or repeated presence checks on values whose established internal contract is non-null. Validate external input at its boundary; do not repeat that validation in trusted consumers.

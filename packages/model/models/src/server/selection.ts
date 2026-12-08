@@ -19,7 +19,7 @@ function supportsThinking(level: ThinkingLevel, capabilities: ProviderModel) {
 
 export function resolveThinking(
   capabilities: ProviderModel,
-  explicit: ThinkingPreference | undefined,
+  explicit?: ThinkingPreference,
   inherited?: ThinkingPreference,
 ) {
   const level = thinkingPreference(explicit, inherited);
