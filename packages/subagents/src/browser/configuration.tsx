@@ -1,17 +1,13 @@
 import { useState } from 'react';
 import { ModelPicker } from '@mini-harness/models/browser/model-picker';
 import type { Context } from 'mini-harness/cordis';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
+import type { SubagentPolicy } from '../manifest.ts';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { ConfigurationForm } from '@mini-harness/ui-components';
 import { childLimits } from '../shared/limits.ts';
 
 export function registerConfiguration(ctx: Context) {
-  const configuration = browserPluginSettings<{
-    maxDepth: number;
-    maxParallel: number;
-    model: ModelChoice | null;
-  }>(ctx);
+  const configuration = browserPluginSettings<SubagentPolicy>(ctx);
   const models = ctx.miniModels;
   ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function SubagentConfiguration({ signal }) {
     const [choice, select] = useState(configuration.get().model);

@@ -1,12 +1,11 @@
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
 import { setup } from './server/setup.ts';
-import { Type } from 'typebox';
+import { Type, type Static } from 'typebox';
 import { childLimits } from './shared/limits.ts';
 
 /** One self-contained plugin schema. Changes to child limits are safe during active runs. */
-const Config = defineConfig({
-  ...Type.Object(
+const schema = Type.Object(
     {
       maxDepth: Type.Integer(childLimits.maxDepth),
       maxParallel: Type.Integer(childLimits.maxParallel),
@@ -25,8 +24,10 @@ const Config = defineConfig({
       ),
     },
     { additionalProperties: false },
-  ),
-});
+);
+
+export type SubagentPolicy = Static<typeof schema>;
+const Config = defineConfig(schema);
 
 export const metadata = {
   publicConfig: ['maxDepth', 'maxParallel', 'model'],

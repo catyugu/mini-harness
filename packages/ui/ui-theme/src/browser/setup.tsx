@@ -1,12 +1,12 @@
 import { SettingsSelect } from '@mini-harness/settings/browser/configuration-field';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { Context } from 'mini-harness/cordis';
+import type { ThemeConfig } from '../manifest.ts';
 
 const setup = (ctx: Context) => {
   const apply = (theme: string) => {
     document.documentElement.dataset.theme = theme;
   };
-  type ThemeConfig = { appearance: string };
   apply((ctx.fiber.effectiveConfig as ThemeConfig).appearance);
   ctx.on('internal/update', ({ appearance }: ThemeConfig) => apply(appearance));
   const configuration = browserPluginSettings<ThemeConfig>(ctx);

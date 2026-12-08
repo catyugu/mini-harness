@@ -14,7 +14,7 @@ export function useSettingsField<K extends string, C extends Record<K, string>>(
     setPending(true);
     setError('');
     try {
-      await configuration.patch({ [field]: next });
+      await configuration.patch({ [field]: next } as Partial<C>);
     } catch (failure) {
       if (!signal.aborted) setError(failure instanceof Error ? failure.message : String(failure));
     } finally {

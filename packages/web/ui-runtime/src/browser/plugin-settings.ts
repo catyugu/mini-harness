@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import { sameData, type Context } from 'mini-harness/cordis';
 import { pluginEntryFiber } from '@mini-harness/plugin-api/plugin-configuration';
 import { browserRequest, payload } from './http.ts';
 import type { BrowserProfile } from '../shared/bootstrap.ts';
@@ -14,15 +14,14 @@ export function browserPluginSettings<C extends object>(ctx: Context) {
   const fiber = pluginEntryFiber(ctx);
   const id = fiber.entry!.options.id;
   const signal = ctx.fiber.signal;
-  let saves = 0;
-  // Keep this editor mounted while it acknowledges its own accepted write.
+  // Only an update matching a submitted configuration may retain the editor.
+  const current = () => fiber.effectiveConfig as Readonly<C>;
+  const submitted = new Set<Readonly<C>>();
   ctx.effect(() =>
-    fiber.ctx.on('internal/update', (_candidate, next) => {
-      if (!saves) return next();
+    fiber.ctx.on('internal/update', (candidate, next) => {
+      if (![...submitted].some((config) => sameData(config, candidate))) return next();
     }),
   );
-  // The server publishes the owning Entry's validated effective configuration.
-  const current = () => fiber.effectiveConfig as Readonly<C>;
   return {
     get: current,
     subscribe(listener: () => void) {
@@ -34,8 +33,9 @@ export function browserPluginSettings<C extends object>(ctx: Context) {
         listener();
       });
     },
-    async patch(values: Record<string, unknown>) {
-      saves++;
+    async patch(values: Partial<C>) {
+      const expected = { ...current(), ...values };
+      submitted.add(expected);
       try {
         const profile = await browserRequest<BrowserProfile>(
           ctx,
@@ -48,7 +48,7 @@ export function browserPluginSettings<C extends object>(ctx: Context) {
         const failures = await ctx.miniBrowserProfile.apply(profile);
         if (failures.has(id)) throw failures.get(id);
       } finally {
-        saves--;
+        submitted.delete(expected);
       }
     },
   };

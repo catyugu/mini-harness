@@ -10,11 +10,7 @@ import { TaskPool } from '@mini-harness/tasks/api';
 import { defineTool, type ToolContext } from '@mini-harness/tools/api';
 import { Type, type Static } from 'typebox';
 
-interface SubagentPolicy {
-  maxDepth: number;
-  maxParallel: number;
-  model: ModelChoice | null;
-}
+import type { SubagentPolicy } from '../manifest.ts';
 
 const creationTools = {
   spawn: { label: 'Spawn', context: 'Start a child agent with empty history.' },
@@ -58,13 +54,13 @@ function childTitle(task: string) {
 
 export function setup(ctx: Context) {
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-  const policy = () => ctx.fiber.effectiveConfig as unknown as SubagentPolicy;
+  const policy = () => ctx.fiber.effectiveConfig as SubagentPolicy;
   const pool = new TaskPool(policy().maxParallel);
   ctx.on('runs/policy', (id) => {
     if (sessions.pluginRecords(id, managedNamespace, { key: managedKey }).length) return { pool };
   });
   ctx.on('internal/update', (next) => {
-    const { model, maxParallel } = next as unknown as SubagentPolicy;
+    const { model, maxParallel } = next as SubagentPolicy;
     if (model && !ctx.harnessModels.resolve(model))
       throw new DomainError('invalid_input', 'Unknown child model: ' + model.provider + '/' + model.id);
     pool.limit = maxParallel;

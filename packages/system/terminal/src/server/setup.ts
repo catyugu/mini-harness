@@ -11,16 +11,11 @@ import type {} from '@mini-harness/approval/api';
 import { dangerousCommand } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
-import type { ShellDialect, ShellInfo, ShellSetting } from '../shared/dialects.ts';
+import type { ShellInfo, TerminalConfig } from '../shared/dialects.ts';
 
 export function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
-  const options = ctx.fiber.effectiveConfig as {
-    shell: ShellSetting;
-    executables?: Partial<Record<ShellDialect, string>>;
-    timeoutMs: number;
-    maxOutputBytes: number;
-  };
+  const options = ctx.fiber.effectiveConfig as TerminalConfig;
   const shells = discoverShells(options.shell, options.executables);
   ctx.provide('harnessTerminal', { dialects: shells.info });
   if (!shells.available.length) return;

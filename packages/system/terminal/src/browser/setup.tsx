@@ -4,16 +4,11 @@ import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { ConfigurationForm } from '@mini-harness/ui-components';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
-import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '../shared/dialects.ts';
+import { defaultShell, shellIds, type ShellInfo, type TerminalConfig } from '../shared/dialects.ts';
 import { shellLimits } from '../shared/limits.ts';
 
 function registerConfiguration(ctx: Context) {
-  const configuration = browserPluginSettings<{
-    shell: ShellSetting;
-    executables?: Partial<Record<ShellDialect, string>>;
-    timeoutMs: number;
-    maxOutputBytes: number;
-  }>(ctx);
+  const configuration = browserPluginSettings<TerminalConfig>(ctx);
   ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function TerminalConfiguration({ signal }) {
     const [data, setData] = useState<
       { state: 'loading' } | { state: 'ready'; shells: ShellInfo[] } | { state: 'failed'; error: string }
@@ -43,14 +38,17 @@ function registerConfiguration(ctx: Context) {
       <ConfigurationForm
         className="shell-config"
         signal={signal}
-        save={(data) =>
-          configuration.patch({
-            shell: data.get('shell'),
+        save={async (data) => {
+          const shell = [defaultShell, ...shellIds].find((id) => id === data.get('shell'));
+          if (!shell) throw new Error('Invalid interpreter');
+          await configuration.patch({
+            shell,
             executables: Object.fromEntries(
               shells.map(({ id }) => [id, String(data.get(id)).trim()]).filter(([, path]) => path),
             ),
-            ...Object.fromEntries(limits.map((key) => [key, Number(data.get(key))])),
-          })
+            timeoutMs: Number(data.get('timeoutMs')),
+            maxOutputBytes: Number(data.get('maxOutputBytes')),
+          });
         }
       >
         <p className="hint">
