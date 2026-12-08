@@ -33,13 +33,13 @@ export interface TaskOptions {
 export interface TaskSnapshot {
   id: string;
   owner: string;
-  lane?: string;
+  lane: string | undefined;
   state: TaskState;
   createdAt: string;
-  startedAt?: string;
-  finishedAt?: string;
+  startedAt: string | undefined;
+  finishedAt: string | undefined;
   cancellationRequested: boolean;
-  error?: string;
+  error: string | undefined;
 }
 
 export type TaskEvent = {

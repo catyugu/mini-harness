@@ -6,17 +6,17 @@ import type { ModelChoice, ResolvedModelOptions, ThinkingPreference } from '@min
 
 export interface RunInfo {
   inputEntryId: string | null;
-  answerEntryId?: string;
+  answerEntryId: string | null;
   sequence: number;
   id: string;
   sessionId: string;
   state: TaskState;
   createdAt: string;
-  startedAt?: string;
-  finishedAt?: string;
-  error?: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
   /** The latest failed Run has input available for explicit resubmission. */
-  retryable?: true;
+  retryable: boolean;
 }
 
 export interface RunTermination {
@@ -24,8 +24,8 @@ export interface RunTermination {
   id: string;
   state: 'failed' | 'cancelled' | 'interrupted';
   createdAt: string;
-  finishedAt?: string;
-  error?: string;
+  finishedAt: string | null;
+  error: string | null;
 }
 
 export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'createdAt' | 'finishedAt' | 'error'>;

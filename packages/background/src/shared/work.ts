@@ -7,11 +7,11 @@ export interface Work {
   arguments: Record<string, unknown>;
   state: 'queued' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
   createdAt: string;
-  startedAt?: string;
-  finishedAt?: string;
+  startedAt: string | null;
+  finishedAt: string | null;
   cancellationRequested: boolean;
   outputCursor: number;
-  error?: string;
+  error: string | null;
   progress?: ToolUpdate;
   result?: { content: string[]; toolState: ToolResult['state']; details?: Record<string, unknown> };
 }

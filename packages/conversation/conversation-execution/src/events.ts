@@ -16,13 +16,13 @@ export class ActiveRun {
 
   sequence = 0;
   inputEntryId: string | null = null;
-  answerEntryId?: string;
-  writeError?: Error;
+  answerEntryId: string | null = null;
+  writeError: Error | undefined;
 
   constructor(
     readonly handle: TaskHandle<void>,
     readonly pending: ReadonlySet<string>,
-    private accepted?: (info: RunInfo) => void,
+    private accepted: ((info: RunInfo) => void) | undefined,
   ) {}
 
   takeRevisionReceipt() {

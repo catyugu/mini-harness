@@ -264,7 +264,7 @@ test(
         message: { role: 'assistant', timestamp: 2, stopReason: 'stop', content: [] },
       }),
     );
-    assert.equal(execution.info(id)?.answerEntryId, undefined);
+    assert.equal(execution.info(id)?.answerEntryId, null);
     const log = sessions.log.bind(sessions);
     let failProjection = true;
     const fault = t.mock.method(sessions, 'log', (sessionId: string) => {
@@ -1023,7 +1023,7 @@ test('an unaccepted run belongs to its settlement point and summaries do not rea
   assert.notEqual(preparation, point);
   assert.equal(execution.info(id)?.id, failed.id);
   assert.equal(execution.info(id)?.state, 'failed');
-  assert.equal(execution.snapshot(id).run?.retryable, undefined);
+  assert.equal(execution.snapshot(id).run?.retryable, false);
   assert.equal(execution.retryInput(id, failed.id), undefined);
   assert.equal(execution.history(id).timeline.at(-1)?.id, failed.id);
   for (const leaf of [point, firstLeaf, secondLeaf])
