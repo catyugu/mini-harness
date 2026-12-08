@@ -104,7 +104,7 @@ export function createRunProjection(ctx: Context): RunProjection {
         update({
           history: { ...(event.selection ?? history), timeline, leafId: event.leafId },
           ...activity,
-          ...(state.partial && activity.partial === '' ? resetPartial() : {}),
+          partialId: state.partial && activity.partial === '' ? Symbol() : state.partialId,
         });
         break;
       }

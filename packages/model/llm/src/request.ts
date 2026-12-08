@@ -7,6 +7,7 @@ import type {
   ModelErrorKind,
   ModelRequestSnapshot,
   NativeAssistantMessage,
+  NativeUsage,
 } from './api.ts';
 
 /** Open a request version and optionally observe each settled stream attempt of that version. */
@@ -26,18 +27,19 @@ export interface ModelFailure {
 function failedMessage(
   { model, signal }: LlmRequest,
   error: unknown,
-  partial = '',
-  errorKind?: ModelErrorKind,
+  content: NativeAssistantMessage['content'] = [],
+  usage?: NativeUsage,
 ): NativeAssistantMessage {
   return {
     role: 'assistant',
-    content: partial ? [{ type: 'text', text: partial }] : [],
+    content,
     timestamp: Date.now(),
     provider: model.provider,
     model: model.id,
     stopReason: signal.aborted ? 'aborted' : 'error',
     errorMessage: error instanceof Error ? error.message : String(error),
-    errorKind: signal.aborted ? undefined : errorKind,
+    errorKind: !signal.aborted && error instanceof ModelStreamError ? error.kind : undefined,
+    usage,
   };
 }
 
@@ -67,15 +69,13 @@ export async function requestModel(
     const started = performance.now();
     let firstTokenMs: number | undefined;
     let message: NativeAssistantMessage | undefined;
-    let streamed = false,
-      partial = '',
+    let partial = '',
       thinking = '';
     try {
       await llm.stream(request, (event) => {
         if (event.type === 'done') message = event.message;
         else {
           signal.throwIfAborted();
-          streamed = true;
           firstTokenMs ??= performance.now() - started;
           if (event.type === 'text-delta') {
             partial += event.text;
@@ -89,19 +89,18 @@ export async function requestModel(
       if (!message) throw new Error('The model stream ended without a final message');
       validateNativeMessage(message);
     } catch (error) {
-      message = {
-        ...failedMessage(request, error, partial, error instanceof ModelStreamError ? error.kind : undefined),
-        ...(thinking && {
-          content: [
-            { type: 'thinking' as const, thinking },
-            ...(partial ? [{ type: 'text' as const, text: partial }] : []),
-          ],
-        }),
-        usage: message?.usage,
-      };
+      const content: NativeAssistantMessage['content'][number][] = [];
+      if (thinking) content.push({ type: 'thinking', thinking });
+      if (partial) content.push({ type: 'text', text: partial });
+      message = failedMessage(request, error, content, message?.usage);
     }
     recordAttempt?.({ elapsedMs: performance.now() - started, firstTokenMs, usage: message.usage });
-    if (message.stopReason !== 'error' || streamed || message.content.length || signal.aborted)
+    if (
+      message.stopReason !== 'error' ||
+      firstTokenMs !== undefined ||
+      message.content.length ||
+      signal.aborted
+    )
       return message;
     if (attempt >= 3) return message;
     const failure: ModelFailure = {

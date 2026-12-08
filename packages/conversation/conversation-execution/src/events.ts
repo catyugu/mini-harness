@@ -43,7 +43,7 @@ export class ActiveRun {
     freezeJson(item);
     const activity = applyActivity(this.live, item);
     freezeJson(activity);
-    Object.assign(this.live, activity);
+    this.live = activity;
     this.sequence = item.sequence;
     this.events.push({ event: item, bytes });
     this.bytes += bytes;

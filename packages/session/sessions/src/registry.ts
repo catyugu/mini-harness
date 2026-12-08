@@ -103,10 +103,8 @@ export class SessionRegistry implements Sessions {
     this.state = state;
   }
 
-  private notify(id: string, deleted = false, commit?: SessionCommit) {
-    void this.ctx
-      .parallel('session/changed', { id, deleted, commit })
-      .catch((error) => this.ctx.logger.error(error));
+  private notify(id: string, commit?: SessionCommit) {
+    void this.ctx.parallel('session/changed', { id, commit }).catch((error) => this.ctx.logger.error(error));
   }
 
   list(workspaceId?: string | null) {
@@ -466,7 +464,7 @@ export class SessionRegistry implements Sessions {
         new SessionLog(
           record,
           this.persistence,
-          (commit) => this.notify(id, false, commit),
+          (commit) => this.notify(id, commit),
           (error) => {
             this.logs.delete(id);
             this.indexes.delete(id);
@@ -638,7 +636,7 @@ export class SessionRegistry implements Sessions {
         void this.ctx
           .parallel('session/membership-changed', id)
           .catch((error) => this.ctx.logger.error(error));
-        this.notify(id, true);
+        this.notify(id);
       }
     }
   }
