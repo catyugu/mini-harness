@@ -6,7 +6,7 @@ import { isThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RetryInput, RevisionInput, RunSubmission } from './api.ts';
 import type { RevisionSubmission } from './execution-input.ts';
-import type { RunInfo } from './shared/stream.ts';
+import type { RunRecord } from './shared/stream.ts';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { originalAttachments } from './original-attachments.ts';
 import { failedSubmission } from './inbox.ts';
@@ -73,15 +73,15 @@ export function prepareRevision(
   };
 }
 
-function retrySubmission(registry: Sessions, run: RunInfo) {
+function retrySubmission(registry: Sessions, run: RunRecord) {
   const { sessionId, inputEntryId } = run;
   if (inputEntryId === null) return registry.inspectLog(sessionId, (log) => failedSubmission(log, run.id));
   const input = transcriptMessage(registry.entry(sessionId, inputEntryId));
   if (isUserRecord(input) && input.runId === run.id)
-    return { original: input.presentation, ...input.selection };
+    return { original: input.presentation, model: input.selection?.model, thinkingLevel: input.selection?.thinkingLevel };
 }
 
-export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | undefined {
+export function recoverInput(registry: Sessions, run: RunRecord): RetryInput | undefined {
   const submission = retrySubmission(registry, run);
   if (!submission) return;
   const { original, model, thinkingLevel } = submission;

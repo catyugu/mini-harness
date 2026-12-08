@@ -135,6 +135,7 @@ export type NativeMessage = NativeUserMessage | NativeAssistantMessage | NativeT
 /** Restore the fixed message shape at a transport or durable record boundary. */
 export function normalizeNativeMessage(message: NativeAssistantMessage): NativeAssistantMessage;
 export function normalizeNativeMessage(message: NativeToolMessage): NativeToolMessage;
+export function normalizeNativeMessage(message: NativeAssistantMessage | NativeToolMessage): NativeAssistantMessage | NativeToolMessage;
 export function normalizeNativeMessage(message: NativeMessage): NativeMessage;
 export function normalizeNativeMessage(message: NativeMessage): NativeMessage {
   if (message.role === 'assistant')

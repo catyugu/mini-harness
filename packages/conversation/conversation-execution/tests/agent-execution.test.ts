@@ -841,6 +841,8 @@ test('text models see historical placeholders in the request and audit snapshot,
       message: { role: 'user', content: [image], timestamp: 1 },
       presentation: { userText: '', attachments: [] },
       origin: { source: 'user' },
+      messageId: undefined,
+      selection: undefined,
     }),
   );
   const choice = { ...model, id: 'text-only' },

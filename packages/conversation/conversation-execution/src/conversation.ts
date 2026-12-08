@@ -16,7 +16,7 @@ import {
   inboxProjection,
   inboxRecord,
 } from './inbox.ts';
-import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
+import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo, type RunRecord } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { projectTool, type ToolContentProjection } from './tool-projection.ts';
@@ -166,7 +166,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     return run.handle;
   }
 
-  private projectRun(id: string, run: ActiveRun): RunInfo {
+  private projectRun(id: string, run: ActiveRun): RunRecord {
     const { id: taskId, state, createdAt, startedAt, finishedAt, error } = run.handle.snapshot();
     return {
       id: taskId,
@@ -199,7 +199,7 @@ export class ConversationExecution implements ConversationExecutionPort {
             this.ctx.logger.error('Could not record run ' + task.id, error);
           }
         }
-        run.publish({ type: 'run', run: info });
+        run.publish({ type: 'run', run: { ...info, retryable: undefined } });
       }
     } finally {
       if (ended) {
@@ -215,7 +215,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     }
   }
 
-  private runEnded(run: RunInfo) {
+  private runEnded(run: RunRecord) {
     const target = scopeTarget(this.ctx, this.registry.runScope(run.sessionId));
     void this.ctx.parallel(target, 'runs/ended', run).catch(this.reportObserverError);
   }
@@ -230,7 +230,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (!runs && position.hasRecords(runNamespace)) {
       const records = log
         ? log.entries().flatMap((entry) => runRecord(entry) ?? [])
-        : this.registry.pluginRecords<RunInfo>(id, runNamespace);
+        : this.registry.pluginRecords<RunRecord>(id, runNamespace);
       runs = new RunHistory(records);
       this.runHistories.set(position, runs);
     }
@@ -239,20 +239,21 @@ export class ConversationExecution implements ConversationExecutionPort {
 
   info(id: string) {
     const run = this.activeRuns.get(id);
-    if (run) return this.projectRun(id, run);
+    if (run) return { ...this.projectRun(id, run), retryable: undefined };
     if (this.registry.logError(id)) return;
     const position = this.registry.historyPosition(id);
     if (!position) return;
     const runs = this.runHistory(id, position);
     if (!runs) return;
     const latest = runs.latest(position);
-    if (
-      latest?.state === 'failed' &&
+    if (!latest) return;
+    const retryable =
+      latest.state === 'failed' &&
       (latest.inputEntryId !== null ||
         this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined))
-    )
-      return { ...latest, retryable: true } as const;
-    return latest;
+      ? true
+      : undefined;
+    return { ...latest, retryable } satisfies RunInfo;
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
@@ -273,7 +274,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           if (isUserRecord(message)) {
             run.inputEntryId = entry.id;
             if (message.messageId) inboxChanged = true;
-            else run.takeRevisionReceipt()?.(this.projectRun(id, run));
+            else run.takeRevisionReceipt()?.({ ...this.projectRun(id, run), retryable: undefined });
           } else if (message.message.role === 'assistant') {
             run.answerEntryId = entry.id;
           }
@@ -444,7 +445,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     }
   }
 
-  private interruptedRun(log: SessionLogReader, run: RunInfo): RunInfo {
+  private interruptedRun(log: SessionLogReader, run: RunRecord): RunRecord {
     const input = log
       .branch()
       .reverse()
@@ -471,7 +472,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       const settle = () => {
         const info = this.settlement(id, task.id);
         if (!info) throw new Error('Revision settlement could not be saved');
-        resolve(info);
+        resolve({ ...info, retryable: undefined });
       };
       void task.result.then(settle, settle).catch(reject);
     });

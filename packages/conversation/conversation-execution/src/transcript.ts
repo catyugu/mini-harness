@@ -15,14 +15,14 @@ import type { PluginRecord } from '@mini-harness/sessions/records';
 
 export const transcriptNamespace = 'conversation/message';
 
-interface UserMessageRecord {
+type UserMessageRecord = {
   message: NativeUserMessage;
   runId: string;
   presentation: PreparedMessage;
   origin: MessageOrigin;
-  messageId?: string;
-  selection?: ResolvedModelOptions;
-}
+  messageId: string | undefined;
+  selection: ResolvedModelOptions | undefined;
+};
 
 type MessageRecord =
   | UserMessageRecord
@@ -124,7 +124,7 @@ export function transcriptMessage(entry?: SessionEntry): StoredData<MessageRecor
     throw new InvalidTranscript('Invalid transcript entry ' + entry.id, { cause: error });
   }
   const value = isUserRecord(data)
-    ? data
+    ? Object.freeze({ ...data, messageId: data.messageId, selection: data.selection })
     : Object.freeze({ ...data, message: normalizeNativeMessage(data.message) });
   if (Object.isFrozen(entry)) decoded.set(entry, value);
   return value;

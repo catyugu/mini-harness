@@ -10,11 +10,12 @@ import type {
   RunEvent,
   RunHistory,
   RunInfo,
+  RunRecord,
   RunProjection,
 } from './shared/stream.ts';
 
 export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts';
-export type { MessageMode, QueueEntry, RunInfo } from './shared/stream.ts';
+export type { MessageMode, QueueEntry, RunInfo, RunRecord } from './shared/stream.ts';
 
 interface MessageInput {
   message: string;
@@ -70,7 +71,7 @@ export interface ConversationExecutionPort {
   /** Live Run or latest settlement on the selected branch. */
   info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */
-  settlements(id: string): RunInfo[];
+  settlements(id: string): RunRecord[];
   /** Execute provider-owned work in the conversation's exclusive lane and agent scope. */
   runTask<T>(
     provider: Context,
@@ -96,7 +97,7 @@ export interface ConversationExecutionPort {
   history(id: string, leafId?: string | null): RunHistory;
   snapshot(id: string): RunProjection;
   /** Read one settled run and its answer from the original Assistant message. */
-  result(id: string, runId: string): { run: RunInfo; answer?: string } | undefined;
+  result(id: string, runId: string): { run: RunRecord; answer: string | undefined } | undefined;
   watch(
     id: string,
     runId: string,
@@ -122,7 +123,7 @@ declare module 'mini-harness/cordis' {
     'conversation/inbox-changed'(sessionId: string): void;
     'conversation/waiting-for-user'(sessionId: string): true | void;
     'conversation/waiting-for-user-changed'(sessionId: string): void;
-    'runs/ended'(run: RunInfo): void | Promise<void>;
+    'runs/ended'(run: RunRecord): void | Promise<void>;
     'runs/setup'(target: Context, sessionId: string, signal: AbortSignal): void | Promise<void>;
     'runs/policy'(sessionId: string): RunPolicy | undefined;
   }

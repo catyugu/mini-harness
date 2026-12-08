@@ -4,29 +4,32 @@ import type { MessageOrigin } from '@mini-harness/input/message';
 import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { ModelChoice, ResolvedModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 
-export interface RunInfo {
+export type RunRecord = {
   inputEntryId: string | null;
-  answerEntryId?: string;
+  answerEntryId: string | undefined;
   sequence: number;
   id: string;
   sessionId: string;
   state: TaskState;
   createdAt: string;
-  startedAt?: string;
-  finishedAt?: string;
-  error?: string;
-  /** The latest failed Run has input available for explicit resubmission. */
-  retryable?: true;
-}
+  startedAt: string | undefined;
+  finishedAt: string | undefined;
+  error: string | undefined;
+};
 
-export interface RunTermination {
+export type RunInfo = RunRecord & {
+  /** The latest failed Run has input available for explicit resubmission. */
+  retryable: true | undefined;
+};
+
+export type RunTermination = {
   type: 'termination';
   id: string;
   state: 'failed' | 'cancelled' | 'interrupted';
   createdAt: string;
-  finishedAt?: string;
-  error?: string;
-}
+  finishedAt: string | undefined;
+  error: string | undefined;
+};
 
 export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'createdAt' | 'finishedAt' | 'error'>;
 
@@ -39,14 +42,12 @@ export const messageModes = ['steer', 'interrupt', 'queue'] as const;
 export type MessageMode = (typeof messageModes)[number];
 export const defaultMessageMode: MessageMode = 'interrupt';
 
-export interface QueueEntry {
+export type QueueEntry = {
   id: string;
   mode: MessageMode;
   summary: string;
-  state: 'pending' | 'failed';
   origin: MessageOrigin;
-  reason?: string;
-}
+} & ({ state: 'pending'; reason: undefined } | { state: 'failed'; reason: string });
 
 export type RunHistory = {
   model: ModelChoice | null;

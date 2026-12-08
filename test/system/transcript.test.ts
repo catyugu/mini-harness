@@ -81,6 +81,8 @@ test('transcript rejects attachment labels without stored upload metadata', asyn
             message: user('upload'),
             presentation: { userText: 'upload', attachments: [upload] },
             origin: { source: 'user' },
+            messageId: undefined,
+            selection: undefined,
           }),
         ),
       /Invalid transcript input presentation/,
@@ -100,6 +102,8 @@ test('compaction and context edits change model context without deleting convers
       message: user('old context'),
       presentation: { userText: 'old context', attachments: [] },
       origin: { source: 'user' },
+      messageId: undefined,
+      selection: undefined,
     }),
   );
   const keep = log.append(
@@ -108,6 +112,8 @@ test('compaction and context edits change model context without deleting convers
       message: user('recent context'),
       presentation: { userText: 'recent context', attachments: [] },
       origin: { source: 'user' },
+      messageId: undefined,
+      selection: undefined,
     }),
   );
   replaceContext(
@@ -129,6 +135,8 @@ test('compaction and context edits change model context without deleting convers
       message: user('new question'),
       presentation: { userText: 'new question', attachments: [] },
       origin: { source: 'user' },
+      messageId: undefined,
+      selection: undefined,
     }),
   );
   assert.deepEqual(
@@ -152,6 +160,8 @@ test('compaction and context edits change model context without deleting convers
       message: user('new branch'),
       presentation: { userText: 'new branch', attachments: [] },
       origin: { source: 'user' },
+      messageId: undefined,
+      selection: undefined,
     }),
     keep.id,
     compacted.leafId,

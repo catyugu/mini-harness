@@ -524,6 +524,8 @@ test('manual compaction preserves message identities and reports usage without m
       message: { role: 'user', content: [image], timestamp: 1 },
       presentation: { userText: '', attachments: [] },
       origin: { source: 'user' },
+      messageId: undefined,
+      selection: undefined,
     }),
   );
   for (let turn = 0; turn < 6; turn++)

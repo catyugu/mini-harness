@@ -53,6 +53,7 @@ function queueEntry(item: InboxItem): QueueEntry {
     mode: item.mode,
     origin: item.origin,
     state: 'pending',
+    reason: undefined,
     summary: (item.original.userText || item.original.attachments[0]?.name || item.text).slice(0, 180),
   };
 }

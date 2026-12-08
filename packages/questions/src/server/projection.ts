@@ -1,7 +1,7 @@
 import { isUserRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
 import type { SessionEntry } from '@mini-harness/sessions/log-api';
-import type { RunInfo, QueueEntry } from '@mini-harness/conversation-execution/api';
+import type { RunRecord, QueueEntry } from '@mini-harness/conversation-execution/api';
 import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
 import { callKey, type QuestionBatch, toolName } from '../shared/questions.ts';
 import { readQuestions } from '../shared/schema.ts';
@@ -28,7 +28,7 @@ export function questionRecord(entry: SessionEntry): ReturnType<typeof transcrip
 export function projectQuestions(
   branch: readonly SessionEntry[],
   queue: readonly QueueEntry[],
-  runs: readonly RunInfo[],
+  runs: readonly RunRecord[],
   activeRun: string | undefined,
   deadlineFor: (key: string) => number | undefined,
 ) {
