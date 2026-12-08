@@ -15,22 +15,20 @@ export interface PreparedInput extends ModelOptions {
 
 type PendingMode = Exclude<MessageMode, 'queue'>;
 
-export interface PreparedDelivery {
-  content: NativeUserMessage['content'];
-  selection?: ResolvedModelOptions;
-}
-
 export type PrepareDelivery = (
   item: PreparedInput,
   mode?: MessageMode,
-) => Promise<PreparedDelivery | { rejection: string }>;
+) => Promise<{
+  content: NativeUserMessage['content'];
+  selection?: ResolvedModelOptions;
+}>;
 
 export interface RunExecutionInput {
   task: TaskContext;
   /** Defined only while starting a revision. Null denotes the start of the branch. */
   revisionParentId?: string | null;
   /** Find valid steering input and record failures for invalid inputs along the way. */
-  checkSteering(reject: (item: PreparedInput) => string | undefined): boolean;
+  checkSteering(validate: (item: PreparedInput) => unknown): boolean;
   /** Deliver the next input, or pass a mode to drain that mode at an execution boundary. */
   deliver(options?: { mode?: PendingMode; prepare?: PrepareDelivery }): Promise<PreparedInput | undefined>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;

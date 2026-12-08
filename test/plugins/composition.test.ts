@@ -609,7 +609,7 @@ test('scoped model catalogs govern explicit runs and inherited or model-selected
     'scoped-models',
     {},
     `
-import { resolveThinking } from 'mini-harness/models/selection';
+import { resolveThinking, selectModel } from 'mini-harness/models/selection';
 export const inject = ["harnessModels"];
 export const provide = ["harnessModelSelection"];
 export const apply = (ctx) => {
@@ -651,12 +651,13 @@ export const apply = (ctx) => {
       };
       ctx.harnessModels.register(source, adapter);
       ctx.provide('harnessModelSelection', (scope, requested, previous) => {
-        const binding = scope.harnessModels.resolve(
+        const binding = selectModel(scope.harnessModels, [
           requested.model ?? previous?.model ?? { provider, id: 'child-model' },
-        );
-        if (!binding) return { rejection: 'Model unavailable' };
-        const thinking = resolveThinking(binding.capabilities, requested.thinkingLevel, previous?.thinkingLevel);
-        return 'rejection' in thinking ? thinking : { binding, thinkingLevel: thinking.thinkingLevel };
+        ]);
+        return {
+          binding,
+          thinkingLevel: resolveThinking(binding.capabilities, requested.thinkingLevel, previous?.thinkingLevel),
+        };
       });
     };
 `,

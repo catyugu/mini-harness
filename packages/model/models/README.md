@@ -38,9 +38,9 @@ Saved keys belong to the `auth.json` credential store and are never returned to 
 
 ## Model selection and preferences
 
-[`mini-harness/models/selection`](src/server/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is rejected. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
+[`mini-harness/models/selection`](src/server/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
 
-The `model-selection` entry provides `harnessModelSelection` through `ModelSelectionPolicy` from `mini-harness/models`. Selection prefers explicit options, then the selected branch's model, then the application preference. The policy returns a resolved model binding and thinking level, or a rejection reason. Conversation Execution consumes this policy rather than owning it.
+The `model-selection` entry provides `harnessModelSelection` through `ModelSelectionPolicy` from `mini-harness/models`. Selection prefers explicit options, then the selected branch's model, then the application preference. The policy returns the resolved model binding and thinking level. Conversation Execution consumes this policy rather than owning it.
 
 The optional `harnessModelPreference` tracks the recent application choice. It observes `runs/input-accepted` and remembers the effective model only for an explicit user selection; inherited choices and programmatic inputs do not overwrite it. The browser reads the current preference, which the plugin persists as private data. The catalog publishes source and adapter changes directly. The preference is available only while its selected model resolves in the application catalog; transient catalog changes do not erase a user choice. Observation failures are logged without failing the committed operation. Persistence failure is reported by that owner without failing an accepted run or provider edit.
 

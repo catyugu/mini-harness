@@ -248,9 +248,9 @@ async function checkPackage() {
       });
       ctx.on('runs/ended', (run) => { void run.id; });
       const select: ModelSelectionPolicy = (scope, requested) => {
-        if (!requested.model) return { rejection: 'Choose a model' };
+        if (!requested.model) throw new Error('Choose a model');
         const binding = scope.harnessModels.resolve(requested.model);
-        if (!binding) return { rejection: 'Model unavailable' };
+        if (!binding) throw new Error('Model unavailable');
         return { binding };
       };
       ctx.provide('harnessModelSelection', select);

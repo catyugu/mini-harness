@@ -1,12 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
-import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { isDeepStrictEqual } from 'node:util';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks/api';
-import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
+import type { PrepareDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { assertNoPendingInput, Inbox } from './inbox.ts';
 import type { RunStreamEvent } from './shared/stream.ts';
 import { acceptToolResult } from './tool-journal.ts';
@@ -55,7 +54,7 @@ export async function withExecutionInput(
 
   function commit(
     { origin, original, images, model: requestedModel }: PreparedInput,
-    { content, selection }: PreparedDelivery,
+    { content, selection }: Awaited<ReturnType<PrepareDelivery>>,
     messageId?: string,
     edit?: RevisionSubmission['revision'],
   ) {
@@ -91,9 +90,9 @@ export async function withExecutionInput(
   const input: RunExecutionInput = {
     task,
     revisionParentId: revision?.revision.parentId,
-    checkSteering(reject) {
+    checkSteering(validate) {
       signal.throwIfAborted();
-      return !inputRestriction() && inbox.findValidSteering(task.id, reject);
+      return !inputRestriction() && inbox.findValidSteering(task.id, validate);
     },
     async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();
@@ -107,17 +106,13 @@ export async function withExecutionInput(
         const outcome = await atDelivery(async () => {
           if (item && inbox.next(mode)?.id !== item.id) return;
           try {
-            const value = await prepare(input, item?.mode);
-            return 'rejection' in value
-              ? ({ kind: 'failed', error: new DomainError('invalid_input', value.rejection) } as const)
-              : ({ kind: 'prepared', value } as const);
+            return { kind: 'prepared', value: await prepare(input, item?.mode) } as const;
           } catch (error) {
             return { kind: 'failed', error } as const;
           }
         });
         if (!outcome) continue;
         const delivered = await atDelivery(() => {
-          if (item && inbox.next(mode)?.id !== item.id) return;
           if (outcome.kind === 'failed') {
             if (!item) throw outcome.error;
             failure = outcome.error instanceof Error ? outcome.error : new Error(String(outcome.error));
@@ -127,7 +122,7 @@ export async function withExecutionInput(
           if (revision) {
             if (pendingRevision !== revision) throw new Error('Revision was already delivered');
             assertNoPendingInput(log);
-          }
+          } else if (inbox.next(mode)?.id !== item?.id) return;
           commit(input, outcome.value, item?.id, revision?.revision);
           pendingRevision = undefined;
           return input;

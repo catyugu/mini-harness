@@ -8,15 +8,11 @@ import type {
 import type { ModelBinding } from '@mini-harness/llm/api';
 export type { ModelSource, ModelCatalogPort, ResolvedModel, ModelBinding } from '@mini-harness/llm/api';
 
-export type ModelSelectionDecision =
-  | { binding: ModelBinding; thinkingLevel?: ThinkingLevel }
-  | { rejection: string };
-
 export type ModelSelectionPolicy = (
   scope: Context,
   requested: ModelOptions,
   previous: ResolvedModelOptions | undefined,
-) => ModelSelectionDecision;
+) => { binding: ModelBinding; thinkingLevel?: ThinkingLevel };
 
 export interface ModelPreference {
   recent(): ModelChoice | null;
