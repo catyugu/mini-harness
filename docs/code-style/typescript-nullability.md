@@ -64,17 +64,22 @@ declare function executeSession(session: Session): void;
 
 These names illustrate distinct contracts; do not add both lookup methods without a consumer. Pass acquired resources directly while their lifetime is guaranteed.
 
-## Absence and failure
+## Property contracts
 
-| Type                       | Meaning                                          |
-| -------------------------- | ------------------------------------------------ |
-| `T`                        | Required value.                                  |
-| `T \| undefined`           | Legitimate absence or omission.                  |
-| `T \| null`                | Explicit emptiness or clearing.                  |
-| `T \| null \| undefined`   | Only when omission and clearing differ.          |
-| `T[]`                      | Collection, possibly empty.                      |
-| Exception or typed failure | Operation failure, following its error contract. |
-| `unknown`                  | Data not yet validated.                          |
+| Data category | Representation |
+| --- | --- |
+| Incremental updates, configuration overrides and inheritance | `field?: T` |
+| Fixed-shape runtime state with a legitimately absent value | `field: T \| undefined` |
+| Explicit empty value that must survive serialization | `field: T \| null` |
+| Resolved and validated required data | `field: T` |
+
+Property omission means that no value is supplied. In an override, it preserves the inherited value. A present property containing `undefined` is not equivalent to an omitted property during object merging. JSON serialization discards undefined-valued properties; use null for explicit serialized emptiness.
+
+Never combine absence representations: `T | null | undefined`, `field?: T | undefined`, and `field?: T | null` are forbidden, including equivalent aliases and mapped types. If omission and an explicit reset are both meaningful, represent reset as a named domain operation or value, not a second absence marker.
+
+Separate drafts and overrides from resolved data. Resolve defaults, inheritance and external uncertainty at the owning boundary. Do not reuse a weak input contract for validated runtime state or mechanically replace optional properties with required undefined-valued properties.
+
+Use empty collections for empty collections, `unknown` for unvalidated input, and the established error contract for failures.
 
 Do not use `undefined` interchangeably for cancellation, failed execution, missing resources, and unfinished initialization. Do not add a general result wrapper unless callers need to branch on failure types.
 
