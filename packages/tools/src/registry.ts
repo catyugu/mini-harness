@@ -14,9 +14,9 @@ function assertAccess(tool: ToolDefinition) {
 }
 
 interface ToolRegistration {
-  name: string;
-  resolve(selection: ToolSelection, caller: Context): ResolvedTool;
-  visible(resourceId?: string): boolean;
+  definition: ToolDefinition | ToolFactory;
+  owner: Context;
+  signal: AbortSignal;
 }
 
 export class ToolRegistry implements ToolPort {
@@ -27,36 +27,11 @@ export class ToolRegistry implements ToolPort {
     const owner = provider ?? target;
     const scope = scopeOf(target);
     const { name } = definition;
-    const factory = 'resolve' in definition ? definition : undefined;
     if ('execute' in definition) assertAccess(definition);
     if (!toolNamePattern.test(name)) throw new Error('Invalid tool name: ' + name);
     const lifetime = new AbortController();
     const signal = AbortSignal.any([lifetime.signal, owner.fiber.signal, target.fiber.signal]);
-    const registry = this;
-    const entry: ToolRegistration = {
-      name,
-      visible: (resourceId) =>
-        !signal.aborted &&
-        (!factory || (resourceId !== undefined && (factory.visible?.(resourceId) ?? true))),
-      resolve(selection, caller) {
-        const tool = factory
-          ? factory.resolve(selection.resourceId!, caller)
-          : (definition as ToolDefinition);
-        if (factory) assertAccess(tool);
-        if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
-        return {
-          ...tool,
-          binding: {
-            provider: owner,
-            signal,
-            available: () => registry.selected(name, selection) === entry,
-            allowed: () =>
-              selection.resourceId === undefined ||
-              caller.get('harnessToolPolicy')?.(selection.resourceId, tool) === true,
-          },
-        };
-      },
-    };
+    const entry = { definition, owner, signal };
     const install = () => {
       const remove = this.tools.add(scope, name, entry);
       return () => {
@@ -70,7 +45,10 @@ export class ToolRegistry implements ToolPort {
   private selected(name: string, { scope, resourceId }: ToolSelection) {
     for (const layer of this.tools.chain(scope)) {
       const candidate = layer.get(name);
-      if (candidate?.visible(resourceId)) return candidate;
+      if (!candidate || candidate.signal.aborted) continue;
+      const { definition } = candidate;
+      if (!('resolve' in definition) || (resourceId !== undefined && (definition.visible?.(resourceId) ?? true)))
+        return candidate;
     }
   }
 
@@ -87,8 +65,19 @@ export class ToolRegistry implements ToolPort {
     for (const name of names) {
       const selected = this.selected(name, selection);
       if (!selected) continue;
-      const tool = selected.resolve(selection, caller);
-      if (tool.binding.allowed()) available.push(tool);
+      const { definition, owner, signal } = selected;
+      const tool = 'resolve' in definition ? definition.resolve(selection.resourceId!, caller) : definition;
+      if ('resolve' in definition) assertAccess(tool);
+      if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
+      const allowed = () =>
+        selection.resourceId === undefined ||
+        caller.get('harnessToolPolicy')?.(selection.resourceId, tool) === true;
+      if (allowed()) {
+        available.push({
+          ...tool,
+          binding: { provider: owner, signal, available: () => this.selected(name, selection) === selected, allowed },
+        });
+      }
     }
     return available;
   }
