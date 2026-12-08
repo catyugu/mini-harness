@@ -36,7 +36,11 @@ const plugin: Plugin.Object = {
       sessions.log(id).append(permissionRecord(permission));
       for (const affected of sessions.descendants([id]))
         void ctx
-          .parallel('conversation/permission-changed', affected, effective(affected) === 'normal' ? 'normal' : 'readOnly')
+          .parallel(
+            'conversation/permission-changed',
+            affected,
+            effective(affected) === 'normal' ? 'normal' : 'readOnly',
+          )
           .catch((error) => ctx.logger.error(error));
     }
     ctx.provide('harnessConversationPermissions', { get, effective, set });

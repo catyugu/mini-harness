@@ -272,7 +272,8 @@ export class ConversationExecution implements ConversationExecutionPort {
       if (message?.runId === run.handle.id) {
         if (isUserRecord(message)) {
           run.inputEntryId = entry.id;
-          if (message.messageId) void this.ctx.parallel('conversation/inbox-changed', id).catch(this.reportObserverError);
+          if (message.messageId)
+            void this.ctx.parallel('conversation/inbox-changed', id).catch(this.reportObserverError);
           else run.takeRevisionReceipt()?.(this.projectRun(id, run));
         } else if (message.message.role === 'assistant') {
           run.answerEntryId = entry.id;

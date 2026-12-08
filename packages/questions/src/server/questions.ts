@@ -63,7 +63,9 @@ export function setupQuestions(ctx: Context) {
     const { waitSeconds } = ctx.fiber.effectiveConfig as { waitSeconds: number };
     const deadline = Date.now() + waitSeconds * 1000;
     const notify = () => {
-      void ctx.parallel('conversation/waiting-for-user-changed', id).catch((error) => ctx.logger.error(error));
+      void ctx
+        .parallel('conversation/waiting-for-user-changed', id)
+        .catch((error) => ctx.logger.error(error));
       changed(id);
     };
     return new Promise((resolve, reject) => {
