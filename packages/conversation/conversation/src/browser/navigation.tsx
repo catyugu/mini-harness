@@ -4,13 +4,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { SessionSummary } from '../shared/api.ts';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { SessionsData } from './session-data/api.ts';
-import {
-  Button,
-  Icon,
-  IconButton,
-  usePopover,
-  type FloatingOptions,
-} from '@mini-harness/ui-components';
+import { Button, Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import { workspaceDialogs } from './workspace/dialogs.tsx';
 import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';
 import { SessionTree, type SessionTreeOptions } from './sessions.tsx';
@@ -314,10 +308,11 @@ export function sessionNavigation(ctx: Context) {
         rename: rename.open,
         remove(item) {
           if (signal.aborted) return;
-          void miniDialogs.confirm('Permanently delete "' + item.title + '" and all child conversations?', {
-            title: 'Delete conversation',
-            signal,
-          })
+          void miniDialogs
+            .confirm('Permanently delete "' + item.title + '" and all child conversations?', {
+              title: 'Delete conversation',
+              signal,
+            })
             .then((confirmed) => (confirmed ? state.removeConversations([item.id]) : undefined))
             .catch(report);
         },
@@ -530,10 +525,11 @@ export function sessionNavigation(ctx: Context) {
               onClick={() => {
                 if (signal.aborted) return;
                 const ids = [...selected];
-                void miniDialogs.confirm(
-                  'Permanently delete ' + ids.length + ' selected conversations and their descendants?',
-                  { title: 'Delete conversations', signal },
-                )
+                void miniDialogs
+                  .confirm(
+                    'Permanently delete ' + ids.length + ' selected conversations and their descendants?',
+                    { title: 'Delete conversations', signal },
+                  )
                   .then(async (confirmed) => {
                     if (!confirmed) return;
                     await state.removeConversations(ids);

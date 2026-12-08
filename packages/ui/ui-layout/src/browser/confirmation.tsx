@@ -19,8 +19,12 @@ function ConfirmDialog({ request }: { request: Confirmation }) {
       <form className="ui-confirm" method="dialog">
         <p>{request.message}</p>
         <div className="ui-actions">
-          <Button type="submit" value="cancelled" variant="quiet" data-initial-focus>Cancel</Button>
-          <Button type="submit" value="confirmed" variant="danger">{request.label}</Button>
+          <Button type="submit" value="cancelled" variant="quiet" data-initial-focus>
+            Cancel
+          </Button>
+          <Button type="submit" value="confirmed" variant="danger">
+            {request.label}
+          </Button>
         </div>
       </form>
     </DialogFrame>
@@ -34,25 +38,37 @@ export function registerConfirmations(ctx: Context) {
   const listeners = new Set<() => void>();
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
-    return () => { listeners.delete(listener); };
+    return () => {
+      listeners.delete(listener);
+    };
   };
   const read = () => requests;
   function publish(next: readonly Confirmation[]) {
     requests = next;
     for (const listener of listeners) listener();
   }
-  ctx.miniSlots.register('dialog.root', function Confirmations() {
-    const current = useSyncExternalStore(subscribe, read);
-    return current.map((request) => <ConfirmDialog key={request.id} request={request} />);
-  }, { key: 'confirmation' });
+  ctx.miniSlots.register(
+    'dialog.root',
+    function Confirmations() {
+      const current = useSyncExternalStore(subscribe, read);
+      return current.map((request) => <ConfirmDialog key={request.id} request={request} />);
+    },
+    { key: 'confirmation' },
+  );
 
-  return (message: string, { signal, title = 'Confirm deletion', confirmLabel = 'Delete' }: ConfirmationOptions) => {
+  return (
+    message: string,
+    { signal, title = 'Confirm deletion', confirmLabel = 'Delete' }: ConfirmationOptions,
+  ) => {
     const own = AbortSignal.any([signal, lifetime]);
     if (own.aborted) return Promise.resolve(false);
     const { promise, resolve } = Promise.withResolvers<boolean>();
     const abort = () => request.finish(false);
     const request: Confirmation = {
-      id: ++nextId, title, message, label: confirmLabel,
+      id: ++nextId,
+      title,
+      message,
+      label: confirmLabel,
       finish(confirmed) {
         if (!requests.includes(request)) return;
         own.removeEventListener('abort', abort);

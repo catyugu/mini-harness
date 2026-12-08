@@ -1,7 +1,13 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { IconButton, closeOnBackdrop } from '@mini-harness/ui-components';
 
-export function DialogFrame({ title, open, close, className, children }: {
+export function DialogFrame({
+  title,
+  open,
+  close,
+  className,
+  children,
+}: {
   title: string;
   open: boolean;
   close(value: string): void;
@@ -33,7 +39,11 @@ export function DialogFrame({ title, open, close, className, children }: {
     >
       <header className="ui-dialog-header">
         <h2>{title}</h2>
-        <IconButton name="close" label={'Close ' + title.toLowerCase()} onClick={() => ref.current!.close()} />
+        <IconButton
+          name="close"
+          label={'Close ' + title.toLowerCase()}
+          onClick={() => ref.current!.close()}
+        />
       </header>
       <div className="ui-dialog-body">{children}</div>
     </dialog>

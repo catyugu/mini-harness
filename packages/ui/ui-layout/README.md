@@ -10,7 +10,7 @@ Browser plugins import [`mini-harness/ui-layout`](src/browser/api.ts) and inject
 | ------------- | ------------------------------------------------------------------------------------------------------------- |
 | `miniPages`   | Register a page, contribute a page with navigation, and open a registered page or return to the conversation. |
 | `miniTabs`    | Register a typed tab renderer, contribute a workspace-panel entry, and open or inspect content.               |
-| `miniDialogs` | Create a mounted dialog or request a confirmation.                                                             |
+| `miniDialogs` | Create a mounted dialog or request a confirmation.                                                            |
 | `miniHeader`  | Set the title.                                                                                                |
 | `miniLayout`  | Close the navigation drawer.                                                                                  |
 
