@@ -32,7 +32,6 @@ interface PanelView {
   active: string | undefined;
   entries: readonly [id: string, entry: RightPanelEntry][];
   open: boolean;
-  focus: number;
 }
 
 interface TabResource {
@@ -97,6 +96,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   let emptyOpen = false;
   let nextId = 0;
   const listeners = new Set<() => void>();
+  let focusRequested = false;
   let snapshot: PanelView = {
     scope: undefined,
     active: undefined,
@@ -104,7 +104,6 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     views: [],
     entries: [],
     open: false,
-    focus: 0,
   };
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
@@ -182,13 +181,14 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   }
 
   function present(focus = false) {
+    focusRequested ||= focus;
     const panel = current();
     const active = panel?.open && activeTab(panel);
     if (active) active.resource.lifetime ??= new AbortController();
-    publish(focus);
+    publish();
   }
 
-  function publish(focus = false) {
+  function publish() {
     if (signal.aborted) return;
     const panel = current();
     const tabs = panel ? visible(panel) : [];
@@ -204,7 +204,6 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       active: active?.id,
       entries: scope ? [...entries].sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0)) : [],
       open: panelOpen(),
-      focus: snapshot.focus + Number(focus),
     };
     for (const notify of listeners) notify();
   }
@@ -240,6 +239,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     } else {
       emptyOpen = open;
     }
+    if (!open) focusRequested = false;
     panelChanged(focus);
     present();
   }
@@ -250,6 +250,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     const open = !scope && emptyOpen;
     emptyOpen = false;
     scope = ownerId;
+    focusRequested = false;
     if (scope) restorePanel(state(scope, open), scope);
     void ctx.parallel('layout/tab-scope-changed').catch((error) => ctx.logger.error(error));
     panelChanged(false);
@@ -340,6 +341,11 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   return Service.track({
     subscribe,
     getSnapshot,
+    takeFocus() {
+      const requested = focusRequested;
+      focusRequested = false;
+      return requested;
+    },
     select,
     close,
     selectScope,

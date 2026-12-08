@@ -8,7 +8,6 @@ type Tabs = ReturnType<typeof createRightTabs>;
 export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
   const state = useSyncExternalStore(tabs.subscribe, tabs.getSnapshot);
   const list = useRef<HTMLDivElement>(null);
-  const seenFocus = useRef(state.focus);
   const active = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
 
@@ -29,8 +28,7 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
   }, [tabs]);
   useLayoutEffect(() => {
     reveal();
-    if (seenFocus.current === state.focus) return;
-    seenFocus.current = state.focus;
+    if (!tabs.takeFocus()) return;
     const home = close.current
       ?.closest('.right-panel')
       ?.querySelector<HTMLButtonElement>('.right-start-menu button');

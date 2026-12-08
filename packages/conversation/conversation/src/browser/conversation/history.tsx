@@ -7,12 +7,7 @@ import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-pr
 import { attachmentPlacement, type PreviewResource } from '@mini-harness/file-preview/browser/api';
 import { Icon } from '@mini-harness/ui-components';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
-import type {
-  MessageContributions,
-  MessageFooterContext,
-  MessageFooterContribution,
-  MessageFooterTarget,
-} from '../history-api.tsx';
+import type { MessageContributions, MessageFooterTarget } from '../history-api.tsx';
 import type { RunProjection } from '../run-projection-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
@@ -67,19 +62,6 @@ function LiveMarkdown({ runs, signal }: { runs: RunProjection; signal: AbortSign
   return <div ref={host} className="message assistant" />;
 }
 
-function FooterControl({
-  item,
-  context,
-}: {
-  item: MessageFooterContribution;
-  context: MessageFooterContext;
-}) {
-  const { View, signal: registered } = item;
-  const signal = useMemo(() => AbortSignal.any([registered, context.signal]), [registered, context.signal]);
-  const data = { ...context, signal };
-  return <View {...data} />;
-}
-
 function Footer({
   extensions,
   visit,
@@ -91,7 +73,9 @@ function Footer({
 }) {
   const items = useSyncExternalStore(extensions.subscribe, extensions.footerItems);
   const date = new Date(
-    target.type === 'user-message' ? target.message.timestamp : target.messages.at(-1)!.timestamp,
+    target.type === 'user-message'
+      ? target.message.timestamp
+      : (target.messages.at(-1) ?? target.messages[0]).timestamp,
   );
   const valid = Number.isFinite(date.getTime());
   const context = { ...visit, target };
@@ -108,7 +92,7 @@ function Footer({
       </time>
       {items.map((item) => (
         <ViewBoundary key={item.instance}>
-          <FooterControl item={item} context={context} />
+          <item.View {...context} />
         </ViewBoundary>
       ))}
     </div>
@@ -127,16 +111,12 @@ function RecordView({
   const renderer = useSyncExternalStore(extensions.subscribe, () =>
     extensions.recordRenderer(record.plugin, record.kind),
   );
-  const signal = useMemo(
-    () => (renderer ? AbortSignal.any([renderer.signal, visit.signal]) : visit.signal),
-    [renderer, visit.signal],
-  );
   const fallback = <p className="hint">{record.title}</p>;
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
       {renderer ? (
         <ViewBoundary key={renderer.id} fallback={fallback}>
-          <renderer.View record={record} sessionId={visit.sessionId} signal={signal} />
+          <renderer.View record={record} sessionId={visit.sessionId} signal={visit.signal} />
         </ViewBoundary>
       ) : (
         fallback

@@ -93,7 +93,6 @@ export function actionControl({
 
 export interface MessageFooterContribution extends MessageFooterItem {
   instance: number;
-  signal: AbortSignal;
 }
 
 export interface RecordViewProps {
@@ -105,7 +104,6 @@ export interface RecordViewProps {
 export interface RecordContribution {
   id: number;
   View: ComponentType<RecordViewProps>;
-  signal: AbortSignal;
 }
 
 export type ToolLabel = (tool: ToolDisplay) => string | undefined;

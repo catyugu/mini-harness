@@ -1,4 +1,5 @@
 import { Service, type Context } from 'mini-harness/cordis';
+import { createElement, useMemo, type ComponentType } from 'react';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type {
   MessageFooterContribution,
@@ -6,6 +7,13 @@ import type {
   RecordContribution,
   ToolLabel,
 } from '../history-api.tsx';
+
+function bindView<P extends { signal: AbortSignal }>(View: ComponentType<P>, registered: AbortSignal) {
+  return function Contribution(props: P) {
+    const signal = useMemo(() => AbortSignal.any([registered, props.signal]), [props.signal]);
+    return createElement(View, { ...props, signal });
+  };
+}
 
 export class MessageExtensions {
   private items: readonly MessageFooterContribution[] = [];
@@ -24,7 +32,7 @@ export class MessageExtensions {
     return Service.caller(this).effect(() => {
       const key = JSON.stringify([plugin, kind]);
       const lifetime = new AbortController();
-      const remove = this.records.add(key, { View, signal: lifetime.signal, id: this.nextId++ }, priority);
+      const remove = this.records.add(key, { View: bindView(View, lifetime.signal), id: this.nextId++ }, priority);
       this.changed();
       return () => {
         const selected = this.records.get(key);
@@ -63,7 +71,7 @@ export class MessageExtensions {
     return Service.caller(this).effect(() => {
       if (this.items.some(({ id }) => id === item.id)) throw new Error('Duplicate message item: ' + item.id);
       const lifetime = new AbortController();
-      const contribution = { ...item, instance: this.nextId++, signal: lifetime.signal };
+      const contribution = { ...item, View: bindView(item.View, lifetime.signal), instance: this.nextId++ };
       this.items = [...this.items, contribution].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       this.changed();
       return () => {
