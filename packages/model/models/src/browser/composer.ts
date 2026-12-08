@@ -26,7 +26,7 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
     (choice) => {
       const old = model.draft().options.model;
       if (old?.provider !== choice?.provider || old?.id !== choice?.id)
-        model.setOptions(choice ? { model: choice } : {});
+        model.setOptions({ model: choice ?? undefined, thinkingLevel: undefined });
     },
     signal,
     { variant: 'quiet' },

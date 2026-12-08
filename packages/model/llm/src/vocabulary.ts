@@ -1,14 +1,14 @@
 /** Unresolved input selection; omitting the ID selects the provider's first visible model. */
-export interface ModelSelection {
+export type ModelSelection = {
   provider: string;
-  id?: string;
-}
+  id: string | undefined;
+};
 
-export interface ModelOptions {
-  model?: ModelSelection;
-  /** Omission inherits; null selects the provider default. */
-  thinkingLevel?: ThinkingLevel | null;
-}
+export type ModelOptions = {
+  model: ModelSelection | undefined;
+  /** Undefined inherits; null selects the provider default. */
+  thinkingLevel: ThinkingLevel | null | undefined;
+};
 
 export type ResolvedModelOptions = {
   model: ModelChoice;
@@ -21,10 +21,10 @@ export interface ImagePart {
   readonly data: string;
 }
 
-export interface ModelChoice {
+export type ModelChoice = {
   provider: string;
   id: string;
-}
+};
 export interface ToolSchema {
   name: string;
   description: string;

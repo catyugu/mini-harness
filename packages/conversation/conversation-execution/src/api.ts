@@ -1,4 +1,4 @@
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelOptions, ModelSelection, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { SessionAttachment } from '@mini-harness/sessions/persistence';
@@ -19,9 +19,11 @@ export type { MessageMode, QueueEntry, RunInfo } from './shared/stream.ts';
 interface MessageInput {
   message: string;
   attachments?: Attachment[];
+  model?: ModelSelection;
+  thinkingLevel?: ThinkingLevel | null;
 }
 
-export interface RunSubmission extends MessageInput, ModelOptions {
+export interface RunSubmission extends MessageInput {
   mode?: MessageMode;
   origin?: MessageOrigin;
   messageId?: string;
@@ -34,14 +36,15 @@ export interface RevisionTarget {
   expectedLeafId: string | null;
 }
 
-export interface RevisionInput extends MessageInput, ModelOptions, RevisionTarget {
+export interface RevisionInput extends MessageInput, RevisionTarget {
   removedImages?: number[];
 }
 
-export interface RetryInput extends MessageInput, ModelOptions {
+export type RetryInput = ModelOptions & {
+  message: string;
   attachments: Attachment[];
   missing: string[];
-}
+};
 
 export interface BranchSelectionInput {
   leafId: string | null;

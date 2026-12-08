@@ -34,7 +34,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>();
   const blank = (): Draft => ({
-    options: {},
+    options: { model: undefined, thinkingLevel: undefined },
     text: '',
     attachments: [],
     version: 0,
@@ -107,7 +107,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
       throw new Error('History changed; copy your edits or cancel editing.');
     if (id && !history) throw new Error('Conversation history is unavailable.');
     const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
-    input = { ...input, ...options, mode: ctx.bail('composer/delivery') ?? input.mode };
+    const { model = input.model, thinkingLevel = input.thinkingLevel } = options;
+    input = { ...input, model, thinkingLevel, mode: ctx.bail('composer/delivery') ?? input.mode };
     const reason = ctx.bail('composer/before-send', input);
     if (reason !== undefined) throw new Error(reason);
     if (!id) {
@@ -384,7 +385,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
               ...attachment,
               originalIndex: undefined,
             }));
-            current.options = { ...options, ...current.options };
+            const { model = options.model, thinkingLevel = options.thinkingLevel } = current.options;
+            current.options = { model, thinkingLevel };
             edited(current, true);
           }
           current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';

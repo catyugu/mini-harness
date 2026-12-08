@@ -1,5 +1,5 @@
 import { DomainError } from '@mini-harness/platform/errors';
-import { isThinkingLevel, type ModelOptions } from './vocabulary.ts';
+import { isThinkingLevel, type ModelOptions, type ModelSelection } from './vocabulary.ts';
 
 export function parseModelOptions({
   model,
@@ -8,13 +8,13 @@ export function parseModelOptions({
   model?: unknown;
   thinkingLevel?: unknown;
 }): ModelOptions {
-  const options: ModelOptions = {};
-  if (thinkingLevel !== undefined) {
-    if (thinkingLevel !== null && !isThinkingLevel(thinkingLevel))
-      throw new DomainError('invalid_input', 'Invalid thinking level');
-    options.thinkingLevel = thinkingLevel;
-  }
-  if (model === undefined) return options;
+  if (thinkingLevel !== undefined && thinkingLevel !== null && !isThinkingLevel(thinkingLevel))
+    throw new DomainError('invalid_input', 'Invalid thinking level');
+  return { model: parseModelSelection(model), thinkingLevel };
+}
+
+function parseModelSelection(model: unknown): ModelSelection | undefined {
+  if (model === undefined) return;
   if (
     !model ||
     typeof model !== 'object' ||
@@ -24,11 +24,8 @@ export function parseModelOptions({
     model.provider.length > 160
   )
     throw new DomainError('invalid_input', 'Invalid model choice');
-  options.model = { provider: model.provider };
-  if ('id' in model && model.id !== undefined) {
-    if (typeof model.id !== 'string' || !model.id || model.id.length > 160)
-      throw new DomainError('invalid_input', 'Invalid model choice');
-    options.model.id = model.id;
-  }
-  return options;
+  const id = 'id' in model ? model.id : undefined;
+  if (id !== undefined && (typeof id !== 'string' || !id || id.length > 160))
+    throw new DomainError('invalid_input', 'Invalid model choice');
+  return { provider: model.provider, id };
 }

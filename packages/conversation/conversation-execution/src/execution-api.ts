@@ -6,12 +6,12 @@ import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm/api';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 
-export interface PreparedInput extends ModelOptions {
+export type PreparedInput = ModelOptions & {
   text: string;
   images: readonly ImagePart[];
   original: PreparedMessage;
   origin: MessageOrigin;
-}
+};
 
 type PendingMode = Exclude<MessageMode, 'queue'>;
 

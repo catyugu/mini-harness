@@ -88,7 +88,17 @@ type HistoryPosition = { leafId: string | null | undefined };
 
 Do not introduce overloads, argument-count dispatch, wrapper objects, or sentinel values merely to avoid a legitimate three-state contract. Prefer the simplest contract that preserves domain semantics.
 
-Resolve defaults, inheritance and external uncertainty at the owning boundary. Do not propagate unresolved input into effective state. Object spread copies undefined-valued properties, whereas JSON serialization omits them; do not rely on merging unresolved inputs to implement inheritance.
+Resolve defaults, inheritance and external uncertainty at the owning boundary. Do not propagate unresolved input into effective state. Persisted records and drafts are data, not input interfaces. Keep the same domain state representation across internal layers; translate only at external boundaries. Do not conditionally spread, add or delete properties merely to satisfy a nullable type. JSON serialization omits undefined-valued properties; normalize at the read boundary when the data contract requires a complete shape. Implement inheritance by selecting field values, not by spreading sparse objects.
+
+```ts
+// Avoid: property presence determines inheritance.
+const options = { ...previous, ...overrides };
+const record = { ...(options.model !== undefined && { model: options.model }) };
+
+// Prefer: undefined inherits, while null retains its own meaning.
+const { model = previous.model, thinkingLevel = previous.thinkingLevel } = overrides;
+const record = { model, thinkingLevel };
+```
 
 Use empty collections for empty collections, `unknown` for unvalidated input, and the established error contract for failures.
 

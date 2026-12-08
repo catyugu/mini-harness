@@ -41,8 +41,7 @@ function childModel(
 ): ModelSelection {
   const explicitProvider = provider?.trim();
   const explicitModel = model?.trim();
-  if (explicitProvider)
-    return explicitModel ? { provider: explicitProvider, id: explicitModel } : { provider: explicitProvider };
+  if (explicitProvider) return { provider: explicitProvider, id: explicitModel || undefined };
   const choice = inherited();
   if (!choice) throw new DomainError('invalid_input', 'Configure a model before starting a child agent');
   return { provider: choice.provider, id: explicitModel || choice.id };
