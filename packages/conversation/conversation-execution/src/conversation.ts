@@ -263,18 +263,18 @@ export class ConversationExecution implements ConversationExecutionPort {
         if (saved) runs.remember(saved);
       } else this.runHistory(id, position);
     }
-    if (entry.type === 'plugin-record' && entry.namespace === inboxNamespace)
-      void this.ctx.parallel('conversation/inbox-changed', id).catch(this.reportObserverError);
     const run = this.activeRuns.get(id);
-    if (!run || entry.id !== leafId) return;
+    const inboxChanged = entry.type === 'plugin-record' && entry.namespace === inboxNamespace;
+    if (!run || entry.id !== leafId) {
+      if (inboxChanged) this.ctx.emit('conversation/inbox-changed', id);
+      return;
+    }
+    const message = transcriptMessage(entry);
     try {
-      const message = transcriptMessage(entry);
       if (message?.runId === run.handle.id) {
         if (isUserRecord(message)) {
           run.inputEntryId = entry.id;
-          if (message.messageId)
-            void this.ctx.parallel('conversation/inbox-changed', id).catch(this.reportObserverError);
-          else run.takeRevisionReceipt()?.(this.projectRun(id, run));
+          if (!message.messageId) run.takeRevisionReceipt()?.(this.projectRun(id, run));
         } else if (message.message.role === 'assistant') {
           run.answerEntryId = entry.id;
         }
@@ -285,6 +285,8 @@ export class ConversationExecution implements ConversationExecutionPort {
       this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
       run.resetReplay();
     }
+    if (inboxChanged || (message?.runId === run.handle.id && isUserRecord(message) && message.messageId))
+      this.ctx.emit('conversation/inbox-changed', id);
   }
 
   settlements(id: string) {

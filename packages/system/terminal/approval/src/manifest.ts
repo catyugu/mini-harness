@@ -51,13 +51,9 @@ function setup(ctx: Context) {
       .append({ type: 'plugin-record', namespace: grantsNamespace, key: 'grants', category: 'state', data });
 
   function changed(id: string) {
-    void Promise.allSettled([
-      ctx.parallel('conversation/input-restriction-changed', id),
-      ctx.parallel('conversation/waiting-for-user-changed', id),
-      ctx.parallel('approval/changed', id),
-    ]).then((results) => {
-      for (const result of results) if (result.status === 'rejected') ctx.logger.error(result.reason);
-    });
+    ctx.emit('conversation/input-restriction-changed', id);
+    ctx.emit('conversation/waiting-for-user-changed', id);
+    ctx.emit('approval/changed', id);
   }
   function settleSession(id: string, decision: Decision) {
     if (!hasPending(id)) return;
@@ -85,7 +81,7 @@ function setup(ctx: Context) {
       if (getMode(id) === mode) return;
       sessions.log(id).append(modeRecord(mode));
       if (mode === 'automatic') settleSession(id, 'automatic');
-      void ctx.parallel('approval/mode-changed', id, mode).catch((error) => ctx.logger.error(error));
+      ctx.emit('approval/mode-changed', id, mode);
     },
     async request(sessionId, request, { signal, assertAllowed }, execute) {
       function validate() {
