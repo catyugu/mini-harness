@@ -47,14 +47,6 @@ async function observe(projections: BrowserProjections, signal: AbortSignal) {
 async function boot() {
   const ctx = new Context();
   const signal = ctx.fiber.signal;
-  acceptTokenFromUrl();
-  window.addEventListener(
-    'hashchange',
-    () => {
-      if (acceptTokenFromUrl()) location.reload();
-    },
-    { signal },
-  );
   const report = (error: Error) => ctx.emit('browser/error', error);
   const projections = new BrowserProjections((domain, error) => {
     if (error instanceof AuthenticationError) showAuthenticationError(error);
@@ -85,19 +77,25 @@ async function boot() {
     return failures;
   };
   ctx.provide('miniProjections', projections);
-  let latest: { revision: number; applying: ReturnType<typeof applyGraph> } | undefined;
+  let latest: { epoch: string; revision: number; applying: ReturnType<typeof applyGraph> } | undefined;
   const apply = (profile: BrowserProfile) => {
-    if (latest && latest.revision >= profile.revision) return latest.applying;
+    if (latest?.epoch === profile.epoch && latest.revision >= profile.revision) return latest.applying;
     const applying = applyGraph(profile).catch((error) => {
       if (latest?.applying === applying) latest = undefined;
       throw error;
     });
-    latest = { revision: profile.revision, applying };
+    latest = { epoch: profile.epoch, revision: profile.revision, applying };
     return applying;
   };
-  ctx.provide('miniBrowserProfile', { apply, failure: (id: string) => currentFailures.get(id) });
+  ctx.provide('miniBrowserProfile', {
+    apply: (profile: BrowserProfile) =>
+      latest && latest.epoch !== profile.epoch ? latest.applying : apply(profile),
+    failure: (id: string) => currentFailures.get(id),
+  });
   async function refresh() {
+    const epoch = latest?.epoch;
     const profile = await data<BrowserProfile>('/bootstrap', { signal });
+    if (latest?.epoch !== epoch && latest?.epoch !== profile.epoch) return;
     const failures = await apply(profile);
     if (failures.size) report(new Error('Browser plugins failed: ' + [...failures.keys()].join(', ')));
   }
@@ -121,6 +119,12 @@ async function boot() {
     throw error;
   }
 }
+
+// Credential recovery is owned by the page, including when boot rejects authentication.
+acceptTokenFromUrl();
+window.addEventListener('hashchange', () => {
+  if (acceptTokenFromUrl()) location.reload();
+});
 
 void boot().catch((error: Error) => {
   const status = document.getElementById('startupStatus');

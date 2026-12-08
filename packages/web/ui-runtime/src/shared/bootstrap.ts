@@ -12,5 +12,6 @@ export interface BrowserBootstrap {
 }
 
 export interface BrowserProfile extends BrowserBootstrap {
+  epoch: string;
   revision: number;
 }

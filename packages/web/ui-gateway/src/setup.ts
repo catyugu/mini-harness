@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { BrowserProfile } from '@mini-harness/ui-runtime/bootstrap';
@@ -15,6 +16,7 @@ declare module 'mini-harness/cordis' {
 }
 
 export function setup(ctx: Context) {
+  const epoch = randomUUID();
   const loader = ctx.harnessLoader;
   const changes = ctx.harnessChanges;
   let publication: ReturnType<typeof browserPublication> = { bootstrap: { ui: [] }, assets: new Map() };
@@ -43,7 +45,7 @@ export function setup(ctx: Context) {
   ctx.on('loader/settled', () => refresh(true));
 
   const bootstrap = (): BrowserProfile =>
-    structuredClone({ ...publication.bootstrap, revision: changes.snapshot().revisions.plugins ?? 0 });
+    structuredClone({ ...publication.bootstrap, epoch, revision: changes.snapshot().revisions.plugins ?? 0 });
   ctx.provide('harnessGateway', { bootstrap, asset: (pathname) => publication.assets.get(pathname) });
   ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/bootstrap', bootstrap));
   ctx.effect(() =>
