@@ -67,7 +67,7 @@ const plugin: Plugin.Object = {
       },
     ];
     for (const section of sections)
-      ctx.effect(() => ctx.harnessPrompt.register({ ...section, priority: -1 }));
+      ctx.harnessPrompt.register({ ...section, priority: -1 });
   },
 };
 export default plugin;

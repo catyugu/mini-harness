@@ -1,5 +1,7 @@
 # LLM
 
+Model contributions and transport overrides are bound automatically to the registering Fiber. Early withdrawal cancels selected requests; asynchronous catalog enumeration is drained with the source provider.
+
 LLM owns the harness message protocol and scoped adapter selection. It translates a native request into a stream through a selected provider adapter. Credentials and model discovery belong to [Models](../models/README.md); conversation persistence belongs to [Sessions](../../session/sessions/README.md).
 
 ## Public API and usage
@@ -16,7 +18,7 @@ export function registerTransport(
   ctx: Context,
   adapter: LlmAdapter & { accepts(model: import('mini-harness/llm/vocabulary').ModelChoice): boolean },
 ) {
-  ctx.effect(() => ctx.harnessModels.registerOverride(adapter));
+  ctx.harnessModels.registerOverride(adapter);
 }
 ```
 

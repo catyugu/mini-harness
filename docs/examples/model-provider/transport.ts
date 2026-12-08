@@ -19,5 +19,5 @@ export function apply(ctx: Context) {
       };
     },
   };
-  ctx.effect(() => ctx.harnessModels.registerOverride(adapter, 1));
+  ctx.harnessModels.registerOverride(adapter, 1);
 }

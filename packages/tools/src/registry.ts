@@ -27,7 +27,11 @@ export class ToolRegistry {
     return Service.track<ToolPort>({
       register(definition, provider) {
         const caller = Service.caller(this);
-        return registry.register(definition, { context: provider ?? caller, scope: scopeOf(caller) });
+        return registry.register(definition, {
+          context: provider ?? caller,
+          target: caller,
+          scope: scopeOf(caller),
+        });
       },
       list(selection) {
         const caller = Service.caller(this);
@@ -38,20 +42,19 @@ export class ToolRegistry {
 
   register(
     definition: ToolDefinition | ToolFactory,
-    { context: owner, scope }: { context: Context; scope?: ScopeKey },
+    { context: owner, target = owner, scope }: { context: Context; target?: Context; scope?: ScopeKey },
   ) {
     const { name } = definition;
     const factory = 'resolve' in definition ? definition : undefined;
     if ('execute' in definition) assertAccess(definition);
     if (!toolNamePattern.test(name)) throw new Error('Invalid tool name: ' + name);
     const lifetime = new AbortController();
-    const activation = owner.fiber.signal;
+    const signal = AbortSignal.any([lifetime.signal, owner.fiber.signal, target.fiber.signal]);
     const registry = this;
-    const expired = () => lifetime.signal.aborted || activation.aborted;
     const entry: ToolRegistration = {
       name,
       visible: (resourceId) =>
-        !expired() && (!factory || (resourceId !== undefined && (factory.visible?.(resourceId) ?? true))),
+        !signal.aborted && (!factory || (resourceId !== undefined && (factory.visible?.(resourceId) ?? true))),
       resolve(selection, caller) {
         const tool = factory
           ? factory.resolve(selection.resourceId!, caller)
@@ -62,7 +65,7 @@ export class ToolRegistry {
           ...tool,
           binding: {
             provider: owner,
-            signal: lifetime.signal,
+            signal,
             available: () => registry.selected(name, selection) === entry,
             allowed: () =>
               selection.resourceId === undefined ||
@@ -71,11 +74,14 @@ export class ToolRegistry {
         };
       },
     };
-    const remove = this.tools.add(scope, name, entry);
-    return () => {
-      remove();
-      lifetime.abort(new DOMException('Tool is no longer available: ' + name, 'AbortError'));
+    const install = () => {
+      const remove = this.tools.add(scope, name, entry);
+      return () => {
+        remove();
+        lifetime.abort(new DOMException('Tool is no longer available: ' + name, 'AbortError'));
+      };
     };
+    return target.effect(() => (target.fiber === owner.fiber ? install() : owner.effect(install)));
   }
 
   private selected(name: string, { scope, resourceId }: ToolSelection) {

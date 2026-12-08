@@ -634,12 +634,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           'runs/setup',
           scopeTarget(fiber.ctx),
         )) {
-          await context.fiber.run(async (signal) => {
-            const release = await callback(fiber.ctx, id, signal);
-            if (!release) return;
-            if (signal.aborted) await release();
-            else fiber.ctx.effect(() => context.effect(() => release));
-          }, signal);
+          await context.fiber.run((signal) => callback(fiber.ctx, id, signal), signal);
         }
         return work(fiber.ctx);
       });

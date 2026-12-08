@@ -249,9 +249,9 @@ export interface ModelCatalogPort {
   list(): ModelSummary[];
   resolve(choice: ModelSelection): ModelBinding | undefined;
   available(): Promise<ModelSummary[]>;
-  /** Register model metadata and its adapter together, with one scope, priority and lifetime. */
+  /** Register metadata and adapter together for the caller's activation; early removal cancels selected requests. */
   register(source: ModelSource, adapter: LlmAdapter, priority?: number): () => void;
-  /** Override transport at the nearest scope and highest priority, retaining the model definition. */
+  /** Contribute transport for the caller's activation, retaining the winning model definition. */
   registerOverride(
     adapter: LlmAdapter & { accepts(model: Readonly<ModelChoice>): boolean },
     priority?: number,

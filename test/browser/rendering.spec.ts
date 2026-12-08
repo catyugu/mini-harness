@@ -342,7 +342,7 @@ test('keeps process cards open when parallel tools finish out of order', async (
         export const apply = (ctx) => {
           for (const name of ${JSON.stringify(names)}) {
             const release = join(${JSON.stringify(root)}, name);
-            ctx.effect(() => ctx.harnessTools.register({
+            ctx.harnessTools.register({
               name,
               access: 'always',
               description: 'Wait for the browser test to release this call.',
@@ -352,7 +352,7 @@ test('keeps process cards open when parallel tools finish out of order', async (
                 while (!existsSync(release)) await setTimeout(10, undefined, { signal });
                 return { state: 'finished', content: [{ type: 'text', text: name }] };
               },
-            }));
+            });
           }
         };
         `,

@@ -8,7 +8,7 @@ The [plugin composition contracts](code-style/plugin-composition.md) govern whic
 
 A Context is the service and event lookup environment. A Fiber owns an activation of a plugin. Declare required services with `inject`, provided services with `provide`, and supply `apply(ctx, config)`. Missing dependencies leave the consumer waiting. Use `ctx.provide(name, value)` to supply a service; `ctx.get(name)` is appropriate for intentional optional dependencies. Type service contracts by augmenting the public Cordis module.
 
-An effect owns registrations and their disposers: `ctx.effect(() => service.register(...))`. Event listeners registered by `ctx.on` are activation-owned. Events are dispatched in registration order unless explicitly prepended; the event owner selects scope and dispatch semantics. Do not invent an application-wide plugin event bus.
+An effect owns resources and their disposers. Registration services that bind their own effects (such as Tools, Prompt and Models) are called directly; use `ctx.effect()` only for resources not already owned by a registration contract. Event listeners registered by `ctx.on` are activation-owned. Events are dispatched in registration order unless explicitly prepended; the event owner selects scope and dispatch semantics. Do not invent an application-wide plugin event bus.
 
 ## Local runtime contracts
 

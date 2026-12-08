@@ -124,7 +124,7 @@ declare module 'mini-harness/cordis' {
       target: Context,
       sessionId: string,
       signal: AbortSignal,
-    ): void | (() => void | Promise<void>) | Promise<void | (() => void | Promise<void>)>;
+    ): void | Promise<void>;
     'runs/policy'(sessionId: string): RunPolicy | undefined;
   }
 }

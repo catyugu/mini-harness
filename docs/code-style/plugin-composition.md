@@ -37,7 +37,7 @@ Choose the mechanism according to the interaction, not implementation convenienc
 
 Service provision replaces one capability; contribution registration adds independently selectable objects such as tools, model sources, prompt sections, routes and renderers. Their domain registries own identity, selection, ordering and conflict rules. Do not create a universal registry.
 
-- A registration service SHOULD bind ordinary contributions directly to the contributing activation using Cordis caller tracing and native effects. For example, `ctx.harnessTools.register(tool)` is the target calling convention.
+- A registration service SHOULD bind ordinary contributions directly to the contributing activation using Cordis caller tracing and native effects. For example, `ctx.harnessTools.register(tool)` is the calling convention for Tools, Prompt and Models.
 - Registration MUST have exactly one owner for each lifetime constraint. Do not wrap a registration in a second effect when its contract already owns that effect. Native `ctx.on()` and `ctx.provide()` already own their effects.
 - When a contribution is bound to both a contributor and a distinct target, it MUST disappear when either lifetime ends. Distinguish the contributor from the target; pass a Context explicitly when tracing cannot express this relationship. Do not introduce a global caller tracker.
 - An early removal operation MUST be safe to combine with ordinary owner disposal. Disallow new work after withdrawal. Do not cache service or contribution references beyond their validity.

@@ -93,24 +93,21 @@ test('unregister cancels immediately and provider disposal drains before resourc
     plugin.effect(() => () => {
       released = true;
     });
-    plugin.effect(() => {
-      unregister = plugin.harnessTools.register(
-        defineTool({
-          name: 'inspect',
-          access: 'always',
-          description: 'Inspect',
-          parameters: Type.Object({}),
-          async execute(_args, { signal }) {
-            signal.addEventListener('abort', aborted, { once: true });
-            entered();
-            await hold;
-            signal.throwIfAborted();
-            return { state: 'finished', content: [] };
-          },
-        }),
-      );
-      return unregister;
-    });
+    unregister = plugin.harnessTools.register(
+      defineTool({
+        name: 'inspect',
+        access: 'always',
+        description: 'Inspect',
+        parameters: Type.Object({}),
+        async execute(_args, { signal }) {
+          signal.addEventListener('abort', aborted, { once: true });
+          entered();
+          await hold;
+          signal.throwIfAborted();
+          return { state: 'finished', content: [] };
+        },
+      }),
+    );
   });
   try {
     await provider;
@@ -174,5 +171,39 @@ test('tool admission applies to discovery, stale selections and resumed calls', 
     resume.resolve();
     remove();
     await fiber.dispose();
+  }
+});
+
+test('a contribution to another Fiber is withdrawn when either owner ends', async () => {
+  const ctx = new Context();
+  const tools = ctx.plugin(toolsPlugin);
+  await tools;
+  try {
+    for (const unloadProvider of [true, false]) {
+      const provider = ctx.plugin(() => {});
+      const target = ctx.inject(['harnessTools'], () => {});
+      await Promise.all([provider, target]);
+      const dispose = target.ctx.harnessTools.register(
+        defineTool({
+          name: 'temporary',
+          access: 'always',
+          description: 'Temporary',
+          parameters: Type.Object({}),
+          async execute() {
+            return { state: 'finished', content: [] };
+          },
+        }),
+        provider.ctx,
+      );
+      const selected = ctx.harnessTools.list()[0];
+      assert.equal(toolAvailable(selected), true);
+      await (unloadProvider ? provider : target).dispose();
+      assert.deepEqual(ctx.harnessTools.list(), []);
+      assert.equal(toolAvailable(selected), false);
+      dispose();
+      await (unloadProvider ? target : provider).dispose();
+    }
+  } finally {
+    await tools.dispose();
   }
 });

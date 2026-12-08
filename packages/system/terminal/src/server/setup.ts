@@ -138,13 +138,11 @@ export function setup(ctx: Context) {
           : launch();
       },
     });
-  ctx.effect(() =>
-    ctx.harnessTools.register({
-      name: 'shell',
-      resolve: tool,
-      visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
-    }),
-  );
+  ctx.harnessTools.register({
+    name: 'shell',
+    resolve: tool,
+    visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
+  });
 }
 
 declare module 'mini-harness/cordis' {

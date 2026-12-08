@@ -13,28 +13,26 @@ export function setup(ctx: Context) {
   const state = realpathSync.native(ctx.harnessState.paths.home);
 
   for (const [name, bind] of Object.entries(fileTools)) {
-    ctx.effect(() =>
-      ctx.harnessTools.register({
-        name,
-        visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
-        resolve(id, caller = ctx) {
-          const root = sessions.workspacePath(id);
-          const workspaceId = sessions.get(id)?.workspaceId;
-          if (!root || !workspaceId) throw new DomainError('not_found', 'Conversation workspace not found');
-          const access = () => {
-            const files = caller.get('harnessFileAccess');
-            if (!files) throw new DomainError('unavailable', 'File access is unavailable');
-            return files;
-          };
-          return bind({
-            cwd: root,
-            access: () => rootedFileAccess(access(), root, { exclude: (path) => containsPath(state, path) }),
-            explicit: () => explicitFileReader(access(), root),
-            changed: () => ctx.emit('workspace/files-changed', workspaceId),
-          });
-        },
-      }),
-    );
+    ctx.harnessTools.register({
+      name,
+      visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
+      resolve(id, caller = ctx) {
+        const root = sessions.workspacePath(id);
+        const workspaceId = sessions.get(id)?.workspaceId;
+        if (!root || !workspaceId) throw new DomainError('not_found', 'Conversation workspace not found');
+        const access = () => {
+          const files = caller.get('harnessFileAccess');
+          if (!files) throw new DomainError('unavailable', 'File access is unavailable');
+          return files;
+        };
+        return bind({
+          cwd: root,
+          access: () => rootedFileAccess(access(), root, { exclude: (path) => containsPath(state, path) }),
+          explicit: () => explicitFileReader(access(), root),
+          changed: () => ctx.emit('workspace/files-changed', workspaceId),
+        });
+      },
+    });
   }
 
   ctx.provide('harnessFiles', {

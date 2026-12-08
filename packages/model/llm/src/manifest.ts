@@ -11,12 +11,14 @@ import {
 } from './api.ts';
 import type { ModelChoice, ModelSummary } from './vocabulary.ts';
 
-type Contribution = {
+type ContributionInput = {
   adapter: LlmAdapter;
   priority: number;
   owner: Context;
   scope?: ScopeKey;
 } & ({ source: ModelSource } | { accepts(model: Readonly<ModelChoice>): boolean });
+
+type Contribution = ContributionInput & { signal: AbortSignal };
 
 async function* streamAdapter(adapter: LlmAdapter, request: LlmRequest) {
   try {
@@ -39,7 +41,7 @@ const plugin: Plugin.Object = {
     ctx.on('models/source-changed', changed);
 
     const visible = (caller: Context) =>
-      rankScoped(scopeOf(caller), contributions).filter(({ owner }) => !owner.fiber.signal.aborted);
+      rankScoped(scopeOf(caller), contributions).filter(({ signal }) => !signal.aborted);
     function match(ordered: Contribution[], model: ModelChoice) {
       let selected: Contribution | undefined;
       let definition: { entry: Contribution; model: ResolvedModel } | undefined;
@@ -58,14 +60,12 @@ const plugin: Plugin.Object = {
     function bind({ transport, definition }: NonNullable<ReturnType<typeof match>>): ModelBinding {
       const { adapter, owner } = transport;
       const { model, capabilities } = definition.model;
-      const signals = [owner.fiber.signal, definition.entry.owner.fiber.signal];
+      const signals = [transport.signal, definition.entry.signal];
       function requestSignal(request: LlmRequest) {
         if (request.model.provider !== model.provider || request.model.id !== model.id)
           throw new Error('Request does not match its selected model');
         const signal = AbortSignal.any([request.signal, ...signals]);
         signal.throwIfAborted();
-        if (!contributions.has(transport) || !contributions.has(definition.entry))
-          throw new Error('Selected model contribution was removed');
         return signal;
       }
       return {
@@ -101,12 +101,18 @@ const plugin: Plugin.Object = {
         }
       }
     }
-    function add(entry: Contribution) {
-      contributions.add(entry);
-      changed('catalog');
-      return () => {
-        if (contributions.delete(entry)) changed('catalog');
-      };
+    function add(input: ContributionInput) {
+      return input.owner.effect(() => {
+        const lifetime = new AbortController();
+        const entry = { ...input, signal: AbortSignal.any([lifetime.signal, input.owner.fiber.signal]) };
+        contributions.add(entry);
+        changed('catalog');
+        return () => {
+          contributions.delete(entry);
+          lifetime.abort(new Error('Selected model contribution was removed'));
+          changed('catalog');
+        };
+      });
     }
     ctx.provide(
       'harnessModels',
@@ -124,9 +130,15 @@ const plugin: Plugin.Object = {
             visible(caller).flatMap((entry) =>
               'source' in entry
                 ? [
-                    Promise.resolve(entry.source.available?.() ?? entry.source.list()).then(
-                      (list) => [entry, list] as const,
-                    ),
+                    entry.owner.fiber
+                      .run(() => entry.source.available?.() ?? entry.source.list(), entry.signal)
+                      .then(
+                        (list) => [entry, list] as const,
+                        (error) => {
+                          if (!entry.signal.aborted) throw error;
+                          return [entry, [] as ModelSummary[]] as const;
+                        },
+                      ),
                   ]
                 : [],
             ),

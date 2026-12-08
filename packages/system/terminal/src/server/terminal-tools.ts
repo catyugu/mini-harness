@@ -45,21 +45,19 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     visible(id: string): boolean;
     execute(args: Static<Schema>, context: ToolContext, id: string): unknown;
   }) {
-    ctx.effect(() =>
-      ctx.harnessTools.register({
-        name: definition.name,
-        visible,
-        resolve: (id) =>
-          defineTool({
-            ...definition,
-            async execute(args, invocation) {
-              sessions.assertAvailable(id);
-              const result = await execute(args, invocation, id);
-              return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
-            },
-          }),
-      }),
-    );
+    ctx.harnessTools.register({
+      name: definition.name,
+      visible,
+      resolve: (id) =>
+        defineTool({
+          ...definition,
+          async execute(args, invocation) {
+            sessions.assertAvailable(id);
+            const result = await execute(args, invocation, id);
+            return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
+          },
+        }),
+    });
   }
 
   register({

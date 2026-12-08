@@ -141,66 +141,64 @@ function setup(ctx: Context) {
 
   ctx.provide('harnessContextManagement', { compact, inspect, configure });
 
-  ctx.effect(() =>
-    ctx.harnessTools.register({
-      name: 'read_context',
-      visible: (id) => Boolean(sessions.get(id)),
-      resolve: (id) =>
-        defineTool({
-          name: 'read_context',
-          access: 'always',
-          label: 'Read original context',
-          description:
-            'Read an original message, attachment or tool result by its session entry ID. Large text results are paged.',
-          parameters: Type.Object(
-            {
-              entry: Type.String({ pattern: '^[a-fA-F0-9]{8,64}$' }),
-              offset: Type.Optional(Type.Integer({ minimum: 0, maximum: 1_073_741_824 })),
-              limit: Type.Optional(Type.Integer({ minimum: 128, maximum: 12_000 })),
-              image: Type.Optional(Type.Integer({ minimum: 1 })),
-              raw: Type.Optional(
-                Type.Boolean({ description: 'Read the raw tool execution before result transforms.' }),
-              ),
-            },
-            { additionalProperties: false },
-          ),
-          async execute({ entry, offset = 0, limit = 2400, image, raw }) {
-            const log = sessions.log(id);
-            const message = storedMessage(log, log.entry(entry), raw)?.message;
-            if (!message)
-              return { state: 'error', content: [{ type: 'text', text: 'Original message not found' }] };
-            const parts = message.content;
-            if (image !== undefined) {
-              const part = parts[image - 1];
-              if (part?.type !== 'image')
-                return { state: 'error', content: [{ type: 'text', text: 'Original image not found' }] };
-              return { state: 'finished', content: [part] };
-            }
-            const text = parts
-              .flatMap((part, index) =>
-                part.type === 'text'
-                  ? [part.text]
-                  : part.type === 'image'
-                    ? ['[Image ' + (index + 1) + ']']
-                    : [],
-              )
-              .join('\n');
-            const end = Math.min(offset + limit, text.length);
-            return {
-              state: 'finished',
-              content: [
-                {
-                  type: 'text',
-                  text:
-                    text.slice(offset, end) +
-                    (end < text.length ? '\n[Continue with offset ' + end + ']' : ''),
-                },
-              ],
-            };
+  ctx.harnessTools.register({
+    name: 'read_context',
+    visible: (id) => Boolean(sessions.get(id)),
+    resolve: (id) =>
+      defineTool({
+        name: 'read_context',
+        access: 'always',
+        label: 'Read original context',
+        description:
+          'Read an original message, attachment or tool result by its session entry ID. Large text results are paged.',
+        parameters: Type.Object(
+          {
+            entry: Type.String({ pattern: '^[a-fA-F0-9]{8,64}$' }),
+            offset: Type.Optional(Type.Integer({ minimum: 0, maximum: 1_073_741_824 })),
+            limit: Type.Optional(Type.Integer({ minimum: 128, maximum: 12_000 })),
+            image: Type.Optional(Type.Integer({ minimum: 1 })),
+            raw: Type.Optional(
+              Type.Boolean({ description: 'Read the raw tool execution before result transforms.' }),
+            ),
           },
-        }),
-    }),
-  );
+          { additionalProperties: false },
+        ),
+        async execute({ entry, offset = 0, limit = 2400, image, raw }) {
+          const log = sessions.log(id);
+          const message = storedMessage(log, log.entry(entry), raw)?.message;
+          if (!message)
+            return { state: 'error', content: [{ type: 'text', text: 'Original message not found' }] };
+          const parts = message.content;
+          if (image !== undefined) {
+            const part = parts[image - 1];
+            if (part?.type !== 'image')
+              return { state: 'error', content: [{ type: 'text', text: 'Original image not found' }] };
+            return { state: 'finished', content: [part] };
+          }
+          const text = parts
+            .flatMap((part, index) =>
+              part.type === 'text'
+                ? [part.text]
+                : part.type === 'image'
+                  ? ['[Image ' + (index + 1) + ']']
+                  : [],
+            )
+            .join('\n');
+          const end = Math.min(offset + limit, text.length);
+          return {
+            state: 'finished',
+            content: [
+              {
+                type: 'text',
+                text:
+                  text.slice(offset, end) +
+                  (end < text.length ? '\n[Continue with offset ' + end + ']' : ''),
+              },
+            ],
+          };
+        },
+      }),
+  });
 }
 
 const plugin: Plugin.Object = {

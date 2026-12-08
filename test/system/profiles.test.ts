@@ -262,7 +262,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
           id: choice.id, name: choice.id, input: ['text'],
           contextWindow: 32000, maxTokens: 1024, reasoning: false,
         });
-        ctx.effect(() => ctx.harnessModels.register({
+        ctx.harnessModels.register({
           list: () => [{ provider: id, id: 'fixture', name: 'fixture', configured: true, thinkingLevels: [], input: ['text'] }],
           resolve: (choice) => {
             const model = resolve(choice);
@@ -276,9 +276,9 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
               : [{ type: 'toolCall', id: 'standalone-call', name: 'read_model', arguments: {} }];
             yield { type: 'done', message: { role: 'assistant', content, timestamp: Date.now(), stopReason: last?.role === 'toolResult' ? 'stop' : 'toolUse' } };
           },
-        }));
+        });
       }
-      ctx.effect(() => ctx.harnessTools.register(defineTool({
+      ctx.harnessTools.register(defineTool({
         name: 'read_model',
         access: 'always',
         description: 'Read subprocess output',
@@ -299,7 +299,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
           if (status.code !== 0) throw new Error(Buffer.concat(stderr).toString());
           return { state: 'finished', content: [{ type: 'text', text: Buffer.concat(stdout).toString() }] };
         },
-      })));
+      }));
     }
   `,
   );

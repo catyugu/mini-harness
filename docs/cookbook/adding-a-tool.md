@@ -30,7 +30,7 @@ const hello: ToolDefinition<{ name: string }> = {
 };
 
 export function apply(ctx: Context) {
-  ctx.effect(() => ctx.harnessTools.register(hello));
+  ctx.harnessTools.register(hello);
 }
 ```
 

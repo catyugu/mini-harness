@@ -24,7 +24,7 @@ import type { ModelSource } from 'mini-harness/models';
 import type { LlmAdapter } from 'mini-harness/llm';
 
 export function registerProvider(ctx: Context, source: ModelSource, adapter: LlmAdapter) {
-  ctx.effect(() => ctx.harnessModels.register(source, adapter));
+  ctx.harnessModels.register(source, adapter);
 }
 ```
 

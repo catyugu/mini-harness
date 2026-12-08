@@ -13,7 +13,7 @@ export function setup(ctx: Context) {
         'Enclose destinations containing spaces in angle brackets. Percent-encode URL special characters in filenames, such as # as %23 and % as %25. ' +
         'Do not replace paths inside code blocks or commands with links.',
     };
-    prompt.effect(() => prompt.harnessPrompt.register(workspaceLinks));
+    prompt.harnessPrompt.register(workspaceLinks);
   });
   ctx.effect(() =>
     routes.register('GET', '/api/workspaces/:id/files/preview', async ({ params, url, signal }) => {

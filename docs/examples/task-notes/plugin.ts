@@ -57,33 +57,31 @@ export function apply(ctx: Context) {
   ctx.provide('taskNotes', { label: () => label });
   data.write('seen', true);
   const hasCredential = () => secrets.read('service-token') !== undefined;
-  ctx.effect(() => prompt.register({ id: 'task-notes', render: () => 'Task notes are available.' }));
-  ctx.effect(() =>
-    ctx.harnessTools.register({
-      name: 'save_task_note',
-      resolve(sessionId): ToolDefinition {
-        return {
-          name: 'save_task_note',
-          access: 'normal',
-          description: 'Record one line of task progress.',
-          parameters: {
-            type: 'object',
-            properties: { note: { type: 'string', maxLength: 512 } },
-            required: ['note'],
-          },
-          async execute(input) {
-            const note = String(input.note);
-            const records: SessionRecords = ctx.harnessSessions.records(sessionId, {
-              pluginId: 'task-notes',
-              instanceId: 'task-notes',
-            });
-            await records.append({ note }, { kind: 'note', title: label, source: ['data', 'note'] });
-            return { state: 'finished', content: [{ type: 'text', text: 'Task note saved.' }] };
-          },
-        };
-      },
-    }),
-  );
+  prompt.register({ id: 'task-notes', render: () => 'Task notes are available.' });
+  ctx.harnessTools.register({
+    name: 'save_task_note',
+    resolve(sessionId): ToolDefinition {
+      return {
+        name: 'save_task_note',
+        access: 'normal',
+        description: 'Record one line of task progress.',
+        parameters: {
+          type: 'object',
+          properties: { note: { type: 'string', maxLength: 512 } },
+          required: ['note'],
+        },
+        async execute(input) {
+          const note = String(input.note);
+          const records: SessionRecords = ctx.harnessSessions.records(sessionId, {
+            pluginId: 'task-notes',
+            instanceId: 'task-notes',
+          });
+          await records.append({ note }, { kind: 'note', title: label, source: ['data', 'note'] });
+          return { state: 'finished', content: [{ type: 'text', text: 'Task note saved.' }] };
+        },
+      };
+    },
+  });
   ctx.effect(() =>
     routes.register('POST', '/api/extensions/task-notes/cancel-follow-up', async ({ body }) => {
       const { runId } = await body();

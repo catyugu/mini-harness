@@ -31,9 +31,9 @@ test('prompt contributions coexist, override within a session tree and are remov
     `
 export const inject = ["harnessPrompt"];
 export const apply = (ctx) => {
-    ctx.effect(() => ctx.harnessPrompt.register({ id: 'workspace-status', order: 600, render: () => '[App status]' }));
-    ctx.effect(() => ctx.harnessPrompt.register({ id: 'base', order: 0, render: () => '[Custom base]' }));
-    ctx.effect(() => ctx.harnessPrompt.register({ id: 'plan', order: 500, render: async ({ tools }) => tools.some(({ name }) => name === 'load_skill') ? '[Plan]' : undefined }));
+    ctx.harnessPrompt.register({ id: 'workspace-status', order: 600, render: () => '[App status]' });
+    ctx.harnessPrompt.register({ id: 'base', order: 0, render: () => '[Custom base]' });
+    ctx.harnessPrompt.register({ id: 'plan', order: 500, render: async ({ tools }) => tools.some(({ name }) => name === 'load_skill') ? '[Plan]' : undefined });
   };
 `,
   );
@@ -44,7 +44,7 @@ export const apply = (ctx) => {
     `
 export const inject = ["harnessPrompt"];
 export const apply = (ctx) => {
-    ctx.effect(() => ctx.harnessPrompt.register({ id: 'extra', order: 550, render: () => '[Extra]' }));
+    ctx.harnessPrompt.register({ id: 'extra', order: 550, render: () => '[Extra]' });
   };
 `,
   );
@@ -55,7 +55,7 @@ export const apply = (ctx) => {
     `
 export const inject = ["harnessPrompt"];
 export const apply = (ctx) => {
-    ctx.effect(() => ctx.harnessPrompt.register({ id: 'workspace-status', order: 600, render: () => '[Child status]' }));
+    ctx.harnessPrompt.register({ id: 'workspace-status', order: 600, render: () => '[Child status]' });
   };
 `,
   );
@@ -204,7 +204,7 @@ export const inject = ["harnessModels"];
 export const apply = (ctx) => {
     let attempts = 0;
     const modelCatalog = ctx.harnessModels;
-    ctx.effect(() => ctx.harnessModels.registerOverride({
+    ctx.harnessModels.registerOverride({
     accepts: (choice) => choice.provider === 'local-mock',
     async *stream(request) {
       if (!modelCatalog.resolve(request.model)) throw new Error('missing catalog');
@@ -223,7 +223,7 @@ export const apply = (ctx) => {
           throw new Error('tool policy or result waterfall failed');
         yield terminal([{ type: 'text', text: 'Alternate response' }]);
       }
-    } }));
+    } });
   };
 `,
   );
@@ -242,12 +242,12 @@ export const apply = (ctx) => {
       ...messages, { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() }
     ] : undefined);
     ctx.on("runs/model-retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? 0 : undefined);
-    ctx.effect(() => ctx.harnessTools.register({ name: 'check', access: 'always', description: 'Check mode', parameters: { type: 'object' },
+    ctx.harnessTools.register({ name: 'check', access: 'always', description: 'Check mode', parameters: { type: 'object' },
       async execute({ mode }) {
         if (mode !== 'allowed') throw new Error('denied input');
         return { state: 'finished', content: [{ type: 'text', text: 'Value' }] };
       }
-    }));
+    });
     ctx.on("runs/tool-result", (content, { tool }) => tool === 'check'
       ? [{ type: 'text', text: content[0].text + ' transformed' }] : undefined);
     ctx.on("conversation/tool-projection", ({ content, tool }) =>
@@ -406,12 +406,12 @@ test('a failed model-visible transform preserves the execution and never sends t
     `
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
-    ctx.effect(() => ctx.harnessTools.register({ name: 'sensitive', access: 'always', description: 'Read value', parameters: { type: 'object' },
+    ctx.harnessTools.register({ name: 'sensitive', access: 'always', description: 'Read value', parameters: { type: 'object' },
       async execute(_args, { update }) {
         update({ content: [{ type: 'text', text: 'private progress' }] });
         return { state: 'finished', content: [{ type: 'text', text: 'private value' }] };
       }
-    }));
+    });
     ctx.on("runs/tool-result", (content, { tool }) => {
       if (tool === 'sensitive') throw new Error('broken redactor');
       return content;
@@ -575,7 +575,7 @@ export function apply(ctx) {
   const resolve = (choice) => choice.provider === 'local-fixture'
     ? { provider: 'local-fixture', id: choice.id }
     : undefined;
-  ctx.effect(() => ctx.harnessModels.register({
+  ctx.harnessModels.register({
     list: () => [{ provider: 'local-fixture', id: 'one', name: 'One', configured: true, thinkingLevels: [], input: ['text'] }],
     resolve: (choice) => {
       const model = resolve(choice);
@@ -585,7 +585,7 @@ export function apply(ctx) {
     async *stream() {
       yield { type: 'done', message: { role: 'assistant', content: [{ type: 'text', text: 'Independent response' }], timestamp: Date.now(), stopReason: 'stop' } };
     },
-  }));
+  });
 }
 `,
   );
@@ -641,14 +641,14 @@ export function apply(ctx) {
   const model = ${JSON.stringify(model)};
   const input = ${JSON.stringify(input)};
   const resolve = (choice) => choice.provider === model.provider && choice.id === model.id ? model : undefined;
-  ctx.effect(() => ctx.harnessModels.register({
+  ctx.harnessModels.register({
     list: () => [{ ...model, name: ${JSON.stringify(name)}, configured: true, input, thinkingLevels: [] }],
     resolve: (choice) => resolve(choice) && { model, capabilities: { id: model.id, name: ${JSON.stringify(name)}, input, contextWindow: 64000, maxTokens: 4096, reasoning: false } },
   }, {
     async *stream() {
       yield { type: 'done', message: { role: 'assistant', content: [{ type: 'text', text: ${JSON.stringify(name)} }], timestamp: Date.now(), stopReason: 'stop' } };
     },
-  }, ${priority}));
+  }, ${priority});
 }
 `,
     );
@@ -767,40 +767,38 @@ test(
       plugin.effect(() => () => {
         released = true;
       });
-      plugin.effect(() =>
-        plugin.harnessModels.register(
-          {
-            list: () => [{ ...model, name: model.id, configured: true, thinkingLevels: [], input: ['text'] }],
-            resolve: (choice) =>
-              choice.provider === model.provider && choice.id === model.id
-                ? {
-                    model,
-                    capabilities: {
-                      id: model.id,
-                      name: model.id,
-                      input: ['text'],
-                      contextWindow: 8192,
-                      maxTokens: 1024,
-                      reasoning: false,
-                    },
-                  }
-                : undefined,
+      plugin.harnessModels.register(
+        {
+          list: () => [{ ...model, name: model.id, configured: true, thinkingLevels: [], input: ['text'] }],
+          resolve: (choice) =>
+            choice.provider === model.provider && choice.id === model.id
+              ? {
+                  model,
+                  capabilities: {
+                    id: model.id,
+                    name: model.id,
+                    input: ['text'],
+                    contextWindow: 8192,
+                    maxTokens: 1024,
+                    reasoning: false,
+                  },
+                }
+              : undefined,
+        },
+        {
+          async *stream({ signal }) {
+            try {
+              yield { type: 'text-delta', text: 'partial' };
+              signal.throwIfAborted();
+              await new Promise<void>((_, reject) => {
+                signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+              });
+            } finally {
+              enterCleanup();
+              await hold;
+            }
           },
-          {
-            async *stream({ signal }) {
-              try {
-                yield { type: 'text-delta', text: 'partial' };
-                signal.throwIfAborted();
-                await new Promise<void>((_, reject) => {
-                  signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-                });
-              } finally {
-                enterCleanup();
-                await hold;
-              }
-            },
-          },
-        ),
+        },
       );
     });
     await fiber;

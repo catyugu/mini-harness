@@ -85,28 +85,26 @@ export function setupQuestions(ctx: Context) {
     });
   }
 
-  ctx.effect(() =>
-    ctx.harnessTools.register({
-      name: toolName,
-      visible: (id) => sessions.get(id)?.ownerId === null,
-      resolve: (id) =>
-        defineTool({
-          name: toolName,
-          access: 'always',
-          label: 'Ask user',
-          description:
-            'Ask the user a batch of multiple-choice questions with recommended options. A pending result means the user may answer in a later message.',
-          parameters,
-          async execute(args, { callId, executionId, signal }) {
-            if (!args.questions.every(validQuestion))
-              throw new DomainError('invalid_input', 'Invalid question text or recommended options');
-            if (!executionId || execution.currentRun(id)?.id !== executionId)
-              throw new DomainError('conflict', 'Questions require a live conversation Run');
-            return wait(id, callKey({ runId: executionId, callId }), signal);
-          },
-        }),
-    }),
-  );
+  ctx.harnessTools.register({
+    name: toolName,
+    visible: (id) => sessions.get(id)?.ownerId === null,
+    resolve: (id) =>
+      defineTool({
+        name: toolName,
+        access: 'always',
+        label: 'Ask user',
+        description:
+          'Ask the user a batch of multiple-choice questions with recommended options. A pending result means the user may answer in a later message.',
+        parameters,
+        async execute(args, { callId, executionId, signal }) {
+          if (!args.questions.every(validQuestion))
+            throw new DomainError('invalid_input', 'Invalid question text or recommended options');
+          if (!executionId || execution.currentRun(id)?.id !== executionId)
+            throw new DomainError('conflict', 'Questions require a live conversation Run');
+          return wait(id, callKey({ runId: executionId, callId }), signal);
+        },
+      }),
+  });
 
   function batches(id: string) {
     return sessions.inspectLog(id, (log) =>
