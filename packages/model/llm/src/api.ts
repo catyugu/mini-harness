@@ -1,4 +1,10 @@
-import { isThinkingLevel, type ImagePart, type ModelChoice, type ThinkingLevel, type ToolSchema } from './vocabulary.ts';
+import {
+  isThinkingLevel,
+  type ImagePart,
+  type ModelChoice,
+  type ThinkingLevel,
+  type ToolSchema,
+} from './vocabulary.ts';
 
 /** Harness-owned transcript. Provider details stay opaque outside the adapter. */
 export interface TextPart {
