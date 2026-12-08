@@ -69,7 +69,7 @@ type Tree = {
   read(path: string, signal: AbortSignal): Promise<Entry[]>;
   preview(path: string): void;
   canPreview: boolean;
-  revision: number;
+  root: readonly Entry[];
 };
 
 function TreeRows({ entries, tree }: { entries: readonly Entry[]; tree: Tree }) {
@@ -103,17 +103,17 @@ function TreeRows({ entries, tree }: { entries: readonly Entry[]; tree: Tree }) 
 
 function Directory({ entry, tree }: { entry: Entry; tree: Tree }) {
   const [open, setOpen] = useState(tree.expanded.has(entry.path));
-  const [branch, setBranch] = useState<{ revision: number; entries: Entry[] }>();
+  const [branch, setBranch] = useState<{ root: readonly Entry[]; entries: Entry[] }>();
   const [error, setError] = useState('');
   useEffect(() => {
-    if (!open || branch?.revision === tree.revision) return;
+    if (!open || branch?.root === tree.root) return;
     const lifetime = new AbortController();
     const signal = AbortSignal.any([tree.signal, lifetime.signal]);
     void tree
       .read(entry.path, signal)
       .then((entries) => {
         if (!signal.aborted) {
-          setBranch({ revision: tree.revision, entries });
+          setBranch({ root: tree.root, entries });
           setError('');
         }
       })
@@ -121,7 +121,7 @@ function Directory({ entry, tree }: { entry: Entry; tree: Tree }) {
         if (!signal.aborted) setError(error instanceof Error ? error.message : String(error));
       });
     return () => lifetime.abort();
-  }, [open, branch?.revision, entry.path, tree.revision, tree.signal, tree.read]);
+  }, [open, branch?.root, entry.path, tree.root, tree.signal, tree.read]);
   return (
     <details
       open={open}
@@ -171,12 +171,12 @@ export function FileTree({
   const fetch = useCallback((signal: AbortSignal) => read(path, signal), [read, path]);
   const listing = useFileRead(ctx, signal, active, fetch, workspaceId);
   const preview = ctx.get('miniFilePreview');
-  const tree: Tree = {
+  const tree: Tree | undefined = listing.data && {
     expanded,
     signal,
     read,
     canPreview: Boolean(preview),
-    revision: listing.revision,
+    root: listing.data,
     preview(path) {
       if (!signal.aborted)
         ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
@@ -214,8 +214,8 @@ export function FileTree({
         <IconButton name="refresh" label="Refresh files" onClick={listing.refresh} />
       </div>
       <div aria-busy={listing.pending || undefined}>
-        {listing.data ? (
-          <TreeRows entries={listing.data} tree={tree} />
+        {tree ? (
+          <TreeRows entries={tree.root} tree={tree} />
         ) : (
           <p className="hint" role="status">
             {listing.error ?? 'Loading files…'}

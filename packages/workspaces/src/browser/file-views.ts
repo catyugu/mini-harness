@@ -20,10 +20,7 @@ export function useFileRead<T>(
   fetch: (signal: AbortSignal) => Promise<T>,
   workspace?: string,
 ) {
-  const [snapshot, setSnapshot] = useState<{ data?: T; error?: string; pending: boolean; revision: number }>({
-    pending: true,
-    revision: 0,
-  });
+  const [snapshot, setSnapshot] = useState<{ data?: T; error?: string; pending: boolean }>({ pending: true });
   const current = useRef<AbortController>(null);
   const refresh = useCallback(() => {
     if (signal.aborted || !active) return;
@@ -35,15 +32,11 @@ export function useFileRead<T>(
     void fetch(lifetime)
       .then((data) => {
         if (!lifetime.aborted)
-          setSnapshot((previous) => ({ data, pending: false, revision: previous.revision + 1 }));
+          setSnapshot({ data, pending: false });
       })
       .catch((error) => {
         if (!lifetime.aborted)
-          setSnapshot((previous) => ({
-            error: error instanceof Error ? error.message : String(error),
-            pending: false,
-            revision: previous.revision,
-          }));
+          setSnapshot({ error: error instanceof Error ? error.message : String(error), pending: false });
       });
   }, [fetch, signal, active]);
   useEffect(() => {

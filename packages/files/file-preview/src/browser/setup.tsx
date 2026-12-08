@@ -171,7 +171,7 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
     (request: AbortSignal) => fetchContent(ctx, resource, { workspaceId }, request),
     [ctx, resource, workspaceId],
   );
-  const { data, pending, error, revision, refresh } = useFileRead(
+  const { data, pending, error, refresh } = useFileRead(
     ctx,
     signal,
     active,
@@ -180,8 +180,8 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
   );
   const [showSource, setShowSource] = useState(false);
   const [actionError, setActionError] = useState('');
-  const [reported, setReported] = useState<{ revision: number; message: string }>();
-  const report = useCallback((message: string) => setReported({ revision, message }), [revision]);
+  const [reported, setReported] = useState<{ data: PreviewContent | undefined; message: string }>();
+  const report = useCallback((message: string) => setReported({ data, message }), [data]);
   const path = resource.kind === 'workspace' ? resource.path : name;
   const ext = extension(name);
   const markdown = data?.kind === 'text' && (ext === 'md' || ext === 'markdown');
@@ -189,7 +189,7 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
   const status = pending
     ? 'Loading file…'
     : (error ??
-      (reported?.revision === revision ? reported.message : undefined) ??
+      (reported && reported.data === data ? reported.message : undefined) ??
       (data?.kind === 'binary'
         ? 'Preview unavailable for this file.'
         : data?.kind === 'text' && data.truncated

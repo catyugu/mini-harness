@@ -71,16 +71,11 @@ async function setup(ctx: Context) {
 
   const paneId = (recordId: string) => 'question-pane-' + encodeURIComponent(recordId);
   const updates = new EventTarget();
-  let revision = 0;
-  const publishDraft = () => {
-    revision++;
-    updates.dispatchEvent(new Event('change'));
-  };
+  const publishDraft = () => updates.dispatchEvent(new Event('change'));
   const subscribeDrafts = (listener: () => void) => {
     updates.addEventListener('change', listener);
     return () => updates.removeEventListener('change', listener);
   };
-  const draftRevision = () => revision;
   const current = () => selection.activeConversation;
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
   function updateDraft(id: string, key: string, change: Partial<Draft>) {
@@ -88,13 +83,13 @@ async function setup(ctx: Context) {
     const answers = drafts.get(id);
     const prior = answers?.get(key);
     if (!prior) return;
-    answers!.set(key, { ...prior, ...change });
+    drafts.set(id, new Map(answers).set(key, { ...prior, ...change }));
     publishDraft();
   }
   function reconcile() {
     const snapshot = store.get();
     if (!snapshot || current() !== snapshot.id) return;
-    const answers = drafts.get(snapshot.id) ?? new Map<string, Draft>();
+    const answers = new Map(drafts.get(snapshot.id));
     let count = 0;
     for (const batch of snapshot.batches) {
       const key = toolRecordId(batch.runId, batch.callId);
@@ -118,10 +113,9 @@ async function setup(ctx: Context) {
     function Questions({ signal }) {
       const active = useSyncExternalStore(subscribeSelection, current);
       const snapshot = useSyncExternalStore(store.subscribe, store.get);
-      useSyncExternalStore(subscribeDrafts, draftRevision);
+      const answers = useSyncExternalStore(subscribeDrafts, () => active ? drafts.get(active) : undefined);
       if (!snapshot || snapshot.id !== active) return null;
       const { id, batches, blocked, time, received } = snapshot;
-      const answers = drafts.get(id);
       if (!answers?.size) return null;
       return (
         <div className="ui-stack">

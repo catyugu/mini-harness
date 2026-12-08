@@ -145,17 +145,21 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   const workspace = () => selection.selectedWorkspace;
   let state: ContextState | undefined;
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/context';
-  let revision = 0;
-  const publish = () => {
-    revision++;
-    updates.dispatchEvent(new Event('change'));
-  };
+  const publish = () => updates.dispatchEvent(new Event('change'));
   const subscribe = (listener: () => void) => {
     updates.addEventListener('change', listener);
     return () => updates.removeEventListener('change', listener);
   };
-  const readRevision = () => revision;
+  const readState = () => state;
   const active = () => selection.activeConversation;
+  const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
+  const subscribeRun = (listener: () => void) => runs.subscribe(['status'], listener);
+  const subscribeComposer = (listener: () => void) => ctx.on('composer/changed', listener);
+  const readDraft = () => {
+    const key = workspace();
+    return key ? drafts.get(key) : undefined;
+  };
+  const currentSettings = () => state?.settings ?? readDraft() ?? defaults();
   let refresh = visitRefresh();
 
   function visitRefresh() {
@@ -185,7 +189,6 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     };
   }
 
-  runs.subscribe(['status'], publish, signal);
   ctx.on('selection/changed', () => {
     refresh = visitRefresh();
     state = undefined;
@@ -197,7 +200,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     if (settings) options.context = settings;
   });
   ctx.on('conversation/created', (workspaceId, options) => {
-    if (options.context === drafts.get(workspaceId)) drafts.delete(workspaceId);
+    if (options.context === drafts.get(workspaceId) && drafts.delete(workspaceId)) publish();
   });
   const projection: BrowserProjection = {
     async sync(_revision, _reset, changed) {
@@ -229,8 +232,9 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   ctx.miniSlots.register(
     'conversation.composer-footer',
     function ConversationStatistics({ signal }) {
-      useSyncExternalStore(subscribe, readRevision);
-      if (!active()) return null;
+      const state = useSyncExternalStore(subscribe, readState);
+      const id = useSyncExternalStore(subscribeSelection, active);
+      if (!id) return null;
       const turns = state?.turns ?? 0;
       const steps = state?.steps ?? 0;
       const { modelMs, toolMs, ttftMs, tokensPerSecond, occupancy, usage: totals } = state ?? {};
@@ -321,21 +325,16 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   ctx.miniSlots.register(
     'conversation.composer',
     function ContextSettingsButton({ signal }) {
-      useSyncExternalStore(subscribe, readRevision);
+      const state = useSyncExternalStore(subscribe, readState);
+      const draft = useSyncExternalStore(subscribe, readDraft);
+      const visit = useSyncExternalStore(subscribeSelection, () => selection.signal);
+      const status = useSyncExternalStore(subscribeRun, () => runs.get().status);
+      const submitting = useSyncExternalStore(subscribeComposer, () => Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance));
       const { trigger, panel, isOpen, hide, show } = usePopover(signal, settingsPlacement);
-      const [version, setVersion] = useState(0);
-      const draft = () => {
-        const key = workspace();
-        return key ? drafts.get(key) : undefined;
-      };
-      const currentSettings = () => state?.settings ?? draft() ?? defaults();
+      const [open, setOpen] = useState(false);
       const id = active();
-      const work = workspace();
-      useLayoutEffect(hide, [id, work]);
-      const disabled =
-        Boolean(id && !state) ||
-        runs.get().status === 'loading' ||
-        Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance);
+      useLayoutEffect(hide, [visit]);
+      const disabled = Boolean(id && !state) || status === 'loading' || submitting;
       return (
         <div>
           <IconButton
@@ -343,13 +342,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
             name="settings"
             label="Context settings"
             disabled={disabled}
-            onClick={() => {
-              if (isOpen()) hide();
-              else {
-                setVersion((version) => version + 1);
-                show();
-              }
-            }}
+            onClick={() => (isOpen() ? hide() : show())}
           />
           <div
             ref={panel}
@@ -357,19 +350,19 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
             popover="auto"
             role="dialog"
             aria-label="Context settings"
+            onToggle={({ currentTarget }) => setOpen(currentTarget.matches(':popover-open'))}
           >
-            <ContextSettingsForm
-              key={version}
+            {open && <ContextSettingsForm
               models={ctx.miniModels}
               initial={currentSettings()}
               signal={signal}
               write={write}
-              canRestore={Boolean(id ? state?.customized : draft())}
+              canRestore={Boolean(id ? state?.customized : draft)}
               restore={async () => {
                 await write(null);
                 return currentSettings();
               }}
-            />
+            />}
           </div>
         </div>
       );
@@ -404,7 +397,6 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     });
   });
   ctx.inject(['miniComposer'], (composer) => {
-    composer.on('composer/changed', publish);
     const compact: ComposerCommand = {
       name: 'compact',
       group: 'Conversation',

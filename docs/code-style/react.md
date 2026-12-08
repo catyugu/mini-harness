@@ -15,6 +15,8 @@ Use named function components and the automatic JSX runtime. Import Hooks and ty
 | An Effect that attaches and cleans up an editor or DOM observer | Starting a shared connection or business task in an Effect |
 | An editor managing the contents of its own host                 | Two renderers writing to the same DOM subtree              |
 
+Do not maintain revision counters or force-update tokens for view invalidation. Subscribe to actual immutable values, and let component mounting and unmounting delimit interaction lifetimes. Keep protocol sequence numbers and genuine concurrency guards where they express independent domain constraints.
+
 Keep rendering pure and call Hooks unconditionally at the top of components or Hooks. Subscribe to the smallest useful part of a shared snapshot. Keep temporary UI state local. Use memoization only to avoid measured work or preserve an identity required by a consumer. Do not make component correctness depend on a memoization cache. Keep logic readable and use English for names and comments.
 
 See [UI Slots](../../packages/ui/ui-slots/README.md) for contribution lifetime and the [SDK](../plugins.md) for the browser runtime contract.
