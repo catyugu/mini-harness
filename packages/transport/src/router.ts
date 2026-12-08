@@ -60,11 +60,13 @@ export class RouteRegistry implements RoutePort {
       literal: boolean;
       handler: RouteHandler;
       work: RequestWork;
+      lifetime: AbortSignal;
     }
   >();
 
   register(method: string, path: string, handler: RouteHandler) {
-    return Service.caller(this).effect(() => {
+    const caller = Service.caller(this);
+    return caller.effect(() => {
       this.admission.signal.throwIfAborted();
       if (!METHODS.includes(method) || !/^\/[a-zA-Z0-9_:/-]+$/.test(path))
         throw new Error('Invalid route: ' + method + ' ' + path);
@@ -90,6 +92,7 @@ export class RouteRegistry implements RoutePort {
         literal: names.length === 0,
         handler,
         work: new RequestWork(),
+        lifetime: caller.fiber.signal,
       };
       this.routes.set(key, entry);
       return async () => {
@@ -111,7 +114,9 @@ export class RouteRegistry implements RoutePort {
     this.admission.signal.throwIfAborted();
     const method = req.method;
     const path = url.pathname;
-    const entries = [...this.routes.entries()].filter(([key]) => key.startsWith(method + ' '));
+    const entries = [...this.routes.entries()].filter(
+      ([key, route]) => key.startsWith(method + ' ') && !route.lifetime.aborted,
+    );
     const matching = entries
       .sort(([, a], [, b]) => Number(b.literal) - Number(a.literal))
       .map(([, route]) => ({ route, match: route.pattern.exec(path) }))
@@ -138,6 +143,7 @@ export class RouteRegistry implements RoutePort {
     });
     const active = route.work.run(controller, () => {
       signal.throwIfAborted();
+      if (route.lifetime.aborted) throw new HttpError('unavailable', 'Route is no longer available');
       return route.handler({
         url,
         params,

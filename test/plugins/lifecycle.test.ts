@@ -497,3 +497,29 @@ test('an update cannot await another Profile transaction from a live callback', 
   assert.deepEqual(loader.get('reentrant')?.fiber?.effectiveConfig, { value: 1 });
   assert.deepEqual(storedProfile(paths).plugins.find(({ id }) => id === 'reentrant')?.config, { value: 1 });
 });
+
+test('route admission closes before the owner finishes draining its Fiber', async (t) => {
+  const { app, request } = await fixture(t);
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const owner = app.runtime.ctx.plugin({
+    inject: ['harnessRoutes'],
+    apply(ctx) {
+      ctx.harnessRoutes.register('GET', '/api/extensions/draining', () => 'active');
+      void ctx.fiber.run(async () => {
+        entered.resolve();
+        await release.promise;
+      }).catch(() => {});
+    },
+  });
+  await owner;
+  await entered.promise;
+  assert.equal((await request('/extensions/draining')).status, 200);
+  const unloading = owner.dispose();
+  try {
+    assert.equal((await request('/extensions/draining')).status, 404);
+  } finally {
+    release.resolve();
+    await unloading;
+  }
+});

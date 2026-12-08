@@ -8,7 +8,7 @@ Provides HTTP route and upgrade registration, request lifetimes, and projection-
 
 The Web bundle enables [`mini-harness/plugins/transport-runtime`](src/runtime.ts) for `harnessChanges`, `harnessRoutes` and `harnessUpgrades`.
 
-External server plugins import [`mini-harness/transport`](src/routes.ts) for `RoutePort`, `RouteRequest`, `HttpError`, `HttpReply`, upgrade contracts and the trusted network-forwarding contract. Register routes in Cordis effects:
+External server plugins import [`mini-harness/transport`](src/routes.ts) for `RoutePort`, `RouteRequest`, `HttpError`, `HttpReply`, upgrade contracts and the trusted network-forwarding contract. Register routes directly through the injected service:
 
 ```ts
 import type { Context } from 'mini-harness/cordis';
@@ -33,7 +33,7 @@ Routes match an HTTP method and literal or named-parameter path. Duplicate metho
 
 A `RouteRequest` provides the URL, parameters, Node request/response, an abort signal and a bounded JSON `body(max?)` reader. The handler must validate its own payload. An ordinary return value becomes JSON with status 200; `HttpReply` supplies another status and headers. `HttpError` expresses an expected failure using the shared error-code/status mapping. A handler that writes to `response` directly owns that response's framing.
 
-The request signal combines client disconnect, route-work cancellation and application shutdown. A route's asynchronous disposer first removes admission, then cancels and drains its pending handler work. A handler removing its own route is excluded from that drain to avoid waiting on itself. Keep any dependent resource alive until the disposer resolves.
+The request signal combines client disconnect, route-work cancellation and application shutdown. Route admission ends as soon as its owning activation begins unloading. Its asynchronous disposer removes the registration, then cancels and drains pending handler work. A handler removing its own route is excluded from that drain to avoid waiting on itself. Keep any dependent resource alive until the disposer resolves.
 
 Handler work ends when its returned promise settles. A stream or upgraded connection that outlives that promise needs its own cleanup tied to the response/socket and feature lifetime; the route registry does not infer this lifetime from the open connection. Application shutdown seals all route admission, aborts active requests and ends open responses. Upgrade dispatch similarly provides a connection signal and drains pending handler work when unregistered.
 

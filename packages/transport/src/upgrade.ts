@@ -6,13 +6,14 @@ import { RequestWork } from './request-work.ts';
 
 export class Upgrades {
   private readonly admission = new AbortController();
-  private readonly entries = new Map<string, { handler: UpgradeHandler; work: RequestWork }>();
+  private readonly entries = new Map<string, { handler: UpgradeHandler; work: RequestWork; lifetime: AbortSignal }>();
 
   register(path: string, handler: UpgradeHandler) {
-    return Service.caller(this).effect(() => {
+    const caller = Service.caller(this);
+    return caller.effect(() => {
       this.admission.signal.throwIfAborted();
       if (this.entries.has(path)) throw new Error('Duplicate WebSocket path: ' + path);
-      const entry = { handler, work: new RequestWork() };
+      const entry = { handler, work: new RequestWork(), lifetime: caller.fiber.signal };
       this.entries.set(path, entry);
       return async () => {
         if (this.entries.get(path) === entry) this.entries.delete(path);
@@ -31,7 +32,7 @@ export class Upgrades {
 
   dispatch(path: string, request: IncomingMessage, socket: Duplex, head: Buffer) {
     const entry = this.entries.get(path);
-    if (!entry || this.admission.signal.aborted) return false;
+    if (!entry || entry.lifetime.aborted || this.admission.signal.aborted) return false;
     const connection = new AbortController();
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, connection.signal, this.admission.signal]);
@@ -47,6 +48,7 @@ export class Upgrades {
     void entry.work
       .run(controller, () => {
         signal.throwIfAborted();
+        entry.lifetime.throwIfAborted();
         return entry.handler(request, socket, head, signal);
       })
       .catch(() => {
