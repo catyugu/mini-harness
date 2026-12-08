@@ -171,7 +171,9 @@ export default {
   Config: defineConfig(
     Type.Object(
       {
-        defaultMode: Type.Union([Type.Literal('standard'), Type.Literal('automatic')], { default: 'standard' }),
+        defaultMode: Type.Union([Type.Literal('standard'), Type.Literal('automatic')], {
+          default: 'standard',
+        }),
         timeoutMs: Type.Integer(approvalTimeout),
       },
       { additionalProperties: false },

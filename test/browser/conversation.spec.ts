@@ -312,7 +312,8 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(defaultMode).toHaveValue('standard');
   await defaultMode.selectOption('automatic');
   const saved = page.waitForResponse(
-    (response) => response.request().method() === 'PATCH' && response.url().endsWith('/settings/plugins/approval'),
+    (response) =>
+      response.request().method() === 'PATCH' && response.url().endsWith('/settings/plugins/approval'),
   );
   await page.getByRole('button', { name: 'Save configuration', exact: true }).click();
   expect((await saved).ok()).toBe(true);

@@ -79,7 +79,8 @@ export function conversationMode<T extends string, View extends string = T>(
   );
   ctx.on('conversation/initialize', async (workspace, id) => {
     const mode = draftModes.get(workspace);
-    if (mode !== undefined && mode !== initial()) await browserRequest(ctx, path(id), payload('PATCH', { mode }));
+    if (mode !== undefined && mode !== initial())
+      await browserRequest(ctx, path(id), payload('PATCH', { mode }));
     draftModes.delete(workspace);
   });
   return {

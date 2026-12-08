@@ -98,13 +98,17 @@ test('the configured default applies only to new conversations', async (t) => {
   const ctx = app.runtime.ctx;
   const sessions = ctx.harnessSessions;
   const existing = sessions.create();
-  await app.runtime.configuration.update({ plugins: [{ id: 'approval', config: { defaultMode: 'automatic' } }] });
+  await app.runtime.configuration.update({
+    plugins: [{ id: 'approval', config: { defaultMode: 'automatic' } }],
+  });
   assert.equal(ctx.harnessApprovals.getMode(existing.id), 'standard');
   const fresh = sessions.create();
   assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'automatic');
   const oldFork = await sessions.fork({ sessionId: existing.id, entryId: null });
   assert.equal(ctx.harnessApprovals.getMode(oldFork.id), 'standard');
-  await app.runtime.configuration.update({ plugins: [{ id: 'approval', config: { defaultMode: 'standard' } }] });
+  await app.runtime.configuration.update({
+    plugins: [{ id: 'approval', config: { defaultMode: 'standard' } }],
+  });
   assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'automatic');
   const fork = await sessions.fork({ sessionId: fresh.id, entryId: null });
   assert.equal(ctx.harnessApprovals.getMode(fork.id), 'automatic');

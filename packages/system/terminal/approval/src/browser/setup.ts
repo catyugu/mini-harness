@@ -67,7 +67,8 @@ function registerControl(ctx: Context) {
         function render() {
           const current = mode.get();
           trigger.disabled = current === undefined;
-          trigger.title = 'Approval: ' + (options.find(({ value }) => value === current)?.label ?? 'Unavailable');
+          trigger.title =
+            'Approval: ' + (options.find(({ value }) => value === current)?.label ?? 'Unavailable');
           trigger.setAttribute('aria-label', trigger.title);
           choices.forEach((choice, index) => {
             choice.setAttribute('aria-selected', String(options[index].value === current));
