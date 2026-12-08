@@ -66,7 +66,10 @@ function retrySubmission(registry: Sessions, run: RunInfo) {
     const { selection } = input;
     return {
       original: input.presentation,
-      ...(selection && { model: selection.model, thinkingLevel: selection.thinkingLevel ?? 'default' as const }),
+      ...(selection && {
+        model: selection.model,
+        thinkingLevel: selection.thinkingLevel ?? ('default' as const),
+      }),
     };
   }
 }

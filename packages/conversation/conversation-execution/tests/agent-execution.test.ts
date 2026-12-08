@@ -164,7 +164,10 @@ function queueInput(
   id: string,
   text: string,
   mode: InboxItem['mode'],
-  { attachments = [], ...options }: Pick<InboxItem, 'model' | 'thinkingLevel'> & { attachments?: Attachment[] } = {},
+  {
+    attachments = [],
+    ...options
+  }: Pick<InboxItem, 'model' | 'thinkingLevel'> & { attachments?: Attachment[] } = {},
 ) {
   const log = sessions.log(id);
   const model = options.model ?? projectTimeline(log).model;
@@ -447,8 +450,12 @@ test('identical queued text preserves each attachment identity and is delivered 
   });
   await ready;
   const data = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
-  await queueInput(sessions, record.id, 'Same text', 'queue', { attachments: [{ name: 'first.png', mimeType: 'image/png', data }] });
-  await queueInput(sessions, record.id, 'Same text', 'queue', { attachments: [{ name: 'second.png', mimeType: 'image/png', data }] });
+  await queueInput(sessions, record.id, 'Same text', 'queue', {
+    attachments: [{ name: 'first.png', mimeType: 'image/png', data }],
+  });
+  await queueInput(sessions, record.id, 'Same text', 'queue', {
+    attachments: [{ name: 'second.png', mimeType: 'image/png', data }],
+  });
   release();
   await run;
   const users = projectTimeline(sessions.log(record.id))
