@@ -42,7 +42,7 @@ export function conversationMode<T extends string, View extends string = T>(
       changed();
     }
   }
-  function update(mode: View | undefined) {
+  function update(mode?: View) {
     if (persisted === mode) return;
     persisted = mode;
     changed();
@@ -58,7 +58,7 @@ export function conversationMode<T extends string, View extends string = T>(
       if (!signal.aborted && request === revision) update(mode);
     } catch (error) {
       if (!signal.aborted && request === revision) {
-        update(undefined);
+        update();
         throw error;
       }
     }

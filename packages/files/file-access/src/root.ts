@@ -160,10 +160,8 @@ class RootedFiles implements RootedFileAccess {
 
   async entries(path: string = this.cwd, signal?: AbortSignal) {
     const dir = await this.location(path);
-    return directoryEntries(
-      await this.files.opendir(dir),
-      (name) => Boolean(this.exclude?.(resolve(dir, name))),
-      signal,
+    return directoryEntries(await this.files.opendir(dir), signal, (name) =>
+      Boolean(this.exclude?.(resolve(dir, name))),
     );
   }
 }

@@ -45,16 +45,16 @@ test('four default roots override by priority and keep the user home independent
     (await loader.list(cwd)).map(({ name }) => name),
     ['review', 'skill-0', 'skill-1', 'skill-2', 'skill-3'],
   );
-  assert.equal((await loader.load(cwd, 'review')).description, 'Review the task with care');
-  const invocation = await loader.invocation(cwd, 'Please /skill:review inspect the change');
+  assert.equal((await loader.load('review', cwd)).description, 'Review the task with care');
+  const invocation = await loader.invocation('Please /skill:review inspect the change', cwd);
   assert.equal(invocation?.task, 'Please inspect the change');
   assert.match(invocation?.instruction ?? '', /Instructions 3/);
   for (const [index, path] of [...paths.entries()].reverse()) {
-    assert.equal((await loader.load(cwd, 'review')).content, 'Instructions ' + index);
+    assert.equal((await loader.load('review', cwd)).content, 'Instructions ' + index);
     rmSync(path, { recursive: true });
   }
-  assert.equal(await loader.invocation(cwd, 'ordinary prompt'), undefined);
-  await assert.rejects(loader.invocation(cwd, '/skill:missing'), /Unknown skill/);
+  assert.equal(await loader.invocation('ordinary prompt', cwd), undefined);
+  await assert.rejects(loader.invocation('/skill:missing', cwd), /Unknown skill/);
 });
 
 test('root, parent and directory links are followed once per file, including Windows junctions', async (t) => {

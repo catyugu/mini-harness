@@ -55,7 +55,7 @@ export function explicitFileReader(native: FileAccessPort, cwd: string): FileRea
     async entries(path = '.', signal) {
       const target = resolve(cwd, path);
       if (!(await statPath(native, target)).isDirectory()) throw new FileTypeError('not-directory');
-      return directoryEntries(await native.opendir(target), undefined, signal);
+      return directoryEntries(await native.opendir(target), signal);
     },
   };
 }
@@ -86,8 +86,8 @@ export async function* fileChunks(open: () => Promise<FileHandle>, signal?: Abor
 
 export async function directoryEntries(
   directory: Dir,
-  exclude?: (name: string) => boolean,
   signal?: AbortSignal,
+  exclude?: (name: string) => boolean,
 ) {
   const result: { name: string; directory: boolean }[] = [];
   for await (const entry of directory) {
