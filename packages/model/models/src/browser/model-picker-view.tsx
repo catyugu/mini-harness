@@ -149,12 +149,7 @@ export function ModelPicker({
         <span className="ui-truncate">{selected?.name ?? (choice?.id || emptyLabel)}</span>
         <Icon name="chevron" />
       </Button>
-      <div
-        ref={panel}
-        id={listId + '-picker'}
-        className="ui-popover model-picker"
-        popover="auto"
-      >
+      <div ref={panel} id={listId + '-picker'} className="ui-popover model-picker" popover="auto">
         <input
           ref={input}
           className="model-search ui-input"
