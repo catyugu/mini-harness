@@ -40,41 +40,37 @@ export function setup(ctx: Context) {
     });
   }
 
-  ctx.effect(() => changes.register('plugins'));
+  changes.register('plugins');
   ctx.on('internal/status', refreshAfterStatus, { global: true });
   ctx.on('loader/settled', () => refresh(true));
 
   const bootstrap = (): BrowserProfile =>
     structuredClone({ ...publication.bootstrap, epoch, revision: changes.snapshot().revisions.plugins ?? 0 });
   ctx.provide('harnessGateway', { bootstrap, asset: (pathname) => publication.assets.get(pathname) });
-  ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/bootstrap', bootstrap));
-  ctx.effect(() =>
-    ctx.harnessRoutes.register('PATCH', '/api/settings/plugins/:id', async ({ body, params, signal }) => {
-      const { id } = params;
-      if (
-        !publication.bootstrap.ui.some((entry) => entry.id === id) ||
-        !loader.get(id)?.module?.plugin.Config
-      )
-        throw new DomainError('not_found', 'Plugin settings are unavailable');
-      const config: unknown = await body();
-      const fields = publicConfig(loader.get(id)?.module?.metadata);
-      if (
-        !config ||
-        typeof config !== 'object' ||
-        Array.isArray(config) ||
-        Object.keys(config).some((key) => !fields.includes(key))
-      )
-        throw new DomainError('invalid_input', 'Only public plugin settings can be edited here');
-      await ctx.harnessProfile.patchConfig([id], config as Record<string, unknown>, signal);
-      return bootstrap();
-    }),
-  );
-  ctx.effect(() =>
-    ctx.harnessRoutes.register('GET', '/api/changes', ({ response }) => {
-      const { send } = eventStream(response);
-      response.once('close', changes.subscribe(send));
-      send(changes.snapshot());
-    }),
-  );
+  ctx.harnessRoutes.register('GET', '/api/bootstrap', bootstrap);
+  ctx.harnessRoutes.register('PATCH', '/api/settings/plugins/:id', async ({ body, params, signal }) => {
+    const { id } = params;
+    if (
+      !publication.bootstrap.ui.some((entry) => entry.id === id) ||
+      !loader.get(id)?.module?.plugin.Config
+    )
+      throw new DomainError('not_found', 'Plugin settings are unavailable');
+    const config: unknown = await body();
+    const fields = publicConfig(loader.get(id)?.module?.metadata);
+    if (
+      !config ||
+      typeof config !== 'object' ||
+      Array.isArray(config) ||
+      Object.keys(config).some((key) => !fields.includes(key))
+    )
+      throw new DomainError('invalid_input', 'Only public plugin settings can be edited here');
+    await ctx.harnessProfile.patchConfig([id], config as Record<string, unknown>, signal);
+    return bootstrap();
+  });
+  ctx.harnessRoutes.register('GET', '/api/changes', ({ response }) => {
+    const { send } = eventStream(response);
+    response.once('close', changes.subscribe(send));
+    send(changes.snapshot());
+  });
   refresh();
 }

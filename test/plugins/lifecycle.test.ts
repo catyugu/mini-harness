@@ -351,25 +351,20 @@ test('ordinary routes and upgrades drain on unload and can request their own rem
       `
 export const inject = ["harnessRoutes","harnessUpgrades","harnessProfile"];
 export const apply = (ctx) => {
-      ctx.effect(() => {
+      ctx.effect(function* () {
+        yield () => mark('app:disposed');
         const routes = ctx.harnessRoutes;
-        const dispose = [
-          routes.register('GET', '/api/extensions/drain/wait', ({ signal }) => wait('http', signal)),
-          routes.register('POST', '/api/extensions/drain/body', async ({ body }) => {
-            mark('body:entered');
-            try { return await body(); }
-            finally { mark('body:drained'); }
-          }),
-          routes.register('POST', '/api/extensions/drain/disable', async ({ signal }) => {
-            await ctx.harnessProfile.update({ plugins: [{ id: 'drain', disabled: true }] }, signal);
-            return { disabled: true };
-          }),
-          ctx.harnessUpgrades.register('/api/extensions/drain/socket', async (_request, _socket, _head, signal) => wait('ws', signal)),
-        ];
-        return async () => {
-          await Promise.all(dispose.map(fn => fn()));
-          mark('app:disposed');
-        };
+        yield routes.register('GET', '/api/extensions/drain/wait', ({ signal }) => wait('http', signal));
+        yield routes.register('POST', '/api/extensions/drain/body', async ({ body }) => {
+          mark('body:entered');
+          try { return await body(); }
+          finally { mark('body:drained'); }
+        });
+        yield routes.register('POST', '/api/extensions/drain/disable', async ({ signal }) => {
+          await ctx.harnessProfile.update({ plugins: [{ id: 'drain', disabled: true }] }, signal);
+          return { disabled: true };
+        });
+        yield ctx.harnessUpgrades.register('/api/extensions/drain/socket', async (_request, _socket, _head, signal) => wait('ws', signal));
       });
     };
 `,
@@ -382,12 +377,9 @@ export const apply = (ctx) => {
       `
 export const inject = ["harnessRoutes"];
 export const apply = (ctx) => {
-      ctx.effect(() => {
-        const dispose = ctx.harnessRoutes.register('POST', '/api/scoped-drain/wait', ({ signal }) => wait('scope', signal));
-        return async () => {
-          await dispose();
-          mark('scope:disposed');
-        };
+      ctx.effect(function* () {
+        yield () => mark('scope:disposed');
+        yield ctx.harnessRoutes.register('POST', '/api/scoped-drain/wait', ({ signal }) => wait('scope', signal));
       });
     };
 `,

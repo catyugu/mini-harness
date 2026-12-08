@@ -82,69 +82,61 @@ export function apply(ctx: Context) {
       };
     },
   });
-  ctx.effect(() =>
-    routes.register('POST', '/api/extensions/task-notes/cancel-follow-up', async ({ body }) => {
-      const { runId } = await body();
+  routes.register('POST', '/api/extensions/task-notes/cancel-follow-up', async ({ body }) => {
+    const { runId } = await body();
+    return {
+      cancelled: typeof runId === 'string' && (followUps.get(runId)?.() ?? false),
+    };
+  });
+  routes.register('GET', '/api/extensions/task-notes/smoke', () => ({
+    label: label,
+    ready: data.read('seen', false),
+    credential: hasCredential(),
+  }));
+  routes.register('PUT', '/api/extensions/task-notes/credential', async ({ body }) => {
+    const token = (await body())?.token;
+    if (typeof token !== 'string' || !token.trim())
+      throw new HttpError('invalid_input', 'Enter a service token');
+    secrets.write('service-token', token);
+    return { credential: hasCredential() };
+  });
+  routes.register('POST', '/api/extensions/task-notes/follow-up', async ({ body, signal }) => {
+    const { parentId, message } = (await body()) ?? {};
+    if (
+      typeof parentId !== 'string' ||
+      typeof message !== 'string' ||
+      !message.trim() ||
+      !sessions.get(parentId)
+    )
+      throw new HttpError('invalid_input', 'Provide a parent conversation and a follow-up message');
+    const scope = `session:${parentId}` as const;
+    const context = await ctx.harnessProfileScopes.resolve(scope, signal);
+    const models: ModelCatalogPort | undefined = context.get('harnessModels');
+    if (!models) throw new Error('Model catalog is unavailable');
+    const model = execution.history(parentId)?.model;
+    if (!model || !models.resolve(model))
+      throw new HttpError('invalid_input', 'Send a message to the parent conversation first');
+    const child = await sessions.create({ ownerId: parentId, title: 'Task follow-up' });
+    execution.send(child.id, {
+      message,
+      model,
+      origin: { source: 'plugin', senderSessionId: parentId },
+    });
+    const run = execution.currentRun(child.id);
+    if (!run) throw new Error('The follow-up could not start');
+    followUps.set(run.id, run.cancel);
+    try {
+      await ctx.harnessTasks.wait(run.id, signal);
+      const outcome = execution.result(child.id, run.id);
+      if (!outcome) throw new Error('Missing follow-up outcome');
       return {
-        cancelled: typeof runId === 'string' && (followUps.get(runId)?.() ?? false),
+        childId: child.id,
+        runId: run.id,
+        state: outcome.run.state,
+        text: outcome.answer,
       };
-    }),
-  );
-  ctx.effect(() =>
-    routes.register('GET', '/api/extensions/task-notes/smoke', () => ({
-      label: label,
-      ready: data.read('seen', false),
-      credential: hasCredential(),
-    })),
-  );
-  ctx.effect(() =>
-    routes.register('PUT', '/api/extensions/task-notes/credential', async ({ body }) => {
-      const token = (await body())?.token;
-      if (typeof token !== 'string' || !token.trim())
-        throw new HttpError('invalid_input', 'Enter a service token');
-      secrets.write('service-token', token);
-      return { credential: hasCredential() };
-    }),
-  );
-  ctx.effect(() =>
-    routes.register('POST', '/api/extensions/task-notes/follow-up', async ({ body, signal }) => {
-      const { parentId, message } = (await body()) ?? {};
-      if (
-        typeof parentId !== 'string' ||
-        typeof message !== 'string' ||
-        !message.trim() ||
-        !sessions.get(parentId)
-      )
-        throw new HttpError('invalid_input', 'Provide a parent conversation and a follow-up message');
-      const scope = `session:${parentId}` as const;
-      const context = await ctx.harnessProfileScopes.resolve(scope, signal);
-      const models: ModelCatalogPort | undefined = context.get('harnessModels');
-      if (!models) throw new Error('Model catalog is unavailable');
-      const model = execution.history(parentId)?.model;
-      if (!model || !models.resolve(model))
-        throw new HttpError('invalid_input', 'Send a message to the parent conversation first');
-      const child = await sessions.create({ ownerId: parentId, title: 'Task follow-up' });
-      execution.send(child.id, {
-        message,
-        model,
-        origin: { source: 'plugin', senderSessionId: parentId },
-      });
-      const run = execution.currentRun(child.id);
-      if (!run) throw new Error('The follow-up could not start');
-      followUps.set(run.id, run.cancel);
-      try {
-        await ctx.harnessTasks.wait(run.id, signal);
-        const outcome = execution.result(child.id, run.id);
-        if (!outcome) throw new Error('Missing follow-up outcome');
-        return {
-          childId: child.id,
-          runId: run.id,
-          state: outcome.run.state,
-          text: outcome.answer,
-        };
-      } finally {
-        followUps.delete(run.id);
-      }
-    }),
-  );
+    } finally {
+      followUps.delete(run.id);
+    }
+  });
 }

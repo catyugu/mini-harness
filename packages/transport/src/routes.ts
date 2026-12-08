@@ -37,6 +37,7 @@ export interface RouteRequest {
 export type RouteHandler = (request: RouteRequest) => unknown | Promise<unknown>;
 
 export interface RoutePort {
+  /** Owned by the calling Fiber; disposal withdraws admission and drains requests. */
   register(method: string, path: string, handler: RouteHandler): () => Promise<void>;
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | undefined;
 }
@@ -71,6 +72,7 @@ declare module 'mini-harness/cordis' {
 }
 
 export interface UpgradePort {
+  /** Owned by the calling Fiber; disposal closes and drains accepted upgrades. */
   register(path: string, handler: UpgradeHandler): () => Promise<void>;
   dispatch(
     path: string,

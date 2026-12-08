@@ -1,5 +1,7 @@
 # Transport
 
+Route, upgrade and projection-domain registrations are owned by the calling Fiber. Register directly; early withdrawal drains accepted work. RequestWork retains transport-specific cancellation and permits a configuration request to withdraw its own route without joining itself.
+
 Provides HTTP route and upgrade registration, request lifetimes, and projection-change notices. Transport owns routing and request lifetimes. Feature plugins own payload validation and domain operations. [UI Gateway](../web/ui-gateway/README.md) owns the Web listener and authentication.
 
 ## Native composition and public API
@@ -15,12 +17,10 @@ import { HttpReply } from 'mini-harness/transport';
 export const inject = ['harnessRoutes'];
 
 export function apply(ctx: Context) {
-  ctx.effect(() =>
-    ctx.harnessRoutes.register(
-      'GET',
-      '/api/extensions/example/status',
-      () => new HttpReply(200, { ready: true }),
-    ),
+  ctx.harnessRoutes.register(
+    'GET',
+    '/api/extensions/example/status',
+    () => new HttpReply(200, { ready: true }),
   );
 }
 ```

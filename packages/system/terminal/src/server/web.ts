@@ -7,6 +7,6 @@ export default {
   inject: ['harnessRoutes', 'harnessTerminal'],
   apply(ctx: Context) {
     const routes: RoutePort = ctx.harnessRoutes;
-    ctx.effect(() => routes.register('GET', '/api/shell/dialects', ctx.harnessTerminal.dialects));
+    routes.register('GET', '/api/shell/dialects', ctx.harnessTerminal.dialects);
   },
 } satisfies Plugin.Object;

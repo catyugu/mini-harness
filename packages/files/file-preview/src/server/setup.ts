@@ -15,18 +15,14 @@ export function setup(ctx: Context) {
     };
     prompt.harnessPrompt.register(workspaceLinks);
   });
-  ctx.effect(() =>
-    routes.register('GET', '/api/workspaces/:id/files/preview', async ({ params, url, signal }) => {
-      const { files } = await workspaceFiles(ctx, params.id, url.searchParams.get('sessionId'), signal);
-      const path = url.searchParams.get('path') ?? '.';
-      return workspacePreview(files, path, signal);
-    }),
-  );
-  ctx.effect(() =>
-    routes.register('GET', '/api/workspaces/:id/files/download', async ({ params, url, signal }) => {
-      const { files } = await workspaceFiles(ctx, params.id, url.searchParams.get('sessionId'), signal);
-      const path = url.searchParams.get('path') ?? '.';
-      return workspaceOriginal(files, path, signal);
-    }),
-  );
+  routes.register('GET', '/api/workspaces/:id/files/preview', async ({ params, url, signal }) => {
+    const { files } = await workspaceFiles(ctx, params.id, url.searchParams.get('sessionId'), signal);
+    const path = url.searchParams.get('path') ?? '.';
+    return workspacePreview(files, path, signal);
+  });
+  routes.register('GET', '/api/workspaces/:id/files/download', async ({ params, url, signal }) => {
+    const { files } = await workspaceFiles(ctx, params.id, url.searchParams.get('sessionId'), signal);
+    const path = url.searchParams.get('path') ?? '.';
+    return workspaceOriginal(files, path, signal);
+  });
 }

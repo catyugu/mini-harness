@@ -6,9 +6,7 @@ export const inject = ['exampleGreeting', 'harnessRoutes'];
 export function apply(ctx: Context) {
   const greeting: Greeting = ctx.exampleGreeting;
   const routes: RoutePort = ctx.harnessRoutes;
-  ctx.effect(() =>
-    routes.register('GET', '/api/greeting/hello/:name', ({ params }) => ({
-      greeting: greeting.greet(params.name) + (ctx.get('exampleSuffix') ?? ''),
-    })),
-  );
+  routes.register('GET', '/api/greeting/hello/:name', ({ params }) => ({
+    greeting: greeting.greet(params.name) + (ctx.get('exampleSuffix') ?? ''),
+  }));
 }

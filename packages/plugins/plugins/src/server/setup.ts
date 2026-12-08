@@ -51,13 +51,11 @@ function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?:
 }
 
 export function setup(ctx: Context) {
-  const add = (method: string, path: string, handler: Parameters<typeof ctx.harnessRoutes.register>[2]) =>
-    ctx.effect(() => ctx.harnessRoutes.register(method, path, handler));
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
   const gateway = ctx.harnessGateway;
 
-  add('GET', '/api/plugins/diagnostics', () =>
+  ctx.harnessRoutes.register('GET', '/api/plugins/diagnostics', () =>
     [...loader.values()].flatMap(({ active, options, fiber }) => {
       if (!active || !fiber || options.id.startsWith('@') || options.module === 'cordis:group') return [];
       return [
@@ -76,7 +74,7 @@ export function setup(ctx: Context) {
       ];
     }),
   );
-  add('GET', '/api/plugins', (): PluginMetadata[] => {
+  ctx.harnessRoutes.register('GET', '/api/plugins', (): PluginMetadata[] => {
     const { ui, errors } = gateway.bootstrap();
     const published = new Set(ui.map(({ id }) => id));
     return profile.settings.plugins.map((declaration) => {

@@ -14,18 +14,16 @@ export default {
 function setupRoutes(ctx: Context) {
   const routes: RoutePort = ctx.harnessRoutes;
   const { harnessSkills: skills, harnessWorkspaces: workspaces, harnessSessions: sessions } = ctx;
-  ctx.effect(() =>
-    routes.register('GET', '/api/workspaces/:id/skills', async ({ params, url, signal }) => {
-      const workspace = workspaces.get(params.id);
-      const sessionId = url.searchParams.get('sessionId');
-      if (sessionId) {
-        if (sessions.get(sessionId)?.workspaceId !== workspace.id)
-          throw new DomainError('not_found', 'Conversation not found');
-        await ctx.harnessProfileScopes.resolve(`session:${sessionId}`, signal);
-        signal.throwIfAborted();
-        return skills.list(sessions.workspacePath(sessionId));
-      }
-      return skills.list(workspaces.resolveRoot(workspace.path, workspace.id));
-    }),
-  );
+  routes.register('GET', '/api/workspaces/:id/skills', async ({ params, url, signal }) => {
+    const workspace = workspaces.get(params.id);
+    const sessionId = url.searchParams.get('sessionId');
+    if (sessionId) {
+      if (sessions.get(sessionId)?.workspaceId !== workspace.id)
+        throw new DomainError('not_found', 'Conversation not found');
+      await ctx.harnessProfileScopes.resolve(`session:${sessionId}`, signal);
+      signal.throwIfAborted();
+      return skills.list(sessions.workspacePath(sessionId));
+    }
+    return skills.list(workspaces.resolveRoot(workspace.path, workspace.id));
+  });
 }

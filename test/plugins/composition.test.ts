@@ -160,17 +160,17 @@ export const apply = (ctx, config) => {
       ctx.provide('exampleGreeting', { greet: (name) => workspaceId + ':' + name });
       const sessions = ctx.harnessSessions;
       const prefix = '/api/workspace-greeting/' + workspaceId;
-      ctx.effect(() => ctx.harnessRoutes.register('POST', prefix + '/start', () => sessions.create({ title: 'Scoped root', workspaceId })));
-      ctx.effect(() => ctx.harnessRoutes.register('POST', prefix + '/tools', async ({ body }) => {
+      ctx.harnessRoutes.register('POST', prefix + '/start', () => sessions.create({ title: 'Scoped root', workspaceId }));
+      ctx.harnessRoutes.register('POST', prefix + '/tools', async ({ body }) => {
         const { input: id } = await body();
         return ctx.harnessTools.list({ resourceId: id, scope: sessions.runScope(id) }).map(({ name }) => name);
-      }));
-      ctx.effect(() => ctx.harnessRoutes.register('POST', prefix + '/lookup', async ({ body }) => sessions.get((await body()).input)));
-      ctx.effect(() => ctx.harnessRoutes.register('POST', prefix + '/greet', async ({ body }) => {
+      });
+      ctx.harnessRoutes.register('POST', prefix + '/lookup', async ({ body }) => sessions.get((await body()).input));
+      ctx.harnessRoutes.register('POST', prefix + '/greet', async ({ body }) => {
         const { input } = await body();
         ctx.harnessPluginData.write('seen', input);
         return { workspaceId, input };
-      }));
+      });
     };
 `,
   );

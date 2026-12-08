@@ -41,7 +41,7 @@ export function setupQuestions(ctx: Context) {
     harnessRoutes: routes,
   } = ctx;
   const changed = (id: string) => changes.invalidate('questions', id);
-  ctx.effect(() => changes.register('questions'));
+  changes.register('questions');
   ctx.on('conversation/input-restriction-changed', changed);
   ctx.on('runs/ended', ({ sessionId, state }) => {
     if (state === 'interrupted') changed(sessionId);
@@ -149,20 +149,16 @@ export function setupQuestions(ctx: Context) {
     });
   }
 
-  ctx.effect(() =>
-    routes.register('GET', '/api/sessions/:id/questions', ({ params: { id } }): QuestionsSnapshot => {
-      sessions.assertAvailable(id);
-      return {
-        batches: batches(id),
-        blocked: Boolean(execution.inputRestriction(id)),
-        time: Date.now(),
-      };
-    }),
-  );
-  ctx.effect(() =>
-    routes.register('POST', '/api/sessions/:id/questions', async ({ params: { id }, body }) => {
-      answer(id, await body());
-      return { ok: true };
-    }),
-  );
+  routes.register('GET', '/api/sessions/:id/questions', ({ params: { id } }): QuestionsSnapshot => {
+    sessions.assertAvailable(id);
+    return {
+      batches: batches(id),
+      blocked: Boolean(execution.inputRestriction(id)),
+      time: Date.now(),
+    };
+  });
+  routes.register('POST', '/api/sessions/:id/questions', async ({ params: { id }, body }) => {
+    answer(id, await body());
+    return { ok: true };
+  });
 }

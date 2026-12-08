@@ -1,3 +1,4 @@
+import { Service } from 'mini-harness/cordis';
 import { METHODS, type IncomingMessage, type ServerResponse } from 'node:http';
 import { RequestWork } from './request-work.ts';
 import { HttpError, HttpReply, type RouteHandler, type RoutePort } from './routes.ts';
@@ -63,36 +64,39 @@ export class RouteRegistry implements RoutePort {
   >();
 
   register(method: string, path: string, handler: RouteHandler) {
-    if (!METHODS.includes(method) || !/^\/[a-zA-Z0-9_:/-]+$/.test(path))
-      throw new Error('Invalid route: ' + method + ' ' + path);
-    const key = method + ' ' + path;
-    if (this.routes.has(key)) throw new Error('Duplicate route: ' + key);
-    const names: string[] = [];
-    const parts = path
-      .split('/')
-      .slice(1)
-      .map((segment) => {
-        if (segment.startsWith(':')) {
-          if (!/^:[a-zA-Z][a-zA-Z0-9_]*$/.test(segment)) throw new Error('Invalid route parameter');
-          names.push(segment.slice(1));
-          return '([^/]+)';
-        }
-        if (!/^[a-zA-Z0-9_-]+$/.test(segment)) throw new Error('Invalid route segment');
-        return segment;
-      });
-    const entry = {
-      path,
-      pattern: new RegExp('^/' + parts.join('/') + '$'),
-      names,
-      literal: names.length === 0,
-      handler,
-      work: new RequestWork(),
-    };
-    this.routes.set(key, entry);
-    return async () => {
-      if (this.routes.get(key) === entry) this.routes.delete(key);
-      await entry.work.close(new HttpError('invalid_input', 'Route is no longer available'));
-    };
+    return Service.caller(this).effect(() => {
+      this.admission.signal.throwIfAborted();
+      if (!METHODS.includes(method) || !/^\/[a-zA-Z0-9_:/-]+$/.test(path))
+        throw new Error('Invalid route: ' + method + ' ' + path);
+      const key = method + ' ' + path;
+      if (this.routes.has(key)) throw new Error('Duplicate route: ' + key);
+      const names: string[] = [];
+      const parts = path
+        .split('/')
+        .slice(1)
+        .map((segment) => {
+          if (segment.startsWith(':')) {
+            if (!/^:[a-zA-Z][a-zA-Z0-9_]*$/.test(segment)) throw new Error('Invalid route parameter');
+            names.push(segment.slice(1));
+            return '([^/]+)';
+          }
+          if (!/^[a-zA-Z0-9_-]+$/.test(segment)) throw new Error('Invalid route segment');
+          return segment;
+        });
+      const entry = {
+        path,
+        pattern: new RegExp('^/' + parts.join('/') + '$'),
+        names,
+        literal: names.length === 0,
+        handler,
+        work: new RequestWork(),
+      };
+      this.routes.set(key, entry);
+      return async () => {
+        if (this.routes.get(key) === entry) this.routes.delete(key);
+        await entry.work.close(new HttpError('invalid_input', 'Route is no longer available'));
+      };
+    });
   }
 
   seal() {

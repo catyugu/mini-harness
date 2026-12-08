@@ -16,23 +16,19 @@ function setupRoutes(ctx: Context) {
   const permissions: ConversationPermissions = ctx.harnessConversationPermissions;
   const { harnessChanges: changes, harnessSessions: sessions } = ctx;
   const path = '/api/sessions/:id/permissions';
-  ctx.effect(() => changes.register('conversation-permissions'));
+  changes.register('conversation-permissions');
   ctx.on('conversation/permission-changed', (id) => changes.invalidate('conversation-permissions', id));
-  ctx.effect(() =>
-    routes.register('GET', path, ({ params }) => {
-      sessions.assertAvailable(params.id);
-      return permissions.effective(params.id);
-    }),
-  );
-  ctx.effect(() =>
-    routes.register('PATCH', path, async ({ params, body }) => {
-      const permission: unknown = (await body())?.mode;
-      if (permission !== 'normal' && permission !== 'readOnly')
-        throw new HttpError('invalid_input', 'Choose Normal or Read-only tool access');
-      if (permission === 'normal' && permissions.effective(params.id) === 'inheritedReadOnly')
-        throw new HttpError('conflict', 'Tool access is restricted by a parent conversation');
-      permissions.set(params.id, permission);
-      return permissions.effective(params.id);
-    }),
-  );
+  routes.register('GET', path, ({ params }) => {
+    sessions.assertAvailable(params.id);
+    return permissions.effective(params.id);
+  });
+  routes.register('PATCH', path, async ({ params, body }) => {
+    const permission: unknown = (await body())?.mode;
+    if (permission !== 'normal' && permission !== 'readOnly')
+      throw new HttpError('invalid_input', 'Choose Normal or Read-only tool access');
+    if (permission === 'normal' && permissions.effective(params.id) === 'inheritedReadOnly')
+      throw new HttpError('conflict', 'Tool access is restricted by a parent conversation');
+    permissions.set(params.id, permission);
+    return permissions.effective(params.id);
+  });
 }

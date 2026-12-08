@@ -1,3 +1,4 @@
+import { Service } from 'mini-harness/cordis';
 import type { ProjectionNotice } from './shared/projection-notice.ts';
 
 import type { ChangesListener, ProjectionPort } from './projection-api.ts';
@@ -7,13 +8,15 @@ export class ProjectionChanges implements ProjectionPort {
   private readonly listeners = new Set<ChangesListener>();
 
   register(domain: string) {
-    let state = this.domains.get(domain);
-    if (!state) this.domains.set(domain, (state = { mounts: 0, revision: 0 }));
-    state.mounts++;
-    const registered = state;
-    return () => {
-      registered.mounts--;
-    };
+    return Service.caller(this).effect(() => {
+      let state = this.domains.get(domain);
+      if (!state) this.domains.set(domain, (state = { mounts: 0, revision: 0 }));
+      state.mounts++;
+      const registered = state;
+      return () => {
+        registered.mounts--;
+      };
+    });
   }
 
   invalidate(domain: string, resourceId?: string) {

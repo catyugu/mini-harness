@@ -260,7 +260,7 @@ async function checkPackage() {
       const upgrade: UpgradeHandler = (_request, socket, _head, signal) => {
         if (signal.aborted) socket.destroy();
       };
-      ctx.effect(() => ctx.harnessUpgrades.register('/api/example/updates', upgrade));
+      ctx.harnessUpgrades.register('/api/example/updates', upgrade);
 
       ctx.effect(() => ctx.miniSlots.register('example.panel', render, { key: 'example' }));
       // @ts-expect-error The contribution must be an element or a renderer.
