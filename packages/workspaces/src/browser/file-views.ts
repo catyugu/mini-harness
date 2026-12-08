@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { workspaceRoute } from './route.ts';
 import type { Context } from 'mini-harness/cordis';
 
@@ -12,24 +13,51 @@ export function fileRoute(scope: WorkspaceView, route: string, query: Record<str
   return workspaceRoute(scope.workspaceId, route) + '?' + params;
 }
 
-export function refreshOnFileChange(
+export function useFileRead<T>(
   ctx: Context,
-  scope: WorkspaceView,
-  root: HTMLElement,
   signal: AbortSignal,
-  load: () => void,
+  active: boolean,
+  fetch: (signal: AbortSignal) => Promise<T>,
+  workspace?: string,
 ) {
-  const refresh = () => {
-    if (root.isConnected && !root.closest('[hidden], [inert]')) load();
-  };
-  const release = ctx.miniProjections.register('files', {
-    sync(_revision, reconnect, workspaceId) {
-      if (reconnect || !workspaceId || workspaceId === scope.workspaceId) refresh();
-    },
-  });
-  window.addEventListener('focus', refresh, { signal });
-  root.addEventListener('tab-activate', refresh, { signal });
-  signal.addEventListener('abort', release, { once: true });
+  const [snapshot, setSnapshot] = useState<{ data?: T; error?: string; pending: boolean }>({ pending: true });
+  const current = useRef<AbortController>(null);
+  const refresh = useCallback(() => {
+    if (signal.aborted || !active) return;
+    current.current?.abort();
+    const request = new AbortController();
+    current.current = request;
+    const lifetime = AbortSignal.any([signal, request.signal]);
+    setSnapshot((previous) => ({ ...previous, error: undefined, pending: true }));
+    void fetch(lifetime)
+      .then((data) => {
+        if (!lifetime.aborted) setSnapshot({ data, pending: false });
+      })
+      .catch((error) => {
+        if (!lifetime.aborted)
+          setSnapshot({ error: error instanceof Error ? error.message : String(error), pending: false });
+      });
+  }, [fetch, signal, active]);
+  useEffect(() => {
+    if (!active) return;
+    const lifetime = new AbortController();
+    const own = AbortSignal.any([signal, lifetime.signal]);
+    const release =
+      workspace &&
+      ctx.miniProjections.register('files', {
+        sync(_revision, reconnect, id) {
+          if (reconnect || !id || id === workspace) refresh();
+        },
+      });
+    if (workspace) window.addEventListener('focus', refresh, { signal: own });
+    refresh();
+    return () => {
+      lifetime.abort();
+      current.current?.abort();
+      if (release) release();
+    };
+  }, [ctx, signal, active, workspace, refresh]);
+  return { ...snapshot, refresh };
 }
 
 declare module 'mini-harness/cordis' {

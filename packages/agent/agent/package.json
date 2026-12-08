@@ -8,7 +8,7 @@
     "./limits": "./src/shared/limits.ts",
     "./plugin/agent": "./src/manifests/agent.ts",
     "./sdk/agent": "./src/api.ts",
-    "./plugin/agent-web": "./src/browser/setup.ts",
+    "./plugin/agent-web": "./src/browser/setup.tsx",
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
@@ -16,6 +16,7 @@
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*"
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1"
   }
 }

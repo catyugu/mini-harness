@@ -1,12 +1,12 @@
 # Add a UI component
 
-The browser runs its own Cordis graph. Start with the build-checked [Example panel](../examples/browser-panel/web.ts), which contributes a sidebar page, a dialog, a settings category and an assistant-message action. Its optional [composer renderer](../examples/browser-panel/web/composer.ts) demonstrates replacing presentation while sharing the existing draft/controller state.
+The browser runs its own Cordis graph. Start with the build-checked [Example panel](../examples/browser-panel/web.tsx), which contributes a sidebar page, a dialog, a settings category and an assistant-message action. Its optional [composer component](../examples/browser-panel/web/composer.tsx) demonstrates replacing presentation while sharing the existing draft/controller state.
 
 ## 1. Choose the owning extension point
 
 Use [UI Layout](../../packages/ui/ui-layout/README.md) for pages, dialogs and workspace tabs; [Conversation](../../packages/conversation/conversation/README.md) for message actions, history renderers and composer state; and [UI Slots](../../packages/ui/ui-slots/README.md) for a declared outlet. The [frontend reference](../subsystems/frontend.md) maps these owners.
 
-The example injects only the services it uses, imports controls from `mini-harness/ui-components`, and registers contributions inside `ctx.effect`. Its page and dialog live with the browser plugin. A slot renderer receives a fresh signal for each render; bind view listeners and subscriptions to that signal so replacement releases them.
+The example injects only the services it uses, imports controls from `mini-harness/ui-components`, and registers contributions inside `ctx.effect`. Its page and dialog live with the browser plugin. A slot component receives a signal for its selected instance. Subscribe to the owning service and bind view resources to the component lifetime.
 
 ## 2. Publish the browser entry
 

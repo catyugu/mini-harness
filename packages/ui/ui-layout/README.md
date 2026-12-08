@@ -10,23 +10,21 @@ Browser plugins import [`mini-harness/ui-layout`](src/browser/api.ts) and inject
 | ------------- | ------------------------------------------------------------------------------------------------------------- |
 | `miniPages`   | Register a page, contribute a page with navigation, and open a registered page or return to the conversation. |
 | `miniTabs`    | Register a typed tab renderer, contribute a workspace-panel entry, and open or inspect content.               |
-| `miniDialogs` | Create a mounted dialog and an explicit disposer.                                                             |
+| `miniDialogs` | Create a mounted dialog or request a confirmation.                                                            |
 | `miniHeader`  | Set the title.                                                                                                |
 | `miniLayout`  | Close the navigation drawer.                                                                                  |
 
-The [browser panel example](../../../docs/examples/browser-panel/web.ts) is a build-checked example of a page and dialog. For a workspace tab, register the type once in the plugin's lifetime and retain the returned handle:
+The [browser panel example](../../../docs/examples/browser-panel/web.tsx) is a build-checked example of a page and dialog. For a workspace tab, register the type once in the plugin's lifetime and retain the returned handle:
 
-```ts
+```tsx
 const notes = ctx.miniTabs.register<{ text: string }>('example.notes', {
   persistence: {
     save: ({ text }) => text,
     restore: (data) => (typeof data === 'string' ? { text: data } : undefined),
   },
   title: () => 'Notes',
-  create(data) {
-    const node = document.createElement('p');
-    node.textContent = data.text;
-    return node;
+  View({ data }) {
+    return <p>{data.text}</p>;
   },
 });
 
@@ -38,9 +36,9 @@ The fragment assumes a browser plugin injecting `miniTabs` and a valid workspace
 
 ## Ownership and lifecycle
 
-`layout` in the [web Profile](../../../profiles/web.yml) injects `miniSlots` and imports shared components and publishes the frame services. It declares application outlets such as `sidebar.actions`, `header.actions`, `app.body` and `dialog.root`; see the [slot declarations](src/browser/api.ts) for names and cardinality. In the desktop frame, the sidebar brand, main title and workspace panel controls share the same first-row alignment. The main header has a separate second row for context and actions. `header.context` contains flexible context and navigation content; `header.actions` contains independent action contributions. Both accept arbitrary DOM nodes; contributors own their visibility. Layout gives the header's remaining width to the shared action group. Contributions beyond that width move to a native popover and return inline as space becomes available. The frame derives actual widths and drawer modes from viewport space and user preferences, then projects those values to CSS and ARIA.
+`layout` in the [web Profile](../../../profiles/web.yml) injects `miniSlots` and imports shared components and publishes the frame services. It declares application outlets such as `sidebar.actions`, `header.actions`, `app.body` and `dialog.root`; see the [slot declarations](src/browser/api.ts) for names and cardinality. In the desktop frame, the sidebar brand, main title and workspace panel controls share the same first-row alignment. The main header has a separate second row for context and actions. `header.context` contains flexible context and navigation content; `header.actions` contains independent action contributions. Both accept React contributions; contributors own their visibility. Layout gives the header's remaining width to the shared action group. Contributions that do not fit are available through an ellipsis button. Only the overflowing suffix becomes a native popover; the same mounted controls return inline as space becomes available. The frame derives actual widths and drawer modes from viewport space and user preferences, then projects those values to CSS and ARIA.
 
-Page IDs are unique. `miniPages.register` and `contribute` are owned by the calling Fiber and return early disposers. Removing the selected page returns to the conversation. A dialog is mounted at creation, opened with its element's `showModal()`, and released on Fiber disposal or with its returned early disposer.
+Page IDs are unique. `miniPages.register` and `contribute` are owned by the calling Fiber and return early disposers. Removing the selected page returns to the conversation. A dialog accepts a component and exposes `open(data)` and `close()`. The caller owns the contribution and React owns the mounted content. Use `miniDialogs.confirm(message, { signal, title, confirmLabel })` for a confirmation; it resolves to `false` on cancellation or lifetime end.
 
 Tab types and panel entries belong to the registering Cordis fiber. Choose a stable, namespaced string for each type. A tab is identified by workspace, type and key. Opening the same identity selects the existing tab. An optional `signal` bounds the lifetime of a temporary tab.
 

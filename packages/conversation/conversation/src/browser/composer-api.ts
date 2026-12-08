@@ -26,7 +26,8 @@ export interface Completion {
   query: string;
   signal: AbortSignal;
   show(entries: Suggestion[], emptyText?: string): void;
-  replace(text: string): void;
+  /** Replace the token; complete keeps the new token available for further completion. */
+  replace(text: string, mode?: 'complete'): void;
 }
 export type Completer = (request: Completion) => void | Promise<void>;
 
@@ -37,9 +38,11 @@ export interface EditInput {
   expectedLeafId: string | null;
 }
 
+export type DraftAttachment = Readonly<Attachment> & { readonly key: number };
+
 export interface ComposerDraft {
   readonly text: string;
-  readonly attachments: readonly Readonly<Attachment>[];
+  readonly attachments: readonly DraftAttachment[];
   readonly options: Readonly<ModelOptions>;
   readonly revision?: {
     readonly expectedLeafId: string | null;
@@ -53,6 +56,7 @@ export interface ComposerDraft {
 
 export interface ComposerModel {
   draft(): ComposerDraft;
+  subscribe(listener: () => void): () => void;
   insert(text: string): void;
   setText(text: string, start?: number, end?: number): void;
   cursor(): number;
@@ -64,7 +68,7 @@ export interface ComposerModel {
   /** Submission and attachment failures are published on the originating draft. */
   send(): Promise<void>;
   retry(): Promise<void>;
-  matchCommands(query: string): ComposerCommand[];
+  isCommand(): boolean;
   completer(trigger: string): Completer | undefined;
   command(command: ComposerCommand): () => void;
   completion(trigger: string, complete: Completer): () => void;
@@ -83,6 +87,7 @@ declare module 'mini-harness/cordis' {
     'composer/before-send'(input: Readonly<RunSubmission>): string | undefined;
     'composer/delivery-changed'(): void;
     'composer/changed'(focus: boolean): void;
+    'composer/completions-changed'(): void;
     'composer/focus'(): void;
   }
 }

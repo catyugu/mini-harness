@@ -22,3 +22,8 @@
     color: #fca5ae;
   }
 }
+
+#viewRoot,
+.ui-contents {
+  display: contents;
+}

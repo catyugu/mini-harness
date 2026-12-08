@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { exportSessions, sessionNavigation } from '../navigation.ts';
+import { exportSessions, sessionNavigation } from '../navigation.tsx';
 
 export function registerNavigation(ctx: Context) {
   const { miniSelection: state, miniSessions: sessions } = ctx;

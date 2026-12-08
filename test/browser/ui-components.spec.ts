@@ -14,40 +14,41 @@ test('overflow preserves controls and follows an anchor moved by container layou
       writeFileSync(
         join(folder, 'web.js'),
         `
-import * as ui from 'mini-harness/ui-components';
-export const inject = [];
-export function apply(ctx) {
-  const signal = ctx.fiber.signal;
-  const area = document.createElement('section');
-  area.setAttribute('aria-label', 'Action fixture');
-  area.style.cssText = 'position:fixed;top:50px;left:16px;width:560px;z-index:5';
-  const draft = document.createElement('input');
-  draft.style.width = '100%';
-  draft.size = 16;
-  draft.setAttribute('aria-label', 'Draft');
-  const nested = ui.button('Open details');
-  const panel = document.createElement('div');
-  panel.popover = 'auto';
-  panel.className = 'ui-popover';
-  panel.setAttribute('role', 'region');
-  panel.setAttribute('aria-label', 'Details');
-  const dismiss = ui.button('Detail action');
-  dismiss.autofocus = true;
-  const content = document.createElement('div');
-  content.textContent = 'Expanded details';
-  content.style.height = '48px';
-  content.hidden = true;
-  dismiss.onclick = () => content.hidden = !content.hidden;
-  panel.append(dismiss, content);
-  const details = document.createElement('div');
-  details.append(nested, panel);
-  nested.onclick = ui.bindPopover(nested, panel, signal, { prefer: 'above' });
-  ctx.effect(() => {
-    document.body.append(area);
-    return () => area.remove();
-  });
-  ui.overflowActions(area, 'More actions', signal)([ui.button('A'), draft, details]);
+import { jsx, jsxs } from 'react/jsx-runtime';
+import { useRef, useState } from 'react';
+import { Button, OverflowActions, usePopover } from 'mini-harness/ui-components';
+export const inject = ['miniSlots'];
+const placement = { prefer: 'above' };
+function Details({ signal }) {
+  const [expanded, setExpanded] = useState(false);
+  const action = useRef(null);
+  const popup = usePopover(signal, placement);
+  return jsxs('div', { children: [
+    jsx(Button, { ref: popup.trigger, children: 'Open details', onClick: () => {
+      if (popup.isOpen()) popup.hide();
+      else { popup.show(); action.current.focus(); }
+    } }),
+    jsxs('div', { ref: popup.panel, popover: 'auto', className: 'ui-popover',
+      role: 'region', 'aria-label': 'Details', children: [
+        jsx(Button, { ref: action, onClick: () => setExpanded(!expanded), children: 'Detail action' }),
+        jsx('div', { hidden: !expanded, style: { height: '48px' }, children: 'Expanded details' }),
+      ] }),
+  ] });
 }
+export function apply(ctx) {
+  ctx.miniSlots.register('dialog.root', function Fixture({ signal }) {
+    return jsx('section', {
+      'aria-label': 'Action fixture',
+      style: { position: 'fixed', top: '50px', left: '16px', width: '560px', zIndex: 5 },
+      children: jsx(OverflowActions, { id: 'fixture-actions', label: 'More actions', actions: [
+        jsx(Button, { children: 'A' }, 'a'),
+        jsx('input', { style: { width: '100%' }, size: 16, 'aria-label': 'Draft' }, 'draft'),
+        jsx(Details, { signal }, 'details'),
+      ] }),
+    });
+  });
+}
+
 `,
       );
       addWebProfileEntries(paths, [
@@ -62,8 +63,11 @@ export function apply(ctx) {
   await draft.fill('Unsaved input');
   await area.evaluate((node) => (node.style.width = '145px'));
   await expect(more).toBeFocused();
+  await expect(area.getByRole('button', { name: 'A', exact: true })).toBeVisible();
+  await expect(draft).toBeHidden();
   await more.click();
   const overflow = page.getByRole('region', { name: 'More actions' });
+  await expect(overflow.getByRole('button', { name: 'A', exact: true })).toHaveCount(0);
   await expect(overflow.getByRole('textbox', { name: 'Draft' })).toHaveValue('Unsaved input');
   const details = page.getByRole('button', { name: 'Open details' });
   await details.click();

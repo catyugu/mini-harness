@@ -14,6 +14,8 @@ No bundled DeepSeek commercial integrations or branding assets are used in mini-
 
 The npm tarball includes the framework notices under `vendor/`. The licenses for Marked (MIT), DOMPurify (Apache-2.0 OR MPL-2.0), KaTeX (MIT), and the KaTeX fonts ([SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/)) are in `packages/ui/ui-markdown/src/browser/vendor/`.
 
+The shared browser runtime bundles React, React DOM, and Scheduler (MIT). Their licenses are in `vendor/react/` in the tarball.
+
 The prompt editor bundles CodeMirror and its browser dependencies. Their notices are included in `packages/conversation/conversation/src/browser/vendor/` in the tarball. Profile parsing uses the `yaml` npm package (ISC).
 
 Native terminal support uses the `@lydell/node-pty` distribution of Microsoft node-pty (MIT). Its license is provided by the npm packages.
