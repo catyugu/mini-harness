@@ -5,7 +5,7 @@ export type { ModelSource, ModelCatalogPort, ResolvedModel, ModelBinding } from 
 export type ModelSelectionPolicy = (
   scope: Context,
   requested: ModelOptions,
-  previous: ResolvedModelOptions | undefined,
+  previous: ResolvedModelOptions | null,
 ) => ResolvedModelOptions;
 
 export interface ModelPreference {

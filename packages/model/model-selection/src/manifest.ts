@@ -4,9 +4,9 @@ import type { ModelSelectionPolicy } from '@mini-harness/models/api';
 
 const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
   const choices = modelCandidates(
-    item.model,
-    previous?.model,
-    ctx.get('harnessModelPreference')?.recent() ?? undefined,
+    item,
+    previous?.model ?? null,
+    ctx.get('harnessModelPreference')?.recent() ?? null,
   );
   const selected = selectModel(
     ctx.harnessModels,
@@ -17,7 +17,7 @@ const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
   );
   return {
     model: selected.model,
-    thinkingLevel: resolveThinking(selected.capabilities, item.thinkingLevel, previous?.thinkingLevel),
+    thinkingLevel: resolveThinking(selected.capabilities, item, previous),
   };
 };
 

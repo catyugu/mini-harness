@@ -79,7 +79,7 @@ Never combine absence representations: `T | null | undefined`, `field?: T | unde
 
 ## Function parameters
 
-Use `param?: T` when a caller may omit a parameter, or a default parameter when the function owns its default. Do not write `param: T | undefined` merely to make the argument optional. This rule concerns the call signature, not the shape of a stored object. A required argument may carry `undefined` only when absence is itself part of the value being passed. Do not add `| undefined` to an optional parameter.
+Use `param?: T` when a caller may omit a parameter, or a default parameter when the function owns its default. Omit optional arguments rather than passing `undefined` explicitly. Use `param: T | null` when an explicit empty value or reset is part of the call contract. Never declare a parameter as `T | undefined` or pass `undefined` as an argument. If omission and clearing have different meanings, express them through distinct operations rather than an optional nullable parameter. TypeScript permits explicit `undefined` at optional parameters; this is a source-level convention, not a reason to add runtime checks. The rule concerns parameters, not fixed-shape internal state or lookup return values.
 
 ```ts
 // Avoid: the caller must pass an unnecessary placeholder.
@@ -87,6 +87,9 @@ declare function findByName(name: string, scope: Scope | undefined): Item | unde
 
 // Prefer: the scope argument can actually be omitted.
 declare function findByName(name: string, scope?: Scope): Item | undefined;
+declare function selectScope(scope: Scope | null): void;
+findByName('item');
+selectScope(null);
 ```
 
 Separate drafts and overrides from resolved data. Resolve defaults, inheritance and external uncertainty at the owning boundary. Do not reuse a weak input contract for validated runtime state or mechanically replace optional properties with required undefined-valued properties.

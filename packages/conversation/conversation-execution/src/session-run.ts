@@ -72,9 +72,9 @@ async function runAgent(
   signal.throwIfAborted();
   const log = sessions.log(id);
   const selection = (item: PreparedInput, leafId = log.leafId) => {
-    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
+    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId) ?? null);
     const { capabilities } = selectModel(models, [selected.model]);
-    resolveThinking(capabilities, selected.thinkingLevel);
+    resolveThinking(capabilities, selected);
     assertImageInput(capabilities, item.images.length);
     return { selected, capabilities };
   };
@@ -109,7 +109,7 @@ async function runAgent(
 
   const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
   const first = await options.deliver({
-    prepare: (item) => prepare(item, selection(item, revision?.parentId)),
+    prepare: (item) => prepare(item, selection(item, revision ? revision.parentId : log.leafId)),
   });
   if (!first) return;
   if (!revision)
@@ -166,7 +166,7 @@ async function runAgent(
       },
       preparation,
     );
-    resolveThinking(capabilities, request.thinkingLevel);
+    resolveThinking(capabilities, request);
     const observers = ctx.events.listeners('runs/tool-activity', target);
     const source = Object.freeze({ sessionId: id, runId });
     const publishTool = (activity: ToolActivity) => {
