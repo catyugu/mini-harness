@@ -463,7 +463,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
           return;
         }
         const result = await submit(submission, current.content.options);
-        if (result && 'rejected' in result && submitted === current.content) current.submissionError = result.rejected;
+        if (result && 'rejected' in result && submitted === current.content)
+          current.submissionError = result.rejected;
       });
     },
   };

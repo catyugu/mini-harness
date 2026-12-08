@@ -326,7 +326,9 @@ export function sessionNavigation(ctx: Context) {
         if (moved.every((id, index) => id === siblings[index])) return;
         const siblingSet = new Set(siblings);
         const order = moved.values();
-        void workspaceStore.reorder(workspaces.map(({ id }) => siblingSet.has(id) ? order.next().value ?? id : id)).catch(report);
+        void workspaceStore
+          .reorder(workspaces.map(({ id }) => (siblingSet.has(id) ? (order.next().value ?? id) : id)))
+          .catch(report);
       }
       function workspaceList(branches: WorkspaceBranch[]) {
         return branches.map(({ record, conversations, children }) => {
