@@ -232,7 +232,8 @@ function mountStats(ctx: Context) {
     row.append(run.node, usage.node, context.node);
 
     function render() {
-      row.hidden = !state;
+      row.hidden = !active();
+      row.style.visibility = state ? '' : 'hidden';
       if (!state) {
         for (const item of [run, usage, context])
           if (item.panel.matches(':popover-open')) item.panel.hidePopover();

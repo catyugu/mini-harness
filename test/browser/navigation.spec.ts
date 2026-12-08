@@ -37,9 +37,27 @@ test('mobile navigation searches, renames and switches conversations', async ({ 
   await drawer.getByRole('checkbox', { name: 'Select Renamed chat', exact: true }).check();
   await expect(drawer.getByText('1 selected')).toBeVisible();
   await drawer.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await drawer.getByRole('button', { name: 'Renamed chat', exact: true }).click();
-  await expect(drawer).toBeHidden();
+  const statistics = page.locator('.context-status');
+  const composerBottom = () =>
+    page.locator('#composer').evaluate((node) => node.getBoundingClientRect().bottom);
+  await expect(statistics).toBeVisible();
+  const bottom = await composerBottom();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route('**/api/sessions/*/context', async (route) => {
+    await promise;
+    await route.continue();
+  });
+  try {
+    await drawer.getByRole('button', { name: 'Renamed chat', exact: true }).click();
+    await expect(drawer).toBeHidden();
+    await expect(statistics).toBeHidden();
+    expect(await composerBottom()).toBeCloseTo(bottom, 0);
+  } finally {
+    resolve();
+  }
   await expect(page.locator('.message.user')).toHaveText('Find the violet-sparrow detail');
+  await expect(statistics).toBeVisible();
+  expect(await composerBottom()).toBeCloseTo(bottom, 0);
 });
 
 test('desktop navigation remembers its width and the workspace panel adapts around it', async ({
