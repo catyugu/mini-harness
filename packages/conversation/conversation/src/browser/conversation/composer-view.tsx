@@ -162,13 +162,17 @@ export function registerComposer(ctx: Context) {
     function AttachFiles() {
       const input = useRef<HTMLInputElement>(null);
       const open = () => input.current?.click();
-      useLayoutEffect(() => model.command({
-        name: 'file',
-        aliases: ['attach', 'upload'],
-        group: 'Add',
-        description: 'Upload files from your device',
-        run: open,
-      }), []);
+      useLayoutEffect(
+        () =>
+          model.command({
+            name: 'file',
+            aliases: ['attach', 'upload'],
+            group: 'Add',
+            description: 'Upload files from your device',
+            run: open,
+          }),
+        [],
+      );
       return (
         <>
           <input

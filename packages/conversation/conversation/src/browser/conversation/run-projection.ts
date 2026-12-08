@@ -136,7 +136,10 @@ export function createRunProjection(ctx: Context): RunProjection {
         break;
       }
       case 'snapshot':
-        publish({ ...snapshotState(event), run: isRunning(event.run) ? event.run : state.run }, resetPartial(event.partial));
+        publish(
+          { ...snapshotState(event), run: isRunning(event.run) ? event.run : state.run },
+          resetPartial(event.partial),
+        );
         break;
       case 'run':
         if (isRunning(event.run)) publish({ run: event.run });
@@ -200,12 +203,15 @@ export function createRunProjection(ctx: Context): RunProjection {
         const sameRun = active && active.id === state.run?.id;
         if (!sameRun) current.cancelling = undefined;
         current.phase = active ? 'observing' : 'idle';
-        publish({
-          ...snapshotState(item),
-          run: item.run,
-          queue: queueRequest === current.queueRequest ? item.queue : state.queue,
-          connectionError: sameRun ? state.connectionError : undefined,
-        }, resetPartial(item.partial));
+        publish(
+          {
+            ...snapshotState(item),
+            run: item.run,
+            queue: queueRequest === current.queueRequest ? item.queue : state.queue,
+            connectionError: sameRun ? state.connectionError : undefined,
+          },
+          resetPartial(item.partial),
+        );
         if (active && !signal.aborted) void follow(current, active);
         return;
       }

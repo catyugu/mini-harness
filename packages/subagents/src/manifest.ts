@@ -6,24 +6,24 @@ import { childLimits } from './shared/limits.ts';
 
 /** One self-contained plugin schema. Changes to child limits are safe during active runs. */
 const schema = Type.Object(
-    {
-      maxDepth: Type.Integer(childLimits.maxDepth),
-      maxParallel: Type.Integer(childLimits.maxParallel),
-      model: Type.Union(
-        [
-          Type.Null(),
-          Type.Object(
-            {
-              provider: Type.String({ minLength: 1, maxLength: 160 }),
-              id: Type.String({ minLength: 1, maxLength: 160 }),
-            },
-            { additionalProperties: false },
-          ),
-        ],
-        { default: null },
-      ),
-    },
-    { additionalProperties: false },
+  {
+    maxDepth: Type.Integer(childLimits.maxDepth),
+    maxParallel: Type.Integer(childLimits.maxParallel),
+    model: Type.Union(
+      [
+        Type.Null(),
+        Type.Object(
+          {
+            provider: Type.String({ minLength: 1, maxLength: 160 }),
+            id: Type.String({ minLength: 1, maxLength: 160 }),
+          },
+          { additionalProperties: false },
+        ),
+      ],
+      { default: null },
+    ),
+  },
+  { additionalProperties: false },
 );
 
 export type SubagentPolicy = Static<typeof schema>;

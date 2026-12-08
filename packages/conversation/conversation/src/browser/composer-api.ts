@@ -47,10 +47,12 @@ export interface ComposerDraft {
   readonly text: string;
   readonly attachments: readonly DraftAttachment[];
   readonly options: Readonly<ModelOptions>;
-  readonly revision: {
-    readonly expectedLeafId: string | null;
-    readonly missingAttachments: readonly string[];
-  } | undefined;
+  readonly revision:
+    | {
+        readonly expectedLeafId: string | null;
+        readonly missingAttachments: readonly string[];
+      }
+    | undefined;
   readonly loading: boolean;
   readonly awaitingAcceptance: boolean;
   readonly attachmentError: string;
