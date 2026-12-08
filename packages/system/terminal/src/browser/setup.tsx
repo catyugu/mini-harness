@@ -8,7 +8,12 @@ import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } fr
 import { shellLimits } from '../shared/limits.ts';
 
 function registerConfiguration(ctx: Context) {
-  const configuration = browserPluginSettings<{ shell: ShellSetting; executables?: Partial<Record<ShellDialect, string>>; timeoutMs: number; maxOutputBytes: number }>(ctx);
+  const configuration = browserPluginSettings<{
+    shell: ShellSetting;
+    executables?: Partial<Record<ShellDialect, string>>;
+    timeoutMs: number;
+    maxOutputBytes: number;
+  }>(ctx);
   ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function TerminalConfiguration({ signal }) {
     const [data, setData] = useState<
       { state: 'loading' } | { state: 'ready'; shells: ShellInfo[] } | { state: 'failed'; error: string }
@@ -85,20 +90,20 @@ function registerConfiguration(ctx: Context) {
         {limits.map((key) => {
           const { title, description, minimum, maximum } = shellLimits[key];
           return (
-          <label key={key} className="ui-field">
-            <span>
-              <strong>{title}</strong>
-              <small>{description}</small>
-            </span>
-            <input
-              type="number"
-              name={key}
-              required
-              min={minimum}
-              max={maximum}
-              defaultValue={configuration.get()[key]}
-            />
-          </label>
+            <label key={key} className="ui-field">
+              <span>
+                <strong>{title}</strong>
+                <small>{description}</small>
+              </span>
+              <input
+                type="number"
+                name={key}
+                required
+                min={minimum}
+                max={maximum}
+                defaultValue={configuration.get()[key]}
+              />
+            </label>
           );
         })}
       </ConfigurationForm>

@@ -24,28 +24,25 @@ export function apply(ctx: Context) {
   );
   const configuration = browserPluginSettings<{ label: string }>(ctx);
   ctx.miniSettingsRegistry.registerSection({ id: 'task-notes', title: 'Task notes' });
-  ctx.miniSettingsRegistry.register(
-    browserPluginId(ctx),
-    {
-      sectionId: 'task-notes',
-      id: 'task-notes',
-      View({ signal }) {
-        const { value, set, pending, error } = useSettingsField(configuration, signal, 'label');
-        return (
-          <label className="ui-field">
-            <span>Task note label</span>
-            <input
-              key={value}
-              defaultValue={value}
-              disabled={pending}
-              onBlur={({ currentTarget }) => void set(currentTarget.value)}
-            />
-            <p className="hint form-error" role="alert">
-              {error}
-            </p>
-          </label>
-        );
-      },
-    } satisfies SettingsContribution,
-  );
+  ctx.miniSettingsRegistry.register(browserPluginId(ctx), {
+    sectionId: 'task-notes',
+    id: 'task-notes',
+    View({ signal }) {
+      const { value, set, pending, error } = useSettingsField(configuration, signal, 'label');
+      return (
+        <label className="ui-field">
+          <span>Task note label</span>
+          <input
+            key={value}
+            defaultValue={value}
+            disabled={pending}
+            onBlur={({ currentTarget }) => void set(currentTarget.value)}
+          />
+          <p className="hint form-error" role="alert">
+            {error}
+          </p>
+        </label>
+      );
+    },
+  } satisfies SettingsContribution);
 }

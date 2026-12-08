@@ -2,7 +2,9 @@ import { useState, useSyncExternalStore } from 'react';
 import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 
 export function useSettingsField<K extends string, C extends Record<K, string>>(
-  configuration: BrowserPluginSettings<C>, signal: AbortSignal, field: K,
+  configuration: BrowserPluginSettings<C>,
+  signal: AbortSignal,
+  field: K,
 ) {
   const value = useSyncExternalStore(configuration.subscribe, () => configuration.get()[field]);
   const [pending, setPending] = useState(false);

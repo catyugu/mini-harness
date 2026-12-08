@@ -49,22 +49,19 @@ export async function apply(ctx: Context, config: { replaceComposer: boolean }) 
     },
   } satisfies PageContribution);
   ctx.miniSettingsRegistry.registerSection({ id: 'browser-panel', title: 'Browser panel' });
-  ctx.miniSettingsRegistry.register(
-    id,
-    {
-      id: 'example-info',
-      sectionId: 'browser-panel',
-      View() {
-        return (
-          <p role="status">
-            {status.replaceComposer
-              ? 'The host has enabled the replacement composer.'
-              : 'The example panel can also replace the conversation composer.'}
-          </p>
-        );
-      },
-    } satisfies SettingsContribution,
-  );
+  ctx.miniSettingsRegistry.register(id, {
+    id: 'example-info',
+    sectionId: 'browser-panel',
+    View() {
+      return (
+        <p role="status">
+          {status.replaceComposer
+            ? 'The host has enabled the replacement composer.'
+            : 'The example panel can also replace the conversation composer.'}
+        </p>
+      );
+    },
+  } satisfies SettingsContribution);
   ctx.miniMessages.registerFooterItem(
     actionControl({
       id: 'example-use-message',

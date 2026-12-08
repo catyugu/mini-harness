@@ -275,10 +275,11 @@ const setup = async (ctx: Context) => {
   );
   pages.register('plugins', Catalog);
   registry.registerSection({ id: 'built-in-plugins', title: 'Built-in plugins', icon: 'plugin', order: 30 });
-  registry.register(
-    browserPluginId(ctx),
-    { id: 'built-in-plugins', sectionId: 'built-in-plugins', View: Builtins },
-  );
+  registry.register(browserPluginId(ctx), {
+    id: 'built-in-plugins',
+    sectionId: 'built-in-plugins',
+    View: Builtins,
+  });
 };
 
 export default {

@@ -10,25 +10,22 @@ import { SendButton } from '@mini-harness/conversation/browser/composer-controls
 export function registerSendingModeView(ctx: Context) {
   const { miniSendingMode: mode, miniRunProjection: runs, miniComposer: model } = ctx;
   const configuration = browserPluginSettings<{ messageMode: MessageMode }>(ctx);
-  ctx.miniSettingsRegistry.register(
-    browserPluginId(ctx),
-    {
-      id: 'message-mode',
-      sectionId: 'general',
-      View({ signal }) {
-        return (
-          <SettingsSelect
-            configuration={configuration}
-            signal={signal}
-            field="messageMode"
-            label="Default sending mode"
-            description="Default handling of new messages while the agent is running."
-            options={messageModes.map((value) => ({ value, label: modeLabel[value] }))}
-          />
-        );
-      },
+  ctx.miniSettingsRegistry.register(browserPluginId(ctx), {
+    id: 'message-mode',
+    sectionId: 'general',
+    View({ signal }) {
+      return (
+        <SettingsSelect
+          configuration={configuration}
+          signal={signal}
+          field="messageMode"
+          label="Default sending mode"
+          description="Default handling of new messages while the agent is running."
+          options={messageModes.map((value) => ({ value, label: modeLabel[value] }))}
+        />
+      );
     },
-  );
+  });
   const subscribeMode = (listener: () => void) => ctx.on('composer/delivery-changed', listener);
   const active = () => isRunning(runs.get().run);
   const choices = messageModes.map((value) => ({ value, label: modeLabel[value] }));

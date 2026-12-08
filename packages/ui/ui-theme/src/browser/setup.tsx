@@ -11,29 +11,26 @@ const setup = (ctx: Context) => {
   ctx.on('internal/update', ({ appearance }: ThemeConfig) => apply(appearance));
   const configuration = browserPluginSettings<ThemeConfig>(ctx);
   ctx.inject(['miniSettingsRegistry'], (settings) => {
-    settings.miniSettingsRegistry.register(
-      browserPluginId(ctx),
-      {
-        id: 'theme',
-        sectionId: 'general',
-        order: -10,
-        View({ signal }) {
-          return (
-            <SettingsSelect
-              configuration={configuration}
-              signal={signal}
-              field="appearance"
-              label="Theme"
-              options={[
-                { label: 'System', value: 'system' },
-                { label: 'Light', value: 'light' },
-                { label: 'Dark', value: 'dark' },
-              ]}
-            />
-          );
-        },
+    settings.miniSettingsRegistry.register(browserPluginId(ctx), {
+      id: 'theme',
+      sectionId: 'general',
+      order: -10,
+      View({ signal }) {
+        return (
+          <SettingsSelect
+            configuration={configuration}
+            signal={signal}
+            field="appearance"
+            label="Theme"
+            options={[
+              { label: 'System', value: 'system' },
+              { label: 'Light', value: 'light' },
+              { label: 'Dark', value: 'dark' },
+            ]}
+          />
+        );
       },
-    );
+    });
   });
   return () => {
     delete document.documentElement.dataset.theme;
