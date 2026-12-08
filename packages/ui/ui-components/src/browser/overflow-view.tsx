@@ -48,8 +48,13 @@ export function OverflowActions({
     const controller = new AbortController();
     const space = spaceFor(host);
     place.current = bindOverflow(
-      host, row.current!, more.current!, menu.current!, space,
-      () => available ? available(space) : space.clientWidth, controller.signal,
+      host,
+      row.current!,
+      more.current!,
+      menu.current!,
+      space,
+      () => (available ? available(space) : space.clientWidth),
+      controller.signal,
     );
     return () => {
       controller.abort();
@@ -63,10 +68,22 @@ export function OverflowActions({
     <>
       <div id={id} className={className ? 'ui-row ' + className : 'ui-row'} ref={ref}>
         <div className="ui-row ui-action-items" ref={row} />
-        <IconButton name="ellipsis" label={label} className="ui-action-more" ref={more}
-          popoverTarget={menuId} aria-controls={menuId} />
-        <div id={menuId} className="ui-popover ui-action-overflow" popover="auto"
-          role="region" aria-label={label} ref={menu} />
+        <IconButton
+          name="ellipsis"
+          label={label}
+          className="ui-action-more"
+          ref={more}
+          popoverTarget={menuId}
+          aria-controls={menuId}
+        />
+        <div
+          id={menuId}
+          className="ui-popover ui-action-overflow"
+          popover="auto"
+          role="region"
+          aria-label={label}
+          ref={menu}
+        />
       </div>
       {actions.map((action) => (
         <Item key={action.key} action={action} hosts={hosts} />

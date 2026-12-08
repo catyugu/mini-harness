@@ -6,20 +6,24 @@ Shared React controls, native CSS, icons and DOM geometry utilities. Components 
 import { Button } from 'mini-harness/ui-components';
 
 export function Actions({ save }: { save(): void }) {
-  return <Button variant="primary" onClick={save}>Save</Button>;
+  return (
+    <Button variant="primary" onClick={save}>
+      Save
+    </Button>
+  );
 }
 ```
 
-| Family | Controls and styles |
-| --- | --- |
-| Button and icon | `Button`, `IconButton`, `Icon` |
-| Form | `ConfigurationForm`, `ui-field`, `ui-input`, native controls |
-| Selection | `ChoicePicker`, `ui-option`, `ui-list-row` |
-| Dialog | `confirmAction`, `closeOnBackdrop` |
-| Disclosure | Native `details` and `summary`, `ui-disclosure`, `ui-record`, `ui-card`, `ui-pane-list` |
-| Popover | `usePopover`, `positionFloating`, `ui-popover` |
-| Actions | `OverflowActions`, `ui-actions` |
-| Code | `DiffBlock`, `code-block` |
+| Family          | Controls and styles                                                                     |
+| --------------- | --------------------------------------------------------------------------------------- |
+| Button and icon | `Button`, `IconButton`, `Icon`                                                          |
+| Form            | `ConfigurationForm`, `ui-field`, `ui-input`, native controls                            |
+| Selection       | `ChoicePicker`, `ui-option`, `ui-list-row`                                              |
+| Dialog          | `confirmAction`, `closeOnBackdrop`                                                      |
+| Disclosure      | Native `details` and `summary`, `ui-disclosure`, `ui-record`, `ui-card`, `ui-pane-list` |
+| Popover         | `usePopover`, `positionFloating`, `ui-popover`                                          |
+| Actions         | `OverflowActions`, `ui-actions`                                                         |
+| Code            | `DiffBlock`, `code-block`                                                               |
 
 Use native elements and the [Theme](../ui-theme/README.md) semantic tokens. Button variants share the normal control size; use `data-size="compact"` for compact controls. Feature views own their own content, event handlers and styles. DOM-only renderers such as Markdown use the native `icon` helper. Overflow moves stable React portal containers between the inline row and native popover, preserving mounted controls and focus.
 
