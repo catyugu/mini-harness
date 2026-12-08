@@ -92,7 +92,7 @@ test('workspace registration, session navigation and scoped tools leave an activ
       await assert.rejects(
         app.runtime.ctx.harnessSessions.create({
           ownerId: other.id,
-          workspaceId: session.workspaceId,
+          workspaceId: expectPresent(session.workspaceId, 'workspace'),
         }),
         /does not match its owner/,
       );

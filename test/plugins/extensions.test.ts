@@ -610,7 +610,7 @@ export function apply(ctx) {
   );
   assert.equal(app.runtime.ctx.get('harnessModelStore'), undefined);
   assert.ok(models.body.models.some((model: { provider: string }) => model.provider === 'local-fixture'));
-  const session = await app.runtime.ctx.harnessSessions.create({ workspaceId: null });
+  const session = await app.runtime.ctx.harnessSessions.create({ workspaceId: 'unbound' });
   assert.equal(
     await sendRun(app.runtime.ctx, session.id, 'Use a dynamic model', undefined, {
       model: { provider: 'local-fixture', id: 'dynamic' },

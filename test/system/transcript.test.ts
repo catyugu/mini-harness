@@ -243,7 +243,7 @@ test('fork inherits complete context, accepted tool results and original uploads
     harnessConversationExecution: execution,
     harnessConversationPermissions: permissions,
   } = app.runtime.ctx;
-  const owner = await sessions.create({ workspaceId: null });
+  const owner = await sessions.create({ workspaceId: 'unbound' });
   const source = await sessions.create({ ownerId: owner.id });
   permissions.set(owner.id, 'readOnly');
   permissions.set(source.id, 'normal');

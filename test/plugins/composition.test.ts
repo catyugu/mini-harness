@@ -823,7 +823,7 @@ export function apply(ctx) {
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   const root = app.runtime.ctx;
   const first = await root.harnessSessions.create();
-  const second = await root.harnessSessions.create({ workspaceId: null });
+  const second = await root.harnessSessions.create({ workspaceId: 'unbound' });
   const workspace = expectPresent(first.workspaceId, 'startup workspace');
   const replaced = await request('/settings', 'PATCH', {
     plugins: [

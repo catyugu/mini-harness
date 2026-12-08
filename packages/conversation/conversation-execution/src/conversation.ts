@@ -540,9 +540,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       });
   }
 
-  history(id: string): RunHistory;
-  history(id: string, leafId: string | null): RunHistory;
-  history(id: string, ...position: [] | [leafId: string | null]): RunHistory {
+  history(id: string, ...position: [] | [leafId: string | null]) {
     this.registry.assertAvailable(id);
     const history = this.registry.historyPosition(id);
     return this.registry.inspectLog(id, (log) => {
