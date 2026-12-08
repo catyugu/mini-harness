@@ -7,7 +7,7 @@ import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
-import { validateModelOptions } from '@mini-harness/llm/options';
+import { parseModelOptions } from '@mini-harness/llm/options';
 import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
 import { prepareRevision, recoverInput } from './inputs.ts';
 import {
@@ -309,18 +309,18 @@ export class ConversationExecution implements ConversationExecutionPort {
     input: Omit<RunSubmission, 'target'> & { mode: NonNullable<RunSubmission['mode']> },
   ): PreparedSubmission {
     this.assertOpen();
-    const { model, thinkingLevel, mode, origin = { source: 'plugin' }, messageId = randomUUID() } = input;
+    const { mode, origin = { source: 'plugin' }, messageId = randomUUID() } = input;
     if (!isInputOrigin(origin)) throw new DomainError('invalid_input', 'Invalid input origin');
     if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
-    validateModelOptions(model, thinkingLevel);
+    const modelOptions = parseModelOptions(input);
     const { files, ...prepared } = prepareInput(input.message, input.attachments);
     return {
       messageId,
       record: inboxRecord({
         type: 'enqueue',
-        item: { ...prepared, id: messageId, mode, origin, model, thinkingLevel },
+        item: { ...prepared, id: messageId, mode, origin, ...modelOptions },
       }),
       attachments: files,
     };

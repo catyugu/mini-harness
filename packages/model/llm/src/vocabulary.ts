@@ -6,6 +6,7 @@ export interface ModelSelection {
 
 export interface ModelOptions {
   model?: ModelSelection;
+  /** Omission inherits; null selects the provider default. */
   thinkingLevel?: ThinkingLevel | null;
 }
 
