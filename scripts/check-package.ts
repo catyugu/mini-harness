@@ -123,7 +123,7 @@ async function checkPackage() {
       files.every(
         ({ path }: { path: string }) =>
           !/^((?:dist|scripts|test)\/|docs\/.*\.js$)/.test(path) &&
-          !/^(?:packages|vendor)\/.+\/package\.json$/.test(path) &&
+          !/^(?:packages|vendor)\/.+\/(?:package\.json|[^/]+\.tsx)$/.test(path) &&
           !/\/tests\//.test(path) &&
           !/\.(?:test|spec)\.js$/.test(path),
       ),
@@ -314,13 +314,14 @@ async function checkPackage() {
       join(examples, 'tsconfig.json'),
       JSON.stringify({
         compilerOptions: {
+          jsx: 'react-jsx',
           target: 'ES2022',
           module: 'NodeNext',
           strict: true,
           noEmitOnError: true,
           rewriteRelativeImportExtensions: true,
         },
-        include: ['**/*.ts'],
+        include: ['**/*.ts', '**/*.tsx'],
       }),
     );
     await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: examples });

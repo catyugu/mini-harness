@@ -10,11 +10,11 @@ const exports: Record<string, string | { types: string; default: string }> = {
 };
 function publish(specifier: string, directory: string, target: string, sdk = false) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
-  const path = directory + '/' + target.slice(2).replace(/\.ts$/, '.js');
+  const path = directory + '/' + target.slice(2).replace(/\.tsx?$/, '.js');
   const output = './' + path;
   if (!existsSync(join('dist', output))) throw new Error('Missing staged export: ' + output);
   exports[specifier] =
-    sdk && target.endsWith('.ts')
+    sdk && /\.tsx?$/.test(target)
       ? { types: './types/' + path.replace(/\.js$/, '.d.ts'), default: output }
       : output;
 }

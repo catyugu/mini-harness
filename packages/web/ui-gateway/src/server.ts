@@ -55,13 +55,19 @@ for (const area of ['packages', 'vendor']) {
 const { exports: publicModules } = JSON.parse(readFileSync(distributionManifest, 'utf8')) as {
   exports: Record<string, string | { default: string }>;
 };
+const reactImports: Record<string, string> = JSON.parse(
+  readFileSync(join(distribution, 'vendor/react/imports.json'), 'utf8'),
+);
 const importMap = {
-  imports: Object.fromEntries(
-    Object.entries(publicModules).flatMap(([name, target]) => {
-      const path = (typeof target === 'string' ? target : target.default).slice(2);
-      return assets.has(path) ? [['mini-harness' + name.slice(1), '/' + path]] : [];
-    }),
-  ),
+  imports: {
+    ...Object.fromEntries(
+      Object.entries(publicModules).flatMap(([name, target]) => {
+        const path = (typeof target === 'string' ? target : target.default).slice(2);
+        return assets.has(path) ? [['mini-harness' + name.slice(1), '/' + path]] : [];
+      }),
+    ),
+    ...reactImports,
+  },
 };
 
 function authorize(request: IncomingMessage, token: string) {

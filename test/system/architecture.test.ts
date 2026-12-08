@@ -23,7 +23,7 @@ function sources(directory: string): string[] {
       ? name === 'node_modules'
         ? []
         : sources(path)
-      : name.endsWith('.ts')
+      : /\.tsx?$/.test(name)
         ? [path]
         : [];
   });
@@ -100,6 +100,11 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
       const imports: string[] = [];
       browserModules.set(file, imports);
       const area = relative(directory, file).split(sep)[1];
+      const dependencies = manifest.dependencies ?? {};
+      if (file.endsWith('.tsx')) {
+        assert.equal(area, 'browser', file);
+        assert.ok(dependencies.react, file + ' requires react/jsx-runtime');
+      }
       if (area === 'browser' || area === 'shared') browserFiles.add(file.replace(/\.d\.ts$/, '.ts'));
       if (area === 'browser' && !file.endsWith('.d.ts')) browserRoots.push(file);
       for (const {
@@ -114,6 +119,14 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
           continue;
         }
         if (specifier === 'mini-harness/cordis' || specifier.startsWith('@codemirror/')) continue;
+        if (/^react(?:-dom)?(?:\/|$)/.test(specifier)) {
+          const dependency = specifier.split('/')[0];
+          assert.ok(dependencies[dependency], reason + ' without a declared dependency');
+          assert.ok(typeOnly || area === 'browser', reason);
+          if (!typeOnly)
+            assert.match(specifier, /^(?:react(?:\/jsx-runtime)?|react-dom(?:\/client)?)$/, reason);
+          continue;
+        }
         if (!specifier.startsWith(prefix)) {
           if (!typeOnly) imports.push(specifier);
           continue;
@@ -124,7 +137,11 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
       }
     }
     assert.deepEqual(
-      manifest.dependencies ?? {},
+      Object.fromEntries(
+        Object.entries(manifest.dependencies ?? {}).filter(
+          ([name]) => !/^(?:react|react-dom|@types\/react|@types\/react-dom)$/.test(name),
+        ),
+      ),
       Object.fromEntries([...actual].map((owner) => [owner, 'workspace:*'])),
       name,
     );
