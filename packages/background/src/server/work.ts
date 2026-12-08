@@ -72,6 +72,7 @@ export class Background {
       throw new Error('Tool does not support background execution: ' + name);
     const argumentsSnapshot = structuredClone(args);
     const prepared = prepareTool(tool, argumentsSnapshot);
+    if ('rejection' in prepared) throw new DomainError('invalid_input', prepared.rejection);
     const log = sessions.log(sessionId);
     const output = new WorkOutputRing();
     let reports = 0;
@@ -235,7 +236,7 @@ function projectResult({ content, summary, state, details, detailKeys }: ToolRes
         ? [summary.slice(0, 4000)]
         : content.flatMap((part) => (part.type === 'text' ? [part.text.slice(0, 4000)] : [])),
     toolState: state,
-    details: Object.fromEntries(Object.entries(details ?? {}).filter(([key]) => detailKeys?.includes(key))),
+    details: Object.fromEntries(Object.entries(details).filter(([key]) => detailKeys.includes(key))),
   };
 }
 

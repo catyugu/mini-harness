@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
-import { defineTool, type ToolResult } from '@mini-harness/tools/api';
+import { defineTool, type ToolResultInput } from '@mini-harness/tools/api';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
@@ -66,7 +66,7 @@ export function setup(ctx: Context) {
         if (!execution) throw new Error('Process execution is unavailable');
         const approvals = ctx.get('harnessApprovals');
         const risk = approvals && dangerousCommand(args.command, dialect.id);
-        const launch = async (): Promise<ToolResult> => {
+        const launch = async (): Promise<ToolResultInput> => {
           const attachments = args.attachmentIds ?? [];
           assertAllowed();
           const directory = attachments.length

@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
-import { type ResolvedTool, type ToolInvocation, type ToolResult, type ToolUpdate } from './api.ts';
+import { type ResolvedTool, type ToolInvocation, type ToolUpdate } from './api.ts';
 import { runBatch } from './batch.ts';
-import { invokeTool, prepareTool } from './invocation.ts';
+import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
 export { runTool, toolAvailable } from './invocation.ts';
 import type {
   LlmRequest,
@@ -51,34 +51,19 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
   function* jobs() {
     for (const call of calls) {
       const tool = tools.get(call.name);
-      let invoke: (signal: AbortSignal) => Promise<ToolResult>;
-      let parallel = false;
-      try {
-        if (call.argumentsError)
-          throw new Error('Invalid arguments for ' + call.name + ': ' + call.argumentsError);
-        if (!tool) throw new Error('Tool is no longer available: ' + call.name);
-        const prepared = prepareTool(tool, call.arguments);
-        parallel = tool.isConcurrencySafe?.(prepared.args) ?? false;
-        invoke = (signal) =>
-          invokeTool(prepared, call.id, {
-            signal,
-            executionId: execution.executionId,
-            waitFor: execution.waitFor,
-            update: (update) => execution.update?.(call, update),
-            write: (text, channel = 'output') => execution.write?.(call, text, channel),
-          });
-      } catch (error) {
-        invoke = async () => {
-          throw error;
-        };
-      }
+      const prepared = call.argumentsError
+        ? { rejection: 'Invalid arguments for ' + call.name + ': ' + call.argumentsError }
+        : tool
+          ? prepareTool(tool, call.arguments)
+          : { rejection: 'Tool is no longer available: ' + call.name };
+      const parallel = !('rejection' in prepared) && (prepared.tool.isConcurrencySafe?.(prepared.args) ?? false);
       yield {
         parallel,
         async run(batchSignal: AbortSignal) {
           const rejection = execution.start?.(call);
           const result = rejection
             ? toolFailure(call, rejection.reason, rejection.state)
-            : await executeTool(call, invoke, batchSignal);
+            : await executeTool(call, prepared, execution, batchSignal);
           await execution.deliver(result, batchSignal);
         },
       };
@@ -102,7 +87,8 @@ export const toolFailure = (
 
 async function executeTool(
   call: ToolCallPart,
-  invoke: (signal: AbortSignal) => Promise<ToolResult>,
+  prepared: PreparedTool | { rejection: string },
+  execution: ToolExecution,
   signal: AbortSignal,
 ): Promise<NativeToolMessage> {
   if (signal.aborted)
@@ -111,9 +97,16 @@ async function executeTool(
       signal.reason instanceof Error ? signal.reason.message : String(signal.reason),
       'skipped',
     );
+  if ('rejection' in prepared) return toolFailure(call, prepared.rejection);
   const start = performance.now();
   try {
-    const result = await invoke(signal);
+    const { summary: _summary, ...result } = await invokeTool(prepared, call.id, {
+      signal,
+      executionId: execution.executionId,
+      waitFor: execution.waitFor,
+      update: (update) => execution.update?.(call, update),
+      write: (text, channel = 'output') => execution.write?.(call, text, channel),
+    });
     return {
       ...result,
       role: 'toolResult',

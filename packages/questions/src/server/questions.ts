@@ -2,7 +2,7 @@ import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/conversation-execution/api';
 import type {} from '@mini-harness/transport/routes';
 import { DomainError } from '@mini-harness/platform/errors';
-import { defineTool, type ToolResult } from '@mini-harness/tools/api';
+import { defineTool, type ToolResultInput } from '@mini-harness/tools/api';
 import { callKey, type QuestionsSnapshot, toolName } from '../shared/questions.ts';
 import { parameters, readAnswers, validQuestion, type Answer, type Question } from '../shared/schema.ts';
 import { projectQuestions, questionRecord, replyOwner } from './projection.ts';
@@ -12,7 +12,7 @@ const pendingResult = JSON.stringify({
   message: 'The user may answer later. Continue independent work while waiting.',
 });
 
-const result = (status: 'pending' | 'answered', text: string): ToolResult => ({
+const result = (status: 'pending' | 'answered', text: string): ToolResultInput => ({
   state: 'finished',
   details: { status },
   content: [{ type: 'text', text }],
@@ -57,7 +57,7 @@ export function setupQuestions(ctx: Context) {
   );
   ctx.on('conversation/inbox-changed', changed);
 
-  function wait(id: string, key: string, signal: AbortSignal): Promise<ToolResult> {
+  function wait(id: string, key: string, signal: AbortSignal): Promise<ToolResultInput> {
     signal.throwIfAborted();
     if (waiting.has(key)) throw new DomainError('conflict', 'This question is already waiting');
     const { waitSeconds } = ctx.fiber.effectiveConfig as { waitSeconds: number };

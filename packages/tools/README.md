@@ -21,4 +21,6 @@ An executor presents the system prompt and tool schemas once per turn. It does n
 
 Tool results may select presentation metadata using `detailKeys` from their `details`. The execution layer transports `ToolContext.write(text, channel)` for both foreground and background work; consumers own the output buffers.
 
-Tool executions return content blocks and an explicit terminal `state`: `finished`, `error`, `skipped`, `denied`, or `cancelled`.
+Tool definitions return `ToolResultInput` with content blocks and an explicit terminal `state`: `finished`, `error`, `skipped`, `denied`, or `cancelled`.
+
+The invocation boundary supplies a fixed `ToolResult` with empty detail collections when no details are provided. Progress follows the same distinction: `ToolUpdateInput` is submitted by the provider and `ToolUpdate` is delivered to observers.

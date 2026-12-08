@@ -6,12 +6,18 @@ import type { TextPart, NativeToolMessage, ToolResultState } from '@mini-harness
 
 import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 
-export interface ToolUpdate {
-  content?: (TextPart | ImagePart)[];
-  details?: Record<string, unknown>;
+export interface ToolUpdateInput {
+  content?: readonly (TextPart | ImagePart)[];
+  details?: Readonly<Record<string, unknown>>;
 }
-export interface ToolResult {
-  content: (TextPart | ImagePart)[];
+
+export type ToolUpdate = {
+  content: readonly (TextPart | ImagePart)[] | undefined;
+  details: Readonly<Record<string, unknown>>;
+};
+
+export interface ToolResultInput {
+  content: readonly (TextPart | ImagePart)[];
   /** Compact description for consumers that display or retain the result separately. */
   summary?: string;
   detailKeys?: NativeToolMessage['detailKeys'];
@@ -19,6 +25,16 @@ export interface ToolResult {
   details?: Record<string, unknown>;
   elapsedMs?: number;
 }
+
+export type ToolResult = {
+  content: readonly (TextPart | ImagePart)[];
+  state: ToolResultState;
+  summary: string | undefined;
+  detailKeys: readonly string[];
+  details: Readonly<Record<string, unknown>>;
+  elapsedMs: number | undefined;
+};
+
 export type ToolAccess = 'normal' | 'always';
 
 export interface ToolDefinition<Arguments = Record<string, any>> extends ToolSchema {
@@ -31,7 +47,7 @@ export interface ToolDefinition<Arguments = Record<string, any>> extends ToolSch
   metadata?: Record<string, unknown>;
   /** Calls are serial unless this returns true for the validated arguments. */
   isConcurrencySafe?(args: Arguments): boolean;
-  execute(args: Arguments, context: ToolContext): Promise<ToolResult>;
+  execute(args: Arguments, context: ToolContext): Promise<ToolResultInput>;
 }
 
 /** A registry-selected definition whose provider owns execution. */
@@ -61,7 +77,7 @@ export interface ToolContext {
   signal: AbortSignal;
   /** Recheck admission after asynchronous preparation, before starting a new side effect. */
   assertAllowed(): void;
-  update(update: ToolUpdate): void;
+  update(update: ToolUpdateInput): void;
   write(text: string, channel?: string): void;
   report?(message: string): void;
   /** For a serial tool, wait on behalf of the enclosing execution. */

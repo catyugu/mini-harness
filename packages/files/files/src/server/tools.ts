@@ -1,7 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { Type } from 'typebox';
-import { defineTool, type ToolDefinition, type ToolResult } from '@mini-harness/tools/api';
+import { defineTool, type ToolDefinition, type ToolResultInput } from '@mini-harness/tools/api';
 import { FileTypeError, type FileReader, type RootedFileAccess } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { WorkspaceSearch, readLimited } from './search.ts';
@@ -9,7 +9,7 @@ import { WorkspaceSearch, readLimited } from './search.ts';
 const outputLimit = 48 * 1024;
 const pathSchema = Type.String({ minLength: 1, maxLength: 4096 });
 const limitSchema = Type.Optional(Type.Integer({ minimum: 1, maximum: 2000 }));
-const textResult = (text: string): ToolResult => ({
+const textResult = (text: string): ToolResultInput => ({
   state: 'finished',
   content: [
     {
