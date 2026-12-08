@@ -18,5 +18,7 @@ function setupRoutes(ctx: Context) {
   routes.register('GET', '/api/sessions/:id/background/:work/output', ({ params, url }) =>
     work.output(params.id, params.work, Number(url.searchParams.get('after') ?? 0)),
   );
-  routes.register('DELETE', '/api/sessions/:id/background/:work', ({ params }) => ({ cancelled: work.cancel(params.id, params.work) }));
+  routes.register('DELETE', '/api/sessions/:id/background/:work', ({ params }) => ({
+    cancelled: work.cancel(params.id, params.work),
+  }));
 }

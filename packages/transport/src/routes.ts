@@ -26,10 +26,11 @@ export class HttpReply {
   ) {}
 }
 
-type ParameterNames<Path extends string> =
-  Path extends `${infer Segment}/${infer Rest}`
-    ? ParameterNames<Segment> | ParameterNames<Rest>
-    : Path extends `:${infer Name}` ? Name : never;
+type ParameterNames<Path extends string> = Path extends `${infer Segment}/${infer Rest}`
+  ? ParameterNames<Segment> | ParameterNames<Rest>
+  : Path extends `:${infer Name}`
+    ? Name
+    : never;
 
 export interface RouteRequest<Path extends string = string> {
   readonly url: URL;
@@ -39,7 +40,9 @@ export interface RouteRequest<Path extends string = string> {
   readonly signal: AbortSignal;
   body(max?: number): Promise<any>;
 }
-export type RouteHandler<Path extends string = string> = (request: RouteRequest<Path>) => unknown | Promise<unknown>;
+export type RouteHandler<Path extends string = string> = (
+  request: RouteRequest<Path>,
+) => unknown | Promise<unknown>;
 
 export interface RoutePort {
   /** Owned by the calling Fiber; disposal withdraws admission and drains requests. */

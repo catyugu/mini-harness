@@ -115,7 +115,9 @@ export class RouteRegistry implements RoutePort {
     const { route, match } = matching;
     let params: Record<string, string>;
     try {
-      params = Object.fromEntries(Object.entries(match.groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]));
+      params = Object.fromEntries(
+        Object.entries(match.groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]),
+      );
     } catch {
       throw new HttpError('invalid_input', 'Invalid URL encoding');
     }
