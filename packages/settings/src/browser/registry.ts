@@ -19,19 +19,21 @@ interface Entry {
 export class SettingsRegistry {
   constructor(private readonly ctx: Context) {}
 
-  private readonly details = new Map<string, PluginSettingsContribution>();
+  private details = new Map<string, PluginSettingsContribution>();
 
   registerPlugin(owner: string, View: PluginSettingsView) {
     return Service.caller(this).effect(() => {
       if (this.details.has(owner)) throw new Error('Duplicate plugin settings renderer: ' + owner);
       const lifetime = new AbortController();
-      this.details.set(owner, { View, id: this.nextId++, signal: lifetime.signal });
+      this.details = new Map(this.details).set(owner, { View, id: this.nextId++, signal: lifetime.signal });
       void this.ctx
         .parallel('settings/plugin-renderers-changed')
         .catch((error) => this.ctx.logger.error(error));
       return () => {
         lifetime.abort();
-        this.details.delete(owner);
+        const next = new Map(this.details);
+        next.delete(owner);
+        this.details = next;
         void this.ctx
           .parallel('settings/plugin-renderers-changed')
           .catch((error) => this.ctx.logger.error(error));
@@ -39,8 +41,8 @@ export class SettingsRegistry {
     });
   }
 
-  hasPlugin(owner: string) {
-    return this.details.has(owner);
+  pluginViews(): ReadonlyMap<string, PluginSettingsContribution> {
+    return this.details;
   }
 
   pluginView(owner: string) {

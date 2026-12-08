@@ -18,19 +18,24 @@ const setup = async (ctx: Context) => {
 
   const updates = new EventTarget();
   let pending: { id: string; enabled: boolean } | undefined;
-  let visit = 0;
-  let changes = 0;
+  let detail: string | undefined;
   function publish() {
-    changes++;
     updates.dispatchEvent(new Event('change'));
   }
   const subscribe = (notify: () => void) => {
     updates.addEventListener('change', notify);
     return () => updates.removeEventListener('change', notify);
   };
-  const getChanges = () => changes;
-  ctx.on('browser/plugin-failures', publish);
-  ctx.on('settings/plugin-renderers-changed', publish);
+  const getPending = () => pending;
+  const getDetail = () => detail;
+  const setDetail = (id?: string) => {
+    detail = id;
+    publish();
+  };
+  const subscribeFailures = (notify: () => void) => ctx.on('browser/plugin-failures', notify);
+  const subscribeViews = (notify: () => void) => ctx.on('settings/plugin-renderers-changed', notify);
+  const readFailures = () => browserProfile.failures();
+  const readViews = () => registry.pluginViews();
 
   async function setEnabled(id: string, enabled: boolean) {
     if (pending) return '';
@@ -44,7 +49,7 @@ const setup = async (ctx: Context) => {
       );
       try {
         const [failures] = await Promise.all([browserProfile.apply(profile), plugins.refresh()]);
-        if (failures.size) throw new Error('Browser plugins failed: ' + [...failures.keys()].join(', '));
+        if (failures.size) return 'Saved on the server. Browser plugins failed: ' + [...failures.keys()].join(', ');
       } catch (error) {
         return 'Saved on the server. ' + (error instanceof Error ? error.message : String(error));
       }
@@ -67,7 +72,7 @@ const setup = async (ctx: Context) => {
     signal: AbortSignal;
     outcome(text: string): void;
   }) {
-    useSyncExternalStore(subscribe, getChanges);
+    const pending = useSyncExternalStore(subscribe, getPending);
     return (
       <input
         type="checkbox"
@@ -122,7 +127,7 @@ const setup = async (ctx: Context) => {
   }
 
   function Configuration({ id, signal }: { id: string; signal: AbortSignal }) {
-    const contribution = registry.pluginView(id);
+    const contribution = useSyncExternalStore(subscribeViews, () => registry.pluginView(id));
     const lifetime = useMemo(
       () => (contribution ? AbortSignal.any([signal, contribution.signal]) : signal),
       [contribution, signal],
@@ -140,7 +145,9 @@ const setup = async (ctx: Context) => {
   function Catalog({ signal }: { signal: AbortSignal }) {
     const snapshot = useSyncExternalStore(plugins.subscribe, plugins.get);
     useSyncExternalStore(subscribe, getChanges);
-    const [detail, setDetail] = useState<string>();
+    const detail = useSyncExternalStore(subscribe, getDetail);
+    const failures = useSyncExternalStore(subscribeFailures, readFailures);
+    const views = useSyncExternalStore(subscribeViews, readViews);
     const [status, setStatus] = useState('');
     const entry = snapshot.find(({ id }) => id === detail);
     const back = useRef<HTMLButtonElement>(null);
@@ -159,7 +166,7 @@ const setup = async (ctx: Context) => {
     const groups = [
       {
         title: 'Built-in configuration',
-        items: snapshot.filter((plugin) => !plugin.external && registry.hasPlugin(plugin.id)),
+        items: snapshot.filter((plugin) => !plugin.external && views.has(plugin.id)),
       },
       { title: 'Local plugins', items: snapshot.filter((plugin) => plugin.external) },
     ];
@@ -198,7 +205,7 @@ const setup = async (ctx: Context) => {
                   {entry.description}
                 </p>
               </header>
-              <p className="hint">{browserProfile.failure(entry.id) ?? entry.error}</p>
+              <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
               <Configuration key={entry.id} id={entry.id} signal={signal} />
             </section>
           ) : (
@@ -207,7 +214,7 @@ const setup = async (ctx: Context) => {
                 <h2>{group.title}</h2>
                 {!group.items.length && <p className="hint">No plugins available.</p>}
                 {group.items.map((plugin) => {
-                  const description = browserProfile.failure(plugin.id) ?? plugin.error ?? plugin.description;
+                  const description = failures.get(plugin.id) ?? plugin.error ?? plugin.description;
                   return (
                     <article className="catalog-row" key={plugin.id}>
                       <button
@@ -254,8 +261,7 @@ const setup = async (ctx: Context) => {
           aria-current={selected === 'plugins' ? 'page' : undefined}
           onClick={() => {
             if (signal.aborted) return;
-            visit++;
-            publish();
+            setDetail();
             pages.open('plugins');
           }}
         >
@@ -266,11 +272,7 @@ const setup = async (ctx: Context) => {
     },
     { key: 'plugins', order: -10 },
   );
-  const getVisit = () => visit;
-  pages.register('plugins', function PluginsPage({ signal }) {
-    const key = useSyncExternalStore(subscribe, getVisit);
-    return <Catalog key={key} signal={signal} />;
-  });
+  pages.register('plugins', Catalog);
   registry.registerSection({ id: 'built-in-plugins', title: 'Built-in plugins', icon: 'plugin', order: 30 });
   registry.register(
     browserPluginId(ctx),

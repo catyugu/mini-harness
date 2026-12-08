@@ -1,11 +1,13 @@
-import type { Context } from 'mini-harness/cordis';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelsData } from './api.ts';
 import { modelCandidates } from '../shared/selection.ts';
 
-export function previewModel(ctx: Context, options: ModelOptions) {
-  const { history } = ctx.miniRunProjection.get();
-  const { models, recent } = ctx.miniModels.get();
-  const choices = modelCandidates(options.model, history?.model, recent ?? undefined);
+export function previewModel(
+  { models, recent }: ReturnType<ModelsData['get']>,
+  options: ModelOptions,
+  previous: ModelChoice | undefined,
+) {
+  const choices = modelCandidates(options.model, previous, recent ?? undefined);
   for (const choice of choices) {
     const model = models.find(
       (model) =>

@@ -289,10 +289,10 @@ export function createRunProjection(ctx: Context): RunProjection {
         }
       }
     },
-    cancelQueue(item) {
+    async cancelQueue(item) {
       const current = visit;
       if (current && !current.signal.aborted)
-        return syncQueue(current, () => discardQueuedInput(current.id, item));
+        await syncQueue(current, () => discardQueuedInput(current.id, item));
     },
   };
 }

@@ -5,6 +5,7 @@ declare module 'mini-harness/cordis' {
     miniBrowserProfile: {
       apply(profile: BrowserProfile): Promise<ReadonlyMap<string, unknown>>;
       failure(id: string): string | undefined;
+      failures(): ReadonlyMap<string, string>;
     };
   }
   interface Events {

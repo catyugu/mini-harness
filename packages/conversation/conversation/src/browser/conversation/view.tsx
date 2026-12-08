@@ -95,7 +95,7 @@ export function mountConversationLayout(ctx: Context) {
       const busy = state.status === 'loading' || awaitingAcceptance;
       const showWelcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
       function cancel(id?: string) {
-        if (!signal.aborted) void runs.cancelQueue(id)?.catch(report);
+        if (!signal.aborted) void runs.cancelQueue(id).catch(report);
       }
       return (
         <div className="conversation">

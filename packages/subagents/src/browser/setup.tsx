@@ -89,11 +89,11 @@ const setup = (ctx: Context) => {
   ctx.miniSlots.register(
     'header.context',
     function Ancestors({ signal }) {
-      useSyncExternalStore(subscribeSessions, sessions.get);
+      const entries = useSyncExternalStore(subscribeSessions, sessions.get);
       const selected = useSyncExternalStore(subscribeSelection, activeSession);
       const parents = [];
-      for (let id = sessions.find(selected)?.ownerId; id; ) {
-        const parent = sessions.find(id);
+      for (let id = entries.find((session) => session.id === selected)?.ownerId; id; ) {
+        const parent = entries.find((session) => session.id === id);
         if (!parent) break;
         parents.unshift(parent);
         id = parent.ownerId;

@@ -281,12 +281,22 @@ export function createComposerModel(ctx: Context): ComposerModel {
         change();
         return;
       }
+      const size = current.content.attachments.reduce((total, file) => total + decodedSize(file.data), 0);
+      const issue = incoming.some((file) => file.size > attachmentLimits.fileBytes)
+        ? 'Files: up to 6 MiB each'
+        : size + incoming.reduce((total, file) => total + file.size, 0) > attachmentLimits.totalBytes
+          ? 'Attachments exceed 12 MiB per message'
+          : '';
+      if (issue) {
+        current.attachmentError = issue;
+        change();
+        return;
+      }
       delete current.attachmentError;
       edit(current, { loading: current.content.loading + incoming.length });
       try {
         const added = await Promise.all(
           incoming.map(async (file) => {
-            if (file.size > attachmentLimits.fileBytes) throw new Error('Files: up to 6 MiB each');
             const data = await new Promise<string>((resolve, reject) => {
               const reader = new FileReader();
               reader.onload = () => resolve(String(reader.result).split(',')[1]);
@@ -301,7 +311,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (
           attachments.reduce((total, file) => total + decodedSize(file.data), 0) > attachmentLimits.totalBytes
         )
-          throw new Error('Attachments exceed 12 MiB per message');
+          {
+            current.attachmentError = 'Attachments exceed 12 MiB per message';
+            return;
+          }
         current.content = { ...current.content, attachments: Object.freeze(attachments) };
         delete current.submissionError;
       } catch (error) {

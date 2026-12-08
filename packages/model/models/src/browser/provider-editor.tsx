@@ -201,8 +201,8 @@ function EditorForm({
         signal: own,
       });
       if (own.aborted) return;
-      if (!result.length) throw new Error('The endpoint returned no available models.');
-      setFound(result);
+      if (result.length) setFound(result);
+      else setError('The endpoint returned no available models.');
     });
   }
 

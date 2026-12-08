@@ -90,13 +90,11 @@ export function ContextSettingsForm({
         <div className="context-actions ui-stack">
           <Button
             variant="primary"
-            onClick={() =>
-              void submit(async () => {
-                const issue = ratioIssue(draft);
-                if (issue) throw new Error(issue);
-                await write(draft);
-              })
-            }
+            onClick={() => {
+              const issue = ratioIssue(draft);
+              if (issue) setError(issue);
+              else void submit(() => write(draft));
+            }}
           >
             Apply
           </Button>

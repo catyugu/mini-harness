@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { type ResolvedTool, type ToolInvocation, type ToolResult, type ToolUpdate } from './api.ts';
 import { runBatch } from './batch.ts';
-import { invokeTool, prepareTool } from './invocation.ts';
+import { invokeTool, toolInputIssue } from './invocation.ts';
 export { runTool, toolAvailable } from './invocation.ts';
 import type {
   LlmRequest,
@@ -51,34 +51,26 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
   function* jobs() {
     for (const call of calls) {
       const tool = tools.get(call.name);
-      let invoke: (signal: AbortSignal) => Promise<ToolResult>;
-      let parallel = false;
-      try {
-        if (call.argumentsError)
-          throw new Error('Invalid arguments for ' + call.name + ': ' + call.argumentsError);
-        if (!tool) throw new Error('Tool is no longer available: ' + call.name);
-        const prepared = prepareTool(tool, call.arguments);
-        parallel = tool.isConcurrencySafe?.(prepared.args) ?? false;
-        invoke = (signal) =>
-          invokeTool(prepared, call.id, {
-            signal,
-            executionId: execution.executionId,
-            waitFor: execution.waitFor,
-            update: (update) => execution.update?.(call, update),
-            write: (text, channel = 'output') => execution.write?.(call, text, channel),
-          });
-      } catch (error) {
-        invoke = async () => {
-          throw error;
-        };
-      }
+      const issue = call.argumentsError
+        ? 'Invalid arguments for ' + call.name + ': ' + call.argumentsError
+        : !tool
+          ? 'Tool is no longer available: ' + call.name
+          : toolInputIssue(tool, call.arguments);
       yield {
-        parallel,
+        parallel: !issue && !!tool?.isConcurrencySafe?.(call.arguments),
         async run(batchSignal: AbortSignal) {
           const rejection = execution.start?.(call);
           const result = rejection
             ? toolFailure(call, rejection.reason, rejection.state)
-            : await executeTool(call, invoke, batchSignal);
+            : tool && !issue
+              ? await executeTool(call, (signal) => invokeTool({ tool, args: call.arguments }, call.id, {
+                  signal,
+                  ...(execution.executionId === undefined ? {} : { executionId: execution.executionId }),
+                  ...(execution.waitFor === undefined ? {} : { waitFor: execution.waitFor }),
+                  update: (update) => execution.update?.(call, update),
+                  write: (text, channel = 'output') => execution.write?.(call, text, channel),
+                }), batchSignal)
+              : toolFailure(call, issue ?? 'Tool is no longer available: ' + call.name);
           await execution.deliver(result, batchSignal);
         },
       };

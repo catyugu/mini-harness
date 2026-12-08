@@ -19,7 +19,7 @@ const thinkingLabels: Record<ThinkingLevel, string> = {
 export function registerModelControls(ctx: Context) {
   const { miniComposer: model, miniRunProjection: runs, miniModels: catalog } = ctx;
   const subscribeRun = (listener: () => void) => runs.subscribe(['history', 'run'], listener);
-  const readThinking = () => runs.get().history?.thinkingLevel;
+  const readHistory = () => runs.get().history;
   const picker = { current: null as ModelPickerHandle | null };
   model.command({
     name: 'model',
@@ -34,10 +34,10 @@ export function registerModelControls(ctx: Context) {
     'conversation.composer-primary',
     function ModelControls({ signal }) {
       const options = useSyncExternalStore(model.subscribe, () => model.draft().options);
-      const previous = useSyncExternalStore(subscribeRun, readThinking);
-      useSyncExternalStore(catalog.subscribe, catalog.get);
-      const choice = previewModel(ctx, options);
-      const thinking = thinkingPreference(options.thinkingLevel, previous);
+      const history = useSyncExternalStore(subscribeRun, readHistory);
+      const models = useSyncExternalStore(catalog.subscribe, catalog.get);
+      const choice = previewModel(models, options, history?.model);
+      const thinking = thinkingPreference(options.thinkingLevel, history?.thinkingLevel);
       const levels: ThinkingLevel[] = [
         'off',
         ...(choice?.thinkingLevels ?? []).filter((level) => level !== 'off'),

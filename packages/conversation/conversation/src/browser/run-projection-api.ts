@@ -36,7 +36,8 @@ export interface RunProjection {
   revise(id: string, input: RevisionInput): Promise<RunInfo>;
   selectBranch(id: string, input: BranchSelectionInput): Promise<void>;
   cancel(): Promise<void>;
-  cancelQueue(id?: string): Promise<void> | undefined;
+  /** Omit the item ID to clear the queue. */
+  cancelQueue(id?: string): Promise<void>;
 }
 
 declare module 'mini-harness/cordis' {

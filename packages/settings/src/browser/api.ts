@@ -48,7 +48,7 @@ declare module 'mini-harness/cordis' {
       ): () => void;
       /** Register the configuration view for the owning browser Entry. */
       registerPlugin(owner: string, View: PluginSettingsView): () => void;
-      hasPlugin(owner: string): boolean;
+      pluginViews(): ReadonlyMap<string, PluginSettingsContribution>;
       pluginView(owner: string): PluginSettingsContribution | undefined;
     };
   }

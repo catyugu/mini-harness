@@ -10,26 +10,28 @@ import { shellLimits } from '../shared/limits.ts';
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
   ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function TerminalConfiguration({ signal }) {
-    const [data, setData] = useState<{ shells?: ShellInfo[]; error?: string }>({});
+    const [data, setData] = useState<
+      { state: 'loading' } | { state: 'ready'; shells: ShellInfo[] } | { state: 'failed'; error: string }
+    >({ state: 'loading' });
     useEffect(() => {
       const lifetime = new AbortController();
       const own = AbortSignal.any([signal, lifetime.signal]);
       void browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal: own })
         .then((shells) => {
-          if (!own.aborted) setData({ shells });
+          if (!own.aborted) setData({ state: 'ready', shells });
         })
         .catch((error) => {
-          if (!own.aborted) setData({ error: String(error) });
+          if (!own.aborted) setData({ state: 'failed', error: String(error) });
         });
       return () => lifetime.abort();
     }, [signal]);
-    const { shells, error } = data;
-    if (!shells)
+    if (data.state !== 'ready')
       return (
         <p className="hint" role="status">
-          {error ?? 'Loading interpreters…'}
+          {data.state === 'failed' ? data.error : 'Loading interpreters…'}
         </p>
       );
+    const { shells } = data;
     const configured = configuration.get<Partial<Record<ShellDialect, string>>>('executables');
     const limits = Object.entries(shellLimits);
     return (
@@ -108,11 +110,14 @@ function outputBlock(text: string) {
 function renderOutput(tool: ToolView, format: (result: Record<string, unknown>) => string) {
   const text = tool.content?.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
   if (!text) return;
+  let result: Record<string, unknown>;
   try {
-    return outputBlock(format(JSON.parse(text)));
-  } catch {
-    return outputBlock(text);
+    result = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return outputBlock(text);
+    throw error;
   }
+  return outputBlock(format(result));
 }
 
 function renderTerminalOutput(tool: ToolView) {

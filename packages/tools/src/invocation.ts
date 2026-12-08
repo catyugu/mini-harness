@@ -6,16 +6,16 @@ export function toolAvailable(tool: ResolvedTool) {
   return tool.binding.available();
 }
 
-export function prepareTool(tool: ResolvedTool, args: Record<string, unknown>) {
-  if (!toolAvailable(tool)) throw new Error('Tool is no longer available: ' + tool.name);
-  if (!Check(tool.parameters, args))
-    throw new Error('Invalid arguments for ' + tool.name + ': Schema mismatch');
-  return { tool, args };
+export function toolInputIssue(tool: ResolvedTool, args: Record<string, unknown>) {
+  if (!toolAvailable(tool)) return 'Tool is no longer available: ' + tool.name;
+  if (!Check(tool.parameters, args)) return 'Invalid arguments for ' + tool.name + ': Schema mismatch';
 }
+
+type PreparedTool = { tool: ResolvedTool; args: Record<string, unknown> };
 
 /** Execute validated work in an already admitted provider Fiber. */
 export async function executePreparedTool(
-  { tool, args }: ReturnType<typeof prepareTool>,
+  { tool, args }: PreparedTool,
   callId: string,
   options: ToolInvocation & { signal: AbortSignal },
 ): Promise<ToolResult> {
@@ -47,7 +47,7 @@ export async function executePreparedTool(
 }
 
 export function invokeTool(
-  prepared: ReturnType<typeof prepareTool>,
+  prepared: PreparedTool,
   callId: string,
   options: ToolInvocation = {},
 ): Promise<ToolResult> {
@@ -72,5 +72,7 @@ export function runTool(
   args: Record<string, unknown>,
   options: ToolInvocation = {},
 ) {
-  return invokeTool(prepareTool(tool, args), callId, options);
+  const issue = toolInputIssue(tool, args);
+  if (issue) return Promise.reject(new Error(issue));
+  return invokeTool({ tool, args }, callId, options);
 }

@@ -72,8 +72,10 @@ async function boot() {
       nextFailures.size !== currentFailures.size ||
       [...nextFailures].some(([id, message]) => currentFailures.get(id) !== message);
     if (changed) for (const [id, error] of failures) console.warn('Browser plugin ' + id, error);
-    currentFailures = nextFailures;
-    if (changed) void ctx.parallel('browser/plugin-failures').catch((error) => ctx.logger.error(error));
+    if (changed) {
+      currentFailures = nextFailures;
+      void ctx.parallel('browser/plugin-failures').catch((error) => ctx.logger.error(error));
+    }
     return failures;
   };
   ctx.provide('miniProjections', Service.track(projections));
@@ -91,6 +93,7 @@ async function boot() {
     apply: (profile: BrowserProfile) =>
       latest && latest.epoch !== profile.epoch ? latest.applying : apply(profile),
     failure: (id: string) => currentFailures.get(id),
+    failures: () => currentFailures,
   });
   async function refresh() {
     const epoch = latest?.epoch;
