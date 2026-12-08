@@ -54,18 +54,16 @@ test('unregister cancels immediately and provider disposal drains before resourc
     plugin.effect(() => () => {
       released = true;
     });
-    unregister = plugin.harnessTools.register(
-      {
-        ...make('Inspect'),
-        async execute(_args, { signal }) {
-          signal.addEventListener('abort', () => cancelled.resolve(), { once: true });
-          started.resolve();
-          await hold.promise;
-          signal.throwIfAborted();
-          return { state: 'finished', content: [] };
-        },
+    unregister = plugin.harnessTools.register({
+      ...make('Inspect'),
+      async execute(_args, { signal }) {
+        signal.addEventListener('abort', () => cancelled.resolve(), { once: true });
+        started.resolve();
+        await hold.promise;
+        signal.throwIfAborted();
+        return { state: 'finished', content: [] };
       },
-    );
+    });
   });
   try {
     await provider;
@@ -141,10 +139,7 @@ test('a contribution to another Fiber is withdrawn when either owner ends', asyn
       const provider = ctx.plugin(() => {});
       const target = ctx.inject(['harnessTools'], () => {});
       await Promise.all([provider, target]);
-      const dispose = target.ctx.harnessTools.register(
-        make('Temporary'),
-        provider.ctx,
-      );
+      const dispose = target.ctx.harnessTools.register(make('Temporary'), provider.ctx);
       const selected = ctx.harnessTools.list()[0];
       assert.equal(toolAvailable(selected), true);
       await (unloadProvider ? provider : target).dispose();
