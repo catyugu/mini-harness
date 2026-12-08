@@ -90,9 +90,6 @@
 .context-segment-2 {
   background: #398d81;
 }
-.turn-usage {
-  text-align: end;
-}
 @media (max-width: 480px) {
   .context-status {
     gap: 0.15rem;

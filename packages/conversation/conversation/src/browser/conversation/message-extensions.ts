@@ -1,12 +1,11 @@
 import { Service, type Context } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
-import type { MessageAction, RecordRenderer, TurnFooterRenderer } from '../history-api.ts';
+import type { MessageFooterItem, RecordRenderer } from '../history-api.ts';
 
 export class MessageExtensions {
-  private readonly actions = new Map<string, MessageAction>();
+  private readonly items = new Map<string, MessageFooterItem>();
   private readonly records = new KeyedRegistry<string, RecordRenderer>();
-  private readonly footers = new Map<string, TurnFooterRenderer>();
   constructor(private readonly ctx: Context) {}
 
   private changed() {
@@ -72,33 +71,17 @@ export class MessageExtensions {
     };
   }
 
-  registerTurnFooter(id: string, render: TurnFooterRenderer) {
+  footerItems() {
+    return [...this.items.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  }
+
+  registerFooterItem(item: MessageFooterItem) {
     return Service.caller(this).effect(() => {
-      if (this.footers.has(id)) throw new Error('Duplicate turn footer: ' + id);
-      this.footers.set(id, render);
+      if (this.items.has(item.id)) throw new Error('Duplicate message item: ' + item.id);
+      this.items.set(item.id, item);
       this.changed();
       return () => {
-        this.footers.delete(id);
-        this.changed();
-      };
-    });
-  }
-
-  turnFooters() {
-    return this.footers.values();
-  }
-
-  actionsForMessage() {
-    return [...this.actions.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  }
-
-  registerAction(action: MessageAction) {
-    return Service.caller(this).effect(() => {
-      if (this.actions.has(action.id)) throw new Error('Duplicate message action: ' + action.id);
-      this.actions.set(action.id, action);
-      this.changed();
-      return () => {
-        this.actions.delete(action.id);
+        this.items.delete(item.id);
         this.changed();
       };
     });
