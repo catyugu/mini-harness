@@ -1,6 +1,5 @@
 import { thinkingPreference } from '../shared/selection.ts';
 import {
-  isThinkingLevel,
   type ThinkingLevel,
   type ThinkingPreference,
   type ModelSelection,
@@ -14,7 +13,6 @@ import type { ProviderModel } from '../shared/catalog.ts';
 function supportsThinking(level: ThinkingLevel, capabilities: ProviderModel) {
   if (level === 'off') return true;
   return (
-    isThinkingLevel(level) &&
     capabilities.reasoning &&
     (!capabilities.thinkingLevels || capabilities.thinkingLevels.includes(level))
   );
