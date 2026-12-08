@@ -39,7 +39,11 @@ export function createComposer(
   function show(entries: Suggestion[], emptyText = '') {
     setSuggestions((previous) =>
       entries.length || emptyText
-        ? { entries, selected: entries.length ? Math.min(Math.max(previous.selected, 0), entries.length - 1) : -1, emptyText }
+        ? {
+            entries,
+            selected: entries.length ? Math.min(Math.max(previous.selected, 0), entries.length - 1) : -1,
+            emptyText,
+          }
         : emptySuggestions,
     );
   }
@@ -148,8 +152,7 @@ export function createComposer(
             query: match.query,
             signal: controller.signal,
             show: (entries, emptyText) => {
-              if (!controller.signal.aborted)
-                show(entries, emptyText);
+              if (!controller.signal.aborted) show(entries, emptyText);
             },
             replace: (text) => {
               if (!controller.signal.aborted)
@@ -167,9 +170,14 @@ export function createComposer(
   resize.observe(form);
   window.addEventListener('resize', position, { signal });
   window.visualViewport?.addEventListener('resize', position, { signal });
-  prompt.addEventListener('compositionend', () => queueMicrotask(() => {
-    if (!signal.aborted) refresh();
-  }), { signal });
+  prompt.addEventListener(
+    'compositionend',
+    () =>
+      queueMicrotask(() => {
+        if (!signal.aborted) refresh();
+      }),
+    { signal },
+  );
   prompt.addEventListener('click', () => refresh(), { signal });
   function keydown(event: KeyboardEvent<HTMLFormElement>, { entries, selected, emptyText }: Suggestions) {
     if (
@@ -178,7 +186,8 @@ export function createComposer(
       event.nativeEvent.isComposing ||
       editor.composing ||
       event.keyCode === 229
-    ) return;
+    )
+      return;
     if (event.key === 'Escape' && (entries.length || emptyText)) {
       event.preventDefault();
       event.stopPropagation();
@@ -188,8 +197,11 @@ export function createComposer(
       const index = (selected + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
       setSuggestions((previous) => ({ ...previous, selected: index }));
       suggestions.children.item(index)?.scrollIntoView({ block: 'nearest' });
-    } else if (!event.shiftKey && entries.length &&
-      (event.key === 'Tab' || (event.key === 'Enter' && !submittedCommand()))) {
+    } else if (
+      !event.shiftKey &&
+      entries.length &&
+      (event.key === 'Tab' || (event.key === 'Enter' && !submittedCommand()))
+    ) {
       event.preventDefault();
       entries[selected].run(event.key === 'Tab');
     } else if (!event.shiftKey && event.key === 'Enter') {

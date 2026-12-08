@@ -252,9 +252,11 @@ export function registerComposer(ctx: Context) {
           <SuggestionList
             state={suggestionState}
             host={suggestions}
-            highlight={(selected) => setSuggestions((previous) =>
-              previous.selected === selected ? previous : { ...previous, selected },
-            )}
+            highlight={(selected) =>
+              setSuggestions((previous) =>
+                previous.selected === selected ? previous : { ...previous, selected },
+              )
+            }
           />
           <div id="promptEditor" ref={editorHost} />
           <div className="composer-footer ui-row">
