@@ -75,7 +75,7 @@ The read projection exposes:
 
 - `timeline`: the selected branch's visible messages and display records, plus applicable run terminations, with stable identities and presentation metadata.
 - `entries`: effective model messages paired with their source entry IDs after applying branch replacements. A checkpoint uses its replacement record's ID.
-- `model`, `thinkingLevel` and `leafId`: the selected branch's settings and identity.
+- `selection` and `leafId`: the selected branch's effective model settings (or null before selection) and identity.
 - `run`: the current Task state or the latest settlement on the selected path. A settled attempt with no accepted input is visible only at the history node referenced by its settlement.
 
 Conversation Execution exposes pending and failed deliveries through `harnessConversationExecution.queue()`.

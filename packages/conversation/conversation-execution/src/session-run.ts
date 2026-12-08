@@ -64,7 +64,7 @@ async function runAgent(
 ): Promise<void> {
   const {
     task: { signal, id: runId, waitFor },
-    revisionParentId,
+    revision,
     emit,
   } = options;
   const { harnessModels: models, harnessAgent: agent, harnessToolExecutor: executeTools } = ctx;
@@ -110,10 +110,10 @@ async function runAgent(
 
   const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
   const first = await options.deliver({
-    prepare: (item) => prepare(item, selection(item, revisionParentId)),
+    prepare: (item) => prepare(item, selection(item, revision ? revision.parentId : log.leafId)),
   });
   if (!first) return;
-  if (revisionParentId === undefined)
+  if (!revision)
     while (await options.deliver({ mode: 'interrupt', prepare: prepareInput })) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }

@@ -1,4 +1,4 @@
-import type { ModelChoice, ModelSelection, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelOptions, ModelSelection, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 
 export function modelCandidates(
   requested: ModelSelection | undefined,
@@ -9,6 +9,6 @@ export function modelCandidates(
   return [inherited, recent].filter((choice) => choice != null);
 }
 
-export function thinkingPreference(explicit?: ThinkingLevel | null, inherited?: ThinkingLevel) {
-  return explicit === undefined ? inherited : (explicit ?? undefined);
+export function thinkingPreference(explicit: ModelOptions['thinkingLevel'], inherited?: ThinkingLevel) {
+  return explicit === 'default' ? undefined : (explicit ?? inherited);
 }

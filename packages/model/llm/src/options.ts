@@ -2,7 +2,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { isThinkingLevel } from './vocabulary.ts';
 
 export function validateModelOptions(model: unknown, thinkingLevel: unknown) {
-  if (thinkingLevel !== undefined && thinkingLevel !== null && !isThinkingLevel(thinkingLevel))
+  if (thinkingLevel !== undefined && thinkingLevel !== 'default' && !isThinkingLevel(thinkingLevel))
     throw new DomainError('invalid_input', 'Invalid thinking level');
   if (model === undefined) return;
   if (

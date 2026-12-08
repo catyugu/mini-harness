@@ -89,7 +89,7 @@ export async function withExecutionInput(
   }
   const input: RunExecutionInput = {
     task,
-    ...(revision ? { revisionParentId: revision.revision.parentId } : {}),
+    revision: revision?.revision,
     checkSteering(validate) {
       signal.throwIfAborted();
       return !inputRestriction() && inbox.findValidSteering(task.id, validate);

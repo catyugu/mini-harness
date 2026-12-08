@@ -59,12 +59,12 @@ export function registerModelControls(ctx: Context) {
             choices={
               levels.length > 1
                 ? [
-                    { value: null, label: 'Default' },
+                    { value: 'default' as const, label: 'Default' },
                     ...levels.map((value) => ({ value, label: thinkingLabels[value] })),
                   ]
                 : []
             }
-            value={thinking && levels.includes(thinking) ? thinking : null}
+            value={thinking && levels.includes(thinking) ? thinking : 'default'}
             onSelect={(thinkingLevel) => {
               const options = model.draft().options;
               if (options.thinkingLevel !== thinkingLevel) model.setOptions({ ...options, thinkingLevel });

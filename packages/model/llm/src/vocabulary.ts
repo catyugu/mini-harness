@@ -6,7 +6,7 @@ export interface ModelSelection {
 
 export interface ModelOptions {
   model?: ModelSelection;
-  thinkingLevel?: ThinkingLevel | null;
+  thinkingLevel?: ThinkingLevel | 'default';
 }
 
 export interface ResolvedModelOptions {

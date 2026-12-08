@@ -38,7 +38,7 @@ Saved keys belong to the `auth.json` credential store and are never returned to 
 
 ## Model selection and preferences
 
-[`mini-harness/models/selection`](src/server/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
+[`mini-harness/models/selection`](src/server/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `'default'` selects the provider default. New images require an image-capable model, while historical images can be presented as text placeholders.
 
 The `model-selection` entry provides `harnessModelSelection` through `ModelSelectionPolicy` from `mini-harness/models`. Selection prefers explicit options, then the selected branch's model, then the application preference. Conversation Execution consumes this policy rather than owning it.
 
