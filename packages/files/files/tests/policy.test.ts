@@ -32,7 +32,11 @@ test('explicit reads use native paths while searches and writes use the workspac
     explicit: () => explicitFileReader(access, cwd),
     changed() {},
   };
-  const execute = (name: keyof typeof fileTools, value: object, denial: () => ToolResultInput | undefined = () => undefined) => {
+  const execute = (
+    name: keyof typeof fileTools,
+    value: object,
+    denial: () => ToolResultInput | undefined = () => undefined,
+  ) => {
     const tool: ToolDefinition = fileTools[name](binding);
     return tool.execute(value, {
       callId: 'test',

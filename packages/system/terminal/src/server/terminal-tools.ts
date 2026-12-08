@@ -48,7 +48,11 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     access: ToolAccess;
     parameters: Schema;
     visible(id: string): boolean;
-    execute(args: Static<Schema>, context: ToolContext, id: string): ToolResultInput | Promise<ToolResultInput>;
+    execute(
+      args: Static<Schema>,
+      context: ToolContext,
+      id: string,
+    ): ToolResultInput | Promise<ToolResultInput>;
   }) {
     ctx.harnessTools.register({
       name: definition.name,
