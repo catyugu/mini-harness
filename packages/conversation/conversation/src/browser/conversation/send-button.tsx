@@ -17,9 +17,9 @@ export function SendButton({
   const disabled =
     draft.loading ||
     draft.awaitingAcceptance ||
-    state.status === 'loading' ||
+    state.history.state === 'loading' ||
     state.mutating ||
-    Boolean(draft.revision && draft.revision.expectedLeafId !== state.history?.leafId);
+    Boolean(draft.revision && draft.revision.expectedLeafId !== state.history.data?.leafId);
   return (
     <IconButton
       id="send"

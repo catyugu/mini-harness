@@ -16,16 +16,19 @@ export interface PartialReply {
   partial: string;
 }
 
+export type HistorySnapshot =
+  | { state: 'unselected' | 'loading'; data?: never; error?: never }
+  | { state: 'failed'; data?: never; error: string }
+  | { state: 'ready'; data: Readonly<RunHistory>; error?: string };
+
 export interface RunProjectionState {
-  /** Absent until the selected conversation has loaded, or when no conversation is selected. */
-  history: Readonly<RunHistory> | undefined;
+  history: HistorySnapshot;
   run: RunInfo | undefined;
   records: readonly Readonly<LiveRecord>[];
   queue: readonly QueueEntry[];
-  status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
+  activity: 'idle' | 'cancelling' | 'reconnecting';
   /** The selected session has an unconfirmed input or branch change. */
   mutating: boolean;
-  loadError: string | undefined;
   connectionError: string | undefined;
 }
 

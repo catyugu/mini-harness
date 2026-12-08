@@ -8,10 +8,10 @@ import { RunSummary } from './run-summary.tsx';
 import { QueueView } from './queue-view.tsx';
 
 function runStatus(state: RunProjectionState, waitingForUser: boolean) {
-  if (state.status === 'loading') return 'Loading conversation…';
-  if (state.status === 'cancelling') return 'Cancelling…';
+  if (state.history.state === 'loading') return 'Loading conversation…';
+  if (state.activity === 'cancelling') return 'Cancelling…';
   if (waitingForUser) return isRunning(state.run) ? '' : 'Waiting for user…';
-  if (state.status === 'reconnecting') return 'Reconnecting…';
+  if (state.activity === 'reconnecting') return 'Reconnecting…';
   if (state.run?.state === 'queued') return 'Queued…';
   const activity = [...state.records].reverse().find((record) => record.activity)?.activity;
   return activity ?? (isRunning(state.run) ? 'Thinking…' : '');
@@ -87,8 +87,8 @@ export function mountConversationLayout(ctx: Context) {
         () => composer.draft().submissionError,
       );
       const session = useSyncExternalStore(subscribeSession, readSession);
-      const busy = state.status === 'loading' || awaitingAcceptance;
-      const showWelcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
+      const busy = state.history.state === 'loading' || awaitingAcceptance;
+      const showWelcome = !busy && !isRunning(state.run) && !state.history.data?.timeline.some(hasContent);
       function cancel(id?: string) {
         if (!signal.aborted) void runs.cancelQueue(id).catch(report);
       }
@@ -114,7 +114,7 @@ export function mountConversationLayout(ctx: Context) {
               {runStatus(state, session?.waitingForUser ?? false)}
             </div>
             <div id="runError" className="status error" role="status">
-              {state.loadError ?? state.connectionError}
+              {state.history.error ?? state.connectionError}
             </div>
             <div id="logError" className="status error" role="status">
               {session?.logError}

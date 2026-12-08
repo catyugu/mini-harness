@@ -219,7 +219,7 @@ export function registerHistory(ctx: Context) {
   ctx.miniSlots.register(
     'conversation.history',
     function History({ signal }) {
-      const { history, run, records } = useSyncExternalStore(runs.subscribe, runs.get);
+      const { history: { data: history }, run, records } = useSyncExternalStore(runs.subscribe, runs.get);
       const partial = useSyncExternalStore(runs.subscribePartial, hasPartial);
       const timeline = history?.timeline;
       const rows = useMemo(

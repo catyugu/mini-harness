@@ -31,7 +31,7 @@ const setup = async (ctx: Context) => {
       const selected = previewModel(
         models.get(),
         model === undefined ? {} : { model },
-        composer.miniRunProjection.get().history?.model,
+        composer.miniRunProjection.get().history.data?.model,
       );
       if (!selected) return 'Choose a configured model before sending.';
       if (

@@ -220,7 +220,7 @@ export function registerComposer(ctx: Context) {
 
       const label =
         revision &&
-        (revision.expectedLeafId !== run.history?.leafId
+        (revision.expectedLeafId !== run.history.data?.leafId
           ? 'History changed. Copy your edits or cancel editing.'
           : revision.missingAttachments.length
             ? 'Editing a new branch. Reattach: ' + revision.missingAttachments.join(', ')
@@ -323,7 +323,7 @@ export function registerComposer(ctx: Context) {
                   label="Stop response"
                   data-variant="primary"
                   hidden={!isRunning(run.run)}
-                  disabled={run.status === 'cancelling'}
+                  disabled={run.activity === 'cancelling'}
                   onClick={() => {
                     if (!signal.aborted) void runs.cancel().catch(report);
                   }}

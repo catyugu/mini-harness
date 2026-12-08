@@ -18,7 +18,7 @@ const thinkingLabels: Record<ThinkingLevel, string> = {
 
 export function registerModelControls(ctx: Context) {
   const { miniComposer: model, miniRunProjection: runs, miniModels: catalog } = ctx;
-  const readHistory = () => runs.get().history;
+  const readHistory = () => runs.get().history.data;
   const picker = (handle: ModelPickerHandle | null) => {
     if (!handle) return;
     return model.command({

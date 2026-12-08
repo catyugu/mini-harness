@@ -69,7 +69,7 @@ export function approvalView(ctx: Context) {
             <IconButton
               name="stop"
               label="Stop response"
-              disabled={run.status === 'cancelling'}
+              disabled={run.activity === 'cancelling'}
               onClick={() => {
                 if (!signal.aborted) void runs.cancel().catch(report);
               }}

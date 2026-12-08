@@ -327,7 +327,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       const state = useSyncExternalStore(subscribe, readState);
       const draft = useSyncExternalStore(subscribe, readDraft);
       const visit = useSyncExternalStore(subscribeSelection, () => selection.signal);
-      const status = useSyncExternalStore(runs.subscribe, () => runs.get().status);
+      const status = useSyncExternalStore(runs.subscribe, () => runs.get().history.state);
       const submitting = useSyncExternalStore(subscribeComposer, () =>
         Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance),
       );

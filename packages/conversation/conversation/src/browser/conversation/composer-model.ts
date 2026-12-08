@@ -70,10 +70,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
   const entry = () => entryFor(key());
   const draft = () => entry().edit ?? entry().input;
-  const busy = () => runs.get().status === 'loading' || runs.get().mutating || entry().submitting;
+  const busy = () => runs.get().history.state === 'loading' || runs.get().mutating || entry().submitting;
   let pendingEdit: { controller: AbortController; leafId: string | null } | undefined;
   runs.subscribe(() => {
-    if (pendingEdit && pendingEdit.leafId !== runs.get().history?.leafId) pendingEdit.controller.abort();
+    if (pendingEdit && pendingEdit.leafId !== runs.get().history.data?.leafId) pendingEdit.controller.abort();
   }, signal);
   function readDraft(): ComposerDraft {
     const { input, edit, submitting } = entry();
@@ -119,7 +119,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     let id = selection.activeConversation;
     const visit = selection.signal;
     const workspace = selection.selectedWorkspace;
-    const { run, history } = runs.get();
+    const { run, history: { data: history } } = runs.get();
     if (revision && isRunning(run)) return { rejected: 'Wait for the current operation to finish.' };
     if (revision && history?.leafId !== revision.expectedLeafId)
       return { rejected: 'History changed; copy your edits or cancel editing.' };
@@ -348,12 +348,16 @@ export function createComposerModel(ctx: Context): ComposerModel {
     },
     async beginEdit({ sessionId, message, text, expectedLeafId }, caller) {
       if (selection.activeConversation !== sessionId) return;
-      function assertEditable() {
-        if (runs.running() || busy()) throw new Error('Wait for the current operation to finish.');
-        if (runs.get().history?.leafId !== expectedLeafId)
-          throw new Error('Conversation changed; refresh before editing.');
+      function canEdit() {
+        const reason = runs.running() || busy()
+          ? 'Wait for the current operation to finish.'
+          : runs.get().history.data?.leafId !== expectedLeafId
+            ? 'Conversation changed; refresh before editing.'
+            : '';
+        if (reason) ctx.emit('conversation/feedback', new Error(reason));
+        return !reason;
       }
-      assertEditable();
+      if (!canEdit()) return;
       pendingEdit?.controller.abort();
       const controller = new AbortController();
       pendingEdit = { controller, leafId: expectedLeafId };
@@ -375,7 +379,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
           }),
         );
         if (request.aborted) return;
-        assertEditable();
+        if (!canEdit()) return;
         entry().edit = {
           ...blank({ text, attachments: Object.freeze(attachments.map(identify)) }),
           revision: Object.freeze({
@@ -422,7 +426,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     send,
     async retry() {
       const id = selection.activeConversation;
-      const { run, history } = runs.get();
+      const { run, history: { data: history } } = runs.get();
       if (!id || !history || run?.state !== 'failed' || busy()) return;
       const owner = entry();
       const current = draft();
@@ -434,7 +438,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         const input = await readFailedInput(ctx, id, run.id, visit);
         if (visit.aborted) return;
         const state = runs.get();
-        if (state.mutating || state.history?.leafId !== history.leafId || state.run?.id !== run.id) return;
+        if (state.mutating || state.history.data?.leafId !== history.leafId || state.run?.id !== run.id) return;
         if (!input) {
           current.submissionError = 'This run did not accept a message. Check the draft and send it again.';
           return;
