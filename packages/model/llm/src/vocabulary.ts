@@ -10,10 +10,10 @@ export interface ModelOptions {
   thinkingLevel?: ThinkingLevel | null;
 }
 
-export interface ResolvedModelOptions {
+export type ResolvedModelOptions = {
   model: ModelChoice;
-  thinkingLevel?: ThinkingLevel;
-}
+  thinkingLevel: ThinkingLevel | null;
+};
 
 export interface ImagePart {
   readonly type: 'image';

@@ -68,7 +68,7 @@ function retrySubmission(registry: Sessions, run: RunInfo) {
 export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | undefined {
   const submission = retrySubmission(registry, run);
   if (!submission) return;
-  const { original } = submission;
+  const { original, model, thinkingLevel } = submission;
   const attachments: Attachment[] = [],
     missing: string[] = [];
   for (const { name, mimeType, id } of original.attachments) {
@@ -80,6 +80,7 @@ export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | und
     message: original.userText,
     attachments,
     missing,
-    ...parseModelOptions(submission),
+    ...(model !== undefined && { model }),
+    ...(thinkingLevel !== undefined && { thinkingLevel }),
   };
 }

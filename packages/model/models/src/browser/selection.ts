@@ -5,7 +5,7 @@ import { modelCandidates } from '../shared/selection.ts';
 export function previewModel(ctx: Context, options: ModelOptions) {
   const { history } = ctx.miniRunProjection.get();
   const { models, recent } = ctx.miniModels.get();
-  const choices = modelCandidates(options.model, history?.model, recent ?? undefined);
+  const choices = modelCandidates(options.model, history?.model ?? undefined, recent ?? undefined);
   for (const choice of choices) {
     const model = models.find(
       (model) =>

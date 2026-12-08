@@ -48,7 +48,7 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
   });
   signal.addEventListener('abort', removeCommand, { once: true });
   let previousModel: ReturnType<typeof previewModel>;
-  let previousThinking: ThinkingLevel | undefined;
+  let previousThinking: ThinkingLevel | null | undefined;
   function render() {
     const options = model.draft().options;
     const selected = previewModel(ctx, options);

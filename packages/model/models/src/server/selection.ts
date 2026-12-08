@@ -18,12 +18,13 @@ function supportsThinking(level: ThinkingLevel, capabilities: ProviderModel) {
 export function resolveThinking(
   capabilities: ProviderModel,
   explicit?: ThinkingLevel | null,
-  inherited?: ThinkingLevel,
-) {
+  inherited: ThinkingLevel | null = null,
+): ThinkingLevel | null {
   const level = thinkingPreference(explicit, inherited);
-  if (level === undefined || supportsThinking(level, capabilities)) return level;
+  if (level === null || supportsThinking(level, capabilities)) return level;
   if (explicit !== undefined)
     throw new DomainError('invalid_input', 'The selected model does not support thinking level: ' + explicit);
+  return null;
 }
 
 export function selectModel(

@@ -168,7 +168,7 @@ function queueInput(
   options?: Pick<InboxItem, 'model' | 'thinkingLevel'>,
 ) {
   const log = sessions.log(id);
-  const model = options?.model ?? projectTimeline(log).model;
+  const model = options?.model ?? projectTimeline(log).model ?? undefined;
   const { files, ...prepared } = prepareInput(text, attachments);
   sessions.storeAttachments(id, files);
   new Inbox(log).enqueue({

@@ -9,6 +9,6 @@ export function modelCandidates(
   return [inherited, recent].filter((choice) => choice != null);
 }
 
-export function thinkingPreference(explicit?: ThinkingLevel | null, inherited?: ThinkingLevel) {
-  return explicit === undefined ? inherited : (explicit ?? undefined);
+export function thinkingPreference(explicit?: ThinkingLevel | null, inherited: ThinkingLevel | null = null) {
+  return explicit === undefined ? inherited : explicit;
 }

@@ -48,12 +48,12 @@ export interface QueueEntry {
   reason?: string;
 }
 
-export interface RunHistory {
-  model?: ModelChoice;
-  thinkingLevel?: ThinkingLevel;
+export type RunHistory = {
+  model: ModelChoice | null;
+  thinkingLevel: ThinkingLevel | null;
   leafId: string | null;
   timeline: RunHistoryEntry[];
-}
+};
 
 export interface RunActivity {
   partial: string;

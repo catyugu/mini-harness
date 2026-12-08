@@ -27,7 +27,8 @@ export function projectTimeline(
   const calls = new Map<string, unknown>();
   const toolArguments = ({ toolCallId }: NativeToolMessage, owner: string) =>
     calls.get(callKey(owner, toolCallId));
-  let model: ModelChoice | undefined, thinkingLevel: ThinkingLevel | undefined;
+  let model: ModelChoice | null = null,
+    thinkingLevel: ThinkingLevel | null = null;
   let index = 0;
   function advance(before: number) {
     for (; settlements[index] && settlements[index].seq < before; index++) {
