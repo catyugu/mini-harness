@@ -1,19 +1,19 @@
-import type { Context } from 'mini-harness/cordis';
+import { Service, type Context } from 'mini-harness/cordis';
 import { applicationResources } from '@mini-harness/plugin-api/scopes';
 import { SessionRegistry } from './registry.ts';
 
 export function setup(ctx: Context) {
   const owner = applicationResources(ctx);
   const lifetime = ctx.fiber.signal;
+  const registry = new SessionRegistry(
+    ctx,
+    ctx.harnessSessionPersistence,
+    (keys) => ctx.harnessProfileScopes.forget(keys, lifetime),
+    () => ctx.harnessProfile.assertWritable(),
+  );
   ctx.effect(function* () {
     yield ctx.harnessProfileScopes.register(owner, 'session', (id) => registry.scopeDescriptor(id));
-    const registry = new SessionRegistry(
-      ctx,
-      ctx.harnessSessionPersistence,
-      (keys) => ctx.harnessProfileScopes.forget(keys, lifetime),
-      () => ctx.harnessProfile.assertWritable(),
-    );
-    yield owner.provide('harnessSessions', registry);
+    yield owner.provide('harnessSessions', Service.track(registry));
     yield async () => {
       await registry.close();
       registry.dispose();

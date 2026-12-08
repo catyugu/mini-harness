@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { Context } from 'mini-harness/cordis';
+import { Context, Service } from 'mini-harness/cordis';
 import assert from 'node:assert/strict';
 import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
@@ -132,7 +132,10 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
   ctx.on('session/changed', (change) => {
     changes.push(change);
   });
-  ctx.on('session/quiesce', () => assert.fail('Deletion must not start with a stale catalog'));
+  ctx.provide('harnessSessions', Service.track(sessions));
+  ctx.harnessSessions.registerResources({
+    drain: () => assert.fail('Deletion must not start with a stale catalog'),
+  });
 
   loseAcknowledgement = true;
   assert.throws(() => sessions.rename(id, 'Persisted title'), /Restart the Profile/);
@@ -330,4 +333,44 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
     restored.inspectLog(fork.id, (log) => log.leafId),
     leaf.id,
   );
+});
+
+test('session removal waits for resource participants even while their Fibers unload', async () => {
+  const ctx = new Context();
+  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence());
+  ctx.provide('harnessSessions', Service.track(sessions));
+  const { id } = await sessions.create();
+  const disposing = Promise.withResolvers<void>();
+  const deleting = Promise.withResolvers<void>();
+  const hold = Promise.withResolvers<void>();
+  const participant = ctx.inject(['harnessSessions'], (plugin) => {
+    plugin.harnessSessions.registerResources({
+      async drain(ids) {
+        if (ids) {
+          assert.deepEqual(ids, [id]);
+          deleting.resolve();
+        } else disposing.resolve();
+        await hold.promise;
+      },
+    });
+  });
+  await participant;
+  const unloading = participant.dispose();
+  try {
+    await disposing.promise;
+    const deletion = sessions.delete([id]);
+    try {
+      await deleting.promise;
+      assert.ok(sessions.get(id));
+      assert.throws(() => sessions.assertAvailable(id), /being deleted/);
+    } finally {
+      hold.resolve();
+      await deletion;
+    }
+    assert.equal(sessions.get(id), undefined);
+  } finally {
+    hold.resolve();
+    await unloading;
+    sessions.dispose();
+  }
 });

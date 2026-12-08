@@ -54,9 +54,18 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
     refreshes.set(workspace, timer);
   }
 
-  ctx.on('session/quiesce', async (ids) => {
-    const removed = new Set(ids);
-    await Promise.all([...terminals.values()].filter(({ sessionId }) => removed.has(sessionId)).map(close));
+  sessions.registerResources({
+    async drain(ids) {
+      if (!ids) {
+        for (const timer of refreshes.values()) clearTimeout(timer);
+        refreshes.clear();
+      }
+      const settled = await Promise.allSettled(
+        [...terminals.values()].filter(({ sessionId }) => !ids || ids.includes(sessionId)).map(close),
+      );
+      const errors = settled.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+      if (errors.length) throw new AggregateError(errors.map(({ reason }) => reason), 'Terminal cleanup failed');
+    },
   });
   ctx.on('conversation/permission-changed', (id, mode) => {
     if (mode === 'readOnly') mine(id).filter(isOperable).forEach(retire);
@@ -78,11 +87,6 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
         .forEach(retire);
   });
   ctx.on('session/log-fault', (id) => mine(id).forEach(retire));
-  ctx.effect(() => async () => {
-    for (const timer of refreshes.values()) clearTimeout(timer);
-    refreshes.clear();
-    await Promise.all([...terminals.values()].map(close));
-  });
 
   return {
     has: (id: string) => mine(id).some(isOperable),

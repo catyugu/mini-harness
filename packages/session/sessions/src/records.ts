@@ -53,6 +53,13 @@ export interface SessionHistoryPosition {
   hasRecords(namespace: string): boolean;
 }
 
+/** Resources that must settle before a session log or its storage can be removed. */
+export interface SessionResources {
+  busy?(id: string): boolean;
+  /** With no IDs, drain all resources during the contributing activation's disposal. */
+  drain(ids?: readonly string[]): void | Promise<void>;
+}
+
 /** The application conversation service. */
 export interface Sessions {
   get(id: string): SessionRecord | undefined;
@@ -83,6 +90,8 @@ export interface Sessions {
   assertAvailable(id: string): SessionRecord;
   export(ids: string[]): (SessionRecord & { log: string; attachments: Record<string, string> })[];
   delete(ids: string[]): Promise<string[]>;
+  /** Register a resource participant for the calling activation, including its drain phase. */
+  registerResources(resources: SessionResources): void;
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
   /** Admit new work with assertAvailable. Active work may use its open log while draining. */
   log(id: string): SessionLogPort;
@@ -97,10 +106,6 @@ declare module 'mini-harness/cordis' {
     'session/changed'(change: SessionChange): void;
     'session/membership-changed'(id: string): void;
     'session/log-fault'(id: string): void;
-    /** Return true while a participant needs the conversation's writable log. */
-    'session/busy'(id: string): true | undefined;
-    /** Drain affected work before the catalog commits removal. */
-    'session/quiesce'(ids: readonly string[]): void | Promise<void>;
     /** Consume owned options and contribute validated records before a fresh session is persisted. */
     'session/initialize'(
       session: Readonly<SessionRecord>,

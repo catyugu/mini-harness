@@ -70,12 +70,10 @@ function setup(ctx: Context) {
       : undefined,
   );
   ctx.on('session/log-fault', (id) => settleSession(id, 'cancelled'));
-  ctx.on('session/quiesce', (ids) => {
-    for (const id of ids) settleSession(id, 'cancelled');
-  });
-  ctx.effect(() => () => {
-    for (const id of new Set([...pending.values()].map(({ info }) => info.sessionId)))
-      settleSession(id, 'cancelled');
+  sessions.registerResources({
+    drain(ids = [...new Set([...pending.values()].map(({ info }) => info.sessionId))]) {
+      for (const id of ids) settleSession(id, 'cancelled');
+    },
   });
 
   const service: ApprovalService = {

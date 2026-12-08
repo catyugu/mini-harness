@@ -12,9 +12,10 @@ const json = (data: unknown) => ({
 export function setup(ctx: Context) {
   const work = new Background(ctx);
   ctx.provide('harnessBackground', work);
-  ctx.effect(() => () => work.drain());
-  ctx.on('session/busy', (id) => work.busy(id) || undefined);
-  ctx.on('session/quiesce', (ids) => work.drain(ids));
+  ctx.harnessSessions.registerResources({
+    busy: (id) => work.busy(id),
+    drain: (ids) => work.drain(ids),
+  });
   ctx.on('harness/start', () => work.recover());
   ctx.harnessTools.register({
     name: 'start_background',
