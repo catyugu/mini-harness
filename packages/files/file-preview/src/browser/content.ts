@@ -1,4 +1,4 @@
-import { fileRoute, type WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
+import { fileRoute } from '@mini-harness/workspaces/browser/file-views';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import { decodeText, mediaType, textLimit, type PreviewContent } from '../shared/content.ts';
@@ -23,13 +23,12 @@ export function blobUrl(data: string, mimeType: string, signal: AbortSignal) {
 async function readOriginal(
   ctx: Context,
   resource: PreviewResource,
-  scope: WorkspaceView,
   signal: AbortSignal,
 ) {
   if (resource.kind === 'memory') return resource.data;
   const path =
     resource.kind === 'workspace'
-      ? fileRoute(scope, '/files/download', { path: resource.path })
+      ? fileRoute(resource, '/files/download', { path: resource.path })
       : `/sessions/${encodeURIComponent(resource.sessionId)}/attachments/${encodeURIComponent(resource.id)}`;
   return (await browserRequest<{ data: string }>(ctx, path, { signal })).data;
 }
@@ -37,12 +36,11 @@ async function readOriginal(
 export async function fetchContent(
   ctx: Context,
   resource: PreviewResource,
-  scope: WorkspaceView,
   signal: AbortSignal,
 ): Promise<PreviewContent> {
   if (resource.kind === 'workspace')
-    return browserRequest(ctx, fileRoute(scope, '/files/preview', { path: resource.path }), { signal });
-  const data = await readOriginal(ctx, resource, scope, signal);
+    return browserRequest(ctx, fileRoute(resource, '/files/preview', { path: resource.path }), { signal });
+  const data = await readOriginal(ctx, resource, signal);
   const mimeType = mediaType(resource.name, resource.mimeType);
   if (mimeType) return { kind: 'bytes', data, mimeType };
   const raw = bytes(data);
@@ -54,13 +52,12 @@ export async function fetchContent(
 export async function copyFileText(
   ctx: Context,
   resource: PreviewResource,
-  scope: WorkspaceView,
   signal: AbortSignal,
 ) {
   const clipboard = navigator.clipboard;
   if (!clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('Clipboard is unavailable.');
   // Start the write in the click handler while the browser still has user activation.
-  const payload = readOriginal(ctx, resource, scope, signal).then((data) => {
+  const payload = readOriginal(ctx, resource, signal).then((data) => {
     signal.throwIfAborted();
     const text = decodeText(bytes(data));
     if (text === undefined) throw new Error('File is not UTF-8 text.');
@@ -72,10 +69,9 @@ export async function copyFileText(
 export async function downloadFile(
   ctx: Context,
   resource: PreviewResource,
-  scope: WorkspaceView,
   signal: AbortSignal,
 ) {
-  const data = await readOriginal(ctx, resource, scope, signal);
+  const data = await readOriginal(ctx, resource, signal);
   signal.throwIfAborted();
   const url = URL.createObjectURL(new Blob([bytes(data)], { type: 'application/octet-stream' }));
   const link = document.createElement('a');

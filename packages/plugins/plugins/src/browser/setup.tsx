@@ -127,13 +127,11 @@ const setup = async (ctx: Context) => {
     );
   }
 
-  function Configuration({ id, signal }: { id: string; signal: AbortSignal }) {
-    const contribution = useSyncExternalStore(subscribeViews, () => registry.pluginViews().get(id));
+  function Configuration({ contribution, signal }: { contribution: ReturnType<typeof readViews> extends ReadonlyMap<string, infer V> ? V : never; signal: AbortSignal }) {
     const lifetime = useMemo(
-      () => (contribution ? AbortSignal.any([signal, contribution.signal]) : signal),
+      () => AbortSignal.any([signal, contribution.signal]),
       [contribution, signal],
     );
-    if (!contribution) return null;
     return (
       <div>
         <ViewBoundary key={contribution.id}>
@@ -151,6 +149,7 @@ const setup = async (ctx: Context) => {
     const views = useSyncExternalStore(subscribeViews, readViews);
     const [status, setStatus] = useState('');
     const entry = snapshot.find(({ id }) => id === detail);
+    const contribution = entry && views.get(entry.id);
     const back = useRef<HTMLButtonElement>(null);
     const previous = useRef<string>(undefined);
     const content = useRef<HTMLDivElement>(null);
@@ -207,7 +206,7 @@ const setup = async (ctx: Context) => {
                 </p>
               </header>
               <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
-              <Configuration key={entry.id} id={entry.id} signal={signal} />
+              {contribution && <Configuration key={contribution.id} contribution={contribution} signal={signal} />}
             </section>
           ) : (
             groups.map((group) => (
