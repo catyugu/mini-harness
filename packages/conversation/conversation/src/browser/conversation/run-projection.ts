@@ -16,11 +16,7 @@ import {
   sendInput,
   stopRun,
 } from '../execution-client.ts';
-import type {
-  HistorySnapshot,
-  RunProjection,
-  RunProjectionState,
-} from '../run-projection-api.ts';
+import type { HistorySnapshot, RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { observeRun } from '../run-client.ts';
 
 type ProjectionContent = Omit<RunProjectionState, 'activity' | 'mutating'>;

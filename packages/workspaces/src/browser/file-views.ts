@@ -21,7 +21,7 @@ export function useFileRead<T>(
   workspace?: string,
 ) {
   const [snapshot, setSnapshot] = useState<
-    { state: 'loading'; data?: never }
+    | { state: 'loading'; data?: never }
     | { state: 'ready' | 'refreshing'; data: T }
     | { state: 'failed'; error: string; data: T | undefined }
   >({ state: 'loading' });
@@ -41,7 +41,11 @@ export function useFileRead<T>(
       })
       .catch((error) => {
         if (!lifetime.aborted)
-          setSnapshot((previous) => ({ state: 'failed', data: previous.data, error: error instanceof Error ? error.message : String(error) }));
+          setSnapshot((previous) => ({
+            state: 'failed',
+            data: previous.data,
+            error: error instanceof Error ? error.message : String(error),
+          }));
       });
   }, [fetch, signal, active]);
   useEffect(() => {

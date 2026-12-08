@@ -45,9 +45,16 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
   const preview = panel.getByRole('tabpanel', { name: 'guide.md' });
   await expect(preview.getByRole('heading', { name: 'Guide' })).toBeVisible();
-  await page.route('**/files/preview?*', (route) => route.fulfill({
-    status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Temporarily unavailable' }),
-  }), { times: 1 });
+  await page.route(
+    '**/files/preview?*',
+    (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Temporarily unavailable' }),
+      }),
+    { times: 1 },
+  );
   await preview.getByRole('button', { name: 'Refresh file' }).click();
   await expect(preview.getByRole('status').last()).not.toHaveText('Loading file…');
   await expect(preview.getByRole('heading', { name: 'Guide' })).toBeVisible();

@@ -229,9 +229,19 @@ export function FileTree({
         <IconButton name="refresh" label="Refresh files" onClick={refresh} />
       </div>
       <div aria-busy={snapshot.state === 'loading' || snapshot.state === 'refreshing'}>
-        {snapshot.state === 'failed' && <p className="hint" role="status">{snapshot.error}</p>}
-        {tree ? <TreeRows entries={tree.root} tree={tree} /> : snapshot.state !== 'failed' && (
-          <p className="hint" role="status">Loading files…</p>
+        {snapshot.state === 'failed' && (
+          <p className="hint" role="status">
+            {snapshot.error}
+          </p>
+        )}
+        {tree ? (
+          <TreeRows entries={tree.root} tree={tree} />
+        ) : (
+          snapshot.state !== 'failed' && (
+            <p className="hint" role="status">
+              Loading files…
+            </p>
+          )
         )}
       </div>
     </section>
