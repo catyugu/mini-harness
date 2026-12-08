@@ -337,7 +337,7 @@ export const apply = (ctx) => {
     200,
   );
   await ctx.harnessProfileScopes.resolve(`session:${child.id}`);
-  assert.throws(() => runTool(original, 'old', { path: 'README.md' }), /no longer available/);
+  await assert.rejects(runTool(original, 'old', { path: 'README.md' }), /no longer available/);
   await sendRun(app.runtime.ctx, child.id, 'Continue');
   const sent = expectPresent(mock.requests.at(-1), 'request with tools');
   assert.equal(JSON.stringify(sent.tools).includes('"name":"read"'), true);
