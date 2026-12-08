@@ -170,7 +170,7 @@ function queueInput(
   }: Pick<InboxItem, 'model' | 'thinkingLevel'> & { attachments?: Attachment[] } = {},
 ) {
   const log = sessions.log(id);
-  const model = options.model ?? projectTimeline(log).model;
+  const model = options.model ?? projectTimeline(log, log.leafId).model;
   const { files, ...prepared } = prepareInput(text, attachments);
   sessions.storeAttachments(id, files);
   new Inbox(log).enqueue({
@@ -458,7 +458,8 @@ test('identical queued text preserves each attachment identity and is delivered 
   });
   release();
   await run;
-  const users = projectTimeline(sessions.log(record.id))
+  const historyLog = sessions.log(record.id);
+  const users = projectTimeline(historyLog, historyLog.leafId)
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user');
   assert.equal(requests, 3);
@@ -562,7 +563,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
     ['reasoning-model', 'high'],
     ['new-model', undefined],
   ]);
-  assert.deepEqual(projectTimeline(log).model, { ...model, id: 'new-model' });
+  assert.deepEqual(projectTimeline(log, log.leafId).model, { ...model, id: 'new-model' });
   assert.equal(
     modelMessages(log)
       .filter((message) => message.role === 'toolResult')
@@ -598,10 +599,7 @@ test(
         };
       },
     });
-    const log = () =>
-      sessions
-        .log(record.id)
-        .branch()
+    const log = () => sessions.inspectLog(record.id, (history) => history.branch(history.leafId))
         .map((entry) => transcriptMessage(entry)?.message)
         .filter((message) => message?.role === 'toolResult');
     const started: string[] = [];
@@ -832,11 +830,11 @@ test('text models see historical placeholders in the request and audit snapshot,
   );
   assert.doesNotMatch(JSON.stringify(requestSnapshot(log, request.id)), /iVBORw0KGgo=/);
   assert.match(JSON.stringify(requestSnapshot(log, request.id)), /Image unavailable/);
-  assert.match(JSON.stringify(projectTimeline(log).timeline.filter(isViewMessage)), /iVBORw0KGgo=/);
-  const previous = projectTimeline(log);
+  assert.match(JSON.stringify(projectTimeline(log, log.leafId).timeline.filter(isViewMessage)), /iVBORw0KGgo=/);
+  const previous = projectTimeline(log, log.leafId);
   await assert.rejects(
     agent.prompt(ctx, record, 'New image', () => {}, { signal, choice, images: [image] }),
     /does not support image/,
   );
-  assert.deepEqual(projectTimeline(log), previous);
+  assert.deepEqual(projectTimeline(log, log.leafId), previous);
 });

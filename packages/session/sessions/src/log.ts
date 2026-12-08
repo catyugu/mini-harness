@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
-import { SessionHistory, isHistoryNode } from './history.ts';
-import type { LogRecord, SessionCommit, SessionEntry, SessionLogPort } from './log-api.ts';
+import { SessionHistory } from './history.ts';
+import type { LogRecord, SessionCommit, SessionLogPort } from './log-api.ts';
 import type { SessionPersistence, SessionRecord, SessionWriter } from './persistence.ts';
 
 export class SessionLog extends SessionHistory implements SessionLogPort {
@@ -18,17 +18,13 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
     this.writer = persistence.openWriter(session, (entries) => this.loadEntries(entries));
   }
 
-  append(event: LogRecord): SessionEntry;
-  append(event: LogRecord, expectedLeafId: string | null): SessionEntry;
-  append(event: LogRecord, expectedLeafId: string | null = this.leafId) {
-    if (event.type === 'branch-selection')
-      throw new DomainError('invalid_input', 'Use select to change branches');
-    this.assertLeaf(expectedLeafId);
-    return this.persist(event, this.leafId);
+  append(event: LogRecord) {
+    return this.appendAt(event, this.leafId, this.leafId);
   }
 
   appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null) {
-    if (!isHistoryNode(event)) throw new DomainError('invalid_input', 'Expected a history record');
+    if (event.type === 'branch-selection')
+      throw new DomainError('invalid_input', 'Use select to change branches');
     this.assertLeaf(expectedLeafId);
     return this.persist(event, parentId);
   }

@@ -128,7 +128,7 @@ test('compaction and context edits change model context without deleting convers
   );
   assert.deepEqual(
     log
-      .branch()
+      .branch(log.leafId)
       .map((entry) => storedMessage(log, entry)?.message.content)
       .filter(Boolean),
     ['old context', 'recent context', 'new question'].map((text) => [{ type: 'text', text }]),
@@ -327,7 +327,7 @@ test('fork inherits complete context, accepted tool results and original uploads
       data: 'other branch',
       attachments: [unusedId],
     },
-    log.branch()[0].id,
+    log.branch(log.leafId)[0].id,
     leaf.id,
   );
 
@@ -369,8 +369,8 @@ test('fork inherits complete context, accepted tool results and original uploads
   const expected = modelContext(log, leaf.id);
   const forkLog = sessions.log(fork.id);
   assert.deepEqual(modelContext(forkLog), expected);
-  assert.deepEqual(execution.history(fork.id).model, execution.history(source.id, leaf.id).model);
-  const reasoning = execution.history(fork.id).timeline.find(({ id }) => id === call.id);
+  assert.deepEqual(execution.snapshot(fork.id).model, execution.history(source.id, leaf.id).model);
+  const reasoning = execution.snapshot(fork.id).timeline.find(({ id }) => id === call.id);
   assert.equal(reasoning?.type, 'record');
   assert.equal(reasoning.runId, original.id);
   assert.ok(forkLog.entry(privateNote));
@@ -394,7 +394,7 @@ test('fork inherits complete context, accepted tool results and original uploads
 
   const child = await sessions.fork({ sessionId: source.id, entryId: null }, { ownerId: owner.id });
   assert.equal(scopeParentOf(sessions.scope(child.id)!), sessions.runScope(owner.id));
-  assert.deepEqual(execution.history(child.id).timeline, []);
+  assert.deepEqual(execution.snapshot(child.id).timeline, []);
   assert.deepEqual(await sessions.delete([owner.id]), [owner.id, source.id, child.id]);
   await app.runtime.stop();
   await app.runtime.start();
@@ -412,7 +412,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   const executionAfterRestart = live.harnessConversationExecution;
   const revision = await executionAfterRestart.reviseAndStart(fork.id, {
     sourceEntryId: original.inputEntryId,
-    expectedLeafId: executionAfterRestart.history(fork.id).leafId,
+    expectedLeafId: executionAfterRestart.snapshot(fork.id).leafId,
     message: 'Edit the inherited input',
   });
   const task = executionAfterRestart.currentRun(fork.id);

@@ -16,9 +16,9 @@ const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId
 /** Project visible messages and run attribution without constructing model context. */
 export function projectTimeline(
   log: SessionLogReader,
-  runs?: RunHistory,
-  leafId = log.leafId,
+  leafId: string | null,
   projectContent?: ToolContentProjection,
+  runs?: RunHistory,
 ) {
   const branch = log.branch(leafId);
   const branchIds = new Set(branch.map(({ id }) => id));

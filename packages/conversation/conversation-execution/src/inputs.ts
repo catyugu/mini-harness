@@ -20,7 +20,7 @@ export function prepareSubmission(registry: Sessions, id: string, text: string, 
 function revisionTarget(log: SessionLogReader, sourceEntryId: string) {
   if (typeof sourceEntryId !== 'string' || !entryIdPattern.test(sourceEntryId))
     throw new DomainError('invalid_input', 'Invalid revision target');
-  const source = log.branch().find((entry) => entry.id === sourceEntryId);
+  const source = log.branch(log.leafId).find((entry) => entry.id === sourceEntryId);
   const data = transcriptMessage(source);
   if (!source || !isUserRecord(data))
     throw new DomainError('invalid_input', 'User message not found on active branch');

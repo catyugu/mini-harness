@@ -92,6 +92,8 @@ findByName('item');
 selectScope(null);
 ```
 
+Do not use overloads, argument-count dispatch, or sentinel values in unconstrained types merely to bypass optionality rules. Prefer a single explicit contract; distinguish operations by domain semantics rather than argument presence.
+
 Separate drafts and overrides from resolved data. Resolve defaults, inheritance and external uncertainty at the owning boundary. Do not reuse a weak input contract for validated runtime state or mechanically replace optional properties with required undefined-valued properties.
 
 Use empty collections for empty collections, `unknown` for unvalidated input, and the established error contract for failures.

@@ -222,7 +222,7 @@ test(
 
     release();
     const records = await waitUntil(
-      () => toolRecords(execution.history(id).timeline),
+      () => toolRecords(execution.snapshot(id).timeline),
       (records) => records.some(({ content }) => content.name === 'read'),
     );
     assert.equal(records.find(({ content }) => content.name === 'read')?.content.state, 'finished');

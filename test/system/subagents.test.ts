@@ -48,7 +48,7 @@ async function spawn(ctx: Context, ownerId: string, task: string) {
 
 function inputs(ctx: Context, id: string) {
   return ctx.harnessConversationExecution
-    .history(id)
+    .snapshot(id)
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user');
 }
@@ -109,7 +109,7 @@ test(
     await forkEntered.promise;
     assert.equal(await opening, 'Batch finished');
 
-    const results = toolRecords(execution.history(root.id).timeline).map(({ content }) => content);
+    const results = toolRecords(execution.snapshot(root.id).timeline).map(({ content }) => content);
     const read = expectPresent(
       results.find(({ name }) => name === 'read'),
       'sibling read',
@@ -139,7 +139,7 @@ test(
     for (const { sessionId } of [fork, spawned]) {
       assert.equal(sessions.get(sessionId)?.ownerId, root.id);
       assert.equal(sessions.get(sessionId)?.workspaceId, root.workspaceId);
-      assert.deepEqual(toolRecords(execution.history(sessionId).timeline), []);
+      assert.deepEqual(toolRecords(execution.snapshot(sessionId).timeline), []);
     }
     assert.equal(execution.currentRun(fork.sessionId)?.id, fork.runId);
     releaseFork.release();
@@ -167,7 +167,7 @@ test(
       [['user', 'Start with no context']],
     );
 
-    const sourceEntryId = execution.history(fork.sessionId).leafId;
+    const sourceEntryId = execution.snapshot(fork.sessionId).leafId;
     const independent = await sessions.fork({ sessionId: fork.sessionId, entryId: sourceEntryId });
     assert.deepEqual(independent.origin, { sessionId: fork.sessionId, entryId: sourceEntryId });
     assert.deepEqual(
@@ -186,7 +186,7 @@ test(
     assert.ok(sessions.get(independent.id));
     assert.ok(
       execution
-        .history(independent.id)
+        .snapshot(independent.id)
         .timeline.some(
           (entry) =>
             isViewMessage(entry) &&
@@ -427,13 +427,13 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
 
   const resultFor = (sessionId: string, tool: string) =>
     expectPresent(
-      toolRecords(execution.history(sessionId).timeline).find(({ content }) => content.name === tool),
+      toolRecords(execution.snapshot(sessionId).timeline).find(({ content }) => content.name === tool),
       tool,
     ).content;
   const child = receipt(resultFor(root.id, 'spawn'));
   const leaf = receipt(resultFor(child.sessionId, 'spawn'));
   assert.deepEqual(sessions.descendants([root.id]), [root.id, child.sessionId, leaf.sessionId]);
-  assert.deepEqual(execution.history(leaf.sessionId).model, { provider: 'local-mock', id: 'mock-model' });
+  assert.deepEqual(execution.snapshot(leaf.sessionId).model, { provider: 'local-mock', id: 'mock-model' });
   assert.ok(sessionTools(ctx, leaf.sessionId).every(({ name }) => name !== 'spawn' && name !== 'fork'));
   const circular = resultFor(leaf.sessionId, 'subagent_control');
   assert.equal(circular.state, 'error');
@@ -810,7 +810,7 @@ test('restart projects an unknown creation outcome without starting another chil
   );
   assert.equal(recovered?.toolName, 'spawn');
   assert.equal(recovered?.state, 'cancelled');
-  assert.deepEqual(toolRecords(ctx.harnessConversationExecution.history(parent.id).timeline), []);
+  assert.deepEqual(toolRecords(ctx.harnessConversationExecution.snapshot(parent.id).timeline), []);
   assert.deepEqual(ctx.harnessSessions.descendants([parent.id]), [parent.id, existing.id]);
 });
 

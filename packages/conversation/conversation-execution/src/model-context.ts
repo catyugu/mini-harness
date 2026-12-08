@@ -191,5 +191,5 @@ export function replaceContext(
   const checker = new RequestMessages();
   checker.append(entries.map(({ message }) => message));
   checker.complete();
-  return log.append({ type: 'plugin-record', namespace, data, displays }, leafId);
+  return log.appendAt({ type: 'plugin-record', namespace, data, displays }, leafId, leafId);
 }

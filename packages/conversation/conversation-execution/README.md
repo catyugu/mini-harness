@@ -26,7 +26,7 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 
 `stop(id, runId)` persists a pause before cancelling the matching live Run. A stale Run ID leaves the current Run and Inbox untouched. Subsequent explicit user input resumes delivery. Notifications accumulate in the Session Log through a pause. `cancelQueue` discards specified pending messages. `reviseAndStart` handles an explicit branch revision, which supplies its own leaf identity.
 
-`history` reads the selected or supplied branch. `info` and `snapshot` show the live Run or the matching saved settlement. `currentRun` exposes the Task handle after launch. Use `watch` for incremental replay once the Task exists and `queue` for pending deliveries and their failures. History and Inbox reads propagate log errors.
+`history(id, leafId)` reads an explicit branch; `snapshot(id)` reads the current branch and live activity. `info` and `snapshot` show the live Run or the matching saved settlement. `currentRun` exposes the Task handle after launch. Use `watch` for incremental replay once the Task exists and `queue` for pending deliveries and their failures. History and Inbox reads propagate log errors.
 
 HTTP `POST /api/sessions/:id/runs` requires `target: { leafId }` for displayed history or `target: { runId }` for a live Run. An expired target is rejected before input is admitted. Native plugin deliveries may omit the target.
 

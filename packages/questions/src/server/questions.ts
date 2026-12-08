@@ -107,7 +107,7 @@ export function setupQuestions(ctx: Context) {
   function batches(id: string) {
     return sessions.inspectLog(id, (log) =>
       projectQuestions(
-        log.branch(),
+        log.branch(log.leafId),
         execution.queue(id),
         execution.settlements(id),
         execution.currentRun(id)?.id,

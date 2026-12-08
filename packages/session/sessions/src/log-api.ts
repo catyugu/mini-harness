@@ -53,7 +53,6 @@ export interface SessionLogReader {
   readonly sessionId: string;
   readonly leafId: string | null;
   entries(after?: number): SessionEntry[];
-  branch(): SessionEntry[];
   branch(leafId: string | null): SessionEntry[];
   heads(): string[];
   entry(id: string): SessionEntry | undefined;
@@ -64,8 +63,7 @@ export interface SessionLogReader {
 export interface SessionLogPort extends SessionLogReader {
   /** Returns the immutable entry after flushing it to durable storage. */
   append(event: LogRecord): SessionEntry;
-  append(event: LogRecord, expectedLeafId: string | null): SessionEntry;
-  /** Appends a history node at the given parent and selects it in one commit. */
+  /** Appends a record at the given parent if the selected leaf still matches. History records advance the branch. */
   appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null): SessionEntry;
   select(leafId: string | null, expectedLeafId: string | null): void;
 }

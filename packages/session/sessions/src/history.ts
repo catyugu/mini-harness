@@ -54,9 +54,7 @@ export class SessionHistory implements SessionLogReader {
     if (id !== undefined) return recordIn(this.entry(id), namespace);
   }
 
-  branch(): SessionEntry[];
-  branch(leafId: string | null): SessionEntry[];
-  branch(leafId: string | null = this.leafId) {
+  branch(leafId: string | null) {
     this.assertAnchor(leafId);
     const entries: SessionEntry[] = [];
     for (

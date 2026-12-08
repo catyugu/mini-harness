@@ -137,7 +137,7 @@ test(
       ],
     );
     const fork = await app.runtime.ctx.harnessSessions.fork({ sessionId: item.id, entryId: committed.id });
-    const forked = execution.history(fork.id);
+    const forked = execution.snapshot(fork.id);
     assert.equal(forked.leafId, committed.id);
     assert.deepEqual(
       forked.timeline.filter(({ type }) => type === 'record'),
@@ -260,7 +260,7 @@ test(
       entries.map((entry) => (entry.type === 'record' ? entry.kind : entry.role)),
       ['user'],
     );
-    assert.deepEqual(toolRecords(execution.history(id).timeline), []);
+    assert.deepEqual(toolRecords(execution.snapshot(id).timeline), []);
     const outsider = sessions.log(id).append(
       messageRecord({
         runId: 'earlier-run',
@@ -299,7 +299,7 @@ test(
     assert.equal(result.answer, 'Recovered');
     assert.notEqual(result.run.answerEntryId, outsider.id);
     const outsideMessage = execution
-      .history(id)
+      .snapshot(id)
       ?.timeline.filter(isViewMessage)
       .find(({ id }) => id === outsider.id);
     assert.ok(outsideMessage?.role === 'assistant');
@@ -435,7 +435,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     );
     assert.equal(
       restarted.runtime.ctx.harnessConversationExecution
-        .history(child.id)
+        .snapshot(child.id)
         .timeline.some(({ id }) => id === 'fixture-run'),
       false,
     );
@@ -749,7 +749,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   assert.equal(execution.info(session.id)?.state, 'failed');
   assert.ok(execution.info(session.id)?.inputEntryId);
   const delivered = execution
-    .history(session.id)!
+    .snapshot(session.id)!
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user')
     .find(({ id }) => id === execution.info(session.id)?.inputEntryId);
@@ -769,7 +769,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   execution.selectBranch(session.id, { leafId: beforeFailure, expectedLeafId: failedLeaf });
   assert.equal(execution.info(session.id)?.state, 'completed');
   assert.equal(
-    execution.history(session.id).timeline.some(({ type }) => type === 'termination'),
+    execution.snapshot(session.id).timeline.some(({ type }) => type === 'termination'),
     false,
   );
   assert.throws(() => execution.retryInput(session.id, failedId), /no longer the failed/);
@@ -790,7 +790,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   await assert.rejects(nextTask.result);
   assert.equal(
     execution
-      .history(session.id)!
+      .snapshot(session.id)!
       .timeline.filter(isViewMessage)
       .filter((message) => message.role === 'user')
       .find(({ id }) => id === execution.info(session.id)?.inputEntryId)?.messageId,
@@ -930,7 +930,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
   const { id } = await sessions.create();
   await sendRun(ctx, id, 'Original input');
   const original = expectPresent(execution.info(id), 'original run');
-  const originalLeaf = execution.history(id).leafId;
+  const originalLeaf = execution.snapshot(id).leafId;
   const edit = {
     sourceEntryId: original.inputEntryId!,
     expectedLeafId: originalLeaf,
@@ -939,7 +939,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
 
   seedInbox(sessions.log(id), { id: 'old-steer', mode: 'steer', text: 'Old branch steering', images: [] });
   await assert.rejects(execution.reviseAndStart(id, edit), /pending input/);
-  assert.equal(execution.history(id).leafId, originalLeaf);
+  assert.equal(execution.snapshot(id).leafId, originalLeaf);
   assert.deepEqual(
     execution.queue(id).map(({ id }) => id),
     ['old-steer'],
@@ -967,7 +967,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
     release.release();
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(execution.currentRun(id)?.id, run.id);
-    assert.equal(execution.history(id).leafId, originalLeaf);
+    assert.equal(execution.snapshot(id).leafId, originalLeaf);
   } finally {
     remove();
     unblock();
@@ -983,7 +983,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
   );
   const log = sessions.log(id);
   const users = execution
-    .history(id)
+    .snapshot(id)
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user');
   assert.deepEqual(
@@ -991,7 +991,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
     [true, false],
   );
   assert.equal(users.at(-1)?.messageId, queued);
-  assert.ok(log.branch().some(({ id }) => id === originalLeaf));
+  assert.ok(log.branch(log.leafId).some(({ id }) => id === originalLeaf));
 });
 
 test('an unaccepted run belongs to its settlement point and summaries do not read stored history', async (t) => {
@@ -1000,14 +1000,14 @@ test('an unaccepted run belongs to its settlement point and summaries do not rea
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   const { id } = await sessions.create();
   await sendRun(ctx, id, 'Shared history');
-  const point = execution.history(id).leafId;
+  const point = execution.snapshot(id).leafId;
   await sendRun(ctx, id, 'First branch');
   const first = expectPresent(execution.info(id), 'first branch run');
-  const firstLeaf = execution.history(id).leafId;
+  const firstLeaf = execution.snapshot(id).leafId;
   execution.selectBranch(id, { leafId: point, expectedLeafId: firstLeaf });
   await sendRun(ctx, id, 'Second branch');
   const second = expectPresent(execution.info(id), 'second branch run');
-  const secondLeaf = execution.history(id).leafId;
+  const secondLeaf = execution.snapshot(id).leafId;
   execution.selectBranch(id, { leafId: point, expectedLeafId: secondLeaf });
 
   const remove = ctx.on('runs/setup', () => {
@@ -1022,13 +1022,13 @@ test('an unaccepted run belongs to its settlement point and summaries do not rea
     remove();
     execution.cancelQueue(id, pending);
   }
-  const preparation = execution.history(id).leafId;
+  const preparation = execution.snapshot(id).leafId;
   assert.notEqual(preparation, point);
   assert.equal(execution.info(id)?.id, failed.id);
   assert.equal(execution.info(id)?.state, 'failed');
   assert.equal(execution.snapshot(id).run?.retryable, false);
   assert.equal(execution.retryInput(id, failed.id), undefined);
-  assert.equal(execution.history(id).timeline.at(-1)?.id, failed.id);
+  assert.equal(execution.snapshot(id).timeline.at(-1)?.id, failed.id);
   for (const leaf of [point, firstLeaf, secondLeaf])
     assert.equal(
       execution.history(id, leaf).timeline.some(({ id }) => id === failed.id),

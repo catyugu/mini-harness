@@ -462,7 +462,7 @@ export class ConversationExecution implements ConversationExecutionPort {
 
   private interruptedRun(log: SessionLogReader, run: RunInfo): RunInfo {
     const input = log
-      .branch()
+      .branch(log.leafId)
       .reverse()
       .find((entry) => {
         const message = transcriptMessage(entry);
@@ -553,18 +553,21 @@ export class ConversationExecution implements ConversationExecutionPort {
       });
   }
 
-  history(id: string, ...position: [] | [leafId: string | null]) {
+  private projectHistory(id: string, log: SessionLogReader, leafId: string | null) {
+    const position = this.registry.historyPosition(id);
+    const runs = position && this.runHistory(id, position, log);
+    return projectTimeline(log, leafId, this.toolContent(id), runs);
+  }
+
+  history(id: string, leafId: string | null) {
     this.registry.assertAvailable(id);
-    const history = this.registry.historyPosition(id);
-    return this.registry.inspectLog(id, (log) => {
-      const runs = history && this.runHistory(id, history, log);
-      return projectTimeline(log, runs, position.length ? position[0] : log.leafId, this.toolContent(id));
-    });
+    return this.registry.inspectLog(id, (log) => this.projectHistory(id, log, leafId));
   }
 
   snapshot(id: string) {
+    this.registry.assertAvailable(id);
     const active = this.activeRuns.get(id);
-    const history = this.history(id);
+    const history = this.registry.inspectLog(id, (log) => this.projectHistory(id, log, log.leafId));
     return {
       ...history,
       ...(active?.activity() ?? { partial: '', records: [] }),

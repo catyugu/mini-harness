@@ -48,7 +48,7 @@ export function acceptToolResult(
   const { result, runId: owner } = execution(log, executionId);
   if (owner !== runId) throw new Error('Tool result does not belong to this run');
   validateNativeMessage({ ...result, content });
-  if (!log.branch().some(({ id }) => id === executionId))
+  if (!log.branch(log.leafId).some(({ id }) => id === executionId))
     throw new Error('Tool acceptance does not belong to the execution branch');
   const data: ToolRecord = {
     type: 'accepted',

@@ -41,10 +41,10 @@ export function recordModelRequests(
     const toolSchema = tools && createHash('sha256').update(JSON.stringify(tools)).digest('hex');
     if (toolSchema && tools && !log.latest(namespace, toolSchema)) {
       const data: ModelRecord = { type: 'tool-schema', tools };
-      log.append({ type: 'plugin-record', namespace, category: 'execution', key: toolSchema, data }, leaf);
+      log.appendAt({ type: 'plugin-record', namespace, category: 'execution', key: toolSchema, data }, leaf, leaf);
     }
     const data: ModelRecord = { type: 'model-request', ...origin, request: { ...metadata, toolSchema } };
-    const entry = log.append({ type: 'plugin-record', namespace, category: 'execution', data }, leaf);
+    const entry = log.appendAt({ type: 'plugin-record', namespace, category: 'execution', data }, leaf, leaf);
     audit?.(log, entry, snapshot);
     return (metrics) => {
       const data: ModelRecord = { type: 'model-attempt', requestId: entry.id, ...metrics };
@@ -62,7 +62,7 @@ export function requestSettings(log: SessionLogReader, request: RecordedSettings
 }
 
 export function latestRequestSettings(log: SessionLogReader) {
-  const ancestors = new Set(log.branch().map(({ id }) => id));
+  const ancestors = new Set(log.branch(log.leafId).map(({ id }) => id));
   for (const entry of log.entries().reverse()) {
     if (!entry.parentId || !ancestors.has(entry.parentId)) continue;
     const record = modelRecord(entry);

@@ -27,7 +27,7 @@ export async function sendRun(
 }
 
 export function conversationHistory(ctx: Pick<Context, 'harnessConversationExecution'>, id: string) {
-  return ctx.harnessConversationExecution.history(id);
+  return ctx.harnessConversationExecution.snapshot(id);
 }
 
 export function toolRecords(entries: readonly RunHistoryEntry[]) {

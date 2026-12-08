@@ -502,7 +502,7 @@ export class SessionRegistry implements Sessions {
     return {
       list: () =>
         this.inspectLog(id, (log) =>
-          log.branch().flatMap((entry) => {
+          log.branch(log.leafId).flatMap((entry) => {
             const record = recordIn<Data>(entry, namespace);
             return record ? [{ id: record.id, timestamp: record.timestamp, data: record.data }] : [];
           }),
