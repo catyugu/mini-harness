@@ -19,7 +19,7 @@ export type MessageFooterTarget =
 export interface MessageFooterContext {
   readonly signal: AbortSignal;
   readonly sessionId: string;
-  readonly leafId?: string | null;
+  readonly history: { readonly leafId: string | null } | undefined;
   readonly target: MessageFooterTarget;
 }
 export interface MessageFooterItem {

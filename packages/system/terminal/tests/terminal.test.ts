@@ -82,7 +82,7 @@ test('a terminal stops answering protocol queries once its process exits', async
   await terminal.drained;
   assert.deepEqual(child.writes, []);
   assert.deepEqual(failures, []);
-  const snapshot = await terminal.read(undefined, 0, signal);
+  const snapshot = await terminal.read(null, 0, signal);
   assert.equal(snapshot.status, 'exited');
   assert.equal(snapshot.output, '');
   await assert.rejects(terminal.read(snapshot.revision + 1, 0, signal), /Invalid terminal revision/);

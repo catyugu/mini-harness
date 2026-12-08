@@ -116,7 +116,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     parameters: Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
     visible: terminals.has,
     execute: (args, { signal }, id) =>
-      terminals.requireTerminal(id, args.id).read(args.revision, args.timeoutMs ?? 0, signal),
+      terminals.requireTerminal(id, args.id).read(args.revision ?? null, args.timeoutMs ?? 0, signal),
   });
   register({
     name: 'terminal_list',

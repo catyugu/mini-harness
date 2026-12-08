@@ -19,7 +19,7 @@ export class Selection {
       available.find(({ id }) => id === remembered) ??
       available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === this.workspace) ??
       available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === null);
-    if (initial) this.set(initial.workspaceId ?? undefined, initial.id);
+    if (initial) this.set(initial.workspaceId, initial.id);
     else sessionStorage.removeItem(sessionKey);
 
     sessions.subscribe(this.reconcile, lifetime);
@@ -45,13 +45,13 @@ export class Selection {
 
   selectWorkspace(id: string) {
     if (!this.ctx.miniWorkspaces.find(id)) throw new Error('Workspace not found');
-    if (this.workspace !== id) this.set(id, undefined);
+    if (this.workspace !== id) this.set(id, null);
   }
 
   selectConversation(id: string) {
     const session = this.ctx.miniSessions.find(id);
     if (!session || !this.hasWorkspace(session.workspaceId)) throw new Error('Conversation not found');
-    if (!this.isDeleting(id)) this.set(session.workspaceId ?? undefined, id);
+    if (!this.isDeleting(id)) this.set(session.workspaceId, id);
   }
 
   async removeConversations(ids: string[]) {
@@ -66,7 +66,7 @@ export class Selection {
   }
 
   clearConversation() {
-    this.set(this.workspace, undefined, true);
+    this.set(this.workspace ?? null, null, true);
   }
 
   private isDeleting(id: string) {
@@ -88,19 +88,19 @@ export class Selection {
   private reconcile = () => {
     const active = this.ctx.miniSessions.find(this.conversation);
     if (active && this.hasWorkspace(active.workspaceId)) {
-      this.set(active.workspaceId ?? undefined, active.id);
+      this.set(active.workspaceId, active.id);
     } else {
       const workspace = this.workspace && this.ctx.miniWorkspaces.find(this.workspace);
-      this.set(workspace ? workspace.id : this.ctx.miniWorkspaces.get()[0]?.id, undefined);
+      this.set(workspace ? workspace.id : (this.ctx.miniWorkspaces.get()[0]?.id ?? null), null);
     }
   };
 
-  private set(workspace: string | undefined, conversation: string | undefined, forceVisit = false) {
-    if (!forceVisit && workspace === this.workspace && conversation === this.conversation) return;
+  private set(workspace: string | null, conversation: string | null, forceVisit = false) {
+    if (!forceVisit && workspace === (this.workspace ?? null) && conversation === (this.conversation ?? null)) return;
     const previous = this.visit;
     this.visit = new AbortController();
-    this.workspace = workspace;
-    this.conversation = conversation;
+    this.workspace = workspace ?? undefined;
+    this.conversation = conversation ?? undefined;
     if (workspace) localStorage.setItem(workspaceKey, workspace);
     else localStorage.removeItem(workspaceKey);
     if (conversation) sessionStorage.setItem(sessionKey, conversation);

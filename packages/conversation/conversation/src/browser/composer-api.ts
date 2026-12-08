@@ -41,14 +41,14 @@ export interface ComposerDraft {
   readonly text: string;
   readonly attachments: readonly Readonly<Attachment>[];
   readonly options: Readonly<ModelOptions>;
-  readonly revision?: {
+  readonly revision: {
     readonly expectedLeafId: string | null;
     readonly missingAttachments: readonly string[];
-  };
+  } | undefined;
   readonly loading: boolean;
   readonly awaitingAcceptance: boolean;
-  readonly attachmentError?: string;
-  readonly submissionError?: string;
+  readonly attachmentError: string | undefined;
+  readonly submissionError: string | undefined;
 }
 
 export interface ComposerModel {

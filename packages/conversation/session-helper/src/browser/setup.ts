@@ -22,11 +22,11 @@ const setup = (ctx: Context) => {
       label: 'Edit message',
       icon: 'edit',
       order: 20,
-      visible: ({ target, leafId }) => target.type === 'user-message' && leafId !== undefined,
-      async run({ target, sessionId, leafId, signal }) {
-        if (target.type !== 'user-message' || leafId === undefined) return;
+      visible: ({ target, history }) => target.type === 'user-message' && history !== undefined,
+      async run({ target, sessionId, history, signal }) {
+        if (target.type !== 'user-message' || history === undefined) return;
         return ctx.miniComposer.beginEdit(
-          { sessionId, message: target.message, text: target.rawText, expectedLeafId: leafId },
+          { sessionId, message: target.message, text: target.rawText, expectedLeafId: history.leafId },
           signal,
         );
       },
