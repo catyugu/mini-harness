@@ -4,10 +4,10 @@
 
 | Rule                                            | Avoid                                                      | Prefer                                                                     |
 | ----------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Required internal data is non-null.             | `service: Service | undefined` for a required dependency              | `service: Service`, guaranteed by injection                                |
+| Required internal data is non-null.             | `service: Service \| undefined` for a required dependency              | `service: Service`, guaranteed by injection                                |
 | Resolve external uncertainty once.              | Defaults or validation repeated in consumers               | Validate `unknown` and resolve effective config at entry                   |
 | Use absence only when meaningful.               | `T \| undefined` for incomplete initialization or a defect | Complete construction or explicit lifecycle stages                         |
-| Encode state-dependent fields together.         | `running: boolean; run: Run | undefined`                              | A discriminated union of idle and running states                           |
+| Encode state-dependent fields together.         | `running: boolean; run: Run \| undefined`                              | A discriminated union of idle and running states                           |
 | Distinguish lookup from required access.        | Repeated nullable lookups by ID                            | `find(id)` for optional lookup; required value or explicit error otherwise |
 | Keep optional capability checks at composition. | `ctx.get('requiredService')?.execute()`                    | Required `inject` and direct service access                                |
 | Do not conceal broken invariants.               | `runtime?.execute()`; `value ?? {}`                        | A non-null contract or one explicit invariant check                        |
@@ -18,14 +18,15 @@
 
 ```ts
 type Config = { timeoutMs: number };
+type ConfigInput = { timeoutMs: number | undefined };
 
 // Avoid: every consumer resolves its own defaults.
-function executeWithDefaults(input: Partial<Config>) {
+function executeWithDefaults(input: ConfigInput) {
   return run(input.timeoutMs ?? 30000);
 }
 
 // Prefer: resolve validated input once, at configuration assembly.
-function resolveConfig(input: Partial<Config>): Config {
+function resolveConfig(input: ConfigInput): Config {
   return { timeoutMs: input.timeoutMs ?? 30000 };
 }
 
