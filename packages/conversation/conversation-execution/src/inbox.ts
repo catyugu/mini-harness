@@ -190,14 +190,11 @@ export class Inbox {
       });
   }
 
-  findValidSteering(runId: string, validate: (item: PreparedInput) => unknown) {
+  findValidSteering(runId: string, reject: (item: PreparedInput) => string | undefined) {
     for (let item = this.next('steer'); item; item = this.next('steer')) {
-      try {
-        validate(item);
-        return true;
-      } catch (error) {
-        this.fail(item, runId, error);
-      }
+      const reason = reject(item);
+      if (reason === undefined) return true;
+      this.fail(item, runId, reason);
     }
     return false;
   }
