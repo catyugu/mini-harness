@@ -543,7 +543,13 @@ test('steered and queued inputs apply the selected model and thinking level at d
   });
   const inbox = new Inbox(log);
   const fault = new Error('Unexpected selection failure');
-  assert.throws(() => inbox.findValidSteering('test-run', () => { throw fault; }), fault);
+  assert.throws(
+    () =>
+      inbox.findValidSteering('test-run', () => {
+        throw fault;
+      }),
+    fault,
+  );
   assert.equal(inbox.next('steer')?.id, 'stale-level');
   assert.equal(inbox.queue()[0]?.state, 'pending');
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
