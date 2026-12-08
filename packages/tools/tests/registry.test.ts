@@ -7,6 +7,17 @@ import assert from 'node:assert/strict';
 import { Type } from 'typebox';
 import { defineTool } from '../src/api.ts';
 
+const make = (text: string) =>
+  defineTool({
+    name: 'inspect',
+    access: 'always',
+    description: text,
+    parameters: Type.Object({}),
+    async execute() {
+      return { state: 'finished', content: [{ type: 'text', text }] };
+    },
+  });
+
 test('standalone tools support scoped replacement and restore inheritance on withdrawal', async () => {
   const parent = createScopeKey();
   const child = createScopeKey(() => parent);
@@ -14,16 +25,6 @@ test('standalone tools support scoped replacement and restore inheritance on wit
   await context.plugin(toolsPlugin);
   const registry = context.harnessTools;
   const scoped = tagScope(context.extend(), parent).harnessTools;
-  const make = (text: string) =>
-    defineTool({
-      name: 'inspect',
-      access: 'always',
-      description: text,
-      parameters: Type.Object({}),
-      async execute() {
-        return { state: 'finished', content: [{ type: 'text', text }] };
-      },
-    });
   registry.register(make('application'));
   assert.deepEqual(registry.list({ resourceId: 'resource' }), []);
   const original = registry.list({ scope: child })[0];
@@ -54,11 +55,8 @@ test('unregister cancels immediately and provider disposal drains before resourc
       released = true;
     });
     unregister = plugin.harnessTools.register(
-      defineTool({
-        name: 'inspect',
-        access: 'always',
-        description: 'Inspect',
-        parameters: Type.Object({}),
+      {
+        ...make('Inspect'),
         async execute(_args, { signal }) {
           signal.addEventListener('abort', () => cancelled.resolve(), { once: true });
           started.resolve();
@@ -66,7 +64,7 @@ test('unregister cancels immediately and provider disposal drains before resourc
           signal.throwIfAborted();
           return { state: 'finished', content: [] };
         },
-      }),
+      },
     );
   });
   try {
@@ -144,15 +142,7 @@ test('a contribution to another Fiber is withdrawn when either owner ends', asyn
       const target = ctx.inject(['harnessTools'], () => {});
       await Promise.all([provider, target]);
       const dispose = target.ctx.harnessTools.register(
-        defineTool({
-          name: 'temporary',
-          access: 'always',
-          description: 'Temporary',
-          parameters: Type.Object({}),
-          async execute() {
-            return { state: 'finished', content: [] };
-          },
-        }),
+        make('Temporary'),
         provider.ctx,
       );
       const selected = ctx.harnessTools.list()[0];

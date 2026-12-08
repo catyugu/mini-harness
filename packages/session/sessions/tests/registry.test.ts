@@ -356,6 +356,7 @@ test('session removal waits for resource participants even while their Fibers un
   const unloading = participant.dispose();
   const deletion = sessions.delete([id]);
   try {
+    await new Promise<void>((resolve) => setImmediate(resolve));
     assert.ok(sessions.get(id));
     assert.throws(() => sessions.assertAvailable(id), /being deleted/);
   } finally {

@@ -8,21 +8,15 @@ test('browser invalidations reach only registered feature owners and dispose ind
   const registry = new BrowserProjections();
   ctx.provide('miniProjections', Service.track(registry));
   const seen: unknown[] = [];
-  const first = ctx.miniProjections.register('sessions', {
-    sync: (...args) => {
-      seen.push(['first', ...args]);
-    },
-  });
-  const second = ctx.miniProjections.register('sessions', {
-    sync: (...args) => {
-      seen.push(['second', ...args]);
-    },
-  });
-  ctx.miniProjections.register('settings', {
-    sync: (...args) => {
-      seen.push(['settings', ...args]);
-    },
-  });
+  const register = (domain: string, name: string) =>
+    ctx.miniProjections.register(domain, {
+      sync: (...args) => {
+        seen.push([name, ...args]);
+      },
+    });
+  const first = register('sessions', 'first');
+  const second = register('sessions', 'second');
+  register('settings', 'settings');
   await registry.dispatch({ type: 'change', domain: 'sessions', revision: 3, resourceId: 'one' });
   assert.deepEqual(seen, [
     ['first', 3, false, 'one'],

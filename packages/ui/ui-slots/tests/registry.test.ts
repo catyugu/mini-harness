@@ -88,7 +88,7 @@ test('a single slot rejects conflicting owners and contributions without retaini
   close();
 });
 
-test('overrides restore the previous contribution and release its node', async () => {
+test('keyed priority governs selection independently of display order and releases replaced nodes', async () => {
   const registry = await registryIn();
   const outlet = element(),
     base = element(),
@@ -114,11 +114,18 @@ test('overrides restore the previous contribution and release its node', async (
       node: node(replacement),
       dispose: () => disposed.push('replacement'),
     }),
-    { key: 'button', priority: 1 },
+    { key: 'button', order: 30, priority: 1 },
   );
   assert.deepEqual(disposed, ['base']);
-  assert.ok(lifetimes.slice(0, 1).every(({ aborted }) => aborted));
-  assert.deepEqual(outlet.children, [replacement, sibling]);
+  assert.ok(lifetimes[0].aborted);
+  assert.deepEqual(outlet.children, [sibling, replacement]);
+  const removeLate = registry.register('sidebar.primary', node(element()), { key: 'button', priority: -1 });
+  assert.deepEqual(outlet.children, [sibling, replacement]);
+  assert.throws(
+    () => registry.register('sidebar.primary', node(element()), { key: 'button', priority: 1 }),
+    /Conflicting contribution priority/,
+  );
+  removeLate();
 
   removeReplacement();
   assert.deepEqual(disposed, ['base', 'replacement']);
@@ -157,31 +164,6 @@ test('a failed keyed replacement retains the mounted instance', async () => {
   assert.equal(lifetime?.aborted, false);
   stop();
   assert.equal(lifetime?.aborted, true);
-});
-
-test('keyed priority is independent of display order and activation order', async () => {
-  const registry = await registryIn();
-  const outlet = element(),
-    base = element(),
-    replacement = element(),
-    sibling = element();
-  const stop = registry.define('sidebar.primary', node(outlet));
-  const removeReplacement = registry.register('sidebar.primary', () => node(replacement), {
-    key: 'button',
-    order: 30,
-    priority: 1,
-  });
-  const removeBase = registry.register('sidebar.primary', () => node(base), { key: 'button', order: 0 });
-  registry.register('sidebar.primary', node(sibling), { order: 20 });
-  assert.deepEqual(outlet.children, [sibling, replacement]);
-  assert.throws(
-    () => registry.register('sidebar.primary', () => node(element()), { key: 'button', priority: 1 }),
-    /Conflicting contribution priority/,
-  );
-  removeReplacement();
-  assert.deepEqual(outlet.children, [base, sibling]);
-  removeBase();
-  stop();
 });
 
 test('an outlet can place the original ordered nodes across containers without remounting', async () => {
