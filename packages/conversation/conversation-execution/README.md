@@ -22,7 +22,7 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 | Interrupt | Request cancellation immediately and deliver in a new Run after the previous Run drains.                  |
 | Queue     | Deliver in a new Run after completion.                                                                    |
 
-`prepare(input)` prepares an ordinary Inbox enqueue record and its uploads without starting a Run. A caller can include them in `Sessions.createInitialized` and call `wake(sessionId)` after publication. `wake` uses normal Inbox admission and returns the live Task when work is admitted. All queued inputs have the same lifecycle.
+`prepare(input)` prepares an ordinary Inbox enqueue record and its uploads without starting a Run. A caller can include them in `Sessions.create` and call `wake(sessionId)` after publication. `wake` uses normal Inbox admission and returns the live Task when work is admitted. All queued inputs have the same lifecycle.
 
 `stop(id, runId)` persists a pause before cancelling the matching live Run. A stale Run ID leaves the current Run and Inbox untouched. Subsequent explicit user input resumes delivery. Notifications accumulate in the Session Log through a pause. `cancelQueue` discards specified pending messages. `reviseAndStart` handles an explicit branch revision, which supplies its own leaf identity.
 

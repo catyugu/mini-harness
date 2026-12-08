@@ -112,6 +112,16 @@ test('the configured default applies only to new conversations', async (t) => {
   assert.equal(ctx.harnessApprovals.getMode(existing.id), 'standard');
   await decideApproval(request, approval.id, 'once');
   assert.equal((await pending).state, 'finished');
+  const before = sessions.list();
+  const remove = ctx.on('session/initialize', () => {
+    throw new Error('Initialization failed');
+  });
+  try {
+    await assert.rejects(sessions.create(), /Initialization failed/);
+  } finally {
+    remove();
+  }
+  assert.deepEqual(sessions.list(), before);
   const fresh = await sessions.create();
   assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'automatic');
   const oldFork = await sessions.fork({ sessionId: existing.id, entryId: null });
