@@ -77,6 +77,37 @@ async function shellCatalog(request: Request) {
   return body as { id: string; executable?: string }[];
 }
 
+test('Approval can be disabled and re-enabled independently of Terminal', async (t) => {
+  const { app, paths, request } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const { id } = ctx.harnessSessions.create();
+  const target = join(paths.cwd, 'approval-disabled-target');
+  const command =
+    process.platform === 'win32' ? 'rmdir /s /q approval-disabled-target' : 'rm -rf approval-disabled-target';
+  mkdirSync(target);
+  const run = () => runTool(tool(ctx, id, 'shell'), 'approval-toggle', { command });
+  const open = () => runTool(tool(ctx, id, 'terminal_open'), 'approval-toggle-terminal', {});
+
+  const pending = assert.rejects(run(), { name: 'AbortError' });
+  await pendingApproval(request);
+  await app.runtime.configuration.update({ plugins: [{ id: 'approval', disabled: true }] });
+  await pending;
+  assert.ok(existsSync(target));
+  assert.equal((await run()).state, 'finished');
+  assert.ok(!existsSync(target));
+  assert.equal((await open()).state, 'finished');
+  ctx.harnessConversationPermissions.set(id, 'readOnly');
+  assert.ok(!sessionTools(ctx, id).some(({ name }) => name === 'shell'));
+  ctx.harnessConversationPermissions.set(id, 'normal');
+  assert.equal((await open()).state, 'finished');
+
+  await app.runtime.configuration.update({ plugins: [{ id: 'approval', disabled: false }] });
+  assert.deepEqual(await terminalResult(ctx, id, 'terminal_list'), []);
+  const opening = open();
+  await decideApproval(request, (await pendingApproval(request)).id, 'deny');
+  assert.equal((await opening).state, 'denied');
+});
+
 test('read-only ancestry hides Shell even for a child with automatic approval', async (t) => {
   const { app, mock } = await fixture(t);
   const ctx = app.runtime.ctx;

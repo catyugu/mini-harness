@@ -256,36 +256,6 @@ importers:
         specifier: workspace:*
         version: link:../../ui/ui-components
 
-  packages/conversation/approval:
-    dependencies:
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../conversation
-      '@mini-harness/conversation-execution':
-        specifier: workspace:*
-        version: link:../conversation-execution
-      '@mini-harness/platform':
-        specifier: workspace:*
-        version: link:../../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
-      '@mini-harness/tools':
-        specifier: workspace:*
-        version: link:../../tools
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
-      '@mini-harness/ui-components':
-        specifier: workspace:*
-        version: link:../../ui/ui-components
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../web/ui-runtime
-
   packages/conversation/conversation:
     dependencies:
       '@mini-harness/conversation-execution':
@@ -744,7 +714,7 @@ importers:
     dependencies:
       '@mini-harness/approval':
         specifier: workspace:*
-        version: link:../../conversation/approval
+        version: link:approval
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
@@ -775,6 +745,36 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../../web/ui-runtime
+
+  packages/system/terminal/approval:
+    dependencies:
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../../../conversation/conversation
+      '@mini-harness/conversation-execution':
+        specifier: workspace:*
+        version: link:../../../conversation/conversation-execution
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../../platform
+      '@mini-harness/plugin-api':
+        specifier: workspace:*
+        version: link:../../../plugins/plugin-api
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../../../session/sessions
+      '@mini-harness/tools':
+        specifier: workspace:*
+        version: link:../../../tools
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../../transport
+      '@mini-harness/ui-components':
+        specifier: workspace:*
+        version: link:../../../ui/ui-components
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../../web/ui-runtime
 
   packages/tasks: {}
 

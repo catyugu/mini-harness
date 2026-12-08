@@ -2,7 +2,7 @@
 
 Terminal contributes the `shell` tool and the persistent `terminal_*` tools. It owns interpreter selection, command output capture and conversation terminal IDs. [Process](../process/README.md) owns the native resources.
 
-Both surfaces come from one plugin, so they share the interpreter table, the workspace, the output limit and the generic Approval service. **Plugins → Terminal** configures the default interpreter, per-interpreter executable paths, the command timeout and the output byte limit. Disabling the entry removes both surfaces and drains the terminals it started.
+Both surfaces come from one plugin, so they share the interpreter table, the workspace, the output limit and the optional Approval policy. **Plugins → Terminal** configures the default interpreter, per-interpreter executable paths, the command timeout and the output byte limit. Disabling the entry removes both surfaces and drains the terminals it started.
 
 The `terminal-web` adapter serves interpreter discovery and contributes tool cards and settings. Command completion and coalesced terminal activity emit `workspace/files-changed`.
 
@@ -30,4 +30,4 @@ A conversation can hold up to eight running or exited terminals. An exited termi
 
 ## Approvals
 
-Terminal requests generic [Approval](../../conversation/approval/README.md) for recognized dangerous one-shot commands and for opening interactive terminals. The heuristic is accident prevention, not containment. Command grant keys include the exact interpreter, working directory and command; terminal opening uses a single provider-owned key for that conversation. Terminal grants cover all subsequent interactive input. Changing approval mode to Standard closes automatically approved terminals, and Read-only closes affected terminals. Tool admission is enforced by Tools, independently of approval mode. See [the security model](../../../SECURITY.md).
+Terminal requests [Approval](approval/README.md) when that plugin is enabled for recognized dangerous one-shot commands and for opening interactive terminals. The heuristic is accident prevention, not containment. Command grant keys include the exact interpreter, working directory and command; terminal opening uses a single provider-owned key for that conversation. Terminal grants cover all subsequent interactive input. Changing approval mode to Standard or re-enabling Approval in Standard mode closes automatically approved terminals; Read-only closes affected terminals. Disabling Approval removes confirmation prompts without disabling Terminal. Tool admission is enforced by Tools, independently of approval mode. See [the security model](../../../SECURITY.md).

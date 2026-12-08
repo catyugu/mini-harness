@@ -1,11 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import {
-  bindFormSubmit,
-  choicePicker,
-  button,
-  field,
-  setIconButtonContent,
-} from '@mini-harness/ui-components';
+import { bindFormSubmit, button, choicePicker, field } from '@mini-harness/ui-components';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { mountApprovals } from './approval-panel.ts';
 import { setupApprovalData } from './approval-data.ts';
@@ -13,6 +7,10 @@ import { approvalTimeout, type ApprovalMode } from '../shared/approval.ts';
 
 function registerControl(ctx: Context) {
   const { mode } = ctx.miniApprovals;
+  const options: { value: ApprovalMode; label: string }[] = [
+    { value: 'standard', label: 'Ask when needed' },
+    { value: 'automatic', label: 'Auto-approve' },
+  ];
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   ctx.effect(() =>
     ctx.miniSlots.register(
@@ -20,28 +18,15 @@ function registerControl(ctx: Context) {
       (signal) => {
         const picker = choicePicker<ApprovalMode>(
           'Approval',
-          (value) => mode.set(value).catch(report),
+          (value) => {
+            if (value !== mode.get()) void mode.set(value).catch(report);
+          },
           signal,
-          { width: 290, align: 'start' },
         );
-        picker.trigger.className = 'icon-button approval-toggle';
-        const options: { value: ApprovalMode; label: string; description: string }[] = [
-          {
-            value: 'standard',
-            label: 'Ask when needed',
-            description: 'Confirm operations that require approval',
-          },
-          {
-            value: 'automatic',
-            label: 'Auto-approve',
-            description: 'Automatically approve requests; tool access still applies',
-          },
-        ];
         function render() {
           const current = mode.get();
-          picker.update(options, current);
-          setIconButtonContent(picker.trigger, picker.trigger.title, 'shield');
-          picker.trigger.dataset.automatic = String(current === 'automatic');
+          if (current === undefined) picker.update([], 'standard');
+          else picker.update(options, current);
         }
         mode.subscribe(render, signal);
         render();

@@ -45,7 +45,7 @@ function configurationForm(configuration: PluginConfiguration, shells: ShellInfo
   const note = document.createElement('p');
   note.className = 'hint';
   note.textContent =
-    'Commands run with your user permissions. Dangerous commands follow the Approval policy. This is not a sandbox.';
+    'Commands run with your user permissions. Dangerous commands follow the Approval policy when enabled. This is not a sandbox.';
   const shell = document.createElement('select');
   shell.add(new Option('Platform default', defaultShell));
   const configured = configuration.get<Partial<Record<ShellDialect, string>>>('executables') ?? {};

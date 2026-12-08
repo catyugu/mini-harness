@@ -67,6 +67,16 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
   ctx.on('conversation/permission-changed', (id, mode) => {
     if (mode === 'readOnly') mine(id).filter(isOperable).forEach(retire);
   });
+  ctx.inject(['harnessApprovals'], (ctx) => {
+    for (const terminal of terminals.values()) {
+      if (
+        isOperable(terminal) &&
+        terminal.access === 'automatic' &&
+        ctx.harnessApprovals.getMode(terminal.sessionId) === 'standard'
+      )
+        retire(terminal);
+    }
+  });
   ctx.on('approval/mode-changed', (id, mode) => {
     if (mode === 'standard')
       mine(id)

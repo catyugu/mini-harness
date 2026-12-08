@@ -87,7 +87,7 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   ctx.harnessConversationPermissions.set(id, 'normal');
   ctx.harnessApprovals.setMode(id, 'standard');
   await app.runtime.configuration.update({ plugins: [{ id: 'approval', config: { timeoutMs: 50 } }] });
-  const expired = await invoke(id, 'unapproved-operation');
+  const expired = await invoke(id, 'expired-operation');
   assert.equal(expired.state, 'denied');
   assert.match(JSON.stringify(expired.content), /approval expired/i);
   assert.deepEqual((await request('/approvals')).body, []);
