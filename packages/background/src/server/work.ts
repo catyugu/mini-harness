@@ -16,13 +16,13 @@ const emptyOutput: WorkOutput = { cursor: 0, truncated: false, chunks: [] };
 const save = (log: SessionLogPort, namespace: string, key: string, data: unknown) =>
   log.append({ type: 'plugin-record', namespace, category: 'execution', key, data });
 
-interface ActiveWork {
+type ActiveWork = {
   sessionId: string;
-  snapshot(): Work;
+  snapshot: () => Work;
   handle: TaskHandle<ToolResult>;
   output: WorkOutputRing;
   settlement: Promise<Work>;
-}
+};
 
 export class Background {
   private readonly active = new Map<string, ActiveWork>();
@@ -56,7 +56,7 @@ export class Background {
     }
   }
 
-  private notify(id: string, work: Pick<Work, 'id' | 'name' | 'state' | 'error'> & { result?: unknown }) {
+  private notify(id: string, work: Work) {
     const description = JSON.stringify(work.result ?? work.error ?? null).slice(0, 4200);
     this.notice(id, work.id, work.name, work.state + ' ' + description, 'settled');
   }
@@ -113,11 +113,10 @@ export class Background {
     const saveWork = (work: Work) => save(log, namespace, input.id, work);
     const snapshot = (): Work => {
       const { id: _, owner: _owner, lane: _lane, ...state } = handle.snapshot();
-      return { ...input, ...state, outputCursor: output.cursor, progress };
+      return { ...input, ...state, outputCursor: output.cursor, progress, result: undefined };
     };
     const settle = (result?: ToolResult) => {
-      const { progress: _, ...work } = snapshot();
-      if (result) work.result = projectResult(result);
+      const work: Work = { ...snapshot(), progress: undefined, result: result && projectResult(result) };
       if (output.cursor) save(log, outputNamespace, input.id, output.read());
       saveWork(work);
       this.notify(sessionId, work);

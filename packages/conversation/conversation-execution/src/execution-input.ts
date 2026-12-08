@@ -10,10 +10,10 @@ import { assertNoPendingInput, Inbox } from './inbox.ts';
 import type { RunStreamEvent } from './shared/stream.ts';
 import { acceptToolResult } from './tool-journal.ts';
 
-export interface RevisionSubmission {
+export type RevisionSubmission = {
   input: PreparedInput;
   revision: { parentId: string | null; expectedLeafId: string | null };
-}
+};
 
 const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
   content: [{ type: 'text', text }, ...images],
@@ -90,9 +90,9 @@ export async function withExecutionInput(
   const input: RunExecutionInput = {
     task,
     revisionParentId: revision?.revision.parentId,
-    checkSteering(validate) {
+    checkSteering(reject) {
       signal.throwIfAborted();
-      return !inputRestriction() && inbox.findValidSteering(task.id, validate);
+      return !inputRestriction() && inbox.findValidSteering(task.id, reject);
     },
     async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();

@@ -28,7 +28,7 @@ export interface RunExecutionInput {
   /** Defined only while starting a revision. Null denotes the start of the branch. */
   revisionParentId?: string | null;
   /** Find valid steering input and record failures for invalid inputs along the way. */
-  checkSteering(validate: (item: PreparedInput) => unknown): boolean;
+  checkSteering(reject: (item: PreparedInput) => string | undefined): boolean;
   /** Deliver the next input, or pass a mode to drain that mode at an execution boundary. */
   deliver(options?: { mode?: PendingMode; prepare?: PrepareDelivery }): Promise<PreparedInput | undefined>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;

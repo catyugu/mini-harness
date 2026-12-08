@@ -200,7 +200,17 @@ async function runAgent(
         },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
-          if (options.checkSteering((item) => selection(item)))
+          if (
+            options.checkSteering((item) => {
+              try {
+                selection(item);
+                return undefined;
+              } catch (error) {
+                if (error instanceof DomainError && error.code === 'invalid_input') return error.message;
+                throw error;
+              }
+            })
+          )
             return { state: 'skipped', reason: 'Skipped because a steering message arrived.' };
           publishTool({ type: 'progress', call });
           return undefined;
