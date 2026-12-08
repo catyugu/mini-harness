@@ -96,22 +96,14 @@ export class SettingsRegistry {
   subscribe = (listener: () => void) => this.ctx.on('settings/sections-changed', listener);
 
   private sectionsChanged() {
-    const groups = new Map<string, Entry[]>();
-    const entries = [...this.entries].sort(
+     const entries = [...this.entries].sort(
       ([a, first], [b, second]) => first.order - second.order || a.localeCompare(b),
     );
-    for (const [, entry] of entries) {
-      const { sectionId } = entry;
-      if (!this.definitions.has(sectionId)) continue;
-      const nodes = groups.get(sectionId) ?? [];
-      nodes.push(entry);
-      groups.set(sectionId, nodes);
-    }
-    this.snapshot = [...this.definitions.values()]
+     this.snapshot = [...this.definitions.values()]
       .sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id))
       .flatMap((section) => {
-        const nodes = groups.get(section.id);
-        return nodes ? [{ section, entries: nodes }] : [];
+        const nodes = entries.filter(([, entry]) => entry.sectionId === section.id).map(([, entry]) => entry);
+        return nodes.length ? [{ section, entries: nodes }] : [];
       });
     void this.ctx.parallel('settings/sections-changed').catch((error) => this.ctx.logger.error(error));
   }

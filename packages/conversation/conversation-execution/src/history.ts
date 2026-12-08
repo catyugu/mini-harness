@@ -3,7 +3,7 @@ import { displayMessage } from './message-view.ts';
 import type { HistoryEntry } from './shared/message.ts';
 import { transcriptMessage } from './transcript.ts';
 import { displayRecords } from '@mini-harness/sessions/projection';
-import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { NativeToolMessage } from '@mini-harness/llm/api';
 import { projectToolResult, type ToolContentProjection } from './tool-projection.ts';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
@@ -27,7 +27,7 @@ export function projectTimeline(
   const calls = new Map<string, unknown>();
   const toolArguments = ({ toolCallId }: NativeToolMessage, owner: string) =>
     calls.get(callKey(owner, toolCallId));
-  let model: ModelChoice | undefined, thinkingLevel: ThinkingLevel | undefined;
+  let selection: ResolvedModelOptions | undefined;
   let index = 0;
   function advance(before: number) {
     for (let settlement; (settlement = settlements[index]) && settlement.seq < before; index++) {
@@ -46,7 +46,7 @@ export function projectTimeline(
   for (const entry of branch) {
     advance(entry.seq);
     const commit = projectEntry(log, entry, projectContent, toolArguments);
-    if (commit.selection) ({ model, thinkingLevel } = commit.selection);
+    if (commit.selection) selection = commit.selection;
     for (const item of commit.entries) {
       if (item.type === 'message' && item.role === 'assistant')
         for (const part of item.content)
@@ -55,12 +55,7 @@ export function projectTimeline(
     }
   }
   advance(Infinity);
-  return {
-    timeline,
-    leafId,
-    ...(model ? { model } : {}),
-    ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
-  };
+  return { timeline, leafId, ...selection };
 }
 
 /** Project the same committed entry for history and incremental replay. */

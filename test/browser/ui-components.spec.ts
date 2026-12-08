@@ -95,7 +95,7 @@ export function apply(ctx) {
   await expect.poll(async () => (await action.boundingBox())?.y ?? 0).toBeGreaterThan(initial + 30);
   await page.keyboard.press('Escape');
   await expect(details).toBeFocused();
-  const anchor = details;
+  const anchor = area.locator('button').filter({ hasText: 'Open details' });
   for (const blockedBy of ['inert', 'visibility']) {
     await details.click();
     await expect(action).toBeFocused();

@@ -149,7 +149,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   async function withSubmission(
     owner: Drafts,
     current: Draft,
-    work: (reject: (reason: string) => void) => Promise<void>,
+    work: () => Promise<string | undefined>,
   ) {
     const submitted = current.content;
     const reject = (reason: string) => {
@@ -159,7 +159,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
     owner.submitting = true;
     change();
     try {
-      await work(reject);
+      const reason = await work();
+      if (reason !== undefined) reject(reason);
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError'))
         reject(error instanceof Error ? error.message : String(error));
@@ -238,21 +239,21 @@ export function createComposerModel(ctx: Context): ComposerModel {
         )
       : [];
     if (!text.trim() && !attachments.length && (revision?.imageCount ?? 0) === removedImages.length) return;
-    await withSubmission(owner, current, async (reject) => {
+    await withSubmission(owner, current, async () => {
       const input = submission({ message: text, attachments }, submitted.options);
       if (!revision) {
         const issue = await sendMessage(owner, input);
-        if (issue !== undefined) return reject(issue);
+        if (issue !== undefined) return issue;
         clearAccepted(owner, current, submitted);
         return;
       }
       const id = selection.activeConversation;
       const { history, run } = runs.get();
-      if (isRunning(run)) return reject('Wait for the current operation to finish.');
+      if (isRunning(run)) return 'Wait for the current operation to finish.';
       if (!id || history.state !== 'ready' || history.data.leafId !== revision.expectedLeafId)
-        return reject('History changed; copy your edits or cancel editing.');
+        return 'History changed; copy your edits or cancel editing.';
       const issue = ctx.bail('composer/before-send', input);
-      if (issue !== undefined) return reject(issue);
+      if (issue !== undefined) return issue;
       const result = await runs.revise(id, {
         ...input,
         sourceEntryId: revision.sourceEntryId,
@@ -451,13 +452,13 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (!run.retryable) return;
       const visit = selection.signal;
       const submitted = current.content;
-      await withSubmission(owner, current, async (reject) => {
+      await withSubmission(owner, current, async () => {
         const input = await readFailedInput(ctx, id, run.id, visit);
         if (visit.aborted) return;
         const state = runs.get();
         if (state.mutating || state.history.data?.leafId !== history.leafId || state.run?.id !== run.id)
           return;
-        if (!input) return reject('This run did not accept a message. Check the draft and send it again.');
+        if (!input) return 'This run did not accept a message. Check the draft and send it again.';
         const { missing, ...retryInput } = input;
         if (missing.length) {
           if (submitted !== current.content) return;
@@ -481,8 +482,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
           current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';
           return;
         }
-        const issue = await sendMessage(owner, submission(retryInput, current.content.options));
-        if (issue !== undefined) reject(issue);
+        return sendMessage(owner, submission(retryInput, current.content.options));
       });
     },
   };

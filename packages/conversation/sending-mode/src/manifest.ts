@@ -6,7 +6,7 @@ import { Type, type Static } from 'typebox';
 const schema = Type.Object(
   {
     messageMode: Type.Union(
-      messageModes.map((mode) => Type.Literal(mode)),
+      [Type.Literal(messageModes[0]), Type.Literal(messageModes[1]), Type.Literal(messageModes[2])],
       { default: defaultMessageMode },
     ),
   },
