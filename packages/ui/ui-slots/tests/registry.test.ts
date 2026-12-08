@@ -214,7 +214,10 @@ test('React slots publish stable ordered snapshots and restore contributions on 
   const releaseSecond = registry.register('sidebar.primary', second, { key: 'second', order: 20 });
   const undeclare = registry.declare('sidebar.primary');
   const initial = registry.snapshot('sidebar.primary');
-  assert.deepEqual(initial.map(({ view }) => view), [first, second]);
+  assert.deepEqual(
+    initial.map(({ view }) => view),
+    [first, second],
+  );
   let changes = 0;
   const unsubscribe = registry.subscribe('sidebar.primary', () => changes++);
   const releaseShadowed = registry.register('sidebar.primary', replacement, { key: 'first', priority: -1 });
@@ -227,7 +230,10 @@ test('React slots publish stable ordered snapshots and restore contributions on 
     order: 30,
   });
   const replaced = registry.snapshot('sidebar.primary');
-  assert.deepEqual(replaced.map(({ view }) => view), [second, replacement]);
+  assert.deepEqual(
+    replaced.map(({ view }) => view),
+    [second, replacement],
+  );
   assert.equal(replaced[0], initial[1]);
   assert.notEqual(replaced[1].id, initial[0].id);
   assert.throws(
@@ -242,7 +248,10 @@ test('React slots publish stable ordered snapshots and restore contributions on 
   const stop = registry.declare('sidebar.primary');
   assert.equal(registry.snapshot('sidebar.primary')[0], initial[0]);
   await contributor.dispose();
-  assert.deepEqual(registry.snapshot('sidebar.primary').map(({ view }) => view), [second]);
+  assert.deepEqual(
+    registry.snapshot('sidebar.primary').map(({ view }) => view),
+    [second],
+  );
   releaseSecond();
   stop();
   unsubscribe();

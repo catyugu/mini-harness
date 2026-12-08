@@ -103,7 +103,11 @@ export class SlotRegistry {
       const entries = this.entries.get(name) ?? new KeyedRegistry<SlotKey, Entry>();
       const entry: Entry = isValidElement(contribution)
         ? { type: 'react', id: ++this.nextId, view: contribution, order }
-        : { type: 'dom', render: typeof contribution === 'function' ? contribution : () => contribution, order };
+        : {
+            type: 'dom',
+            render: typeof contribution === 'function' ? contribution : () => contribution,
+            order,
+          };
       const identity = key ?? contribution;
       const previous = entries.get(identity);
       const remove = entries.add(identity, entry, priority);

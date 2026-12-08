@@ -15,7 +15,10 @@ class ViewBoundary extends Component<{ children: ReactElement }, { error: string
 }
 
 export function Slot({ registry, name }: { registry: Context['miniSlots']; name: SlotName }) {
-  const subscribe = useCallback((listener: () => void) => registry.subscribe(name, listener), [registry, name]);
+  const subscribe = useCallback(
+    (listener: () => void) => registry.subscribe(name, listener),
+    [registry, name],
+  );
   const entries = useSyncExternalStore(subscribe, () => registry.snapshot(name));
   return entries.map(({ id, view }) => <ViewBoundary key={id}>{view}</ViewBoundary>);
 }
