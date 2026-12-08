@@ -2,7 +2,7 @@ import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import type { Context } from 'mini-harness/cordis';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { Static, TSchema } from 'typebox';
-import type { TextPart, NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
+import type { TextPart, ToolResultState } from '@mini-harness/llm/api';
 
 import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 
@@ -20,7 +20,7 @@ export interface ToolResultInput {
   content: readonly (TextPart | ImagePart)[];
   /** Compact description for consumers that display or retain the result separately. */
   summary?: string;
-  detailKeys?: NativeToolMessage['detailKeys'];
+  detailKeys?: readonly string[];
   state: ToolResultState;
   details?: Record<string, unknown>;
   elapsedMs?: number;

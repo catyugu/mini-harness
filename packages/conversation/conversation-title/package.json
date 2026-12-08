@@ -10,7 +10,6 @@
   "dependencies": {
     "@mini-harness/default-conversation-title": "workspace:*",
     "@mini-harness/input": "workspace:*",
-    "@mini-harness/llm": "workspace:*",
-    "@mini-harness/models": "workspace:*"
+    "@mini-harness/llm": "workspace:*"
   }
 }
