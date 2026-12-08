@@ -1,9 +1,11 @@
+import { SendButton } from './send-button.tsx';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { onView } from '@mini-harness/ui-runtime/view-events';
-import { IconButton, overflowActions } from '@mini-harness/ui-components';
+import { IconButton, OverflowActions } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { promptEditor } from './prompt-editor.ts';
-import { createComposer, createSendButton } from './composer.ts';
+import { createComposer } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 
 export function registerComposer(ctx: Context) {
@@ -15,6 +17,16 @@ export function registerComposer(ctx: Context) {
   };
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
+  const slots = ctx.miniSlots;
+  const policy = slots.declare('conversation.composer-policy', 'single');
+  const delivery = slots.declare('conversation.composer-delivery', 'single');
+  const primary = slots.declare('conversation.composer-primary', 'single');
+  const submit = slots.declare('conversation.composer-submit', 'single');
+  const tools = slots.declare('conversation.composer', 'list');
+  slots.registerView('conversation.composer-submit', () => <SendButton model={model} runs={runs} />, {
+    key: 'send',
+  });
+
   ctx.miniSlots.registerView(
     'conversation.composer-view',
     function Composer({ signal }) {
@@ -24,11 +36,6 @@ export function registerComposer(ctx: Context) {
       const attachments = useRef<HTMLDivElement>(null);
       const suggestions = useRef<HTMLDivElement>(null);
       const editorHost = useRef<HTMLDivElement>(null);
-      const toolsHost = useRef<HTMLDivElement>(null);
-      const policy = useRef<HTMLDivElement>(null);
-      const delivery = useRef<HTMLDivElement>(null);
-      const primary = useRef<HTMLDivElement>(null);
-      const submit = useRef<HTMLDivElement>(null);
       const controller = useRef<ReturnType<typeof createComposer>>(null);
       const [dragging, setDragging] = useState(false);
 
@@ -45,27 +52,6 @@ export function registerComposer(ctx: Context) {
           own,
         );
         controller.current = ui;
-        const tools = overflowActions(toolsHost.current!, 'More composer controls', own);
-        const cleanup = [
-          ctx.miniSlots.define('conversation.composer-policy', policy.current!, 'single'),
-          ctx.miniSlots.define('conversation.composer-delivery', delivery.current!, 'single'),
-          ctx.miniSlots.define('conversation.composer-primary', primary.current!, 'single'),
-          ctx.miniSlots.define('conversation.composer-submit', submit.current!, 'single'),
-          ctx.miniSlots.define('conversation.composer', tools),
-          ctx.miniSlots.register(
-            'conversation.composer-submit',
-            (signal) => createSendButton(ctx, signal).node,
-            { key: 'send' },
-          ),
-        ];
-        own.addEventListener(
-          'abort',
-          () => {
-            for (const release of cleanup.reverse()) release();
-          },
-          { once: true },
-        );
-
         let previousScope = '';
         function sync(focus = false) {
           const { text } = model.draft();
@@ -169,12 +155,28 @@ export function registerComposer(ctx: Context) {
           <div id="promptEditor" ref={editorHost} />
           <div className="composer-footer ui-row">
             <div className="ui-row ui-fill">
-              <div id="composerPolicy" ref={policy} />
-              <div id="composerTools" className="ui-fill" ref={toolsHost} />
+              <div id="composerPolicy">
+                <Slot outlet={policy} />
+              </div>
+              <Slot
+                outlet={tools}
+                place={(actions) => (
+                  <OverflowActions
+                    id="composerTools"
+                    className="ui-fill"
+                    label="More composer controls"
+                    actions={actions}
+                  />
+                )}
+              />
             </div>
             <div className="composer-secondary ui-row">
-              <div id="composerPrimary" className="ui-row" ref={primary} />
-              <div id="composerDelivery" ref={delivery} />
+              <div id="composerPrimary" className="ui-row">
+                <Slot outlet={primary} />
+              </div>
+              <div id="composerDelivery">
+                <Slot outlet={delivery} />
+              </div>
               <div className="ui-row ui-fixed">
                 <IconButton
                   id="stop"
@@ -187,7 +189,9 @@ export function registerComposer(ctx: Context) {
                     if (!signal.aborted) void runs.cancel().catch(report);
                   }}
                 />
-                <div id="composerSubmit" ref={submit} />
+                <div id="composerSubmit">
+                  <Slot outlet={submit} />
+                </div>
               </div>
             </div>
           </div>

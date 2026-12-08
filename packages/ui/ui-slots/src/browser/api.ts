@@ -1,6 +1,5 @@
 import type { ComponentType } from 'react';
 
-/** Application shell contributed by the selected layout plugin. */
 /** Plugins declare their own slot names via TypeScript module augmentation. */
 export interface SlotMap {
   'app.root': { kind: 'single' };
@@ -39,11 +38,6 @@ declare module 'mini-harness/cordis' {
     miniSlots: {
       declare(name: SlotName, kind: SlotKind): SlotOutlet;
       registerView(name: SlotName, view: ComponentType<SlotViewProps>, options?: SlotOptions): () => void;
-      define(
-        name: SlotName,
-        outlet: HTMLElement | ((nodes: readonly HTMLElement[]) => void),
-        kind?: SlotKind,
-      ): () => void;
       register(name: SlotName, contribution: HTMLElement | SlotRenderer, options?: SlotOptions): () => void;
     };
   }

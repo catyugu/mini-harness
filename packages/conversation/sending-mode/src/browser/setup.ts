@@ -1,4 +1,4 @@
-import { registerSendingModeView } from './sending-mode-view.ts';
+import { registerSendingModeView } from './sending-mode-view.tsx';
 import { isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
 import type { Context } from 'mini-harness/cordis';
 

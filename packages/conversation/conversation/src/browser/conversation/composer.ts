@@ -1,5 +1,3 @@
-import { onView } from '@mini-harness/ui-runtime/view-events';
-import { fromMarkup } from '@mini-harness/ui-components';
 import { icon } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { Attachment } from '@mini-harness/input/message';
@@ -8,29 +6,6 @@ import { decodedSize } from '@mini-harness/input/attachment';
 import { attachmentView } from './attachment-view.ts';
 import type { PromptEditor } from './prompt-editor.ts';
 import type { ComposerCommand, Suggestion } from '../composer-api.ts';
-
-export function createSendButton(ctx: Context, signal: AbortSignal, label = () => 'Send') {
-  const { miniComposer: model, miniRunProjection: runs } = ctx;
-  const node = fromMarkup(
-    '<button id="send" class="icon-button" data-variant="primary" type="submit" aria-label="Send" data-icon="send"></button>',
-  ) as HTMLButtonElement;
-  const render = () => {
-    const draft = model.draft();
-    const state = runs.get();
-    node.disabled =
-      draft.loading ||
-      draft.awaitingAcceptance ||
-      state.status === 'loading' ||
-      state.mutating ||
-      (!!draft.revision && draft.revision.expectedLeafId !== state.history?.leafId);
-    node.title = label();
-    node.setAttribute('aria-label', node.title);
-  };
-  onView(ctx, signal, 'composer/changed', () => render());
-  runs.subscribe(['run', 'status', 'mutating', 'history'], render, signal);
-  render();
-  return { node, render };
-}
 
 export function createComposer(
   ctx: Context,

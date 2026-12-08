@@ -9,7 +9,7 @@ export interface DirectoryListing {
 export interface WorkspacesData {
   get(): readonly WorkspaceRecord[];
   find(id: string): WorkspaceRecord | undefined;
-  subscribe(listener: () => void, signal: AbortSignal): void;
+  subscribe(listener: () => void, signal?: AbortSignal): () => void;
   create(path: string): Promise<WorkspaceRecord>;
   rename(id: string, name: string): Promise<void>;
   remove(id: string): Promise<void>;

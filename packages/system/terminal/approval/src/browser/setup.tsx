@@ -1,8 +1,8 @@
-import { onView } from '@mini-harness/ui-runtime/view-events';
+import { useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { bindFormSubmit, button, choicePicker, field, icon } from '@mini-harness/ui-components';
+import { bindFormSubmit, button, ChoicePicker, field, Icon } from '@mini-harness/ui-components';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { mountApprovals } from './approval-panel.ts';
+import { approvalView } from './approval-panel.tsx';
 import { setupApprovalData } from './approval-data.ts';
 import { approvalTimeout, type ApprovalMode } from '../shared/approval.ts';
 
@@ -14,26 +14,26 @@ const options: { value: ApprovalMode; label: string }[] = [
 function registerControl(ctx: Context) {
   const { mode } = ctx.miniApprovals;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
-  ctx.miniSlots.register(
+  const subscribe = (listener: () => void) =>
+    ctx.on('conversation/mode-changed', (endpoint) => {
+      if (endpoint === 'approval-mode') listener();
+    });
+  ctx.miniSlots.registerView(
     'conversation.composer',
-    (signal) => {
-      const picker = choicePicker<ApprovalMode>(
-        'Approval',
-        (value) => {
-          if (value !== mode.get()) void mode.set(value).catch(report);
-        },
-        signal,
-        (trigger) => {
-          trigger.className = 'icon-button';
-          trigger.replaceChildren(icon('shield'));
-        },
+    function ApprovalModePicker({ signal }) {
+      const selected = useSyncExternalStore(subscribe, mode.get);
+      return (
+        <ChoicePicker
+          label="Approval"
+          value={selected}
+          choices={options}
+          signal={signal}
+          triggerContent={<Icon name="shield" />}
+          onSelect={(value) => {
+            if (value !== mode.get()) void mode.set(value).catch(report);
+          }}
+        />
       );
-      const render = () => picker.update(options, mode.get());
-      onView(ctx, signal, 'conversation/mode-changed', (endpoint) => {
-        if (endpoint === 'approval-mode') render();
-      });
-      render();
-      return picker.node;
     },
     { key: 'approval', order: -100 },
   );
@@ -41,11 +41,12 @@ function registerControl(ctx: Context) {
 
 export function registerApprovals(ctx: Context) {
   const { miniSelection: selection, miniApprovals: approvals } = ctx;
+  const View = approvalView(ctx);
   let remove: (() => void) | undefined;
   const render = () => {
     const pending = approvals.get().some(({ sessionId }) => sessionId === selection.activeConversation);
     if (pending && !remove) {
-      remove = ctx.miniSlots.register('conversation.composer-view', (signal) => mountApprovals(ctx, signal), {
+      remove = ctx.miniSlots.registerView('conversation.composer-view', View, {
         key: 'composer',
         priority: 1,
       });

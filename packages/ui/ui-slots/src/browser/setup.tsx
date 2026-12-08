@@ -1,14 +1,7 @@
 import { Service, type Context } from 'mini-harness/cordis';
-import { useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { SlotRegistry } from './registry.ts';
-import { Contribution, Slot } from './slot.tsx';
-
-function Portals({ registry }: { registry: SlotRegistry }) {
-  const portals = useSyncExternalStore(registry.subscribePortals, registry.getPortals);
-  return portals.map((view) => createPortal(<Contribution {...view} />, view.target, view.id));
-}
+import { Slot } from './slot.tsx';
 
 function setup(ctx: Context) {
   const registry = new SlotRegistry();
@@ -26,12 +19,7 @@ function setup(ctx: Context) {
       onUncaughtError: report,
       onRecoverableError: report,
     });
-    root.render(
-      <>
-        <Slot outlet={outlet} />
-        <Portals registry={registry} />
-      </>,
-    );
+    root.render(<Slot outlet={outlet} />);
     return () => root.unmount();
   });
 }

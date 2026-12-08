@@ -32,11 +32,10 @@ export async function apply(ctx: Context, config: { replaceComposer: boolean }) 
   panel.tabIndex = -1;
   panel.append(ui.status('Example panel is ready.'));
   const open = ui.button('Preview', 'primary');
-  const { node: modal } = ctx.miniDialogs.create(
-    'Example preview',
-    ui.status('This dialog belongs to the example panel.'),
-  );
-  open.addEventListener('click', () => modal.showModal(), { signal });
+  const modal = ctx.miniDialogs.create<void>('Example preview', function Preview() {
+    return <p role="status">This dialog belongs to the example panel.</p>;
+  });
+  open.addEventListener('click', () => modal.open(), { signal });
   panel.append(open);
   ctx.miniPages.contribute(id + ':example', {
     title: 'Example panel',

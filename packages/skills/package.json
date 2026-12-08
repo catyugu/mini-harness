@@ -17,6 +17,7 @@
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
-    "@mini-harness/prompt": "workspace:*"
+    "@mini-harness/prompt": "workspace:*",
+    "react": "19.3.1"
   }
 }

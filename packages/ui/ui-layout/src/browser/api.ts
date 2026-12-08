@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react';
+
 export interface RightTab<T> {
   owner: string;
   key: string;
@@ -38,6 +40,12 @@ export interface PageContribution {
   order?: number;
 }
 
+export interface DialogViewProps<T> {
+  data: T;
+  signal: AbortSignal;
+  close(): void;
+}
+
 declare module 'mini-harness/cordis' {
   interface Events {
     'layout/tab-scope-changed'(): void;
@@ -55,7 +63,15 @@ declare module 'mini-harness/cordis' {
       prune(owners: ReadonlySet<string>): void;
     };
     miniDialogs: {
-      create(title: string, content: HTMLElement): { node: HTMLDialogElement; dispose(): void };
+      create<T>(
+        title: string,
+        View: ComponentType<DialogViewProps<T>>,
+        className?: string,
+      ): {
+        open(data: T): void;
+        close(): void;
+        dispose(): void;
+      };
     };
   }
 }

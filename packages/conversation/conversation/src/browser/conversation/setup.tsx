@@ -1,10 +1,11 @@
+import { Button, Icon } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { mountConversationLayout } from './view.tsx';
 import { registerComposer } from './composer-view.tsx';
 import { registerHistory } from './history.tsx';
-import { registerAttachments } from './attachment-input.ts';
+import { registerAttachments } from './attachment-input.tsx';
 import { registerNavigation } from '../navigation/setup.ts';
-import { registerWorkspaceBadges } from '../workspace/setup.ts';
+import { registerWorkspaceBadges } from '../workspace/setup.tsx';
 
 const setup = (ctx: Context) => {
   const { miniSelection: state, miniLayout: layout, miniPages: pages } = ctx;
@@ -18,25 +19,24 @@ const setup = (ctx: Context) => {
     layout.closeDrawer();
     ctx.emit('composer/focus');
   }
-  ctx.miniSlots.register(
+  ctx.miniSlots.registerView(
     'sidebar.primary',
-    (signal) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'ui-button ui-nav-action';
-      button.setAttribute('aria-label', 'New conversation');
-      button.innerHTML =
-        '<span data-icon="plus"></span><span class="ui-nav-label ui-truncate">New conversation</span>';
-      button.addEventListener(
-        'click',
-        () => {
-          pages.open();
-          state.clearConversation();
-          focusDraft();
-        },
-        { signal },
+    function NewConversation({ signal }) {
+      return (
+        <Button
+          className="ui-nav-action"
+          aria-label="New conversation"
+          onClick={() => {
+            if (signal.aborted) return;
+            pages.open();
+            state.clearConversation();
+            focusDraft();
+          }}
+        >
+          <Icon name="plus" />
+          <span className="ui-nav-label ui-truncate">New conversation</span>
+        </Button>
       );
-      return button;
     },
     { key: 'new-conversation', order: -1 },
   );

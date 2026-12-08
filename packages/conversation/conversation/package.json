@@ -9,7 +9,7 @@
     "./browser/tool-record": "./src/browser/tool-record.tsx",
     "./browser/history-api": "./src/browser/history-api.tsx",
     "./session-data": "./src/shared/api.ts",
-    "./plugin/conversation": "./src/browser/conversation/setup.ts",
+    "./plugin/conversation": "./src/browser/conversation/setup.tsx",
     "./sdk/conversation/composer": "./src/browser/composer-api.ts",
     "./sdk/conversation/run-projection": "./src/browser/run-projection-api.ts",
     "./sdk/conversation/tool-record": "./src/browser/tool-record.tsx",
@@ -23,7 +23,7 @@
     "./browser/execution-client": "./src/browser/execution-client.ts",
     "./sdk/conversation/execution-client": "./src/browser/execution-client.ts",
     "./plugin/conversation-services": "./src/manifests/session-data.ts",
-    "./browser/composer-controls": "./src/browser/conversation/composer.ts",
+    "./browser/composer-controls": "./src/browser/conversation/send-button.tsx",
     "./browser/queue-view": "./src/browser/conversation/queue-view.tsx",
     "./locale/en.json": "./locale/en.json",
     "./browser/conversation-mode": "./src/browser/conversation-mode.ts"

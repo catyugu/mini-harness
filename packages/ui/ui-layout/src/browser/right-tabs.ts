@@ -1,5 +1,3 @@
-import { icon } from '@mini-harness/ui-components';
-import { button, iconButton } from '@mini-harness/ui-components';
 import { Service, type Context } from 'mini-harness/cordis';
 import type { JsonValue, RightPanelEntry, RightTab, RightTabType } from './api.ts';
 
@@ -14,14 +12,29 @@ interface TabDescriptor extends TabIdentity {
 
 type Tab = TabIdentity & { id: string } & ({ kind: 'persistent'; data: JsonValue } | { kind: 'temporary' });
 
-interface MountedView {
-  node: HTMLElement;
-  controller: AbortController;
+export interface TabView {
+  signal: AbortSignal;
+  create(signal: AbortSignal): HTMLElement;
+}
+
+interface TabItem {
+  id: string;
+  title: string;
+  view?: TabView;
+}
+
+interface PanelView {
+  scope?: string;
+  tabs: readonly TabItem[];
+  active?: string;
+  entries: readonly [id: string, entry: RightPanelEntry][];
+  open: boolean;
+  focus: number;
 }
 
 interface TabResource {
   data: unknown;
-  view?: MountedView;
+  view?: TabView & { release(): void };
   stop?: () => void;
 }
 
@@ -62,26 +75,22 @@ function readPanel(ownerId: string) {
   localStorage.removeItem(key);
 }
 
-export function createRightTabs(
-  view: {
-    root: HTMLElement;
-    bar: HTMLElement;
-    start: HTMLButtonElement;
-    body: HTMLElement;
-    toggle: HTMLButtonElement;
-  },
-  panelChanged: (focus: boolean) => void,
-  ctx: Context,
-) {
+export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Context) {
   const signal = ctx.fiber.signal;
   const states = new Map<string, PanelTabs>();
   const resources = new Map<Tab, TabResource>();
   const types = new Map<string, RightTabType<unknown>>();
-  const entries = new Set<RightPanelEntry>();
+  const entries = new Map<string, RightPanelEntry>();
   let scope: string | undefined;
   let emptyOpen = false;
   let nextId = 0;
-  let shown: HTMLElement | undefined;
+  const listeners = new Set<() => void>();
+  let snapshot: PanelView = { tabs: [], entries: [], open: false, focus: 0 };
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  const getSnapshot = () => snapshot;
   const nextTabId = () => 'right-tab-' + ++nextId;
 
   function state(ownerId: string, initiallyOpen = false) {
@@ -128,45 +137,6 @@ export function createRightTabs(
 
   const current = () => (scope === undefined ? undefined : states.get(scope));
   const panelOpen = () => current()?.open ?? emptyOpen;
-  const home = document.createElement('div');
-  home.className = 'right-start';
-  const menu = document.createElement('div');
-  menu.className = 'right-start-menu';
-  home.append(menu);
-  const homeTitle = document.createElement('span');
-  homeTitle.className = 'right-start-title';
-  homeTitle.textContent = 'Start';
-  const { bar, start } = view;
-  bar.before(homeTitle);
-  view.body.append(home);
-
-  let activeItem: HTMLElement | undefined;
-  function revealActiveTab() {
-    if (!activeItem || !panelOpen() || !bar.clientWidth) return;
-    const bounds = bar.getBoundingClientRect();
-    const tab = activeItem.getBoundingClientRect();
-    if (tab.left < bounds.left) bar.scrollLeft += Math.floor(tab.left - bounds.left);
-    else if (tab.right > bounds.right) bar.scrollLeft += Math.ceil(tab.right - bounds.right);
-  }
-
-  let barWidth = bar.clientWidth;
-  const resize = new ResizeObserver(() => {
-    const width = bar.clientWidth;
-    if (width === barWidth) return;
-    barWidth = width;
-    revealActiveTab();
-  });
-  resize.observe(bar);
-  signal.addEventListener('abort', () => resize.disconnect(), { once: true });
-
-  start.onclick = () => {
-    const panel = current();
-    if (!scope || !panel?.active) return;
-    panel.active = undefined;
-    persist(scope, panel);
-    render(true);
-  };
-
   function visible(panel: PanelTabs) {
     return panel.tabs.filter((tab) => types.has(tab.type) && resources.has(tab));
   }
@@ -189,96 +159,62 @@ export function createRightTabs(
     if (removed) persist(owner, panel);
   }
 
-  function render(focus = false) {
+  function publish(focus = false) {
     if (signal.aborted) return;
-    const owner = scope;
     const panel = current();
-    const tabs = owner && panel ? visible(panel) : [];
+    const tabs = panel ? visible(panel) : [];
     const selected = panel?.active;
     const active = selected && (tabs.includes(selected) ? selected : tabs.at(-1));
-    const scrollLeft = bar.scrollLeft;
-    const topologyChanged = bar.childElementCount !== tabs.length;
-    const focused = document.activeElement;
-    const restoreFocusId = focused && bar.contains(focused) ? focused.id : undefined;
-    activeItem = undefined;
-    bar.replaceChildren(
-      ...tabs.map((tab) => {
-        const definition = types.get(tab.type)!;
-        const title = definition.title(resources.get(tab)!.data);
-        const item = document.createElement('div');
-        item.className = 'right-tab';
-        const select = button(title, 'quiet');
-        select.id = tab.id + '-select';
-        select.title = title;
-        select.setAttribute('role', 'tab');
-        select.setAttribute('aria-selected', String(tab === active));
-        select.setAttribute('aria-controls', tab.id);
-        select.tabIndex = tab === active || (!active && tab === tabs[0]) ? 0 : -1;
-        select.onclick = () => activate(tab);
-        const close = iconButton('Close tab ' + title, 'close');
-        close.id = tab.id + '-close';
-        close.onclick = () => {
-          if (!panel || !owner) return;
-          remove(panel, tab);
-          persist(owner, panel);
-          render(true);
+    if (active && scope && panelOpen()) {
+      const resource = resources.get(active)!;
+      if (!resource.view) {
+        const controller = new AbortController();
+        const definition = types.get(active.type)!;
+        const owner = scope;
+        resource.view = {
+          signal: controller.signal,
+          create: (signal) =>
+            definition.create(resource.data, owner, AbortSignal.any([signal, controller.signal])),
+          release: () => controller.abort(),
         };
-        if (tab === active) activeItem = item;
-        item.append(select, close);
-        return item;
-      }),
-    );
-    start.hidden = tabs.length === 0;
-    home.hidden = Boolean(active);
-    homeTitle.hidden = Boolean(active);
-    menu.replaceChildren(
-      ...(owner
-        ? [...entries]
-            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-            .map((entry) => {
-              const card = button('');
-              const label = document.createElement('span');
-              const title = document.createElement('strong');
-              title.textContent = entry.title;
-              const description = document.createElement('small');
-              description.textContent = entry.description;
-              label.append(title, description);
-              card.append(icon(entry.icon), label);
-              card.onclick = () => entry.open(owner);
-              return card;
-            })
-        : []),
-    );
-    if (owner)
-      for (const tab of tabs) {
-        const resource = resources.get(tab)!;
-        if (!resource.view && tab === active && panelOpen()) mount(tab, owner);
-        if (resource.view) resource.view.node.hidden = tab !== active;
       }
-    const revealed = panelOpen() && active ? resources.get(active)?.view?.node : undefined;
-    const changed = revealed !== shown;
-    if (changed) {
-      shown = revealed;
-      revealed?.dispatchEvent(new Event('tab-activate'));
     }
-    bar.scrollLeft = scrollLeft;
-    if (changed || focus || topologyChanged) revealActiveTab();
-    if (focus)
-      (active
-        ? document.getElementById(active.id + '-select')
-        : (home.querySelector('button') ?? view.root.querySelector<HTMLElement>('#inspectorClose'))
-      )?.focus({ preventScroll: true });
-    else if (restoreFocusId) document.getElementById(restoreFocusId)?.focus({ preventScroll: true });
+
+    snapshot = {
+      scope,
+      tabs: tabs.map((tab) => {
+        const definition = types.get(tab.type)!;
+        const resource = resources.get(tab)!;
+        return { id: tab.id, title: definition.title(resource.data), view: resource.view };
+      }),
+      active: active?.id,
+      entries: scope ? [...entries].sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0)) : [],
+      open: panelOpen(),
+      focus: snapshot.focus + Number(focus),
+    };
+    for (const notify of listeners) notify();
   }
 
-  function activate(tab: Tab) {
+  function select(id?: string) {
     if (!scope) return;
     const panel = state(scope);
+    const tab = id === undefined ? undefined : visible(panel).find((item) => item.id === id);
+    if (id !== undefined && !tab) return;
     if (panel.active !== tab) {
       panel.active = tab;
       persist(scope, panel);
     }
-    render(true);
+    publish(true);
+  }
+
+  function close(id: string) {
+    if (!scope) return;
+    const panel = state(scope);
+    const tab = panel.tabs.find((item) => item.id === id);
+    if (!tab) return;
+    remove(panel, tab);
+    persist(scope, panel);
+    publish(true);
   }
 
   function setPanel(open: boolean, focus = false) {
@@ -291,7 +227,7 @@ export function createRightTabs(
       emptyOpen = open;
     }
     panelChanged(focus);
-    render();
+    publish();
   }
 
   function selectScope(ownerId?: string) {
@@ -303,34 +239,14 @@ export function createRightTabs(
     if (scope) restorePanel(state(scope, open), scope);
     void ctx.parallel('layout/tab-scope-changed').catch((error) => ctx.logger.error(error));
     panelChanged(false);
-    render();
-  }
-
-  function mount(tab: Tab, owner: string) {
-    const controller = new AbortController();
-    let node: HTMLElement;
-    try {
-      node = types.get(tab.type)!.create(resources.get(tab)!.data, owner, controller.signal);
-    } catch (error) {
-      controller.abort();
-      node = document.createElement('p');
-      node.textContent = error instanceof Error ? error.message : String(error);
-    }
-    node.id = tab.id;
-    node.setAttribute('role', 'tabpanel');
-    node.setAttribute('aria-labelledby', tab.id + '-select');
-    node.classList.add('right-tab-content');
-    view.body.append(node);
-    resources.get(tab)!.view = { node, controller };
+    publish();
   }
 
   function unmount(tab: Tab) {
     const resource = resources.get(tab);
     if (!resource?.view) return;
-    const { node, controller } = resource.view;
+    resource.view.release();
     resource.view = undefined;
-    controller.abort();
-    node.remove();
   }
 
   function open<T>(type: string, { owner: ownerId, key, data, signal }: RightTab<T>) {
@@ -353,7 +269,7 @@ export function createRightTabs(
         const close = () => {
           remove(target, created);
           persist(ownerId, target);
-          if (scope === ownerId) render();
+          if (scope === ownerId) publish();
         };
         signal.addEventListener('abort', close, { once: true });
         resource.stop = () => signal.removeEventListener('abort', close);
@@ -366,7 +282,7 @@ export function createRightTabs(
     }
     if (scope === ownerId) {
       panelChanged(true);
-      render(true);
+      publish(true);
     }
   }
 
@@ -393,31 +309,6 @@ export function createRightTabs(
       if (key.startsWith(prefix) && !owners.has(key.slice(prefix.length))) localStorage.removeItem(key);
   }
 
-  view.toggle.onclick = () => setPanel(!panelOpen(), true);
-  view.bar.addEventListener(
-    'keydown',
-    (event) => {
-      if (!(event.target as HTMLElement).matches('[role=tab]')) return;
-      const panel = current();
-      if (!scope || !panel) return;
-      const tabs = visible(panel);
-      const index = [...view.bar.querySelectorAll('[role=tab]')].indexOf(event.target as Element);
-      const target =
-        event.key === 'Home'
-          ? 0
-          : event.key === 'End'
-            ? tabs.length - 1
-            : event.key === 'ArrowLeft'
-              ? (index + tabs.length - 1) % tabs.length
-              : event.key === 'ArrowRight'
-                ? (index + 1) % tabs.length
-                : undefined;
-      if (target === undefined) return;
-      event.preventDefault();
-      activate(tabs[target]);
-    },
-    { signal },
-  );
   signal.addEventListener(
     'abort',
     () => {
@@ -432,6 +323,10 @@ export function createRightTabs(
   });
 
   return Service.track({
+    subscribe,
+    getSnapshot,
+    select,
+    close,
     selectScope,
     prune,
     panelOpen,
@@ -455,11 +350,11 @@ export function createRightTabs(
           }
           if (removed) persist(ownerId, target);
         }
-        render();
+        publish();
       });
       const panel = current();
       if (scope && panel) restorePanel(panel, scope);
-      render();
+      publish();
       return {
         open(tab: RightTab<T>) {
           if (!owner.signal.aborted) open(type, tab);
@@ -468,11 +363,12 @@ export function createRightTabs(
     },
     contribute(id: string, entry: RightPanelEntry) {
       Service.caller(this).effect(() => {
-        entries.add(entry);
-        render();
+        if (entries.has(id)) throw new Error('Duplicate panel entry: ' + id);
+        entries.set(id, entry);
+        publish();
         return () => {
-          entries.delete(entry);
-          render();
+          entries.delete(id);
+          publish();
         };
       }, 'Panel entry: ' + id);
     },

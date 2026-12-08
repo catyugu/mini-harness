@@ -1,6 +1,6 @@
-import { useEffect, useState, useSyncExternalStore, type RefCallback } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import type { SlotKind, SlotName } from '@mini-harness/ui-slots/browser/api';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import type { RunProjectionState } from '../run-projection-api.ts';
 import { hasContent } from './timeline.ts';
@@ -43,16 +43,12 @@ export function mountConversationLayout(ctx: Context) {
   ctx.effect(() => subscribeSession(updateTitle));
   updateTitle();
 
-  const outlet =
-    (name: SlotName, kind: SlotKind): RefCallback<HTMLDivElement> =>
-    (element) =>
-      element ? ctx.miniSlots.define(name, element, kind) : undefined;
-
-  const welcomeOutlet = outlet('workspace.welcome', 'single');
-  const historyOutlet = outlet('conversation.history', 'single');
-  const headerOutlet = outlet('conversation.composer-header', 'list');
-  const composerOutlet = outlet('conversation.composer-view', 'single');
-  const footerOutlet = outlet('conversation.composer-footer', 'list');
+  const slots = ctx.miniSlots;
+  const welcomeOutlet = slots.declare('workspace.welcome', 'single');
+  const historyOutlet = slots.declare('conversation.history', 'single');
+  const headerOutlet = slots.declare('conversation.composer-header', 'list');
+  const composerOutlet = slots.declare('conversation.composer-view', 'single');
+  const footerOutlet = slots.declare('conversation.composer-footer', 'list');
   const feedbackListeners = new Set<(error?: unknown) => void>();
   const report = (error?: unknown) => {
     for (const notify of feedbackListeners) notify(error);
@@ -97,12 +93,18 @@ export function mountConversationLayout(ctx: Context) {
           <section id="welcome" className="welcome" hidden={!showWelcome}>
             <img src="/logo.svg" width="52" height="52" alt="" />
             <h1>What are we working on?</h1>
-            <div id="workspaceWelcome" ref={welcomeOutlet} />
+            <div id="workspaceWelcome">
+              <Slot outlet={welcomeOutlet} />
+            </div>
           </section>
-          <div id="conversationHistory" hidden={showWelcome} ref={historyOutlet} />
+          <div id="conversationHistory" hidden={showWelcome}>
+            <Slot outlet={historyOutlet} />
+          </div>
           <RunSummary run={state.run} waitingForUser={session?.waitingForUser ?? false} />
           <div className="composer-wrap ui-content-width">
-            <div id="composerHeader" className="ui-pane-list" ref={headerOutlet} />
+            <div id="composerHeader" className="ui-pane-list">
+              <Slot outlet={headerOutlet} />
+            </div>
             <QueueView queue={state.queue} cancel={cancel} />
             <div id="status" className="status" role="status">
               {runStatus(state, session?.waitingForUser ?? false)}
@@ -120,8 +122,12 @@ export function mountConversationLayout(ctx: Context) {
             <div id="submissionError" className="status error" role="status">
               {draft.submissionError}
             </div>
-            <div id="composerOutlet" ref={composerOutlet} />
-            <div id="composerFooter" ref={footerOutlet} />
+            <div id="composerOutlet">
+              <Slot outlet={composerOutlet} />
+            </div>
+            <div id="composerFooter">
+              <Slot outlet={footerOutlet} />
+            </div>
           </div>
         </div>
       );

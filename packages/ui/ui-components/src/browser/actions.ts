@@ -40,8 +40,14 @@ export function overflowActions(
     });
   }
 
+  function isVisible(node: Element): boolean {
+    if (node.hasAttribute('hidden')) return false;
+    if (!node.classList.contains('slot-portal')) return true;
+    return [...node.children].some(isVisible);
+  }
+
   function render() {
-    const visible = [...items].filter(([node]) => !node.hidden).map(([, box]) => box);
+    const visible = [...items].filter(([node]) => isVisible(node)).map(([, box]) => box);
     if (host.hidden !== !visible.length) host.hidden = !visible.length;
     const width = available();
     const gap = parseFloat(getComputedStyle(row).columnGap) || 0;

@@ -1,19 +1,18 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import { registerConfiguration } from './configuration.ts';
 import type { Context } from 'mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation-execution/stream';
-import { icon, Icon } from '@mini-harness/ui-components';
-import { bindPopover, fromMarkup, required } from '@mini-harness/ui-components';
+import { Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean) {
   return waitingForUser ? 'Waiting for user' : run ? run.state[0].toUpperCase() + run.state.slice(1) : 'Idle';
 }
 
-function duration(run: RunSummary) {
+function duration(run: RunSummary, now: number) {
   const seconds = Math.max(
     0,
-    Math.floor((Date.parse(run.finishedAt ?? new Date().toISOString()) - Date.parse(run.createdAt)) / 1000),
+    Math.floor(((run.finishedAt ? Date.parse(run.finishedAt) : now) - Date.parse(run.createdAt)) / 1000),
   );
   return seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
 }
@@ -71,120 +70,145 @@ function childToolCard({ miniSessions: sessions, miniSelection: selection }: Con
   });
 }
 
+const placement: FloatingOptions = {};
+
+function tone(run: RunSummary | undefined, waiting: boolean) {
+  if (waiting || run?.state === 'cancelled') return 'warning';
+  if (isRunning(run)) return 'info';
+  if (run?.state === 'completed') return 'success';
+  return run?.state === 'failed' || run?.state === 'interrupted' ? 'danger' : 'neutral';
+}
+
 const setup = (ctx: Context) => {
   ctx.inject(['miniSettingsRegistry', 'miniModels'], registerConfiguration);
-  const signal = ctx.fiber.signal;
   const { miniSessions: sessions, miniSelection: selection } = ctx;
-  const trail = document.createElement('nav');
-  trail.className = 'parent-conversations';
-  trail.setAttribute('aria-label', 'Parent conversations');
-  const container = fromMarkup(`<div class="subagent-tasks" hidden>
-    <button type="button" class="link-button ui-disclosure-trigger" aria-label="Subagents" aria-expanded="false" aria-controls="subagentTasks" popovertarget="subagentTasks"><span></span></button>
-    <div id="subagentTasks" class="ui-popover subagent-list" popover="auto" role="region" aria-label="Subagents"></div>
-  </div>`);
-  const toggle = required(container.querySelector<HTMLButtonElement>('button'));
-  const count = required(toggle.querySelector('span'));
-  toggle.append(icon('chevron'));
-  const panel = required(container.querySelector<HTMLElement>('#subagentTasks'));
-  bindPopover(toggle, panel, signal);
-  let active: string | undefined;
-  let clocks: { time: HTMLTimeElement; run: RunSummary }[] = [];
+  const subscribeSessions = (listener: () => void) => sessions.subscribe(listener, ctx.fiber.signal);
+  const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
+  const activeSession = () => selection.activeConversation;
 
-  const tick = () => {
-    for (const { time, run } of clocks) time.textContent = duration(run);
-  };
-  function render() {
-    const session = sessions.find(selection.activeConversation);
-    const ownerId = session?.id;
-    if (active !== ownerId && panel.matches(':popover-open')) panel.hidePopover();
-    active = ownerId;
-    const parents = [];
-    for (let id = session?.ownerId; id; ) {
-      const parent = sessions.find(id);
-      if (!parent) break;
-      parents.unshift(parent);
-      id = parent.ownerId;
-    }
-    trail.hidden = !parents.length;
-    trail.replaceChildren(
-      ...parents.map(({ id, title }) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'link-button';
-        button.title = title;
-        button.textContent = title;
-        button.onclick = () => selection.selectConversation(id);
-        const step = document.createElement('span');
-        step.append(button, icon('chevron'));
-        return step;
-      }),
-    );
+  ctx.miniSlots.registerView(
+    'header.context',
+    function Ancestors({ signal }) {
+      useSyncExternalStore(subscribeSessions, sessions.get);
+      const selected = useSyncExternalStore(subscribeSelection, activeSession);
+      const parents = [];
+      for (let id = sessions.find(selected)?.ownerId; id; ) {
+        const parent = sessions.find(id);
+        if (!parent) break;
+        parents.unshift(parent);
+        id = parent.ownerId;
+      }
+      if (!parents.length) return null;
+      return (
+        <nav className="parent-conversations" aria-label="Parent conversations">
+          {parents.map(({ id, title }) => (
+            <span key={id}>
+              <button
+                type="button"
+                className="link-button"
+                title={title}
+                onClick={() => {
+                  if (!signal.aborted) selection.selectConversation(id);
+                }}
+              >
+                {title}
+              </button>
+              <Icon name="chevron" />
+            </span>
+          ))}
+        </nav>
+      );
+    },
+    { key: 'parent-conversations' },
+  );
 
-    const children = ownerId ? ctx.miniSessions.get().filter((child) => child.ownerId === ownerId) : [];
-    const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
-    const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
-    count.textContent = children.length + (children.length === 1 ? ' subagent' : ' subagents');
-    toggle.dataset.tone = waiting ? 'warning' : running ? 'info' : 'neutral';
-    toggle.title =
-      running +
-      ' running · ' +
-      waiting +
-      ' waiting · ' +
-      (children.length - running - waiting) +
-      ' idle or finished';
-    container.hidden = !children.length;
-    if (container.hidden && panel.matches(':popover-open')) panel.hidePopover();
-    clocks = [];
-    const focused = (document.activeElement as HTMLElement | null)?.dataset.childSession;
-    panel.replaceChildren(
-      ...children.map(({ id, title, run, waitingForUser }) => {
-        const row = fromMarkup<HTMLButtonElement>(`<button type="button" class="subagent-row">
-          <span class="subagent-dot ui-status-dot" aria-hidden="true"></span><span class="subagent-title ui-truncate"></span>
-          <span class="subagent-status ui-meta"></span><time></time>
-        </button>`);
-        row.dataset.childSession = id;
-        row.dataset.state = waitingForUser ? 'waiting-for-user' : (run?.state ?? 'idle');
-        const dot = required(row.querySelector<HTMLElement>('.subagent-dot'));
-        dot.dataset.tone = waitingForUser
-          ? 'warning'
-          : run?.state === 'running' || run?.state === 'queued'
-            ? 'info'
-            : run?.state === 'completed'
-              ? 'success'
-              : run?.state === 'failed' || run?.state === 'interrupted'
-                ? 'danger'
-                : run?.state === 'cancelled'
-                  ? 'warning'
-                  : 'neutral';
-        row.setAttribute('aria-label', 'Open conversation: ' + title);
-        row.title = title;
-        required(row.querySelector('.subagent-title')).textContent = title;
-        required(row.querySelector('.subagent-status')).textContent = runStatus(run, waitingForUser);
-        if (run) {
-          const time = required(row.querySelector('time'));
-          time.textContent = duration(run);
-          clocks.push({ time, run });
-        }
-        row.append(icon('chevron'));
-        row.onclick = () => {
-          panel.hidePopover();
-          selection.selectConversation(id);
-        };
-        return row;
-      }),
-    );
-    if (focused) panel.querySelector<HTMLElement>('[data-child-session="' + focused + '"]')?.focus();
-  }
-
-  ctx.miniSlots.register('header.context', trail);
-  ctx.miniSlots.register('header.actions', container);
-  ctx.on('selection/changed', render);
-  sessions.subscribe(render, signal);
-  render();
-  const timer = setInterval(() => {
-    if (panel.matches(':popover-open')) tick();
-  }, 1000);
-  ctx.effect(() => () => clearInterval(timer));
+  ctx.miniSlots.registerView(
+    'header.actions',
+    function Subagents({ signal }) {
+      const entries = useSyncExternalStore(subscribeSessions, sessions.get);
+      const selected = useSyncExternalStore(subscribeSelection, activeSession);
+      const children = selected ? entries.filter(({ ownerId }) => ownerId === selected) : [];
+      const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
+      const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
+      const { trigger, panel, hide } = usePopover(signal, placement);
+      const [open, setOpen] = useState(false);
+      const [now, setNow] = useState(Date.now);
+      useLayoutEffect(hide, [selected]);
+      useEffect(() => {
+        if (!open) return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+      }, [open]);
+      return (
+        <div className="subagent-tasks" hidden={!children.length}>
+          <button
+            ref={trigger}
+            type="button"
+            className="link-button ui-disclosure-trigger"
+            aria-label="Subagents"
+            aria-expanded={false}
+            aria-controls="subagentTasks"
+            popoverTarget="subagentTasks"
+            data-tone={waiting ? 'warning' : running ? 'info' : 'neutral'}
+            title={
+              running +
+              ' running · ' +
+              waiting +
+              ' waiting · ' +
+              (children.length - running - waiting) +
+              ' idle or finished'
+            }
+          >
+            <span>
+              {children.length} {children.length === 1 ? 'subagent' : 'subagents'}
+            </span>
+            <Icon name="chevron" />
+          </button>
+          <div
+            ref={panel}
+            id="subagentTasks"
+            className="ui-popover subagent-list"
+            popover="auto"
+            role="region"
+            aria-label="Subagents"
+            onToggle={({ currentTarget }) => {
+              const visible = currentTarget.matches(':popover-open');
+              if (visible) setNow(Date.now());
+              setOpen(visible);
+            }}
+          >
+            {children.map(({ id, title, run, waitingForUser }) => (
+              <button
+                key={id}
+                type="button"
+                className="subagent-row"
+                title={title}
+                aria-label={'Open conversation: ' + title}
+                data-child-session={id}
+                data-state={waitingForUser ? 'waiting-for-user' : (run?.state ?? 'idle')}
+                onClick={() => {
+                  if (signal.aborted) return;
+                  hide();
+                  selection.selectConversation(id);
+                }}
+              >
+                <span
+                  className="subagent-dot ui-status-dot"
+                  aria-hidden="true"
+                  data-tone={tone(run, waitingForUser)}
+                />
+                <span className="subagent-title ui-truncate">{title}</span>
+                <span className="subagent-status ui-meta">{runStatus(run, waitingForUser)}</span>
+                <time>{run && duration(run, now)}</time>
+                <Icon name="chevron" />
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    },
+    { key: 'subagents' },
+  );
   const renderChildTool = childToolCard(ctx);
   for (const name of ['spawn', 'fork']) {
     ctx.miniMessages.registerRecord(toolRecordOwner, name, renderChildTool);

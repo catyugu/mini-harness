@@ -1,12 +1,12 @@
+import { useSyncExternalStore } from 'react';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import { workspaceRoute } from '@mini-harness/workspaces/browser/route';
-import { iconButton } from '@mini-harness/ui-components';
+import { IconButton } from '@mini-harness/ui-components';
 
 const setup = (ctx: Context) => {
   const signal = ctx.fiber.signal;
   const selection = ctx.miniSelection;
-  const button = iconButton('Choose skill', 'skills');
   let request: AbortController | undefined;
   let commands: (() => void | Promise<void>)[] = [];
 
@@ -17,7 +17,6 @@ const setup = (ctx: Context) => {
     const refresh = AbortSignal.any([signal, selection.signal, request.signal]);
     const previous = commands;
     commands = [];
-    button.hidden = !scope;
     await Promise.all(previous.map((dispose) => dispose()));
     if (!scope || refresh.aborted) return;
     const { workspaceId, sessionId } = scope;
@@ -44,9 +43,25 @@ const setup = (ctx: Context) => {
     if (!refresh.aborted) onReady?.();
   }
 
-  button.hidden = true;
-  button.onclick = () => void update(() => ctx.miniComposer.insert('/skill:'));
-  ctx.miniSlots.register('conversation.composer', button);
+  const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
+  const hasWorkspace = () => selection.scope() !== undefined;
+  ctx.miniSlots.registerView(
+    'conversation.composer',
+    function SkillPicker({ signal }) {
+      const available = useSyncExternalStore(subscribeSelection, hasWorkspace);
+      return (
+        <IconButton
+          name="skills"
+          label="Choose skill"
+          hidden={!available}
+          onClick={() => {
+            if (!signal.aborted) void update(() => ctx.miniComposer.insert('/skill:'));
+          }}
+        />
+      );
+    },
+    { key: 'skills' },
+  );
   ctx.miniProjections.register('plugins', { sync: () => update() });
   ctx.on('selection/changed', () => void update());
   void update();

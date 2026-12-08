@@ -1,13 +1,13 @@
-import { onView } from '@mini-harness/ui-runtime/view-events';
+import { useSyncExternalStore } from 'react';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { messageModes, isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
-import { choicePicker, fromMarkup, required } from '@mini-harness/ui-components';
+import { ChoicePicker, fromMarkup, required } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { modeLabel } from '@mini-harness/conversation/browser/queue-view';
-import { createSendButton } from '@mini-harness/conversation/browser/composer-controls';
+import { SendButton } from '@mini-harness/conversation/browser/composer-controls';
 
 export function registerSendingModeView(ctx: Context) {
-  const { miniSendingMode: mode, miniRunProjection: runs } = ctx;
+  const { miniSendingMode: mode, miniRunProjection: runs, miniComposer: model } = ctx;
   ctx.miniSettingsRegistry.register(
     browserPluginId(ctx),
     {
@@ -34,27 +34,36 @@ export function registerSendingModeView(ctx: Context) {
     },
     browserPluginSettings(ctx),
   );
-  ctx.miniSlots.register(
+  const subscribeMode = (listener: () => void) => ctx.on('composer/delivery-changed', listener);
+  const subscribeRun = (listener: () => void) => runs.subscribe(['run'], listener);
+  const active = () => isRunning(runs.get().run);
+  const choices = messageModes.map((value) => ({ value, label: modeLabel[value] }));
+  ctx.miniSlots.registerView(
     'conversation.composer-submit',
-    (signal) => {
-      const button = createSendButton(ctx, signal, () =>
-        isRunning(runs.get().run) ? 'Send with ' + modeLabel[mode.get()] : 'Send',
+    function ComposeWithMode() {
+      const running = useSyncExternalStore(subscribeRun, active);
+      const selected = useSyncExternalStore(subscribeMode, mode.get);
+      return (
+        <SendButton model={model} runs={runs} label={running ? 'Send with ' + modeLabel[selected] : 'Send'} />
       );
-      onView(ctx, signal, 'composer/delivery-changed', button.render);
-      return button.node;
     },
     { key: 'send', priority: 1 },
   );
-  ctx.miniSlots.register(
+
+  ctx.miniSlots.registerView(
     'conversation.composer-delivery',
-    (signal) => {
-      const modes = messageModes.map((value) => ({ value, label: modeLabel[value] }));
-      const picker = choicePicker<MessageMode>('Message sending mode', (value) => mode.set(value), signal);
-      const render = () => picker.update(isRunning(runs.get().run) ? modes : [], mode.get());
-      onView(ctx, signal, 'composer/delivery-changed', render);
-      runs.subscribe(['run'], render, signal);
-      render();
-      return picker.node;
+    function ModePicker({ signal }) {
+      const running = useSyncExternalStore(subscribeRun, active);
+      const selected = useSyncExternalStore(subscribeMode, mode.get);
+      return (
+        <ChoicePicker
+          label="Message sending mode"
+          choices={running ? choices : []}
+          value={selected}
+          onSelect={mode.set}
+          signal={signal}
+        />
+      );
     },
     { key: 'send-mode' },
   );
