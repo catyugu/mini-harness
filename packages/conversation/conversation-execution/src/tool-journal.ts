@@ -1,5 +1,10 @@
 import { freezeJson } from '@mini-harness/platform/json';
-import { normalizeNativeMessage, validateNativeMessage, type NativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
+import {
+  normalizeNativeMessage,
+  validateNativeMessage,
+  type NativeMessage,
+  type NativeToolMessage,
+} from '@mini-harness/llm/api';
 import { transcriptMessage } from './transcript.ts';
 import {
   recordIn,

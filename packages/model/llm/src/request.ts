@@ -70,7 +70,8 @@ export async function requestModel(
     const started = performance.now();
     let firstTokenMs: number | undefined;
     let message: NativeAssistantMessage | undefined;
-    let partial = '', thinking = '';
+    let partial = '',
+      thinking = '';
     try {
       await llm.stream(request, (event) => {
         if (event.type === 'done') message = event.message;
@@ -95,7 +96,12 @@ export async function requestModel(
       message = failedMessage(request, error, content, message?.usage);
     }
     recordAttempt?.({ elapsedMs: performance.now() - started, firstTokenMs, usage: message.usage });
-    if (message.stopReason !== 'error' || firstTokenMs !== undefined || message.content.length || signal.aborted)
+    if (
+      message.stopReason !== 'error' ||
+      firstTokenMs !== undefined ||
+      message.content.length ||
+      signal.aborted
+    )
       return message;
     if (attempt >= 3) return message;
     const failure: ModelFailure = {

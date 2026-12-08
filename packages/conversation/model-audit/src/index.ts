@@ -91,7 +91,11 @@ export function requestSnapshot(log: SessionLogReader, id: string) {
   if (!entry) throw new Error('Model request not found');
   const { request, parentId, messagesPatch } = entry;
   const messages = modelMessages(log, parentId);
-  if (messagesPatch) applyMessagePatch(messages, { ...messagesPatch, insert: messagesPatch.insert.map(normalizeNativeMessage) });
+  if (messagesPatch)
+    applyMessagePatch(messages, {
+      ...messagesPatch,
+      insert: messagesPatch.insert.map(normalizeNativeMessage),
+    });
   const snapshot = { ...requestSettings(log, request), messages };
   validateRequestSnapshot(snapshot);
   return snapshot;

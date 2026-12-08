@@ -267,7 +267,18 @@ test(
     const outsider = sessions.log(id).append(
       messageRecord({
         runId: 'earlier-run',
-        message: { role: 'assistant', provider: undefined, model: undefined, usage: undefined, errorMessage: undefined, errorKind: undefined, providerData: undefined, timestamp: 2, stopReason: 'stop', content: [] },
+        message: {
+          role: 'assistant',
+          provider: undefined,
+          model: undefined,
+          usage: undefined,
+          errorMessage: undefined,
+          errorKind: undefined,
+          providerData: undefined,
+          timestamp: 2,
+          stopReason: 'stop',
+          content: [],
+        },
       }),
     );
     assert.equal(execution.info(id)?.answerEntryId, undefined);

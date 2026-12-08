@@ -21,7 +21,8 @@ export function modelRecord(entry?: SessionEntry) {
   const record = recordIn<ModelRecord>(namespace, entry);
   if (!record) return;
   const { id, seq, parentId, data } = record;
-  if (data.type === 'model-attempt') return { ...data, firstTokenMs: data.firstTokenMs, usage: data.usage, id, seq, parentId };
+  if (data.type === 'model-attempt')
+    return { ...data, firstTokenMs: data.firstTokenMs, usage: data.usage, id, seq, parentId };
   return { ...data, id, seq, parentId };
 }
 

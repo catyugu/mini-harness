@@ -123,7 +123,9 @@ export function transcriptMessage(entry?: SessionEntry): StoredData<MessageRecor
   } catch (error) {
     throw new InvalidTranscript('Invalid transcript entry ' + entry.id, { cause: error });
   }
-  const value = isUserRecord(data) ? data : Object.freeze({ ...data, message: normalizeNativeMessage(data.message) });
+  const value = isUserRecord(data)
+    ? data
+    : Object.freeze({ ...data, message: normalizeNativeMessage(data.message) });
   if (Object.isFrozen(entry)) decoded.set(entry, value);
   return value;
 }
