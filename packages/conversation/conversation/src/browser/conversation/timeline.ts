@@ -61,7 +61,13 @@ export function groupHistory(
 
   function response(runId?: string) {
     if (turn?.runId !== runId) finish();
-    return (turn ??= { type: 'turn', id: JSON.stringify([boundary, runId]), runId, parts: [], target: undefined });
+    return (turn ??= {
+      type: 'turn',
+      id: JSON.stringify([boundary, runId]),
+      runId,
+      parts: [],
+      target: undefined,
+    });
   }
 
   for (const entry of entries) {
