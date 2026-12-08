@@ -15,35 +15,17 @@ function assertAccess(tool: ToolDefinition) {
 
 interface ToolRegistration {
   name: string;
-  resolve(selection: ToolSelection, caller?: Context): ResolvedTool;
+  resolve(selection: ToolSelection, caller: Context): ResolvedTool;
   visible(resourceId?: string): boolean;
 }
 
-export class ToolRegistry {
+export class ToolRegistry implements ToolPort {
   private readonly tools = new ScopedLayers<ToolRegistration>();
 
-  service(): ToolPort {
-    const registry = this;
-    return Service.track<ToolPort>({
-      register(definition, provider) {
-        const caller = Service.caller(this);
-        return registry.register(definition, {
-          context: provider ?? caller,
-          target: caller,
-          scope: scopeOf(caller),
-        });
-      },
-      list(selection) {
-        const caller = Service.caller(this);
-        return registry.list({ scope: scopeOf(caller), ...selection }, caller);
-      },
-    });
-  }
-
-  register(
-    definition: ToolDefinition | ToolFactory,
-    { context: owner, target = owner, scope }: { context: Context; target?: Context; scope?: ScopeKey },
-  ) {
+  register(definition: ToolDefinition | ToolFactory, provider?: Context) {
+    const target = Service.caller(this);
+    const owner = provider ?? target;
+    const scope = scopeOf(target);
     const { name } = definition;
     const factory = 'resolve' in definition ? definition : undefined;
     if ('execute' in definition) assertAccess(definition);
@@ -70,7 +52,7 @@ export class ToolRegistry {
             available: () => registry.selected(name, selection) === entry,
             allowed: () =>
               selection.resourceId === undefined ||
-              caller?.get('harnessToolPolicy')?.(selection.resourceId, tool) === true,
+              caller.get('harnessToolPolicy')?.(selection.resourceId, tool) === true,
           },
         };
       },
@@ -92,8 +74,9 @@ export class ToolRegistry {
     }
   }
 
-  list(selection: ToolSelection = {}, caller?: Context) {
-    selection = { ...selection };
+  list(selection: ToolSelection = {}) {
+    const caller = Service.caller(this);
+    selection = { scope: scopeOf(caller), ...selection };
     const names = new Set(
       this.tools
         .chain(selection.scope)

@@ -16,7 +16,7 @@ export function setup(ctx: Context) {
     ctx.harnessTools.register({
       name,
       visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
-      resolve(id, caller = ctx) {
+      resolve(id, caller) {
         const root = sessions.workspacePath(id);
         const workspaceId = sessions.get(id)?.workspaceId;
         if (!root || !workspaceId) throw new DomainError('not_found', 'Conversation workspace not found');

@@ -1,19 +1,20 @@
 import { runTool, toolAvailable } from '../src/execution.ts';
 import { Context } from 'mini-harness/cordis';
 import toolsPlugin from '../src/manifest.ts';
-import { createScopeKey } from '@mini-harness/plugin-api/scopes';
+import { createScopeKey, tagScope } from '@mini-harness/plugin-api/scopes';
 import { expectPresent } from '../../../test/support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Type } from 'typebox';
 import { defineTool } from '../src/api.ts';
-import { ToolRegistry } from '../src/registry.ts';
 
 test('a scoped replacement invalidates already selected definitions and removal restores inheritance', async () => {
   const parent = createScopeKey();
   const child = createScopeKey(() => parent);
-  const registry = new ToolRegistry();
   const context = new Context();
+  await context.plugin(toolsPlugin);
+  const registry = context.harnessTools;
+  const scoped = tagScope(context.extend(), parent).harnessTools;
   const make = (text: string) =>
     defineTool({
       name: 'inspect',
@@ -24,11 +25,11 @@ test('a scoped replacement invalidates already selected definitions and removal 
         return { state: 'finished', content: [{ type: 'text', text }] };
       },
     });
-  registry.register(make('application'), { context });
+  registry.register(make('application'));
   const original = registry.list({ scope: child })[0];
-  const remove = registry.register(make('scoped'), { context, scope: parent });
+  const remove = scoped.register(make('scoped'));
   assert.throws(
-    () => registry.register(make('duplicate'), { context, scope: parent }),
+    () => scoped.register(make('duplicate')),
     /Duplicate entry in scope/,
   );
   assert.equal(toolAvailable(original), false);

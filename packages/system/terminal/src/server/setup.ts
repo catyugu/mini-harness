@@ -25,7 +25,7 @@ export function setup(ctx: Context) {
   ctx.provide('harnessTerminal', { dialects: shells.info });
   if (!shells.available.length) return;
   registerTerminalTools(ctx, shells, options.maxOutputBytes);
-  const tool = (sessionId: string, caller = ctx) =>
+  const tool = (sessionId: string, caller: Context) =>
     defineTool({
       name: 'shell',
       label: 'Shell',
