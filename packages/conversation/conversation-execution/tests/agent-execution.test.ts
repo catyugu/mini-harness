@@ -165,7 +165,10 @@ function queueInput(
   text: string,
   mode: InboxItem['mode'],
   attachments?: Attachment[],
-  options?: { model?: NonNullable<InboxItem['model']>; thinkingLevel?: NonNullable<InboxItem['thinkingLevel']> | null },
+  options?: {
+    model?: NonNullable<InboxItem['model']>;
+    thinkingLevel?: NonNullable<InboxItem['thinkingLevel']> | null;
+  },
 ) {
   const log = sessions.log(id);
   const model = options?.model ?? projectTimeline(log).model ?? undefined;
