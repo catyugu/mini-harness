@@ -23,13 +23,13 @@ Define a page with `registerSection({ id, title, icon, order })`. The defining E
 
 Contributions reference `sectionId`, have their own owner-local ID, and optionally specify an order within the section. The registry shows a section when its definition and at least one contribution are present. Definitions and contributions can arrive in either order.
 
-The renderer receives a `SettingsContext` with its own `signal`, `configuration`, and `bind`. `bind(control, key, { read, write })` initializes the control, subscribes to accepted updates and writes changes through the configuration owner. Append its returned element to show inline failures. While a write is pending it disables the control; on completion it rereads the accepted value, so rejected edits do not become a separate local setting.
+The `View` component receives `SettingsContext` with its contribution signal and configuration. Use `useSettingsField(context, field)` from `mini-harness/ui-settings/configuration-field` for a string setting, or subscribe to configuration updates and write through `configuration.patch`. The hook reads the accepted value, exposes pending writes and errors, and does not maintain a second copy of the committed setting.
 
-Use `miniSettingsRegistry.registerPlugin(browserPluginId(ctx), render)` to own the configuration area on the Entry's Plugins page. The renderer receives the view's abort signal and returns the whole configuration area. It owns the controls, layout and save interaction. Declare styles with the browser resources and use `browserPluginSettings(ctx)` for validated writes. The [Subagents configuration view](../subagents/src/browser/configuration.ts) is an example.
+Use `miniSettingsRegistry.registerPlugin(browserPluginId(ctx), View)` to own the configuration area on the Entry's Plugins page. The component receives the view's abort signal and renders the whole configuration area. It owns the controls, layout and save interaction. Declare styles with the browser resources and use `browserPluginSettings(ctx)` for validated writes. The [Subagents configuration view](../subagents/src/browser/configuration.tsx) is an example.
 
 ## Lifetime and configuration ownership
 
-Normal section renderers live until their contribution is removed, including while the dialog is closed. Their signal aborts on removal or a failed initial render. Plugin-detail renderers have shorter lifetimes tied to the displayed detail and are aborted when that view closes or their registration disappears. Attach requests and subscriptions to the signal appropriate to the displayed content.
+Normal section renderers live until their contribution is removed, including while the dialog is closed. Their contribution signal aborts on removal; React view failures are isolated by the view boundary. Plugin-detail renderers have shorter lifetimes tied to the displayed detail and are aborted when that view closes or their registration disappears. Attach requests and subscriptions to the signal appropriate to the displayed content.
 
 Entry identity, enablement, live updates, scoped composition and persistence are governed by [Profiles](../../docs/profiles.md). Unloading Settings removes its routes, projections, controls and dialog contributions.
 

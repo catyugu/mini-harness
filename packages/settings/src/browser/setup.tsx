@@ -1,5 +1,5 @@
 import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
 import { Button, closeOnBackdrop, Icon, IconButton } from '@mini-harness/ui-components';
 import { SettingsRegistry } from './registry.ts';
@@ -10,16 +10,20 @@ function setup(ctx: Context) {
   ctx.miniSettingsRegistry.registerSection({ id: 'general', title: 'General', icon: 'settings', order: 10 });
   const layout = ctx.miniLayout;
   const events = new EventTarget();
-  let request: { id?: string } | undefined;
-  const selectRequest = () => request;
-  const subscribeRequest = (notify: () => void) => {
-    events.addEventListener('open', notify);
-    return () => events.removeEventListener('open', notify);
+  let state: { open: boolean; selected?: string; detail: boolean } = { open: false, detail: false };
+  const read = () => state;
+  const subscribe = (notify: () => void) => {
+    events.addEventListener('change', notify);
+    return () => events.removeEventListener('change', notify);
   };
+  function update(next: typeof state) {
+    state = next;
+    events.dispatchEvent(new Event('change'));
+  }
   const settings = {
     open(id?: string) {
-      request = { id };
-      events.dispatchEvent(new Event('open'));
+      const selected = registry.getSnapshot().some(({ section }) => section.id === id) ? id : undefined;
+      update({ open: true, selected, detail: selected !== undefined });
     },
     onClose(listener: () => void, signal: AbortSignal) {
       events.addEventListener('close', listener, { signal });
@@ -53,27 +57,18 @@ function setup(ctx: Context) {
     'dialog.root',
     function SettingsDialog() {
       const groups = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
-      const open = useSyncExternalStore(subscribeRequest, selectRequest);
-      const [selected, setSelected] = useState<string>();
-      const [detail, setDetail] = useState(false);
+      const { open, selected, detail } = useSyncExternalStore(subscribe, read);
       const active = groups.some(({ section }) => section.id === selected) ? selected : groups[0]?.section.id;
       const dialog = useRef<HTMLDialogElement>(null);
       const back = useRef<HTMLButtonElement>(null);
       const nav = useRef<HTMLElement>(null);
       const sections = useRef<HTMLDivElement>(null);
-      const handled = useRef<typeof open>(undefined);
 
       useLayoutEffect(() => {
         const node = dialog.current!;
-        if (!node.open && open && handled.current !== open) node.showModal();
-        if (open && handled.current !== open) {
-          handled.current = open;
-          const key = groups.some(({ section }) => section.id === open.id) ? open.id : undefined;
-          setSelected(key);
-          setDetail(key !== undefined);
-          if (sections.current) sections.current.scrollTop = 0;
-        }
-      }, [open, groups]);
+        if (open && !node.open) node.showModal();
+        if (open) sections.current!.scrollTop = 0;
+      }, [open, selected]);
 
       useLayoutEffect(() => {
         const node = dialog.current!;
@@ -87,7 +82,11 @@ function setup(ctx: Context) {
           className="settings-panel"
           aria-labelledby="settingsTitle"
           ref={dialog}
-          onClose={() => events.dispatchEvent(new Event('close'))}
+          onClose={() => {
+            if (dialog.current!.open) return;
+            update({ ...state, open: false });
+            events.dispatchEvent(new Event('close'));
+          }}
         >
           <header className="ui-dialog-header">
             <h2 id="settingsTitle">Settings</h2>
@@ -107,9 +106,7 @@ function setup(ctx: Context) {
                   className="link-button"
                   aria-current={section.id === active ? 'page' : undefined}
                   onClick={() => {
-                    setSelected(section.id);
-                    setDetail(true);
-                    if (sections.current) sections.current.scrollTop = 0;
+                    update({ open: true, selected: section.id, detail: true });
                     requestAnimationFrame(() => back.current?.focus());
                   }}
                 >
@@ -125,7 +122,7 @@ function setup(ctx: Context) {
                 type="button"
                 className="link-button settings-back"
                 onClick={() => {
-                  setDetail(false);
+                  update({ ...state, detail: false });
                   requestAnimationFrame(() =>
                     nav.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus(),
                   );
