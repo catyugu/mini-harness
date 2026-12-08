@@ -182,7 +182,7 @@ export class PiLlm implements LlmAdapter {
               ? 'context-overflow'
               : this.classifyError(result.errorMessage)
             : undefined;
-        yield { type: 'done', message: errorKind ? { ...message, errorKind } : message };
+        yield { type: 'done', message: { ...message, errorKind } };
       }
     }
     if (!finished) throw new Error('Model stream ended without a final response');
@@ -249,5 +249,6 @@ function fromProviderMessage(message: AssistantMessage): NativeAssistantMessage 
           ? errorMessage
           : undefined,
     providerData,
+    errorKind: undefined,
   };
 }

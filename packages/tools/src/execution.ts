@@ -84,6 +84,9 @@ export const toolFailure = (
   content: [{ type: 'text', text: reason }],
   state,
   timestamp: Date.now(),
+  details: {},
+  detailKeys: [],
+  elapsedMs: undefined,
 });
 
 async function executeTool(

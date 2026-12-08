@@ -37,6 +37,10 @@ const adapter: LlmAdapter = {
       type: 'done',
       message: {
         role: 'assistant',
+        usage: undefined,
+        errorMessage: undefined,
+        errorKind: undefined,
+        providerData: undefined,
         content: [{ type: 'text', text }],
         provider: choice.provider,
         model: choice.id,

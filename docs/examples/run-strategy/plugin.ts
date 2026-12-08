@@ -30,6 +30,12 @@ export function apply(ctx: Context) {
       const answer = 'Scoped echo: ' + item.text;
       input.assistant({
         role: 'assistant',
+        provider: undefined,
+        model: undefined,
+        usage: undefined,
+        errorMessage: undefined,
+        errorKind: undefined,
+        providerData: undefined,
         content: [{ type: 'text', text: answer }],
         stopReason: 'stop',
         timestamp: Date.now(),

@@ -2,6 +2,7 @@ import { Service, type Context, type Plugin } from 'mini-harness/cordis';
 import { rankScoped, sameRank, scopeOf, type ScopeKey } from '@mini-harness/plugin-api/scopes';
 import {
   ModelStreamError,
+  normalizeNativeMessage,
   type LlmAdapter,
   type ModelBinding,
   type LlmRequest,
@@ -23,7 +24,8 @@ type Contribution = ContributionInput & { scope?: ScopeKey; signal: AbortSignal 
 
 async function* streamAdapter(adapter: LlmAdapter, request: LlmRequest) {
   try {
-    yield* adapter.stream(request);
+    for await (const event of adapter.stream(request))
+      yield event.type === 'done' ? { type: 'done', message: normalizeNativeMessage(event.message) } : event;
   } catch (error) {
     request.signal.throwIfAborted();
     const kind = adapter.classifyError?.(error);

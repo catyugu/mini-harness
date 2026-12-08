@@ -214,6 +214,12 @@ test('an unsettled Run can recover a recorded question whose outcome was interru
       runId,
       message: {
         role: 'assistant',
+        provider: undefined,
+        model: undefined,
+        usage: undefined,
+        errorMessage: undefined,
+        errorKind: undefined,
+        providerData: undefined,
         content: [{ type: 'toolCall', id: 'recorded-call', name: tool, arguments: { questions } }],
         stopReason: 'toolUse',
         timestamp: Date.now(),

@@ -27,6 +27,10 @@ import { createFixturePaths } from '../../../../test/support/mock-provider.ts';
 const model = { provider: 'fixture', id: 'native' };
 const answer = (text = 'Done'): NativeAssistantMessage => ({
   role: 'assistant',
+  usage: undefined,
+  errorMessage: undefined,
+  errorKind: undefined,
+  providerData: undefined,
   timestamp: Date.now(),
   provider: model.provider,
   model: model.id,
@@ -214,6 +218,9 @@ test('a custom tool protocol and executor can be selected independently', async 
         await execution.deliver(
           {
             role: 'toolResult',
+            details: {},
+            detailKeys: [],
+            elapsedMs: undefined,
             toolCallId: call.id,
             toolName: call.name,
             content: [{ type: 'text', text: 'changed externally' }],

@@ -70,6 +70,9 @@ test('model adapter streams native messages, tool calls and metadata through the
     final.message,
     {
       role: 'toolResult',
+      details: {},
+      detailKeys: [],
+      elapsedMs: undefined,
       content: [{ type: 'text', text: 'Contents' }],
       toolCallId: call.id,
       toolName: call.name,

@@ -57,11 +57,11 @@ export interface NativeUsage {
     readonly totalFromProvider?: boolean;
   };
 }
-export interface NativeUserMessage {
+export type NativeUserMessage = {
   readonly role: 'user';
   readonly content: readonly (TextPart | ImagePart)[];
   readonly timestamp: number;
-}
+};
 export type ModelErrorKind = 'context-overflow' | 'image-limit' | 'transient' | 'permanent';
 
 export class ModelStreamError extends Error {
@@ -73,11 +73,11 @@ export class ModelStreamError extends Error {
   }
 }
 
-export interface InputTokenCounts {
+export type InputTokenCounts = {
   system: number;
   tools: number;
   messages: number;
-}
+};
 
 /** Counts and usable input capacity for a prepared model request. */
 export interface InputMeasurement extends InputTokenCounts {
@@ -88,29 +88,29 @@ export interface InputMeasurement extends InputTokenCounts {
   uncalibratedTokens?: number;
 }
 
-export interface ModelAttemptMetrics {
+export type ModelAttemptMetrics = {
   elapsedMs: number;
-  firstTokenMs?: number;
-  usage?: NativeUsage;
-}
+  firstTokenMs: number | undefined;
+  usage: NativeUsage | undefined;
+};
 
 const assistantStopReasons = ['stop', 'length', 'toolUse', 'error', 'aborted'] as const;
 
-export interface NativeAssistantMessage {
+export type NativeAssistantMessage = {
   readonly role: 'assistant';
   readonly content: readonly (TextPart | ThinkingPart | ToolCallPart)[];
   readonly timestamp: number;
-  readonly provider?: string;
-  readonly model?: string;
-  readonly usage?: NativeUsage;
+  readonly provider: string | undefined;
+  readonly model: string | undefined;
+  readonly usage: NativeUsage | undefined;
   readonly stopReason: (typeof assistantStopReasons)[number];
   /** Optional diagnostic for error or aborted responses; never determines the terminal state. */
-  readonly errorMessage?: string;
+  readonly errorMessage: string | undefined;
   /** Classification of an error response, when the adapter knows it. */
-  readonly errorKind?: ModelErrorKind;
+  readonly errorKind: ModelErrorKind | undefined;
   /** JSON-only continuation/signature metadata interpreted exclusively by the LLM adapter. */
-  readonly providerData?: Readonly<Record<string, unknown>>;
-}
+  readonly providerData: Readonly<Record<string, unknown>> | undefined;
+};
 export function assistantFailed(message: NativeAssistantMessage) {
   return message.stopReason === 'error' || message.stopReason === 'aborted';
 }
@@ -118,19 +118,41 @@ export function assistantFailed(message: NativeAssistantMessage) {
 export const toolResultStates = ['finished', 'error', 'skipped', 'denied', 'cancelled'] as const;
 export type ToolResultState = (typeof toolResultStates)[number];
 
-export interface NativeToolMessage {
+export type NativeToolMessage = {
   readonly role: 'toolResult';
   readonly toolCallId: string;
   readonly toolName: string;
   readonly content: readonly (TextPart | ImagePart)[];
   readonly timestamp: number;
   readonly state: ToolResultState;
-  readonly details?: Readonly<Record<string, unknown>>;
+  readonly details: Readonly<Record<string, unknown>>;
   /** Fields of details selected by the producing tool for its consumers' presentation. */
-  readonly detailKeys?: readonly string[];
-  readonly elapsedMs?: number;
-}
+  readonly detailKeys: readonly string[];
+  readonly elapsedMs: number | undefined;
+};
 export type NativeMessage = NativeUserMessage | NativeAssistantMessage | NativeToolMessage;
+
+/** Restore the fixed message shape at a transport or durable record boundary. */
+export function normalizeNativeMessage<Message extends NativeMessage>(message: Message): Message {
+  if (message.role === 'assistant')
+    return Object.freeze({
+      ...message,
+      provider: message.provider,
+      model: message.model,
+      usage: message.usage,
+      errorMessage: message.errorMessage,
+      errorKind: message.errorKind,
+      providerData: message.providerData,
+    });
+  if (message.role === 'toolResult')
+    return Object.freeze({
+      ...message,
+      details: message.details ?? {},
+      detailKeys: message.detailKeys ?? [],
+      elapsedMs: message.elapsedMs,
+    });
+  return message;
+}
 export type ModelRequestSnapshot = {
   model: ModelChoice;
   systemPrompt: string;
@@ -230,10 +252,10 @@ export interface LlmAdapter {
 
 import type { ModelSelection, ModelSummary, ProviderModel } from './vocabulary.ts';
 
-export interface ResolvedModel {
+export type ResolvedModel = {
   model: ModelChoice;
   capabilities: ProviderModel;
-}
+};
 
 /** A provider or adapter contributes its models without exposing connection or credential details. */
 export interface ModelSource {

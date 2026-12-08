@@ -366,6 +366,12 @@ test('tool call lookup ignores other branches even for the active Run', async (t
       runId: run.id,
       message: {
         role: 'assistant',
+        provider: undefined,
+        model: undefined,
+        usage: undefined,
+        errorMessage: undefined,
+        errorKind: undefined,
+        providerData: undefined,
         timestamp: Date.now(),
         stopReason: 'toolUse',
         content: [{ type: 'toolCall', id: 'other-branch', name: 'fork', arguments: {} }],
@@ -788,6 +794,11 @@ test('restart projects an unknown creation outcome without starting another chil
       runId: 'interrupted-run',
       message: {
         role: 'assistant',
+        model: undefined,
+        usage: undefined,
+        errorMessage: undefined,
+        errorKind: undefined,
+        providerData: undefined,
         timestamp: Date.now(),
         stopReason: 'toolUse',
         content: [

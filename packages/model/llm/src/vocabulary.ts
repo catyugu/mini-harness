@@ -15,21 +15,21 @@ export type ResolvedModelOptions = {
   thinkingLevel: ThinkingLevel | null;
 };
 
-export interface ImagePart {
+export type ImagePart = {
   readonly type: 'image';
   readonly mimeType: string;
   readonly data: string;
-}
+};
 
 export type ModelChoice = {
   provider: string;
   id: string;
 };
-export interface ToolSchema {
+export type ToolSchema = {
   name: string;
   description: string;
   parameters: object;
-}
+};
 export const thinkingLevels = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type ThinkingLevel = (typeof thinkingLevels)[number];
 

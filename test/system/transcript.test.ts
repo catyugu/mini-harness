@@ -36,6 +36,11 @@ test('transcript commits normalize once and model context shares the immutable m
     runId: 'historical-run',
     message: {
       role: 'assistant',
+      provider: undefined,
+      model: undefined,
+      usage: undefined,
+      errorMessage: undefined,
+      errorKind: undefined,
       content,
       timestamp: 1,
       stopReason: 'stop',
@@ -165,6 +170,10 @@ test('context replacement resets request validation to the effective messages', 
   const log = sessions.log(id);
   const call: NativeAssistantMessage = {
     role: 'assistant',
+    usage: undefined,
+    errorMessage: undefined,
+    errorKind: undefined,
+    providerData: undefined,
     provider: 'test',
     model: 'model',
     content: [{ type: 'toolCall', id: 'call', name: 'read', arguments: {} }],
@@ -173,6 +182,9 @@ test('context replacement resets request validation to the effective messages', 
   };
   const result = {
     role: 'toolResult' as const,
+    details: {},
+    detailKeys: [],
+    elapsedMs: undefined,
     toolCallId: 'call',
     toolName: 'read',
     content: [{ type: 'text' as const, text: 'result' }],
@@ -209,6 +221,9 @@ test('tool execution stays auditable while accepted content is stored as a compa
   const content = 'x'.repeat(7200);
   const raw = recordToolExecution(log, 'tool-run', {
     role: 'toolResult',
+    details: {},
+    detailKeys: [],
+    elapsedMs: undefined,
     toolCallId: 'read-1',
     toolName: 'read',
     content: [{ type: 'text', text: content }],
@@ -272,6 +287,12 @@ test('fork inherits complete context, accepted tool results and original uploads
       runId: original.id,
       message: {
         role: 'assistant',
+        provider: undefined,
+        model: undefined,
+        usage: undefined,
+        errorMessage: undefined,
+        errorKind: undefined,
+        providerData: undefined,
         content: [{ type: 'toolCall', id: 'read-1', name: 'read', arguments: { file: 'input.txt' } }],
         timestamp: 1,
         stopReason: 'toolUse',
@@ -288,6 +309,9 @@ test('fork inherits complete context, accepted tool results and original uploads
   });
   const raw = recordToolExecution(log, original.id, {
     role: 'toolResult',
+    details: {},
+    detailKeys: [],
+    elapsedMs: undefined,
     toolCallId: 'read-1',
     toolName: 'read',
     content: [{ type: 'text', text: 'unfiltered output' }],

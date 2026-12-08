@@ -6,6 +6,7 @@ import {
 import { isDeepStrictEqual } from 'node:util';
 import {
   validateRequestSnapshot,
+  normalizeNativeMessage,
   type ModelRequestSnapshot,
   type NativeMessage,
 } from '@mini-harness/llm/api';
@@ -62,7 +63,7 @@ export function modelAuditEntries(log: SessionLogReader) {
     const diagnostic = recordIn<ModelDiagnostic>(namespace, entry);
     if (diagnostic?.data.type !== 'diagnostic') return auditedRequest(log, entry) ?? [];
     const { id, seq, parentId, data } = diagnostic;
-    return { ...data, id, seq, parentId };
+    return { ...data, message: normalizeNativeMessage(data.message), id, seq, parentId };
   });
 }
 
@@ -90,7 +91,7 @@ export function requestSnapshot(log: SessionLogReader, id: string) {
   if (!entry) throw new Error('Model request not found');
   const { request, parentId, messagesPatch } = entry;
   const messages = modelMessages(log, parentId);
-  if (messagesPatch) applyMessagePatch(messages, messagesPatch);
+  if (messagesPatch) applyMessagePatch(messages, { ...messagesPatch, insert: messagesPatch.insert.map(normalizeNativeMessage) });
   const snapshot = { ...requestSettings(log, request), messages };
   validateRequestSnapshot(snapshot);
   return snapshot;

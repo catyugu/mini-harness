@@ -1,5 +1,6 @@
 import {
   isTextImageContent,
+  normalizeNativeMessage,
   validateNativeMessage,
   type NativeAssistantMessage,
   type NativeMessage,
@@ -122,8 +123,9 @@ export function transcriptMessage(entry?: SessionEntry): StoredData<MessageRecor
   } catch (error) {
     throw new InvalidTranscript('Invalid transcript entry ' + entry.id, { cause: error });
   }
-  if (Object.isFrozen(entry)) decoded.set(entry, data);
-  return data;
+  const value = isUserRecord(data) ? data : Object.freeze({ ...data, message: normalizeNativeMessage(data.message) });
+  if (Object.isFrozen(entry)) decoded.set(entry, value);
+  return value;
 }
 
 /** Build an append input. The log takes ownership of its immutable snapshot on commit. */

@@ -3,6 +3,7 @@ import { toolFailure } from '@mini-harness/tools/execution';
 import { freezeJson } from '@mini-harness/platform/json';
 import {
   RequestMessages,
+  normalizeNativeMessage,
   type InputMeasurement,
   type NativeMessage,
   type ToolCallPart,
@@ -89,7 +90,7 @@ function applyReplacements(
         insert: insert.map((message, index) =>
           Object.freeze({
             entryId: preserveSource ? entries[start + index]?.entryId : replacementId,
-            message,
+            message: normalizeNativeMessage(message),
           }),
         ),
       },

@@ -1,5 +1,5 @@
 import { freezeJson } from '@mini-harness/platform/json';
-import { validateNativeMessage, type NativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
+import { normalizeNativeMessage, validateNativeMessage, type NativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
 import { transcriptMessage } from './transcript.ts';
 import {
   recordIn,
@@ -19,8 +19,10 @@ export function toolRecord(entry?: SessionEntry) {
   const record = recordIn<ToolRecord>(namespace, entry);
   if (!record) return;
   const { data, id, parentId } = record;
-  if (data.type === 'execution' && (typeof data.runId !== 'string' || !data.runId))
-    throw new Error('Invalid tool execution run ID');
+  if (data.type === 'execution') {
+    if (typeof data.runId !== 'string' || !data.runId) throw new Error('Invalid tool execution run ID');
+    return { ...data, result: normalizeNativeMessage(data.result), id, parentId };
+  }
   return { ...data, id, parentId };
 }
 

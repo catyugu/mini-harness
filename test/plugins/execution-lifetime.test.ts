@@ -36,6 +36,12 @@ test(
     const child = tasks.start({ owner: 'independent' }, () => hold);
     const answer = {
       role: 'assistant',
+      provider: undefined,
+      model: undefined,
+      usage: undefined,
+      errorMessage: undefined,
+      errorKind: undefined,
+      providerData: undefined,
       timestamp: 1,
       stopReason: 'stop',
       content: [{ type: 'text', text: 'Saved during cleanup' }],
@@ -121,6 +127,9 @@ test(
       () =>
         input.toolResult({
           role: 'toolResult',
+          details: {},
+          detailKeys: [],
+          elapsedMs: undefined,
           toolCallId: 'late',
           toolName: 'fixture',
           timestamp: 2,

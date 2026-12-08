@@ -74,10 +74,15 @@ test(
             type: 'done',
             message: {
               role: 'assistant',
+              provider: model.provider,
+              model: model.id,
+              usage: undefined,
+              errorKind: undefined,
+              providerData: undefined,
               timestamp: Date.now(),
               stopReason: text ? 'stop' : 'error',
               content: [{ type: 'text', text }],
-              ...(text ? {} : { errorMessage: 'Title provider failed' }),
+              errorMessage: text ? undefined : 'Title provider failed',
             },
           };
         },

@@ -49,11 +49,6 @@ export function projectToolResult(
     content: projectContent ? projectContent(toolName, content) : content,
     arguments: args,
     elapsedMs,
-    details:
-      details && detailKeys
-        ? Object.fromEntries(
-            detailKeys.filter((key) => Object.hasOwn(details, key)).map((key) => [key, details[key]]),
-          )
-        : undefined,
+    details: Object.fromEntries(detailKeys.filter((key) => Object.hasOwn(details, key)).map((key) => [key, details[key]])),
   });
 }

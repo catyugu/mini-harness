@@ -18,6 +18,11 @@ function request(signal: AbortSignal): LlmRequest {
 
 const answer: NativeAssistantMessage = {
   role: 'assistant',
+  provider: undefined,
+  model: undefined,
+  errorMessage: undefined,
+  errorKind: undefined,
+  providerData: undefined,
   content: [],
   stopReason: 'stop',
   timestamp: 0,
