@@ -20,7 +20,7 @@ export function useFileRead<T>(
   fetch: (signal: AbortSignal) => Promise<T>,
   workspace?: string,
 ) {
-  const [snapshot, setSnapshot] = useState<{ data?: T; error?: string; pending: boolean }>({ pending: true });
+  const [snapshot, setSnapshot] = useState<{ state: 'loading' } | { state: 'ready' | 'refreshing'; data: T } | { state: 'failed'; error: string }>({ state: 'loading' });
   const current = useRef<AbortController>(null);
   const refresh = useCallback(() => {
     if (signal.aborted || !active) return;
@@ -28,14 +28,14 @@ export function useFileRead<T>(
     const request = new AbortController();
     current.current = request;
     const lifetime = AbortSignal.any([signal, request.signal]);
-    setSnapshot((previous) => ({ ...previous, error: undefined, pending: true }));
+    setSnapshot((previous) => 'data' in previous ? { state: 'refreshing', data: previous.data } : { state: 'loading' });
     void fetch(lifetime)
       .then((data) => {
-        if (!lifetime.aborted) setSnapshot({ data, pending: false });
+        if (!lifetime.aborted) setSnapshot({ state: 'ready', data });
       })
       .catch((error) => {
         if (!lifetime.aborted)
-          setSnapshot({ error: error instanceof Error ? error.message : String(error), pending: false });
+          setSnapshot({ state: 'failed', error: error instanceof Error ? error.message : String(error) });
       });
   }, [fetch, signal, active]);
   useEffect(() => {
@@ -57,7 +57,7 @@ export function useFileRead<T>(
       if (release) release();
     };
   }, [ctx, signal, active, workspace, refresh]);
-  return { ...snapshot, refresh };
+  return { snapshot, refresh };
 }
 
 declare module 'mini-harness/cordis' {

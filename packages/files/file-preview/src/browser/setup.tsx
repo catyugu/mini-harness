@@ -49,7 +49,7 @@ function FileActions({
           setDownloading(true);
           report('');
           try {
-            await downloadFile(ctx, resource, { workspaceId, sessionId }, signal);
+            await downloadFile(ctx, resource, sessionId === undefined ? { workspaceId } : { workspaceId, sessionId }, signal);
           } catch (error) {
             if (!signal.aborted) report(errorText(error));
           } finally {
@@ -68,7 +68,7 @@ function FileActions({
             setCopyState('pending');
             report('');
             try {
-              await copyFileText(ctx, resource, { workspaceId, sessionId }, signal);
+              await copyFileText(ctx, resource, sessionId === undefined ? { workspaceId } : { workspaceId, sessionId }, signal);
               if (signal.aborted) return;
               setCopyState('copied');
               timer.current = setTimeout(() => setCopyState('idle'), actionFeedbackMs);
@@ -171,13 +171,14 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
     (request: AbortSignal) => fetchContent(ctx, resource, { workspaceId }, request),
     [ctx, resource, workspaceId],
   );
-  const { data, pending, error, refresh } = useFileRead(
+  const { snapshot, refresh } = useFileRead(
     ctx,
     signal,
     active,
     fetch,
     resource.kind === 'workspace' ? workspaceId : undefined,
   );
+  const data = 'data' in snapshot ? snapshot.data : undefined;
   const [showSource, setShowSource] = useState(false);
   const [actionError, setActionError] = useState('');
   const [reported, setReported] = useState<{ data: PreviewContent | undefined; message: string }>();
@@ -186,9 +187,9 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
   const ext = extension(name);
   const markdown = data?.kind === 'text' && (ext === 'md' || ext === 'markdown');
   const files = ctx.get('miniFileTree');
-  const status = pending
+  const status = snapshot.state === 'loading' || snapshot.state === 'refreshing'
     ? 'Loading file…'
-    : (error ??
+    : (snapshot.state === 'failed' ? snapshot.error : undefined) ?? (
       (reported && reported.data === data ? reported.message : undefined) ??
       (data?.kind === 'binary'
         ? 'Preview unavailable for this file.'
@@ -255,10 +256,11 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
   const [mediaError, setMediaError] = useState(false);
   const [actionError, setActionError] = useState('');
   const fetch = useCallback(
-    (request: AbortSignal) => fetchContent(ctx, resource, { workspaceId, sessionId }, request),
+    (request: AbortSignal) => fetchContent(ctx, resource, sessionId === undefined ? { workspaceId } : { workspaceId, sessionId }, request),
     [ctx, resource, workspaceId, sessionId],
   );
-  const { data, error, pending } = useFileRead(ctx, signal, true, fetch);
+  const { snapshot } = useFileRead(ctx, signal, true, fetch);
+  const data = 'data' in snapshot ? snapshot.data : undefined;
   const name = nameOf(resource);
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -270,9 +272,9 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
       if (restore instanceof HTMLElement && restore.isConnected) restore.focus();
     };
   }, []);
-  const status = pending
+  const status = snapshot.state === 'loading' || snapshot.state === 'refreshing'
     ? 'Loading preview…'
-    : (error ??
+    : (snapshot.state === 'failed' ? snapshot.error : undefined) ?? (
       (data?.kind !== 'bytes'
         ? 'This file has no media preview.'
         : mediaError
@@ -390,7 +392,7 @@ function setup(ctx: Context) {
     }
     const workspaceId = resource.workspaceId;
     const sessionId = resource.kind === 'workspace' ? undefined : resource.sessionId;
-    const scope = { workspaceId, sessionId };
+    const scope = sessionId === undefined ? { workspaceId } : { workspaceId, sessionId };
     const signal = resource.kind === 'memory' ? AbortSignal.any([lifetime, resource.signal]) : lifetime;
     if (signal.aborted) return;
     if (placement === 'sidebar') {
@@ -404,7 +406,7 @@ function setup(ctx: Context) {
         owner: workspaceId,
         key: resource.kind + ':' + key,
         data: resource,
-        signal: resource.kind === 'memory' ? signal : undefined,
+        ...(resource.kind === 'memory' ? { signal } : {}),
       });
       return;
     }

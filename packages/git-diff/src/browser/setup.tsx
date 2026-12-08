@@ -38,15 +38,15 @@ function Inspection<T>({
   fetch(signal: AbortSignal): Promise<T>;
   children(data: T): ReactNode;
 }) {
-  const result = useFileRead(ctx, signal, active, fetch, workspace);
+  const { snapshot, refresh } = useFileRead(ctx, signal, active, fetch, workspace);
   return (
     <section>
       <header className="git-inspection-header">
         <strong>{title}</strong>
-        <IconButton label={'Refresh ' + title} name="refresh" onClick={result.refresh} />
+        <IconButton label={'Refresh ' + title} name="refresh" onClick={refresh} />
       </header>
-      <div aria-busy={result.pending || undefined}>
-        {result.error ?? (result.data === undefined ? null : children(result.data))}
+      <div aria-busy={snapshot.state === 'loading' || snapshot.state === 'refreshing'}>
+        {snapshot.state === 'failed' ? snapshot.error : 'data' in snapshot && children(snapshot.data)}
       </div>
     </section>
   );
@@ -120,7 +120,7 @@ function setup(ctx: Context) {
                 const summary =
                   status === '??'
                     ? 'Untracked'
-                    : `Staged: ${status[0].trim() || '–'}, working tree: ${status[1].trim() || '–'}`;
+                    : `Staged: ${status.charAt(0).trim() || '–'}, working tree: ${status.charAt(1).trim() || '–'}`;
                 return (
                   <Button
                     key={path}

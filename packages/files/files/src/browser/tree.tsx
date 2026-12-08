@@ -181,19 +181,19 @@ export function FileTree({
     [ctx, workspaceId],
   );
   const fetch = useCallback((signal: AbortSignal) => read(path, signal), [read, path]);
-  const listing = useFileRead(ctx, signal, active, fetch, workspaceId);
+  const { snapshot, refresh } = useFileRead(ctx, signal, active, fetch, workspaceId);
   const preview = ctx.get('miniFilePreview');
-  const tree: Tree | undefined = listing.data && {
+  const tree: Tree | undefined = 'data' in snapshot ? {
     expanded,
     signal,
     read,
     canPreview: Boolean(preview),
-    root: listing.data,
+    root: snapshot.data,
     preview(path) {
       if (!signal.aborted)
         ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
     },
-  };
+  } : undefined;
   const name = ctx.miniWorkspaces.find(workspaceId)?.name ?? 'Workspace';
   const crumbs = path === '.' ? [] : path.split('/');
   return (
@@ -223,14 +223,14 @@ export function FileTree({
             );
           })}
         </nav>
-        <IconButton name="refresh" label="Refresh files" onClick={listing.refresh} />
+        <IconButton name="refresh" label="Refresh files" onClick={refresh} />
       </div>
-      <div aria-busy={listing.pending || undefined}>
+      <div aria-busy={snapshot.state === 'loading' || snapshot.state === 'refreshing'}>
         {tree ? (
           <TreeRows entries={tree.root} tree={tree} />
         ) : (
           <p className="hint" role="status">
-            {listing.error ?? 'Loading files…'}
+            {snapshot.state === 'failed' ? snapshot.error : 'Loading files…'}
           </p>
         )}
       </div>
