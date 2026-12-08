@@ -6,10 +6,7 @@ import { RequestWork } from './request-work.ts';
 
 export class Upgrades {
   private readonly admission = new AbortController();
-  private readonly entries = new Map<
-    string,
-    { handler: UpgradeHandler; lifetime: AbortSignal }
-  >();
+  private readonly entries = new Map<string, { handler: UpgradeHandler; lifetime: AbortSignal }>();
 
   constructor(private readonly work: RequestWork) {}
 
