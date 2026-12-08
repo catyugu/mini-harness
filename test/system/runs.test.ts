@@ -243,7 +243,10 @@ test(
         event.type === 'branch' &&
         event.entries.some((entry) => entry.type === 'message' && entry.role === 'user')
       ) {
-        inputIdentities.push({ leafId: event.leafId, inputEntryId: expectPresent(execution.info(id), 'active run').inputEntryId });
+        inputIdentities.push({
+          leafId: event.leafId,
+          inputEntryId: expectPresent(execution.info(id), 'active run').inputEntryId,
+        });
       }
       events.push(event);
     });

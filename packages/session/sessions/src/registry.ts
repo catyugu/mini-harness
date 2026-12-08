@@ -197,7 +197,7 @@ export class SessionRegistry implements Sessions {
       ? owner.workspaceId
       : workspaceId === undefined
         ? (this.workspaceService()?.defaultId ?? null)
-        : requestedWorkspace ?? null;
+        : (requestedWorkspace ?? null);
     if (targetWorkspace !== null) {
       const workspaces = this.workspaceService();
       if (!workspaces) throw new DomainError('unavailable', 'Workspace service unavailable');
@@ -238,7 +238,10 @@ export class SessionRegistry implements Sessions {
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
       const { title = source && `Branch · ${source.title}`.slice(0, 140) } = input;
       const session = Object.freeze(
-        this.newSession(source ? { ...input, title, workspaceId: source.workspaceId ?? 'unbound' } : input, origin),
+        this.newSession(
+          source ? { ...input, title, workspaceId: source.workspaceId ?? 'unbound' } : input,
+          origin,
+        ),
       );
       const history = new SessionHistory(session.id);
       if (origin !== null) {
