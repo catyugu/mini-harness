@@ -749,7 +749,7 @@ test(
     assert.ok(notice);
     assert.equal(notice.origin.senderSessionId, child.sessionId);
     assert.equal(notice.origin.taskId, child.runId);
-    assert.match(notice.content[0].text, /^Child run completed/);
+    assert.match(expectPresent(notice.content[0], 'settlement notice').text, /^Child run completed/);
     await sendRun(ctx, child.sessionId, 'Follow-up after enabling');
     await waitUntil(
       () => activeRunCount(ctx),
