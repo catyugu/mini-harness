@@ -66,7 +66,7 @@ export default {
           const { id: workspaceId } = ctx.harnessWorkspaces.register(ctx.harnessState.paths.cwd);
           const { id: sessionId } = await ctx.harnessSessions.create({ workspaceId });
           const execution = ctx.harnessConversationExecution;
-          execution.send(sessionId, { message, model, origin: { source: 'user' } });
+          execution.send(sessionId, { message, ...(model ? { model } : {}), origin: { source: 'user' } });
           const task = execution.currentRun(sessionId);
           if (!task) throw new Error('No run started after submitting the prompt');
           await waitFor(task.result, launch.signal);

@@ -130,7 +130,7 @@ export async function measure(
       window,
       budget,
       estimated: !exact,
-      uncalibratedTokens: exact ? undefined : totalTokens(raw),
+      ...(!exact && { uncalibratedTokens: totalTokens(raw) }),
     },
   };
 }

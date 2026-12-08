@@ -37,7 +37,7 @@ function failedMessage(
     model: model.id,
     stopReason: signal.aborted ? 'aborted' : 'error',
     errorMessage: error instanceof Error ? error.message : String(error),
-    errorKind: signal.aborted ? undefined : errorKind,
+    ...(!signal.aborted && errorKind ? { errorKind } : {}),
   };
 }
 
@@ -97,10 +97,10 @@ export async function requestModel(
             ...(partial ? [{ type: 'text' as const, text: partial }] : []),
           ],
         }),
-        usage: message?.usage,
+        ...(message?.usage ? { usage: message.usage } : {}),
       };
     }
-    recordAttempt?.({ elapsedMs: performance.now() - started, firstTokenMs, usage: message.usage });
+    recordAttempt?.({ elapsedMs: performance.now() - started, ...(firstTokenMs === undefined ? {} : { firstTokenMs }), ...(message.usage ? { usage: message.usage } : {}) });
     if (message.stopReason !== 'error' || streamed || message.content.length || signal.aborted)
       return message;
     if (attempt >= 3) return message;
@@ -109,7 +109,7 @@ export async function requestModel(
       attempt,
       signal,
       error: message.errorMessage || 'Model request failed',
-      kind: message.errorKind,
+      ...(message.errorKind ? { kind: message.errorKind } : {}),
     };
     if (failure.kind && failure.kind !== 'transient') {
       const next = await options.recover?.(snapshot, failure);
