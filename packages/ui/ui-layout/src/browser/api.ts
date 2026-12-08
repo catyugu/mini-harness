@@ -51,6 +51,12 @@ export interface PageContribution {
   order?: number;
 }
 
+export interface ConfirmationOptions {
+  signal: AbortSignal;
+  title?: string;
+  confirmLabel?: string;
+}
+
 export interface DialogViewProps<T> {
   data: T;
   signal: AbortSignal;
@@ -76,6 +82,7 @@ declare module 'mini-harness/cordis' {
       prune(owners: ReadonlySet<string>): void;
     };
     miniDialogs: {
+      confirm(message: string, options: ConfirmationOptions): Promise<boolean>;
       create<T>(
         title: string,
         View: ComponentType<DialogViewProps<T>>,

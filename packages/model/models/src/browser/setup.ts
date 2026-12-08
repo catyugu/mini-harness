@@ -28,7 +28,7 @@ const setup = async (ctx: Context) => {
   };
   ctx.provide('miniModels', models);
   ctx.inject(['miniComposer', 'miniRunProjection', 'miniSlots'], registerModelControls);
-  ctx.inject(['miniSettings', 'miniSettingsRegistry'], registerModelSettings);
+  ctx.inject(['miniSettings', 'miniSettingsRegistry', 'miniDialogs'], registerModelSettings);
   ctx.inject(['miniComposer', 'miniRunProjection'], (composer) => {
     composer.on('composer/before-send', ({ model, attachments }) => {
       if (composer.miniRunProjection.running()) return;

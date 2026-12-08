@@ -7,10 +7,12 @@ import {
   type ComponentType,
   type CSSProperties,
 } from 'react';
-import { Button, closeOnBackdrop, IconButton, OverflowActions } from '@mini-harness/ui-components';
+import { Button, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import { Service, type Context } from 'mini-harness/cordis';
 import type { DialogViewProps, PageContribution, PageViewProps } from './api.ts';
 import { createLayout } from './layout.ts';
+import { DialogFrame } from './dialog-view.tsx';
+import { registerConfirmations } from './confirmation.tsx';
 import { createRightTabs } from './right-tabs.ts';
 import { RightTabsHeader, RightTabsBody } from './right-tabs-view.tsx';
 
@@ -152,6 +154,7 @@ function setup(ctx: Context) {
     },
   };
   const dialogs = {
+    confirm: registerConfirmations(ctx),
     create<T>(title: string, View: ComponentType<DialogViewProps<T>>, className?: string) {
       const caller = Service.caller(this);
       const registration = new AbortController();
@@ -171,40 +174,14 @@ function setup(ctx: Context) {
       };
       const release = caller.miniSlots.register('dialog.root', function Dialog({ signal }) {
         const current = useSyncExternalStore(subscribe, read);
-        const ref = useRef<HTMLDialogElement>(null);
         const lifetime = useMemo(
           () => (current ? AbortSignal.any([current.lifetime.signal, signal]) : signal),
           [current, signal],
         );
-        useLayoutEffect(() => {
-          const node = ref.current!;
-          closeOnBackdrop(node);
-          return () => {
-            if (node.open) node.close();
-          };
-        }, []);
-        useLayoutEffect(() => {
-          const node = ref.current!;
-          if (current && !node.open) node.showModal();
-          else if (!current && node.open) node.close();
-        }, [current]);
         return (
-          <dialog
-            ref={ref}
-            className={className ? 'ui-dialog ' + className : 'ui-dialog'}
-            aria-label={title}
-            onClose={() => {
-              if (!ref.current?.open) close();
-            }}
-          >
-            <header className="ui-dialog-header">
-              <h2>{title}</h2>
-              <IconButton name="close" label={'Close ' + title.toLowerCase()} onClick={close} />
-            </header>
-            <div className="ui-dialog-body">
-              {current && <View key={current.id} data={current.data} signal={lifetime} close={close} />}
-            </div>
-          </dialog>
+          <DialogFrame title={title} open={current !== undefined} close={close} className={className}>
+            {current && <View key={current.id} data={current.data} signal={lifetime} close={close} />}
+          </DialogFrame>
         );
       });
       const dispose = caller.effect(() => () => {

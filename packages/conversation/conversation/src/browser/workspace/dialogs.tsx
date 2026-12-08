@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { DirectoryListing } from '@mini-harness/workspaces/browser/api';
-import { Button, confirmAction, Icon } from '@mini-harness/ui-components';
+import { Button, Icon } from '@mini-harness/ui-components';
 
 type AddWorkspace = (record: WorkspaceRecord) => void;
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -181,7 +181,7 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
     async remove(record: WorkspaceRecord) {
       const count = sessions().filter((session) => session.workspaceId === record.id).length;
       if (
-        !(await confirmAction(
+        !(await dialogs.confirm(
           'Permanently delete workspace "' +
             record.name +
             '" and its ' +

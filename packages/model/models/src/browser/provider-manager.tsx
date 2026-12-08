@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { data, payload } from '@mini-harness/ui-runtime/http';
-import { Button, Icon, IconButton, confirmAction } from '@mini-harness/ui-components';
+import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import type { ProviderInfo, ProtocolInfo } from '../shared/pi-provider.ts';
 import { ProviderEditor } from './provider-editor.tsx';
 
@@ -66,7 +66,7 @@ export function ProviderManager({
 
   async function remove(provider: ProviderInfo) {
     if (
-      !(await confirmAction(
+      !(await ctx.miniDialogs.confirm(
         provider.custom
           ? 'Remove ' + provider.name + ' and its model catalog?'
           : 'Clear saved settings and credentials for ' + provider.name + '?',

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { browserRequest, data, payload } from '@mini-harness/ui-runtime/http';
-import { Button, Icon, confirmAction } from '@mini-harness/ui-components';
+import { Button, Icon } from '@mini-harness/ui-components';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
 
@@ -167,7 +167,7 @@ function EditorForm({
         )
       ) {
         if (
-          !(await confirmAction(
+          !(await ctx.miniDialogs.confirm(
             'Changing API protocol clears model compatibility and thinking-level settings. Other model settings are kept.',
             { title: 'Change API protocol', confirmLabel: 'Save changes', signal: own },
           ))

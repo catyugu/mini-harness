@@ -19,12 +19,12 @@ export function Actions({ save }: { save(): void }) {
 | Button and icon | `Button`, `IconButton`, `Icon`                                                          |
 | Form            | `ConfigurationForm`, `ui-field`, `ui-input`, native controls                            |
 | Selection       | `ChoicePicker`, `ui-option`, `ui-list-row`                                              |
-| Dialog          | `confirmAction`, `closeOnBackdrop`                                                      |
+| Dialog          | `closeOnBackdrop`                                                      |
 | Disclosure      | Native `details` and `summary`, `ui-disclosure`, `ui-record`, `ui-card`, `ui-pane-list` |
 | Popover         | `usePopover`, `positionFloating`, `ui-popover`                                          |
 | Actions         | `OverflowActions`, `ui-actions`                                                         |
 | Code            | `DiffBlock`, `code-block`                                                               |
 
-Use native elements and the [Theme](../ui-theme/README.md) semantic tokens. Button variants share the normal control size; use `data-size="compact"` for compact controls. Feature views own their own content, event handlers and styles. DOM-only renderers such as Markdown use the native `icon` helper. Overflow moves stable React portal containers between the inline row and native popover, preserving mounted controls and focus.
+Use native elements and the [Theme](../ui-theme/README.md) semantic tokens. Button variants share the normal control size; use `data-size="compact"` for compact controls. Feature views own their own content, event handlers and styles. Use the `miniDialogs` service for confirmations and contributed dialogs. DOM-only renderers such as Markdown use the native `icon` helper. Overflow moves stable React portal containers between the inline row and native popover, preserving mounted controls and focus.
 
 The `core:components` Entry in the [Web Profile](../../../profiles/web.yml) owns the component styles. [UI Slots](../ui-slots/README.md) manages contribution selection and lifetime. See [UI design rules](../../../docs/code-style/ui-design.md).

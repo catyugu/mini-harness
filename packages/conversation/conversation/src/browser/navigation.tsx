@@ -8,7 +8,6 @@ import {
   Button,
   Icon,
   IconButton,
-  confirmAction,
   usePopover,
   type FloatingOptions,
 } from '@mini-harness/ui-components';
@@ -315,7 +314,7 @@ export function sessionNavigation(ctx: Context) {
         rename: rename.open,
         remove(item) {
           if (signal.aborted) return;
-          void confirmAction('Permanently delete "' + item.title + '" and all child conversations?', {
+          void miniDialogs.confirm('Permanently delete "' + item.title + '" and all child conversations?', {
             title: 'Delete conversation',
             signal,
           })
@@ -531,7 +530,7 @@ export function sessionNavigation(ctx: Context) {
               onClick={() => {
                 if (signal.aborted) return;
                 const ids = [...selected];
-                void confirmAction(
+                void miniDialogs.confirm(
                   'Permanently delete ' + ids.length + ' selected conversations and their descendants?',
                   { title: 'Delete conversations', signal },
                 )
