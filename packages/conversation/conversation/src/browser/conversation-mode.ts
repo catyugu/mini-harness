@@ -17,7 +17,7 @@ export function conversationMode<T extends string, View extends string = T>(
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const draftModes = new Map<string, T>();
   let persisted: View | undefined;
-  let revision = 0;
+  let reading: AbortController | undefined;
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/' + endpoint;
   const changed = () =>
     void ctx.parallel('conversation/mode-changed', endpoint).catch((error) => ctx.logger.error(error));
@@ -34,7 +34,7 @@ export function conversationMode<T extends string, View extends string = T>(
       const visit = selection.signal;
       const accepted = await browserRequest<View>(ctx, path(id), payload('PATCH', { mode }));
       if (!visit.aborted) {
-        revision++;
+        reading?.abort();
         update(accepted);
       }
     } else if (selection.selectedWorkspace) {
@@ -50,14 +50,14 @@ export function conversationMode<T extends string, View extends string = T>(
   async function refresh() {
     const id = selection.activeConversation;
     if (!id) return;
-    const visit = selection.signal;
-    const signal = AbortSignal.any([ctx.fiber.signal, visit]);
-    const request = ++revision;
+    reading?.abort();
+    reading = new AbortController();
+    const signal = AbortSignal.any([ctx.fiber.signal, selection.signal, reading.signal]);
     try {
       const mode = await browserRequest<View>(ctx, path(id), { signal });
-      if (!signal.aborted && request === revision) update(mode);
+      if (!signal.aborted) update(mode);
     } catch (error) {
-      if (!signal.aborted && request === revision) {
+      if (!signal.aborted) {
         update(undefined);
         throw error;
       }
