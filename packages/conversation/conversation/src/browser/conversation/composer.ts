@@ -21,13 +21,17 @@ export function createSuggestions() {
     get: () => snapshot,
     subscribe(listener: () => void) {
       listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      return () => {
+        listeners.delete(listener);
+      };
     },
     clear: () => publish(empty),
     show(entries: Suggestion[], index = 0, emptyText = '') {
-      publish(entries.length || emptyText
-        ? { entries, selected: entries.length ? Math.min(index, entries.length - 1) : -1, emptyText }
-        : empty);
+      publish(
+        entries.length || emptyText
+          ? { entries, selected: entries.length ? Math.min(index, entries.length - 1) : -1, emptyText }
+          : empty,
+      );
     },
     highlight(selected: number) {
       if (snapshot.selected !== selected) publish({ ...snapshot, selected });
@@ -170,7 +174,8 @@ export function createComposer(
             query: match.query,
             signal: controller.signal,
             show: (entries, emptyText) => {
-              if (!controller.signal.aborted) state.show(entries, Math.max(state.get().selected, 0), emptyText);
+              if (!controller.signal.aborted)
+                state.show(entries, Math.max(state.get().selected, 0), emptyText);
             },
             replace: (text) => {
               if (!controller.signal.aborted)
@@ -236,10 +241,14 @@ export function createComposer(
     },
     { signal },
   );
-  signal.addEventListener('abort', () => {
-    hide();
-    unsubscribe();
-  }, { once: true });
+  signal.addEventListener(
+    'abort',
+    () => {
+      hide();
+      unsubscribe();
+    },
+    { once: true },
+  );
   return {
     resetSuggestions: hide,
     submitCommand,

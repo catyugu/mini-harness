@@ -1,6 +1,13 @@
 import { SendButton } from './send-button.tsx';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type RefObject,
+} from 'react';
 import { onView } from '@mini-harness/ui-runtime/view-events';
 import { Icon, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
@@ -66,7 +73,11 @@ function DraftFile({
   );
 }
 
-function SuggestionList({ state, form, host }: {
+function SuggestionList({
+  state,
+  form,
+  host,
+}: {
   state: ReturnType<typeof createSuggestions>;
   form: RefObject<HTMLFormElement | null>;
   host: RefObject<HTMLDivElement | null>;
@@ -76,25 +87,49 @@ function SuggestionList({ state, form, host }: {
     if (form.current && host.current) positionSuggestions(form.current, host.current);
   }, [entries, emptyText, form, host]);
   return (
-    <div id="suggestions" className="suggestions" role="listbox" aria-label="Input suggestions"
-      ref={host} hidden={!entries.length && !emptyText}>
+    <div
+      id="suggestions"
+      className="suggestions"
+      role="listbox"
+      aria-label="Input suggestions"
+      ref={host}
+      hidden={!entries.length && !emptyText}
+    >
       {entries.map((entry, index) => (
-        <button type="button" tabIndex={-1} key={index} id={'input-option-' + index}
+        <button
+          type="button"
+          tabIndex={-1}
+          key={index}
+          id={'input-option-' + index}
           className={entry.icon ? 'ui-option reference-option' : 'ui-option'}
-          role="option" aria-selected={index === selected}
-          aria-label={entry.expanded === undefined ? undefined : entry.label + (entry.expanded ? ', collapse folder' : ', expand folder')}
-          style={entry.icon ? { '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties : undefined}
+          role="option"
+          aria-selected={index === selected}
+          aria-label={
+            entry.expanded === undefined
+              ? undefined
+              : entry.label + (entry.expanded ? ', collapse folder' : ', expand folder')
+          }
+          style={
+            entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
+          }
           onMouseDown={(event) => event.preventDefault()}
           onPointerMove={() => state.highlight(index)}
-          onClick={() => entry.run()}>
-          {entry.expanded !== undefined && <Icon name="chevron" className={entry.expanded ? 'folder-chevron expanded' : 'folder-chevron'} />}
+          onClick={() => entry.run()}
+        >
+          {entry.expanded !== undefined && (
+            <Icon name="chevron" className={entry.expanded ? 'folder-chevron expanded' : 'folder-chevron'} />
+          )}
           {entry.icon && <Icon name={entry.icon} />}
           <strong>{entry.label}</strong>
           {entry.group && <small className="suggestion-group">{entry.group}</small>}
           {entry.description && <small className="suggestion-description">{entry.description}</small>}
         </button>
       ))}
-      {!entries.length && emptyText && <p className="suggestions-empty hint" role="status">{emptyText}</p>}
+      {!entries.length && emptyText && (
+        <p className="suggestions-empty hint" role="status">
+          {emptyText}
+        </p>
+      )}
     </div>
   );
 }
