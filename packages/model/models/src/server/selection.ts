@@ -13,8 +13,7 @@ import type { ProviderModel } from '../shared/catalog.ts';
 function supportsThinking(level: ThinkingLevel, capabilities: ProviderModel) {
   if (level === 'off') return true;
   return (
-    capabilities.reasoning &&
-    (!capabilities.thinkingLevels || capabilities.thinkingLevels.includes(level))
+    capabilities.reasoning && (!capabilities.thinkingLevels || capabilities.thinkingLevels.includes(level))
   );
 }
 

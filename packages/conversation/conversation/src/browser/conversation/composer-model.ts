@@ -32,9 +32,16 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>();
   const blank = (): Draft => ({
-    options: {}, text: '', attachments: [], version: 0, loading: 0,
-    revision: undefined, cursor: undefined, failedRun: undefined,
-    attachmentError: undefined, submissionError: undefined,
+    options: {},
+    text: '',
+    attachments: [],
+    version: 0,
+    loading: 0,
+    revision: undefined,
+    cursor: undefined,
+    failedRun: undefined,
+    attachmentError: undefined,
+    submissionError: undefined,
   });
   const drafts = new Map<string, Drafts>();
   const key = () => selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
