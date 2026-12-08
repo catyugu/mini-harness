@@ -46,8 +46,8 @@ import { jsx } from 'react/jsx-runtime';
 export const inject = ['miniRunProjection', 'miniSlots'];
 export function apply(ctx) {
   const runs = ctx.miniRunProjection;
-  const subscribe = (listener) => runs.subscribe(['partial'], listener);
-  const partial = () => runs.get().partial;
+  const subscribe = (listener) => runs.subscribePartial(listener);
+  const partial = () => runs.getPartial().partial;
   const remove = ctx.miniSlots.register('conversation.history', function History() {
     return jsx('div', { 'aria-label': 'Replacement history', children: useSyncExternalStore(subscribe, partial) });
   }, { key: 'history', priority: 1 });

@@ -67,7 +67,6 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const busy = () => runs.get().status === 'loading' || runs.get().mutating || entry().submitting;
   let pendingEdit: { controller: AbortController; leafId: string | null } | undefined;
   runs.subscribe(
-    ['history'],
     () => {
       if (pendingEdit && pendingEdit.leafId !== runs.get().history?.leafId) pendingEdit.controller.abort();
     },

@@ -12,7 +12,6 @@ const choiceLabels = {
 
 export function approvalView(ctx: Context) {
   const { miniSelection: selection, miniApprovals: approvals, miniRunProjection: runs } = ctx;
-  const subscribeRuns = (listener: () => void) => runs.subscribe(['run', 'status'], listener);
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
   const activeConversation = () => selection.activeConversation;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
@@ -57,7 +56,7 @@ export function approvalView(ctx: Context) {
     const pending = useSyncExternalStore(approvals.subscribe, approvals.get).filter(
       ({ sessionId }) => sessionId === active,
     );
-    const run = useSyncExternalStore(subscribeRuns, runs.get);
+    const run = useSyncExternalStore(runs.subscribe, runs.get);
     return (
       <section className="approval-composer ui-stack">
         <div className="approval-list ui-stack" hidden={!pending.length}>

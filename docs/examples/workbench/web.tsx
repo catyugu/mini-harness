@@ -53,7 +53,7 @@ function Workbench({
 
 export function apply(ctx: Context) {
   const { miniComposer: model, miniRunProjection: runs } = ctx;
-  const subscribeHistory = (listener: () => void) => runs.subscribe(['history'], listener);
+  const subscribeHistory = (listener: () => void) => runs.subscribe(listener);
   ctx.miniSlots.register(
     'app.root',
     function WorkbenchContribution(props) {

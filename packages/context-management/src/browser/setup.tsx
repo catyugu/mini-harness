@@ -153,7 +153,6 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   const readState = () => state;
   const active = () => selection.activeConversation;
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
-  const subscribeRun = (listener: () => void) => runs.subscribe(['status'], listener);
   const subscribeComposer = (listener: () => void) => ctx.on('composer/changed', listener);
   const readDraft = () => {
     const key = workspace();
@@ -328,7 +327,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       const state = useSyncExternalStore(subscribe, readState);
       const draft = useSyncExternalStore(subscribe, readDraft);
       const visit = useSyncExternalStore(subscribeSelection, () => selection.signal);
-      const status = useSyncExternalStore(subscribeRun, () => runs.get().status);
+      const status = useSyncExternalStore(runs.subscribe, () => runs.get().status);
       const submitting = useSyncExternalStore(subscribeComposer, () =>
         Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance),
       );

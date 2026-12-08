@@ -219,7 +219,7 @@ export const inject = [
 
 export function apply(ctx) {
   const { miniComposer, miniRunProjection, miniModels } = ctx;
-  const subscribe = (listener) => miniRunProjection.subscribe(['history'], listener);
+  const subscribe = (listener) => miniRunProjection.subscribe(listener);
   const reply = () => miniRunProjection.get().history?.timeline.findLast(
     (entry) => entry.type === 'message' && entry.role === 'assistant',
   )?.content[0]?.text;

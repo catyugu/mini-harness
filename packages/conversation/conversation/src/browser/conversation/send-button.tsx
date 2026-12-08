@@ -13,10 +13,7 @@ export function SendButton({
   label?: string;
 }) {
   const draft = useSyncExternalStore(model.subscribe, model.draft);
-  const state = useSyncExternalStore(
-    (listener) => runs.subscribe(['status', 'mutating', 'history'], listener),
-    runs.get,
-  );
+  const state = useSyncExternalStore(runs.subscribe, runs.get);
   const disabled =
     draft.loading ||
     draft.awaitingAcceptance ||

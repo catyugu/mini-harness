@@ -132,7 +132,6 @@ function SuggestionList({
 
 export function registerComposer(ctx: Context) {
   const { miniRunProjection: runs, miniComposer: model, miniSelection: selection } = ctx;
-  const subscribeRun = (listener: () => void) => runs.subscribe(['run', 'status', 'history'], listener);
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
   const subscribePreview = (listener: () => void) =>
     ctx.on('internal/service', (name) => {
@@ -166,7 +165,7 @@ export function registerComposer(ctx: Context) {
       const previewAvailable = useSyncExternalStore(subscribePreview, () =>
         Boolean(ctx.get('miniFilePreview')),
       );
-      const run = useSyncExternalStore(subscribeRun, runs.get);
+      const run = useSyncExternalStore(runs.subscribe, runs.get);
       const form = useRef<HTMLFormElement>(null);
       const suggestions = useRef<HTMLDivElement>(null);
       const [suggestionState, setSuggestions] = useState(emptySuggestions);

@@ -29,13 +29,12 @@ export function registerSendingModeView(ctx: Context) {
     browserPluginSettings(ctx),
   );
   const subscribeMode = (listener: () => void) => ctx.on('composer/delivery-changed', listener);
-  const subscribeRun = (listener: () => void) => runs.subscribe(['run'], listener);
   const active = () => isRunning(runs.get().run);
   const choices = messageModes.map((value) => ({ value, label: modeLabel[value] }));
   ctx.miniSlots.register(
     'conversation.composer-submit',
     function ComposeWithMode() {
-      const running = useSyncExternalStore(subscribeRun, active);
+      const running = useSyncExternalStore(runs.subscribe, active);
       const selected = useSyncExternalStore(subscribeMode, mode.get);
       return (
         <SendButton model={model} runs={runs} label={running ? 'Send with ' + modeLabel[selected] : 'Send'} />
@@ -47,7 +46,7 @@ export function registerSendingModeView(ctx: Context) {
   ctx.miniSlots.register(
     'conversation.composer-delivery',
     function ModePicker({ signal }) {
-      const running = useSyncExternalStore(subscribeRun, active);
+      const running = useSyncExternalStore(runs.subscribe, active);
       const selected = useSyncExternalStore(subscribeMode, mode.get);
       return (
         <ChoicePicker

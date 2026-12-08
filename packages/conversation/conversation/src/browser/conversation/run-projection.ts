@@ -16,13 +16,16 @@ import {
   sendInput,
   stopRun,
 } from '../execution-client.ts';
-import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
+import type { PartialReply, RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { observeRun } from '../run-client.ts';
 
 type ProjectionContent = Omit<RunProjectionState, 'status' | 'mutating'>;
 
 const resetPartial = (partial = '') => ({ partial, partialId: Symbol() });
-const emptyProjection = (): ProjectionContent => ({ ...resetPartial(), records: [], queue: [] });
+const emptyProjection = (): ProjectionContent => ({
+  history: undefined, run: undefined, loadError: undefined, connectionError: undefined,
+  records: [], queue: [],
+});
 
 interface Visit {
   id: string;
@@ -43,21 +46,30 @@ function status(visit: Visit | undefined, state: ProjectionContent): RunProjecti
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function snapshotState({ timeline, leafId, model, thinkingLevel, partial, records }: ReplaySnapshot) {
-  return { history: { timeline, leafId, model, thinkingLevel }, ...resetPartial(partial), records };
+  return {
+    history: {
+      timeline, leafId,
+      ...(model ? { model } : {}),
+      ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
+    },
+    ...resetPartial(partial),
+    records,
+  };
 }
 
 export function createRunProjection(ctx: Context): RunProjection {
   const { miniSelection: selection, miniSessions: sessions } = ctx;
   const lifetime = ctx.fiber.signal;
-  const subscriptions = new Set<{
-    parts: readonly (keyof RunProjectionState)[];
-    listener: () => void;
-  }>();
-  lifetime.addEventListener('abort', () => subscriptions.clear(), { once: true });
+  const events = new EventTarget();
+  const subscribe = (event: string, listener: () => void, signal: AbortSignal = lifetime) => {
+    events.addEventListener(event, listener, { signal: AbortSignal.any([lifetime, signal]) });
+    return () => events.removeEventListener(event, listener);
+  };
   const mutations = new Set<string>();
   let visit = selectedVisit();
   const initial = emptyProjection();
   let state: RunProjectionState = { ...initial, status: status(visit, initial), mutating: false };
+  let partial = resetPartial();
 
   function selectedVisit(): Visit | undefined {
     const id = selection.activeConversation;
@@ -70,25 +82,26 @@ export function createRunProjection(ctx: Context): RunProjection {
     };
   }
 
-  function replace(content: ProjectionContent) {
-    const previous = state;
+  function replace(content: ProjectionContent, reply = partial) {
     const next = {
       ...content,
       status: status(visit, content),
       mutating: !!visit && mutations.has(visit.id),
     };
-    state = next;
-    for (const { parts, listener } of subscriptions) {
-      if (!parts.some((part) => next[part] !== previous[part])) continue;
-      try {
-        listener();
-      } catch (error) {
-        console.error('Run projection subscriber failed', error);
-      }
-    }
+    const changed = next.history !== state.history || next.run !== state.run ||
+      next.records !== state.records || next.queue !== state.queue || next.status !== state.status ||
+      next.mutating !== state.mutating || next.loadError !== state.loadError ||
+      next.connectionError !== state.connectionError;
+    const streamed = reply.partial !== partial.partial || reply.partialId !== partial.partialId;
+    if (changed) state = next;
+    if (streamed) partial = reply;
+    if (changed) events.dispatchEvent(new Event('change'));
+    if (streamed) events.dispatchEvent(new Event('partial'));
   }
 
-  const update = (patch: Partial<ProjectionContent>) => replace({ ...state, ...patch });
+  function update({ partial: text = partial.partial, partialId = partial.partialId, ...patch }: Partial<ProjectionContent & PartialReply>) {
+    replace({ ...state, ...patch }, { partial: text, partialId });
+  }
 
   function accept(event: RunEvent) {
     switch (event.type) {
@@ -100,11 +113,11 @@ export function createRunProjection(ctx: Context): RunProjection {
           const index = timeline.findIndex(({ type, id }) => type === entry.type && id === entry.id);
           timeline.splice(index < 0 ? timeline.length : index, index < 0 ? 0 : 1, entry);
         }
-        const activity = applyActivity(state, event);
+        const activity = applyActivity({ ...state, ...partial }, event);
         update({
           history: { ...(event.selection ?? history), timeline, leafId: event.leafId },
           ...activity,
-          ...(state.partial && activity.partial === '' ? resetPartial() : {}),
+          ...(partial.partial && activity.partial === '' ? resetPartial() : {}),
         });
         break;
       }
@@ -113,13 +126,13 @@ export function createRunProjection(ctx: Context): RunProjection {
         break;
       case 'run':
         if (isRunning(event.run)) update({ run: event.run });
-        else if (state.partial) update(resetPartial());
+        else if (partial.partial) update(resetPartial());
         break;
       case 'assistant-start':
-        update({ ...applyActivity(state, event), partialId: Symbol() });
+        update({ ...applyActivity({ ...state, ...partial }, event), partialId: Symbol() });
         break;
       default:
-        update(applyActivity(state, event));
+        update(applyActivity({ ...state, ...partial }, event));
     }
   }
 
@@ -140,14 +153,14 @@ export function createRunProjection(ctx: Context): RunProjection {
       );
     } catch (error) {
       current.observing = false;
-      current.cancelling = undefined;
+      delete current.cancelling;
       if (!signal.aborted) update({ connectionError: errorMessage(error) });
       return;
     }
     current.observing = false;
     if (signal.aborted) return;
     if (!(await refresh()) && !signal.aborted) {
-      current.cancelling = undefined;
+      delete current.cancelling;
       update({ ...resetPartial(), records: [], run: terminal, connectionError: undefined });
     }
   }
@@ -164,7 +177,7 @@ export function createRunProjection(ctx: Context): RunProjection {
         // Active replay covers changes after the snapshot's cursor. Settled history cannot catch up that way.
         if (!active && current.reloadRequested) continue;
         const sameRun = active && active.id === state.run?.id;
-        if (!sameRun) current.cancelling = undefined;
+        if (!sameRun) delete current.cancelling;
         current.observing = !!active;
         update({
           ...snapshotState(item),
@@ -188,7 +201,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     if (current.observing) return Promise.resolve(true);
     current.reloadRequested = true;
     return (current.pending ??= load(current).finally(() => {
-      current.pending = undefined;
+      delete current.pending;
     }));
   }
 
@@ -222,7 +235,7 @@ export function createRunProjection(ctx: Context): RunProjection {
   ctx.on('selection/changed', () => {
     if (visit ? !visit.signal.aborted : !selection.activeConversation) return;
     visit = selectedVisit();
-    replace(emptyProjection());
+    replace(emptyProjection(), resetPartial());
     void refresh();
   });
   sessions.subscribe(() => {
@@ -246,17 +259,9 @@ export function createRunProjection(ctx: Context): RunProjection {
   return {
     get: () => state,
     running: () => isRunning(state.run),
-    subscribe(parts, listener, signal) {
-      if (lifetime.aborted || signal?.aborted) return () => {};
-      const entry = { parts, listener };
-      const dispose = () => {
-        subscriptions.delete(entry);
-        signal?.removeEventListener('abort', dispose);
-      };
-      subscriptions.add(entry);
-      signal?.addEventListener('abort', dispose, { once: true });
-      return dispose;
-    },
+    subscribe: (listener, signal) => subscribe('change', listener, signal),
+    getPartial: () => partial,
+    subscribePartial: (listener) => subscribe('partial', listener),
     refresh,
     async submit(id, input) {
       await mutate(id, () => sendInput(id, input));
@@ -272,7 +277,7 @@ export function createRunProjection(ctx: Context): RunProjection {
       const request = Symbol();
       const currentRequest = () => !current.signal.aborted && current.cancelling === request;
       const clear = () => {
-        current.cancelling = undefined;
+        delete current.cancelling;
         replace(state);
       };
       current.cancelling = request;

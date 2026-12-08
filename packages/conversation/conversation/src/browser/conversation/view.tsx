@@ -33,11 +33,6 @@ export function mountConversationLayout(ctx: Context) {
       removeSession();
     };
   };
-  const subscribeRun = (listener: () => void) =>
-    runs.subscribe(
-      ['history', 'run', 'queue', 'status', 'records', 'loadError', 'connectionError'],
-      listener,
-    );
 
   const updateTitle = () => ctx.miniHeader.setTitle(readSession()?.title ?? 'New conversation');
   ctx.effect(() => subscribeSession(updateTitle));
@@ -78,7 +73,7 @@ export function mountConversationLayout(ctx: Context) {
   ctx.miniSlots.register(
     'app.body',
     function Conversation({ signal }) {
-      const state = useSyncExternalStore(subscribeRun, runs.get);
+      const state = useSyncExternalStore(runs.subscribe, runs.get);
       const awaitingAcceptance = useSyncExternalStore(
         composer.subscribe,
         () => composer.draft().awaitingAcceptance,

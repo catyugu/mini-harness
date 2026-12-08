@@ -4,7 +4,7 @@ import { Button } from 'mini-harness/ui-components';
 
 export function replaceComposer(ctx: Context) {
   const { miniComposer: model, miniRunProjection: runs } = ctx;
-  const subscribeStatus = (listener: () => void) => runs.subscribe(['status'], listener);
+  const subscribeStatus = (listener: () => void) => runs.subscribe(listener);
   const readStatus = () => runs.get().status;
 
   ctx.miniSlots.register(

@@ -45,7 +45,7 @@ function LiveMarkdown({ runs, signal }: { runs: RunProjection; signal: AbortSign
       if (frame !== undefined || signal.aborted) return;
       frame = requestAnimationFrame(() => {
         frame = undefined;
-        const { partial, partialId } = runs.get();
+        const { partial, partialId } = runs.getPartial();
         if (partialId !== turn) {
           markdown.reset();
           turn = partialId;
@@ -56,7 +56,7 @@ function LiveMarkdown({ runs, signal }: { runs: RunProjection; signal: AbortSign
         offset = partial.length;
       });
     }
-    const unsubscribe = runs.subscribe(['partial', 'partialId'], schedule, signal);
+    const unsubscribe = runs.subscribePartial(schedule);
     schedule();
     return () => {
       unsubscribe();
@@ -203,9 +203,7 @@ export function registerHistory(ctx: Context) {
     miniMessages: extensions,
     miniSessions: sessions,
   } = ctx;
-  const subscribeHistory = (listener: () => void) => runs.subscribe(['history', 'run', 'records'], listener);
-  const subscribePartial = (listener: () => void) => runs.subscribe(['partial'], listener);
-  const hasPartial = () => Boolean(runs.get().partial);
+  const hasPartial = () => Boolean(runs.getPartial().partial);
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
   const readVisit = () => selection.signal;
   const readSending = () => composer.draft().awaitingAcceptance;
@@ -221,8 +219,8 @@ export function registerHistory(ctx: Context) {
   ctx.miniSlots.register(
     'conversation.history',
     function History({ signal }) {
-      const { history, run, records } = useSyncExternalStore(subscribeHistory, runs.get);
-      const partial = useSyncExternalStore(subscribePartial, hasPartial);
+      const { history, run, records } = useSyncExternalStore(runs.subscribe, runs.get);
+      const partial = useSyncExternalStore(runs.subscribePartial, hasPartial);
       const timeline = history?.timeline;
       const rows = useMemo(
         () => (timeline ? groupHistory(timeline, run?.id, partial, records) : []),

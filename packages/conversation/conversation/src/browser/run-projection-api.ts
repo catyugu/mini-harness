@@ -5,32 +5,36 @@ import type {
 } from '@mini-harness/conversation-execution/api';
 import type {
   QueueEntry,
-  RunActivity,
+  LiveRecord,
   RunHistory,
   RunInfo,
 } from '@mini-harness/conversation-execution/stream';
 
-export interface RunProjectionState extends RunActivity {
+export interface PartialReply {
   /** While this identity is unchanged, partial only grows by appending text. */
   partialId: symbol;
-  history?: Readonly<RunHistory>;
-  run?: RunInfo;
+  partial: string;
+}
+
+export interface RunProjectionState {
+  /** Absent until the selected conversation has loaded, or when no conversation is selected. */
+  history: Readonly<RunHistory> | undefined;
+  run: RunInfo | undefined;
+  records: readonly Readonly<LiveRecord>[];
   queue: readonly QueueEntry[];
   status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
   /** The selected session has an unconfirmed input or branch change. */
   mutating: boolean;
-  loadError?: string;
-  connectionError?: string;
+  loadError: string | undefined;
+  connectionError: string | undefined;
 }
 
 export interface RunProjection {
   get(): Readonly<RunProjectionState>;
   running(): boolean;
-  subscribe(
-    parts: readonly (keyof RunProjectionState)[],
-    listener: () => void,
-    signal?: AbortSignal,
-  ): () => void;
+  subscribe(listener: () => void, signal?: AbortSignal): () => void;
+  getPartial(): Readonly<PartialReply>;
+  subscribePartial(listener: () => void): () => void;
   refresh(): Promise<boolean>;
   submit(id: string, input: RunSubmission & { target: NonNullable<RunSubmission['target']> }): Promise<void>;
   revise(id: string, input: RevisionInput): Promise<RunInfo>;
