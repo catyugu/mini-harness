@@ -99,8 +99,7 @@ export function setup(ctx: Context) {
                 command,
                 timeoutMs,
                 options.maxOutputBytes,
-                signal,
-                write,
+                { signal, write },
               );
               return {
                 content: [{ type: 'text', text: JSON.stringify(output) }],

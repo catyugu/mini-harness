@@ -162,8 +162,8 @@ class RootedFiles implements RootedFileAccess {
     const dir = await this.location(path);
     return directoryEntries(
       await this.files.opendir(dir),
-      (name) => Boolean(this.exclude?.(resolve(dir, name))),
       signal,
+      (name) => Boolean(this.exclude?.(resolve(dir, name))),
     );
   }
 }

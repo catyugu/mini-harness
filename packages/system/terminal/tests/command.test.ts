@@ -38,8 +38,7 @@ test('shell reports cancellation and timeouts', { timeout: 15000 }, async (t) =>
     node('console.log("ready"); ' + long),
     60000,
     64000,
-    controller.signal,
-    () => controller.abort(),
+    { signal: controller.signal, write: () => controller.abort() },
   );
   assert.equal(cancelled.reason, 'cancelled');
   assert.equal((await runShellCommand(execution, node(long), 100, 64000)).reason, 'timeout');
@@ -51,9 +50,9 @@ test('each stream preserves Unicode across chunks and spills complete characters
     'const bytes = Buffer.from("a中😀日本語"); process.stdout.write(bytes.subarray(0, 2)); ' +
     'setTimeout(() => { process.stdout.write(bytes.subarray(2)); process.stderr.write("한글abc"); }, 30);';
   const live = { stdout: '', stderr: '' };
-  const result = await runShellCommand(execution, node(code), 10000, 6, undefined, (text, channel) => {
+  const result = await runShellCommand(execution, node(code), 10000, 6, { write(text, channel) {
     live[channel] += text;
-  });
+  } });
   assert.equal(result.code, 0);
   assert.equal(result.truncated, true);
   assert.equal(result.stdout, 'a中');

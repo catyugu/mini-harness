@@ -14,7 +14,7 @@ export function setup(ctx: Context) {
   ctx.provide('harnessSkills', loader);
   ctx.on('runs/prepare-input', async (content, { source, original, cwd, signal }: InputContext) => {
     if (source !== 'user') return;
-    const invocation = await loader.invocation(cwd, original.userText);
+    const invocation = await loader.invocation(original.userText, cwd);
     signal.throwIfAborted();
     if (!invocation) return;
     const [first, ...rest] = content;
@@ -29,7 +29,7 @@ export function setup(ctx: Context) {
   const skillPrompt: PromptSection = {
     id: 'skills',
     order: 400,
-    render: ({ cwd }) => loader.prompt(typeof cwd === 'string' ? cwd : undefined),
+    render: ({ cwd }) => typeof cwd === 'string' ? loader.prompt(cwd) : loader.prompt(),
   };
   ctx.harnessPrompt.register(skillPrompt);
   ctx.harnessTools.register({
@@ -46,7 +46,7 @@ export function setup(ctx: Context) {
         ),
         async execute({ name }, { signal }) {
           signal.throwIfAborted();
-          const skill = await loader.load(sessions.workspacePath(sessionId), name);
+          const skill = await loader.load(name, sessions.workspacePath(sessionId));
           signal.throwIfAborted();
           return {
             state: 'finished',
