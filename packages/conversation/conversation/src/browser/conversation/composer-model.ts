@@ -244,7 +244,12 @@ export function createComposerModel(ctx: Context): ComposerModel {
               reader.readAsDataURL(file);
             });
             signal.throwIfAborted();
-            return { name: file.name, mimeType: file.type || 'application/octet-stream', data, originalIndex: undefined };
+            return {
+              name: file.name,
+              mimeType: file.type || 'application/octet-stream',
+              data,
+              originalIndex: undefined,
+            };
           }),
         );
         if (
@@ -297,7 +302,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
             }
             if (id)
               return [
-                sessions.readAttachment(sessionId, id, request).then((data) => ({ name, mimeType, data, originalIndex: undefined })),
+                sessions
+                  .readAttachment(sessionId, id, request)
+                  .then((data) => ({ name, mimeType, data, originalIndex: undefined })),
               ];
             missingAttachments.push(name);
             return [];
@@ -372,7 +379,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
           if (version !== current.version) return;
           if (current === draft() && !current.text && !current.attachments.length && !current.revision) {
             current.text = submission.message;
-            current.attachments = submission.attachments.map((attachment) => ({ ...attachment, originalIndex: undefined }));
+            current.attachments = submission.attachments.map((attachment) => ({
+              ...attachment,
+              originalIndex: undefined,
+            }));
             current.options = {
               model: submission.model,
               thinkingLevel: submission.thinkingLevel,
