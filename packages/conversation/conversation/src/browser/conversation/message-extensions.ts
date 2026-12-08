@@ -32,7 +32,11 @@ export class MessageExtensions {
     return Service.caller(this).effect(() => {
       const key = JSON.stringify([plugin, kind]);
       const lifetime = new AbortController();
-      const remove = this.records.add(key, { View: bindView(View, lifetime.signal), id: this.nextId++ }, priority);
+      const remove = this.records.add(
+        key,
+        { View: bindView(View, lifetime.signal), id: this.nextId++ },
+        priority,
+      );
       this.changed();
       return () => {
         const selected = this.records.get(key);
