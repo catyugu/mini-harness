@@ -16,8 +16,12 @@ export function modelCapacity(value: unknown): value is number {
 }
 
 /** Editable metadata with an explicit native template; absent means an independent definition. */
-export type ProviderModelDefinition = Omit<ProviderModel, 'thinkingLevels'> &
-  Partial<Pick<Model<Api>, 'thinkingLevelMap' | 'compat' | 'cost'>> & { templateId?: string };
+export type ProviderModelDefinition = Omit<ProviderModel, 'thinkingLevels'> & {
+  templateId: string | undefined;
+  thinkingLevelMap: Model<Api>['thinkingLevelMap'] | undefined;
+  compat: Model<Api>['compat'] | undefined;
+  cost: Model<Api>['cost'] | undefined;
+};
 
 export interface ProviderInfo {
   id: string;

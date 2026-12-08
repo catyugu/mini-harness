@@ -50,7 +50,10 @@ export function catalogEditor() {
     text.checked = model ? model.input.includes('text') : true;
     image.checked = model?.input.includes('image') ?? false;
     readers.set(node, () => ({
-      ...model,
+      templateId: model?.templateId,
+      thinkingLevelMap: model?.thinkingLevelMap,
+      compat: model?.compat,
+      cost: model?.cost,
       id: id.value.trim(),
       name: name.value.trim() || id.value.trim(),
       contextWindow: context.valueAsNumber,

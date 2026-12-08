@@ -175,7 +175,7 @@ export function providerEditor(
             ))
           )
             return;
-          models = models.map(({ compat: _compat, thinkingLevelMap: _mapping, ...model }) => model);
+          models = models.map((model) => ({ ...model, compat: undefined, thinkingLevelMap: undefined }));
         }
         const { id: saved } = await data<{ id: string }>(
           '/providers',

@@ -134,6 +134,10 @@ function parseModel(raw: unknown, gemini = false): ProviderModelDefinition | und
     : [];
   return {
     id,
+    templateId: undefined,
+    thinkingLevelMap: undefined,
+    compat: undefined,
+    cost: undefined,
     name: (label(entry.display_name, entry.displayName, gemini ? undefined : entry.name) ?? id).slice(0, 160),
     contextWindow:
       [

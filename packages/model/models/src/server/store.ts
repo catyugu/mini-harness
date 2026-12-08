@@ -141,7 +141,8 @@ export class ModelStore implements ModelStorePort {
     const baseUrl = override.baseUrl ?? provider.baseUrl;
     const baseline = new Map(provider.models.map((model) => [model.id, model]));
     const models =
-      override.models?.flatMap(({ templateId, ...model }) => {
+      override.models?.flatMap((model) => {
+        const { templateId } = model;
         const template = templateId ? baseline.get(templateId) : undefined;
         // A native template removed by an adapter update cannot be resolved as an independent model.
         if (templateId ? !template : !provider.api) return [];
@@ -340,7 +341,7 @@ export class ModelStore implements ModelStorePort {
         api,
         models: structuredClone(
           builtin
-            ? (override?.models ?? models.map((model) => ({ ...definition(model), templateId: model.id })))
+            ? (override?.models ?? models.map(templateDefinition))
             : this.configuration.providers[id].models,
         ),
         defaultBaseUrl: builtin?.baseUrl ?? '',
@@ -353,7 +354,7 @@ export class ModelStore implements ModelStorePort {
   defaultModels(id: string): ProviderModelDefinition[] {
     const builtin = this.defaultProviders().get(id);
     if (!builtin) throw new DomainError('not_found', 'Unknown built-in provider');
-    return builtin.models.map((model) => ({ ...definition(model), templateId: model.id }));
+    return builtin.models.map(templateDefinition);
   }
 
   private commit(id: string, configuration: ProviderConfiguration, key?: string | null) {
@@ -455,6 +456,10 @@ export class ModelStore implements ModelStorePort {
 
 function definition({ id, name, input, contextWindow, maxTokens, reasoning }: CatalogModel) {
   return { id, name, input, contextWindow, maxTokens, reasoning };
+}
+
+function templateDefinition(model: CatalogModel): ProviderModelDefinition {
+  return { ...definition(model), templateId: model.id, thinkingLevelMap: undefined, compat: undefined, cost: undefined };
 }
 
 function capabilities(model: CatalogModel) {

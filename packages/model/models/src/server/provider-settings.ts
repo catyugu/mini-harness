@@ -12,22 +12,20 @@ export interface ProviderConnection {
 }
 
 type RecordValue = Record<string, unknown>;
-type ModelConfig = Omit<ProviderModelDefinition, 'templateId'>;
-
-export interface ProviderOverride {
-  baseUrl?: string;
-  models?: ProviderModelDefinition[];
-}
-export interface CustomConfig extends ProviderConnection {
+export type ProviderOverride = {
+  baseUrl: string | undefined;
+  models: ProviderModelDefinition[] | undefined;
+};
+export type CustomConfig = ProviderConnection & {
   name: string;
-  models: ModelConfig[];
-  apiKey?: string;
-  headers?: Record<string, string | null>;
-}
-export interface ProviderConfiguration {
+  models: ProviderModelDefinition[];
+  apiKey: string | undefined;
+  headers: Record<string, string | null> | undefined;
+};
+export type ProviderConfiguration = {
   providers: Record<string, CustomConfig>;
   builtins: Record<string, ProviderOverride>;
-}
+};
 
 export const invalid = (message: string) => new DomainError('invalid_input', message);
 
@@ -72,9 +70,10 @@ function modelName(value: unknown, id: string) {
 }
 
 /** HTTP edits and persisted definitions share one complete metadata contract. */
-function parseModel(entry: RecordValue): ModelConfig {
+function parseModel(entry: RecordValue): ProviderModelDefinition {
   const {
     id: rawId,
+    templateId,
     name,
     input,
     reasoning,
@@ -110,20 +109,19 @@ function parseModel(entry: RecordValue): ModelConfig {
     reasoning,
     contextWindow,
     maxTokens,
-    ...(thinkingLevelMap === undefined
-      ? {}
-      : { thinkingLevelMap: thinkingLevelMap as ModelConfig['thinkingLevelMap'] }),
-    ...(compat === undefined ? {} : { compat: compat as ModelConfig['compat'] }),
-    ...(cost === undefined ? {} : { cost: cost as ModelConfig['cost'] }),
+    templateId: templateId === undefined ? undefined : modelId(templateId),
+    thinkingLevelMap: thinkingLevelMap as ProviderModelDefinition['thinkingLevelMap'],
+    compat: compat as ProviderModelDefinition['compat'],
+    cost: cost as ProviderModelDefinition['cost'],
   };
 }
 
-function parseModels<T extends ModelConfig>(value: unknown, parse: (entry: RecordValue) => T): T[] {
+function parseModels(value: unknown): ProviderModelDefinition[] {
   if (!Array.isArray(value)) throw invalid('Invalid model catalog');
   const models = value.map((raw) => {
     const entry = record(raw);
     if (!entry) throw invalid('Invalid model configuration');
-    return parse(entry);
+    return parseModel(entry);
   });
   if (new Set(models.map(({ id }) => id)).size !== models.length) throw invalid('Duplicate Model ID');
   return models;
@@ -141,8 +139,11 @@ export function parseCustom(id: string, value: unknown): CustomConfig {
   )
     throw invalid('Invalid provider headers: ' + id);
   const api = protocol(entry.api);
-  const models = parseModels(entry.models, parseModel);
-  for (const model of models) validateCompatibility(model, api);
+  const models = parseModels(entry.models);
+  for (const model of models) {
+    if (model.templateId !== undefined) throw invalid('Custom models cannot use native templates');
+    validateCompatibility(model, api);
+  }
   return {
     name: modelName(entry.name, id),
     api,
@@ -158,16 +159,7 @@ export function parseOverride(value: unknown): ProviderOverride {
   if (!entry) throw invalid('Invalid built-in provider override');
   return {
     baseUrl: entry.baseUrl === undefined || entry.baseUrl === '' ? undefined : endpoint(entry.baseUrl),
-    models:
-      entry.models === undefined
-        ? undefined
-        : parseModels(
-            entry.models,
-            ({ templateId, ...model }): ProviderModelDefinition => ({
-              ...parseModel(model),
-              ...(templateId === undefined ? {} : { templateId: modelId(templateId) }),
-            }),
-          ),
+    models: entry.models === undefined ? undefined : parseModels(entry.models),
   };
 }
 
@@ -188,23 +180,22 @@ export function parseConfiguration(value: unknown): ProviderConfiguration {
 
 /** Independent models use the provider connection; native derivatives retain the adapter definition. */
 export function resolveModel(
-  model: ModelConfig,
+  model: ProviderModelDefinition,
   { id: provider, api, baseUrl }: ProviderConnection & { id: string },
   baseline?: CatalogModel,
 ): CatalogModel {
   validateCompatibility(model, baseline?.api ?? api);
-  return {
-    api,
-    baseUrl,
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    ...baseline,
-    ...model,
-    provider,
-    input: [...model.input],
-  };
+  const {
+    templateId: _templateId,
+    thinkingLevelMap = baseline?.thinkingLevelMap,
+    compat = baseline?.compat,
+    cost = baseline?.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    ...definition
+  } = model;
+  return { api, baseUrl, ...baseline, ...definition, thinkingLevelMap, compat, cost, provider, input: [...model.input] };
 }
 
-function validateCompatibility(model: ModelConfig, protocol: string) {
+function validateCompatibility(model: ProviderModelDefinition, protocol: string) {
   if (model.compat === undefined) return;
   const schema = Object.hasOwn(CompatSchemasByApi, protocol)
     ? CompatSchemasByApi[protocol as keyof typeof CompatSchemasByApi]
