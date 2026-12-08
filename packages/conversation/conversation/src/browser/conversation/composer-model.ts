@@ -15,23 +15,26 @@ import type {
 
 interface DraftContent {
   text: string;
-  attachments: readonly (DraftAttachment & { readonly originalIndex?: number })[];
+  attachments: readonly (DraftAttachment & { readonly originalIndex: number | null })[];
   options: Readonly<ModelOptions>;
-  revision?: Readonly<RevisionTarget & { imageCount: number; missingAttachments: readonly string[] }>;
   loading: number;
 }
 
 interface Draft {
   content: Readonly<DraftContent>;
-  cursor?: { start: number; end: number };
+  cursor: { start: number; end: number };
   failedRun?: string;
-  attachmentError?: string;
-  submissionError?: string;
+  attachmentError: string;
+  submissionError: string;
+}
+
+interface EditDraft extends Draft {
+  revision: Readonly<RevisionTarget & { imageCount: number; missingAttachments: readonly string[] }>;
 }
 
 interface Drafts {
   input: Draft;
-  edit?: Draft;
+  edit?: EditDraft;
   submitting?: true;
 }
 
@@ -42,8 +45,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
     completions = new Map<string, Completer>([['/', completeCommands]]);
   let nextAttachment = 0;
   const identify = (file: Attachment & { originalIndex?: number }) =>
-    Object.freeze({ ...file, key: ++nextAttachment });
+    Object.freeze({ ...file, originalIndex: file.originalIndex ?? null, key: ++nextAttachment });
   const blank = (content: Partial<DraftContent> = {}): Draft => ({
+    cursor: { start: content.text?.length ?? 0, end: content.text?.length ?? 0 },
+    attachmentError: '',
+    submissionError: '',
     content: {
       options: Object.freeze({}),
       text: '',
@@ -70,11 +76,13 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (pendingEdit && pendingEdit.leafId !== runs.get().history?.leafId) pendingEdit.controller.abort();
   }, signal);
   function readDraft(): ComposerDraft {
-    const current = draft();
+    const { input, edit, submitting } = entry();
+    const current = edit ?? input;
     return Object.freeze({
       ...current.content,
+      ...(edit ? { revision: edit.revision } : {}),
       loading: current.content.loading > 0,
-      awaitingAcceptance: Boolean(entry().submitting),
+      awaitingAcceptance: Boolean(submitting),
       attachmentError: current.attachmentError,
       submissionError: current.submissionError,
     });
@@ -87,7 +95,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   function edit(current: Draft, patch: Partial<DraftContent>, focus = false) {
     current.content = { ...current.content, ...patch };
     delete current.failedRun;
-    delete current.submissionError;
+    current.submissionError = '';
     if (current === draft()) change(focus);
   }
   ctx.on('selection/changed', () => change());
@@ -117,7 +125,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
       throw new Error('History changed; copy your edits or cancel editing.');
     if (id && !history) throw new Error('Conversation history is unavailable.');
     const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
-    input = { ...input, ...options, mode: ctx.bail('composer/delivery') ?? input.mode };
+    const mode = ctx.bail('composer/delivery') ?? input.mode;
+    input = { ...input, ...options, ...(mode === undefined ? {} : { mode }) };
     const reason = ctx.bail('composer/before-send', input);
     if (reason !== undefined) throw new Error(reason);
     if (!id) {
@@ -142,7 +151,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
 
   async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
     const submitted = current.content;
-    delete current.submissionError;
+    current.submissionError = '';
     owner.submitting = true;
     change();
     try {
@@ -181,6 +190,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
       [...commands.values()]
         .filter((command) => names(command).some((key) => key.toLowerCase().startsWith(prefix)))
         .map((command) => ({
+          id: command.name,
+          kind: 'command',
           label: '/' + command.name,
           group: command.group ?? 'Plugin',
           description: command.description,
@@ -209,12 +220,13 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const submitted = current.content;
     if (busy() || submitted.loading) return;
     pendingEdit?.controller.abort();
-    const { revision, text } = submitted;
+    const revision = owner.edit?.revision;
+    const { text } = submitted;
     const attachments = submitted.attachments
-      .filter(({ originalIndex }) => originalIndex === undefined)
+      .filter(({ originalIndex }) => originalIndex === null)
       .map(({ name, mimeType, data }) => ({ name, mimeType, data }));
     const originalImages = submitted.attachments.flatMap(({ originalIndex }) =>
-      originalIndex === undefined ? [] : [originalIndex],
+      originalIndex === null ? [] : [originalIndex],
     );
     const removedImages = revision
       ? Array.from({ length: revision.imageCount }, (_, index) => index).filter(
@@ -244,7 +256,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     setOptions(options) {
       const current = draft();
       current.content = { ...current.content, options: Object.freeze(structuredClone(options)) };
-      delete current.submissionError;
+      current.submissionError = '';
       change();
     },
     setText(text, start = text.length, end = start) {
@@ -255,7 +267,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     insert(text) {
       const current = draft();
       const value = current.content.text;
-      const position = current.cursor ?? { start: value.length, end: value.length };
+      const position = current.cursor;
       const before = value.slice(0, position.start);
       if (text.startsWith('/') && /\S$/.test(before)) text = ' ' + text;
       const cursor = before.length + text.length;
@@ -264,7 +276,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     },
     cursor() {
       const current = draft();
-      return current.cursor?.start ?? current.content.text.length;
+      return current.cursor.start;
     },
     async addFiles(incoming) {
       if (!incoming.length) return;
@@ -285,14 +297,17 @@ export function createComposerModel(ctx: Context): ComposerModel {
         change();
         return;
       }
-      delete current.attachmentError;
+      current.attachmentError = '';
       edit(current, { loading: current.content.loading + incoming.length });
       try {
         const added = await Promise.all(
           incoming.map(async (file) => {
             const data = await new Promise<string>((resolve, reject) => {
               const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result).split(',')[1]);
+              reader.onload = () => {
+                const value = String(reader.result);
+                resolve(value.slice(value.indexOf(',') + 1));
+              };
               reader.onerror = () => reject(new Error('Could not read ' + file.name));
               reader.readAsDataURL(file);
             });
@@ -308,7 +323,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
           return;
         }
         current.content = { ...current.content, attachments: Object.freeze(attachments) };
-        delete current.submissionError;
+        current.submissionError = '';
       } catch (error) {
         current.attachmentError = error instanceof Error ? error.message : String(error);
       } finally {
@@ -320,7 +335,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const current = draft();
       const { attachments } = current.content;
       if (Number.isInteger(index) && index >= 0 && index < attachments.length) {
-        delete current.attachmentError;
+        current.attachmentError = '';
         edit(current, { attachments: Object.freeze(attachments.filter((_, i) => i !== index)) });
       }
     },
@@ -359,16 +374,15 @@ export function createComposerModel(ctx: Context): ComposerModel {
         );
         if (request.aborted) return;
         assertEditable();
-        entry().edit = blank({
-          text,
-          attachments: Object.freeze(attachments.map(identify)),
+        entry().edit = {
+          ...blank({ text, attachments: Object.freeze(attachments.map(identify)) }),
           revision: Object.freeze({
             sourceEntryId: message.id,
             expectedLeafId,
             imageCount,
             missingAttachments: Object.freeze(missingAttachments),
           }),
-        });
+        };
         change(true);
       } catch (error) {
         if (!request.aborted) throw error;
@@ -430,7 +444,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
             current === draft() &&
             !submitted.text &&
             !submitted.attachments.length &&
-            !submitted.revision
+            !owner.edit
           ) {
             edit(
               current,
@@ -438,8 +452,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
                 text: submission.message,
                 attachments: Object.freeze(submission.attachments.map(identify)),
                 options: Object.freeze({
-                  model: submission.model,
-                  thinkingLevel: submission.thinkingLevel,
+                  ...(submission.model === undefined ? {} : { model: submission.model }),
+                  ...(submission.thinkingLevel === undefined ? {} : { thinkingLevel: submission.thinkingLevel }),
                   ...submitted.options,
                 }),
               },

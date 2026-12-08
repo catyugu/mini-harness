@@ -13,15 +13,13 @@ export interface ComposerCommand {
   run?: () => void | Promise<void>;
 }
 
-export interface Suggestion {
+export type Suggestion = {
   label: string;
   description?: string;
   group?: string;
-  icon?: 'file' | 'folder' | 'folder-open';
-  depth?: number;
-  expanded?: boolean;
+  id: string;
   run(complete?: boolean): void;
-}
+} & ({ kind: 'command' } | { kind: 'file' | 'directory-reference'; depth: number } | { kind: 'folder'; depth: number; expanded: boolean });
 export interface Completion {
   query: string;
   signal: AbortSignal;
@@ -50,8 +48,8 @@ export interface ComposerDraft {
   };
   readonly loading: boolean;
   readonly awaitingAcceptance: boolean;
-  readonly attachmentError?: string;
-  readonly submissionError?: string;
+  readonly attachmentError: string;
+  readonly submissionError: string;
 }
 
 export interface ComposerModel {

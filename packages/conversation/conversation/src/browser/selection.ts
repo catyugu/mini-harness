@@ -40,7 +40,7 @@ export class Selection {
   }
 
   scope() {
-    return this.workspace ? { workspaceId: this.workspace, sessionId: this.conversation } : undefined;
+    if (this.workspace) return this.conversation ? { workspaceId: this.workspace, sessionId: this.conversation } : { workspaceId: this.workspace };
   }
 
   selectWorkspace(id: string) {

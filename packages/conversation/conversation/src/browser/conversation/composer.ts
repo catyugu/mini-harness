@@ -67,6 +67,7 @@ export function createComposer(
     const match = /(?:^|\s)([^\s\p{L}\p{N}])([^\s]*)$/u.exec(value.slice(0, cursor));
     if (!match) return;
     const [, marker, query] = match;
+    if (marker === undefined || query === undefined) return;
     if (marker === '@' && query.startsWith('"')) return;
     const tail = /^\S*/.exec(value.slice(cursor))?.[0] ?? '';
     if (marker === '/' && !/^[\w:-]*$/.test(query + tail)) return;
@@ -203,7 +204,7 @@ export function createComposer(
       (event.key === 'Tab' || (event.key === 'Enter' && !model.isCommand()))
     ) {
       event.preventDefault();
-      entries[selected].run(event.key === 'Tab');
+      entries[selected]?.run(event.key === 'Tab');
     } else if (!event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
       form.requestSubmit();

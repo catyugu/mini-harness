@@ -18,7 +18,7 @@ export function fileCompletion(ctx: Context) {
         signal,
       });
       show(
-        paths.map((path) => ({ label: path, icon: 'file', run: () => reference(path) })),
+        paths.map((path) => ({ id: path, label: path, kind: 'file', depth: 0, run: () => reference(path) })),
         'No matching files.',
       );
       return;
@@ -29,11 +29,12 @@ export function fileCompletion(ctx: Context) {
     const options = (path: string, depth = 0): Suggestion[] =>
       (listing.get(path) ?? []).flatMap<Suggestion>((entry) => {
         if (!entry.directory)
-          return [{ label: entry.name, icon: 'file', depth, run: () => reference(entry.path) }];
+          return [{ id: entry.path, label: entry.name, kind: 'file', depth, run: () => reference(entry.path) }];
         const expanded = open.has(entry.path);
         const row: Suggestion = {
+          id: entry.path,
           label: entry.name,
-          icon: expanded ? 'folder-open' : 'folder',
+          kind: 'folder',
           expanded,
           depth,
           run: (complete) => {
@@ -55,8 +56,9 @@ export function fileCompletion(ctx: Context) {
           ? [
               row,
               {
+                id: entry.path + '/',
                 label: 'Reference ' + entry.name + '/',
-                icon: 'folder',
+                kind: 'directory-reference',
                 depth: depth + 1,
                 run: () => reference(entry.path + '/'),
               },
