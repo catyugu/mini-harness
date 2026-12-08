@@ -43,7 +43,14 @@ function fixture(t: TestContext, modules: Record<string, Plugin>, entries: Entry
               id: `profile-scopes/${id}`,
               module: 'cordis:group',
               ...group,
-              ...(group.entries ? { entries: group.entries.map((child) => ({ ...child, id: `profile-scopes/${id}/${child.id}` })) } : {}),
+              ...(group.entries
+                ? {
+                    entries: group.entries.map((child) => ({
+                      ...child,
+                      id: `profile-scopes/${id}/${child.id}`,
+                    })),
+                  }
+                : {}),
             })),
           },
     );
