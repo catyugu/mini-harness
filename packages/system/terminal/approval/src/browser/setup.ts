@@ -12,7 +12,6 @@ const options: { value: ApprovalMode; label: string }[] = [
 
 function registerControl(ctx: Context) {
   const { mode } = ctx.miniApprovals;
-  const config = browserPluginSettings(ctx);
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   ctx.effect(() =>
     ctx.miniSlots.register(
@@ -76,7 +75,6 @@ function registerControl(ctx: Context) {
           if (trigger.disabled && panel.matches(':popover-open')) panel.hidePopover();
         }
         mode.subscribe(render, signal);
-        signal.addEventListener('abort', config.subscribe('defaultMode', render), { once: true });
         render();
         return node;
       },

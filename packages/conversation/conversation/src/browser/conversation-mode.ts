@@ -70,6 +70,9 @@ export function conversationMode<T extends string, View extends string = T>(
   }
   selection.subscribe(selected, ctx.fiber.signal);
   selected();
+  ctx.on('browser/configured', (id) => {
+    if (id === ctx.fiber.entry?.options.id && !selection.activeConversation) changed();
+  });
   ctx.effect(() =>
     ctx.miniProjections.register(projection, {
       async sync(_revision, reconnect, id) {
@@ -79,8 +82,7 @@ export function conversationMode<T extends string, View extends string = T>(
   );
   ctx.on('conversation/initialize', async (workspace, id) => {
     const mode = draftModes.get(workspace);
-    if (mode !== undefined && mode !== initial())
-      await browserRequest(ctx, path(id), payload('PATCH', { mode }));
+    if (mode !== undefined) await browserRequest(ctx, path(id), payload('PATCH', { mode }));
     draftModes.delete(workspace);
   });
   return {

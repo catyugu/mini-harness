@@ -11,6 +11,7 @@ import {
   approvalChoices,
   approvalTimeout,
   type ApprovalChoice,
+  type ApprovalConfig,
   type ApprovalMode,
   type PendingApproval,
 } from './shared/approval.ts';
@@ -23,10 +24,7 @@ export const metadata = { publicConfig: ['defaultMode', 'timeoutMs'] };
 
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
-  const { defaultMode, timeoutMs } = ctx.fiber.effectiveConfig as {
-    defaultMode: ApprovalMode;
-    timeoutMs: number;
-  };
+  const { defaultMode, timeoutMs } = ctx.fiber.effectiveConfig as ApprovalConfig;
   const pending = new Map<string, { key: string; info: PendingApproval; settle(decision: Decision): void }>();
   const getMode = (id: string): ApprovalMode =>
     sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' })[0]?.data ?? 'standard';

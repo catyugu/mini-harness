@@ -24,9 +24,3 @@ export function browserPluginSettings(ctx: Context) {
       }),
   );
 }
-
-declare module 'mini-harness/cordis' {
-  interface Events {
-    'browser/configured'(id: string): void;
-  }
-}
