@@ -2,7 +2,7 @@
 
 Cordis owns composition, service injection, contributions, and plugin resources. Capture the services used by a view at activation and pass them through props or a component closure. React Context is for interaction within a view subtree.
 
-Use named function components and the automatic JSX runtime. Import Hooks and types from `react`. UI Slots owns `createRoot` from `react-dom/client`. A layout primitive can use `createPortal` from `react-dom` when its view needs a separate DOM host. Use native elements, shared controls, and CSS classes.
+Use named function components and the automatic JSX runtime. Import Hooks and types from `react`. UI Slots alone owns `createRoot` from `react-dom/client`. Render each component in its own DOM subtree. Do not use `createPortal`, mount another React root, or move React-managed nodes between DOM containers. Use native popovers and dialogs in the same DOM tree. Use native elements, shared controls, and CSS classes.
 
 | Prefer                                                          | Avoid                                                      |
 | --------------------------------------------------------------- | ---------------------------------------------------------- |

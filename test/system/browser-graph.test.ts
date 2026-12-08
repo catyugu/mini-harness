@@ -53,7 +53,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const { imports }: { imports: Record<string, string> } = JSON.parse(importMap);
   const boot = html.match(/<script type="module" src="([^"]+)"><\/script>/)?.[1];
   assert.ok(boot);
-  const runtime = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'];
+  const runtime = ['react', 'react/jsx-runtime', 'react-dom/client'];
   for (const name of runtime) assert.match(imports[name], /^\/vendor\/react\//);
   const pending = [boot, ...runtime.map((name) => imports[name])];
   for (const { browser } of snapshot.ui) pending.push(browser);

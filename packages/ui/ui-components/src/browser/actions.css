@@ -7,12 +7,38 @@
     gap: var(--space);
   }
 
+  .ui-action-group:not(:has(.ui-action-item > :not([hidden]))),
+  .ui-action-item:not(:has(> :not([hidden]))) {
+    display: none;
+  }
   .ui-action-items {
+    display: flex;
     flex: none;
     gap: inherit;
+    width: max-content;
+    font: inherit;
+    white-space: inherit;
   }
-  .ui-action-items:not(:has(> .ui-action-item:not([hidden]))) {
-    display: none;
+  .ui-action-items:not(:popover-open) {
+    position: static;
+    align-items: center;
+    max-width: none !important;
+    max-height: none !important;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .ui-action-group[data-overflow] > .ui-action-items:not(:popover-open) {
+    position: fixed;
+    inset: 0 auto auto 0 !important;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .ui-action-items:popover-open {
+    align-items: flex-start;
+    flex-direction: column;
   }
   .ui-action-item {
     flex: none;
@@ -27,18 +53,5 @@
   }
   .ui-action-more[aria-expanded='true'] {
     background: var(--hover);
-  }
-  .ui-action-overflow {
-    font: inherit;
-    white-space: inherit;
-    display: flex;
-    align-items: flex-start;
-    flex-direction: column;
-    gap: var(--space);
-    width: max-content;
-  }
-  .ui-action-overflow:not(:popover-open) {
-    visibility: hidden;
-    pointer-events: none;
   }
 }

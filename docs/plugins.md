@@ -4,7 +4,7 @@ Expose compiled JavaScript files in your npm package's `exports`. Declare a serv
 
 ## React browser runtime
 
-The Web host supplies React and React DOM 19.3.1. Import `react`, `react-dom`, and `react-dom/client` by their standard names. TypeScript browser entries use `jsx: "react-jsx"`; the generated `react/jsx-runtime` import resolves through the host too.
+The Web host supplies React and React DOM 19.3.1. Import Hooks and types from `react`. Only UI Slots imports `createRoot` from `react-dom/client`; plugin views render through their registered contribution. TypeScript browser entries use `jsx: "react-jsx"`; the generated `react/jsx-runtime` import resolves through the host too.
 
 Build browser ESM and declare a compatible `mini-harness` peer dependency. Use matching React types in development. If you bundle the plugin, mark the React entry points you use, the automatic JSX runtime, and `mini-harness/*` external. The host Import Map resolves these modules to the shared runtime. See the [installed composer example](examples/browser-panel/web/composer.tsx).
 

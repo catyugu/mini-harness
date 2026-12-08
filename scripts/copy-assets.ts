@@ -37,7 +37,6 @@ const reactOutput = 'dist/vendor/react';
 const reactEntries = {
   react: 'react',
   'react/jsx-runtime': 'jsx-runtime',
-  'react-dom': 'react-dom',
   'react-dom/client': 'react-dom-client',
 };
 const react = await build({

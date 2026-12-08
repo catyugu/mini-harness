@@ -25,6 +25,6 @@ export function Actions({ save }: { save(): void }) {
 | Actions         | `OverflowActions`, `ui-actions`                                                         |
 | Code            | `DiffBlock`, `code-block`                                                               |
 
-Use native elements and the [Theme](../ui-theme/README.md) semantic tokens. Button variants share the normal control size; use `data-size="compact"` for compact controls. Feature views own their own content, event handlers and styles. Use the `miniDialogs` service for confirmations and contributed dialogs. DOM-only renderers such as Markdown use the native `icon` helper. Overflow moves stable React portal containers between the inline row and native popover, preserving mounted controls and focus.
+Use native elements and the [Theme](../ui-theme/README.md) semantic tokens. Button variants share the normal control size; use `data-size="compact"` for compact controls. Feature views own their own content, event handlers and styles. Use the `miniDialogs` service for confirmations and contributed dialogs. DOM-only renderers such as Markdown use the native `icon` helper. When an action group does not fit, its single mounted list opens from an ellipsis button as a native popover. Controls retain their DOM identity, state and focus across resizing.
 
 The `core:components` Entry in the [Web Profile](../../../profiles/web.yml) owns the component styles. [UI Slots](../ui-slots/README.md) manages contribution selection and lifetime. See [UI design rules](../../../docs/code-style/ui-design.md).
