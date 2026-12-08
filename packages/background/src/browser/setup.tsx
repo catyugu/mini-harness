@@ -353,8 +353,7 @@ function setup(ctx: Context) {
               if (visible) {
                 setNow(Date.now());
                 void refresh();
-              }
-              else setExpanded(undefined);
+              } else setExpanded(undefined);
             }}
           >
             <p className="task-notice" role="status">
