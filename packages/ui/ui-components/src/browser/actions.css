@@ -11,34 +11,24 @@
   .ui-action-item:not(:has(> :not([hidden]))) {
     display: none;
   }
-  .ui-action-items {
+  .ui-action-tail:not([popover]) {
+    display: contents;
+  }
+  .ui-action-tail[popover] {
     display: flex;
-    flex: none;
-    gap: inherit;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--gap, var(--space));
     width: max-content;
     font: inherit;
     white-space: inherit;
   }
-  .ui-action-items:not(:popover-open) {
-    position: static;
-    align-items: center;
-    max-width: none !important;
-    max-height: none !important;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    overflow: visible;
-  }
-  .ui-action-group[data-overflow] > .ui-action-items:not(:popover-open) {
-    position: fixed;
-    inset: 0 auto auto 0 !important;
+  .ui-action-tail[popover]:not(:popover-open) {
     visibility: hidden;
     pointer-events: none;
-  }
-  .ui-action-items:popover-open {
-    align-items: flex-start;
-    flex-direction: column;
+    inset: 0 auto auto 0 !important;
+    max-width: none !important;
+    max-height: none !important;
   }
   .ui-action-item {
     flex: none;
@@ -48,6 +38,7 @@
   .ui-action-more {
     flex: none;
     width: 32px;
+    min-width: 32px;
     min-height: 32px;
     padding: 4px;
   }

@@ -63,8 +63,11 @@ export function apply(ctx) {
   await draft.fill('Unsaved input');
   await area.evaluate((node) => (node.style.width = '145px'));
   await expect(more).toBeFocused();
+  await expect(area.getByRole('button', { name: 'A', exact: true })).toBeVisible();
+  await expect(draft).toBeHidden();
   await more.click();
   const overflow = page.getByRole('region', { name: 'More actions' });
+  await expect(overflow.getByRole('button', { name: 'A', exact: true })).toHaveCount(0);
   await expect(overflow.getByRole('textbox', { name: 'Draft' })).toHaveValue('Unsaved input');
   const details = page.getByRole('button', { name: 'Open details' });
   await details.click();
