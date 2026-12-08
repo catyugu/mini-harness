@@ -215,10 +215,7 @@ export class ModelStore implements ModelStorePort {
       return;
     }
     for (const provider of providers)
-      this.refreshStatus(
-        provider,
-        Object.hasOwn(credentials, provider.id) ? credentials[provider.id] : null,
-      );
+      this.refreshStatus(provider, Object.hasOwn(credentials, provider.id) ? credentials[provider.id] : null);
   }
 
   /** Only state changes start checks. Replacements drain their cancelled predecessor. */
@@ -356,7 +353,11 @@ export class ModelStore implements ModelStorePort {
     return builtin.models.map((model) => ({ ...definition(model), templateId: model.id }));
   }
 
-  private commit(id: string, configuration: ProviderConfiguration, change?: { credential: Credential | null }) {
+  private commit(
+    id: string,
+    configuration: ProviderConfiguration,
+    change?: { credential: Credential | null },
+  ) {
     const structural = !isDeepStrictEqual(configuration, this.configuration);
     const providers = structural ? this.buildCatalog(configuration) : undefined;
     if (structural) writeJson(this.file, configuration);
