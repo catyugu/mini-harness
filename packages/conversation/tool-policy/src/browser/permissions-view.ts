@@ -24,13 +24,28 @@ export function registerPermissionsView(ctx: Context) {
           const current = permissions.get();
           const inherited = current === 'inheritedReadOnly';
           const mode = inherited ? 'readOnly' : current;
-          picker.update([
-            { value: 'normal', label: 'Normal', description: inherited ? 'Restricted by a parent conversation' : 'Use enabled tools', disabled: inherited },
-            { value: 'readOnly', label: 'Read-only', description: 'Hide tools requiring normal access', disabled: inherited },
-          ], mode);
+          picker.update(
+            [
+              {
+                value: 'normal',
+                label: 'Normal',
+                description: inherited ? 'Restricted by a parent conversation' : 'Use enabled tools',
+                disabled: inherited,
+              },
+              {
+                value: 'readOnly',
+                label: 'Read-only',
+                description: 'Hide tools requiring normal access',
+                disabled: inherited,
+              },
+            ],
+            mode,
+          );
           trigger.replaceChildren(
             icon(mode === 'normal' ? 'unlock' : 'lock'),
-            document.createTextNode(mode === undefined ? 'Unavailable' : mode === 'normal' ? 'Normal' : 'Read-only'),
+            document.createTextNode(
+              mode === undefined ? 'Unavailable' : mode === 'normal' ? 'Normal' : 'Read-only',
+            ),
             icon('chevron'),
           );
           if (inherited) trigger.title = 'Tool access: Read-only (parent conversation)';

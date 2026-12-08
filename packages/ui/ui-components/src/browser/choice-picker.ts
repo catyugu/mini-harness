@@ -45,7 +45,10 @@ export function choicePicker<T>(
   function showChoices() {
     if (open()) return;
     show();
-    (options[selected]?.disabled ? options.find((option) => !option.disabled) : options[selected] ?? options[0])?.focus();
+    (options[selected]?.disabled
+      ? options.find((option) => !option.disabled)
+      : (options[selected] ?? options[0])
+    )?.focus();
   }
   trigger.onclick = () => {
     if (open()) panel.hidePopover();
@@ -75,7 +78,7 @@ export function choicePicker<T>(
       trigger.disabled = value === undefined;
       if ((node.hidden || trigger.disabled) && open()) panel.hidePopover();
       selected = choices.findIndex((choice) => choice.value === value);
-      const text = value === undefined ? 'Unavailable' : choices[selected]?.label ?? label;
+      const text = value === undefined ? 'Unavailable' : (choices[selected]?.label ?? label);
       if (!customTrigger) trigger.replaceChildren(text, icon('chevron'));
       trigger.title = label + ': ' + text;
       trigger.setAttribute('aria-label', trigger.title);
@@ -103,7 +106,11 @@ export function choicePicker<T>(
         return option;
       });
       panel.replaceChildren(...options);
-      if (open()) (options[selected]?.disabled ? options.find((option) => !option.disabled) : options[selected] ?? options[0])?.focus();
+      if (open())
+        (options[selected]?.disabled
+          ? options.find((option) => !option.disabled)
+          : (options[selected] ?? options[0])
+        )?.focus();
     },
   };
 }

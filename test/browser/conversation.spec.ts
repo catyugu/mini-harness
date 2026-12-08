@@ -245,7 +245,10 @@ export function apply(ctx) {
   await expect(page.locator('[data-sending-mode]')).toHaveAttribute('data-sending-mode', 'interrupt');
 });
 
-test('permission menus close on selection and dismissal and report unavailable access', async ({ page, launch }) => {
+test('permission menus close on selection and dismissal and report unavailable access', async ({
+  page,
+  launch,
+}) => {
   const { host } = await launch();
   await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Permission test');

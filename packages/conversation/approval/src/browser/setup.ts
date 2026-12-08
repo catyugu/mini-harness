@@ -1,11 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import {
-  bindFormSubmit,
-  choicePicker,
-  button,
-  field,
-  iconButton,
-} from '@mini-harness/ui-components';
+import { bindFormSubmit, choicePicker, button, field, iconButton } from '@mini-harness/ui-components';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { mountApprovals } from './approval-panel.ts';
 import { setupApprovalData } from './approval-data.ts';
@@ -29,10 +23,21 @@ function registerControl(ctx: Context) {
         );
         function render() {
           const current = mode.get();
-          picker.update([
-            { value: 'standard', label: 'Ask when needed', description: 'Confirm operations that require approval' },
-            { value: 'automatic', label: 'Auto-approve', description: 'Approve requests without confirmation' },
-          ], current);
+          picker.update(
+            [
+              {
+                value: 'standard',
+                label: 'Ask when needed',
+                description: 'Confirm operations that require approval',
+              },
+              {
+                value: 'automatic',
+                label: 'Auto-approve',
+                description: 'Approve requests without confirmation',
+              },
+            ],
+            current,
+          );
           trigger.dataset.automatic = String(current === 'automatic');
         }
         mode.subscribe(render, signal);
