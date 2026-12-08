@@ -608,8 +608,14 @@ export class SessionRegistry implements Sessions {
       const settled = await Promise.allSettled(
         [...this.resources].map(async (participant) => participant.drain(all)),
       );
-      const errors = settled.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
-      if (errors.length) throw new AggregateError(errors.map(({ reason }) => reason), 'Session resources could not be drained');
+      const errors = settled.filter(
+        (result): result is PromiseRejectedResult => result.status === 'rejected',
+      );
+      if (errors.length)
+        throw new AggregateError(
+          errors.map(({ reason }) => reason),
+          'Session resources could not be drained',
+        );
       await this.transactResources(() => this.deleteRecords(all));
       return all;
     } finally {

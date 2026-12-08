@@ -63,8 +63,14 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
       const settled = await Promise.allSettled(
         [...terminals.values()].filter(({ sessionId }) => !ids || ids.includes(sessionId)).map(close),
       );
-      const errors = settled.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
-      if (errors.length) throw new AggregateError(errors.map(({ reason }) => reason), 'Terminal cleanup failed');
+      const errors = settled.filter(
+        (result): result is PromiseRejectedResult => result.status === 'rejected',
+      );
+      if (errors.length)
+        throw new AggregateError(
+          errors.map(({ reason }) => reason),
+          'Terminal cleanup failed',
+        );
     },
   });
   ctx.on('conversation/permission-changed', (id, mode) => {
