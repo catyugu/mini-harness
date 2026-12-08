@@ -213,9 +213,7 @@ export function createMessageView(
     }
     entry.append(bubble);
     if (!notification) {
-      entry.append(
-        messageFooter(entry, { type: 'user-message', message, rawText: text }, message.timestamp),
-      );
+      entry.append(messageFooter(entry, { type: 'user-message', message, rawText: text }, message.timestamp));
     }
     return entry;
   }
