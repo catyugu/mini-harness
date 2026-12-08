@@ -35,11 +35,20 @@ class ElementStub {
 const element = () => new ElementStub();
 const node = (item: ElementStub) => item as unknown as HTMLElement;
 
-test('slot contributions can precede their owner and survive remount', async () => {
-  const registry = await registryIn();
+test('slot contributions survive remount and disappear when their Fiber unloads', async () => {
+  const ctx = new Context();
+  await ctx.plugin(slots);
+  const registry = ctx.miniSlots;
   const alpha = element(),
     beta = element();
-  const removeAlpha = registry.register('sidebar.actions', node(alpha), { order: 20 });
+  const lifetimes: AbortSignal[] = [];
+  const contributor = ctx.inject(['miniSlots'], (caller) => {
+    caller.miniSlots.register('sidebar.actions', (signal) => {
+      lifetimes.push(signal);
+      return node(alpha);
+    }, { order: 20 });
+  });
+  await contributor;
   const removeBeta = registry.register('sidebar.actions', node(beta), { order: 5 });
   const first = element();
   const stopFirst = registry.define('sidebar.actions', node(first));
@@ -51,39 +60,28 @@ test('slot contributions can precede their owner and survive remount', async () 
   assert.deepEqual(next.children, [beta, alpha]);
   removeBeta();
   assert.deepEqual(next.children, [alpha]);
-  removeAlpha();
+  await contributor.dispose();
   assert.deepEqual(next.children, []);
+  assert.ok(lifetimes.every((signal) => signal.aborted));
   stopNext();
 });
 
-test('owners and contributions have unique identities', async () => {
+test('a single slot rejects conflicting owners and contributions without retaining failed registrations', async () => {
   const registry = await registryIn();
-  const owner = element();
-  const close = registry.define('app.body', node(owner), 'single');
-  assert.throws(() => registry.define('app.body', node(element())), /Duplicate slot owner/);
   const child = element();
   const dispose = registry.register('app.body', node(child));
-  assert.throws(() => registry.register('app.body', node(element())), /Multiple entries/);
-  assert.throws(() => registry.register('app.body', node(child)), /Conflicting contribution priority/);
-  dispose();
-  close();
-  const later = element();
-  const stop = registry.define('app.body', node(later), 'single');
-  assert.deepEqual(later.children, []);
-  stop();
-});
-
-test('a late single owner rejects ambiguous earlier contributions without claiming the outlet', async () => {
-  const registry = await registryIn();
-  const first = registry.register('app.body', node(element()));
   const second = registry.register('app.body', node(element()));
   assert.throws(() => registry.define('app.body', node(element()), 'single'), /Multiple entries/);
   second();
-  const outlet = element();
-  const release = registry.define('app.body', node(outlet), 'single');
-  assert.equal(outlet.children.length, 1);
-  release();
-  first();
+  const owner = element();
+  const close = registry.define('app.body', node(owner), 'single');
+  assert.deepEqual(owner.children, [child]);
+  assert.throws(() => registry.define('app.body', node(element())), /Duplicate slot owner/);
+  assert.throws(() => registry.register('app.body', node(element())), /Multiple entries/);
+  assert.throws(() => registry.register('app.body', node(child)), /Conflicting contribution priority/);
+  dispose();
+  assert.deepEqual(owner.children, []);
+  close();
 });
 
 test('overrides restore the previous contribution and release its node', async () => {
@@ -213,26 +211,4 @@ test('an outlet can place the original ordered nodes across containers without r
   removeAlpha();
   close();
   assert.equal(lifetimes[0]?.aborted, true);
-});
-
-test('disposing a contributor releases its slot mount', async () => {
-  const ctx = new Context();
-  await ctx.plugin(slots);
-  const outlet = element();
-  ctx.miniSlots.define('sidebar.primary', node(outlet));
-  const lifetimes: AbortSignal[] = [];
-  const contributor = ctx.plugin({
-    inject: ['miniSlots'],
-    apply(caller) {
-      caller.miniSlots.register('sidebar.primary', (signal) => {
-        lifetimes.push(signal);
-        return node(element());
-      });
-    },
-  });
-  await contributor;
-  assert.equal(outlet.children.length, 1);
-  await contributor.dispose();
-  assert.equal(outlet.children.length, 0);
-  assert.ok(lifetimes.every((signal) => signal.aborted));
 });

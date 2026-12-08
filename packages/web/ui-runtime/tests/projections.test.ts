@@ -36,15 +36,7 @@ test('browser invalidations reach only registered feature owners and dispose ind
   seen.length = 0;
   await registry.dispatch({
     type: 'snapshot',
-    revisions: {
-      sessions: 5,
-      settings: 2,
-      plugins: 0,
-      models: 0,
-      workspaces: 0,
-      files: 0,
-      queue: 0,
-    },
+    revisions: { sessions: 5, settings: 2 },
   });
   assert.deepEqual(seen, [['settings', 2, true, undefined]]);
 });
@@ -78,15 +70,8 @@ test('disposing an owner cancels a queued invalidation before its fetch begins',
   const registry = new BrowserProjections();
   ctx.provide('miniProjections', Service.track(registry));
   let calls = 0;
-  const owner = ctx.plugin({
-    inject: ['miniProjections'],
-    apply(caller) {
-      caller.miniProjections.register('models', {
-        sync: () => {
-          calls++;
-        },
-      });
-    },
+  const owner = ctx.inject(['miniProjections'], (caller) => {
+    caller.miniProjections.register('models', { sync: () => { calls++; } });
   });
   await owner;
   const pending = registry.dispatch({ type: 'change', domain: 'models', revision: 1 });
