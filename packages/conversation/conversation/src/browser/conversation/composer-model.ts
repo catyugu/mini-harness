@@ -120,17 +120,17 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const visit = selection.signal;
     const workspace = selection.selectedWorkspace;
     const { run, history } = runs.get();
-    if (revision && isRunning(run)) throw new Error('Wait for the current operation to finish.');
+    if (revision && isRunning(run)) return { rejected: 'Wait for the current operation to finish.' };
     if (revision && history?.leafId !== revision.expectedLeafId)
-      throw new Error('History changed; copy your edits or cancel editing.');
-    if (id && !history) throw new Error('Conversation history is unavailable.');
+      return { rejected: 'History changed; copy your edits or cancel editing.' };
+    if (id && !history) return { rejected: 'Conversation history is unavailable.' };
     const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
     const mode = ctx.bail('composer/delivery') ?? input.mode;
     input = { ...input, ...options, ...(mode === undefined ? {} : { mode }) };
     const reason = ctx.bail('composer/before-send', input);
-    if (reason !== undefined) throw new Error(reason);
+    if (reason !== undefined) return { rejected: reason };
     if (!id) {
-      if (!workspace) throw new Error('Add a workspace before starting a conversation.');
+      if (!workspace) return { rejected: 'Add a workspace before starting a conversation.' };
       const origin = 'workspace:' + workspace;
       const owner = entryFor(origin);
       const options: Record<string, unknown> = Object.create(null);
@@ -245,7 +245,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
           removedImages,
         },
       );
-      if (!run || run.inputEntryId !== null) clearAccepted(owner, current, submitted);
+      if (run && 'rejected' in run) {
+        if (submitted === current.content) current.submissionError = run.rejected;
+      } else if (!run || run.inputEntryId !== null) clearAccepted(owner, current, submitted);
       else if (submitted === current.content && run.state === 'failed') current.failedRun = run.id;
     });
   }
@@ -460,7 +462,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
           current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';
           return;
         }
-        await submit(submission, current.content.options);
+        const result = await submit(submission, current.content.options);
+        if (result && 'rejected' in result && submitted === current.content) current.submissionError = result.rejected;
       });
     },
   };

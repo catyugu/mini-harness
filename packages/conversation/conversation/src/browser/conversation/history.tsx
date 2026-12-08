@@ -20,7 +20,7 @@ import { notificationLabel } from './notification.ts';
 import { groupHistory, textOf, type TurnPart } from './timeline.ts';
 
 interface Visit {
-  workspaceId?: string;
+  workspaceId: string | undefined;
   sessionId: string;
   leafId: string | null;
   signal: AbortSignal;
@@ -145,7 +145,7 @@ function RecordView({
   );
 }
 
-function Termination({ run, retry }: { run: RunTermination; retry?: () => void }) {
+function Termination({ run, retry }: { run: RunTermination; retry: (() => void) | undefined }) {
   const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.createdAt)) / 1000;
   const title =
     run.state === 'failed'

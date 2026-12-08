@@ -21,11 +21,7 @@ const setup = async (ctx: Context) => {
   );
   ctx.miniProjections.register('models', state);
   await state.refresh();
-  const models: ModelsData = {
-    get: state.get,
-    subscribe: state.subscribe,
-    refresh: state.refresh,
-  };
+  const models: ModelsData = state;
   ctx.provide('miniModels', models);
   ctx.inject(['miniComposer', 'miniRunProjection', 'miniSlots'], registerModelControls);
   ctx.inject(['miniSettings', 'miniSettingsRegistry', 'miniDialogs'], registerModelSettings);

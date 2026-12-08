@@ -12,12 +12,12 @@ function sizeLabel(size: number) {
 
 function attachmentCardLabel({ name, mimeType, size }: Pick<ViewAttachment, 'name' | 'mimeType' | 'size'>) {
   const pdf = mimeType === 'application/pdf' || /\.pdf$/i.test(name);
-  const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1].toUpperCase();
+  const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase();
   const detail = (pdf ? 'PDF' : (extension ?? 'FILE')) + (size === undefined ? '' : ' · ' + sizeLabel(size));
   return { pdf, detail };
 }
 
-export function FileAttachment({ file, open }: { file: ViewAttachment; open?: () => void }) {
+export function FileAttachment({ file, open }: { file: ViewAttachment; open: (() => void) | undefined }) {
   const label = 'Preview ' + file.name;
   const popup = attachmentPlacement(file.name, file.mimeType) === 'dialog' ? 'dialog' : undefined;
   if (file.data && imageMimeType.test(file.mimeType)) {

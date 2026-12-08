@@ -23,7 +23,7 @@ export class RemoteStore<T> extends EventTarget {
   };
 
   subscribe = (listener: () => void, signal?: AbortSignal) => {
-    this.addEventListener('change', listener, { signal });
+    this.addEventListener('change', listener, signal ? { signal } : undefined);
     return () => this.removeEventListener('change', listener);
   };
 
@@ -49,7 +49,7 @@ export class RemoteStore<T> extends EventTarget {
 
   private schedule() {
     this.pending ??= this.load().finally(() => {
-      this.pending = undefined;
+      delete this.pending;
     });
     return this.pending;
   }

@@ -325,10 +325,8 @@ export function sessionNavigation(ctx: Context) {
         moved.splice(moved.indexOf(id) + Number(side === 'after'), 0, sourceId);
         if (moved.every((id, index) => id === siblings[index])) return;
         const siblingSet = new Set(siblings);
-        let next = 0;
-        void workspaceStore
-          .reorder(workspaces.map(({ id }) => (siblingSet.has(id) ? moved[next++] : id)))
-          .catch(report);
+        const order = moved.values();
+        void workspaceStore.reorder(workspaces.map(({ id }) => siblingSet.has(id) ? order.next().value ?? id : id)).catch(report);
       }
       function workspaceList(branches: WorkspaceBranch[]) {
         return branches.map(({ record, conversations, children }) => {

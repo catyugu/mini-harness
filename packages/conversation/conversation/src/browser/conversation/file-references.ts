@@ -3,7 +3,7 @@ export function references(text: string) {
   const result: { start: number; end: number; path: string }[] = [];
   for (const match of text.matchAll(/(?<!\S)@("(?:\\[^\r\n]|[^"\\\r\n])*")/g)) {
     try {
-      const path: string = JSON.parse(match[1]);
+      const path: string = JSON.parse(match[0].slice(1));
       if (path && !path.includes('\0'))
         result.push({ start: match.index, end: match.index + match[0].length, path });
     } catch {

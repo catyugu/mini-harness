@@ -7,7 +7,7 @@ import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-edi
 
 interface EditorProps {
   ctx: Context;
-  provider?: ProviderInfo;
+  provider: ProviderInfo | undefined;
   protocols: readonly ProtocolInfo[];
   signal: AbortSignal;
   cancel(): void;
@@ -82,7 +82,7 @@ function EditorForm({
   saved,
   chooser,
 }: EditorProps & {
-  selected?: ProviderInfo;
+  selected: ProviderInfo | undefined;
   custom: boolean;
   chooser: ReactNode;
 }) {
