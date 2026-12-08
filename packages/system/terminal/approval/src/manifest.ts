@@ -19,11 +19,14 @@ type Decision = ApprovalChoice | 'automatic' | 'expired' | 'cancelled';
 const modeNamespace = 'approval/mode';
 const grantsNamespace = 'approval/grants';
 
-export const metadata = { publicConfig: ['timeoutMs'] };
+export const metadata = { publicConfig: ['defaultMode', 'timeoutMs'] };
 
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
-  const { timeoutMs } = ctx.fiber.effectiveConfig as { timeoutMs: number };
+  const { defaultMode, timeoutMs } = ctx.fiber.effectiveConfig as {
+    defaultMode: ApprovalMode;
+    timeoutMs: number;
+  };
   const pending = new Map<string, { key: string; info: PendingApproval; settle(decision: Decision): void }>();
   const getMode = (id: string): ApprovalMode =>
     sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' })[0]?.data ?? 'standard';
@@ -149,11 +152,30 @@ function setup(ctx: Context) {
     },
   };
   ctx.provide('harnessApprovals', service);
+  if (defaultMode === 'automatic')
+    ctx.effect(() => {
+      const initialize = (event: Event) => {
+        const id = (event as CustomEvent<string>).detail;
+        if (
+          sessions.get(id)?.origin === null &&
+          !sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' }).length
+        )
+          service.setMode(id, defaultMode);
+      };
+      sessions.events.addEventListener('membership', initialize);
+      return () => sessions.events.removeEventListener('membership', initialize);
+    });
 }
 
 export default {
   Config: defineConfig(
-    Type.Object({ timeoutMs: Type.Integer(approvalTimeout) }, { additionalProperties: false }),
+    Type.Object(
+      {
+        defaultMode: Type.Union([Type.Literal('standard'), Type.Literal('automatic')], { default: 'standard' }),
+        timeoutMs: Type.Integer(approvalTimeout),
+      },
+      { additionalProperties: false },
+    ),
   ),
   inject: ['harnessSessions'],
   provide: ['harnessApprovals'],

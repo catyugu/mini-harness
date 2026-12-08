@@ -51,6 +51,7 @@ export interface SessionHistoryPosition {
 /** The application conversation service. */
 export interface Sessions {
   /**
+   * `membership` carries the session ID after creation or deletion.
    * `change` carries SessionChange and includes log commits after a successful write.
    * `log-fault` carries the session ID after a log failure is recorded.
    */

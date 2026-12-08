@@ -93,6 +93,27 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   assert.deepEqual((await request('/approvals')).body, []);
 });
 
+test('the configured default applies only to new conversations', async (t) => {
+  const { app } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const sessions = ctx.harnessSessions;
+  const existing = sessions.create();
+  await app.runtime.configuration.update({ plugins: [{ id: 'approval', config: { defaultMode: 'automatic' } }] });
+  assert.equal(ctx.harnessApprovals.getMode(existing.id), 'standard');
+  const fresh = sessions.create();
+  assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'automatic');
+  const oldFork = await sessions.fork({ sessionId: existing.id, entryId: null });
+  assert.equal(ctx.harnessApprovals.getMode(oldFork.id), 'standard');
+  await app.runtime.configuration.update({ plugins: [{ id: 'approval', config: { defaultMode: 'standard' } }] });
+  assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'automatic');
+  const fork = await sessions.fork({ sessionId: fresh.id, entryId: null });
+  assert.equal(ctx.harnessApprovals.getMode(fork.id), 'automatic');
+  assert.equal(ctx.harnessApprovals.getMode(sessions.create().id), 'standard');
+  ctx.harnessApprovals.setMode(fresh.id, 'standard');
+  assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'standard');
+  assert.equal(ctx.harnessApprovals.getMode(fork.id), 'automatic');
+});
+
 test(
   'pending approvals hold preaccepted input and new plugin notifications until all settle',
   { timeout: 15000 },
