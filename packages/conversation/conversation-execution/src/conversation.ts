@@ -540,22 +540,20 @@ export class ConversationExecution implements ConversationExecutionPort {
       });
   }
 
-  private projectHistory(id: string, leafId?: string | null) {
+  history(id: string): RunHistory;
+  history(id: string, leafId: string | null): RunHistory;
+  history(id: string, ...position: [] | [leafId: string | null]): RunHistory {
     this.registry.assertAvailable(id);
-    const position = this.registry.historyPosition(id);
+    const history = this.registry.historyPosition(id);
     return this.registry.inspectLog(id, (log) => {
-      const runs = position && this.runHistory(id, position, log);
-      return projectTimeline(log, runs, leafId, this.toolContent(id));
+      const runs = history && this.runHistory(id, history, log);
+      return projectTimeline(log, runs, position.length ? position[0] : log.leafId, this.toolContent(id));
     });
-  }
-
-  history(id: string, leafId?: string | null) {
-    return this.projectHistory(id, leafId);
   }
 
   snapshot(id: string) {
     const active = this.activeRuns.get(id);
-    const history = this.projectHistory(id);
+    const history = this.history(id);
     return {
       ...history,
       ...(active?.activity() ?? { partial: '', records: [] }),

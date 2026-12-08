@@ -54,6 +54,8 @@ export class SessionHistory implements SessionLogReader {
     if (id !== undefined) return recordIn(this.entry(id), namespace);
   }
 
+  branch(): SessionEntry[];
+  branch(leafId: string | null): SessionEntry[];
   branch(leafId: string | null = this.leafId) {
     this.assertAnchor(leafId);
     const entries: SessionEntry[] = [];
@@ -80,13 +82,12 @@ export class SessionHistory implements SessionLogReader {
     return entry !== undefined && isHistoryNode(entry);
   }
 
-  protected assertLeaf(expectedLeafId?: string | null) {
-    if (expectedLeafId !== undefined && expectedLeafId !== this.leafId)
+  protected assertLeaf(expectedLeafId: string | null) {
+    if (expectedLeafId !== this.leafId)
       throw new DomainError('conflict', 'Conversation changed; refresh before editing or selecting history');
   }
 
-  prepare(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
-    this.assertLeaf(expectedLeafId);
+  prepare(event: LogRecord, parentId: string | null) {
     this.assertAnchor(parentId);
     const value = JSON.parse(JSON.stringify(event)) as LogRecord;
     const entry = {

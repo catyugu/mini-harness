@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { SessionHistory, isHistoryNode } from './history.ts';
-import type { LogRecord, SessionCommit, SessionLogPort } from './log-api.ts';
+import type { LogRecord, SessionCommit, SessionEntry, SessionLogPort } from './log-api.ts';
 import type { SessionPersistence, SessionRecord, SessionWriter } from './persistence.ts';
 
 export class SessionLog extends SessionHistory implements SessionLogPort {
@@ -18,31 +18,34 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
     this.writer = persistence.openWriter(session, (entries) => this.loadEntries(entries));
   }
 
-  append(event: LogRecord, expectedLeafId?: string | null) {
+  append(event: LogRecord): SessionEntry;
+  append(event: LogRecord, expectedLeafId: string | null): SessionEntry;
+  append(event: LogRecord, expectedLeafId: string | null = this.leafId) {
     if (event.type === 'branch-selection')
       throw new DomainError('invalid_input', 'Use select to change branches');
-    return this.persist(event, this.leafId, expectedLeafId);
+    this.assertLeaf(expectedLeafId);
+    return this.persist(event, this.leafId);
   }
 
   appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null) {
     if (!isHistoryNode(event)) throw new DomainError('invalid_input', 'Expected a history record');
-    return this.persist(event, parentId, expectedLeafId);
+    this.assertLeaf(expectedLeafId);
+    return this.persist(event, parentId);
   }
 
   select(leafId: string | null, expectedLeafId: string | null) {
     if (this.closed) throw new Error('Session log is closed');
     this.assertLeaf(expectedLeafId);
-    if (leafId !== this.leafId) this.persist({ type: 'branch-selection' }, leafId, expectedLeafId);
+    if (leafId !== this.leafId) this.persist({ type: 'branch-selection' }, leafId);
   }
 
-  private persist(event: LogRecord, parentId: string | null, expectedLeafId?: string | null) {
+  private persist(event: LogRecord, parentId: string | null) {
     if (this.closed) throw new Error('Session log is closed');
     const displayGroup =
       event.displays?.length && event.displayGroup === undefined ? this.displayGroup(event) : undefined;
     const entry = this.prepare(
       displayGroup === undefined ? event : { ...event, displayGroup },
       parentId,
-      expectedLeafId,
     );
     try {
       this.writer.append(entry);

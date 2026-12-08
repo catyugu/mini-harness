@@ -109,7 +109,7 @@ export class SessionRegistry implements Sessions {
       .catch((error) => this.ctx.logger.error(error));
   }
 
-  list(workspaceId?: string | null) {
+  list(workspaceId?: string) {
     return this.state.sessions
       .filter((entry) => workspaceId === undefined || entry.workspaceId === workspaceId)
       .map((entry) => ({ ...entry }));
@@ -182,21 +182,22 @@ export class SessionRegistry implements Sessions {
   }
 
   private newSession(
-    { ownerId = null, title, workspaceId }: SessionCreation,
+    { ownerId, title, workspaceId }: SessionCreation,
     origin: SessionOrigin | null,
   ): SessionRecord {
     this.assertOpen();
     this.assertCatalogValid();
     if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 140))
       throw new DomainError('invalid_input', 'Title must contain 1–140 characters');
-    const owner = ownerId === null ? undefined : this.assertAvailable(ownerId);
-    if (owner && workspaceId !== undefined && workspaceId !== owner.workspaceId)
+    const owner = ownerId === undefined ? undefined : this.assertAvailable(ownerId);
+    const requestedWorkspace = workspaceId === 'unbound' ? null : workspaceId;
+    if (owner && workspaceId !== undefined && requestedWorkspace !== owner.workspaceId)
       throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
     const targetWorkspace = owner
       ? owner.workspaceId
       : workspaceId === undefined
         ? (this.workspaceService()?.defaultId ?? null)
-        : workspaceId;
+        : requestedWorkspace ?? null;
     if (targetWorkspace !== null) {
       const workspaces = this.workspaceService();
       if (!workspaces) throw new DomainError('unavailable', 'Workspace service unavailable');
@@ -209,7 +210,7 @@ export class SessionRegistry implements Sessions {
       title: title?.slice(0, 140) || 'New conversation',
       titleSource: title ? 'manual' : 'auto',
       workspaceId: targetWorkspace,
-      ownerId,
+      ownerId: ownerId ?? null,
       origin: origin === null ? null : Object.freeze({ ...origin }),
       createdAt: new Date().toISOString(),
     };
@@ -237,7 +238,7 @@ export class SessionRegistry implements Sessions {
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
       const { title = source && `Branch · ${source.title}`.slice(0, 140) } = input;
       const session = Object.freeze(
-        this.newSession(source ? { ...input, title, workspaceId: source.workspaceId } : input, origin),
+        this.newSession(source ? { ...input, title, workspaceId: source.workspaceId ?? 'unbound' } : input, origin),
       );
       const history = new SessionHistory(session.id);
       if (origin !== null) {

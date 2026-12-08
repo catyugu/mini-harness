@@ -29,9 +29,10 @@ export interface SessionChange {
 }
 
 export interface SessionCreation {
-  ownerId?: string | null;
+  ownerId?: string;
   title?: string;
-  workspaceId?: string | null;
+  /** Omit to use the owner's or application's default workspace; use 'unbound' for no workspace. */
+  workspaceId?: string;
   options?: Readonly<Record<string, unknown>>;
 }
 
@@ -64,7 +65,7 @@ export interface Sessions {
   get(id: string): SessionRecord | undefined;
   scope(id: string): ScopeKey | undefined;
   runScope(id: string): ScopeKey | undefined;
-  list(workspaceId?: string | null): SessionRecord[];
+  list(workspaceId?: string): SessionRecord[];
   workspacePath(id: string): string | undefined;
   /** Immediate owner first, root last. */
   ancestors(id: string): SessionRecord[];

@@ -90,7 +90,8 @@ export interface ConversationExecutionPort {
   selectBranch(id: string, input: BranchSelectionInput): void;
   /** Read the history position immediately before the Assistant message that issued a tool call. */
   toolCallParent(id: string, runId: string, callId: string): string | null;
-  history(id: string, leafId?: string | null): RunHistory;
+  history(id: string): RunHistory;
+  history(id: string, leafId: string | null): RunHistory;
   snapshot(id: string): RunProjection;
   /** Read one settled run and its answer from the original Assistant message. */
   result(id: string, runId: string): { run: RunInfo; answer?: string } | undefined;

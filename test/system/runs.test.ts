@@ -237,13 +237,13 @@ test(
     execution.send(id, { message: 'Continue' });
     const run = expectPresent(execution.currentRun(id), 'new run');
     const events: RunEvent[] = [];
-    const inputIdentities: { leafId: string; inputEntryId?: string | null }[] = [];
+    const inputIdentities: { leafId: string; inputEntryId: string | null }[] = [];
     const detach = execution.watch(id, run.id, 0, (event) => {
       if (
         event.type === 'branch' &&
         event.entries.some((entry) => entry.type === 'message' && entry.role === 'user')
       ) {
-        inputIdentities.push({ leafId: event.leafId, inputEntryId: execution.info(id)?.inputEntryId });
+        inputIdentities.push({ leafId: event.leafId, inputEntryId: expectPresent(execution.info(id), 'active run').inputEntryId });
       }
       events.push(event);
     });

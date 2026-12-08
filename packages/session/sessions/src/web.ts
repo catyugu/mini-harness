@@ -6,7 +6,7 @@ import type { Sessions } from './records.ts';
 async function createSession(sessions: Sessions, body: RouteRequest['body'], workspaceId?: string) {
   const input = await body();
   const requested: unknown = workspaceId ?? input?.workspaceId;
-  if (requested != null && typeof requested !== 'string')
+  if (requested !== undefined && typeof requested !== 'string')
     throw new HttpError('invalid_input', 'Invalid workspace ID');
   const options: unknown = input?.options;
   if (options !== undefined && (!options || typeof options !== 'object' || Array.isArray(options)))
