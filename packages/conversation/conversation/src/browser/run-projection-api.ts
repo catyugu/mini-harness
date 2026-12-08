@@ -38,7 +38,6 @@ export interface RunProjection {
   subscribe(listener: () => void, signal?: AbortSignal): () => void;
   getPartial(): Readonly<PartialReply>;
   subscribePartial(listener: () => void): () => void;
-  refresh(): Promise<boolean>;
   submit(id: string, input: RunSubmission & { target: NonNullable<RunSubmission['target']> }): Promise<void>;
   revise(id: string, input: RevisionInput): Promise<RunInfo>;
   selectBranch(id: string, input: BranchSelectionInput): Promise<void>;

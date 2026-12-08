@@ -35,24 +35,28 @@ const emptyProjection = (visit: Visit | undefined): ProjectionContent => ({
   queue: [],
 });
 
+interface Loading {
+  kind: 'loading';
+  again: boolean;
+  done: Promise<void>;
+}
+
 interface Visit {
   id: string;
   signal: AbortSignal;
-  reloadRequested: boolean;
-  queueRequest?: AbortController;
-  pending?: Promise<boolean>;
-  observing: boolean;
-  cancelling?: symbol;
+  phase: 'idle' | 'observing' | Loading;
+  queueRequest: AbortController | undefined;
+  cancelling: symbol | undefined;
 }
 
 function activity(visit: Visit | undefined, state: ProjectionContent): RunProjectionState['activity'] {
   if (visit?.cancelling) return 'cancelling';
-  return visit?.observing && state.connectionError ? 'reconnecting' : 'idle';
+  return visit?.phase === 'observing' && state.connectionError ? 'reconnecting' : 'idle';
 }
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function snapshotState({ timeline, leafId, model, thinkingLevel, partial, records }: ReplaySnapshot) {
+function snapshotState({ timeline, leafId, model, thinkingLevel, records }: ReplaySnapshot) {
   return {
     history: {
       state: 'ready',
@@ -63,7 +67,6 @@ function snapshotState({ timeline, leafId, model, thinkingLevel, partial, record
         ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
       },
     } satisfies HistorySnapshot,
-    ...resetPartial(partial),
     records,
   };
 }
@@ -88,38 +91,25 @@ export function createRunProjection(ctx: Context): RunProjection {
     return {
       id,
       signal: AbortSignal.any([selection.signal, lifetime]),
-      reloadRequested: false,
-      observing: false,
+      phase: 'idle',
+      queueRequest: undefined,
+      cancelling: undefined,
     };
   }
 
-  function replace(content: ProjectionContent, reply = partial) {
-    const next = {
-      ...content,
-      activity: activity(visit, content),
-      mutating: !!visit && mutations.has(visit.id),
-    };
-    const changed =
-      next.history !== state.history ||
-      next.run !== state.run ||
-      next.records !== state.records ||
-      next.queue !== state.queue ||
-      next.activity !== state.activity ||
-      next.mutating !== state.mutating ||
-      next.connectionError !== state.connectionError;
+  function publish(patch?: Partial<ProjectionContent>, reply = partial) {
     const streamed = reply.partial !== partial.partial || reply.partialId !== partial.partialId;
-    if (changed) state = next;
     if (streamed) partial = reply;
-    if (changed) events.dispatchEvent(new Event('change'));
+    if (patch) {
+      state = {
+        ...state,
+        ...patch,
+        activity: activity(visit, { ...state, ...patch }),
+        mutating: !!visit && mutations.has(visit.id),
+      };
+      events.dispatchEvent(new Event('change'));
+    }
     if (streamed) events.dispatchEvent(new Event('partial'));
-  }
-
-  function update({
-    partial: text = partial.partial,
-    partialId = partial.partialId,
-    ...patch
-  }: Partial<ProjectionContent & PartialReply>) {
-    replace({ ...state, ...patch }, { partial: text, partialId });
   }
 
   function accept(event: RunEvent) {
@@ -132,29 +122,37 @@ export function createRunProjection(ctx: Context): RunProjection {
           const index = timeline.findIndex(({ type, id }) => type === entry.type && id === entry.id);
           timeline.splice(index < 0 ? timeline.length : index, index < 0 ? 0 : 1, entry);
         }
-        const activity = applyActivity({ ...state, ...partial }, event);
-        update({
-          history: {
-            ...history,
-            data: { ...(event.selection ?? history.data), timeline, leafId: event.leafId },
+        const next = applyActivity({ records: state.records, partial: partial.partial }, event);
+        publish(
+          {
+            history: {
+              ...history,
+              data: { ...(event.selection ?? history.data), timeline, leafId: event.leafId },
+            },
+            records: next.records ?? state.records,
           },
-          ...activity,
-          ...(partial.partial && activity.partial === '' ? resetPartial() : {}),
-        });
+          partial.partial && next.partial === '' ? resetPartial() : partial,
+        );
         break;
       }
       case 'snapshot':
-        update({ ...snapshotState(event), run: isRunning(event.run) ? event.run : state.run });
+        publish({ ...snapshotState(event), run: isRunning(event.run) ? event.run : state.run }, resetPartial(event.partial));
         break;
       case 'run':
-        if (isRunning(event.run)) update({ run: event.run });
-        else if (partial.partial) update(resetPartial());
+        if (isRunning(event.run)) publish({ run: event.run });
+        else if (partial.partial) publish(undefined, resetPartial());
         break;
       case 'assistant-start':
-        update({ ...applyActivity({ ...state, ...partial }, event), partialId: Symbol() });
+        publish(undefined, resetPartial());
         break;
-      default:
-        update(applyActivity({ ...state, ...partial }, event));
+      case 'delta':
+        publish(undefined, { ...partial, partial: partial.partial + event.text });
+        break;
+      case 'record-update': {
+        const { records } = applyActivity({ records: state.records, partial: partial.partial }, event);
+        if (records) publish({ records });
+        break;
+      }
     }
   }
 
@@ -171,80 +169,87 @@ export function createRunProjection(ctx: Context): RunProjection {
             terminal = event.run;
           accept(event);
         },
-        (connectionError) => update({ connectionError }),
+        (connectionError) => publish({ connectionError }),
       );
     } catch (error) {
-      current.observing = false;
-      delete current.cancelling;
-      if (!signal.aborted) update({ connectionError: errorMessage(error) });
+      current.phase = 'idle';
+      current.cancelling = undefined;
+      if (!signal.aborted) publish({ connectionError: errorMessage(error) });
       return;
     }
-    current.observing = false;
+    current.phase = 'idle';
     if (signal.aborted) return;
-    if (!(await refresh()) && !signal.aborted) {
-      delete current.cancelling;
-      update({ ...resetPartial(), records: [], run: terminal, connectionError: undefined });
+    await refresh();
+    if (!signal.aborted && state.history.error !== undefined) {
+      current.cancelling = undefined;
+      publish({ records: [], run: terminal, connectionError: undefined }, resetPartial());
     }
   }
 
-  async function load(current: Visit) {
+  async function load(current: Visit, loading: Loading) {
     const { id, signal } = current;
     try {
       for (;;) {
-        current.reloadRequested = false;
+        loading.again = false;
         const queueRequest = current.queueRequest;
         const item = await readProjection(id, signal);
-        if (signal.aborted) return false;
+        if (signal.aborted) return;
         const active = item.run && isRunning(item.run) ? item.run : undefined;
         // Active replay covers changes after the snapshot's cursor. Settled history cannot catch up that way.
-        if (!active && current.reloadRequested) continue;
+        if (!active && loading.again) continue;
         const sameRun = active && active.id === state.run?.id;
-        if (!sameRun) delete current.cancelling;
-        current.observing = !!active;
-        update({
+        if (!sameRun) current.cancelling = undefined;
+        current.phase = active ? 'observing' : 'idle';
+        publish({
           ...snapshotState(item),
           run: item.run,
           queue: queueRequest === current.queueRequest ? item.queue : state.queue,
           connectionError: sameRun ? state.connectionError : undefined,
-        });
+        }, resetPartial(item.partial));
         if (active && !signal.aborted) void follow(current, active);
-        return true;
+        return;
       }
     } catch (error) {
+      current.phase = 'idle';
       if (!signal.aborted) {
         const history = state.history;
-        update({
+        publish({
           history:
             history.state === 'ready'
               ? { ...history, error: errorMessage(error) }
               : { state: 'failed', error: errorMessage(error) },
         });
       }
-      return false;
     }
   }
 
-  function refresh() {
+  async function refresh() {
     const current = visit;
-    if (!current || current.signal.aborted) return Promise.resolve(false);
-    if (current.observing) return Promise.resolve(true);
-    current.reloadRequested = true;
-    return (current.pending ??= load(current).finally(() => {
-      delete current.pending;
-    }));
+    if (!current || current.signal.aborted || current.phase === 'observing') return;
+    if (current.phase !== 'idle') {
+      current.phase.again = true;
+      return current.phase.done;
+    }
+    const loading: Loading = {
+      kind: 'loading',
+      again: false,
+      done: Promise.resolve().then(() => load(current, loading)),
+    };
+    current.phase = loading;
+    return loading.done;
   }
 
   async function mutate<T>(id: string, operation: () => Promise<T>): Promise<T> {
     if (mutations.has(id)) throw new Error('Wait for the current conversation operation to finish.');
     mutations.add(id);
-    replace(state);
+    publish({});
     try {
       const result = await operation();
       if (visit?.id === id) await refresh();
       return result;
     } finally {
       mutations.delete(id);
-      replace(state);
+      publish({});
     }
   }
 
@@ -255,7 +260,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     const signal = AbortSignal.any([current.signal, controller.signal]);
     try {
       const queue = await request(signal);
-      if (!signal.aborted) update({ queue });
+      if (!signal.aborted) publish({ queue });
     } catch (error) {
       if (!signal.aborted) throw error;
     }
@@ -264,7 +269,7 @@ export function createRunProjection(ctx: Context): RunProjection {
   ctx.on('selection/changed', () => {
     if (visit ? !visit.signal.aborted : !selection.activeConversation) return;
     visit = selectedVisit();
-    replace(emptyProjection(visit), resetPartial());
+    publish(emptyProjection(visit), resetPartial());
     void refresh();
   });
   sessions.subscribe(() => {
@@ -291,7 +296,6 @@ export function createRunProjection(ctx: Context): RunProjection {
     subscribe: (listener, signal) => subscribe('change', listener, signal),
     getPartial: () => partial,
     subscribePartial: (listener) => subscribe('partial', listener),
-    refresh,
     async submit(id, input) {
       await mutate(id, () => sendInput(id, input));
     },
@@ -306,16 +310,16 @@ export function createRunProjection(ctx: Context): RunProjection {
       const request = Symbol();
       const currentRequest = () => !current.signal.aborted && current.cancelling === request;
       const clear = () => {
-        delete current.cancelling;
-        replace(state);
+        current.cancelling = undefined;
+        publish({});
       };
       current.cancelling = request;
-      replace(state);
+      publish({});
       try {
         const { cancelled } = await stopRun(current.id, run.id);
         if (!currentRequest()) return;
         if (!cancelled) clear();
-        if (!current.observing) await refresh();
+        if (current.phase !== 'observing') await refresh();
       } catch (error) {
         if (currentRequest()) {
           clear();

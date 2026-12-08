@@ -128,7 +128,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const workspace = selection.selectedWorkspace;
     const { run, history } = runs.get();
     if (id && history.state !== 'ready') return 'Conversation history is unavailable.';
-    const target = isRunning(run) && run ? { runId: run.id } : { leafId: history.data?.leafId ?? null };
+    const target = run && isRunning(run) ? { runId: run.id } : { leafId: history.data?.leafId ?? null };
     const reason = ctx.bail('composer/before-send', input);
     if (reason !== undefined) return reason;
     if (!id) {
@@ -234,8 +234,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
         )
       : [];
     if (!text.trim() && !attachments.length && (revision?.imageCount ?? 0) === removedImages.length) return;
-    const input = submission({ message: text, attachments }, submitted.options);
     await withSubmission(owner, current, async (reject) => {
+      const input = submission({ message: text, attachments }, submitted.options);
       if (!revision) {
         const issue = await sendMessage(owner, input);
         if (issue !== undefined) return reject(issue);

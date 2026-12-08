@@ -71,7 +71,7 @@ function registerSettings(ctx: Context) {
           const selected = options.find(({ value }) => value === data.get('defaultMode'));
           if (!selected) throw new Error('Invalid approval mode');
           await config.patch({ defaultMode: selected.value, timeoutMs: Number(data.get('timeoutMs')) });
-        }
+        }}
       >
         <label className="ui-field">
           <span>Default approval mode</span>

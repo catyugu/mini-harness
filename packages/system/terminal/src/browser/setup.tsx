@@ -49,7 +49,7 @@ function registerConfiguration(ctx: Context) {
             timeoutMs: Number(data.get('timeoutMs')),
             maxOutputBytes: Number(data.get('maxOutputBytes')),
           });
-        }
+        }}
       >
         <p className="hint">
           Commands run with your user permissions. Dangerous commands follow the Approval policy when enabled.
