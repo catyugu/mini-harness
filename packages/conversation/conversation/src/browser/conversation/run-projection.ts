@@ -23,8 +23,12 @@ type ProjectionContent = Omit<RunProjectionState, 'status' | 'mutating'>;
 
 const resetPartial = (partial = '') => ({ partial, partialId: Symbol() });
 const emptyProjection = (): ProjectionContent => ({
-  history: undefined, run: undefined, loadError: undefined, connectionError: undefined,
-  records: [], queue: [],
+  history: undefined,
+  run: undefined,
+  loadError: undefined,
+  connectionError: undefined,
+  records: [],
+  queue: [],
 });
 
 interface Visit {
@@ -48,7 +52,8 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 function snapshotState({ timeline, leafId, model, thinkingLevel, partial, records }: ReplaySnapshot) {
   return {
     history: {
-      timeline, leafId,
+      timeline,
+      leafId,
       ...(model ? { model } : {}),
       ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
     },
@@ -88,9 +93,14 @@ export function createRunProjection(ctx: Context): RunProjection {
       status: status(visit, content),
       mutating: !!visit && mutations.has(visit.id),
     };
-    const changed = next.history !== state.history || next.run !== state.run ||
-      next.records !== state.records || next.queue !== state.queue || next.status !== state.status ||
-      next.mutating !== state.mutating || next.loadError !== state.loadError ||
+    const changed =
+      next.history !== state.history ||
+      next.run !== state.run ||
+      next.records !== state.records ||
+      next.queue !== state.queue ||
+      next.status !== state.status ||
+      next.mutating !== state.mutating ||
+      next.loadError !== state.loadError ||
       next.connectionError !== state.connectionError;
     const streamed = reply.partial !== partial.partial || reply.partialId !== partial.partialId;
     if (changed) state = next;
@@ -99,7 +109,11 @@ export function createRunProjection(ctx: Context): RunProjection {
     if (streamed) events.dispatchEvent(new Event('partial'));
   }
 
-  function update({ partial: text = partial.partial, partialId = partial.partialId, ...patch }: Partial<ProjectionContent & PartialReply>) {
+  function update({
+    partial: text = partial.partial,
+    partialId = partial.partialId,
+    ...patch
+  }: Partial<ProjectionContent & PartialReply>) {
     replace({ ...state, ...patch }, { partial: text, partialId });
   }
 
