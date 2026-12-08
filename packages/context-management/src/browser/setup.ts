@@ -265,7 +265,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     render();
     return row;
   };
-  ctx.effect(() => ctx.miniSlots.register('conversation.composer-footer', statistics));
+  ctx.miniSlots.register('conversation.composer-footer', statistics);
 
   const compactConversation = async () => {
     const sessionId = active();
@@ -279,79 +279,75 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     if (!compacted && !visit.aborted) ctx.emit('conversation/feedback', 'Nothing to compact.');
   };
 
-  ctx.effect(() =>
-    ctx.miniSlots.register(
-      'conversation.composer',
-      (signal) => {
-        const node = document.createElement('div');
-        const trigger = iconButton('Context settings', 'settings');
-        const panel = document.createElement('div');
-        panel.className = 'ui-popover context-details';
-        panel.setAttribute('popover', 'auto');
-        panel.setAttribute('role', 'dialog');
-        panel.setAttribute('aria-label', 'Context settings');
-        node.append(trigger, panel);
-        const show = bindPopover(trigger, panel, signal, { width: 300, prefer: 'above' });
-        const draft = () => {
-          const key = workspace();
-          return key ? drafts.get(key) : undefined;
-        };
-        const currentSettings = () => state?.settings ?? draft() ?? defaults();
-        trigger.onclick = () => {
+  ctx.miniSlots.register(
+    'conversation.composer',
+    (signal) => {
+      const node = document.createElement('div');
+      const trigger = iconButton('Context settings', 'settings');
+      const panel = document.createElement('div');
+      panel.className = 'ui-popover context-details';
+      panel.setAttribute('popover', 'auto');
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-label', 'Context settings');
+      node.append(trigger, panel);
+      const show = bindPopover(trigger, panel, signal, { width: 300, prefer: 'above' });
+      const draft = () => {
+        const key = workspace();
+        return key ? drafts.get(key) : undefined;
+      };
+      const currentSettings = () => state?.settings ?? draft() ?? defaults();
+      trigger.onclick = () => {
+        if (panel.matches(':popover-open')) panel.hidePopover();
+        else {
+          form.update(currentSettings());
+          show();
+        }
+      };
+      const form = settingsForm(ctx, signal, write, async () => {
+        await write(null);
+        return currentSettings();
+      });
+      panel.append(form.node);
+      let shownId = active();
+      let shownWorkspace = workspace();
+      const render = () => {
+        const id = active();
+        const key = workspace();
+        trigger.disabled =
+          Boolean(id && !state) ||
+          runs.get().status === 'loading' ||
+          Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance);
+        if (shownId !== id || shownWorkspace !== key) {
+          shownId = id;
+          shownWorkspace = key;
           if (panel.matches(':popover-open')) panel.hidePopover();
-          else {
-            form.update(currentSettings());
-            show();
-          }
-        };
-        const form = settingsForm(ctx, signal, write, async () => {
-          await write(null);
-          return currentSettings();
-        });
-        panel.append(form.node);
-        let shownId = active();
-        let shownWorkspace = workspace();
-        const render = () => {
-          const id = active();
-          const key = workspace();
-          trigger.disabled =
-            Boolean(id && !state) ||
-            runs.get().status === 'loading' ||
-            Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance);
-          if (shownId !== id || shownWorkspace !== key) {
-            shownId = id;
-            shownWorkspace = key;
-            if (panel.matches(':popover-open')) panel.hidePopover();
-          }
-          form.reset.disabled = !(id ? state?.customized : draft());
-        };
-        updates.addEventListener('change', render, { signal });
-        render();
-        return node;
-      },
-      { order: 10 },
-    ),
+        }
+        form.reset.disabled = !(id ? state?.customized : draft());
+      };
+      updates.addEventListener('change', render, { signal });
+      render();
+      return node;
+    },
+    { order: 10 },
   );
 
   ctx.inject(['miniMessages'], (history) => {
-    history.effect(() =>
-      history.miniMessages.registerTurnFooter('token-usage', ({ sessionId, messageId, signal }) => {
-        const usage = detail('Turn token usage', signal);
-        usage.node.className = 'turn-usage';
-        const list = document.createElement('dl');
-        usage.panel.append(list);
-        const render = () => {
-          const total = sessionId === active() ? state?.assistantUsage[messageId] : undefined;
-          usage.node.hidden = !total;
-          if (!total) return;
-          usage.trigger.textContent = short.format(totalInput(total) + total.output) + ' tok';
-          showUsage(list, total);
-        };
-        updates.addEventListener('change', render, { signal });
-        render();
-        return usage.node;
-      }),
-    );
+    history.miniMessages.registerTurnFooter('token-usage', ({ sessionId, messageId, signal }) => {
+      const usage = detail('Turn token usage', signal);
+      usage.node.className = 'turn-usage';
+      const list = document.createElement('dl');
+      usage.panel.append(list);
+      const render = () => {
+        const total = sessionId === active() ? state?.assistantUsage[messageId] : undefined;
+        usage.node.hidden = !total;
+        if (!total) return;
+        usage.trigger.textContent = short.format(totalInput(total) + total.output) + ' tok';
+        showUsage(list, total);
+      };
+      updates.addEventListener('change', render, { signal });
+      render();
+      return usage.node;
+    });
   });
   ctx.inject(['miniComposer'], (composer) => {
     composer.on('composer/changed', publish);
@@ -361,7 +357,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       description: 'Summarize earlier messages to free context',
       run: compactConversation,
     };
-    composer.effect(() => composer.miniComposer.command(compact));
+    composer.miniComposer.command(compact);
   });
 }
 
@@ -377,7 +373,7 @@ function setup(ctx: Context) {
       renderMarkdown(body, record.content);
       return recordRow(record.title, body);
     };
-    history.effect(() => history.miniMessages.registerRecord('context-management', 'checkpoint', checkpoint));
+    history.miniMessages.registerRecord('context-management', 'checkpoint', checkpoint);
   });
   ctx.inject(['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'miniSelection'], (stats) =>
     mountStats(stats, () => defaults),
@@ -387,7 +383,6 @@ function setup(ctx: Context) {
     const read = () => profileSettings(ctx);
     settings.miniSettingsRegistry.registerSection(
       { id: 'context', title: 'Context', icon: 'file-text', order: 40 },
-      settings.fiber.signal,
     );
     const contribution: SettingsContribution = {
       id: 'context-management',
@@ -409,9 +404,7 @@ function setup(ctx: Context) {
         return form.node;
       },
     };
-    settings.effect(() =>
-      settings.miniSettingsRegistry.register(browserPluginId(ctx), contribution, configuration),
-    );
+    settings.miniSettingsRegistry.register(browserPluginId(ctx), contribution, configuration);
   });
 }
 

@@ -25,7 +25,5 @@ export function apply(ctx: Context) {
     mode.onchange = () => void settings.patch({ mode: mode.value });
     return mode;
   };
-  ctx.effect(() =>
-    ctx.miniSlots.register('conversation.composer-policy', renderPolicy, { key: 'example-tool-policy' }),
-  );
+  ctx.miniSlots.register('conversation.composer-policy', renderPolicy, { key: 'example-tool-policy' });
 }

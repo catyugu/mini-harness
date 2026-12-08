@@ -1,17 +1,14 @@
-import type { Context } from 'mini-harness/cordis';
+import { Service, type Context } from 'mini-harness/cordis';
 import { icon } from '@mini-harness/ui-components';
 import { closeOnBackdrop, fromMarkup, required, scopedElements } from '@mini-harness/ui-components';
 
 import { SettingsRegistry } from './registry.ts';
 
 function setup(ctx: Context) {
-  const registry = new SettingsRegistry(ctx);
-  registry.registerSection(
-    { id: 'general', title: 'General', icon: 'settings', order: 10 },
-    ctx.fiber.signal,
-  );
-  const layout = ctx.miniLayout;
+  const registry = Service.track(new SettingsRegistry(ctx));
   ctx.provide('miniSettingsRegistry', registry);
+  ctx.miniSettingsRegistry.registerSection({ id: 'general', title: 'General', icon: 'settings', order: 10 });
+  const layout = ctx.miniLayout;
   const settings = mountSettings(ctx, registry);
   ctx.provide('miniSettings', settings);
   const launcher = fromMarkup<HTMLButtonElement>(
@@ -21,7 +18,7 @@ function setup(ctx: Context) {
     layout.closeDrawer();
     settings.open();
   };
-  ctx.effect(() => ctx.miniSlots.register('sidebar.footer', launcher));
+  ctx.miniSlots.register('sidebar.footer', launcher);
 }
 
 function mountSettings(ctx: Context, registry: SettingsRegistry) {
@@ -48,7 +45,7 @@ function mountSettings(ctx: Context, registry: SettingsRegistry) {
   close.append(icon('close'));
   close.onclick = () => panel.close();
   back.prepend(icon('chevron'));
-  ctx.effect(() => ctx.miniSlots.register('dialog.root', panel));
+  ctx.miniSlots.register('dialog.root', panel);
   closeOnBackdrop(panel);
   const pages = new Map<
     string,

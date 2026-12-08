@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import { Service, type Context } from 'mini-harness/cordis';
 import { onView } from '@mini-harness/ui-runtime/view-events';
 import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { PluginSettingsRenderer, SettingsContribution, SettingsSection } from './api.ts';
@@ -15,18 +15,20 @@ export class SettingsRegistry {
   private readonly details = new Map<string, PluginSettingsRenderer>();
 
   registerPlugin(owner: string, render: PluginSettingsRenderer) {
-    if (this.details.has(owner)) throw new Error('Duplicate plugin settings renderer: ' + owner);
-    this.details.set(owner, render);
-    void this.ctx
-      .parallel('settings/plugin-renderers-changed')
-      .catch((error) => this.ctx.logger.error(error));
-    return () => {
-      if (this.details.get(owner) !== render) return;
-      this.details.delete(owner);
+    return Service.caller(this).effect(() => {
+      if (this.details.has(owner)) throw new Error('Duplicate plugin settings renderer: ' + owner);
+      this.details.set(owner, render);
       void this.ctx
         .parallel('settings/plugin-renderers-changed')
         .catch((error) => this.ctx.logger.error(error));
-    };
+      return () => {
+        if (this.details.get(owner) !== render) return;
+        this.details.delete(owner);
+        void this.ctx
+          .parallel('settings/plugin-renderers-changed')
+          .catch((error) => this.ctx.logger.error(error));
+      };
+    });
   }
 
   hasPlugin(owner: string) {
@@ -66,7 +68,9 @@ export class SettingsRegistry {
   private readonly definitions = new Map<string, SettingsSection>();
   private readonly entries = new Map<string, Entry>();
 
-  registerSection({ id, ...metadata }: SettingsSection, signal: AbortSignal) {
+  registerSection({ id, ...metadata }: SettingsSection) {
+    const owner = Service.caller(this);
+    const signal = owner.fiber.signal;
     if (!validId.test(id) || this.definitions.has(id))
       throw new Error('Invalid or duplicate settings section: ' + id);
     signal.throwIfAborted();
@@ -77,43 +81,43 @@ export class SettingsRegistry {
       this.definitions.set(id, { ...next, id });
       this.sectionsChanged();
     };
-    update(metadata);
-    signal.addEventListener(
-      'abort',
-      () => {
+    owner.effect(() => {
+      update(metadata);
+      return () => {
         this.definitions.delete(id);
         this.sectionsChanged();
-      },
-      { once: true },
-    );
+      };
+    });
     return update;
   }
 
   register(owner: string, contribution: SettingsContribution, configuration: BrowserPluginSettings) {
-    const { id, sectionId, order = 0, render } = contribution;
-    const key = owner + '/' + id;
-    if (!validId.test(id) || !validId.test(sectionId) || !Number.isFinite(order))
-      throw new Error('Invalid settings contribution: ' + key);
-    if (this.entries.has(key)) throw new Error('Duplicate settings contribution: ' + key);
-    const lifetime = new AbortController();
-    const { signal } = lifetime;
-    try {
-      const node = render({
-        signal,
-        configuration,
-        bind: (control, field, binding) => bindControl(configuration, signal, control, field, binding),
-      });
-      this.entries.set(key, { sectionId, order, node });
-      this.sectionsChanged();
-    } catch (error) {
-      lifetime.abort();
-      throw error;
-    }
-    return () => {
-      if (!this.entries.delete(key)) return;
-      lifetime.abort();
-      this.sectionsChanged();
-    };
+    return Service.caller(this).effect(() => {
+      const { id, sectionId, order = 0, render } = contribution;
+      const key = owner + '/' + id;
+      if (!validId.test(id) || !validId.test(sectionId) || !Number.isFinite(order))
+        throw new Error('Invalid settings contribution: ' + key);
+      if (this.entries.has(key)) throw new Error('Duplicate settings contribution: ' + key);
+      const lifetime = new AbortController();
+      const { signal } = lifetime;
+      try {
+        const node = render({
+          signal,
+          configuration,
+          bind: (control, field, binding) => bindControl(configuration, signal, control, field, binding),
+        });
+        this.entries.set(key, { sectionId, order, node });
+        this.sectionsChanged();
+      } catch (error) {
+        lifetime.abort();
+        throw error;
+      }
+      return () => {
+        if (!this.entries.delete(key)) return;
+        lifetime.abort();
+        this.sectionsChanged();
+      };
+    });
   }
 
   private sectionsChanged() {

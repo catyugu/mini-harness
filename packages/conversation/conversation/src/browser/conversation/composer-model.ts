@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import { Service, type Context } from 'mini-harness/cordis';
 import { attachmentLimits, decodedSize, imageMimeType } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
@@ -81,14 +81,6 @@ export function createComposerModel(ctx: Context): ComposerModel {
     }
     if (entry() === owner) change();
   }
-  const register: ComposerModel['command'] = (command) => {
-    const dispose = commands.register(command);
-    change();
-    return () => {
-      dispose();
-      change();
-    };
-  };
   async function submit(
     input: RunSubmission,
     options: ModelOptions,
@@ -316,8 +308,18 @@ export function createComposerModel(ctx: Context): ComposerModel {
     },
     matchCommands: (query) => commands.match(query),
     completer: (trigger) => completions.get(trigger),
-    command: register,
+    command(command) {
+      return Service.caller(this).effect(() => {
+        const dispose = commands.register(command);
+        change();
+        return () => {
+          dispose();
+          change();
+        };
+      });
+    },
     completion(trigger, complete) {
+      return Service.caller(this).effect(() => {
       if (trigger === '/' || !/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
         throw new Error('Invalid or duplicate completion trigger: ' + trigger);
       completions.set(trigger, complete);
@@ -326,6 +328,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         completions.delete(trigger);
         change();
       };
+      });
     },
     send,
     async retry() {

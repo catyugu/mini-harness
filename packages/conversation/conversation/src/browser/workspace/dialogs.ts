@@ -24,8 +24,7 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
   browseActions.className = 'ui-actions';
   browseActions.append(up, go);
   form.append(field('Absolute directory path', path), browseActions, list, status, register);
-  const { node: picker, dispose: disposePicker } = ctx.miniDialogs.create('Add workspace', form);
-  ctx.effect(() => disposePicker);
+  const { node: picker } = ctx.miniDialogs.create('Add workspace', form);
   let selected: (record: WorkspaceRecord) => void;
   let browsing: AbortController;
   picker.addEventListener('close', () => browsing?.abort());
@@ -101,8 +100,7 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
   rename.type = 'submit';
   actions.append(cancel, rename);
   editForm.append(name, editStatus, actions);
-  const { node: editor, dispose: disposeEditor } = ctx.miniDialogs.create('Rename workspace', editForm);
-  ctx.effect(() => disposeEditor);
+  const { node: editor } = ctx.miniDialogs.create('Rename workspace', editForm);
   editor.classList.add('workspace-rename-dialog');
   let editing: WorkspaceRecord;
   cancel.onclick = () => editor.close();

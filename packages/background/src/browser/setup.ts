@@ -358,7 +358,7 @@ function setup(ctx: Context) {
     }
   }
 
-  ctx.effect(() => ctx.miniSlots.register('header.actions', container));
+  ctx.miniSlots.register('header.actions', container);
   ctx.effect(() =>
     ctx.miniProjections.register('background', {
       sync(_revision, reconnect, id) {
@@ -417,20 +417,18 @@ function setup(ctx: Context) {
     update();
     return node;
   };
-  ctx.effect(() =>
-    ctx.miniMessages.registerRecord(
-      toolRecordOwner,
-      'start_background',
-      toolCard({
-        output: receipt,
-        status: ({ details }) => {
-          if (details?.state !== 'accepted') return;
-          const node = document.createElement('span');
-          node.textContent = 'Accepted';
-          return node;
-        },
-      }),
-    ),
+  ctx.miniMessages.registerRecord(
+    toolRecordOwner,
+    'start_background',
+    toolCard({
+      output: receipt,
+      status: ({ details }) => {
+        if (details?.state !== 'accepted') return;
+        const node = document.createElement('span');
+        node.textContent = 'Accepted';
+        return node;
+      },
+    }),
   );
   void refresh();
 }

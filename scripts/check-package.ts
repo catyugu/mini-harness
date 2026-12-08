@@ -262,9 +262,9 @@ async function checkPackage() {
       };
       ctx.harnessUpgrades.register('/api/example/updates', upgrade);
 
-      ctx.effect(() => ctx.miniSlots.register('example.panel', render, { key: 'example' }));
+      ctx.miniSlots.register('example.panel', render, { key: 'example' });
       // @ts-expect-error The contribution must be an element or a renderer.
-      ctx.effect(() => ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' }));
+      ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' });
       const tabs: RightTabsPort = ctx.miniTabs;
       ctx.on('layout/tab-scope-changed', () => tabs.inspect('Preview', document.createElement('div'), ctx.fiber.signal));
       const composer: ComposerModel = ctx.miniComposer;

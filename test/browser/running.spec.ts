@@ -43,21 +43,21 @@ test('live Markdown survives reconnection and history remounting, then finalizes
         `
 export const inject = ['miniRunProjection', 'miniSlots'];
 export function apply(ctx) {
-  const remove = ctx.effect(() => ctx.miniSlots.register('conversation.history', signal => {
+  const remove = ctx.miniSlots.register('conversation.history', signal => {
     const node = document.createElement('div');
     node.setAttribute('aria-label', 'Replacement history');
     const render = () => { node.textContent = ctx.miniRunProjection.get().partial; };
     ctx.miniRunProjection.subscribe(['partial', 'history'], render, signal);
     render();
     return node;
-  }, { key: 'history', priority: 1 }));
+  }, { key: 'history', priority: 1 });
   window.addEventListener('restore-history', remove, { once: true, signal: ctx.fiber.signal });
   window.addEventListener('replace-composer', () => {
-    const restore = ctx.effect(() => ctx.miniSlots.register('conversation.composer-view', () => {
+    const restore = ctx.miniSlots.register('conversation.composer-view', () => {
       const node = document.createElement('div');
       node.textContent = 'Replacement composer';
       return node;
-    }, { key: 'composer', priority: 1 }));
+    }, { key: 'composer', priority: 1 });
     window.addEventListener('restore-composer', restore, { once: true, signal: ctx.fiber.signal });
   }, { signal: ctx.fiber.signal });
 }

@@ -14,30 +14,28 @@ const options: { value: ApprovalMode; label: string }[] = [
 function registerControl(ctx: Context) {
   const { mode } = ctx.miniApprovals;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
-  ctx.effect(() =>
-    ctx.miniSlots.register(
-      'conversation.composer',
-      (signal) => {
-        const picker = choicePicker<ApprovalMode>(
-          'Approval',
-          (value) => {
-            if (value !== mode.get()) void mode.set(value).catch(report);
-          },
-          signal,
-          (trigger) => {
-            trigger.className = 'icon-button';
-            trigger.replaceChildren(icon('shield'));
-          },
-        );
-        const render = () => picker.update(options, mode.get());
-        onView(ctx, signal, 'conversation/mode-changed', (endpoint) => {
-          if (endpoint === 'approval-mode') render();
-        });
-        render();
-        return picker.node;
-      },
-      { key: 'approval', order: -100 },
-    ),
+  ctx.miniSlots.register(
+    'conversation.composer',
+    (signal) => {
+      const picker = choicePicker<ApprovalMode>(
+        'Approval',
+        (value) => {
+          if (value !== mode.get()) void mode.set(value).catch(report);
+        },
+        signal,
+        (trigger) => {
+          trigger.className = 'icon-button';
+          trigger.replaceChildren(icon('shield'));
+        },
+      );
+      const render = () => picker.update(options, mode.get());
+      onView(ctx, signal, 'conversation/mode-changed', (endpoint) => {
+        if (endpoint === 'approval-mode') render();
+      });
+      render();
+      return picker.node;
+    },
+    { key: 'approval', order: -100 },
   );
 }
 
@@ -64,35 +62,33 @@ export function registerApprovals(ctx: Context) {
 
 function registerSettings(ctx: Context) {
   const config = browserPluginSettings(ctx);
-  ctx.effect(() =>
-    ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
-      const form = document.createElement('form');
-      form.className = 'ui-stack';
-      const mode = document.createElement('select');
-      for (const { value, label } of options) mode.add(new Option(label, value));
-      mode.value = config.get<ApprovalMode>('defaultMode');
-      const input = document.createElement('input');
-      input.type = 'number';
-      input.required = true;
-      input.min = String(approvalTimeout.minimum);
-      input.max = String(approvalTimeout.maximum);
-      input.valueAsNumber = config.get<number>('timeoutMs');
-      const save = button('Save configuration', 'primary');
-      save.type = 'submit';
-      form.append(
-        field('Default approval mode', mode),
-        field('Approval timeout (ms)', input),
+  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
+    const form = document.createElement('form');
+    form.className = 'ui-stack';
+    const mode = document.createElement('select');
+    for (const { value, label } of options) mode.add(new Option(label, value));
+    mode.value = config.get<ApprovalMode>('defaultMode');
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.required = true;
+    input.min = String(approvalTimeout.minimum);
+    input.max = String(approvalTimeout.maximum);
+    input.valueAsNumber = config.get<number>('timeoutMs');
+    const save = button('Save configuration', 'primary');
+    save.type = 'submit';
+    form.append(
+      field('Default approval mode', mode),
+      field('Approval timeout (ms)', input),
+      save,
+      bindFormSubmit(
+        form,
         save,
-        bindFormSubmit(
-          form,
-          save,
-          () => config.patch({ defaultMode: mode.value, timeoutMs: input.valueAsNumber }),
-          'Saved.',
-        ),
-      );
-      return form;
-    }),
-  );
+        () => config.patch({ defaultMode: mode.value, timeoutMs: input.valueAsNumber }),
+        'Saved.',
+      ),
+    );
+    return form;
+  });
 }
 
 export default {

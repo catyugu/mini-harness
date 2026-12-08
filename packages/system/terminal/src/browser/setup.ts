@@ -9,24 +9,22 @@ import { shellLimits } from '../shared/limits.ts';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
-  ctx.effect(() =>
-    ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), (signal) => {
-      const container = document.createElement('div');
-      const status = document.createElement('p');
-      status.className = 'hint';
-      status.setAttribute('role', 'status');
-      status.textContent = 'Loading interpreters…';
-      container.append(status);
-      void browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal })
-        .then((shells) => {
-          if (!signal.aborted) container.replaceChildren(configurationForm(configuration, shells));
-        })
-        .catch((error) => {
-          if (!signal.aborted) status.textContent = String(error);
-        });
-      return container;
-    }),
-  );
+  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), (signal) => {
+    const container = document.createElement('div');
+    const status = document.createElement('p');
+    status.className = 'hint';
+    status.setAttribute('role', 'status');
+    status.textContent = 'Loading interpreters…';
+    container.append(status);
+    void browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal })
+      .then((shells) => {
+        if (!signal.aborted) container.replaceChildren(configurationForm(configuration, shells));
+      })
+      .catch((error) => {
+        if (!signal.aborted) status.textContent = String(error);
+      });
+    return container;
+  });
 }
 
 function caption(title: string, description: string) {
@@ -165,30 +163,24 @@ function renderDiagnostics({ details }: ToolView) {
 }
 
 function registerToolViews(ctx: Context) {
-  ctx.effect(() =>
-    ctx.miniMessages.registerRecord(
-      toolRecordOwner,
-      'shell',
-      toolCard({
-        output: renderResult,
-        summary: renderExitCode,
-      }),
-    ),
+  ctx.miniMessages.registerRecord(
+    toolRecordOwner,
+    'shell',
+    toolCard({
+      output: renderResult,
+      summary: renderExitCode,
+    }),
   );
   for (const name of ['terminal_send', 'terminal_read']) {
-    ctx.effect(() =>
-      ctx.miniMessages.registerRecord(toolRecordOwner, name, toolCard({ output: renderTerminalOutput })),
-    );
+    ctx.miniMessages.registerRecord(toolRecordOwner, name, toolCard({ output: renderTerminalOutput }));
   }
   for (const [field, render] of Object.entries({
     input: renderInput,
     summary: renderExitCode,
     diagnostics: renderDiagnostics,
   })) {
-    ctx.effect(() =>
-      ctx.miniMessages.registerRecord(toolRecordOwner, field + ':shell', ({ content }) =>
-        render(content as ToolView),
-      ),
+    ctx.miniMessages.registerRecord(toolRecordOwner, field + ':shell', ({ content }) =>
+      render(content as ToolView),
     );
   }
 }

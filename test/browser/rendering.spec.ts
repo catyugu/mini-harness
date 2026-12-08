@@ -142,13 +142,13 @@ Below display math`,
     export const inject = ["miniMessages"];
 
     export const apply = (ctx) => {
-          ctx.effect(() => ctx.miniMessages.registerRecord(toolRecordOwner, 'ls', toolCard({ output: (_tool, signal) => {
+          ctx.miniMessages.registerRecord(toolRecordOwner, 'ls', toolCard({ output: (_tool, signal) => {
             document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers ?? 0) + 1);
             signal.addEventListener('abort', () => {
               document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers) - 1);
             }, { once: true });
             throw new Error('broken fixture tool renderer');
-          } })));
+          } }));
         };
     `,
       );

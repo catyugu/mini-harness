@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SlotRegistry } from '../src/browser/registry.ts';
+import { Context } from 'mini-harness/cordis';
+import slots from '../src/browser/setup.ts';
+
+async function registryIn() {
+  const ctx = new Context();
+  await ctx.plugin(slots);
+  return ctx.miniSlots;
+}
 
 class ElementStub {
   children: ElementStub[] = [];
@@ -28,8 +35,8 @@ class ElementStub {
 const element = () => new ElementStub();
 const node = (item: ElementStub) => item as unknown as HTMLElement;
 
-test('slot contributions can precede their owner and survive remount', () => {
-  const registry = new SlotRegistry();
+test('slot contributions can precede their owner and survive remount', async () => {
+  const registry = await registryIn();
   const alpha = element(),
     beta = element();
   const removeAlpha = registry.register('sidebar.actions', node(alpha), { order: 20 });
@@ -49,8 +56,8 @@ test('slot contributions can precede their owner and survive remount', () => {
   stopNext();
 });
 
-test('owners and contributions have unique identities', () => {
-  const registry = new SlotRegistry();
+test('owners and contributions have unique identities', async () => {
+  const registry = await registryIn();
   const owner = element();
   const close = registry.define('app.body', node(owner), 'single');
   assert.throws(() => registry.define('app.body', node(element())), /Duplicate slot owner/);
@@ -66,8 +73,8 @@ test('owners and contributions have unique identities', () => {
   stop();
 });
 
-test('a late single owner rejects ambiguous earlier contributions without claiming the outlet', () => {
-  const registry = new SlotRegistry();
+test('a late single owner rejects ambiguous earlier contributions without claiming the outlet', async () => {
+  const registry = await registryIn();
   const first = registry.register('app.body', node(element()));
   const second = registry.register('app.body', node(element()));
   assert.throws(() => registry.define('app.body', node(element()), 'single'), /Multiple entries/);
@@ -79,8 +86,8 @@ test('a late single owner rejects ambiguous earlier contributions without claimi
   first();
 });
 
-test('overrides restore the previous contribution and release its node', () => {
-  const registry = new SlotRegistry();
+test('overrides restore the previous contribution and release its node', async () => {
+  const registry = await registryIn();
   const outlet = element(),
     base = element(),
     replacement = element(),
@@ -119,8 +126,8 @@ test('overrides restore the previous contribution and release its node', () => {
   assert.ok(lifetimes.every(({ aborted }) => aborted));
 });
 
-test('a failed keyed replacement retains the mounted instance', () => {
-  const registry = new SlotRegistry();
+test('a failed keyed replacement retains the mounted instance', async () => {
+  const registry = await registryIn();
   const outlet = element(),
     preferred = element();
   const stop = registry.define('sidebar.primary', node(outlet));
@@ -150,8 +157,8 @@ test('a failed keyed replacement retains the mounted instance', () => {
   assert.equal(lifetime?.aborted, true);
 });
 
-test('keyed priority is independent of display order and activation order', () => {
-  const registry = new SlotRegistry();
+test('keyed priority is independent of display order and activation order', async () => {
+  const registry = await registryIn();
   const outlet = element(),
     base = element(),
     replacement = element(),
@@ -175,8 +182,8 @@ test('keyed priority is independent of display order and activation order', () =
   stop();
 });
 
-test('an outlet can place the original ordered nodes across containers without remounting', () => {
-  const registry = new SlotRegistry();
+test('an outlet can place the original ordered nodes across containers without remounting', async () => {
+  const registry = await registryIn();
   const inline = element(),
     overflow = element(),
     alpha = element(),
@@ -206,4 +213,26 @@ test('an outlet can place the original ordered nodes across containers without r
   removeAlpha();
   close();
   assert.equal(lifetimes[0]?.aborted, true);
+});
+
+test('disposing a contributor releases its slot mount', async () => {
+  const ctx = new Context();
+  await ctx.plugin(slots);
+  const outlet = element();
+  ctx.miniSlots.define('sidebar.primary', node(outlet));
+  const lifetimes: AbortSignal[] = [];
+  const contributor = ctx.plugin({
+    inject: ['miniSlots'],
+    apply(caller) {
+      caller.miniSlots.register('sidebar.primary', (signal) => {
+        lifetimes.push(signal);
+        return node(element());
+      });
+    },
+  });
+  await contributor;
+  assert.equal(outlet.children.length, 1);
+  await contributor.dispose();
+  assert.equal(outlet.children.length, 0);
+  assert.ok(lifetimes.every((signal) => signal.aborted));
 });

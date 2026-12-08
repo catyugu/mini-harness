@@ -42,7 +42,14 @@ test('configured scopes share application resource owners', async (t) => {
       }),
       /has been registered/,
     );
-    assert.equal(root.harnessProfileScopes.context(address).get(service), root.get(service));
+    const scoped = root.harnessProfileScopes.context(address);
+    if (service === 'harnessSessions') {
+      const registry = expectPresent(scoped.get('harnessSessions'), 'scoped session registry');
+      assert.equal(registry.scope(session.id), root.harnessSessions.scope(session.id));
+      assert.deepEqual(registry.get(session.id), root.harnessSessions.get(session.id));
+    } else {
+      assert.equal(scoped.get(service), root.get(service));
+    }
   }
   assert.equal(root.harnessSessions.get(session.id)?.workspaceId, workspace);
 });

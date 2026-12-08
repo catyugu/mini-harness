@@ -1,7 +1,8 @@
 /** Browser-facing slot registry: declarations and contributions have independent lifetimes.
  * Contributions can arrive before their owner and are restored when an owner remounts.
- * The registry has no knowledge of business features or Cordis.
+ * Cordis owns declarations and contributions; the registry owns their mounted views.
  */
+import { Service } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { SlotOptions, SlotKind, SlotName, SlotRenderer } from './api.ts';
 
@@ -30,26 +31,28 @@ export class SlotRegistry {
     outlet: HTMLElement | ((nodes: readonly HTMLElement[]) => void),
     kind: SlotKind = 'list',
   ): () => void {
-    if (this.owners.has(name)) throw new Error('Duplicate slot owner: ' + name);
-    if (typeof outlet !== 'function' && outlet.childElementCount)
-      throw new Error('Slot outlet must start empty: ' + name);
-    const place =
-      typeof outlet === 'function' ? outlet : (nodes: readonly HTMLElement[]) => placeNodes(outlet, nodes);
-    const owner: Outlet = { place, kind, active: new Map() };
-    this.owners.set(name, owner);
-    const dispose = () => {
-      if (this.owners.get(name) !== owner) return;
-      this.owners.delete(name);
-      for (const [entry, active] of owner.active) this.unmount(owner, entry, active);
-      owner.place([]);
-    };
-    try {
-      this.render(name);
-    } catch (error) {
-      dispose();
-      throw error;
-    }
-    return dispose;
+    return Service.caller(this).effect(() => {
+      if (this.owners.has(name)) throw new Error('Duplicate slot owner: ' + name);
+      if (typeof outlet !== 'function' && outlet.childElementCount)
+        throw new Error('Slot outlet must start empty: ' + name);
+      const place =
+        typeof outlet === 'function' ? outlet : (nodes: readonly HTMLElement[]) => placeNodes(outlet, nodes);
+      const owner: Outlet = { place, kind, active: new Map() };
+      this.owners.set(name, owner);
+      const dispose = () => {
+        if (this.owners.get(name) !== owner) return;
+        this.owners.delete(name);
+        for (const [entry, active] of owner.active) this.unmount(owner, entry, active);
+        owner.place([]);
+      };
+      try {
+        this.render(name);
+      } catch (error) {
+        dispose();
+        throw error;
+      }
+      return dispose;
+    });
   }
 
   register(
@@ -57,24 +60,26 @@ export class SlotRegistry {
     contribution: HTMLElement | SlotRenderer,
     { key, order = 0, priority = 0 }: SlotOptions = {},
   ): () => void {
-    const entries = this.entries.get(name) ?? new KeyedRegistry<SlotKey, Entry>();
-    const render = typeof contribution === 'function' ? contribution : () => contribution;
-    const identity = key ?? contribution;
-    const remove = entries.add(identity, { render, order }, priority);
-    this.entries.set(name, entries);
-    const dispose = () => {
-      const prior = entries.get(identity);
-      remove();
-      if (this.entries.get(name) === entries && !entries.size) this.entries.delete(name);
-      if (prior !== entries.get(identity)) this.render(name);
-    };
-    try {
-      this.render(name);
-    } catch (error) {
-      dispose();
-      throw error;
-    }
-    return dispose;
+    return Service.caller(this).effect(() => {
+      const entries = this.entries.get(name) ?? new KeyedRegistry<SlotKey, Entry>();
+      const render = typeof contribution === 'function' ? contribution : () => contribution;
+      const identity = key ?? contribution;
+      const remove = entries.add(identity, { render, order }, priority);
+      this.entries.set(name, entries);
+      const dispose = () => {
+        const prior = entries.get(identity);
+        remove();
+        if (this.entries.get(name) === entries && !entries.size) this.entries.delete(name);
+        if (prior !== entries.get(identity)) this.render(name);
+      };
+      try {
+        this.render(name);
+      } catch (error) {
+        dispose();
+        throw error;
+      }
+      return dispose;
+    });
   }
 
   private mount(render: SlotRenderer): Mounted {

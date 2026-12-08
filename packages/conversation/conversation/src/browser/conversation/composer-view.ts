@@ -125,9 +125,7 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
 }
 
 export function registerComposer(ctx: Context) {
-  ctx.effect(() =>
-    ctx.miniSlots.register('conversation.composer-view', (signal) => mountComposer(ctx, signal), {
-      key: 'composer',
-    }),
-  );
+  ctx.miniSlots.register('conversation.composer-view', (signal) => mountComposer(ctx, signal), {
+    key: 'composer',
+  });
 }

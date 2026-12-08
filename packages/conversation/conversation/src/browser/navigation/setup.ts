@@ -4,18 +4,16 @@ import { exportSessions, sessionNavigation } from '../navigation.ts';
 export function registerNavigation(ctx: Context) {
   const { miniSelection: state, miniSessions: sessions } = ctx;
   ctx.inject(['miniComposer'], (composer) => {
-    composer.effect(() =>
-      composer.miniComposer.command({
-        name: 'export',
-        group: 'Conversation',
-        description: 'Export the current conversation',
-        run() {
-          const id = state.activeConversation;
-          if (!id) throw new Error('Open a conversation to export it.');
-          return exportSessions(sessions, [id], composer.fiber.signal);
-        },
-      }),
-    );
+    composer.miniComposer.command({
+      name: 'export',
+      group: 'Conversation',
+      description: 'Export the current conversation',
+      run() {
+        const id = state.activeConversation;
+        if (!id) throw new Error('Open a conversation to export it.');
+        return exportSessions(sessions, [id], composer.fiber.signal);
+      },
+    });
   });
   sessionNavigation(ctx);
 }

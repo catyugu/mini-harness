@@ -61,7 +61,5 @@ export function replaceComposer(ctx: Context) {
     render();
     return form;
   };
-  ctx.effect(() =>
-    ctx.miniSlots.register('conversation.composer-view', renderComposer, { key: 'composer', priority: 1 }),
-  );
+  ctx.miniSlots.register('conversation.composer-view', renderComposer, { key: 'composer', priority: 1 });
 }

@@ -201,7 +201,7 @@ export const inject = [
 ];
 
 export function apply(ctx) {
-  ctx.effect(() => ctx.miniSlots.register('app.body', (signal) => {
+  ctx.miniSlots.register('app.body', (signal) => {
     const view = document.createElement('section');
     const send = document.createElement('button');
     const response = document.createElement('output');
@@ -224,7 +224,7 @@ export function apply(ctx) {
     send.disabled = !ctx.miniModels.get().models.some((model) => model.configured);
     view.append(send, response);
     return view;
-  }));
+  });
 }
 `,
       );
