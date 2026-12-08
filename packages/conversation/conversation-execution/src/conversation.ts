@@ -320,7 +320,14 @@ export class ConversationExecution implements ConversationExecutionPort {
       messageId,
       record: inboxRecord({
         type: 'enqueue',
-        item: { ...prepared, id: messageId, mode, origin, ...(model === undefined ? {} : { model }), ...(thinkingLevel === undefined ? {} : { thinkingLevel }) },
+        item: {
+          ...prepared,
+          id: messageId,
+          mode,
+          origin,
+          ...(model === undefined ? {} : { model }),
+          ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
+        },
       }),
       attachments: files,
     };

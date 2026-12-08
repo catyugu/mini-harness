@@ -32,7 +32,9 @@ export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
     data: event,
     ...(event.type === 'enqueue'
       ? { key: 'input:' + event.item.id, attachments: event.item.original.attachments.map(({ id }) => id) }
-      : event.type === 'fail' ? { key: 'failure:' + event.runId } : {}),
+      : event.type === 'fail'
+        ? { key: 'failure:' + event.runId }
+        : {}),
   };
 }
 

@@ -100,7 +100,11 @@ export async function requestModel(
         ...(message?.usage ? { usage: message.usage } : {}),
       };
     }
-    recordAttempt?.({ elapsedMs: performance.now() - started, ...(firstTokenMs === undefined ? {} : { firstTokenMs }), ...(message.usage ? { usage: message.usage } : {}) });
+    recordAttempt?.({
+      elapsedMs: performance.now() - started,
+      ...(firstTokenMs === undefined ? {} : { firstTokenMs }),
+      ...(message.usage ? { usage: message.usage } : {}),
+    });
     if (message.stopReason !== 'error' || streamed || message.content.length || signal.aborted)
       return message;
     if (attempt >= 3) return message;

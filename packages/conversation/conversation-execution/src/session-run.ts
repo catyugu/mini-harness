@@ -146,7 +146,9 @@ async function runAgent(
       metadata,
     }));
     const systemPrompt =
-      (await ctx.get('harnessPrompt')?.build({ sessionId: id, ...(cwd === undefined ? {} : { cwd }), tools: metadata, signal })) ?? '';
+      (await ctx
+        .get('harnessPrompt')
+        ?.build({ sessionId: id, ...(cwd === undefined ? {} : { cwd }), tools: metadata, signal })) ?? '';
     const messages = await projectMessages(modelMessages(log), signal);
     const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));
@@ -205,7 +207,8 @@ async function runAgent(
           return undefined;
         },
         update: (call, update) => {
-          if (!toolTransforms().length) publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });
+          if (!toolTransforms().length)
+            publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });
         },
         write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
         async deliver(output, toolSignal) {
