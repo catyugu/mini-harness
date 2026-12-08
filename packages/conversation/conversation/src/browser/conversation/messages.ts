@@ -115,14 +115,13 @@ export function createMessageView(
       group.className = 'message-actions';
       group.setAttribute('role', 'group');
       group.setAttribute('aria-label', 'Message actions');
-    }
-    let time = group.querySelector('time');
-    if (!time) {
-      time = document.createElement('time');
+      const time = document.createElement('time');
       time.className = 'message-time';
-      group.append(time);
+      const metadata = document.createElement('div');
+      metadata.className = 'message-metadata';
+      group.append(time, metadata);
     }
-    updateTimestamp(time, timestamp);
+    updateTimestamp(required(group.querySelector<HTMLTimeElement>(':scope > time')), timestamp);
     return group;
   }
 
@@ -446,8 +445,9 @@ export function createMessageView(
             if (sessionId) {
               let rendered = footers.get(wrapper);
               if (!rendered) footers.set(wrapper, (rendered = new Map()));
-              const inline: HTMLElement[] = [];
-              for (const render of extensions.turnFooters()) {
+              const metadata = required(group.querySelector<HTMLElement>(':scope > .message-metadata'));
+              const active = new Set(extensions.turnFooters());
+              for (const render of active) {
                 let node = rendered.get(render);
                 if (!node) {
                   const lifetime = new AbortController();
@@ -456,20 +456,19 @@ export function createMessageView(
                     node = render(context);
                     rendered.set(render, node);
                     resources.set(node, lifetime);
+                    metadata.append(node);
                   } catch (error) {
                     lifetime.abort();
                     console.error('Conversation extension failed', error);
                     continue;
                   }
                 }
-                inline.push(node);
               }
-              for (const [render, node] of rendered) if (!inline.includes(node)) rendered.delete(render);
-              reconcile(group, [
-                required(group.querySelector('time')),
-                ...inline,
-                ...group.querySelectorAll<HTMLElement>('[data-message-action]'),
-              ]);
+              for (const [render, node] of rendered) {
+                if (active.has(render)) continue;
+                remove(node);
+                rendered.delete(render);
+              }
             }
           }
           reconcile(wrapper, children);
