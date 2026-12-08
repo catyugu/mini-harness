@@ -441,10 +441,12 @@ export function createMessageView(
           }
           children.push(...reply.map(renderPart));
           if (row.target) {
-            children.push(messageActions(wrapper, row.target, row.target.messages.at(-1)!.timestamp));
+            const group = messageActions(wrapper, row.target, row.target.messages.at(-1)!.timestamp);
+            children.push(group);
             if (sessionId) {
               let rendered = footers.get(wrapper);
               if (!rendered) footers.set(wrapper, (rendered = new Map()));
+              const inline: HTMLElement[] = [];
               for (const render of extensions.turnFooters()) {
                 let node = rendered.get(render);
                 if (!node) {
@@ -460,9 +462,18 @@ export function createMessageView(
                     continue;
                   }
                 }
-                children.push(node);
+                inline.push(node);
               }
-              for (const [render, node] of rendered) if (!children.includes(node)) rendered.delete(render);
+              for (const [render, node] of rendered) {
+                if (inline.includes(node)) continue;
+                remove(node);
+                rendered.delete(render);
+              }
+              let previous = required(group.querySelector('time')) as HTMLElement;
+              for (const node of inline) {
+                if (previous.nextSibling !== node) previous.after(node);
+                previous = node;
+              }
             }
           }
           reconcile(wrapper, children);
