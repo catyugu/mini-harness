@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
-import { registerConfiguration } from './configuration.ts';
+import { registerConfiguration } from './configuration.tsx';
 import type { Context } from 'mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation-execution/stream';
 import { Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
@@ -86,7 +86,7 @@ const setup = (ctx: Context) => {
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
   const activeSession = () => selection.activeConversation;
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'header.context',
     function Ancestors({ signal }) {
       useSyncExternalStore(subscribeSessions, sessions.get);
@@ -122,7 +122,7 @@ const setup = (ctx: Context) => {
     { key: 'parent-conversations' },
   );
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'header.actions',
     function Subagents({ signal }) {
       const entries = useSyncExternalStore(subscribeSessions, sessions.get);

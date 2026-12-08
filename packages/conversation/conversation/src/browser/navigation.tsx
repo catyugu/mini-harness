@@ -175,7 +175,7 @@ export function sessionNavigation(ctx: Context) {
     },
   );
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'sidebar.navigation',
     function Navigation({ signal }) {
       const sessions = useSyncExternalStore(subscribeSessions, sessionStore.get);

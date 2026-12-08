@@ -14,9 +14,9 @@
     "./sdk/models": "./src/server/api.ts",
     "./sdk/models/catalog": "./src/shared/catalog.ts",
     "./sdk/models/selection": "./src/server/selection.ts",
-    "./browser/model-picker": "./src/browser/model-picker.ts",
+    "./browser/model-picker": "./src/browser/model-picker-view.tsx",
     "./sdk/models/browser": "./src/browser/api.ts",
-    "./sdk/models/model-picker": "./src/browser/model-picker.ts",
+    "./sdk/models/model-picker": "./src/browser/model-picker-view.tsx",
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
@@ -24,6 +24,7 @@
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*"
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1"
   }
 }

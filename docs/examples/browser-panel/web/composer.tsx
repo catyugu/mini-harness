@@ -7,7 +7,7 @@ export function replaceComposer(ctx: Context) {
   const subscribeStatus = (listener: () => void) => runs.subscribe(['status'], listener);
   const readStatus = () => runs.get().status;
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'conversation.composer-view',
     function ReplacementComposer({ signal }) {
       const { text, attachments, loading, awaitingAcceptance } = useSyncExternalStore(

@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
 
@@ -11,25 +12,22 @@ export interface SettingsSection {
 export interface SettingsContext {
   readonly signal: AbortSignal;
   readonly configuration: BrowserPluginSettings;
-  /** Keep a control synchronized and return its inline error status. */
-  bind<T>(
-    control: HTMLInputElement | HTMLSelectElement,
-    key: string,
-    binding: {
-      read(value: T): void;
-      write(): T;
-    },
-  ): HTMLElement;
 }
 
 export interface SettingsContribution {
   id: string;
   sectionId: string;
   order?: number;
-  render(context: SettingsContext): HTMLElement;
+  View: ComponentType<SettingsContext>;
 }
 
-export type PluginSettingsRenderer = (signal: AbortSignal) => HTMLElement;
+export type PluginSettingsView = ComponentType<{ signal: AbortSignal }>;
+
+export interface PluginSettingsContribution {
+  View: PluginSettingsView;
+  signal: AbortSignal;
+  id: number;
+}
 
 declare module 'mini-harness/cordis' {
   interface Events {
@@ -50,9 +48,9 @@ declare module 'mini-harness/cordis' {
         configuration: BrowserPluginSettings,
       ): () => void;
       /** Register the configuration view for the owning browser Entry. */
-      registerPlugin(owner: string, render: PluginSettingsRenderer): () => void;
+      registerPlugin(owner: string, View: PluginSettingsView): () => void;
       hasPlugin(owner: string): boolean;
-      mountPlugin(pluginId: string, container: HTMLElement, signal: AbortSignal): void;
+      pluginView(owner: string): PluginSettingsContribution | undefined;
     };
   }
 }

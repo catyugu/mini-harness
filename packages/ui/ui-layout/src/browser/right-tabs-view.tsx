@@ -1,3 +1,4 @@
+import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import type { createRightTabs, TabView } from './right-tabs.ts';
@@ -108,7 +109,7 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
 
 function TabContent({
   id,
-  view,
+  view: { View, props },
   shown,
   active,
 }: {
@@ -117,33 +118,19 @@ function TabContent({
   shown: boolean;
   active: boolean;
 }) {
-  const host = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const container = host.current!;
-    const lifetime = new AbortController();
-    let node: HTMLElement;
-    try {
-      node = view.create(lifetime.signal);
-    } catch (error) {
-      node = document.createElement('p');
-      node.textContent = error instanceof Error ? error.message : String(error);
-    }
-    node.id = id;
-    node.setAttribute('role', 'tabpanel');
-    node.setAttribute('aria-labelledby', id + '-select');
-    node.classList.add('right-tab-content');
-    container.append(node);
-    return () => {
-      lifetime.abort();
-      node.remove();
-    };
-  }, [id, view]);
-  useLayoutEffect(() => {
-    const content = host.current?.firstElementChild;
-    if (content instanceof HTMLElement) content.hidden = !active;
-    if (shown) content?.dispatchEvent(new Event('tab-activate'));
-  }, [view, shown, active]);
-  return <div className="slot-portal" ref={host} />;
+  return (
+    <section
+      id={id}
+      className="right-tab-content"
+      role="tabpanel"
+      aria-labelledby={id + '-select'}
+      hidden={!active}
+    >
+      <ViewBoundary fallback={<p role="alert">Could not display this tab.</p>}>
+        <View {...props} active={shown} />
+      </ViewBoundary>
+    </section>
+  );
 }
 
 export function RightTabsBody({ tabs }: { tabs: Tabs }) {

@@ -4,12 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./browser/configuration-field": "./src/browser/configuration-field.tsx",
+    "./sdk/ui-settings/field": "./src/browser/configuration-field.tsx",
     "./browser/api": "./src/browser/api.ts",
     "./plugin/ui-settings": "./src/manifest.ts",
     "./sdk/ui-settings": "./src/browser/api.ts",
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
+    "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",

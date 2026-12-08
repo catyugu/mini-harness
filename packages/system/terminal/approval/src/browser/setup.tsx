@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { bindFormSubmit, button, ChoicePicker, field, Icon } from '@mini-harness/ui-components';
+import { ChoicePicker, ConfigurationForm, Icon } from '@mini-harness/ui-components';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { approvalView } from './approval-panel.tsx';
 import { setupApprovalData } from './approval-data.ts';
@@ -18,7 +18,7 @@ function registerControl(ctx: Context) {
     ctx.on('conversation/mode-changed', (endpoint) => {
       if (endpoint === 'approval-mode') listener();
     });
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'conversation.composer',
     function ApprovalModePicker({ signal }) {
       const selected = useSyncExternalStore(subscribe, mode.get);
@@ -46,7 +46,7 @@ export function registerApprovals(ctx: Context) {
   const render = () => {
     const pending = approvals.get().some(({ sessionId }) => sessionId === selection.activeConversation);
     if (pending && !remove) {
-      remove = ctx.miniSlots.registerView('conversation.composer-view', View, {
+      remove = ctx.miniSlots.register('conversation.composer-view', View, {
         key: 'composer',
         priority: 1,
       });
@@ -63,32 +63,37 @@ export function registerApprovals(ctx: Context) {
 
 function registerSettings(ctx: Context) {
   const config = browserPluginSettings(ctx);
-  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
-    const form = document.createElement('form');
-    form.className = 'ui-stack';
-    const mode = document.createElement('select');
-    for (const { value, label } of options) mode.add(new Option(label, value));
-    mode.value = config.get<ApprovalMode>('defaultMode');
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.required = true;
-    input.min = String(approvalTimeout.minimum);
-    input.max = String(approvalTimeout.maximum);
-    input.valueAsNumber = config.get<number>('timeoutMs');
-    const save = button('Save configuration', 'primary');
-    save.type = 'submit';
-    form.append(
-      field('Default approval mode', mode),
-      field('Approval timeout (ms)', input),
-      save,
-      bindFormSubmit(
-        form,
-        save,
-        () => config.patch({ defaultMode: mode.value, timeoutMs: input.valueAsNumber }),
-        'Saved.',
-      ),
+  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function ApprovalConfiguration({ signal }) {
+    return (
+      <ConfigurationForm
+        signal={signal}
+        save={(data) =>
+          config.patch({ defaultMode: data.get('defaultMode'), timeoutMs: Number(data.get('timeoutMs')) })
+        }
+      >
+        <label className="ui-field">
+          <span>Default approval mode</span>
+          <select name="defaultMode" defaultValue={config.get<ApprovalMode>('defaultMode')}>
+            {options.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="ui-field">
+          <span>Approval timeout (ms)</span>
+          <input
+            type="number"
+            name="timeoutMs"
+            required
+            min={approvalTimeout.minimum}
+            max={approvalTimeout.maximum}
+            defaultValue={config.get<number>('timeoutMs')}
+          />
+        </label>
+      </ConfigurationForm>
     );
-    return form;
   });
 }
 

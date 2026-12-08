@@ -12,7 +12,7 @@ export function apply(ctx: Context) {
     return () => controller.abort();
   };
   const read = () => settings.get<string>('mode');
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'conversation.composer-policy',
     function ExamplePolicy({ signal }) {
       const mode = useSyncExternalStore(subscribe, read);

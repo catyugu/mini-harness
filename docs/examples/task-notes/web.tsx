@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 
 import { browserPluginId, browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
-import { field as labeledField } from 'mini-harness/ui-components';
+import { useSettingsField } from 'mini-harness/ui-settings/field';
 import { toolCard, toolRecordOwner } from 'mini-harness/conversation/tool-record';
 import type { SettingsContribution } from 'mini-harness/ui-settings';
 
@@ -28,20 +28,22 @@ export function apply(ctx: Context) {
     {
       sectionId: 'task-notes',
       id: 'task-notes',
-      render({ bind }) {
-        const input = document.createElement('input');
-        const field = labeledField('Task note label', input);
-        field.append(
-          bind<string>(input, 'label', {
-            read(value) {
-              input.value = value;
-            },
-            write() {
-              return input.value;
-            },
-          }),
+      View(context) {
+        const { value, set, pending, error } = useSettingsField(context, 'label');
+        return (
+          <label className="ui-field">
+            <span>Task note label</span>
+            <input
+              key={value}
+              defaultValue={value}
+              disabled={pending}
+              onBlur={({ currentTarget }) => void set(currentTarget.value)}
+            />
+            <p className="hint form-error" role="alert">
+              {error}
+            </p>
+          </label>
         );
-        return field;
       },
     } satisfies SettingsContribution,
     browserPluginSettings(ctx),

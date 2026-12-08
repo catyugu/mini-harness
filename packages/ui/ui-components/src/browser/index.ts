@@ -1,7 +1,7 @@
 export { Button } from './button-view.tsx';
 export { Icon, IconButton } from './icon-view.tsx';
+export { ConfigurationForm } from './config-form.tsx';
 export { button, iconButton, setIconButtonContent, actionFeedbackMs } from './button.ts';
-export { choicePicker } from './choice-picker.ts';
 export { ChoicePicker } from './choice-view.tsx';
 export { usePopover } from './use-popover.ts';
 export { field, toggle, saveToggle, bindFormSubmit } from './field.ts';

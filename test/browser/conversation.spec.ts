@@ -195,35 +195,33 @@ test('a profile can send and observe a run through a replacement conversation vi
       writeFileSync(
         join(folder, 'web.js'),
         `
+import { useState, useSyncExternalStore } from 'react';
+import { jsx, jsxs } from 'react/jsx-runtime';
 export const inject = [
   'miniSessions', 'miniSelection', 'miniComposer', 'miniRunProjection',
   'miniModels', 'miniPermissions', 'miniSendingMode', 'miniSlots',
 ];
 
 export function apply(ctx) {
-  ctx.miniSlots.register('app.body', (signal) => {
-    const view = document.createElement('section');
-    const send = document.createElement('button');
-    const response = document.createElement('output');
-    const { miniComposer, miniRunProjection } = ctx;
-    send.textContent = 'Send from replacement';
-    send.onclick = async () => {
-      await ctx.miniPermissions.set('readOnly');
-      miniComposer.setText('Replacement view input');
-      await miniComposer.send();
-      view.dataset.sendingMode = ctx.miniSendingMode.get();
-    };
-    miniRunProjection.subscribe(['history'], () => {
-      const id = ctx.miniSelection.activeConversation;
-      if (!ctx.miniSessions.find(id)) return;
-      const reply = miniRunProjection.get().history?.timeline.findLast(
-        (entry) => entry.type === 'message' && entry.role === 'assistant',
-      );
-      if (reply) response.textContent = reply.content[0].text;
-    }, signal);
-    send.disabled = !ctx.miniModels.get().models.some((model) => model.configured);
-    view.append(send, response);
-    return view;
+  const { miniComposer, miniRunProjection, miniModels } = ctx;
+  const subscribe = (listener) => miniRunProjection.subscribe(['history'], listener);
+  const reply = () => miniRunProjection.get().history?.timeline.findLast(
+    (entry) => entry.type === 'message' && entry.role === 'assistant',
+  )?.content[0]?.text;
+  ctx.miniSlots.register('app.body', function Replacement({ signal }) {
+    const response = useSyncExternalStore(subscribe, reply);
+    const available = useSyncExternalStore(miniModels.subscribe, miniModels.get).models.some((model) => model.configured);
+    const [mode, setMode] = useState();
+    return jsxs('section', { 'data-sending-mode': mode, children: [
+      jsx('button', { disabled: !available, children: 'Send from replacement', onClick: async () => {
+        if (signal.aborted) return;
+        await ctx.miniPermissions.set('readOnly');
+        miniComposer.setText('Replacement view input');
+        await miniComposer.send();
+        setMode(ctx.miniSendingMode.get());
+      } }),
+      jsx('output', { children: response }),
+    ] });
   });
 }
 `,

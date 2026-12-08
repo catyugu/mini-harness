@@ -272,7 +272,7 @@ export function registerHistory(ctx: Context) {
     if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
   };
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'conversation.history',
     function History({ signal }) {
       const { history, run, records } = useSyncExternalStore(subscribeHistory, runs.get);

@@ -23,11 +23,11 @@ export function registerComposer(ctx: Context) {
   const primary = slots.declare('conversation.composer-primary', 'single');
   const submit = slots.declare('conversation.composer-submit', 'single');
   const tools = slots.declare('conversation.composer', 'list');
-  slots.registerView('conversation.composer-submit', () => <SendButton model={model} runs={runs} />, {
+  slots.register('conversation.composer-submit', () => <SendButton model={model} runs={runs} />, {
     key: 'send',
   });
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'conversation.composer-view',
     function Composer({ signal }) {
       const draft = useSyncExternalStore(model.subscribe, model.draft);

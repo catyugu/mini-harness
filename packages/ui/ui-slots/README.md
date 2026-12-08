@@ -8,7 +8,7 @@ import type { Context } from 'mini-harness/cordis';
 export const inject = ['miniSlots'];
 
 export function apply(ctx: Context) {
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'app.root',
     function ExampleLayout() {
       return <main>Example layout</main>;

@@ -4,7 +4,7 @@ import type { Context } from 'mini-harness/cordis';
 
 export function registerAttachments(ctx: Context) {
   const model = ctx.miniComposer;
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'conversation.composer',
     function AttachmentPicker({ signal }) {
       const input = useRef<HTMLInputElement>(null);

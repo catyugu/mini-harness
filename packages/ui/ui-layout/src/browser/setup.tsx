@@ -1,4 +1,4 @@
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Slot, ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ComponentType } from 'react';
 import {
   Button,
@@ -8,7 +8,7 @@ import {
   scopedElements,
 } from '@mini-harness/ui-components';
 import { Service, type Context } from 'mini-harness/cordis';
-import type { DialogViewProps, PageContribution } from './api.ts';
+import type { DialogViewProps, PageContribution, PageViewProps } from './api.ts';
 import { createLayout } from './layout.ts';
 import { createRightTabs } from './right-tabs.ts';
 import { RightTabsHeader, RightTabsBody } from './right-tabs-view.tsx';
@@ -27,24 +27,42 @@ const headerWidth = (space: HTMLElement) => {
 
 interface Page {
   id: string;
-  content: HTMLElement;
   title?: string;
+  View: ComponentType<PageViewProps>;
+  signal: AbortSignal;
 }
 
 function PageView({ page, active }: { page: Page; active: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const { View, title, signal } = page;
+  const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    ref.current!.append(page.content);
-    return () => page.content.remove();
-  }, [page]);
-  if (!page.title) return <div ref={ref} className="slot-portal" hidden={!active} />;
+    if (active) {
+      if (title) ref.current?.focus();
+      else ref.current?.querySelector<HTMLElement>('[tabindex="-1"]')?.focus();
+    }
+  }, [active, title]);
   return (
-    <section className="plugin-page ui-content-width" tabIndex={-1} hidden={!active}>
-      <header>
-        <h1>{page.title}</h1>
-      </header>
-      <div className="plugin-page-body" ref={ref} />
-    </section>
+    <ViewBoundary key={page.id}>
+      <section
+        className={title ? 'plugin-page ui-content-width' : 'slot-portal'}
+        tabIndex={title ? -1 : undefined}
+        ref={ref}
+        hidden={!active}
+      >
+        {title ? (
+          <>
+            <header>
+              <h1>{title}</h1>
+            </header>
+            <div className="plugin-page-body">
+              <View signal={signal} />
+            </div>
+          </>
+        ) : (
+          <View signal={signal} />
+        )}
+      </section>
+    </ViewBoundary>
   );
 }
 
@@ -84,11 +102,14 @@ function setup(ctx: Context) {
     }
     publish();
   }
-  function registerPage(page: Page) {
+  function registerPage(view: Omit<Page, 'signal'>) {
+    const lifetime = new AbortController();
+    const page = { ...view, signal: lifetime.signal };
     if (pageViews.has(page.id)) throw new Error('Duplicate page: ' + page.id);
     pageViews.set(page.id, page);
     publish();
     return () => {
+      lifetime.abort();
       pageViews.delete(page.id);
       if (activePage === page.id) activePage = undefined;
       publish();
@@ -96,15 +117,17 @@ function setup(ctx: Context) {
   }
 
   const pages = {
+    getActive: () => activePage,
+    subscribe,
     open: selectPage,
-    register(id: string, content: HTMLElement) {
-      return Service.caller(this).effect(() => registerPage({ id, content }));
+    register(id: string, View: ComponentType<PageViewProps>) {
+      return Service.caller(this).effect(() => registerPage({ id, View }));
     },
-    contribute(id: string, { content, title, order }: PageContribution) {
+    contribute(id: string, { View, title, order }: PageContribution) {
       const caller = Service.caller(this);
       return caller.effect(function* () {
-        yield registerPage({ id, content, title });
-        yield caller.miniSlots.registerView(
+        yield registerPage({ id, View, title });
+        yield caller.miniSlots.register(
           'sidebar.actions',
           function PageButton({ signal }) {
             const { active } = useSyncExternalStore(subscribe, readPages);
@@ -145,7 +168,7 @@ function setup(ctx: Context) {
         request = undefined;
         events.dispatchEvent(new Event('change'));
       };
-      const release = caller.miniSlots.registerView('dialog.root', function Dialog({ signal }) {
+      const release = caller.miniSlots.register('dialog.root', function Dialog({ signal }) {
         const current = useSyncExternalStore(subscribe, read);
         const ref = useRef<HTMLDialogElement>(null);
         const lifetime = useMemo(
@@ -212,11 +235,10 @@ function setup(ctx: Context) {
   ctx.provide('miniTabs', tabs);
   ctx.provide('miniDialogs', Service.track(dialogs));
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'app.root',
     function AppFrame({ signal }) {
       const root = useRef<HTMLDivElement>(null);
-      const page = useRef<HTMLDivElement>(null);
       const { active, pages } = useSyncExternalStore(subscribe, readPages);
       const title = useSyncExternalStore(subscribe, readTitle);
 
@@ -247,10 +269,6 @@ function setup(ctx: Context) {
           geometry = undefined;
         };
       }, [signal]);
-
-      useLayoutEffect(() => {
-        if (active) page.current?.querySelector<HTMLElement>('.plugin-page:not([hidden])')?.focus();
-      }, [active]);
 
       return (
         <div id="app" className="app" ref={root}>
@@ -328,7 +346,7 @@ function setup(ctx: Context) {
             <div id="bodySlot" hidden={active !== undefined}>
               <Slot outlet={body} />
             </div>
-            <div id="mainSlot" hidden={active === undefined} ref={page}>
+            <div id="mainSlot" hidden={active === undefined}>
               {pages.map((item) => (
                 <PageView key={item.id} page={item} active={item.id === active} />
               ))}

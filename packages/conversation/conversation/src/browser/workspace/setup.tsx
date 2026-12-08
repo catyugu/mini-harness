@@ -26,8 +26,8 @@ export function registerWorkspaceBadges(ctx: Context) {
       </div>
     );
   }
-  slots.registerView('header.context', () => <WorkspaceBadge inHeader />, { key: 'workspace', order: -100 });
-  slots.registerView('workspace.welcome', () => <WorkspaceBadge inHeader={false} />, {
+  slots.register('header.context', () => <WorkspaceBadge inHeader />, { key: 'workspace', order: -100 });
+  slots.register('workspace.welcome', () => <WorkspaceBadge inHeader={false} />, {
     key: 'workspace',
     order: -100,
   });

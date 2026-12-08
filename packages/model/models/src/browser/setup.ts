@@ -6,8 +6,8 @@ import type { ProviderInfo, ProtocolInfo } from '../shared/pi-provider.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { previewModel } from './selection.ts';
 import type { ModelsData } from './api.ts';
-import { registerModelControls } from './composer.ts';
-import { registerModelSettings } from './administration.ts';
+import { registerModelControls } from './composer.tsx';
+import { registerModelSettings } from './administration.tsx';
 
 const setup = async (ctx: Context) => {
   const state = new RemoteStore(() =>

@@ -2,7 +2,7 @@ import type { WorkspaceView } from '@mini-harness/workspaces/browser/file-views'
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import type { Context } from 'mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
-import { fileTree } from './tree.ts';
+import { FileTree } from './tree.tsx';
 import { registerMutationRecords } from './mutation-records.tsx';
 
 function setup(ctx: Context) {
@@ -13,9 +13,18 @@ function setup(ctx: Context) {
       restore: (data) => (isCanonicalWorkspacePath(data) ? { path: data, expanded: new Set() } : undefined),
     },
     title: ({ path }) => (path === '.' ? 'Files' : (path.split('/').at(-1) ?? path)),
-    create({ path, expanded }, workspaceId, signal) {
-      const scope = { workspaceId };
-      return fileTree(ctx, scope, path, signal, expanded, (path) => open(path, scope));
+    View({ data: { path, expanded }, scope, signal, active }) {
+      return (
+        <FileTree
+          ctx={ctx}
+          workspaceId={scope}
+          path={path}
+          signal={signal}
+          expanded={expanded}
+          active={active}
+          open={(path) => open(path, { workspaceId: scope })}
+        />
+      );
     },
   });
   function open(path: string, { workspaceId }: WorkspaceView) {

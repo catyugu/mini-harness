@@ -1,3 +1,4 @@
+import { SettingsSelect } from '@mini-harness/settings/browser/configuration-field';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { Context } from 'mini-harness/cordis';
 
@@ -16,27 +17,19 @@ const setup = (ctx: Context) => {
         id: 'theme',
         sectionId: 'general',
         order: -10,
-        render({ bind }) {
-          const content = document.createElement('label');
-          content.className = 'ui-field ui-field-wide';
-          const title = document.createElement('strong');
-          title.textContent = 'Theme';
-          const theme = document.createElement('select');
-          theme.name = 'appearance';
-          theme.add(new Option('System', 'system'));
-          theme.add(new Option('Light', 'light'));
-          theme.add(new Option('Dark', 'dark'));
-          content.append(
-            title,
-            theme,
-            bind<string>(theme, 'appearance', {
-              read: (value) => {
-                theme.value = value;
-              },
-              write: () => theme.value,
-            }),
+        View(context) {
+          return (
+            <SettingsSelect
+              context={context}
+              field="appearance"
+              label="Theme"
+              options={[
+                { label: 'System', value: 'system' },
+                { label: 'Light', value: 'light' },
+                { label: 'Dark', value: 'dark' },
+              ]}
+            />
           );
-          return content;
         },
       },
       configuration,

@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { onView } from '@mini-harness/ui-runtime/view-events';
-import { Button, button, field } from '@mini-harness/ui-components';
+import { Button, ConfigurationForm } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/conversation/browser/composer-api';
 import type {} from '@mini-harness/conversation/browser/session-data';
@@ -8,29 +7,33 @@ import type {} from '@mini-harness/conversation/browser/selection';
 import { toolCard, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import { toolRecordId, toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
 import type {} from '@mini-harness/settings/browser/api';
-import { bindFormSubmit, fromMarkup } from '@mini-harness/ui-components';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { type QuestionsSnapshot, toolName, waitSeconds } from '../shared/questions.ts';
-import { createPane, questionStatus, type Draft } from './pane.ts';
+import { QuestionPane, questionStatus, type Draft } from './pane.tsx';
 
 function registerSettings(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
-  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
-    const form = fromMarkup<HTMLFormElement>('<form class="ui-stack"></form>');
-    const input = fromMarkup<HTMLInputElement>('<input type="number" required>');
-    input.min = String(waitSeconds.minimum);
-    input.max = String(waitSeconds.maximum);
-    input.valueAsNumber = configuration.get<number>('waitSeconds');
-    const save = button('Save configuration', 'primary');
-    save.type = 'submit';
-    form.append(
-      field('Time to wait for an answer (seconds)', input),
-      save,
-      bindFormSubmit(form, save, () => configuration.patch({ waitSeconds: input.valueAsNumber }), 'Saved.'),
+  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function QuestionConfiguration({ signal }) {
+    return (
+      <ConfigurationForm
+        signal={signal}
+        save={(data) => configuration.patch({ waitSeconds: Number(data.get('waitSeconds')) })}
+      >
+        <label className="ui-field">
+          <span>Time to wait for an answer (seconds)</span>
+          <input
+            name="waitSeconds"
+            type="number"
+            min={waitSeconds.minimum}
+            max={waitSeconds.maximum}
+            required
+            defaultValue={configuration.get<number>('waitSeconds')}
+          />
+        </label>
+      </ConfigurationForm>
     );
-    return form;
   });
 }
 
@@ -67,62 +70,85 @@ async function setup(ctx: Context) {
   if (signal.aborted) return;
 
   const paneId = (recordId: string) => 'question-pane-' + encodeURIComponent(recordId);
-  ctx.miniSlots.register('conversation.composer-header', (signal) => {
-    const list = fromMarkup('<div class="ui-stack"></div>');
-    const panes = new Map<string, ReturnType<typeof createPane>>();
-    const tick = () => {
-      const snapshot = store.get();
-      if (!snapshot) return;
-      const now = snapshot.time + performance.now() - snapshot.received;
-      for (const view of panes.values()) view.tick(now);
-    };
-    function render() {
-      const visible = new Set<string>();
-      const snapshot = store.get();
-      if (snapshot && snapshot.id === selection.activeConversation) {
-        const { id, batches, blocked } = snapshot;
-        const answers = drafts.get(id) ?? new Map<string, Draft>();
-        for (const batch of batches) {
-          const { runId, callId } = batch;
-          const key = toolRecordId(runId, callId);
-          if (batch.state === 'answered') answers.delete(key);
-          if (batch.state === 'answered' || batch.state === 'closed') continue;
-          visible.add(key);
-          let view = panes.get(key);
-          if (!view) {
-            const draft = answers.get(key) ?? {
-              page: 0,
-              answers: batch.questions.map(() => undefined),
-              open: visible.size === 1,
-            };
-            answers.set(key, draft);
-            view = createPane(batch, draft, (answers) =>
-              browserRequest<void>(ctx, path(id), payload('POST', { runId, callId, answers })),
-            );
-            view.pane.id = paneId(key);
-            panes.set(key, view);
-            list.append(view.pane);
-          }
-          view.update(batch, blocked);
-          view.tick(snapshot.time + performance.now() - snapshot.received);
-        }
-        if (answers.size) drafts.set(id, answers);
-        else drafts.delete(id);
+  const updates = new EventTarget();
+  let revision = 0;
+  const publishDraft = () => {
+    revision++;
+    updates.dispatchEvent(new Event('change'));
+  };
+  const subscribeDrafts = (listener: () => void) => {
+    updates.addEventListener('change', listener);
+    return () => updates.removeEventListener('change', listener);
+  };
+  const draftRevision = () => revision;
+  const current = () => selection.activeConversation;
+  const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
+  function reconcile() {
+    const snapshot = store.get();
+    if (!snapshot || current() !== snapshot.id) return;
+    const answers = drafts.get(snapshot.id) ?? new Map<string, Draft>();
+    let count = 0;
+    for (const batch of snapshot.batches) {
+      const key = toolRecordId(batch.runId, batch.callId);
+      if (batch.state === 'answered' || batch.state === 'closed') {
+        answers.delete(key);
+        continue;
       }
-      for (const [key, view] of panes) {
-        if (visible.has(key)) continue;
-        view.pane.remove();
-        panes.delete(key);
-      }
-      list.hidden = !panes.size;
+      count++;
+      if (!answers.has(key))
+        answers.set(key, { page: 0, answers: batch.questions.map(() => undefined), open: count === 1 });
     }
-    store.subscribe(render, signal);
-    onView(ctx, signal, 'selection/changed', render);
-    const timer = setInterval(tick, 250);
-    signal.addEventListener('abort', () => clearInterval(timer), { once: true });
-    render();
-    return list;
-  });
+    if (answers.size) drafts.set(snapshot.id, answers);
+    else drafts.delete(snapshot.id);
+    publishDraft();
+  }
+  store.subscribe(reconcile, signal);
+  reconcile();
+
+  ctx.miniSlots.register(
+    'conversation.composer-header',
+    function Questions({ signal }) {
+      const active = useSyncExternalStore(subscribeSelection, current);
+      const snapshot = useSyncExternalStore(store.subscribe, store.get);
+      useSyncExternalStore(subscribeDrafts, draftRevision);
+      if (!snapshot || snapshot.id !== active) return null;
+      const { id, batches, blocked, time, received } = snapshot;
+      const answers = drafts.get(id);
+      if (!answers?.size) return null;
+      return (
+        <div className="ui-stack">
+          {batches.map((batch) => {
+            const { runId, callId } = batch;
+            const key = toolRecordId(runId, callId);
+            const draft = answers.get(key);
+            if (!draft) return null;
+            return (
+              <QuestionPane
+                key={key}
+                id={paneId(key)}
+                batch={batch}
+                draft={draft}
+                time={time}
+                received={received}
+                blocked={blocked}
+                signal={signal}
+                update={(change) => {
+                  const prior = answers.get(key);
+                  if (!prior || signal.aborted || current() !== id) return;
+                  answers.set(key, { ...prior, ...change });
+                  publishDraft();
+                }}
+                submit={(answers) =>
+                  browserRequest<void>(ctx, path(id), payload('POST', { runId, callId, answers }))
+                }
+              />
+            );
+          })}
+        </div>
+      );
+    },
+    { key: 'questions' },
+  );
   ctx.miniMessages.registerRecord(
     toolRecordOwner,
     toolName,

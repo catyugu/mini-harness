@@ -6,12 +6,6 @@ export interface SlotMap {
 }
 export type SlotName = keyof SlotMap & string;
 export type SlotKind = 'single' | 'list';
-export interface SlotMount {
-  node: HTMLElement;
-  dispose?(): void;
-}
-export type SlotRenderer = (signal: AbortSignal) => HTMLElement | SlotMount;
-
 export interface SlotViewProps {
   signal: AbortSignal;
 }
@@ -37,8 +31,7 @@ declare module 'mini-harness/cordis' {
   interface Context {
     miniSlots: {
       declare(name: SlotName, kind: SlotKind): SlotOutlet;
-      registerView(name: SlotName, view: ComponentType<SlotViewProps>, options?: SlotOptions): () => void;
-      register(name: SlotName, contribution: HTMLElement | SlotRenderer, options?: SlotOptions): () => void;
+      register(name: SlotName, view: ComponentType<SlotViewProps>, options?: SlotOptions): () => void;
     };
   }
 }

@@ -1,21 +1,12 @@
-import { mountedView } from './mounted-view.tsx';
 import type { ComponentType } from 'react';
 import { Service } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
-import type {
-  SlotOptions,
-  SlotKind,
-  SlotName,
-  SlotOutlet,
-  SlotRenderer,
-  SlotView,
-  SlotViewProps,
-} from './api.ts';
+import type { SlotOptions, SlotKind, SlotName, SlotOutlet, SlotView, SlotViewProps } from './api.ts';
 
 type View = ComponentType<SlotViewProps>;
 
 type Entry = { View: View; order: number };
-type SlotKey = string | HTMLElement | SlotRenderer | View;
+type SlotKey = string | View;
 
 interface Outlet {
   update(entries: readonly Entry[]): void;
@@ -30,7 +21,7 @@ export class SlotRegistry {
     const active = new Map<Entry, { view: SlotView; lifetime: AbortController }>();
     const listeners = new Set<() => void>();
     let snapshot: readonly SlotView[] = [];
-    this.own(name, {
+    const owner: Outlet = {
       kind,
       update: (entries) => {
         for (const [entry, instance] of active) {
@@ -50,6 +41,15 @@ export class SlotRegistry {
         snapshot = next;
         for (const notify of listeners) notify();
       },
+    };
+    Service.caller(this).effect(() => {
+      if (this.owners.has(name)) throw new Error('Duplicate slot owner: ' + name);
+      owner.update(this.selected(name, kind));
+      this.owners.set(name, owner);
+      return () => {
+        this.owners.delete(name);
+        owner.update([]);
+      };
     });
     return {
       getSnapshot: () => snapshot,
@@ -60,31 +60,10 @@ export class SlotRegistry {
     };
   }
 
-  registerView(name: SlotName, View: View, { key, order = 0, priority = 0 }: SlotOptions = {}) {
+  register(name: SlotName, View: View, { key, order = 0, priority = 0 }: SlotOptions = {}) {
     if (typeof View !== 'function' && (!View || typeof View !== 'object' || !('$$typeof' in View)))
       throw new Error('Invalid slot component: ' + name);
     return this.add(name, key ?? View, { View, order }, priority);
-  }
-
-  register(
-    name: SlotName,
-    contribution: HTMLElement | SlotRenderer,
-    { key, order = 0, priority = 0 }: SlotOptions = {},
-  ): () => void {
-    const render = typeof contribution === 'function' ? contribution : () => contribution;
-    return this.add(name, key ?? contribution, { View: mountedView(render), order }, priority);
-  }
-
-  private own(name: SlotName, owner: Outlet) {
-    return Service.caller(this).effect(() => {
-      if (this.owners.has(name)) throw new Error('Duplicate slot owner: ' + name);
-      owner.update(this.selected(name, owner.kind));
-      this.owners.set(name, owner);
-      return () => {
-        this.owners.delete(name);
-        owner.update([]);
-      };
-    });
   }
 
   private add(name: SlotName, key: SlotKey, entry: Entry, priority: number) {

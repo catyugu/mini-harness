@@ -1,5 +1,6 @@
+import { createElement, type ComponentType } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
-import type { JsonValue, RightPanelEntry, RightTab, RightTabType } from './api.ts';
+import type { JsonValue, RightPanelEntry, RightTab, RightTabType, RightTabViewProps } from './api.ts';
 
 interface TabIdentity {
   type: string;
@@ -13,8 +14,8 @@ interface TabDescriptor extends TabIdentity {
 type Tab = TabIdentity & { id: string } & ({ kind: 'persistent'; data: JsonValue } | { kind: 'temporary' });
 
 export interface TabView {
-  signal: AbortSignal;
-  create(signal: AbortSignal): HTMLElement;
+  View: ComponentType<RightTabViewProps<unknown>>;
+  props: Omit<RightTabViewProps<unknown>, 'active'>;
 }
 
 interface TabItem {
@@ -170,11 +171,9 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       if (!resource.view) {
         const controller = new AbortController();
         const definition = types.get(active.type)!;
-        const owner = scope;
         resource.view = {
-          signal: controller.signal,
-          create: (signal) =>
-            definition.create(resource.data, owner, AbortSignal.any([signal, controller.signal])),
+          View: definition.View,
+          props: { data: resource.data, scope, signal: controller.signal },
           release: () => controller.abort(),
         };
       }
@@ -319,7 +318,10 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   );
   types.set(inspector, {
     title: (data) => (data as { title: string }).title,
-    create: (data) => (data as { node: HTMLElement }).node,
+    View({ data, signal }) {
+      const { View } = data as { View: ComponentType<{ signal: AbortSignal }> };
+      return createElement(View, { signal });
+    },
   });
 
   return Service.track({
@@ -372,7 +374,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
         };
       }, 'Panel entry: ' + id);
     },
-    inspect(title: string, node: HTMLElement, lifetime: AbortSignal) {
+    inspect(title: string, View: ComponentType<{ signal: AbortSignal }>, lifetime: AbortSignal) {
       if (!scope) return;
       const owner = Service.caller(this).fiber;
       const key = String(owner.uid);
@@ -381,7 +383,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       const panel = state(scope);
       const previous = panel.tabs.find((tab) => tab.type === inspector && tab.key === key);
       if (previous) remove(panel, previous);
-      open(inspector, { owner: scope, key, data: { title, node }, signal });
+      open(inspector, { owner: scope, key, data: { title, View }, signal });
     },
   });
 }

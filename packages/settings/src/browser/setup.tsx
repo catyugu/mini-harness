@@ -1,16 +1,8 @@
+import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
 import { Button, closeOnBackdrop, Icon, IconButton } from '@mini-harness/ui-components';
 import { SettingsRegistry } from './registry.ts';
-
-function SettingBody({ node }: { node: HTMLElement }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    ref.current!.append(node);
-    return () => node.remove();
-  }, [node]);
-  return <div ref={ref} className="slot-portal" />;
-}
 
 function setup(ctx: Context) {
   const registry = Service.track(new SettingsRegistry(ctx));
@@ -35,7 +27,7 @@ function setup(ctx: Context) {
   };
   ctx.provide('miniSettings', settings);
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'sidebar.footer',
     function SettingsLauncher({ signal }) {
       return (
@@ -57,7 +49,7 @@ function setup(ctx: Context) {
     { key: 'settings' },
   );
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'dialog.root',
     function SettingsDialog() {
       const groups = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
@@ -146,8 +138,10 @@ function setup(ctx: Context) {
                   <section key={section.id} hidden={section.id !== active}>
                     <h3>{section.title}</h3>
                     <div className="settings-contributions">
-                      {entries.map(({ key, node }) => (
-                        <SettingBody key={key} node={node} />
+                      {entries.map(({ id, View, context }) => (
+                        <ViewBoundary key={id}>
+                          <View {...context} />
+                        </ViewBoundary>
                       ))}
                     </div>
                   </section>

@@ -1,7 +1,8 @@
+import { SettingsSelect } from '@mini-harness/settings/browser/configuration-field';
 import { useSyncExternalStore } from 'react';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { messageModes, isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
-import { ChoicePicker, fromMarkup, required } from '@mini-harness/ui-components';
+import { messageModes, isRunning } from '@mini-harness/conversation-execution/stream';
+import { ChoicePicker } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { modeLabel } from '@mini-harness/conversation/browser/queue-view';
 import { SendButton } from '@mini-harness/conversation/browser/composer-controls';
@@ -13,23 +14,16 @@ export function registerSendingModeView(ctx: Context) {
     {
       id: 'message-mode',
       sectionId: 'general',
-      render({ bind }) {
-        const content = fromMarkup(
-          '<div><label class="ui-field ui-field-wide"><span><strong>Default sending mode</strong><small>Default handling of new messages while the agent is running.</small></span></label></div>',
+      View(context) {
+        return (
+          <SettingsSelect
+            context={context}
+            field="messageMode"
+            label="Default sending mode"
+            description="Default handling of new messages while the agent is running."
+            options={messageModes.map((value) => ({ value, label: modeLabel[value] }))}
+          />
         );
-        const control = document.createElement('select');
-        control.setAttribute('aria-label', 'Default sending mode');
-        for (const mode of messageModes) control.add(new Option(modeLabel[mode], mode));
-        required(content.querySelector('label')).append(control);
-        content.append(
-          bind<MessageMode>(control, 'messageMode', {
-            read: (value) => {
-              control.value = value;
-            },
-            write: () => control.value as MessageMode,
-          }),
-        );
-        return content;
       },
     },
     browserPluginSettings(ctx),
@@ -38,7 +32,7 @@ export function registerSendingModeView(ctx: Context) {
   const subscribeRun = (listener: () => void) => runs.subscribe(['run'], listener);
   const active = () => isRunning(runs.get().run);
   const choices = messageModes.map((value) => ({ value, label: modeLabel[value] }));
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'conversation.composer-submit',
     function ComposeWithMode() {
       const running = useSyncExternalStore(subscribeRun, active);
@@ -50,7 +44,7 @@ export function registerSendingModeView(ctx: Context) {
     { key: 'send', priority: 1 },
   );
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'conversation.composer-delivery',
     function ModePicker({ signal }) {
       const running = useSyncExternalStore(subscribeRun, active);

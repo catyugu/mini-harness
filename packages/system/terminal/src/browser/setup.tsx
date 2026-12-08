@@ -1,96 +1,104 @@
+import { useEffect, useState } from 'react';
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { bindFormSubmit, button, field } from '@mini-harness/ui-components';
-import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import { ConfigurationForm } from '@mini-harness/ui-components';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '../shared/dialects.ts';
 import { shellLimits } from '../shared/limits.ts';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
-  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), (signal) => {
-    const container = document.createElement('div');
-    const status = document.createElement('p');
-    status.className = 'hint';
-    status.setAttribute('role', 'status');
-    status.textContent = 'Loading interpreters…';
-    container.append(status);
-    void browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal })
-      .then((shells) => {
-        if (!signal.aborted) container.replaceChildren(configurationForm(configuration, shells));
-      })
-      .catch((error) => {
-        if (!signal.aborted) status.textContent = String(error);
-      });
-    return container;
+  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function TerminalConfiguration({ signal }) {
+    const [data, setData] = useState<{ shells?: ShellInfo[]; error?: string }>({});
+    useEffect(() => {
+      const lifetime = new AbortController();
+      const own = AbortSignal.any([signal, lifetime.signal]);
+      void browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal: own })
+        .then((shells) => {
+          if (!own.aborted) setData({ shells });
+        })
+        .catch((error) => {
+          if (!own.aborted) setData({ error: String(error) });
+        });
+      return () => lifetime.abort();
+    }, [signal]);
+    const { shells, error } = data;
+    if (!shells)
+      return (
+        <p className="hint" role="status">
+          {error ?? 'Loading interpreters…'}
+        </p>
+      );
+    const configured = configuration.get<Partial<Record<ShellDialect, string>>>('executables');
+    const limits = Object.entries(shellLimits);
+    return (
+      <ConfigurationForm
+        className="shell-config"
+        signal={signal}
+        save={(data) =>
+          configuration.patch({
+            shell: data.get('shell'),
+            executables: Object.fromEntries(
+              shells.map(({ id }) => [id, String(data.get(id)).trim()]).filter(([, path]) => path),
+            ),
+            ...Object.fromEntries(limits.map(([key]) => [key, Number(data.get(key))])),
+          })
+        }
+      >
+        <p className="hint">
+          Commands run with your user permissions. Dangerous commands follow the Approval policy when enabled.
+          This is not a sandbox.
+        </p>
+        <label className="ui-field">
+          <span>Default interpreter</span>
+          <select name="shell" defaultValue={configuration.get<ShellSetting>('shell')}>
+            <option value={defaultShell}>Platform default</option>
+            {shells.map(({ id, title, executable }) => (
+              <option key={id} value={id}>
+                {title}
+                {!executable && ' (unavailable)'}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="ui-stack">
+          {shells.map(({ id, title, executable }) => (
+            <label key={id} className="ui-field">
+              <span>
+                <strong>{title}</strong>
+                <small>
+                  {executable ? 'Detected executable, or type a path to use instead' : 'Not found'}
+                </small>
+              </span>
+              <input
+                type="text"
+                name={id}
+                defaultValue={configured?.[id] ?? ''}
+                placeholder={executable ?? 'Not found'}
+              />
+            </label>
+          ))}
+        </div>
+        {limits.map(([key, { title, description, minimum, maximum }]) => (
+          <label key={key} className="ui-field">
+            <span>
+              <strong>{title}</strong>
+              <small>{description}</small>
+            </span>
+            <input
+              type="number"
+              name={key}
+              required
+              min={minimum}
+              max={maximum}
+              defaultValue={configuration.get<number>(key)}
+            />
+          </label>
+        ))}
+      </ConfigurationForm>
+    );
   });
-}
-
-function caption(title: string, description: string) {
-  const node = document.createElement('span');
-  const name = document.createElement('strong');
-  name.textContent = title;
-  const hint = document.createElement('small');
-  hint.textContent = description;
-  node.append(name, hint);
-  return node;
-}
-
-function configurationForm(configuration: BrowserPluginSettings, shells: ShellInfo[]) {
-  const form = document.createElement('form');
-  form.className = 'shell-config ui-stack';
-  const note = document.createElement('p');
-  note.className = 'hint';
-  note.textContent =
-    'Commands run with your user permissions. Dangerous commands follow the Approval policy when enabled. This is not a sandbox.';
-  const shell = document.createElement('select');
-  shell.add(new Option('Platform default', defaultShell));
-  const configured = configuration.get<Partial<Record<ShellDialect, string>>>('executables') ?? {};
-  const interpreters = document.createElement('div');
-  interpreters.className = 'ui-stack';
-  for (const { id, title, executable } of shells) {
-    shell.add(new Option(title + (executable ? '' : ' (unavailable)'), id));
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.name = id;
-    input.value = configured[id] ?? '';
-    input.placeholder = executable ?? 'Not found';
-    const hint = executable ? 'Detected executable, or type a path to use instead' : 'Not found';
-    interpreters.append(field(caption(title, hint), input));
-  }
-  shell.value = configuration.get<ShellSetting>('shell');
-  form.append(note, field('Default interpreter', shell), interpreters);
-  const limits = Object.entries(shellLimits);
-  for (const [key, { title, description, minimum, maximum }] of limits) {
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.required = true;
-    input.name = key;
-    input.min = String(minimum);
-    input.max = String(maximum);
-    input.valueAsNumber = configuration.get<number>(key);
-    form.append(field(caption(title, description), input));
-  }
-  const save = button('Save configuration', 'primary');
-  save.type = 'submit';
-  const status = bindFormSubmit(
-    form,
-    save,
-    () => {
-      const data = new FormData(form);
-      return configuration.patch({
-        shell: shell.value,
-        executables: Object.fromEntries(
-          shells.map(({ id }) => [id, (data.get(id) as string).trim()]).filter(([, path]) => path),
-        ),
-        ...Object.fromEntries(limits.map(([key]) => [key, Number(data.get(key))])),
-      });
-    },
-    'Saved.',
-  );
-  form.append(save, status);
-  return form;
 }
 
 function outputBlock(text: string) {

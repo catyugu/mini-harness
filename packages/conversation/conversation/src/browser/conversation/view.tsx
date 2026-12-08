@@ -77,7 +77,7 @@ export function mountConversationLayout(ctx: Context) {
     );
   }
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'app.body',
     function Conversation({ signal }) {
       const state = useSyncExternalStore(subscribeRun, runs.get);

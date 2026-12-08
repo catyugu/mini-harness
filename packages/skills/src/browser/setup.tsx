@@ -45,7 +45,7 @@ const setup = (ctx: Context) => {
 
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
   const hasWorkspace = () => selection.scope() !== undefined;
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'conversation.composer',
     function SkillPicker({ signal }) {
       const available = useSyncExternalStore(subscribeSelection, hasWorkspace);

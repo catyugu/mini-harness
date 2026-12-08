@@ -19,7 +19,7 @@ const setup = (ctx: Context) => {
     layout.closeDrawer();
     ctx.emit('composer/focus');
   }
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'sidebar.primary',
     function NewConversation({ signal }) {
       return (

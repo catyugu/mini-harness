@@ -54,7 +54,7 @@ function Workbench({
 export function apply(ctx: Context) {
   const { miniComposer: model, miniRunProjection: runs } = ctx;
   const subscribeHistory = (listener: () => void) => runs.subscribe(['history'], listener);
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'app.root',
     function WorkbenchContribution(props) {
       return <Workbench {...props} model={model} runs={runs} subscribeHistory={subscribeHistory} />;

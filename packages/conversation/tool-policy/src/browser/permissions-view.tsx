@@ -22,7 +22,7 @@ export function registerPermissionsView(ctx: Context) {
     });
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
-  ctx.miniSlots.registerView(
+  ctx.miniSlots.register(
     'conversation.composer-policy',
     function ToolAccess({ signal }) {
       const current = useSyncExternalStore(subscribe, permissions.get);

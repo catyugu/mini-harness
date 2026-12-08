@@ -138,6 +138,9 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../../web/ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/agent/prompt:
     dependencies:
@@ -414,6 +417,9 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../../plugins/plugin-api
+      '@mini-harness/settings':
+        specifier: workspace:*
+        version: link:../../settings
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../../ui/ui-components
@@ -477,6 +483,9 @@ importers:
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/files/files:
     dependencies:
@@ -528,6 +537,9 @@ importers:
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../workspaces
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/model/llm:
     dependencies:
@@ -573,6 +585,9 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../../web/ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/platform: {}
 
@@ -599,6 +614,12 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../../web/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../ui/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/questions:
     dependencies:
@@ -677,6 +698,9 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../web/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../ui/ui-slots
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -891,9 +915,15 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../../plugins/plugin-api
+      '@mini-harness/settings':
+        specifier: workspace:*
+        version: link:../../settings
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../../web/ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/web/ui-gateway:
     dependencies:
@@ -936,6 +966,9 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../web/ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   vendor/cordis:
     dependencies:

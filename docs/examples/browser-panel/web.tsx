@@ -21,25 +21,32 @@ export const inject = [
 
 export async function apply(ctx: Context, config: { replaceComposer: boolean }) {
   const { miniComposer } = ctx;
-  const signal = ctx.fiber.signal;
   const id = browserPluginId(ctx);
   const status = await browserRequest<{ replaceComposer: boolean }>(
     ctx,
     '/extensions/' + encodeURIComponent(id) + '/status',
   );
   if (config.replaceComposer) replaceComposer(ctx);
-  const panel = document.createElement('section');
-  panel.tabIndex = -1;
-  panel.append(ui.status('Example panel is ready.'));
-  const open = ui.button('Preview', 'primary');
   const modal = ctx.miniDialogs.create<void>('Example preview', function Preview() {
     return <p role="status">This dialog belongs to the example panel.</p>;
   });
-  open.addEventListener('click', () => modal.open(), { signal });
-  panel.append(open);
   ctx.miniPages.contribute(id + ':example', {
     title: 'Example panel',
-    content: panel,
+    View({ signal }) {
+      return (
+        <section>
+          <p role="status">Example panel is ready.</p>
+          <ui.Button
+            variant="primary"
+            onClick={() => {
+              if (!signal.aborted) modal.open();
+            }}
+          >
+            Preview
+          </ui.Button>
+        </section>
+      );
+    },
   } satisfies PageContribution);
   ctx.miniSettingsRegistry.registerSection({ id: 'browser-panel', title: 'Browser panel' });
   ctx.miniSettingsRegistry.register(
@@ -47,12 +54,15 @@ export async function apply(ctx: Context, config: { replaceComposer: boolean }) 
     {
       id: 'example-info',
       sectionId: 'browser-panel',
-      render: () =>
-        ui.status(
-          status.replaceComposer
-            ? 'The host has enabled the replacement composer.'
-            : 'The example panel can also replace the conversation composer.',
-        ),
+      View() {
+        return (
+          <p role="status">
+            {status.replaceComposer
+              ? 'The host has enabled the replacement composer.'
+              : 'The example panel can also replace the conversation composer.'}
+          </p>
+        );
+      },
     } satisfies SettingsContribution,
     browserPluginSettings(ctx),
   );
