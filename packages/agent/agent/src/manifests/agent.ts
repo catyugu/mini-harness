@@ -1,17 +1,12 @@
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from 'mini-harness/cordis';
 import { AgentLoop } from '../agent.ts';
-import { Type } from 'typebox';
+import { Type, type Static } from 'typebox';
 import { turnLimit } from '../shared/limits.ts';
 
-const Config = defineConfig(
-  Type.Object(
-    {
-      maxTurns: Type.Integer(turnLimit),
-    },
-    { additionalProperties: false },
-  ),
-);
+const schema = Type.Object({ maxTurns: Type.Integer(turnLimit) }, { additionalProperties: false });
+export type AgentConfig = Static<typeof schema>;
+const Config = defineConfig(schema);
 
 export const metadata = {
   publicConfig: ['maxTurns'],
@@ -23,7 +18,7 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     ctx.provide(
       'harnessAgent',
-      new AgentLoop(() => (ctx.fiber.effectiveConfig as { maxTurns: number }).maxTurns),
+      new AgentLoop(() => (ctx.fiber.effectiveConfig as AgentConfig).maxTurns),
     );
   },
 };

@@ -76,3 +76,26 @@ test('a fatal pipeline failure stops dispatch and drains active calls', async ()
   assert.equal(started.length, 16);
   assert.equal(drained, 15);
 });
+
+test('a failing concurrency predicate produces a tool result without aborting the batch', async () => {
+  const tool = defineTool({
+    name: 'bad-predicate',
+    access: 'always',
+    description: 'Fail during admission',
+    parameters: Type.Object({}),
+    isConcurrencySafe() {
+      throw new Error('Independent admission failure');
+    },
+    async execute() {
+      assert.fail('Rejected tool must not execute');
+    },
+  });
+  const states: string[] = [];
+  await executeTools([call('one', tool.name), call('two', tool.name)], registered(tool), {
+    signal: new AbortController().signal,
+    async deliver(result) {
+      states.push(result.state);
+    },
+  });
+  assert.deepEqual(states, ['error', 'error']);
+});

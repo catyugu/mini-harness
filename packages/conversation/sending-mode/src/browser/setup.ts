@@ -2,6 +2,8 @@ import { registerSendingModeView } from './sending-mode-view.tsx';
 import { isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
 import type { Context } from 'mini-harness/cordis';
 
+import type { SendingModeConfig } from '../manifest.ts';
+
 export interface SendingModeData {
   get(): MessageMode;
   set(mode: MessageMode): void;
@@ -25,7 +27,7 @@ const setup = (ctx: Context) => {
   }, ctx.fiber.signal);
   function get() {
     const id = selection.activeConversation;
-    const { messageMode } = ctx.fiber.effectiveConfig as { messageMode: MessageMode };
+    const { messageMode } = ctx.fiber.effectiveConfig as SendingModeConfig;
     return (id ? choices.get(id) : undefined) ?? messageMode;
   }
   ctx.on('composer/delivery', () => (isRunning(runs.get().run) ? get() : undefined));

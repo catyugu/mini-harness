@@ -13,8 +13,10 @@ import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { type QuestionsSnapshot, toolName, waitSeconds } from '../shared/questions.ts';
 import { QuestionPane, questionStatus, type Draft } from './pane.tsx';
 
+import type { QuestionsConfig } from '../manifest.ts';
+
 function registerSettings(ctx: Context) {
-  const configuration = browserPluginSettings<{ waitSeconds: number }>(ctx);
+  const configuration = browserPluginSettings<QuestionsConfig>(ctx);
   ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function QuestionConfiguration({ signal }) {
     return (
       <ConfigurationForm

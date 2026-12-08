@@ -3,8 +3,10 @@ import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime
 import { ConfigurationForm } from '@mini-harness/ui-components';
 import { turnLimit } from '../shared/limits.ts';
 
+import type { AgentConfig } from '../manifests/agent.ts';
+
 function registerConfiguration(ctx: Context) {
-  const config = browserPluginSettings<{ maxTurns: number }>(ctx);
+  const config = browserPluginSettings<AgentConfig>(ctx);
   ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function AgentConfiguration({ signal }) {
     return (
       <ConfigurationForm

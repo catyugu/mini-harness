@@ -47,11 +47,9 @@ export class ToolRegistry implements ToolPort {
       const candidate = layer.get(name);
       if (!candidate || candidate.signal.aborted) continue;
       const { definition } = candidate;
-      if (
-        !('resolve' in definition) ||
-        (resourceId !== undefined && (definition.visible?.(resourceId) ?? true))
-      )
-        return candidate;
+      if (!('resolve' in definition)) return { candidate, resolve: () => definition };
+      if (resourceId !== undefined && (definition.visible?.(resourceId) ?? true))
+        return { candidate, resolve: (caller: Context) => definition.resolve(resourceId, caller) };
     }
   }
 
@@ -68,9 +66,9 @@ export class ToolRegistry implements ToolPort {
     for (const name of names) {
       const selected = this.selected(name, selection);
       if (!selected) continue;
-      const { definition, owner, signal } = selected;
-      const tool = 'resolve' in definition ? definition.resolve(selection.resourceId!, caller) : definition;
-      if ('resolve' in definition) assertAccess(tool);
+      const { owner, signal } = selected.candidate;
+      const tool = selected.resolve(caller);
+      assertAccess(tool);
       if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
       const allowed = () =>
         selection.resourceId === undefined ||
@@ -81,7 +79,7 @@ export class ToolRegistry implements ToolPort {
           binding: {
             provider: owner,
             signal,
-            available: () => this.selected(name, selection) === selected,
+            available: () => this.selected(name, selection)?.candidate === selected.candidate,
             allowed,
           },
         });

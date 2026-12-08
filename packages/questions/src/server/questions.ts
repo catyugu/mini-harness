@@ -7,6 +7,8 @@ import { callKey, type QuestionsSnapshot, toolName } from '../shared/questions.t
 import { parameters, readAnswers, validQuestion, type Answer, type Question } from '../shared/schema.ts';
 import { projectQuestions, questionRecord, replyOwner } from './projection.ts';
 
+import type { QuestionsConfig } from '../manifest.ts';
+
 const pendingResult = JSON.stringify({
   status: 'pending',
   message: 'The user may answer later. Continue independent work while waiting.',
@@ -64,7 +66,7 @@ export function setupQuestions(ctx: Context) {
   function wait(id: string, key: string, signal: AbortSignal): Promise<ToolResult> {
     signal.throwIfAborted();
     if (waiting.has(key)) throw new DomainError('conflict', 'This question is already waiting');
-    const { waitSeconds } = ctx.fiber.effectiveConfig as { waitSeconds: number };
+    const { waitSeconds } = ctx.fiber.effectiveConfig as QuestionsConfig;
     const deadline = Date.now() + waitSeconds * 1000;
     const notify = () => {
       ctx.emit('conversation/waiting-for-user-changed', id);
@@ -135,7 +137,8 @@ export function setupQuestions(ctx: Context) {
     if (!selections) throw new DomainError('invalid_input', 'Provide one valid answer or skip each question');
     const reply = formatReply(batch.questions, selections);
     if (batch.state === 'waiting') {
-      const current = waiting.get(key)!;
+      const current = waiting.get(key);
+      if (!current) throw new Error('Missing active question wait');
       if (Date.now() >= current.deadline) {
         current.finish();
         throw new DomainError('conflict', 'The wait ended. Submit again to send your answer to the Inbox.');

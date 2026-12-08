@@ -2,13 +2,11 @@ import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import {
   defaultMessageMode,
   messageModes,
-  type MessageMode,
 } from '@mini-harness/conversation-execution/stream';
 import type { Context } from 'mini-harness/cordis';
-import { Type } from 'typebox';
+import { Type, type Static } from 'typebox';
 
-export const Config = defineConfig(
-  Type.Object(
+const schema = Type.Object(
     {
       messageMode: Type.Union(
         messageModes.map((mode) => Type.Literal(mode)),
@@ -16,8 +14,9 @@ export const Config = defineConfig(
       ),
     },
     { additionalProperties: false },
-  ),
 );
+export type SendingModeConfig = Static<typeof schema>;
+export const Config = defineConfig(schema);
 
 export const metadata = {
   publicConfig: ['messageMode'],
@@ -26,7 +25,7 @@ export const metadata = {
 
 export function apply(ctx: Context) {
   ctx.on('runs/default-message-mode', () => {
-    const config = ctx.fiber.effectiveConfig as { messageMode: MessageMode };
+    const config = ctx.fiber.effectiveConfig as SendingModeConfig;
     return config.messageMode;
   });
 }

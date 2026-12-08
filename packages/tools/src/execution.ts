@@ -46,27 +46,36 @@ export type ToolExecutor = (
 
 const parallelLimit = 16;
 
+function prepare(call: ToolCallPart, tool: ResolvedTool | undefined) {
+  if (call.argumentsError) return 'Invalid arguments for ' + call.name + ': ' + call.argumentsError;
+  if (!tool) return 'Tool is no longer available: ' + call.name;
+  try {
+    const issue = toolInputIssue(tool, call.arguments);
+    if (issue !== undefined) return issue;
+    return { tool, parallel: tool.isConcurrencySafe?.(call.arguments) ?? false };
+  } catch (error) {
+    // Plugin-defined admission and concurrency checks can fail independently of the batch.
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 export const executeTools: ToolExecutor = async (calls, tools, execution) => {
   const { signal } = execution;
   function* jobs() {
     for (const call of calls) {
-      const tool = tools.get(call.name);
-      const issue = call.argumentsError
-        ? 'Invalid arguments for ' + call.name + ': ' + call.argumentsError
-        : !tool
-          ? 'Tool is no longer available: ' + call.name
-          : toolInputIssue(tool, call.arguments);
+      const prepared = prepare(call, tools.get(call.name));
       yield {
-        parallel: !issue && !!tool?.isConcurrencySafe?.(call.arguments),
+        parallel: typeof prepared !== 'string' && prepared.parallel,
         async run(batchSignal: AbortSignal) {
           const rejection = execution.start?.(call);
           const result = rejection
             ? toolFailure(call, rejection.reason, rejection.state)
-            : tool && !issue
-              ? await executeTool(
+            : typeof prepared === 'string'
+              ? toolFailure(call, prepared)
+              : await executeTool(
                   call,
                   (signal) =>
-                    invokeTool({ tool, args: call.arguments }, call.id, {
+                    invokeTool({ tool: prepared.tool, args: call.arguments }, call.id, {
                       signal,
                       ...(execution.executionId === undefined ? {} : { executionId: execution.executionId }),
                       ...(execution.waitFor === undefined ? {} : { waitFor: execution.waitFor }),
@@ -74,8 +83,7 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
                       write: (text, channel = 'output') => execution.write?.(call, text, channel),
                     }),
                   batchSignal,
-                )
-              : toolFailure(call, issue ?? 'Tool is no longer available: ' + call.name);
+                );
           await execution.deliver(result, batchSignal);
         },
       };
