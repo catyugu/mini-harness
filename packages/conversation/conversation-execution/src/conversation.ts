@@ -2,14 +2,12 @@ import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
-import { prepareInput } from '@mini-harness/input/prepare';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
-import { parseModelOptions } from '@mini-harness/llm/options';
 import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
-import { prepareRevision, recoverInput } from './inputs.ts';
+import { prepareRevision, prepareSubmission, recoverInput } from './inputs.ts';
 import {
   assertNoPendingInput,
   failedSubmission,
@@ -314,13 +312,12 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
-    const modelOptions = parseModelOptions(input);
-    const { files, ...prepared } = prepareInput(input.message, input.attachments);
+    const { files, ...prepared } = prepareSubmission(input);
     return {
       messageId,
       record: inboxRecord({
         type: 'enqueue',
-        item: { ...prepared, id: messageId, mode, origin, ...modelOptions },
+        item: { ...prepared, id: messageId, mode, origin },
       }),
       attachments: files,
     };

@@ -8,7 +8,6 @@ import {
 import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
 
 import { DomainError } from '@mini-harness/platform/errors';
-import { parseModelOptions } from '@mini-harness/llm/options';
 import type { MessageOrigin } from '@mini-harness/input/message';
 import type { PreparedInput } from './execution-api.ts';
 
@@ -45,7 +44,7 @@ export function failedSubmission(log: SessionLogReader, runId: string) {
   const failure = recordIn<InboxEvent>(inboxNamespace, log.latest(inboxNamespace, 'failure:' + runId))?.data;
   if (failure?.type !== 'fail') return;
   const input = recordIn<InboxEvent>(inboxNamespace, log.latest(inboxNamespace, 'input:' + failure.id))?.data;
-  if (input?.type === 'enqueue') return { ...input.item, ...parseModelOptions(input.item) };
+  if (input?.type === 'enqueue') return input.item;
 }
 
 function queueEntry(item: InboxItem): QueueEntry {
@@ -84,7 +83,7 @@ class InboxProjection {
           )
             throw new Error('Invalid queued input');
           this.seen.add(item.id);
-          this.pending.set(item.id, { ...item, ...parseModelOptions(item) });
+          this.pending.set(item.id, item);
           if (item.origin.source === 'user') this.paused = false;
           break;
         }

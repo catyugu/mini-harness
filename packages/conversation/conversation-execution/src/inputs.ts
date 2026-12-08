@@ -2,19 +2,38 @@ import type { Sessions } from '@mini-harness/sessions/records';
 import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { Attachment } from '@mini-harness/input/message';
 import { prepareInput } from '@mini-harness/input/prepare';
-import { parseModelOptions } from '@mini-harness/llm/options';
+import { isThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { RetryInput, RevisionInput } from './api.ts';
+import type { RetryInput, RevisionInput, RunSubmission } from './api.ts';
 import type { RevisionSubmission } from './execution-input.ts';
 import type { RunInfo } from './shared/stream.ts';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { originalAttachments } from './original-attachments.ts';
 import { failedSubmission } from './inbox.ts';
 
-export function prepareSubmission(registry: Sessions, id: string, text: string, attachments?: Attachment[]) {
-  const { files, ...prepared } = prepareInput(text, attachments);
-  registry.storeAttachments(id, files);
-  return prepared;
+export function prepareSubmission({
+  message,
+  attachments,
+  model,
+  thinkingLevel,
+}: Pick<RunSubmission, 'message' | 'attachments' | 'model' | 'thinkingLevel'>) {
+  if (thinkingLevel !== undefined && thinkingLevel !== null && !isThinkingLevel(thinkingLevel))
+    throw new DomainError('invalid_input', 'Invalid thinking level');
+  if (
+    model !== undefined &&
+    (!model ||
+      typeof model !== 'object' ||
+      typeof model.provider !== 'string' ||
+      !model.provider ||
+      model.provider.length > 160 ||
+      (model.id !== undefined && (typeof model.id !== 'string' || !model.id || model.id.length > 160)))
+  )
+    throw new DomainError('invalid_input', 'Invalid model choice');
+  return {
+    ...prepareInput(message, attachments),
+    model: model === undefined ? undefined : { provider: model.provider, id: model.id },
+    thinkingLevel,
+  };
 }
 
 function revisionTarget(log: SessionLogReader, sourceEntryId: string) {
@@ -46,13 +65,10 @@ export function prepareRevision(
   const attached = input.attachments ?? [];
   if (!Array.isArray(attached)) throw new DomainError('invalid_input', 'Invalid attachments');
   const attachments = [...target.images.filter((_, index) => !removed.includes(index)), ...attached];
-  const modelOptions = parseModelOptions(input);
+  const { files, ...prepared } = prepareSubmission({ ...input, attachments });
+  registry.storeAttachments(log.sessionId, files);
   return {
-    input: {
-      ...prepareSubmission(registry, log.sessionId, input.message, attachments),
-      origin: { source: 'user' },
-      ...modelOptions,
-    },
+    input: { ...prepared, origin: { source: 'user' } },
     revision: { parentId: target.parentId, expectedLeafId: input.expectedLeafId },
   };
 }
