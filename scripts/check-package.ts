@@ -564,7 +564,9 @@ async function checkPackage() {
         model: { provider: 'local-mock', id: 'mock-model' },
       });
       const { chromium, expect } = await import('@playwright/test');
-      const browser = await chromium.launch(process.env.MINI_HARNESS_CHROMIUM ? { executablePath: process.env.MINI_HARNESS_CHROMIUM } : {});
+      const browser = await chromium.launch(
+        process.env.MINI_HARNESS_CHROMIUM ? { executablePath: process.env.MINI_HARNESS_CHROMIUM } : {},
+      );
       try {
         const page = await browser.newPage();
         await page.goto(origin + '/#token=' + token);

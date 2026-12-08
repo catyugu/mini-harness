@@ -35,6 +35,9 @@ test('attachments enforce encoding, format and byte limits without creating file
     { name: 'b.pdf', mimeType: 'application/pdf', data: Buffer.from([0, 1, 2]).toString('base64') },
   ]);
   assert.match(binary.text, /Uploaded file: "b.pdf"/);
-  assert.deepEqual(binary.files.map(({ bytes }) => bytes), [Buffer.from([0, 1, 2])]);
+  assert.deepEqual(
+    binary.files.map(({ bytes }) => bytes),
+    [Buffer.from([0, 1, 2])],
+  );
   assert.throws(() => prepareInput('a', new Array(9).fill({})), /eight/);
 });
