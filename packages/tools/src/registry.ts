@@ -54,7 +54,8 @@ export class ToolRegistry {
     const entry: ToolRegistration = {
       name,
       visible: (resourceId) =>
-        !signal.aborted && (!factory || (resourceId !== undefined && (factory.visible?.(resourceId) ?? true))),
+        !signal.aborted &&
+        (!factory || (resourceId !== undefined && (factory.visible?.(resourceId) ?? true))),
       resolve(selection, caller) {
         const tool = factory
           ? factory.resolve(selection.resourceId!, caller)

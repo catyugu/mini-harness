@@ -3,7 +3,11 @@ import { ScopedLayers, scopeOf } from '@mini-harness/plugin-api/scopes';
 import type { PromptPort, PromptContext, PromptSection } from './api.ts';
 
 export class Prompt implements PromptPort {
-  private readonly sections = new ScopedLayers<{ context: Context; section: PromptSection; signal: AbortSignal }>();
+  private readonly sections = new ScopedLayers<{
+    context: Context;
+    section: PromptSection;
+    signal: AbortSignal;
+  }>();
 
   register(section: PromptSection, provider?: Context) {
     const caller = Service.caller(this);

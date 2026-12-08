@@ -66,8 +66,7 @@ const plugin: Plugin.Object = {
         render: ({ cwd }) => (typeof cwd === 'string' ? instructions(join(cwd, 'AGENTS.md')) : undefined),
       },
     ];
-    for (const section of sections)
-      ctx.harnessPrompt.register({ ...section, priority: -1 });
+    for (const section of sections) ctx.harnessPrompt.register({ ...section, priority: -1 });
   },
 };
 export default plugin;

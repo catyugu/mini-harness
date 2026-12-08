@@ -191,8 +191,7 @@ function setup(ctx: Context) {
               {
                 type: 'text',
                 text:
-                  text.slice(offset, end) +
-                  (end < text.length ? '\n[Continue with offset ' + end + ']' : ''),
+                  text.slice(offset, end) + (end < text.length ? '\n[Continue with offset ' + end + ']' : ''),
               },
             ],
           };

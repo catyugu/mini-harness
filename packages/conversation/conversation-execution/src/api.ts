@@ -120,11 +120,7 @@ declare module 'mini-harness/cordis' {
     'conversation/waiting-for-user'(sessionId: string): true | void;
     'conversation/waiting-for-user-changed'(sessionId: string): void;
     'runs/ended'(run: RunInfo): void | Promise<void>;
-    'runs/setup'(
-      target: Context,
-      sessionId: string,
-      signal: AbortSignal,
-    ): void | Promise<void>;
+    'runs/setup'(target: Context, sessionId: string, signal: AbortSignal): void | Promise<void>;
     'runs/policy'(sessionId: string): RunPolicy | undefined;
   }
 }
