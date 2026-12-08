@@ -154,9 +154,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     const { id, signal } = current;
     let terminal: RunInfo | undefined;
     try {
-      terminal = await observeRun(id, run, signal, accept, (connectionError) =>
-        publish({ connectionError }),
-      );
+      terminal = await observeRun(id, run, signal, accept, (connectionError) => publish({ connectionError }));
     } catch (error) {
       current.phase = 'idle';
       current.cancelling = undefined;
