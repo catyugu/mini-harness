@@ -2,7 +2,7 @@ import type { HistoryEntry } from './message.ts';
 import type { TaskState } from '@mini-harness/tasks/api';
 import type { MessageOrigin } from '@mini-harness/input/message';
 import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { ModelChoice, ResolvedModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ResolvedModelOptions, ThinkingPreference } from '@mini-harness/llm/vocabulary';
 
 export interface RunInfo {
   inputEntryId: string | null;
@@ -50,7 +50,7 @@ export interface QueueEntry {
 
 export interface RunHistory {
   model?: ModelChoice;
-  thinkingLevel?: ThinkingLevel;
+  thinkingLevel: ThinkingPreference;
   leafId: string | null;
   timeline: RunHistoryEntry[];
 }

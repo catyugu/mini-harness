@@ -102,7 +102,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
       !selection.model.provider ||
       typeof selection.model.id !== 'string' ||
       !selection.model.id ||
-      (selection.thinkingLevel !== undefined && !isThinkingLevel(selection.thinkingLevel)))
+      (selection.thinkingLevel !== 'default' && !isThinkingLevel(selection.thinkingLevel)))
   )
     throw new Error('Invalid transcript model selection');
 }

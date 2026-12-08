@@ -1,5 +1,5 @@
 import { thinkingPreference } from '../shared/selection.ts';
-import { isThinkingLevel, type ThinkingLevel, type ModelSelection } from '@mini-harness/llm/vocabulary';
+import { isThinkingLevel, type ThinkingLevel, type ThinkingPreference, type ModelSelection } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ModelCatalogPort } from './api.ts';
 import type { NativeMessage } from '@mini-harness/llm/api';
@@ -17,13 +17,14 @@ function supportsThinking(level: ThinkingLevel, capabilities: ProviderModel) {
 
 export function resolveThinking(
   capabilities: ProviderModel,
-  explicit?: ThinkingLevel | null,
-  inherited?: ThinkingLevel,
+  explicit: ThinkingPreference | undefined,
+  inherited?: ThinkingPreference,
 ) {
   const level = thinkingPreference(explicit, inherited);
-  if (level === undefined || supportsThinking(level, capabilities)) return level;
+  if (level === 'default' || supportsThinking(level, capabilities)) return level;
   if (explicit !== undefined)
     throw new DomainError('invalid_input', 'The selected model does not support thinking level: ' + explicit);
+  return 'default';
 }
 
 export function selectModel(
