@@ -163,7 +163,7 @@ export const apply = (ctx, config) => {
       ctx.harnessRoutes.register('POST', prefix + '/start', () => sessions.create({ title: 'Scoped root', workspaceId }));
       ctx.harnessRoutes.register('POST', prefix + '/tools', async ({ body }) => {
         const { input: id } = await body();
-        return ctx.harnessTools.list({ resourceId: id, scope: sessions.runScope(id) }).map(({ name }) => name);
+        return ctx.harnessTools.list({ resourceId: id, scope: sessions.runScope(id) ?? 'global' }).map(({ name }) => name);
       });
       ctx.harnessRoutes.register('POST', prefix + '/lookup', async ({ body }) => sessions.get((await body()).input));
       ctx.harnessRoutes.register('POST', prefix + '/greet', async ({ body }) => {
@@ -229,7 +229,7 @@ export const apply = (ctx, config) => {
   const tools = app.runtime.ctx.harnessTools;
   const names = (id: string) =>
     tools
-      .list({ resourceId: id, scope: app.runtime.ctx.harnessSessions.runScope(id) })
+      .list({ resourceId: id, scope: app.runtime.ctx.harnessSessions.runScope(id) ?? 'global' })
       .map(({ name }) => name);
   assert.ok(names(parent.id).includes('scoped_greeting'));
   assert.ok(

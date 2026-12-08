@@ -51,8 +51,8 @@ export interface ToolFactory {
 }
 
 export interface ToolSelection {
-  /** Omit to inherit the caller scope; explicitly undefined selects the global scope. */
-  scope?: ScopeKey | undefined;
+  /** Omit to inherit the caller scope; 'global' selects application-wide tools. */
+  scope?: ScopeKey | 'global';
   resourceId?: string;
 }
 

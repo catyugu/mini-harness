@@ -34,6 +34,7 @@ test('standalone tools support scoped replacement and restore inheritance on wit
   assert.throws(() => scoped.register(make('duplicate')), /Duplicate entry in scope/);
   assert.equal(toolAvailable(original), false);
   await assert.rejects(runTool(original, 'old', {}), /no longer available/);
+  assert.equal(scoped.list({ scope: 'global' })[0]?.description, 'application');
   const replacement = registry.list({ scope: child })[0];
   assert.ok(replacement);
   assert.deepEqual((await runTool(replacement, 'call', {})).content, [{ type: 'text', text: 'scoped' }]);

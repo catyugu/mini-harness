@@ -1,4 +1,4 @@
-import { ScopedLayers, scopeOf } from '@mini-harness/plugin-api/scopes';
+import { ScopedLayers, scopeOf, type ScopeKey } from '@mini-harness/plugin-api/scopes';
 import { toolNamePattern } from '@mini-harness/llm/vocabulary';
 import { Service, type Context } from 'mini-harness/cordis';
 import {
@@ -42,7 +42,7 @@ export class ToolRegistry implements ToolPort {
     return target.effect(() => (target.fiber === owner.fiber ? install() : owner.effect(install)));
   }
 
-  private selected(name: string, { scope, resourceId }: ToolSelection) {
+  private selected(name: string, scope: ScopeKey | undefined, resourceId: string | undefined) {
     for (const layer of this.tools.chain(scope)) {
       const candidate = layer.get(name);
       if (!candidate || candidate.signal.aborted) continue;
@@ -55,31 +55,31 @@ export class ToolRegistry implements ToolPort {
 
   list(selection: ToolSelection = {}) {
     const caller = Service.caller(this);
-    selection = { scope: scopeOf(caller), ...selection };
+    const scope = selection.scope === 'global' ? undefined : (selection.scope ?? scopeOf(caller));
+    const { resourceId } = selection;
     const names = new Set(
       this.tools
-        .chain(selection.scope)
+        .chain(scope)
         .reverse()
         .flatMap((layer) => [...layer.keys()]),
     );
     const available: ResolvedTool[] = [];
     for (const name of names) {
-      const selected = this.selected(name, selection);
+      const selected = this.selected(name, scope, resourceId);
       if (!selected) continue;
       const { owner, signal } = selected.candidate;
       const tool = selected.resolve(caller);
       assertAccess(tool);
       if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
       const allowed = () =>
-        selection.resourceId === undefined ||
-        caller.get('harnessToolPolicy')?.(selection.resourceId, tool) === true;
+        resourceId === undefined || caller.get('harnessToolPolicy')?.(resourceId, tool) === true;
       if (allowed()) {
         available.push({
           ...tool,
           binding: {
             provider: owner,
             signal,
-            available: () => this.selected(name, selection)?.candidate === selected.candidate,
+            available: () => this.selected(name, scope, resourceId)?.candidate === selected.candidate,
             allowed,
           },
         });

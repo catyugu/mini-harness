@@ -18,7 +18,7 @@ function gate() {
 }
 
 function sessionTools(ctx: Context, resourceId: string) {
-  return ctx.harnessTools.list({ resourceId, scope: ctx.harnessSessions.runScope(resourceId) });
+  return ctx.harnessTools.list({ resourceId, scope: ctx.harnessSessions.runScope(resourceId) ?? 'global' });
 }
 
 function agentTool(ctx: Context, resourceId: string, name: string) {

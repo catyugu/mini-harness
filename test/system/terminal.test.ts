@@ -16,7 +16,7 @@ import { realpath } from 'node:fs/promises';
 type Request = Awaited<ReturnType<typeof fixture>>['request'];
 
 function sessionTools(ctx: Context, id: string) {
-  return ctx.harnessTools.list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) });
+  return ctx.harnessTools.list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) ?? 'global' });
 }
 
 function tool(ctx: Context, id: string, name: string) {

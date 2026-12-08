@@ -51,7 +51,7 @@ test('the web Profile runs end to end with a replacement session backend', async
   const uncommittedId = createHash('sha256').update(uncommitted).digest('hex');
   sessions.storeAttachments(id, [{ id: uncommittedId, bytes: uncommitted }]);
   const tool = ctx.harnessTools
-    .list({ resourceId: id, scope: sessions.runScope(id) })
+    .list({ resourceId: id, scope: sessions.runScope(id) ?? 'global' })
     .find(({ name }) => name === 'shell');
   assert.ok(tool);
   const command =
