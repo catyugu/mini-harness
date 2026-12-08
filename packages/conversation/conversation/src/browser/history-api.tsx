@@ -50,41 +50,41 @@ export function actionControl({
   run,
 }: MessageAction): MessageFooterItem {
   function Control(context: MessageFooterContext) {
-      const { signal } = context;
-      const [pending, setPending] = useState(false);
-      const [feedback, setFeedback] = useState<{ label: string; title?: string; icon?: PluginIcon }>();
-      const timer = useRef<number>(undefined);
-      useEffect(() => () => clearTimeout(timer.current), []);
-      return (
-        <IconButton
-          label={feedback?.label ?? label}
-          title={feedback?.title ?? feedback?.label ?? label}
-          name={feedback?.icon ?? icon}
-          className="message-action"
-          data-message-action={id}
-          disabled={pending}
-          onClick={async () => {
+    const { signal } = context;
+    const [pending, setPending] = useState(false);
+    const [feedback, setFeedback] = useState<{ label: string; title?: string; icon?: PluginIcon }>();
+    const timer = useRef<number>(undefined);
+    useEffect(() => () => clearTimeout(timer.current), []);
+    return (
+      <IconButton
+        label={feedback?.label ?? label}
+        title={feedback?.title ?? feedback?.label ?? label}
+        name={feedback?.icon ?? icon}
+        className="message-action"
+        data-message-action={id}
+        disabled={pending}
+        onClick={async () => {
+          if (signal.aborted) return;
+          clearTimeout(timer.current);
+          setFeedback(undefined);
+          setPending(true);
+          try {
+            await run(context);
+            if (signal.aborted || successLabel === undefined) return;
+            setFeedback({ label: successLabel, icon: 'check' });
+            timer.current = window.setTimeout(() => setFeedback(undefined), actionFeedbackMs);
+          } catch (error) {
             if (signal.aborted) return;
-            clearTimeout(timer.current);
-            setFeedback(undefined);
-            setPending(true);
-            try {
-              await run(context);
-              if (signal.aborted || successLabel === undefined) return;
-              setFeedback({ label: successLabel, icon: 'check' });
-              timer.current = window.setTimeout(() => setFeedback(undefined), actionFeedbackMs);
-            } catch (error) {
-              if (signal.aborted) return;
-              const title = error instanceof Error ? error.message : String(error);
-              setFeedback({ label: 'Action failed: ' + title, title });
-            } finally {
-              if (!signal.aborted) setPending(false);
-            }
-          }}
-        />
-      );
+            const title = error instanceof Error ? error.message : String(error);
+            setFeedback({ label: 'Action failed: ' + title, title });
+          } finally {
+            if (!signal.aborted) setPending(false);
+          }
+        }}
+      />
+    );
   }
-  return { id, order, View: (context) => visible(context) ? <Control {...context} /> : null };
+  return { id, order, View: (context) => (visible(context) ? <Control {...context} /> : null) };
 }
 
 export interface MessageFooterContribution extends MessageFooterItem {

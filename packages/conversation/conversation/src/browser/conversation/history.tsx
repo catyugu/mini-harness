@@ -90,7 +90,9 @@ function Footer({
   target: MessageFooterTarget;
 }) {
   const items = useSyncExternalStore(extensions.subscribe, extensions.footerItems);
-  const date = new Date(target.type === 'user-message' ? target.message.timestamp : target.messages.at(-1)!.timestamp);
+  const date = new Date(
+    target.type === 'user-message' ? target.message.timestamp : target.messages.at(-1)!.timestamp,
+  );
   const valid = Number.isFinite(date.getTime());
   const context = { ...visit, target };
   return (
@@ -223,7 +225,7 @@ export function registerHistory(ctx: Context) {
       const partial = useSyncExternalStore(subscribePartial, hasPartial);
       const timeline = history?.timeline;
       const rows = useMemo(
-        () => timeline ? groupHistory(timeline, run?.id, partial, records) : [],
+        () => (timeline ? groupHistory(timeline, run?.id, partial, records) : []),
         [timeline, run?.id, partial, records],
       );
       const visitSignal = useSyncExternalStore(subscribeSelection, readVisit);
@@ -418,7 +420,9 @@ export function registerHistory(ctx: Context) {
                       target={{
                         type: 'assistant-turn',
                         messages,
-                        rawText: [...execution, ...reply].flatMap((part) => part.type === 'text' ? [part.text] : []).join('\n\n'),
+                        rawText: [...execution, ...reply]
+                          .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+                          .join('\n\n'),
                       }}
                     />
                   )}
