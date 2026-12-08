@@ -114,11 +114,14 @@ export class Background {
     const snapshot = (): Work => {
       const { id: _, owner: _owner, lane: _lane, ...state } = handle.snapshot();
       return {
-        ...input, ...state,
+        ...input,
+        ...state,
         startedAt: state.startedAt ?? null,
         finishedAt: state.finishedAt ?? null,
         error: state.error ?? null,
-        outputCursor: output.cursor, progress: progress ?? null, result: null,
+        outputCursor: output.cursor,
+        progress: progress ?? null,
+        result: null,
       };
     };
     const settle = (result?: ToolResult) => {
