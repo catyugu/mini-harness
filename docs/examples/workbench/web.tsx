@@ -18,7 +18,7 @@ function Workbench({
   subscribeHistory(listener: () => void): () => void;
 }) {
   const { text } = useSyncExternalStore(model.subscribe, model.draft);
-  const history = useSyncExternalStore(subscribeHistory, () => runs.get().history.data);
+  const history = useSyncExternalStore(subscribeHistory, () => runs.get().history);
   return (
     <main>
       <h1>Example workbench</h1>

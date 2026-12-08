@@ -327,7 +327,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       const state = useSyncExternalStore(subscribe, readState);
       const draft = useSyncExternalStore(subscribe, readDraft);
       const visit = useSyncExternalStore(subscribeSelection, () => selection.signal);
-      const status = useSyncExternalStore(runs.subscribe, () => runs.get().history.state);
+      const historyLoading = useSyncExternalStore(runs.subscribe, () => runs.get().historyLoading);
       const submitting = useSyncExternalStore(subscribeComposer, () =>
         Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance),
       );
@@ -335,7 +335,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       const [open, setOpen] = useState(false);
       const id = active();
       useLayoutEffect(hide, [visit]);
-      const disabled = Boolean(id && !state) || status === 'loading' || submitting;
+      const disabled = Boolean(id && !state) || historyLoading || submitting;
       return (
         <div>
           <IconButton

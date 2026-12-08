@@ -75,10 +75,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const entry = () => entryFor(key());
   const draft = () => entry().edit ?? entry().input;
   const busy = (owner: Drafts) =>
-    runs.get().history.state === 'loading' || runs.get().mutating || owner.submitting;
+    runs.get().historyLoading || runs.get().mutating || owner.submitting;
   let pendingEdit: { controller: AbortController; leafId: string | null } | undefined;
   runs.subscribe(() => {
-    if (pendingEdit && pendingEdit.leafId !== runs.get().history.data?.leafId) pendingEdit.controller.abort();
+    if (pendingEdit && pendingEdit.leafId !== runs.get().history?.leafId) pendingEdit.controller.abort();
   }, signal);
   function readDraft(): ComposerDraft {
     const { input, edit, submitting } = entry();
@@ -127,8 +127,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const visit = selection.signal;
     const workspace = selection.selectedWorkspace;
     const { run, history } = runs.get();
-    if (id && history.state !== 'ready') return 'Conversation history is unavailable.';
-    const target = run && isRunning(run) ? { runId: run.id } : { leafId: history.data?.leafId ?? null };
+    if (id && !history) return 'Conversation history is unavailable.';
+    const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
     const reason = ctx.bail('composer/before-send', input);
     if (reason !== undefined) return reason;
     if (!id) {
@@ -247,7 +247,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const id = selection.activeConversation;
       const { history, run } = runs.get();
       if (isRunning(run)) return 'Wait for the current operation to finish.';
-      if (!id || history.state !== 'ready' || history.data.leafId !== revision.expectedLeafId)
+      if (!id || !history || history.leafId !== revision.expectedLeafId)
         return 'History changed; copy your edits or cancel editing.';
       const issue = ctx.bail('composer/before-send', input);
       if (issue !== undefined) return issue;
@@ -364,7 +364,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         const reason =
           runs.running() || busy(owner)
             ? 'Wait for the current operation to finish.'
-            : runs.get().history.data?.leafId !== expectedLeafId
+            : runs.get().history?.leafId !== expectedLeafId
               ? 'Conversation changed; refresh before editing.'
               : '';
         if (reason) ctx.emit('conversation/feedback', new Error(reason));
@@ -441,7 +441,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const id = selection.activeConversation;
       const {
         run,
-        history: { data: history },
+        history,
       } = runs.get();
       const owner = entry();
       if (!id || !history || run?.state !== 'failed' || busy(owner)) return;
@@ -454,7 +454,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         const input = await readFailedInput(ctx, id, run.id, visit);
         if (visit.aborted) return;
         const state = runs.get();
-        if (state.mutating || state.history.data?.leafId !== history.leafId || state.run?.id !== run.id)
+        if (state.mutating || state.history?.leafId !== history.leafId || state.run?.id !== run.id)
           return;
         if (!input) return 'This run did not accept a message. Check the draft and send it again.';
         const { missing, ...retryInput } = input;

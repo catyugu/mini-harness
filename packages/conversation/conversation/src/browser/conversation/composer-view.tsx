@@ -233,7 +233,7 @@ export function registerComposer(ctx: Context) {
 
       const label =
         revision &&
-        (revision.expectedLeafId !== run.history.data?.leafId
+        (revision.expectedLeafId !== run.history?.leafId
           ? 'History changed. Copy your edits or cancel editing.'
           : revision.missingAttachments.length
             ? 'Editing a new branch. Reattach: ' + revision.missingAttachments.join(', ')

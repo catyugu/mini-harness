@@ -168,7 +168,7 @@ function queueInput(
   options?: Pick<InboxItem, 'model' | 'thinkingLevel'>,
 ) {
   const log = sessions.log(id);
-  const model = options?.model ?? projectTimeline(log).model;
+  const model = options?.model ?? projectTimeline(log).selection?.model;
   const { files, ...prepared } = prepareInput(text, attachments);
   sessions.storeAttachments(id, files);
   new Inbox(log).enqueue({
@@ -560,7 +560,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
     ['reasoning-model', 'high'],
     ['new-model', undefined],
   ]);
-  assert.deepEqual(projectTimeline(log).model, { ...model, id: 'new-model' });
+  assert.deepEqual(projectTimeline(log).selection?.model, { ...model, id: 'new-model' });
   assert.equal(
     modelMessages(log)
       .filter((message) => message.role === 'toolResult')

@@ -200,7 +200,7 @@ export function registerHistory(ctx: Context) {
     'conversation.history',
     function History({ signal }) {
       const {
-        history: { data: history },
+        history,
         run,
         records,
       } = useSyncExternalStore(runs.subscribe, runs.get);

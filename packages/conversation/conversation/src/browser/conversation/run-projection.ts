@@ -16,14 +16,15 @@ import {
   sendInput,
   stopRun,
 } from '../execution-client.ts';
-import type { HistorySnapshot, RunProjection, RunProjectionState } from '../run-projection-api.ts';
+import type { RunProjection, RunProjectionState } from '../run-projection-api.ts';
 import { observeRun } from '../run-client.ts';
 
-type ProjectionContent = Omit<RunProjectionState, 'activity' | 'mutating'>;
+type ProjectionContent = Omit<RunProjectionState, 'activity' | 'mutating' | 'historyLoading'>;
 
 const resetPartial = (partial = '') => ({ partial, partialId: Symbol() });
-const emptyProjection = (visit: Visit | undefined): ProjectionContent => ({
-  history: { state: visit ? 'loading' : 'unselected' },
+const emptyProjection = (): ProjectionContent => ({
+  history: undefined,
+  historyError: undefined,
   run: undefined,
   connectionError: undefined,
   records: [],
@@ -51,19 +52,8 @@ function activity(visit: Visit | undefined, state: ProjectionContent): RunProjec
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function snapshotState({ timeline, leafId, model, thinkingLevel, records }: ReplaySnapshot) {
-  return {
-    history: {
-      state: 'ready',
-      data: {
-        timeline,
-        leafId,
-        ...(model ? { model } : {}),
-        ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
-      },
-    } satisfies HistorySnapshot,
-    records,
-  };
+function snapshotState({ timeline, leafId, selection, records }: ReplaySnapshot) {
+  return { history: { timeline, leafId, selection }, historyError: undefined, records };
 }
 
 export function createRunProjection(ctx: Context): RunProjection {
@@ -76,8 +66,12 @@ export function createRunProjection(ctx: Context): RunProjection {
   };
   const mutations = new Set<string>();
   let visit = selectedVisit();
-  const initial = emptyProjection(visit);
-  let state: RunProjectionState = { ...initial, activity: activity(visit, initial), mutating: false };
+  let state: RunProjectionState = {
+    ...emptyProjection(),
+    activity: 'idle',
+    mutating: false,
+    historyLoading: visit !== undefined,
+  };
   let partial = resetPartial();
 
   function selectedVisit(): Visit | undefined {
@@ -97,7 +91,12 @@ export function createRunProjection(ctx: Context): RunProjection {
     if (streamed) partial = reply;
     if (patch) {
       const next = { ...state, ...patch };
-      state = { ...next, activity: activity(visit, next), mutating: !!visit && mutations.has(visit.id) };
+      state = {
+        ...next,
+        historyLoading: !!visit && next.history === undefined && next.historyError === undefined,
+        activity: activity(visit, next),
+        mutating: !!visit && mutations.has(visit.id),
+      };
       events.dispatchEvent(new Event('change'));
     }
     if (streamed) events.dispatchEvent(new Event('partial'));
@@ -107,8 +106,8 @@ export function createRunProjection(ctx: Context): RunProjection {
     switch (event.type) {
       case 'branch': {
         const history = state.history;
-        if (history.state !== 'ready') throw new Error('Run replay requires a history snapshot');
-        const timeline = [...history.data.timeline];
+        if (!history) throw new Error('Run replay requires a history snapshot');
+        const timeline = [...history.timeline];
         for (const entry of event.entries) {
           const index = timeline.findIndex(({ type, id }) => type === entry.type && id === entry.id);
           timeline.splice(index < 0 ? timeline.length : index, index < 0 ? 0 : 1, entry);
@@ -116,10 +115,7 @@ export function createRunProjection(ctx: Context): RunProjection {
         const next = applyActivity({ records: state.records, partial: partial.partial }, event);
         publish(
           {
-            history: {
-              ...history,
-              data: { ...(event.selection ?? history.data), timeline, leafId: event.leafId },
-            },
+            history: { timeline, leafId: event.leafId, selection: event.selection ?? history.selection },
             records: next.records ?? state.records,
           },
           partial.partial && next.partial === '' ? resetPartial() : partial,
@@ -164,7 +160,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     current.phase = 'idle';
     if (signal.aborted) return;
     await refresh();
-    if (!signal.aborted && terminal && state.history.error !== undefined && state.run?.id === terminal.id) {
+    if (!signal.aborted && terminal && state.historyError !== undefined && state.run?.id === terminal.id) {
       current.cancelling = undefined;
       publish({ records: [], run: terminal, connectionError: undefined }, resetPartial());
     }
@@ -198,15 +194,7 @@ export function createRunProjection(ctx: Context): RunProjection {
       }
     } catch (error) {
       current.phase = 'idle';
-      if (!signal.aborted) {
-        const history = state.history;
-        publish({
-          history:
-            history.state === 'ready'
-              ? { ...history, error: errorMessage(error) }
-              : { state: 'failed', error: errorMessage(error) },
-        });
-      }
+      if (!signal.aborted) publish({ historyError: errorMessage(error) });
     }
   }
 
@@ -256,7 +244,7 @@ export function createRunProjection(ctx: Context): RunProjection {
   ctx.on('selection/changed', () => {
     if (visit ? !visit.signal.aborted : !selection.activeConversation) return;
     visit = selectedVisit();
-    publish(emptyProjection(visit), resetPartial());
+    publish(emptyProjection(), resetPartial());
     void refresh();
   });
   sessions.subscribe(() => {

@@ -5,7 +5,7 @@ import { Button } from 'mini-harness/ui-components';
 export function replaceComposer(ctx: Context) {
   const { miniComposer: model, miniRunProjection: runs } = ctx;
   const subscribeStatus = (listener: () => void) => runs.subscribe(listener);
-  const readStatus = () => runs.get().history.state;
+  const readStatus = () => runs.get().historyLoading;
 
   ctx.miniSlots.register(
     'conversation.composer-view',
@@ -14,7 +14,7 @@ export function replaceComposer(ctx: Context) {
         model.subscribe,
         model.draft,
       );
-      const status = useSyncExternalStore(subscribeStatus, readStatus);
+      const historyLoading = useSyncExternalStore(subscribeStatus, readStatus);
 
       return (
         <form
@@ -53,7 +53,7 @@ export function replaceComposer(ctx: Context) {
               </Button>
             ))}
           </div>
-          <Button type="submit" disabled={loading || awaitingAcceptance || status === 'loading'}>
+          <Button type="submit" disabled={loading || awaitingAcceptance || historyLoading}>
             Send replacement message
           </Button>
         </form>

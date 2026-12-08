@@ -7,7 +7,7 @@
 | Required internal data is non-null.             | `service?: Service` for a required dependency              | `service: Service`, guaranteed by injection                                |
 | Resolve external uncertainty once.              | Defaults or validation repeated in consumers               | Validate `unknown` and resolve effective config at entry                   |
 | Use absence only when meaningful.               | `T \| undefined` for incomplete initialization or a defect | Complete construction or explicit lifecycle stages                         |
-| Encode state-dependent fields together.         | `running: boolean; run?: Run`                              | A discriminated union of idle and running states                           |
+| Encode state-dependent fields together.         | `running: boolean; run?: Run`                              | A discriminated union when variants carry different data or operations                           |
 | Distinguish lookup from required access.        | Repeated nullable lookups by ID                            | `find(id)` for optional lookup; required value or explicit error otherwise |
 | Keep optional capability checks at composition. | `ctx.get('requiredService')?.execute()`                    | Required `inject` and direct service access                                |
 | Do not conceal broken invariants.               | `runtime?.execute()`; `value ?? {}`                        | A non-null contract or one explicit invariant check                        |
@@ -34,7 +34,31 @@ function execute(config: Config) {
 }
 ```
 
+## Property omission and empty values
+
+- Use `field?: T` only when omitting the property has a meaning in the contract, such as an input override or a partial update.
+- Use `field: T | undefined` for a fixed runtime structure whose value may be absent. Set it to `undefined` to clear it; do not delete the property.
+- Use `field: T | null` for explicit emptiness when it must survive serialization.
+- Avoid `field?: T | undefined` and `field?: T | null`. Allow both omission and an explicit empty value only when they cause different, documented domain operations (for example, inherit versus reset).
+- Do not mechanically satisfy `exactOptionalPropertyTypes` with repeated conditional spreads, property deletion, casts, or generic omission helpers. Fix the producer and its data contract; omit properties at the boundary only when omission is meaningful.
+
+```ts
+// Avoid: optional property used as mutable runtime state.
+interface WeakVisit {
+  pending?: Promise<void>;
+}
+delete visit.pending;
+
+// Prefer: fixed shape with a clear empty value.
+interface Visit {
+  pending: Promise<void> | undefined;
+}
+visit.pending = undefined;
+```
+
 ## State and resource contracts
+
+Use a discriminated union when a variant establishes a different valid set of data or operations. Do not add optional `never` fields merely to let consumers access every member without narrowing. Independent values, such as cached data and a refresh error, belong in one fixed shape. Derive presentation state instead of recording redundant status fields.
 
 ```ts
 // Avoid: illegal field combinations are representable.
@@ -69,7 +93,7 @@ These names illustrate distinct contracts; do not add both lookup methods withou
 | Type                       | Meaning                                          |
 | -------------------------- | ------------------------------------------------ |
 | `T`                        | Required value.                                  |
-| `T \| undefined`           | Legitimate absence or omission.                  |
+| `T \| undefined`           | A value is absent.                  |
 | `T \| null`                | Explicit emptiness or clearing.                  |
 | `T \| null \| undefined`   | Only when omission and clearing differ.          |
 | `T[]`                      | Collection, possibly empty.                      |

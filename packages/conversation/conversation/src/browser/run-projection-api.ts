@@ -17,13 +17,11 @@ export interface PartialReply {
   partial: string;
 }
 
-export type HistorySnapshot =
-  | { state: 'unselected' | 'loading'; data?: never; error?: never }
-  | { state: 'failed'; data?: never; error: string }
-  | { state: 'ready'; data: Readonly<RunHistory>; error?: string };
-
 export interface RunProjectionState {
-  history: HistorySnapshot;
+  history: Readonly<RunHistory> | undefined;
+  historyError: string | undefined;
+  /** A selected conversation is awaiting its first history snapshot. */
+  historyLoading: boolean;
   run: RunInfo | undefined;
   records: readonly Readonly<LiveRecord>[];
   queue: readonly QueueEntry[];

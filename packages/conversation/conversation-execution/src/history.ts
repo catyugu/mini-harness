@@ -55,7 +55,7 @@ export function projectTimeline(
     }
   }
   advance(Infinity);
-  return { timeline, leafId, ...selection };
+  return { timeline, leafId, selection: selection ?? null };
 }
 
 /** Project the same committed entry for history and incremental replay. */
