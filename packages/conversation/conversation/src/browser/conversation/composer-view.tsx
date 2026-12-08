@@ -12,7 +12,12 @@ import { attachmentPlacement } from '@mini-harness/file-preview/browser/api';
 import type { DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
-function DraftFile({ ctx, file, index, signal }: {
+function DraftFile({
+  ctx,
+  file,
+  index,
+  signal,
+}: {
   ctx: Context;
   file: DraftAttachment;
   index: number;
@@ -23,29 +28,43 @@ function DraftFile({ ctx, file, index, signal }: {
   const visit = selection.signal;
   const preview = scope && ctx.get('miniFilePreview');
   const lifetime = useRef<AbortController>(null);
-  useLayoutEffect(() => () => {
-    lifetime.current?.abort();
-    lifetime.current = null;
-  }, [visit, signal]);
+  useLayoutEffect(
+    () => () => {
+      lifetime.current?.abort();
+      lifetime.current = null;
+    },
+    [visit, signal],
+  );
   const size = decodedSize(file.data);
   return (
     <div className="attachment">
       <FileAttachment
         file={{ ...file, size }}
-        open={preview && scope ? () => preview.open({
-          kind: 'memory',
-          ...scope,
-          ...file,
-          key: 'draft:' + file.key,
-          size,
-          signal: AbortSignal.any([signal, visit, (lifetime.current ??= new AbortController()).signal]),
-        }, attachmentPlacement(file.name, file.mimeType)) : undefined}
+        open={
+          preview && scope
+            ? () =>
+                preview.open(
+                  {
+                    kind: 'memory',
+                    ...scope,
+                    ...file,
+                    key: 'draft:' + file.key,
+                    size,
+                    signal: AbortSignal.any([
+                      signal,
+                      visit,
+                      (lifetime.current ??= new AbortController()).signal,
+                    ]),
+                  },
+                  attachmentPlacement(file.name, file.mimeType),
+                )
+            : undefined
+        }
       />
       <IconButton name="close" label={'Remove ' + file.name} onClick={() => model.removeAttachment(index)} />
     </div>
   );
 }
-
 
 export function registerComposer(ctx: Context) {
   const { miniRunProjection: runs, miniComposer: model, miniSelection: selection } = ctx;
@@ -81,13 +100,7 @@ export function registerComposer(ctx: Context) {
         const lifetime = new AbortController();
         const own = AbortSignal.any([signal, lifetime.signal]);
         const editor = promptEditor(editorHost.current!, openFile, own);
-        const ui = createComposer(
-          ctx,
-          form.current!,
-          suggestions.current!,
-          editor,
-          own,
-        );
+        const ui = createComposer(ctx, form.current!, suggestions.current!, editor, own);
         controller.current = ui;
         let previousScope = '';
         function sync(focus = false) {

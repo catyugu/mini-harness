@@ -5,7 +5,13 @@ import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
 import { readFailedInput } from '../execution-client.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
-import type { Completer, ComposerCommand, ComposerDraft, ComposerModel, DraftAttachment } from '../composer-api.ts';
+import type {
+  Completer,
+  ComposerCommand,
+  ComposerDraft,
+  ComposerModel,
+  DraftAttachment,
+} from '../composer-api.ts';
 
 interface Draft {
   text: string;
@@ -69,7 +75,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
       submissionError: current.submissionError,
       options: Object.freeze({ ...current.options }),
       attachments: Object.freeze(
-        current.attachments.map(({ name, mimeType, data, key }) => Object.freeze({ name, mimeType, data, key })),
+        current.attachments.map(({ name, mimeType, data, key }) =>
+          Object.freeze({ name, mimeType, data, key }),
+        ),
       ),
     });
   }
