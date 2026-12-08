@@ -2,10 +2,7 @@
   .ui-popover,
   .ui-action-group::part(overflow-menu) {
     position: fixed;
-    inset: auto;
     margin: 0;
-    max-width: calc(100vw - 16px);
-    max-height: min(65dvh, 520px);
     box-sizing: border-box;
     overflow: auto;
     overscroll-behavior: contain;
@@ -17,5 +14,14 @@
     padding: 6px;
     white-space: normal;
     font-size: var(--font-meta);
+  }
+  .ui-popover {
+    inset: auto;
+    max-width: calc(100vw - 16px);
+    max-height: min(65dvh, 520px);
+  }
+  /* Outer part styles outrank inline styles in the shadow tree. */
+  .ui-action-group::part(overflow-menu) {
+    right: auto;
   }
 }
