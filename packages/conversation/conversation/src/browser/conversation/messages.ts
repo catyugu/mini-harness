@@ -464,16 +464,12 @@ export function createMessageView(
                 }
                 inline.push(node);
               }
-              for (const [render, node] of rendered) {
-                if (inline.includes(node)) continue;
-                remove(node);
-                rendered.delete(render);
-              }
-              let previous = required(group.querySelector('time')) as HTMLElement;
-              for (const node of inline) {
-                if (previous.nextSibling !== node) previous.after(node);
-                previous = node;
-              }
+              for (const [render, node] of rendered) if (!inline.includes(node)) rendered.delete(render);
+              reconcile(group, [
+                required(group.querySelector('time')),
+                ...inline,
+                ...group.querySelectorAll<HTMLElement>('[data-message-action]'),
+              ]);
             }
           }
           reconcile(wrapper, children);
