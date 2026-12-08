@@ -23,9 +23,13 @@ const plugin: Plugin.Object = {
         },
       }),
     );
-    ctx.on('session/changed', ({ id, commit }) => {
-      if (commit) execution.committed(id, commit);
-    }, { prepend: true });
+    ctx.on(
+      'session/changed',
+      ({ id, commit }) => {
+        if (commit) execution.committed(id, commit);
+      },
+      { prepend: true },
+    );
   },
 };
 

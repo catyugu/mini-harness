@@ -37,21 +37,25 @@ export class BrowserProjections implements BrowserProjectionPort {
             : 0;
       for (const lease of listeners)
         updates.push(
-          lease.owner.run(() => {
-            if (!listeners.has(lease)) return;
-            return lease.projection.sync(
-              revision,
-              event.type === 'snapshot',
-              event.type === 'change' ? event.resourceId : undefined,
-            );
-          }).then(
-            () => { lease.failed = false; },
-            (error) => {
-              if (listeners.has(lease) && !lease.owner.signal.aborted && !lease.failed)
-                this.report(domain, error);
-              lease.failed = true;
-            },
-          ),
+          lease.owner
+            .run(() => {
+              if (!listeners.has(lease)) return;
+              return lease.projection.sync(
+                revision,
+                event.type === 'snapshot',
+                event.type === 'change' ? event.resourceId : undefined,
+              );
+            })
+            .then(
+              () => {
+                lease.failed = false;
+              },
+              (error) => {
+                if (listeners.has(lease) && !lease.owner.signal.aborted && !lease.failed)
+                  this.report(domain, error);
+                lease.failed = true;
+              },
+            ),
         );
     }
     await Promise.allSettled(updates);
