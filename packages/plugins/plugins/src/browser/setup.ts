@@ -15,7 +15,7 @@ const setup = async (ctx: Context) => {
   const { miniBrowserProfile: browserProfile } = ctx;
   const plugins = new RemoteStore(() => browserRequest<CatalogPlugin[]>(ctx, '/plugins'));
   await plugins.refresh();
-  ctx.effect(() => ctx.miniProjections.register('plugins', plugins));
+  ctx.miniProjections.register('plugins', plugins);
   const catalog = pluginCatalog(
     ctx,
     () =>

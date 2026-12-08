@@ -1,3 +1,4 @@
+import { Service, type Fiber } from 'mini-harness/cordis';
 import type { ProjectionNotice } from '@mini-harness/transport/projection-notice';
 import type { BrowserProjection, BrowserProjectionPort } from './projection-api.ts';
 
@@ -5,21 +6,23 @@ import type { BrowserProjection, BrowserProjectionPort } from './projection-api.
 export class BrowserProjections implements BrowserProjectionPort {
   private readonly subscribers = new Map<
     string,
-    Set<{ projection: BrowserProjection; active: boolean; failed: boolean }>
+    Set<{ projection: BrowserProjection; owner: Fiber; failed: boolean }>
   >();
 
   constructor(private readonly report: (domain: string, error: unknown) => void = () => {}) {}
 
   register(domain: string, projection: BrowserProjection) {
-    let listeners = this.subscribers.get(domain);
-    if (!listeners) this.subscribers.set(domain, (listeners = new Set()));
-    const lease = { projection, active: true, failed: false };
-    listeners.add(lease);
-    return () => {
-      lease.active = false;
-      listeners.delete(lease);
-      if (!listeners.size) this.subscribers.delete(domain);
-    };
+    const owner = Service.caller(this).fiber;
+    return owner.effect(() => {
+      let listeners = this.subscribers.get(domain);
+      if (!listeners) this.subscribers.set(domain, (listeners = new Set()));
+      const lease = { projection, owner, failed: false };
+      listeners.add(lease);
+      return () => {
+        listeners.delete(lease);
+        if (!listeners.size) this.subscribers.delete(domain);
+      };
+    });
   }
 
   async dispatch(event: ProjectionNotice) {
@@ -35,16 +38,19 @@ export class BrowserProjections implements BrowserProjectionPort {
       for (const lease of [...listeners])
         updates.push(
           Promise.resolve().then(async () => {
-            if (!lease.active) return;
+            if (!listeners.has(lease) || lease.owner.signal.aborted) return;
             try {
-              await lease.projection.sync(
-                revision,
-                event.type === 'snapshot',
-                event.type === 'change' ? event.resourceId : undefined,
-              );
+              await lease.owner.run(() => {
+                if (!listeners.has(lease)) return;
+                return lease.projection.sync(
+                  revision,
+                  event.type === 'snapshot',
+                  event.type === 'change' ? event.resourceId : undefined,
+                );
+              });
               lease.failed = false;
             } catch (error) {
-              if (lease.active && !lease.failed) this.report(domain, error);
+              if (listeners.has(lease) && !lease.owner.signal.aborted && !lease.failed) this.report(domain, error);
               lease.failed = true;
             }
           }),

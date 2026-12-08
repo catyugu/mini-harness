@@ -174,7 +174,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       if (!changed || changed === active()) await refresh();
     },
   };
-  ctx.effect(() => ctx.miniProjections.register('context-management', projection));
+  ctx.miniProjections.register('context-management', projection);
   void refresh();
 
   const write = async (values: ContextSettings | null) => {

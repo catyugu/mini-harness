@@ -21,7 +21,7 @@ export async function setupSessionData(ctx: Context) {
     },
   );
   await sessions.refresh();
-  ctx.effect(() => ctx.miniProjections.register('sessions', sessions));
+  ctx.miniProjections.register('sessions', sessions);
   const path = (id: string) => '/sessions/' + encodeURIComponent(id);
   async function write(path: string, method: 'POST' | 'PATCH', body: unknown) {
     const record = await data<SessionRecord>(path, payload(method, body));

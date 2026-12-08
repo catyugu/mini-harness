@@ -56,13 +56,11 @@ async function setup(ctx: Context) {
     for (const id of drafts.keys()) if (!ctx.miniSessions.find(id)) drafts.delete(id);
   }, signal);
 
-  ctx.effect(() =>
-    ctx.miniProjections.register('questions', {
-      sync(_revision, _reconnect, id) {
-        if (!id || id === selection.activeConversation) return store.refresh();
-      },
-    }),
-  );
+  ctx.miniProjections.register('questions', {
+    sync(_revision, _reconnect, id) {
+      if (!id || id === selection.activeConversation) return store.refresh();
+    },
+  });
   ctx.inject(['miniSettingsRegistry'], registerSettings);
   await store.refresh();
   if (signal.aborted) return;

@@ -8,7 +8,7 @@ import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 const setup = async (ctx: Context) => {
   const store = new RemoteStore(() => browserRequest<WorkspaceRecord[]>(ctx, '/workspaces'));
   await store.refresh();
-  ctx.effect(() => ctx.miniProjections.register('workspaces', store));
+  ctx.miniProjections.register('workspaces', store);
   const workspaces: WorkspacesData = {
     get: store.get,
     find: (id) => store.get().find((record) => record.id === id),

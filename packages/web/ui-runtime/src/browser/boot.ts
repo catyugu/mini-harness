@@ -1,4 +1,4 @@
-import { Context } from 'mini-harness/cordis';
+import { Context, Service } from 'mini-harness/cordis';
 import { api, data, readEvents, wait, AuthenticationError } from './http.ts';
 import { browserModules } from './modules.ts';
 import { BrowserProjections } from './projections.ts';
@@ -76,7 +76,7 @@ async function boot() {
     if (changed) void ctx.parallel('browser/plugin-failures').catch((error) => ctx.logger.error(error));
     return failures;
   };
-  ctx.provide('miniProjections', projections);
+  ctx.provide('miniProjections', Service.track(projections));
   let latest: { epoch: string; revision: number; applying: ReturnType<typeof applyGraph> } | undefined;
   const apply = (profile: BrowserProfile) => {
     if (latest?.epoch === profile.epoch && latest.revision >= profile.revision) return latest.applying;

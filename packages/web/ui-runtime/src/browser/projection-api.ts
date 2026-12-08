@@ -4,6 +4,7 @@ export interface BrowserProjection {
 }
 
 export interface BrowserProjectionPort {
+  /** Register for the calling Fiber; the return value permits early withdrawal. */
   register(domain: string, projection: BrowserProjection): () => void;
 }
 

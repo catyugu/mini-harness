@@ -47,7 +47,7 @@ const setup = (ctx: Context) => {
   button.hidden = true;
   button.onclick = () => void update(() => ctx.miniComposer.insert('/skill:'));
   ctx.miniSlots.register('conversation.composer', button);
-  ctx.effect(() => ctx.miniProjections.register('plugins', { sync: () => update() }));
+  ctx.miniProjections.register('plugins', { sync: () => update() });
   ctx.on('selection/changed', () => void update());
   void update();
 };

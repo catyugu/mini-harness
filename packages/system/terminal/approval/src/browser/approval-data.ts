@@ -23,7 +23,7 @@ declare module 'mini-harness/cordis' {
 export async function setupApprovalData(ctx: Context) {
   const store = new RemoteStore(() => browserRequest<PendingApproval[]>(ctx, '/approvals'));
   await store.refresh();
-  ctx.effect(() => ctx.miniProjections.register('approvals', store));
+  ctx.miniProjections.register('approvals', store);
   const mode = conversationMode<ApprovalMode>(
     ctx,
     'approval-mode',

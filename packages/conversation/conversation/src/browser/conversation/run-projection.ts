@@ -225,22 +225,18 @@ export function createRunProjection(ctx: Context): RunProjection {
     const latest = sessions.find(selection.activeConversation)?.run;
     if (latest && latest.id !== state.run?.id) void refresh();
   }, lifetime);
-  ctx.effect(() =>
-    ctx.miniProjections.register('conversation-records', {
-      async sync(_revision, reconnect, changedId) {
-        if (visit && (reconnect || !changedId || visit.id === changedId)) await refresh();
-      },
-    }),
-  );
-  ctx.effect(() =>
-    ctx.miniProjections.register('queue', {
-      async sync(_revision, reconnect, changedId) {
-        const current = visit;
-        if (current && !current.signal.aborted && (reconnect || !changedId || current.id === changedId))
-          await syncQueue(current, () => readQueue(ctx, current.id, current.signal));
-      },
-    }),
-  );
+  ctx.miniProjections.register('conversation-records', {
+    async sync(_revision, reconnect, changedId) {
+      if (visit && (reconnect || !changedId || visit.id === changedId)) await refresh();
+    },
+  });
+  ctx.miniProjections.register('queue', {
+    async sync(_revision, reconnect, changedId) {
+      const current = visit;
+      if (current && !current.signal.aborted && (reconnect || !changedId || current.id === changedId))
+        await syncQueue(current, () => readQueue(ctx, current.id, current.signal));
+    },
+  });
 
   void refresh();
   return {

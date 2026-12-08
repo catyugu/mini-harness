@@ -73,13 +73,11 @@ export function conversationMode<T extends string, View extends string = T>(
   }
   ctx.on('selection/changed', selected);
   selected();
-  ctx.effect(() =>
-    ctx.miniProjections.register(projection, {
-      async sync(_revision, reconnect, id) {
-        if (reconnect || !id || selection.activeConversation === id) await refresh();
-      },
-    }),
-  );
+  ctx.miniProjections.register(projection, {
+    async sync(_revision, reconnect, id) {
+      if (reconnect || !id || selection.activeConversation === id) await refresh();
+    },
+  });
   ctx.on('conversation/draft-options', (workspace, options) => {
     const mode = draftModes.get(workspace);
     if (mode !== undefined) options[endpoint] = mode;

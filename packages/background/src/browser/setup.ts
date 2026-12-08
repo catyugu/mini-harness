@@ -359,13 +359,11 @@ function setup(ctx: Context) {
   }
 
   ctx.miniSlots.register('header.actions', container);
-  ctx.effect(() =>
-    ctx.miniProjections.register('background', {
-      sync(_revision, reconnect, id) {
-        if (!id || reconnect || id === active) return refresh();
-      },
-    }),
-  );
+  ctx.miniProjections.register('background', {
+    sync(_revision, reconnect, id) {
+      if (!id || reconnect || id === active) return refresh();
+    },
+  });
   ctx.on('selection/changed', () => {
     if (selection.activeConversation !== active) void refresh();
   });
