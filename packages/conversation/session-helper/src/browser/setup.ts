@@ -22,9 +22,9 @@ const setup = (ctx: Context) => {
       label: 'Edit message',
       icon: 'edit',
       order: 20,
-      visible: ({ target, leafId }) => target.type === 'user-message' && leafId !== undefined,
+      visible: ({ target }) => target.type === 'user-message',
       async run({ target, sessionId, leafId, signal }) {
-        if (target.type !== 'user-message' || leafId === undefined) return;
+        if (target.type !== 'user-message') return;
         return ctx.miniComposer.beginEdit(
           { sessionId, message: target.message, text: target.rawText, expectedLeafId: leafId },
           signal,
@@ -53,8 +53,8 @@ const setup = (ctx: Context) => {
 
 function forkPoint(target: MessageFooterTarget) {
   if (target.type !== 'assistant-turn') return;
-  const last = target.messages.at(-1);
-  if (last?.role === 'assistant' && !last.content.some(({ type }) => type === 'toolCall')) return last.id;
+  const last = target.messages.at(-1)!;
+  if (!last.content.some(({ type }) => type === 'toolCall')) return last.id;
 }
 
 export default {

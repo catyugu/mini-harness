@@ -13,25 +13,27 @@ export type MessageFooterTarget =
     }
   | {
       readonly type: 'assistant-turn';
-      readonly id: string;
-      readonly messages: readonly ViewMessage[];
+      readonly messages: readonly [
+        Extract<ViewMessage, { role: 'assistant' }>,
+        ...Extract<ViewMessage, { role: 'assistant' }>[],
+      ];
       readonly rawText: string;
     };
 
 export interface MessageFooterContext {
   readonly signal: AbortSignal;
   readonly sessionId: string;
-  readonly leafId?: string | null;
+  readonly leafId: string | null;
   readonly target: MessageFooterTarget;
 }
 export interface MessageFooterItem {
   id: string;
   order?: number;
-  visible(context: MessageFooterContext): boolean;
   View: ComponentType<MessageFooterContext>;
 }
 
 export type MessageAction = Omit<MessageFooterItem, 'View'> & {
+  visible(context: MessageFooterContext): boolean;
   label: string;
   successLabel?: string;
   icon: PluginIcon;
@@ -47,11 +49,7 @@ export function actionControl({
   icon,
   run,
 }: MessageAction): MessageFooterItem {
-  return {
-    id,
-    order,
-    visible,
-    View(context) {
+  function Control(context: MessageFooterContext) {
       const { signal } = context;
       const [pending, setPending] = useState(false);
       const [feedback, setFeedback] = useState<{ label: string; title?: string; icon?: PluginIcon }>();
@@ -85,8 +83,8 @@ export function actionControl({
           }}
         />
       );
-    },
-  };
+  }
+  return { id, order, View: (context) => visible(context) ? <Control {...context} /> : null };
 }
 
 export interface MessageFooterContribution extends MessageFooterItem {

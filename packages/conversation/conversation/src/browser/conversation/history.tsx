@@ -17,7 +17,7 @@ import type { RunProjection } from '../run-projection-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
-import { groupHistory, splitTurn, textOf } from './timeline.ts';
+import { groupHistory, textOf, type TurnPart } from './timeline.ts';
 
 interface Visit {
   workspaceId?: string;
@@ -77,22 +77,20 @@ function FooterControl({
   const { View, signal: registered } = item;
   const signal = useMemo(() => AbortSignal.any([registered, context.signal]), [registered, context.signal]);
   const data = { ...context, signal };
-  return item.visible(data) ? <View {...data} /> : null;
+  return <View {...data} />;
 }
 
 function Footer({
   extensions,
   visit,
   target,
-  timestamp,
 }: {
   extensions: MessageContributions;
   visit: Visit;
   target: MessageFooterTarget;
-  timestamp: number;
 }) {
   const items = useSyncExternalStore(extensions.subscribe, extensions.footerItems);
-  const date = new Date(timestamp);
+  const date = new Date(target.type === 'user-message' ? target.message.timestamp : target.messages.at(-1)!.timestamp);
   const valid = Number.isFinite(date.getTime());
   const context = { ...visit, target };
   return (
@@ -223,6 +221,11 @@ export function registerHistory(ctx: Context) {
     function History({ signal }) {
       const { history, run, records } = useSyncExternalStore(subscribeHistory, runs.get);
       const partial = useSyncExternalStore(subscribePartial, hasPartial);
+      const timeline = history?.timeline;
+      const rows = useMemo(
+        () => timeline ? groupHistory(timeline, run?.id, partial, records) : [],
+        [timeline, run?.id, partial, records],
+      );
       const visitSignal = useSyncExternalStore(subscribeSelection, readVisit);
       const visitLifetime = useMemo(() => AbortSignal.any([signal, visitSignal]), [signal, visitSignal]);
       const sending = useSyncExternalStore(composer.subscribe, readSending);
@@ -358,15 +361,13 @@ export function registerHistory(ctx: Context) {
               extensions={extensions}
               visit={visit}
               target={{ type: 'user-message', message, rawText: text }}
-              timestamp={message.timestamp}
             />
           </div>
         );
       }
 
       function renderRows(visit: Visit) {
-        type Turn = Extract<ReturnType<typeof groupHistory>[number], { type: 'turn' }>;
-        const part = (entry: Turn['parts'][number]) => {
+        const part = (entry: TurnPart) => {
           if (entry.type === 'record')
             return (
               <RecordView key={'record:' + entry.id} extensions={extensions} record={entry} visit={visit} />
@@ -375,7 +376,7 @@ export function registerHistory(ctx: Context) {
             return <MessageMarkdown key={'text:' + entry.id} text={entry.text} assistant />;
           return <LiveMarkdown key="partial" runs={runs} signal={visit.signal} />;
         };
-        return groupHistory(history!.timeline, run?.id, partial, records).map((row) => {
+        return rows.map((row) => {
           const key = row.type + ':' + row.id;
           switch (row.type) {
             case 'record':
@@ -397,7 +398,7 @@ export function registerHistory(ctx: Context) {
             case 'message':
               return <Fragment key={key}>{userMessage(row, visit)}</Fragment>;
             case 'turn': {
-              const { execution, reply } = splitTurn(row.parts);
+              const { execution, reply, messages } = row;
               return (
                 <div key={key} className="message-row assistant assistant-turn">
                   {execution.length > 0 && (
@@ -410,12 +411,15 @@ export function registerHistory(ctx: Context) {
                     </details>
                   )}
                   {reply.map(part)}
-                  {row.target && (
+                  {messages && (
                     <Footer
                       extensions={extensions}
                       visit={visit}
-                      target={row.target}
-                      timestamp={row.target.messages.at(-1)!.timestamp}
+                      target={{
+                        type: 'assistant-turn',
+                        messages,
+                        rawText: [...execution, ...reply].flatMap((part) => part.type === 'text' ? [part.text] : []).join('\n\n'),
+                      }}
                     />
                   )}
                 </div>

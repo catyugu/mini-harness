@@ -378,11 +378,10 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     history.miniMessages.registerFooterItem({
       id: 'token-usage',
       order: 0,
-      visible: ({ target }) => target.type === 'assistant-turn',
       View({ sessionId, target, signal }) {
         const total = useSyncExternalStore(subscribe, () =>
           target.type === 'assistant-turn' && sessionId === active()
-            ? state?.assistantUsage[target.id]
+            ? state?.assistantUsage[target.messages[0].id]
             : undefined,
         );
         return (
