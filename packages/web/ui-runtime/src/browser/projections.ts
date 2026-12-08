@@ -50,7 +50,8 @@ export class BrowserProjections implements BrowserProjectionPort {
               });
               lease.failed = false;
             } catch (error) {
-              if (listeners.has(lease) && !lease.owner.signal.aborted && !lease.failed) this.report(domain, error);
+              if (listeners.has(lease) && !lease.owner.signal.aborted && !lease.failed)
+                this.report(domain, error);
               lease.failed = true;
             }
           }),
