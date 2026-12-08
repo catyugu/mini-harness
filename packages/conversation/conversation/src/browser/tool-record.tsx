@@ -43,7 +43,12 @@ function DefaultOutput({ tool }: { tool: ToolView }) {
   );
 }
 
-function Part({ render, tool, context, fallback }: {
+function Part({
+  render,
+  tool,
+  context,
+  fallback,
+}: {
   render: Renderer;
   tool: ToolView;
   context: RecordViewProps;
@@ -68,7 +73,9 @@ export function toolCard(
         <ViewBoundary fallback={fallback}>
           <Part render={render} tool={tool} context={context} fallback={fallback} />
         </ViewBoundary>
-      ) : fallback;
+      ) : (
+        fallback
+      );
     }
     return (
       <details className="tool-card ui-record ui-disclosure" data-state={tool.state}>
@@ -83,9 +90,7 @@ export function toolCard(
               {elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s'}
             </span>
           )}
-          <span className="tool-state">
-            {part(parts.status, labels[tool.state])}
-          </span>
+          <span className="tool-state">{part(parts.status, labels[tool.state])}</span>
         </summary>
         <div className="tool-content">
           {part(parts.input, args)}

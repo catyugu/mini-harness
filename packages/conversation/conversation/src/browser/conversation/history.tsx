@@ -128,7 +128,7 @@ function RecordView({
     extensions.recordRenderer(record.plugin, record.kind),
   );
   const signal = useMemo(
-    () => renderer ? AbortSignal.any([renderer.signal, visit.signal]) : visit.signal,
+    () => (renderer ? AbortSignal.any([renderer.signal, visit.signal]) : visit.signal),
     [renderer, visit.signal],
   );
   const fallback = <p className="hint">{record.title}</p>;
