@@ -9,8 +9,12 @@ function highlightLine(text: string) {
   let offset = 0;
   for (const match of text.matchAll(tokens)) {
     const kind = match[1] ? 'string' : match[2] ? 'comment' : match[3] ? 'keyword' : 'number';
-    parts.push(text.slice(offset, match.index),
-      <span key={match.index} className={'syntax-' + kind}>{match[0]}</span>);
+    parts.push(
+      text.slice(offset, match.index),
+      <span key={match.index} className={'syntax-' + kind}>
+        {match[0]}
+      </span>,
+    );
     offset = match.index + match[0].length;
   }
   parts.push(text.slice(offset));
@@ -26,7 +30,8 @@ export const Source = memo(function Source({ content, highlight }: { content: st
     <pre className="file-preview code-block" aria-hidden={highlight || undefined}>
       {shown.map((text, index) => (
         <span key={index} className="source-line" data-line={index + 1}>
-          {highlight ? highlightLine(text) : text}{index < lines.length - 1 && '\n'}
+          {highlight ? highlightLine(text) : text}
+          {index < lines.length - 1 && '\n'}
         </span>
       ))}
       {truncated && notice}
@@ -37,5 +42,7 @@ export const Source = memo(function Source({ content, highlight }: { content: st
       {code}
       <pre className="file-accessible-source">{truncated ? shown.join('\n') + '\n' + notice : content}</pre>
     </div>
-  ) : code;
+  ) : (
+    code
+  );
 });
