@@ -1,4 +1,10 @@
-import type { ModelChoice, ModelOptions, ModelSelection, ResolvedModelOptions, ThinkingPreference } from '@mini-harness/llm/vocabulary';
+import type {
+  ModelChoice,
+  ModelOptions,
+  ModelSelection,
+  ResolvedModelOptions,
+  ThinkingPreference,
+} from '@mini-harness/llm/vocabulary';
 
 export function modelCandidates(
   requested: ModelOptions,
