@@ -43,10 +43,14 @@ test('slot contributions survive remount and disappear when their Fiber unloads'
     beta = element();
   const lifetimes: AbortSignal[] = [];
   const contributor = ctx.inject(['miniSlots'], (caller) => {
-    caller.miniSlots.register('sidebar.actions', (signal) => {
-      lifetimes.push(signal);
-      return node(alpha);
-    }, { order: 20 });
+    caller.miniSlots.register(
+      'sidebar.actions',
+      (signal) => {
+        lifetimes.push(signal);
+        return node(alpha);
+      },
+      { order: 20 },
+    );
   });
   await contributor;
   const removeBeta = registry.register('sidebar.actions', node(beta), { order: 5 });

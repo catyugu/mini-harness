@@ -71,7 +71,11 @@ test('disposing an owner cancels a queued invalidation before its fetch begins',
   ctx.provide('miniProjections', Service.track(registry));
   let calls = 0;
   const owner = ctx.inject(['miniProjections'], (caller) => {
-    caller.miniProjections.register('models', { sync: () => { calls++; } });
+    caller.miniProjections.register('models', {
+      sync: () => {
+        calls++;
+      },
+    });
   });
   await owner;
   const pending = registry.dispatch({ type: 'change', domain: 'models', revision: 1 });

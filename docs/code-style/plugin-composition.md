@@ -7,18 +7,18 @@ These rules apply to built-in and installed plugins on both server and browser. 
 - Declare required services with `inject` and supplied services with `provide`. Let Cordis control activation. Use `ctx.get()` only for optional or runtime-selected capabilities; reject missing required providers at admission. Never poll for injection, import another plugin's private implementation or silently fall back to a parent provider.
 - Service contracts expose domain operations and readonly state. Provider, contract and consumer are roles, not a requirement for separate packages or forwarding services. Built-in and external plugins use the same contracts.
 
-| Interaction | Mechanism |
-| --- | --- |
-| Invoke a domain operation | Service method |
-| Replace a capability | Service provision and isolation |
-| Contribute independent capabilities | Domain registration |
-| Notify synchronous listeners | `ctx.emit()` |
-| Await independent participants or isolate listener failures | `ctx.parallel()` |
-| Await ordered participants with short circuit | `ctx.serial()` |
-| Select the first synchronous decision | `ctx.bail()` |
-| Wrap or replace behavior | `ctx.waterfall()` |
-| Transform values | Explicit domain transform |
-| Preserve facts across restarts | Durable record |
+| Interaction                                                 | Mechanism                       |
+| ----------------------------------------------------------- | ------------------------------- |
+| Invoke a domain operation                                   | Service method                  |
+| Replace a capability                                        | Service provision and isolation |
+| Contribute independent capabilities                         | Domain registration             |
+| Notify synchronous listeners                                | `ctx.emit()`                    |
+| Await independent participants or isolate listener failures | `ctx.parallel()`                |
+| Await ordered participants with short circuit               | `ctx.serial()`                  |
+| Select the first synchronous decision                       | `ctx.bail()`                    |
+| Wrap or replace behavior                                    | `ctx.waterfall()`               |
+| Transform values                                            | Explicit domain transform       |
+| Preserve facts across restarts                              | Durable record                  |
 
 - The semantic owner declares typed, namespaced extension points with explicit selection, scope, conflict, error and cancellation semantics where applicable. Do not turn a required transaction into a broadcast or add hooks without a demonstrated need.
 - `emit` does not await promises. `parallel` invokes independent listeners and aggregates failures. `serial` and `bail` stop on a value other than `false`, `null` or `undefined`. Waterfall listeners may invoke their continuation at most once. Do not build another event bus or middleware framework.
