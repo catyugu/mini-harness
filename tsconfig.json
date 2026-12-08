@@ -3,6 +3,7 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "jsx": "react-jsx",
     "rootDir": ".",
     "outDir": "dist",
     "strict": true,
@@ -22,6 +23,14 @@
       "mini-harness/cordis": ["./vendor/cordis-runtime/src/index.ts"]
     }
   },
-  "include": ["vendor/**/*.ts", "bin/**/*.ts", "packages/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"],
+  "include": [
+    "vendor/**/*.ts",
+    "bin/**/*.ts",
+    "packages/**/*.ts",
+    "packages/**/*.tsx",
+    "test/**/*.ts",
+    "test/**/*.tsx",
+    "scripts/**/*.ts"
+  ],
   "exclude": ["dist", "node_modules"]
 }

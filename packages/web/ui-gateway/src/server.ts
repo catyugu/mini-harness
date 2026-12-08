@@ -56,12 +56,18 @@ const { exports: publicModules } = JSON.parse(readFileSync(distributionManifest,
   exports: Record<string, string | { default: string }>;
 };
 const importMap = {
-  imports: Object.fromEntries(
-    Object.entries(publicModules).flatMap(([name, target]) => {
-      const path = (typeof target === 'string' ? target : target.default).slice(2);
-      return assets.has(path) ? [['mini-harness' + name.slice(1), '/' + path]] : [];
-    }),
-  ),
+  imports: {
+    ...Object.fromEntries(
+      Object.entries(publicModules).flatMap(([name, target]) => {
+        const path = (typeof target === 'string' ? target : target.default).slice(2);
+        return assets.has(path) ? [['mini-harness' + name.slice(1), '/' + path]] : [];
+      }),
+    ),
+    react: '/vendor/react/react.js',
+    'react-dom': '/vendor/react/react-dom.js',
+    'react-dom/client': '/vendor/react/react-dom-client.js',
+    'react/jsx-runtime': '/vendor/react/jsx-runtime.js',
+  },
 };
 
 function authorize(request: IncomingMessage, token: string) {

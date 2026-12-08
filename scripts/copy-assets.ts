@@ -1,4 +1,4 @@
-import { build } from 'esbuild';
+import { build, type Metafile } from 'esbuild';
 import { createRequire } from 'node:module';
 import {
   copyFileSync,
@@ -25,7 +25,7 @@ for (const { directory } of workspace.values()) {
   const locale = join(directory, 'locale');
   if (existsSync(locale)) cpSync(locale, join('dist', locale), { recursive: true });
   for (const asset of readdirSync(join(directory, 'src'), { recursive: true, withFileTypes: true })) {
-    if (!asset.isFile() || asset.name.endsWith('.ts')) continue;
+    if (!asset.isFile() || /\.tsx?$/.test(asset.name)) continue;
     const file = join(asset.parentPath, asset.name);
     const target = join('dist', file);
     mkdirSync(dirname(target), { recursive: true });
@@ -77,14 +77,37 @@ const editor = await build({
   metafile: true,
 });
 
-const notices = join('dist', dirname(conversation), '..', 'vendor');
-mkdirSync(notices, { recursive: true });
-for (const path of Object.keys(editor.metafile.inputs)) {
-  if (!path.split(/[\\/]/).includes('node_modules')) continue;
-  let directory = dirname(path);
-  while (!existsSync(join(directory, 'package.json'))) directory = dirname(directory);
-  const { name } = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
-  const license = readdirSync(directory).find((file) => /^licen[sc]e(?:\.|$)/i.test(file));
-  if (!license) throw new Error('Missing license for bundled dependency: ' + name);
-  copyFileSync(join(directory, license), join(notices, name.replace(/[^a-zA-Z0-9-]/g, '-') + '.LICENSE'));
+function copyNotices(metafile: Metafile, notices: string) {
+  mkdirSync(notices, { recursive: true });
+  for (const path of Object.keys(metafile.inputs)) {
+    if (!path.split(/[\\/]/).includes('node_modules')) continue;
+    let directory = dirname(path);
+    while (!existsSync(join(directory, 'package.json'))) directory = dirname(directory);
+    const { name } = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
+    const license = readdirSync(directory).find((file) => /^licen[sc]e(?:\.|$)/i.test(file));
+    if (!license) throw new Error('Missing license for bundled dependency: ' + name);
+    copyFileSync(join(directory, license), join(notices, name.replace(/[^a-zA-Z0-9-]/g, '-') + '.LICENSE'));
+  }
 }
+
+copyNotices(editor.metafile, join('dist', dirname(conversation), '..', 'vendor'));
+
+const reactOutput = join('dist', 'vendor', 'react');
+const react = await build({
+  entryPoints: {
+    react: 'scripts/react/react.ts',
+    'react-dom': 'scripts/react/react-dom.ts',
+    'react-dom-client': 'scripts/react/react-dom-client.ts',
+    'jsx-runtime': 'scripts/react/jsx-runtime.ts',
+  },
+  outdir: reactOutput,
+  bundle: true,
+  splitting: true,
+  format: 'esm',
+  platform: 'browser',
+  define: { 'process.env.NODE_ENV': '"production"' },
+  minify: true,
+  legalComments: 'eof',
+  metafile: true,
+});
+copyNotices(react.metafile, reactOutput);

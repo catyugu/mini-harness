@@ -23,7 +23,7 @@ function sources(directory: string): string[] {
       ? name === 'node_modules'
         ? []
         : sources(path)
-      : name.endsWith('.ts')
+      : /\.tsx?$/.test(name)
         ? [path]
         : [];
   });
@@ -111,6 +111,10 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
           const target = resolve(dirname(file), specifier);
           assert.ok(target.startsWith(directory + sep), reason);
           if (!typeOnly) imports.push(target);
+          continue;
+        }
+        if (['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime'].includes(specifier)) {
+          assert.equal(area, 'browser', reason);
           continue;
         }
         if (specifier === 'mini-harness/cordis' || specifier.startsWith('@codemirror/')) continue;

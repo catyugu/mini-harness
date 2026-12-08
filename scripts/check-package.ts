@@ -92,6 +92,13 @@ async function checkPackage() {
       'vendor/cordis-include/src/index.js',
       'vendor/cordis-runtime/src/index.js',
       'vendor/cosmokit/src/index.js',
+      'vendor/react/react.js',
+      'vendor/react/react-dom.js',
+      'vendor/react/react-dom-client.js',
+      'vendor/react/jsx-runtime.js',
+      'vendor/react/react.LICENSE',
+      'vendor/react/react-dom.LICENSE',
+      'vendor/react/scheduler.LICENSE',
     ])
       assert.ok(
         files.some((file) => file.path === path),
@@ -144,7 +151,11 @@ async function checkPackage() {
       type: 'module',
       version: '0.0.0',
       dependencies: { [name]: tarball },
-      devDependencies: { '@types/node': nodeTypes },
+      devDependencies: {
+        '@types/node': nodeTypes,
+        '@types/react': '19.2.2',
+        '@types/react-dom': '19.2.2',
+      },
       overrides: { '@aws-sdk/middleware-websocket': websocketMiddleware },
     };
     await writeFile(join(installed, 'package.json'), JSON.stringify(fixture));
@@ -316,11 +327,12 @@ async function checkPackage() {
         compilerOptions: {
           target: 'ES2022',
           module: 'NodeNext',
+          jsx: 'react-jsx',
           strict: true,
           noEmitOnError: true,
           rewriteRelativeImportExtensions: true,
         },
-        include: ['**/*.ts'],
+        include: ['**/*.ts', '**/*.tsx'],
       }),
     );
     await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: examples });
@@ -563,6 +575,27 @@ async function checkPackage() {
       try {
         const page = await browser.newPage();
         await page.goto(origin + '/#token=' + token);
+        assert.equal(
+          await page.evaluate(async () => {
+            const { useState } = await import('react');
+            const { createRoot } = await import('react-dom/client');
+            const { flushSync } = await import('react-dom');
+            const { jsx } = await import('react/jsx-runtime');
+            const node = document.createElement('div');
+            const root = createRoot(node);
+            function Probe() {
+              const [value] = useState('shared React runtime');
+              return jsx('span', { children: value });
+            }
+            try {
+              flushSync(() => root.render(jsx(Probe, {})));
+              return node.textContent;
+            } finally {
+              root.unmount();
+            }
+          }),
+          'shared React runtime',
+        );
         const replacement = page.getByRole('textbox', { name: 'Replacement message' });
         await expect(replacement).toBeVisible();
         await replacement.fill(mathPrompt);
