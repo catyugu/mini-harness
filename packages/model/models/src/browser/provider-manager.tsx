@@ -26,18 +26,6 @@ export function ProviderManager({
   const visible = providers.filter(listed).sort((a, b) => a.name.localeCompare(b.name));
 
   useLayoutEffect(() => {
-    const lifetime = new AbortController();
-    ctx.miniSettings.onClose(
-      () => {
-        setEditing(undefined);
-        setStatus('');
-      },
-      AbortSignal.any([signal, lifetime.signal]),
-    );
-    return () => lifetime.abort();
-  }, [ctx, signal]);
-
-  useLayoutEffect(() => {
     if (editing !== undefined || focus.current === undefined) return;
     root.current
       ?.querySelector<HTMLButtonElement>(

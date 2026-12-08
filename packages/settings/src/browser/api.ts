@@ -37,7 +37,6 @@ declare module 'mini-harness/cordis' {
   interface Context {
     miniSettings: {
       open(sectionId?: string): void;
-      onClose(listener: () => void, signal: AbortSignal): void;
     };
     miniSettingsRegistry: {
       /** Define a section for this lifetime and return its metadata updater. */
