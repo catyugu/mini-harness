@@ -135,9 +135,10 @@ export function registerComposer(ctx: Context) {
   const { miniRunProjection: runs, miniComposer: model, miniSelection: selection } = ctx;
   const subscribeRun = (listener: () => void) => runs.subscribe(['run', 'status', 'history'], listener);
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
-  const subscribePreview = (listener: () => void) => ctx.on('internal/service', (name) => {
-    if (name === 'miniFilePreview') listener();
-  });
+  const subscribePreview = (listener: () => void) =>
+    ctx.on('internal/service', (name) => {
+      if (name === 'miniFilePreview') listener();
+    });
   const openFile = (path: string) => {
     const workspaceId = selection.scope()?.workspaceId;
     if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
@@ -160,7 +161,9 @@ export function registerComposer(ctx: Context) {
       const attachments = useSyncExternalStore(model.subscribe, () => model.draft().attachments);
       const revision = useSyncExternalStore(model.subscribe, () => model.draft().revision);
       const visit = useSyncExternalStore(subscribeSelection, () => selection.signal);
-      const previewAvailable = useSyncExternalStore(subscribePreview, () => Boolean(ctx.get('miniFilePreview')));
+      const previewAvailable = useSyncExternalStore(subscribePreview, () =>
+        Boolean(ctx.get('miniFilePreview')),
+      );
       const run = useSyncExternalStore(subscribeRun, runs.get);
       const form = useRef<HTMLFormElement>(null);
       const suggestions = useRef<HTMLDivElement>(null);
@@ -253,7 +256,15 @@ export function registerComposer(ctx: Context) {
           </div>
           <div id="attachments" className="attachments" hidden={!attachments.length}>
             {attachments.map((file, index) => (
-              <DraftFile key={file.key} ctx={ctx} file={file} index={index} signal={signal} visit={visit} previewAvailable={previewAvailable} />
+              <DraftFile
+                key={file.key}
+                ctx={ctx}
+                file={file}
+                index={index}
+                signal={signal}
+                visit={visit}
+                previewAvailable={previewAvailable}
+              />
             ))}
           </div>
           <SuggestionList

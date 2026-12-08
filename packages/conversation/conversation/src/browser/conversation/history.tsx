@@ -209,9 +209,10 @@ export function registerHistory(ctx: Context) {
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
   const readVisit = () => selection.signal;
   const readSending = () => composer.draft().awaitingAcceptance;
-  const subscribePreview = (listener: () => void) => ctx.on('internal/service', (name) => {
-    if (name === 'miniFilePreview') listener();
-  });
+  const subscribePreview = (listener: () => void) =>
+    ctx.on('internal/service', (name) => {
+      if (name === 'miniFilePreview') listener();
+    });
   const openPath = (path: string) => {
     const workspaceId = selection.selectedWorkspace;
     if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
@@ -225,7 +226,9 @@ export function registerHistory(ctx: Context) {
       const visitSignal = useSyncExternalStore(subscribeSelection, readVisit);
       const visitLifetime = useMemo(() => AbortSignal.any([signal, visitSignal]), [signal, visitSignal]);
       const sending = useSyncExternalStore(composer.subscribe, readSending);
-      const previewAvailable = useSyncExternalStore(subscribePreview, () => Boolean(ctx.get('miniFilePreview')));
+      const previewAvailable = useSyncExternalStore(subscribePreview, () =>
+        Boolean(ctx.get('miniFilePreview')),
+      );
       const viewport = useRef<HTMLElement>(null);
       const messages = useRef<HTMLDivElement>(null);
       const following = useRef(true);

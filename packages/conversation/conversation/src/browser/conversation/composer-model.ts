@@ -38,8 +38,15 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>();
   let nextAttachment = 0;
-  const identify = (file: Attachment & { originalIndex?: number }) => Object.freeze({ ...file, key: ++nextAttachment });
-  const blank = (): Draft => ({ options: Object.freeze({}), text: '', attachments: Object.freeze([]), version: 0, loading: 0 });
+  const identify = (file: Attachment & { originalIndex?: number }) =>
+    Object.freeze({ ...file, key: ++nextAttachment });
+  const blank = (): Draft => ({
+    options: Object.freeze({}),
+    text: '',
+    attachments: Object.freeze([]),
+    version: 0,
+    loading: 0,
+  });
   const drafts = new Map<string, Drafts>();
   const key = () => selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
   function entryFor(key: string) {
@@ -174,11 +181,15 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (!text.trim() && !attachments.length && (revision?.imageCount ?? 0) === removedImages.length) return;
     const input = { message: text, attachments };
     await withSubmission(owner, current, async () => {
-      const run = await submit(input, current.options, revision && {
-        sourceEntryId: revision.sourceEntryId,
-        expectedLeafId: revision.expectedLeafId,
-        removedImages,
-      });
+      const run = await submit(
+        input,
+        current.options,
+        revision && {
+          sourceEntryId: revision.sourceEntryId,
+          expectedLeafId: revision.expectedLeafId,
+          removedImages,
+        },
+      );
       if (!run || run.inputEntryId !== null) clearAccepted(owner, current, version);
       else if (version === current.version && run.state === 'failed') current.failedRun = run.id;
     });
@@ -302,7 +313,12 @@ export function createComposerModel(ctx: Context): ComposerModel {
           ...blank(),
           text,
           attachments: Object.freeze(attachments.map(identify)),
-          revision: Object.freeze({ sourceEntryId: message.id, expectedLeafId, imageCount, missingAttachments: Object.freeze(missingAttachments) }),
+          revision: Object.freeze({
+            sourceEntryId: message.id,
+            expectedLeafId,
+            imageCount,
+            missingAttachments: Object.freeze(missingAttachments),
+          }),
         };
         change(true);
       } catch (error) {

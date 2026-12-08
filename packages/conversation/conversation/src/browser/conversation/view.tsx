@@ -79,9 +79,18 @@ export function mountConversationLayout(ctx: Context) {
     'app.body',
     function Conversation({ signal }) {
       const state = useSyncExternalStore(subscribeRun, runs.get);
-      const awaitingAcceptance = useSyncExternalStore(composer.subscribe, () => composer.draft().awaitingAcceptance);
-      const attachmentError = useSyncExternalStore(composer.subscribe, () => composer.draft().attachmentError);
-      const submissionError = useSyncExternalStore(composer.subscribe, () => composer.draft().submissionError);
+      const awaitingAcceptance = useSyncExternalStore(
+        composer.subscribe,
+        () => composer.draft().awaitingAcceptance,
+      );
+      const attachmentError = useSyncExternalStore(
+        composer.subscribe,
+        () => composer.draft().attachmentError,
+      );
+      const submissionError = useSyncExternalStore(
+        composer.subscribe,
+        () => composer.draft().submissionError,
+      );
       const session = useSyncExternalStore(subscribeSession, readSession);
       const busy = state.status === 'loading' || awaitingAcceptance;
       const showWelcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
