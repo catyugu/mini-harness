@@ -83,7 +83,7 @@ function setup(ctx: Context) {
       if (getMode(id) === mode) return;
       sessions.log(id).append(modeRecord(mode));
       if (mode === 'automatic') settleSession(id, 'automatic');
-      ctx.emit('approval/mode-changed', id, mode);
+      void ctx.parallel('approval/mode-changed', id, mode).catch((error) => ctx.logger.error(error));
     },
     async request(sessionId, request, { signal: requestSignal, assertAllowed }, execute) {
       const signal = AbortSignal.any([requestSignal, ctx.fiber.signal]);

@@ -272,8 +272,8 @@ export class ConversationExecution implements ConversationExecutionPort {
       if (inboxChanged) this.ctx.emit('conversation/inbox-changed', id);
       return;
     }
-    const message = transcriptMessage(entry);
     try {
+      const message = transcriptMessage(entry);
       if (message?.runId === run.handle.id) {
         if (isUserRecord(message)) {
           run.inputEntryId = entry.id;
@@ -284,12 +284,13 @@ export class ConversationExecution implements ConversationExecutionPort {
       }
       const commit = projectEntry(this.registry.log(id), entry, this.toolContent(id));
       run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
+      if (message?.runId === run.handle.id && isUserRecord(message) && message.messageId)
+        this.ctx.emit('conversation/inbox-changed', id);
     } catch (error) {
       this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
       run.resetReplay();
     }
-    if (inboxChanged || (message?.runId === run.handle.id && isUserRecord(message) && message.messageId))
-      this.ctx.emit('conversation/inbox-changed', id);
+    if (inboxChanged) this.ctx.emit('conversation/inbox-changed', id);
   }
 
   settlements(id: string) {

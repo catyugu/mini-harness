@@ -22,7 +22,6 @@ export class SettingsRegistry {
         .parallel('settings/plugin-renderers-changed')
         .catch((error) => this.ctx.logger.error(error));
       return () => {
-        if (this.details.get(owner) !== render) return;
         this.details.delete(owner);
         void this.ctx
           .parallel('settings/plugin-renderers-changed')
@@ -113,7 +112,7 @@ export class SettingsRegistry {
         throw error;
       }
       return () => {
-        if (!this.entries.delete(key)) return;
+        this.entries.delete(key);
         lifetime.abort();
         this.sectionsChanged();
       };

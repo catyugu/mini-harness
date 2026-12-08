@@ -40,7 +40,6 @@ export class SlotRegistry {
       const owner: Outlet = { place, kind, active: new Map() };
       this.owners.set(name, owner);
       const dispose = () => {
-        if (this.owners.get(name) !== owner) return;
         this.owners.delete(name);
         for (const [entry, active] of owner.active) this.unmount(owner, entry, active);
         owner.place([]);
@@ -69,7 +68,7 @@ export class SlotRegistry {
       const dispose = () => {
         const prior = entries.get(identity);
         remove();
-        if (this.entries.get(name) === entries && !entries.size) this.entries.delete(name);
+        if (!entries.size) this.entries.delete(name);
         if (prior !== entries.get(identity)) this.render(name);
       };
       try {
