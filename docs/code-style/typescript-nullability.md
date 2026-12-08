@@ -66,12 +66,12 @@ These names illustrate distinct contracts; do not add both lookup methods withou
 
 ## Property contracts
 
-| Data category | Representation |
-| --- | --- |
-| Incremental updates, configuration overrides and inheritance | `field?: T` |
-| Fixed-shape runtime state with a legitimately absent value | `field: T \| undefined` |
-| Explicit empty value that must survive serialization | `field: T \| null` |
-| Resolved and validated required data | `field: T` |
+| Data category                                                | Representation          |
+| ------------------------------------------------------------ | ----------------------- |
+| Incremental updates, configuration overrides and inheritance | `field?: T`             |
+| Fixed-shape runtime state with a legitimately absent value   | `field: T \| undefined` |
+| Explicit empty value that must survive serialization         | `field: T \| null`      |
+| Resolved and validated required data                         | `field: T`              |
 
 Property omission means that no value is supplied. In an override, it preserves the inherited value. A present property containing `undefined` is not equivalent to an omitted property during object merging. JSON serialization discards undefined-valued properties; use null for explicit serialized emptiness.
 
