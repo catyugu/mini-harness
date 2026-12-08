@@ -25,8 +25,11 @@ export async function setupApprovalData(ctx: Context) {
   await store.refresh();
   ctx.effect(() => ctx.miniProjections.register('approvals', store));
   ctx.provide('miniApprovals', {
-    mode: conversationMode<ApprovalMode>(ctx, 'approval-mode', 'approval-mode', () =>
-      (ctx.fiber.effectiveConfig as ApprovalConfig).defaultMode,
+    mode: conversationMode<ApprovalMode>(
+      ctx,
+      'approval-mode',
+      'approval-mode',
+      () => (ctx.fiber.effectiveConfig as ApprovalConfig).defaultMode,
     ),
     get: store.get,
     subscribe: store.subscribe,
