@@ -68,8 +68,10 @@ export function promptState(
       spellcheck: 'true',
     }),
     EditorView.updateListener.of((update) => {
-      if ((update.docChanged || update.selectionSet) &&
-        !update.transactions.some((transaction) => transaction.isUserEvent('input.sync'))) {
+      if (
+        (update.docChanged || update.selectionSet) &&
+        !update.transactions.some((transaction) => transaction.isUserEvent('input.sync'))
+      ) {
         const { from, to } = update.state.selection.main;
         change(update.state.doc.toString(), from, to, update.view.composing);
       }
