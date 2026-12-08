@@ -18,7 +18,21 @@ const slots = {
 } as const;
 
 const setup = (ctx: Context) => {
-  const { layout, pages, header, tabs, dialogs, outlet } = createAppFrame(ctx);
+  const { root, layout, pages, header, tabs, dialogs, outlet } = createAppFrame(ctx);
+  ctx.miniSlots.registerView(
+    'app.root',
+    function AppFrame() {
+      return (
+        <div
+          className="slot-portal"
+          ref={(host) => {
+            host?.append(root);
+          }}
+        />
+      );
+    },
+    { key: 'layout' },
+  );
   ctx.provide('miniLayout', layout);
   ctx.provide('miniPages', Service.track(pages));
   ctx.provide('miniHeader', header);
@@ -69,8 +83,6 @@ function createAppFrame(ctx: Context) {
   </aside>
   <div id="dialogSlot"></div>
 </div>`);
-  document.body.append(root);
-  signal.addEventListener('abort', () => root.remove(), { once: true });
   const { element } = scopedElements(root);
   const meta = element('headerMeta');
   const context = element('headerContext');
@@ -186,6 +198,7 @@ function createAppFrame(ctx: Context) {
     closeDrawer: layout.closeDrawer,
   };
   return {
+    root,
     layout: ui,
     header,
     pages,

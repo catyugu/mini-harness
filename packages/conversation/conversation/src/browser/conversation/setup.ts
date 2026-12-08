@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { mountConversationLayout } from './view.ts';
+import { mountConversationLayout } from './view.tsx';
 import { registerComposer } from './composer-view.ts';
 import { registerHistory } from './history.ts';
 import { registerAttachments } from './attachment-input.ts';
@@ -8,7 +8,7 @@ import { registerWorkspaceBadges } from '../workspace/setup.ts';
 
 const setup = (ctx: Context) => {
   const { miniSelection: state, miniLayout: layout, miniPages: pages } = ctx;
-  mountConversationLayout(ctx, ctx.miniRunProjection);
+  mountConversationLayout(ctx);
   registerComposer(ctx);
   registerHistory(ctx);
   registerAttachments(ctx);

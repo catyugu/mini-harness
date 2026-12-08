@@ -53,6 +53,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     parts: readonly (keyof RunProjectionState)[];
     listener: () => void;
   }>();
+  lifetime.addEventListener('abort', () => subscriptions.clear(), { once: true });
   const mutations = new Set<string>();
   let visit = selectedVisit();
   const initial = emptyProjection();
@@ -243,10 +244,15 @@ export function createRunProjection(ctx: Context): RunProjection {
     get: () => state,
     running: () => isRunning(state.run),
     subscribe(parts, listener, signal) {
-      if (signal.aborted) return;
+      if (lifetime.aborted || signal?.aborted) return () => {};
       const entry = { parts, listener };
+      const dispose = () => {
+        subscriptions.delete(entry);
+        signal?.removeEventListener('abort', dispose);
+      };
       subscriptions.add(entry);
-      signal.addEventListener('abort', () => subscriptions.delete(entry), { once: true });
+      signal?.addEventListener('abort', dispose, { once: true });
+      return dispose;
     },
     refresh,
     async submit(id, input) {

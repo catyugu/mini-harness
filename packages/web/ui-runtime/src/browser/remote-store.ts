@@ -22,8 +22,9 @@ export class RemoteStore<T> extends EventTarget {
     return this.snapshot;
   };
 
-  subscribe = (listener: () => void, signal: AbortSignal) => {
+  subscribe = (listener: () => void, signal?: AbortSignal) => {
     this.addEventListener('change', listener, { signal });
+    return () => this.removeEventListener('change', listener);
   };
 
   sync(revision: number, reconnect: boolean, id?: string) {

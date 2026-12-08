@@ -7,7 +7,7 @@ import { actionControl } from 'mini-harness/conversation/history';
 import { browserPluginId, browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
 import { browserRequest } from 'mini-harness/ui-runtime/http';
 
-import { replaceComposer } from './web/composer.ts';
+import { replaceComposer } from './web/composer.tsx';
 
 export const inject = [
   'miniDialogs',

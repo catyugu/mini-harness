@@ -20,5 +20,5 @@ For a scoped example, declare child Entries under the scope binding plugin in [s
 The normal build compiles the in-repository examples against the public declarations. [Composition tests](../../test/plugins/composition.test.ts) exercise the greeting and scoped examples. [Package verification](../../scripts/check-package.ts) builds Task notes and selected browser/service examples in an independent project against the installed tarball, then checks activation and removal. This does not imply that every example is exercised by every check. See [development](../development.md) for commands.
 
 - [Run strategy](run-strategy/plugin.ts) supplies a scoped `harnessRunExecution` service using the durable inbox and Run replay.
-- [Workbench](workbench/web.ts) owns its layout and renders the same run projection and draft as the default conversation.
+- [Workbench](workbench/web.tsx) owns its layout and renders the same run projection and draft as the default conversation.
 - [Conversation policy](conversation-policy/plugin.ts) replaces the default tool policy and contributes model context. Its browser control uses the same composer outlet as the default permissions selector.

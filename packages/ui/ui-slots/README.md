@@ -31,7 +31,25 @@ export function apply(ctx: Context) {
 }
 ```
 
-Features declare additional names by augmenting `SlotMap`. A `single` outlet accepts at most one selected key; `list` is the default and accepts multiple keys. The [composer replacement example](../../../docs/examples/browser-panel/web/composer.ts) shows replacing a native renderer while sharing the existing controller.
+Features declare additional names by augmenting `SlotMap`. A `single` outlet accepts at most one selected key; `list` is the default and accepts multiple keys. The [composer replacement example](../../../docs/examples/browser-panel/web/composer.tsx) shows replacing a native renderer while sharing the existing controller.
+
+`registerView(name, Component, options)` contributes a React component. Its component props include a signal that aborts as soon as the registry withdraws that selected instance. The root `app.root` outlet accepts components, with one selected entry. An outlet owner declares a component outlet in its Cordis activation and renders it through `Slot` from `mini-harness/ui-slots/slot`.
+
+```tsx
+import type { Context } from 'mini-harness/cordis';
+
+export const inject = ['miniSlots'];
+
+export function apply(ctx: Context) {
+  ctx.miniSlots.registerView(
+    'app.root',
+    function ExampleLayout() {
+      return <main>Example layout</main>;
+    },
+    { key: 'layout', priority: 1 },
+  );
+}
+```
 
 ## Selection and lifetime
 

@@ -1,56 +1,129 @@
-/** Browser-facing slot registry: declarations and contributions have independent lifetimes.
- * Contributions can arrive before their owner and are restored when an owner remounts.
- * Cordis owns declarations and contributions; the registry owns their mounted views.
- */
+import type { ComponentType } from 'react';
 import { Service } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
-import type { SlotOptions, SlotKind, SlotName, SlotRenderer } from './api.ts';
+import type {
+  SlotOptions,
+  SlotKind,
+  SlotName,
+  SlotOutlet,
+  SlotRenderer,
+  SlotView,
+  SlotViewProps,
+} from './api.ts';
 
-interface Entry {
-  render: SlotRenderer;
-  order: number;
-}
-type SlotKey = string | HTMLElement | SlotRenderer;
+type View = ComponentType<SlotViewProps>;
+
+type Entry = { order: number } & ({ View: View } | { render: SlotRenderer });
+type SlotKey = string | HTMLElement | SlotRenderer | View;
 
 interface Mounted {
   node: HTMLElement;
   release(): void;
 }
+
 interface Outlet {
-  place(nodes: readonly HTMLElement[]): void;
+  update(entries: readonly Entry[]): void;
   kind: SlotKind;
-  active: Map<Entry, Mounted>;
+}
+
+export interface SlotPortal extends SlotView {
+  target: HTMLElement;
 }
 
 export class SlotRegistry {
   private readonly owners = new Map<SlotName, Outlet>();
   private readonly entries = new Map<SlotName, KeyedRegistry<SlotKey, Entry>>();
+  private nextId = 0;
+  private readonly portals = new Set<SlotPortal>();
+  private readonly portalListeners = new Set<() => void>();
+  private portalSnapshot: readonly SlotPortal[] = [];
+
+  getPortals = () => this.portalSnapshot;
+
+  subscribePortals = (listener: () => void) => {
+    this.portalListeners.add(listener);
+    return () => this.portalListeners.delete(listener);
+  };
+
+  private publishPortals() {
+    this.portalSnapshot = [...this.portals];
+    for (const notify of this.portalListeners) notify();
+  }
+
+  declare(name: SlotName, kind: SlotKind): SlotOutlet {
+    const active = new Map<Entry, { view: SlotView; lifetime: AbortController }>();
+    const listeners = new Set<() => void>();
+    let snapshot: readonly SlotView[] = [];
+    this.own(name, {
+      kind,
+      update: (entries) => {
+        if (entries.some((entry) => !('View' in entry)))
+          throw new Error('Slot requires a component contribution: ' + name);
+        for (const [entry, instance] of active) {
+          if (entries.includes(entry)) continue;
+          instance.lifetime.abort();
+          active.delete(entry);
+        }
+        const next = entries.map((entry) => {
+          const previous = active.get(entry);
+          if (previous) return previous.view;
+          const lifetime = new AbortController();
+          const view = { id: this.nextId++, View: (entry as { View: View }).View, signal: lifetime.signal };
+          active.set(entry, { view, lifetime });
+          return view;
+        });
+        if (next.length === snapshot.length && next.every((view, index) => view === snapshot[index])) return;
+        snapshot = next;
+        for (const notify of listeners) notify();
+      },
+    });
+    return {
+      getSnapshot: () => snapshot,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+  }
+
+  registerView(name: SlotName, View: View, { key, order = 0, priority = 0 }: SlotOptions = {}) {
+    if (typeof View !== 'function' && (!View || typeof View !== 'object' || !('$$typeof' in View)))
+      throw new Error('Invalid slot component: ' + name);
+    return this.add(name, key ?? View, { View, order }, priority);
+  }
 
   define(
     name: SlotName,
     outlet: HTMLElement | ((nodes: readonly HTMLElement[]) => void),
     kind: SlotKind = 'list',
   ): () => void {
-    return Service.caller(this).effect(() => {
-      if (this.owners.has(name)) throw new Error('Duplicate slot owner: ' + name);
-      if (typeof outlet !== 'function' && outlet.childElementCount)
-        throw new Error('Slot outlet must start empty: ' + name);
-      const place =
-        typeof outlet === 'function' ? outlet : (nodes: readonly HTMLElement[]) => placeNodes(outlet, nodes);
-      const owner: Outlet = { place, kind, active: new Map() };
-      this.owners.set(name, owner);
-      const dispose = () => {
-        this.owners.delete(name);
-        for (const [entry, active] of owner.active) this.unmount(owner, entry, active);
-        owner.place([]);
-      };
-      try {
-        this.render(name);
-      } catch (error) {
-        dispose();
-        throw error;
-      }
-      return dispose;
+    if (typeof outlet !== 'function' && outlet.childElementCount)
+      throw new Error('Slot outlet must start empty: ' + name);
+    const place =
+      typeof outlet === 'function' ? outlet : (nodes: readonly HTMLElement[]) => placeNodes(outlet, nodes);
+    const active = new Map<Entry, Mounted>();
+    return this.own(name, {
+      kind,
+      update: (entries) => {
+        const visible = new Set(entries);
+        const staged = new Map<Entry, Mounted>();
+        try {
+          for (const entry of entries) {
+            if (active.has(entry)) continue;
+            staged.set(entry, this.mount(entry));
+          }
+        } catch (error) {
+          for (const mount of staged.values()) mount.release();
+          throw error;
+        }
+        for (const [entry, mount] of active) {
+          if (visible.has(entry)) continue;
+          active.delete(entry);
+          mount.release();
+        }
+        for (const [entry, mount] of staged) active.set(entry, mount);
+        place(entries.map((entry) => active.get(entry)!.node));
+      },
     });
   }
 
@@ -59,32 +132,65 @@ export class SlotRegistry {
     contribution: HTMLElement | SlotRenderer,
     { key, order = 0, priority = 0 }: SlotOptions = {},
   ): () => void {
+    const render = typeof contribution === 'function' ? contribution : () => contribution;
+    return this.add(name, key ?? contribution, { render, order }, priority);
+  }
+
+  private own(name: SlotName, owner: Outlet) {
+    return Service.caller(this).effect(() => {
+      if (this.owners.has(name)) throw new Error('Duplicate slot owner: ' + name);
+      owner.update(this.selected(name, owner.kind));
+      this.owners.set(name, owner);
+      return () => {
+        this.owners.delete(name);
+        owner.update([]);
+      };
+    });
+  }
+
+  private add(name: SlotName, key: SlotKey, entry: Entry, priority: number) {
     return Service.caller(this).effect(() => {
       const entries = this.entries.get(name) ?? new KeyedRegistry<SlotKey, Entry>();
-      const render = typeof contribution === 'function' ? contribution : () => contribution;
-      const identity = key ?? contribution;
-      const remove = entries.add(identity, { render, order }, priority);
+      const prior = entries.get(key);
+      const remove = entries.add(key, entry, priority);
       this.entries.set(name, entries);
       const dispose = () => {
-        const prior = entries.get(identity);
+        const previous = entries.get(key);
         remove();
         if (!entries.size) this.entries.delete(name);
-        if (prior !== entries.get(identity)) this.render(name);
+        if (previous !== entries.get(key)) this.render(name);
       };
       try {
-        this.render(name);
+        if (prior !== entries.get(key)) this.render(name);
       } catch (error) {
-        dispose();
+        remove();
+        if (!entries.size) this.entries.delete(name);
         throw error;
       }
       return dispose;
     });
   }
 
-  private mount(render: SlotRenderer): Mounted {
+  private mount(entry: Entry): Mounted {
     const lifetime = new AbortController();
+    if ('View' in entry) {
+      const node = document.createElement('div');
+      node.className = 'slot-portal';
+      const portal = { id: this.nextId++, View: entry.View, signal: lifetime.signal, target: node };
+      this.portals.add(portal);
+      this.publishPortals();
+      return {
+        node,
+        release: () => {
+          lifetime.abort();
+          this.portals.delete(portal);
+          this.publishPortals();
+          node.remove();
+        },
+      };
+    }
     try {
-      const result = render(lifetime.signal);
+      const result = entry.render(lifetime.signal);
       const mount = 'node' in result ? result : { node: result };
       return {
         node: mount.node,
@@ -105,31 +211,15 @@ export class SlotRegistry {
     }
   }
 
-  private unmount(outlet: Outlet, entry: Entry, active: Mounted) {
-    outlet.active.delete(entry);
-    active.release();
+  private selected(name: SlotName, kind: SlotKind) {
+    const entries = [...(this.entries.get(name)?.values() ?? [])].sort((a, b) => a.order - b.order);
+    if (kind === 'single' && entries.length > 1) throw new Error('Multiple entries for single slot: ' + name);
+    return entries;
   }
 
   private render(name: SlotName) {
     const owner = this.owners.get(name);
-    if (!owner) return;
-    const entries = [...(this.entries.get(name)?.values() ?? [])].sort((a, b) => a.order - b.order);
-    if (owner.kind === 'single' && entries.length > 1)
-      throw new Error('Multiple entries for single slot: ' + name);
-    const visible = new Set(entries);
-    for (const [entry, active] of owner.active) if (!visible.has(entry)) this.unmount(owner, entry, active);
-    const staged = new Map<Entry, Mounted>();
-    try {
-      for (const entry of entries) {
-        if (owner.active.has(entry)) continue;
-        staged.set(entry, this.mount(entry.render));
-      }
-    } catch (error) {
-      for (const mount of staged.values()) mount.release();
-      throw error;
-    }
-    for (const [entry, active] of staged) owner.active.set(entry, active);
-    owner.place(entries.map((entry) => owner.active.get(entry)!.node));
+    if (owner) owner.update(this.selected(name, owner.kind));
   }
 }
 

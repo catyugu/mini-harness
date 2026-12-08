@@ -22,3 +22,8 @@
     color: #fca5ae;
   }
 }
+
+#viewRoot,
+.slot-portal {
+  display: contents;
+}

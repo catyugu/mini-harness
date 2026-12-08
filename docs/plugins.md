@@ -2,6 +2,12 @@
 
 Expose compiled JavaScript files in your npm package's `exports`. Declare a server plugin with `module` and a browser plugin with `browser` in `cordis.yml`. Both forms accept a default Cordis plugin export or named `apply`, `inject`, `provide` and `Config` exports. Review plugins before enabling them because they run trusted JavaScript with the application's permissions. See the [security model](../SECURITY.md).
 
+## React browser runtime
+
+The Web host supplies React and React DOM 19.3.1. Import `react`, `react-dom`, and `react-dom/client` by their standard names. TypeScript browser entries use `jsx: "react-jsx"`; the generated `react/jsx-runtime` import resolves through the host too.
+
+Build browser ESM and declare a compatible `mini-harness` peer dependency. Use matching React types in development. If you bundle the plugin, mark the React entry points you use, the automatic JSX runtime, and `mini-harness/*` external. The host Import Map resolves these modules to the shared runtime. See the [installed composer example](examples/browser-panel/web/composer.tsx).
+
 ## Activation and resources
 
 Use a package name, an exported package subpath, or an explicit path to a compiled file. Package authors can also export a YAML bundle and import it through `include`. Declare a compatible `mini-harness` peer dependency in npm plugins. See [Profiles](profiles.md), the [creation cookbook](cookbook/creating-a-plugin.md), and the [Task notes package](examples/task-notes/package.json).

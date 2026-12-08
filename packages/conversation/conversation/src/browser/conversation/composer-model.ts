@@ -53,9 +53,27 @@ export function createComposerModel(ctx: Context): ComposerModel {
     },
     signal,
   );
-  let snapshot: { owner: Draft; value: ComposerDraft } | undefined;
+  function readDraft(): ComposerDraft {
+    const current = draft();
+    return Object.freeze({
+      text: current.text,
+      revision: current.revision && {
+        expectedLeafId: current.revision.target.expectedLeafId,
+        missingAttachments: current.revision.missingAttachments,
+      },
+      loading: current.loading > 0,
+      awaitingAcceptance: Boolean(entry().submitting),
+      attachmentError: current.attachmentError,
+      submissionError: current.submissionError,
+      options: Object.freeze({ ...current.options }),
+      attachments: Object.freeze(
+        current.attachments.map(({ name, mimeType, data }) => Object.freeze({ name, mimeType, data })),
+      ),
+    });
+  }
+  let snapshot = readDraft();
   function change(focus = false) {
-    snapshot = undefined;
+    snapshot = readDraft();
     void ctx.parallel('composer/changed', focus).catch((error) => ctx.logger.error(error));
   }
   function changed(current: Draft, focus = false) {
@@ -160,27 +178,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
 
   return {
-    draft(): ComposerDraft {
-      const current = draft();
-      if (snapshot?.owner === current) return snapshot.value;
-      const value = Object.freeze({
-        text: current.text,
-        revision: current.revision && {
-          expectedLeafId: current.revision.target.expectedLeafId,
-          missingAttachments: current.revision.missingAttachments,
-        },
-        loading: current.loading > 0,
-        awaitingAcceptance: Boolean(entry().submitting),
-        attachmentError: current.attachmentError,
-        submissionError: current.submissionError,
-        options: Object.freeze({ ...current.options }),
-        attachments: Object.freeze(
-          current.attachments.map(({ name, mimeType, data }) => Object.freeze({ name, mimeType, data })),
-        ),
-      });
-      snapshot = { owner: current, value };
-      return value;
-    },
+    draft: () => snapshot,
+    subscribe: (listener) => ctx.on('composer/changed', listener),
     setOptions(options) {
       const current = draft();
       current.options = structuredClone(options);

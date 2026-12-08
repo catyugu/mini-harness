@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Context } from 'mini-harness/cordis';
-import slots from '../src/browser/setup.ts';
+import { Context, Service } from 'mini-harness/cordis';
+import { SlotRegistry } from '../src/browser/registry.ts';
 
 async function registryIn() {
   const ctx = new Context();
-  await ctx.plugin(slots);
+  ctx.provide('miniSlots', Service.track(new SlotRegistry()));
   return ctx.miniSlots;
 }
 
@@ -37,7 +37,7 @@ const node = (item: ElementStub) => item as unknown as HTMLElement;
 
 test('slot contributions survive remount and disappear when their Fiber unloads', async () => {
   const ctx = new Context();
-  await ctx.plugin(slots);
+  ctx.provide('miniSlots', Service.track(new SlotRegistry()));
   const registry = ctx.miniSlots;
   const alpha = element(),
     beta = element();
@@ -197,4 +197,44 @@ test('an outlet can place the original ordered nodes across containers without r
   removeAlpha();
   close();
   assert.equal(lifetimes[0]?.aborted, true);
+});
+
+test('component outlets preserve selected identities and revoke replaced views before publication', async () => {
+  const registry = await registryIn();
+  function Default() {
+    return null;
+  }
+  function Replacement() {
+    return null;
+  }
+
+  const removeDefault = registry.registerView('app.root', Default, { key: 'layout' });
+  const outlet = registry.declare('app.root', 'single');
+  const base = outlet.getSnapshot();
+  assert.equal(base[0].View, Default);
+  assert.equal(outlet.getSnapshot(), base);
+
+  const notifications: boolean[] = [];
+  const unsubscribe = outlet.subscribe(() => notifications.push(base[0].signal.aborted));
+  assert.throws(() => registry.registerView('app.root', Replacement), /Multiple entries/);
+  assert.equal(outlet.getSnapshot(), base);
+  assert.deepEqual(notifications, []);
+
+  const removeReplacement = registry.registerView('app.root', Replacement, { key: 'layout', priority: 1 });
+  const [replacement] = outlet.getSnapshot();
+  assert.equal(replacement.View, Replacement);
+  assert.notEqual(replacement.id, base[0].id);
+  assert.deepEqual(notifications, [true]);
+
+  removeReplacement();
+  assert.ok(replacement.signal.aborted);
+  const [restored] = outlet.getSnapshot();
+  assert.equal(restored.View, Default);
+  assert.notEqual(restored.id, base[0].id);
+  assert.equal(restored.signal.aborted, false);
+  unsubscribe();
+  removeDefault();
+  assert.ok(restored.signal.aborted);
+  assert.deepEqual(outlet.getSnapshot(), []);
+  assert.deepEqual(notifications, [true, true]);
 });

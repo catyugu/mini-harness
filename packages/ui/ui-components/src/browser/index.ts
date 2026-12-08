@@ -1,3 +1,4 @@
+export { Button } from './button-view.tsx';
 export { button, iconButton, setIconButtonContent, actionFeedbackMs } from './button.ts';
 export { choicePicker } from './choice-picker.ts';
 export { field, toggle, saveToggle, bindFormSubmit } from './field.ts';

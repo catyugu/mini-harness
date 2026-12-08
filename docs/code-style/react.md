@@ -1,0 +1,18 @@
+# React views
+
+Cordis owns composition, service injection, contributions, and plugin resources. Capture the services used by a view at activation and pass them through props or a component closure. React Context is for interaction within a view subtree.
+
+Use named function components and the automatic JSX runtime. Import Hooks and types from `react`. UI Slots owns `createRoot` from `react-dom/client`. A layout primitive can use `createPortal` from `react-dom` when its view needs a separate DOM host. Use native elements, shared controls, and CSS classes.
+
+| Prefer                                                          | Avoid                                                      |
+| --------------------------------------------------------------- | ---------------------------------------------------------- |
+| `useSyncExternalStore(store.subscribe, store.getSnapshot)`      | A state copy synchronized with an Effect                   |
+| A value computed from props or a snapshot                       | A second state variable for a derived value                |
+| Calling the owner in an event handler                           | Setting a flag so an Effect can call the owner             |
+| A stable key identifying the contribution or resource           | Position, label, or a new key each render                  |
+| An Effect that attaches and cleans up an editor or DOM observer | Starting a shared connection or business task in an Effect |
+| An editor managing the contents of its own host                 | Two renderers writing to the same DOM subtree              |
+
+Keep rendering pure and call Hooks unconditionally at the top of components or Hooks. Subscribe to the smallest useful part of a shared snapshot. Keep temporary UI state local. Use memoization when it avoids measured work. Keep logic readable and use English for names and comments.
+
+See [UI Slots](../../packages/ui/ui-slots/README.md) for contribution lifetime and the [SDK](../plugins.md) for the browser runtime contract.

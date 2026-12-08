@@ -10,6 +10,7 @@
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/plugin-api": "workspace:*"
+    "@mini-harness/plugin-api": "workspace:*",
+    "react": "19.3.1"
   }
 }

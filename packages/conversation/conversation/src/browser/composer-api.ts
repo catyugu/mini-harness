@@ -53,6 +53,7 @@ export interface ComposerDraft {
 
 export interface ComposerModel {
   draft(): ComposerDraft;
+  subscribe(listener: () => void): () => void;
   insert(text: string): void;
   setText(text: string, start?: number, end?: number): void;
   cursor(): number;

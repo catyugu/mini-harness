@@ -1,6 +1,6 @@
 # Add a UI component
 
-The browser runs its own Cordis graph. Start with the build-checked [Example panel](../examples/browser-panel/web.ts), which contributes a sidebar page, a dialog, a settings category and an assistant-message action. Its optional [composer renderer](../examples/browser-panel/web/composer.ts) demonstrates replacing presentation while sharing the existing draft/controller state.
+The browser runs its own Cordis graph. Start with the build-checked [Example panel](../examples/browser-panel/web.ts), which contributes a sidebar page, a dialog, a settings category and an assistant-message action. Its optional [composer renderer](../examples/browser-panel/web/composer.tsx) demonstrates replacing presentation while sharing the existing draft/controller state.
 
 ## 1. Choose the owning extension point
 

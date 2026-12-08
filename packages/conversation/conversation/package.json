@@ -24,7 +24,7 @@
     "./sdk/conversation/execution-client": "./src/browser/execution-client.ts",
     "./plugin/conversation-services": "./src/manifests/session-data.ts",
     "./browser/composer-controls": "./src/browser/conversation/composer.ts",
-    "./browser/queue-view": "./src/browser/conversation/queue-view.ts",
+    "./browser/queue-view": "./src/browser/conversation/queue-view.tsx",
     "./locale/en.json": "./locale/en.json",
     "./browser/conversation-mode": "./src/browser/conversation-mode.ts"
   },
@@ -40,6 +40,7 @@
     "@mini-harness/ui-markdown": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*"
+    "@mini-harness/workspaces": "workspace:*",
+    "react": "19.3.1"
   }
 }
