@@ -75,8 +75,8 @@ export interface ToolContext {
   callId: string;
   executionId?: string;
   signal: AbortSignal;
-  /** Recheck admission after asynchronous preparation, before starting a new side effect. */
-  assertAllowed(): void;
+  /** Recheck admission before a new side effect. Return the denial without performing it. */
+  denial(): ToolResultInput | undefined;
   update(update: ToolUpdateInput): void;
   write(text: string, channel?: string): void;
   report?(message: string): void;
@@ -84,8 +84,9 @@ export interface ToolContext {
   waitFor?(id: string): Promise<void>;
 }
 
-/** A policy or explicit approval refusal, not an execution failure. */
-export class ToolDenied extends Error {}
+export function denied(reason: string): ToolResultInput {
+  return { state: 'denied', content: [{ type: 'text', text: reason }] };
+}
 
 export interface ToolInvocation {
   signal?: AbortSignal;

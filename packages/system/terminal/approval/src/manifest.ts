@@ -3,7 +3,7 @@ import type { Context, Plugin } from 'mini-harness/cordis';
 import { Type } from 'typebox';
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import { DomainError } from '@mini-harness/platform/errors';
-import { ToolDenied } from '@mini-harness/tools/api';
+import { denied } from '@mini-harness/tools/api';
 import type {} from '@mini-harness/conversation-execution/api';
 import type { PluginRecord } from '@mini-harness/sessions/records';
 import type { ApprovalService } from './api.ts';
@@ -85,16 +85,18 @@ function setup(ctx: Context) {
       if (mode === 'automatic') settleSession(id, 'automatic');
       void ctx.parallel('approval/mode-changed', id, mode).catch((error) => ctx.logger.error(error));
     },
-    async request(sessionId, request, { signal: requestSignal, assertAllowed }, execute) {
+    async request(sessionId, request, { signal: requestSignal, denial }, execute) {
       const signal = AbortSignal.any([requestSignal, ctx.fiber.signal]);
       function validate() {
         signal.throwIfAborted();
-        assertAllowed();
+        const rejection = denial();
+        if (rejection) return rejection;
         sessions.assertAvailable(sessionId);
         if (sessions.logError(sessionId))
           throw new DomainError('unavailable', 'Conversation log is unavailable. See session diagnostics.');
       }
-      validate();
+      const rejection = validate();
+      if (rejection) return rejection;
       if (getMode(sessionId) === 'automatic') return execute('automatic');
       if (grants(sessionId).includes(request.key)) return execute('explicit');
 
@@ -106,10 +108,19 @@ function setup(ctx: Context) {
           clearTimeout(timer);
           signal.removeEventListener('abort', abort);
           try {
-            if (decision === 'cancelled') throw new DOMException('Operation cancelled', 'AbortError');
-            if (decision === 'deny') throw new ToolDenied('Execution denied by user');
-            if (decision === 'expired') throw new ToolDenied('User approval expired');
-            validate();
+            if (decision === 'cancelled') {
+              reject(new DOMException('Operation cancelled', 'AbortError'));
+              return;
+            }
+            if (decision === 'deny' || decision === 'expired') {
+              resolve(denied(decision === 'deny' ? 'Execution denied by user' : 'User approval expired'));
+              return;
+            }
+            const rejection = validate();
+            if (rejection) {
+              resolve(rejection);
+              return;
+            }
             if (decision === 'session') save(sessionId, [...grants(sessionId), key]);
             try {
               resolve(execute(decision === 'automatic' ? 'automatic' : 'explicit'));

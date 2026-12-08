@@ -74,7 +74,7 @@ export function setup(ctx: Context) {
     ownerId: string,
     kind: keyof typeof creationTools,
     request: ChildRequest,
-    { signal, executionId, callId, assertAllowed }: ToolContext,
+    { signal, executionId, callId, denial }: ToolContext,
   ) {
     signal.throwIfAborted();
     sessions.assertAvailable(ownerId);
@@ -95,7 +95,8 @@ export function setup(ctx: Context) {
       mode: 'queue',
       origin: { source: 'agent', senderSessionId: ownerId, taskId: executionId, label: 'Agent message' },
     });
-    assertAllowed();
+    const rejection = denial();
+    if (rejection) return rejection;
     const input = { ownerId, title: childTitle(request.task) };
     const initial: SessionInitialization = {
       records: [
@@ -115,7 +116,8 @@ export function setup(ctx: Context) {
       : await sessions.createInitialized(input, initial);
     const run = execution.wake(sessionId);
     if (!run) throw new DomainError('unavailable', 'Could not admit child input');
-    return { sessionId, runId: run.id };
+    const receipt = { sessionId, runId: run.id };
+    return { ...response(receipt), details: receipt, detailKeys: ['sessionId', 'runId'] };
   }
 
   for (const name of ['spawn', 'fork'] as const) {
@@ -133,10 +135,7 @@ export function setup(ctx: Context) {
             ' Returns sessionId and runId on admission. Specify provider and/or model to override the default. Use subagent_control to inspect, wait for, or stop the run.',
           parameters: childParameters,
           isConcurrencySafe: () => true,
-          async execute(request, context) {
-            const receipt = await createChild(ownerId, name, request, context);
-            return { ...response(receipt), details: { ...receipt }, detailKeys: ['sessionId', 'runId'] };
-          },
+          execute: (request, context) => createChild(ownerId, name, request, context),
         }),
     });
   }

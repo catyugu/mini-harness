@@ -57,8 +57,8 @@ export function setup(ctx: Context) {
       access: 'normal',
       tags: ['background'],
       async execute(args, invocation) {
-        const { signal, write, assertAllowed } = invocation;
-        sessions.assertAvailable(sessionId);
+        const { signal, write, denial } = invocation;
+        const { workspaceId } = sessions.assertAvailable(sessionId);
         const cwd = sessions.workspacePath(sessionId);
         if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
         const dialect = shells.select(args.shell);
@@ -68,7 +68,8 @@ export function setup(ctx: Context) {
         const risk = approvals && dangerousCommand(args.command, dialect.id);
         const launch = async (): Promise<ToolResultInput> => {
           const attachments = args.attachmentIds ?? [];
-          assertAllowed();
+          const rejection = denial();
+          if (rejection) return rejection;
           const directory = attachments.length
             ? await mkdtemp(join(tmpdir(), 'mini-harness-attachments-'))
             : undefined;
@@ -76,7 +77,8 @@ export function setup(ctx: Context) {
             const env = shellEnvironment();
             if (directory) {
               for (const id of attachments) {
-                assertAllowed();
+                const rejection = denial();
+                if (rejection) return rejection;
                 const bytes = sessions.readAttachment(sessionId, id);
                 if (!bytes) throw new DomainError('not_found', 'Missing uploaded attachment: ' + id);
                 await writeFile(join(directory, id), bytes, { mode: 0o600, flag: 'wx', signal });
@@ -91,7 +93,8 @@ export function setup(ctx: Context) {
               windowsVerbatimArguments: dialect.windowsVerbatimArguments,
             };
             const timeoutMs = args.timeoutMs ?? options.timeoutMs;
-            assertAllowed();
+            const rejection = denial();
+            if (rejection) return rejection;
             const startedAt = performance.now();
             try {
               const output = await runShellCommand(
@@ -116,7 +119,6 @@ export function setup(ctx: Context) {
                 elapsedMs: performance.now() - startedAt,
               };
             } finally {
-              const workspaceId = sessions.get(sessionId)?.workspaceId;
               if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
             }
           } finally {

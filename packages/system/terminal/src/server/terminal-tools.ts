@@ -1,11 +1,16 @@
 import type { Context } from 'mini-harness/cordis';
-import { defineTool, type ToolAccess, type ToolContext } from '@mini-harness/tools/api';
+import { defineTool, type ToolAccess, type ToolContext, type ToolResultInput } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
 import type {} from '@mini-harness/approval/api';
 import type { ApprovalGrant } from '@mini-harness/approval/shared';
 import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
+
+const response = (value: unknown): ToolResultInput => ({
+  state: 'finished',
+  content: [{ type: 'text', text: JSON.stringify(value) }],
+});
 
 const terminalId = Type.String({ format: 'uuid' });
 const revision = Type.Optional(
@@ -43,7 +48,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     access: ToolAccess;
     parameters: Schema;
     visible(id: string): boolean;
-    execute(args: Static<Schema>, context: ToolContext, id: string): unknown;
+    execute(args: Static<Schema>, context: ToolContext, id: string): ToolResultInput | Promise<ToolResultInput>;
   }) {
     ctx.harnessTools.register({
       name: definition.name,
@@ -53,8 +58,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
           ...definition,
           async execute(args, invocation) {
             sessions.assertAvailable(id);
-            const result = await execute(args, invocation, id);
-            return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
+            return execute(args, invocation, id);
           },
         }),
     });
@@ -76,8 +80,9 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
         throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
       const start = provider.startTerminal.bind(provider);
       const open = (grant: ApprovalGrant) => {
-        invocation.assertAllowed();
-        return { ...terminals.open(id, dialect.id, command, grant, start), revision: 0 };
+        const rejection = invocation.denial();
+        if (rejection) return rejection;
+        return response({ ...terminals.open(id, dialect.id, command, grant, start), revision: 0 });
       };
       const approvals = ctx.get('harnessApprovals');
       if (!approvals) return open('automatic');
@@ -105,8 +110,8 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
       { additionalProperties: false },
     ),
     visible: terminals.has,
-    execute: (args, { signal }, id) =>
-      terminals.requireTerminal(id, args.id).send(args.input, args.timeoutMs ?? 250, signal),
+    execute: async (args, { signal }, id) =>
+      response(await terminals.requireTerminal(id, args.id).send(args.input, args.timeoutMs ?? 250, signal)),
   });
   register({
     name: 'terminal_read',
@@ -115,8 +120,8 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
       'Read the terminal screen as text. Pass the previous revision to wait for newer output; the result replaces the earlier text instead of extending it.',
     parameters: Type.Object({ id: terminalId, revision, timeoutMs }, { additionalProperties: false }),
     visible: terminals.has,
-    execute: (args, { signal }, id) =>
-      terminals.requireTerminal(id, args.id).read(args.timeoutMs ?? 0, signal, args.revision),
+    execute: async (args, { signal }, id) =>
+      response(await terminals.requireTerminal(id, args.id).read(args.timeoutMs ?? 0, signal, args.revision)),
   });
   register({
     name: 'terminal_list',
@@ -124,7 +129,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     description: 'List the open and exited terminals owned by this conversation.',
     parameters: Type.Object({}, { additionalProperties: false }),
     visible: (id) => canOpen(id) || terminals.has(id),
-    execute: (_args, _context, id) => terminals.list(id),
+    execute: (_args, _context, id) => response(terminals.list(id)),
   });
   register({
     name: 'terminal_close',
@@ -134,7 +139,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     visible: terminals.has,
     async execute(args, _context, id) {
       await terminals.close(terminals.requireTerminal(id, args.id));
-      return { id: args.id, status: 'closed' };
+      return response({ id: args.id, status: 'closed' });
     },
   });
 }

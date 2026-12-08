@@ -1,6 +1,6 @@
 import { explicitFileReader, rootedFileAccess } from '@mini-harness/file-access/api';
 import { containsPath } from '@mini-harness/platform/paths';
-import { ToolDenied, type ToolDefinition } from '@mini-harness/tools/api';
+import { denied, type ToolDefinition, type ToolResultInput } from '@mini-harness/tools/api';
 import test from 'node:test';
 import { fileTools } from '../src/server/tools.ts';
 import assert from 'node:assert/strict';
@@ -32,12 +32,12 @@ test('explicit reads use native paths while searches and writes use the workspac
     explicit: () => explicitFileReader(access, cwd),
     changed() {},
   };
-  const execute = (name: keyof typeof fileTools, value: object, assertAllowed = () => {}) => {
+  const execute = (name: keyof typeof fileTools, value: object, denial: () => ToolResultInput | undefined = () => undefined) => {
     const tool: ToolDefinition = fileTools[name](binding);
     return tool.execute(value, {
       callId: 'test',
       signal: new AbortController().signal,
-      assertAllowed,
+      denial,
       update() {},
       write() {},
     });
@@ -47,12 +47,12 @@ test('explicit reads use native paths while searches and writes use the workspac
     /wrote/i,
   );
   await execute('edit', { path: 'src/note.txt', edits: [{ oldText: 'good', newText: 'marked' }] });
-  await assert.rejects(
-    execute('edit', { path: 'src/note.txt', edits: [{ oldText: 'marked', newText: 'denied' }] }, () => {
-      throw new ToolDenied('Access changed');
-    }),
-    ToolDenied,
+  const rejection = await execute(
+    'edit',
+    { path: 'src/note.txt', edits: [{ oldText: 'marked', newText: 'denied' }] },
+    () => denied('Access changed'),
   );
+  assert.equal(rejection.state, 'denied');
   assert.match(JSON.stringify(await execute('read', { path: 'src/note.txt' })), /marked text/);
   assert.match(
     JSON.stringify(await execute('grep', { path: '.', pattern: 'marked text', glob: '*.txt' })),

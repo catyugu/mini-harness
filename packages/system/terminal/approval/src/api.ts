@@ -1,4 +1,4 @@
-import type { ToolContext } from '@mini-harness/tools/api';
+import type { ToolContext, ToolResultInput } from '@mini-harness/tools/api';
 import type { ApprovalGrant, ApprovalMode, PendingApproval } from './shared/approval.ts';
 
 export interface ApprovalRequest {
@@ -13,12 +13,12 @@ export interface ApprovalService {
   getMode(sessionId: string): ApprovalMode;
   setMode(sessionId: string, mode: ApprovalMode): void;
   /** Start an admitted operation synchronously when its approval is granted. */
-  request<T>(
+  request(
     sessionId: string,
     request: ApprovalRequest,
-    context: Pick<ToolContext, 'signal' | 'assertAllowed'>,
-    execute: (grant: ApprovalGrant) => T,
-  ): Promise<T>;
+    context: Pick<ToolContext, 'signal' | 'denial'>,
+    execute: (grant: ApprovalGrant) => ToolResultInput | Promise<ToolResultInput>,
+  ): Promise<ToolResultInput>;
   list(): PendingApproval[];
   decide(id: string, choice: unknown): void;
 }

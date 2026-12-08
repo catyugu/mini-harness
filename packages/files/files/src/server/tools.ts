@@ -100,12 +100,14 @@ export const fileTools = {
         { path: pathSchema, content: Type.String({ maxLength: 2 * 1024 * 1024 }) },
         { additionalProperties: false },
       ),
-      async execute({ path, content }, { signal, assertAllowed }) {
+      async execute({ path, content }, { signal, denial }) {
         const files = access();
-        assertAllowed();
+        const rejection = denial();
+        if (rejection) return rejection;
         try {
           await files.mkdir(dirname(resolve(cwd, path)));
-          assertAllowed();
+          const rejection = denial();
+          if (rejection) return rejection;
           await files.writeFile(path, content, true, signal);
         } finally {
           changed();
@@ -137,7 +139,7 @@ export const fileTools = {
         },
         { additionalProperties: false },
       ),
-      async execute({ path, edits }, { signal, assertAllowed }) {
+      async execute({ path, edits }, { signal, denial }) {
         const files = access();
         signal.throwIfAborted();
         let text = textFile(await readLimited(files, path, undefined, signal));
@@ -148,7 +150,8 @@ export const fileTools = {
             throw new Error('Text to replace is ambiguous in ' + path + '; include more context');
           text = text.slice(0, index) + newText + text.slice(index + oldText.length);
         }
-        assertAllowed();
+        const rejection = denial();
+        if (rejection) return rejection;
         await files.writeFile(path, text, false, signal);
         changed();
         return textResult(`Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} to ${path}`);
