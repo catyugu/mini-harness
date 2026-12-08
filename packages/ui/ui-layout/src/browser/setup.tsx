@@ -7,11 +7,10 @@ import {
   type ComponentType,
   type CSSProperties,
 } from 'react';
-import { Button, IconButton, OverflowActions } from '@mini-harness/ui-components';
+import { Button, IconButton, ModalDialog, OverflowActions } from '@mini-harness/ui-components';
 import { Service, type Context } from 'mini-harness/cordis';
 import type { DialogViewProps, PageContribution, PageViewProps } from './api.ts';
 import { createLayout } from './layout.ts';
-import { DialogFrame } from './dialog-view.tsx';
 import { registerConfirmations } from './confirmation.tsx';
 import { createRightTabs } from './right-tabs.ts';
 import { RightTabsHeader, RightTabsBody } from './right-tabs-view.tsx';
@@ -19,9 +18,7 @@ import { RightTabsHeader, RightTabsBody } from './right-tabs-view.tsx';
 const headerSpace = (host: HTMLElement) => host.parentElement!;
 const headerWidth = (space: HTMLElement) => {
   const context = space.querySelector('#headerContext');
-  const hasContext = context?.querySelector(
-    ':scope > :not([hidden], .slot-portal), :scope > .slot-portal > :not([hidden])',
-  );
+  const hasContext = context?.querySelector(':scope > :not([hidden])');
   return (
     space.clientWidth -
     (hasContext ? Math.min(64, space.clientWidth * 0.3) + (parseFloat(getComputedStyle(space).gap) || 0) : 0)
@@ -133,7 +130,7 @@ function setup(ctx: Context) {
         yield caller.miniSlots.register(
           'sidebar.actions',
           function PageButton({ signal }) {
-            const { active } = useSyncExternalStore(subscribe, readPages);
+            const active = useSyncExternalStore(subscribe, pages.getActive);
             return (
               <Button
                 variant="quiet"
@@ -178,10 +175,14 @@ function setup(ctx: Context) {
           () => (current ? AbortSignal.any([current.lifetime.signal, signal]) : signal),
           [current, signal],
         );
+        if (!current) return null;
+        const dismiss = () => {
+          if (request === current) close();
+        };
         return (
-          <DialogFrame title={title} open={current !== undefined} close={close} className={className}>
-            {current && <View key={current.id} data={current.data} signal={lifetime} close={close} />}
-          </DialogFrame>
+          <ModalDialog key={current.id} title={title} close={dismiss} className={className}>
+            <View data={current.data} signal={lifetime} close={dismiss} />
+          </ModalDialog>
         );
       });
       const dispose = caller.effect(() => () => {

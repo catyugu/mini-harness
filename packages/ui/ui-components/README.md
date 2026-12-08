@@ -19,7 +19,7 @@ export function Actions({ save }: { save(): void }) {
 | Button and icon | `Button`, `IconButton`, `Icon`                                                          |
 | Form            | `ConfigurationForm`, `ui-field`, `ui-input`, native controls                            |
 | Selection       | `ChoicePicker`, `ui-option`, `ui-list-row`                                              |
-| Dialog          | `closeOnBackdrop`                                                                       |
+| Dialog          | `ModalDialog`, `closeOnBackdrop`                                                                       |
 | Disclosure      | Native `details` and `summary`, `ui-disclosure`, `ui-record`, `ui-card`, `ui-pane-list` |
 | Popover         | `usePopover`, `positionFloating`, `ui-popover`                                          |
 | Actions         | `OverflowActions`, `ui-actions`                                                         |

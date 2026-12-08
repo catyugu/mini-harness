@@ -47,8 +47,8 @@ function QuestionPage({
 }) {
   const { text, selection, options, recommended } = batch.questions[index];
   const single = selection === 'single';
-  const custom = answer?.custom ?? '';
-  const [customOpen, setCustomOpen] = useState(Boolean(answer?.custom));
+  const custom = answer?.custom;
+  const customOpen = custom !== undefined;
   const input = useRef<HTMLInputElement>(null);
   return (
     <fieldset className="question-page ui-stack" hidden={hidden}>
@@ -70,10 +70,8 @@ function QuestionPage({
                   onChange={({ currentTarget }) => {
                     const selected = single ? [] : (answer?.options ?? []).filter((value) => value !== index);
                     if (currentTarget.checked) selected.push(index);
-                    const text = single ? '' : custom;
-                    setAnswer(
-                      selected.length || text ? { options: selected, custom: text || undefined } : undefined,
-                    );
+                    const text = single && customOpen ? '' : custom;
+                    setAnswer(selected.length || customOpen ? { options: selected, custom: text } : undefined);
                   }}
                 />
                 <span className="ui-fill">
@@ -90,7 +88,7 @@ function QuestionPage({
             variant="quiet"
             hidden={customOpen}
             onClick={() => {
-              setCustomOpen(true);
+              setAnswer({ options: answer?.options ?? [], custom: '' });
               requestAnimationFrame(() => input.current?.focus());
             }}
           >
@@ -103,13 +101,11 @@ function QuestionPage({
               ref={input}
               type="text"
               maxLength={maxCustomLength}
-              value={custom}
+              value={custom ?? ''}
               onChange={({ currentTarget }) => {
                 const text = currentTarget.value;
                 const selected = single && text.trim() ? [] : (answer?.options ?? []);
-                setAnswer(
-                  selected.length || text ? { options: selected, custom: text || undefined } : undefined,
-                );
+                setAnswer({ options: selected, custom: text });
               }}
             />
           </label>

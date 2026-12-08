@@ -1,5 +1,5 @@
-import { Component, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
-import type { SlotOutlet, SlotView } from './api.ts';
+import { Component, useMemo, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
+import type { SlotOutlet } from './api.ts';
 
 export class ViewBoundary extends Component<
   { children: ReactNode; fallback?: ReactNode },
@@ -17,14 +17,6 @@ export class ViewBoundary extends Component<
   }
 }
 
-function Contribution({ View, signal }: SlotView) {
-  return (
-    <ViewBoundary>
-      <View signal={signal} />
-    </ViewBoundary>
-  );
-}
-
 export function Slot({
   outlet,
   place,
@@ -33,6 +25,14 @@ export function Slot({
   place?(items: readonly ReactElement[]): ReactNode;
 }) {
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
-  const items = views.map((view) => <Contribution key={view.id} {...view} />);
+  const items = useMemo(
+    () =>
+      views.map(({ id, View, signal }) => (
+        <ViewBoundary key={id}>
+          <View signal={signal} />
+        </ViewBoundary>
+      )),
+    [views],
+  );
   return place ? place(items) : items;
 }

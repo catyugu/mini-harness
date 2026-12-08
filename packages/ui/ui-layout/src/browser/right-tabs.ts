@@ -35,7 +35,7 @@ interface PanelView {
 
 interface TabResource {
   data: unknown;
-  view?: TabView & { release(): void };
+  lifetime?: AbortController;
   stop?: () => void;
 }
 
@@ -168,15 +168,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     const active = selected && (tabs.includes(selected) ? selected : tabs.at(-1));
     if (active && scope && panelOpen()) {
       const resource = resources.get(active)!;
-      if (!resource.view) {
-        const controller = new AbortController();
-        const definition = types.get(active.type)!;
-        resource.view = {
-          View: definition.View,
-          props: { data: resource.data, scope, signal: controller.signal },
-          release: () => controller.abort(),
-        };
-      }
+      resource.lifetime ??= new AbortController();
     }
 
     snapshot = {
@@ -184,7 +176,10 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       tabs: tabs.map((tab) => {
         const definition = types.get(tab.type)!;
         const resource = resources.get(tab)!;
-        return { id: tab.id, title: definition.title(resource.data), view: resource.view };
+        const view = resource.lifetime && scope
+          ? { View: definition.View, props: { data: resource.data, scope, signal: resource.lifetime.signal } }
+          : undefined;
+        return { id: tab.id, title: definition.title(resource.data), view };
       }),
       active: active?.id,
       entries: scope ? [...entries].sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0)) : [],
@@ -243,9 +238,9 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
 
   function unmount(tab: Tab) {
     const resource = resources.get(tab);
-    if (!resource?.view) return;
-    resource.view.release();
-    resource.view = undefined;
+    if (!resource?.lifetime) return;
+    resource.lifetime.abort();
+    delete resource.lifetime;
   }
 
   function open<T>(type: string, { owner: ownerId, key, data, signal }: RightTab<T>) {

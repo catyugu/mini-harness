@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Button, Icon, IconButton, closeOnBackdrop } from '@mini-harness/ui-components';
+import { Button, Icon, IconButton, ModalDialog } from '@mini-harness/ui-components';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '../shared/pi-provider.ts';
 
 interface Row {
@@ -272,17 +272,10 @@ export function DiscoveryDialog({
   const [selected, select] = useState(
     () => new Set(models.filter(({ id }) => !existing.size || existing.has(id)).map(({ id }) => id)),
   );
-  const ref = useRef<HTMLDialogElement>(null);
   const visible = models.filter(({ id, name }) =>
     [id, name].some((value) => value.toLowerCase().includes(query.trim().toLowerCase())),
   );
   const count = visible.filter(({ id }) => selected.has(id)).length;
-  useLayoutEffect(() => {
-    const node = ref.current!;
-    closeOnBackdrop(node);
-    node.showModal();
-    return () => node.close();
-  }, []);
   function toggle(ids: string[], checked: boolean) {
     const next = new Set(selected);
     for (const id of ids) {
@@ -292,60 +285,54 @@ export function DiscoveryDialog({
     select(next);
   }
   return (
-    <dialog ref={ref} className="ui-dialog" aria-label="Select models" onClose={cancel}>
-      <header className="ui-dialog-header">
-        <h2>Select models</h2>
-        <IconButton name="close" label="Close select models" onClick={cancel} />
-      </header>
-      <div className="ui-dialog-body ui-stack">
-        <label className="ui-field">
-          Search models
-          <input
-            type="search"
-            autoComplete="off"
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-          />
-        </label>
-        <label className="discovery-all">
-          <input
-            type="checkbox"
-            disabled={!visible.length}
-            checked={visible.length > 0 && count === visible.length}
-            ref={(node) => {
-              if (node) node.indeterminate = count > 0 && count < visible.length;
-            }}
-            onChange={(event) =>
-              toggle(
-                visible.map(({ id }) => id),
-                event.currentTarget.checked,
-              )
-            }
-          />
-          Select all
-        </label>
-        <div className="discovery-list ui-scroll">
-          {visible.map((model) => (
-            <label className="ui-field ui-field-compact" title={model.name} key={model.id}>
-              {model.id}
-              <input
-                type="checkbox"
-                checked={selected.has(model.id)}
-                onChange={(event) => toggle([model.id], event.currentTarget.checked)}
-              />
-            </label>
-          ))}
-        </div>
-        <footer className="ui-actions">
-          <Button variant="quiet" onClick={cancel}>
-            Cancel
-          </Button>
-          <Button variant="primary" onClick={() => apply(models.filter(({ id }) => selected.has(id)))}>
-            Apply selection
-          </Button>
-        </footer>
+    <ModalDialog title="Select models" close={cancel} bodyClassName="ui-stack">
+      <label className="ui-field">
+        Search models
+        <input
+          type="search"
+          autoComplete="off"
+          autoFocus
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+      </label>
+      <label className="discovery-all">
+        <input
+          type="checkbox"
+          disabled={!visible.length}
+          checked={visible.length > 0 && count === visible.length}
+          ref={(node) => {
+            if (node) node.indeterminate = count > 0 && count < visible.length;
+          }}
+          onChange={(event) =>
+            toggle(
+              visible.map(({ id }) => id),
+              event.currentTarget.checked,
+            )
+          }
+        />
+        Select all
+      </label>
+      <div className="discovery-list ui-scroll">
+        {visible.map((model) => (
+          <label className="ui-field ui-field-compact" title={model.name} key={model.id}>
+            {model.id}
+            <input
+              type="checkbox"
+              checked={selected.has(model.id)}
+              onChange={(event) => toggle([model.id], event.currentTarget.checked)}
+            />
+          </label>
+        ))}
       </div>
-    </dialog>
+      <footer className="ui-actions">
+        <Button variant="quiet" onClick={cancel}>
+          Cancel
+        </Button>
+        <Button variant="primary" onClick={() => apply(models.filter(({ id }) => selected.has(id)))}>
+          Apply selection
+        </Button>
+      </footer>
+    </ModalDialog>
   );
 }

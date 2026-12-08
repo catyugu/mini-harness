@@ -1,8 +1,7 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { Button } from '@mini-harness/ui-components';
+import { Button, ModalDialog } from '@mini-harness/ui-components';
 import type { ConfirmationOptions } from './api.ts';
-import { DialogFrame } from './dialog-view.tsx';
 
 interface Confirmation {
   id: number;
@@ -15,7 +14,7 @@ interface Confirmation {
 function ConfirmDialog({ request }: { request: Confirmation }) {
   useLayoutEffect(() => () => request.finish(false), [request]);
   return (
-    <DialogFrame title={request.title} open close={(value) => request.finish(value === 'confirmed')}>
+    <ModalDialog title={request.title} close={(value) => request.finish(value === 'confirmed')}>
       <form className="ui-confirm" method="dialog">
         <p>{request.message}</p>
         <div className="ui-actions">
@@ -27,7 +26,7 @@ function ConfirmDialog({ request }: { request: Confirmation }) {
           </Button>
         </div>
       </form>
-    </DialogFrame>
+    </ModalDialog>
   );
 }
 

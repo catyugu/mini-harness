@@ -1,32 +1,28 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { IconButton, closeOnBackdrop } from '@mini-harness/ui-components';
+import { IconButton } from './icon-view.tsx';
+import { closeOnBackdrop } from './dialog.ts';
 
-export function DialogFrame({
+export function ModalDialog({
   title,
-  open,
   close,
   className,
+  bodyClassName,
   children,
 }: {
   title: string;
-  open: boolean;
   close(value: string): void;
   className?: string;
+  bodyClassName?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = ref.current!;
     closeOnBackdrop(node);
+    node.showModal();
+    node.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
     return () => node.close();
   }, []);
-  useLayoutEffect(() => {
-    const node = ref.current!;
-    if (open && !node.open) {
-      node.showModal();
-      node.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
-    } else if (!open && node.open) node.close();
-  }, [open]);
 
   return (
     <dialog
@@ -45,7 +41,7 @@ export function DialogFrame({
           onClick={() => ref.current!.close()}
         />
       </header>
-      <div className="ui-dialog-body">{children}</div>
+      <div className={bodyClassName ? 'ui-dialog-body ' + bodyClassName : 'ui-dialog-body'}>{children}</div>
     </dialog>
   );
 }

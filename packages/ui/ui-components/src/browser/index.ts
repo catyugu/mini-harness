@@ -4,6 +4,7 @@ export { ConfigurationForm } from './config-form.tsx';
 export { ChoicePicker } from './choice-view.tsx';
 export { usePopover } from './use-popover.ts';
 export { closeOnBackdrop } from './dialog.ts';
+export { ModalDialog } from './dialog-view.tsx';
 export { DiffBlock, type DiffPart } from './code.tsx';
 export { positionFloating, bindPopover, type FloatingOptions } from './popover.ts';
 export { OverflowActions } from './overflow-view.tsx';
