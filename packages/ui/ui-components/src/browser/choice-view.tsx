@@ -39,7 +39,7 @@ export function ChoicePicker<T extends string | null>({
   useLayoutEffect(() => {
     if (hidden || disabled) hide();
     else if (isOpen()) focusSelection();
-  }, [choices, value]);
+  }, [hidden, disabled, index, value]);
 
   const triggerEvents = {
     ref: trigger,
@@ -48,7 +48,6 @@ export function ChoicePicker<T extends string | null>({
     'aria-label': title,
     'aria-haspopup': 'listbox' as const,
     'aria-controls': id,
-    'aria-expanded': false,
     onClick: () => (isOpen() ? hide() : open()),
     onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;

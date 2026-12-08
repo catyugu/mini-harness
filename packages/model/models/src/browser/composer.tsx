@@ -1,9 +1,9 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { ChoicePicker } from '@mini-harness/ui-components';
 import { thinkingPreference } from '../shared/selection.ts';
-import { ModelPicker } from './model-picker-view.tsx';
+import { ModelPicker, type ModelPickerHandle } from './model-picker-view.tsx';
 import { previewModel } from './selection.ts';
 
 const thinkingLabels: Record<ThinkingLevel, string> = {
@@ -20,25 +20,22 @@ export function registerModelControls(ctx: Context) {
   const { miniComposer: model, miniRunProjection: runs, miniModels: catalog } = ctx;
   const subscribeRun = (listener: () => void) => runs.subscribe(['history', 'run'], listener);
   const readThinking = () => runs.get().history?.thinkingLevel;
+  const picker = { current: null as ModelPickerHandle | null };
+  model.command({
+    name: 'model',
+    group: 'Conversation',
+    description: 'Choose a configured model',
+    run() {
+      if (!picker.current) throw new Error('Model picker is unavailable.');
+      picker.current.open();
+    },
+  });
   ctx.miniSlots.register(
     'conversation.composer-primary',
     function ModelControls({ signal }) {
       const { options } = useSyncExternalStore(model.subscribe, model.draft);
       const previous = useSyncExternalStore(subscribeRun, readThinking);
       useSyncExternalStore(catalog.subscribe, catalog.get);
-      const [openRequest, open] = useState(0);
-      useLayoutEffect(
-        () =>
-          model.command({
-            name: 'model',
-            group: 'Conversation',
-            description: 'Choose a configured model',
-            run: () => {
-              if (!signal.aborted) open((value) => value + 1);
-            },
-          }),
-        [signal],
-      );
       const choice = previewModel(ctx, options);
       const thinking = thinkingPreference(options.thinkingLevel, previous);
       const levels: ThinkingLevel[] = [
@@ -56,7 +53,7 @@ export function registerModelControls(ctx: Context) {
             }}
             signal={signal}
             variant="quiet"
-            openRequest={openRequest}
+            ref={picker}
           />
           <ChoicePicker
             label="Thinking level"

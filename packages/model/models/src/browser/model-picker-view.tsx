@@ -1,11 +1,12 @@
 import {
   useId,
-  useLayoutEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type Ref,
 } from 'react';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import { Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
@@ -21,6 +22,10 @@ function matches(label: string, term: string) {
 }
 const key = ({ provider, id }: ModelChoice) => JSON.stringify([provider, id]);
 
+export interface ModelPickerHandle {
+  open(): void;
+}
+
 export function ModelPicker({
   catalog,
   choice,
@@ -30,7 +35,7 @@ export function ModelPicker({
   emptyLabel = 'Choose model',
   label,
   variant,
-  openRequest,
+  ref,
 }: {
   catalog: ModelsData;
   choice: ModelChoice | null;
@@ -40,16 +45,14 @@ export function ModelPicker({
   emptyLabel?: string;
   label?: string;
   variant?: 'quiet' | 'secondary';
-  openRequest?: number;
+  ref?: Ref<ModelPickerHandle>;
 }) {
   const { models, providers } = useSyncExternalStore(catalog.subscribe, catalog.get);
   const { trigger, panel, show, hide, isOpen } = usePopover(signal, placement);
   const [query, setQuery] = useState('');
-  const [shown, setShown] = useState(false);
   const [cursor, setCursor] = useState<string>();
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const seenRequest = useRef(openRequest);
   const names = useMemo(() => new Map(providers.map(({ id, name }) => [id, name])), [providers]);
   const provider = (id: string) => names.get(id) ?? id;
   const configured = useMemo(
@@ -83,8 +86,6 @@ export function ModelPicker({
         ? chosen
         : keys[0];
   const optionId = (key: string) => listId + '-' + encodeURIComponent(key);
-  const option = () =>
-    highlighted === undefined ? undefined : document.getElementById(optionId(highlighted));
   const groups = new Map<string, typeof filtered>();
   for (const model of filtered) {
     const group = groups.get(model.provider) ?? [];
@@ -104,14 +105,11 @@ export function ModelPicker({
     setCursor(undefined);
     show();
     input.current?.focus();
-    requestAnimationFrame(() => option()?.scrollIntoView({ block: 'nearest' }));
+    requestAnimationFrame(() =>
+      panel.current?.querySelector('.highlighted')?.scrollIntoView({ block: 'nearest' }),
+    );
   }
-  useLayoutEffect(() => {
-    if (seenRequest.current !== openRequest) {
-      seenRequest.current = openRequest;
-      open();
-    }
-  }, [openRequest]);
+  useImperativeHandle(ref, () => ({ open }));
   function choose(model?: ModelChoice) {
     hide();
     trigger.current?.focus();
@@ -143,7 +141,6 @@ export function ModelPicker({
         ref={trigger}
         className="model-select"
         aria-haspopup="listbox"
-        aria-expanded={shown}
         aria-controls={listId + '-picker'}
         aria-label={label ?? (selected ? 'Model: ' + selected.name : emptyLabel)}
         title={selected ? provider(selected.provider) + ' / ' + selected.id : ''}
@@ -157,7 +154,6 @@ export function ModelPicker({
         id={listId + '-picker'}
         className="ui-popover model-picker"
         popover="auto"
-        onToggle={(event) => setShown(event.newState === 'open')}
       >
         <input
           ref={input}
@@ -179,7 +175,8 @@ export function ModelPicker({
             if (event.nativeEvent.isComposing) return;
             if (event.key === 'Enter') {
               event.preventDefault();
-              option()?.click();
+              if (highlighted !== undefined)
+                choose(highlighted ? filtered.find((model) => key(model) === highlighted)! : undefined);
             } else if (keys.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
               event.preventDefault();
               const index = highlighted === undefined ? 0 : keys.indexOf(highlighted);
@@ -210,7 +207,7 @@ export function ModelPicker({
             </div>
           ))}
         </div>
-        {shown && !keys.length && (
+        {!keys.length && (
           <p className="model-empty hint" role="status">
             {configured.length ? 'No matching models.' : 'Configure a provider in Settings to use a model.'}
           </p>

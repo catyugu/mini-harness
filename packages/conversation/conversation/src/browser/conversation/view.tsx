@@ -49,21 +49,19 @@ export function mountConversationLayout(ctx: Context) {
   const headerOutlet = slots.declare('conversation.composer-header', 'list');
   const composerOutlet = slots.declare('conversation.composer-view', 'single');
   const footerOutlet = slots.declare('conversation.composer-footer', 'list');
-  const feedbackListeners = new Set<(error?: unknown) => void>();
-  const report = (error?: unknown) => {
-    for (const notify of feedbackListeners) notify(error);
-  };
-  ctx.on('conversation/feedback', report);
-  ctx.on('browser/error', report);
-  ctx.on('selection/changed', () => report());
+  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   function Feedback() {
     const [message, setMessage] = useState<unknown>();
     useEffect(() => {
       const listener = (error?: unknown) => setMessage(() => error);
-      feedbackListeners.add(listener);
+      const removeFeedback = ctx.on('conversation/feedback', listener);
+      const removeError = ctx.on('browser/error', listener);
+      const removeSelection = ctx.on('selection/changed', () => listener());
       return () => {
-        feedbackListeners.delete(listener);
+        removeFeedback();
+        removeError();
+        removeSelection();
       };
     }, []);
     return (

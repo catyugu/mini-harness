@@ -49,6 +49,7 @@ export function bindPopover(
   signal: AbortSignal,
   options: FloatingOptions = {},
 ) {
+  trigger.setAttribute('aria-expanded', 'false');
   let frame = 0;
   let previousAnchor: DOMRectReadOnly | undefined;
   let previousViewport: DOMRectReadOnly | undefined;

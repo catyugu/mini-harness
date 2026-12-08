@@ -102,7 +102,6 @@ function bindOverflow(
   signal: AbortSignal,
 ) {
   more.hidden = true;
-  more.setAttribute('aria-expanded', 'false');
   bindPopover(more, menu, signal, { align: 'end' });
 
   let items: readonly HTMLElement[] = [];
