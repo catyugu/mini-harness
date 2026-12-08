@@ -1,4 +1,12 @@
-import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { bindPopover } from './popover.ts';
 import { IconButton } from './icon-view.tsx';
 
