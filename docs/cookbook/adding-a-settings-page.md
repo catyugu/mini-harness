@@ -10,9 +10,9 @@ Read the validated `config` argument in `apply`. Plugins that handle `internal/u
 
 ## 2. Bind a custom control
 
-The [Task notes browser entry](../examples/task-notes/web.tsx) injects `miniSettingsRegistry` and imports shared controls. It obtains its identity with `browserPluginId(ctx)` and its Entry configuration with `browserPluginSettings(ctx)` from `mini-harness/ui-runtime/plugin-settings`.
+The [Task notes browser entry](../examples/task-notes/web.tsx) injects `miniSettingsRegistry` and imports shared controls. It obtains its identity with `browserPluginId(ctx)` and its Entry configuration with `browserPluginSettings<Config>(ctx)` from `mini-harness/ui-runtime/plugin-settings`.
 
-Define a section with `registerSection` for your browser Entry lifetime or use an existing section ID such as `general`. Register a `SettingsContribution` with that `sectionId` and the Entry configuration directly on the registry. The contribution's `View(context)` uses `useSettingsField(context, 'label')` from `mini-harness/ui-settings/field`. The hook reads the accepted value, writes through the configuration owner, and exposes pending status and validation errors. Use primitives for controls and field layout, and the render context's signal for additional listeners.
+Define a section with `registerSection` for your browser Entry lifetime or use an existing section ID such as `general`. Register a `SettingsContribution` with that `sectionId` directly on the registry. The contribution captures its own configuration editor; `View({ signal })` uses `useSettingsField(configuration, signal, 'label')` from `mini-harness/ui-settings/field`. The hook reads the accepted value, writes through the configuration owner, and exposes pending status and validation errors. Use primitives for controls and field layout, and the render context's signal for additional listeners.
 
 ## 3. Enable and verify the example
 

@@ -3,25 +3,25 @@ import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
 import { Button, closeOnBackdrop, Icon, IconButton } from '@mini-harness/ui-components';
 import { SettingsRegistry } from './registry.ts';
-import type { SettingsContribution, SettingsContext } from './api.ts';
+import type { PluginSettingsView } from './api.ts';
 
 interface DialogState {
-  selected?: string;
+  selected: string | undefined;
   detail: boolean;
   lifetime: AbortController;
 }
 
 function SettingsControl({
   View,
-  context,
+  registered,
   signal,
 }: {
-  View: SettingsContribution['View'];
-  context: SettingsContext;
+  View: PluginSettingsView;
+  registered: AbortSignal;
   signal: AbortSignal;
 }) {
-  const own = useMemo(() => AbortSignal.any([context.signal, signal]), [context.signal, signal]);
-  return <View {...context} signal={own} />;
+  const own = useMemo(() => AbortSignal.any([registered, signal]), [registered, signal]);
+  return <View signal={own} />;
 }
 
 function setup(ctx: Context) {
@@ -152,9 +152,9 @@ function setup(ctx: Context) {
                 <section key={section.id} hidden={section.id !== active}>
                   <h3>{section.title}</h3>
                   <div className="settings-contributions">
-                    {entries.map(({ id, View, context }) => (
+                    {entries.map(({ id, View, signal }) => (
                       <ViewBoundary key={id}>
-                        <SettingsControl View={View} context={context} signal={lifetime.signal} />
+                        <SettingsControl View={View} registered={signal} signal={lifetime.signal} />
                       </ViewBoundary>
                     ))}
                   </div>

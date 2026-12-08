@@ -434,7 +434,7 @@ function setup(ctx: Context) {
     mountStats(stats, () => profileSettings(ctx)),
   );
   ctx.inject(['miniSettingsRegistry', 'miniModels'], (settings) => {
-    const configuration = browserPluginSettings(settings);
+    const configuration = browserPluginSettings<ContextSettings>(settings);
     const read = () => profileSettings(ctx);
     settings.miniSettingsRegistry.registerSection({
       id: 'context',
@@ -461,7 +461,7 @@ function setup(ctx: Context) {
         );
       },
     };
-    settings.miniSettingsRegistry.register(browserPluginId(ctx), contribution, configuration);
+    settings.miniSettingsRegistry.register(browserPluginId(ctx), contribution);
   });
 }
 

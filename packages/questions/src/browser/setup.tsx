@@ -14,7 +14,7 @@ import { type QuestionsSnapshot, toolName, waitSeconds } from '../shared/questio
 import { QuestionPane, questionStatus, type Draft } from './pane.tsx';
 
 function registerSettings(ctx: Context) {
-  const configuration = browserPluginSettings(ctx);
+  const configuration = browserPluginSettings<{ waitSeconds: number }>(ctx);
   ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function QuestionConfiguration({ signal }) {
     return (
       <ConfigurationForm
@@ -29,7 +29,7 @@ function registerSettings(ctx: Context) {
             min={waitSeconds.minimum}
             max={waitSeconds.maximum}
             required
-            defaultValue={configuration.get<number>('waitSeconds')}
+            defaultValue={configuration.get().waitSeconds}
           />
         </label>
       </ConfigurationForm>

@@ -1,7 +1,7 @@
 import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
-import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import { browserPluginId } from '@mini-harness/ui-runtime/plugin-settings';
 import type { Context } from 'mini-harness/cordis';
 import type { BrowserProfile } from '@mini-harness/ui-runtime/bootstrap';
 import type { PluginMetadata } from '../shared/metadata.ts';
@@ -128,7 +128,7 @@ const setup = async (ctx: Context) => {
   }
 
   function Configuration({ id, signal }: { id: string; signal: AbortSignal }) {
-    const contribution = useSyncExternalStore(subscribeViews, () => registry.pluginView(id));
+    const contribution = useSyncExternalStore(subscribeViews, () => registry.pluginViews().get(id));
     const lifetime = useMemo(
       () => (contribution ? AbortSignal.any([signal, contribution.signal]) : signal),
       [contribution, signal],
@@ -278,7 +278,6 @@ const setup = async (ctx: Context) => {
   registry.register(
     browserPluginId(ctx),
     { id: 'built-in-plugins', sectionId: 'built-in-plugins', View: Builtins },
-    browserPluginSettings(ctx),
   );
 };
 

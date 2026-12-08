@@ -1,7 +1,7 @@
 import { SettingsSelect } from '@mini-harness/settings/browser/configuration-field';
 import { useSyncExternalStore } from 'react';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { messageModes, isRunning } from '@mini-harness/conversation-execution/stream';
+import { messageModes, isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
 import { ChoicePicker } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { modeLabel } from '@mini-harness/conversation/browser/queue-view';
@@ -9,15 +9,17 @@ import { SendButton } from '@mini-harness/conversation/browser/composer-controls
 
 export function registerSendingModeView(ctx: Context) {
   const { miniSendingMode: mode, miniRunProjection: runs, miniComposer: model } = ctx;
+  const configuration = browserPluginSettings<{ messageMode: MessageMode }>(ctx);
   ctx.miniSettingsRegistry.register(
     browserPluginId(ctx),
     {
       id: 'message-mode',
       sectionId: 'general',
-      View(context) {
+      View({ signal }) {
         return (
           <SettingsSelect
-            context={context}
+            configuration={configuration}
+            signal={signal}
             field="messageMode"
             label="Default sending mode"
             description="Default handling of new messages while the agent is running."
@@ -26,7 +28,6 @@ export function registerSendingModeView(ctx: Context) {
         );
       },
     },
-    browserPluginSettings(ctx),
   );
   const subscribeMode = (listener: () => void) => ctx.on('composer/delivery-changed', listener);
   const active = () => isRunning(runs.get().run);

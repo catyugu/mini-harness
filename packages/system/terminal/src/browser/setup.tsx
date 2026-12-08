@@ -8,7 +8,7 @@ import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } fr
 import { shellLimits } from '../shared/limits.ts';
 
 function registerConfiguration(ctx: Context) {
-  const configuration = browserPluginSettings(ctx);
+  const configuration = browserPluginSettings<{ shell: ShellSetting; executables?: Partial<Record<ShellDialect, string>>; timeoutMs: number; maxOutputBytes: number }>(ctx);
   ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function TerminalConfiguration({ signal }) {
     const [data, setData] = useState<
       { state: 'loading' } | { state: 'ready'; shells: ShellInfo[] } | { state: 'failed'; error: string }
@@ -32,8 +32,8 @@ function registerConfiguration(ctx: Context) {
         </p>
       );
     const { shells } = data;
-    const configured = configuration.get<Partial<Record<ShellDialect, string>>>('executables');
-    const limits = Object.entries(shellLimits);
+    const configured = configuration.get().executables;
+    const limits = ['timeoutMs', 'maxOutputBytes'] as const;
     return (
       <ConfigurationForm
         className="shell-config"
@@ -44,7 +44,7 @@ function registerConfiguration(ctx: Context) {
             executables: Object.fromEntries(
               shells.map(({ id }) => [id, String(data.get(id)).trim()]).filter(([, path]) => path),
             ),
-            ...Object.fromEntries(limits.map(([key]) => [key, Number(data.get(key))])),
+            ...Object.fromEntries(limits.map((key) => [key, Number(data.get(key))])),
           })
         }
       >
@@ -54,7 +54,7 @@ function registerConfiguration(ctx: Context) {
         </p>
         <label className="ui-field">
           <span>Default interpreter</span>
-          <select name="shell" defaultValue={configuration.get<ShellSetting>('shell')}>
+          <select name="shell" defaultValue={configuration.get().shell}>
             <option value={defaultShell}>Platform default</option>
             {shells.map(({ id, title, executable }) => (
               <option key={id} value={id}>
@@ -82,7 +82,9 @@ function registerConfiguration(ctx: Context) {
             </label>
           ))}
         </div>
-        {limits.map(([key, { title, description, minimum, maximum }]) => (
+        {limits.map((key) => {
+          const { title, description, minimum, maximum } = shellLimits[key];
+          return (
           <label key={key} className="ui-field">
             <span>
               <strong>{title}</strong>
@@ -94,10 +96,11 @@ function registerConfiguration(ctx: Context) {
               required
               min={minimum}
               max={maximum}
-              defaultValue={configuration.get<number>(key)}
+              defaultValue={configuration.get()[key]}
             />
           </label>
-        ))}
+          );
+        })}
       </ConfigurationForm>
     );
   });

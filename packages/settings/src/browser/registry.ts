@@ -1,9 +1,7 @@
 import { Service, type Context } from 'mini-harness/cordis';
-import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type {
   PluginSettingsContribution,
   PluginSettingsView,
-  SettingsContext,
   SettingsContribution,
   SettingsSection,
 } from './api.ts';
@@ -13,7 +11,7 @@ interface Entry {
   order: number;
   id: number;
   View: SettingsContribution['View'];
-  context: SettingsContext;
+  signal: AbortSignal;
 }
 
 export class SettingsRegistry {
@@ -45,10 +43,6 @@ export class SettingsRegistry {
     return this.details;
   }
 
-  pluginView(owner: string) {
-    return this.details.get(owner);
-  }
-
   private readonly definitions = new Map<string, SettingsSection>();
   private nextId = 0;
   private readonly entries = new Map<string, Entry>();
@@ -76,7 +70,7 @@ export class SettingsRegistry {
     return update;
   }
 
-  register(owner: string, contribution: SettingsContribution, configuration: BrowserPluginSettings) {
+  register(owner: string, contribution: SettingsContribution) {
     return Service.caller(this).effect(() => {
       const { id, sectionId, order = 0, View } = contribution;
       const key = owner + '/' + id;
@@ -84,8 +78,7 @@ export class SettingsRegistry {
         throw new Error('Invalid settings contribution: ' + key);
       if (this.entries.has(key)) throw new Error('Duplicate settings contribution: ' + key);
       const lifetime = new AbortController();
-      const context = { signal: lifetime.signal, configuration };
-      this.entries.set(key, { sectionId, order, View, context, id: this.nextId++ });
+      this.entries.set(key, { sectionId, order, View, signal: lifetime.signal, id: this.nextId++ });
       this.sectionsChanged();
       return () => {
         this.entries.delete(key);

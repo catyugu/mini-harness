@@ -4,7 +4,7 @@ import { ChoicePicker, ConfigurationForm, Icon } from '@mini-harness/ui-componen
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { approvalView } from './approval-panel.tsx';
 import { setupApprovalData } from './approval-data.ts';
-import { approvalTimeout, type ApprovalMode } from '../shared/approval.ts';
+import { approvalTimeout, type ApprovalConfig, type ApprovalMode } from '../shared/approval.ts';
 
 const options: { value: ApprovalMode; label: string }[] = [
   { value: 'standard', label: 'Ask when needed' },
@@ -62,7 +62,7 @@ export function registerApprovals(ctx: Context) {
 }
 
 function registerSettings(ctx: Context) {
-  const config = browserPluginSettings(ctx);
+  const config = browserPluginSettings<ApprovalConfig>(ctx);
   ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function ApprovalConfiguration({ signal }) {
     return (
       <ConfigurationForm
@@ -73,7 +73,7 @@ function registerSettings(ctx: Context) {
       >
         <label className="ui-field">
           <span>Default approval mode</span>
-          <select name="defaultMode" defaultValue={config.get<ApprovalMode>('defaultMode')}>
+          <select name="defaultMode" defaultValue={config.get().defaultMode}>
             {options.map(({ value, label }) => (
               <option key={value} value={value}>
                 {label}
@@ -89,7 +89,7 @@ function registerSettings(ctx: Context) {
             required
             min={approvalTimeout.minimum}
             max={approvalTimeout.maximum}
-            defaultValue={config.get<number>('timeoutMs')}
+            defaultValue={config.get().timeoutMs}
           />
         </label>
       </ConfigurationForm>

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import { browserPluginId } from '@mini-harness/ui-runtime/plugin-settings';
 import { ProviderManager } from './provider-manager.tsx';
 import type { Context } from 'mini-harness/cordis';
 
@@ -20,7 +20,6 @@ export function registerModelSettings(ctx: Context) {
         );
       },
     },
-    browserPluginSettings(ctx),
   );
   if (!models.get().models.some((model) => model.configured)) settings.open('model');
 }

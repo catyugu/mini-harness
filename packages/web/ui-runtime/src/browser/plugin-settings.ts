@@ -7,10 +7,10 @@ export function browserPluginId(ctx: Context) {
   return pluginEntryFiber(ctx).entry!.options.id;
 }
 
-export type BrowserPluginSettings = ReturnType<typeof browserPluginSettings>;
+export type BrowserPluginSettings<C extends object> = ReturnType<typeof browserPluginSettings<C>>;
 
 /** Configuration editor for the owning browser Entry. */
-export function browserPluginSettings(ctx: Context) {
+export function browserPluginSettings<C extends object>(ctx: Context) {
   const fiber = pluginEntryFiber(ctx);
   const id = fiber.entry!.options.id;
   const signal = ctx.fiber.signal;
@@ -21,22 +21,17 @@ export function browserPluginSettings(ctx: Context) {
       if (!saves) return next();
     }),
   );
-  const current = () => fiber.effectiveConfig as Record<string, unknown>;
+  // The server publishes the owning Entry's validated effective configuration.
+  const current = () => fiber.effectiveConfig as Readonly<C>;
   return {
-    get<T>(key: string): T {
-      return current()[key] as T;
-    },
+    get: current,
     subscribe(listener: () => void) {
       let previous = current();
       return ctx.on('loader/settled', () => {
         const config = current();
         if (config === previous) return;
         previous = config;
-        try {
-          listener();
-        } catch (error) {
-          ctx.logger.error(error);
-        }
+        listener();
       });
     },
     async patch(values: Record<string, unknown>) {

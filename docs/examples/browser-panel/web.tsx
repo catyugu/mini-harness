@@ -4,7 +4,7 @@ import type { PageContribution } from 'mini-harness/ui-layout';
 import type { SettingsContribution } from 'mini-harness/ui-settings';
 import { actionControl } from 'mini-harness/conversation/history';
 
-import { browserPluginId, browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
+import { browserPluginId } from 'mini-harness/ui-runtime/plugin-settings';
 import { browserRequest } from 'mini-harness/ui-runtime/http';
 
 import { replaceComposer } from './web/composer.tsx';
@@ -64,7 +64,6 @@ export async function apply(ctx: Context, config: { replaceComposer: boolean }) 
         );
       },
     } satisfies SettingsContribution,
-    browserPluginSettings(ctx),
   );
   ctx.miniMessages.registerFooterItem(
     actionControl({

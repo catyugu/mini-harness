@@ -7,10 +7,10 @@ import { ConfigurationForm } from '@mini-harness/ui-components';
 import { childLimits } from '../shared/limits.ts';
 
 export function registerConfiguration(ctx: Context) {
-  const configuration = browserPluginSettings(ctx);
+  const configuration = browserPluginSettings<{ maxDepth: number; maxParallel: number; model: ModelChoice | null }>(ctx);
   const models = ctx.miniModels;
   ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function SubagentConfiguration({ signal }) {
-    const [choice, select] = useState(configuration.get<ModelChoice | null>('model'));
+    const [choice, select] = useState(configuration.get().model);
     return (
       <ConfigurationForm
         className="subagent-config"
@@ -25,7 +25,9 @@ export function registerConfiguration(ctx: Context) {
       >
         <section className="ui-section">
           <h3>Run limits</h3>
-          {Object.entries(childLimits).map(([id, { title, minimum, maximum }]) => (
+          {(['maxDepth', 'maxParallel'] as const).map((id) => {
+            const { title, minimum, maximum } = childLimits[id];
+            return (
             <label key={id} className="ui-field">
               <span>{title}</span>
               <input
@@ -34,10 +36,11 @@ export function registerConfiguration(ctx: Context) {
                 min={minimum}
                 max={maximum}
                 required
-                defaultValue={configuration.get<number>(id)}
+                defaultValue={configuration.get()[id]}
               />
             </label>
-          ))}
+            );
+          })}
         </section>
         <section className="ui-section">
           <h3>Model selection</h3>

@@ -1,11 +1,13 @@
 import { useState, useSyncExternalStore } from 'react';
-import type { SettingsContext } from './api.ts';
+import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 
-export function useSettingsField({ configuration, signal }: SettingsContext, field: string) {
-  const value = useSyncExternalStore(configuration.subscribe, () => configuration.get<string>(field));
+export function useSettingsField<K extends string, C extends Record<K, string>>(
+  configuration: BrowserPluginSettings<C>, signal: AbortSignal, field: K,
+) {
+  const value = useSyncExternalStore(configuration.subscribe, () => configuration.get()[field]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  async function set(next: string) {
+  async function set(next: C[K]) {
     if (next === value || pending || signal.aborted) return;
     setPending(true);
     setError('');
@@ -20,20 +22,22 @@ export function useSettingsField({ configuration, signal }: SettingsContext, fie
   return { value, set, pending, error };
 }
 
-export function SettingsSelect({
-  context,
+export function SettingsSelect<K extends string, C extends Record<K, string>>({
+  configuration,
+  signal,
   field,
   label,
   description,
   options,
 }: {
-  context: SettingsContext;
-  field: string;
+  configuration: BrowserPluginSettings<C>;
+  signal: AbortSignal;
+  field: K;
   label: string;
   description?: string;
-  options: readonly { value: string; label: string }[];
+  options: readonly { value: C[K]; label: string }[];
 }) {
-  const { value, set, pending, error } = useSettingsField(context, field);
+  const { value, set, pending, error } = useSettingsField(configuration, signal, field);
   return (
     <div>
       <label className="ui-field ui-field-wide">
@@ -47,7 +51,10 @@ export function SettingsSelect({
           value={value}
           disabled={pending}
           aria-busy={pending || undefined}
-          onChange={({ currentTarget }) => void set(currentTarget.value)}
+          onChange={({ currentTarget }) => {
+            const option = options.find(({ value }) => value === currentTarget.value);
+            if (option) void set(option.value);
+          }}
         >
           {options.map(({ value, label }) => (
             <option key={value} value={value}>

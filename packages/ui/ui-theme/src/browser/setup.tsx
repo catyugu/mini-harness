@@ -9,7 +9,7 @@ const setup = (ctx: Context) => {
   type ThemeConfig = { appearance: string };
   apply((ctx.fiber.effectiveConfig as ThemeConfig).appearance);
   ctx.on('internal/update', ({ appearance }: ThemeConfig) => apply(appearance));
-  const configuration = browserPluginSettings(ctx);
+  const configuration = browserPluginSettings<ThemeConfig>(ctx);
   ctx.inject(['miniSettingsRegistry'], (settings) => {
     settings.miniSettingsRegistry.register(
       browserPluginId(ctx),
@@ -17,10 +17,11 @@ const setup = (ctx: Context) => {
         id: 'theme',
         sectionId: 'general',
         order: -10,
-        View(context) {
+        View({ signal }) {
           return (
             <SettingsSelect
-              context={context}
+              configuration={configuration}
+              signal={signal}
               field="appearance"
               label="Theme"
               options={[
@@ -32,7 +33,6 @@ const setup = (ctx: Context) => {
           );
         },
       },
-      configuration,
     );
   });
   return () => {

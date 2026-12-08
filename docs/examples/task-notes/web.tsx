@@ -22,14 +22,15 @@ export function apply(ctx: Context) {
       output: ({ state }) => (state === 'finished' ? <p role="status">Saved to task notes</p> : undefined),
     }),
   );
+  const configuration = browserPluginSettings<{ label: string }>(ctx);
   ctx.miniSettingsRegistry.registerSection({ id: 'task-notes', title: 'Task notes' });
   ctx.miniSettingsRegistry.register(
     browserPluginId(ctx),
     {
       sectionId: 'task-notes',
       id: 'task-notes',
-      View(context) {
-        const { value, set, pending, error } = useSettingsField(context, 'label');
+      View({ signal }) {
+        const { value, set, pending, error } = useSettingsField(configuration, signal, 'label');
         return (
           <label className="ui-field">
             <span>Task note label</span>
@@ -46,6 +47,5 @@ export function apply(ctx: Context) {
         );
       },
     } satisfies SettingsContribution,
-    browserPluginSettings(ctx),
   );
 }

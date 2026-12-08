@@ -17,7 +17,6 @@ test('plugin settings keep their identity when renamed and disappear on disable'
         join(folder, 'web.js'),
         `
 export const inject = ['miniSlots', 'miniSettings', 'miniSettingsRegistry'];
-import { browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
 import { jsx, jsxs } from 'react/jsx-runtime';
 import * as ui from 'mini-harness/ui-components';
 export function apply(ctx) {
@@ -35,7 +34,7 @@ export function apply(ctx) {
         jsx(ui.Button, { onClick: () => update({ title: 'Translated settings' }), children: 'Translate section' }),
       ] });
     },
-  }, browserPluginSettings(ctx));
+  });
 }
 `,
       );

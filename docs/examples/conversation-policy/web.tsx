@@ -5,8 +5,8 @@ import type { Context } from 'mini-harness/cordis';
 export const inject = ['miniSlots'];
 
 export function apply(ctx: Context) {
-  const settings = browserPluginSettings(ctx);
-  const read = () => settings.get<string>('mode');
+  const settings = browserPluginSettings<{ mode: string }>(ctx);
+  const read = () => settings.get().mode;
   ctx.miniSlots.register(
     'conversation.composer-policy',
     function ExamplePolicy({ signal }) {
