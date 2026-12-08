@@ -41,7 +41,11 @@ export function recordModelRequests(
     const toolSchema = tools && createHash('sha256').update(JSON.stringify(tools)).digest('hex');
     if (toolSchema && tools && !log.latest(namespace, toolSchema)) {
       const data: ModelRecord = { type: 'tool-schema', tools };
-      log.appendAt({ type: 'plugin-record', namespace, category: 'execution', key: toolSchema, data }, leaf, leaf);
+      log.appendAt(
+        { type: 'plugin-record', namespace, category: 'execution', key: toolSchema, data },
+        leaf,
+        leaf,
+      );
     }
     const data: ModelRecord = { type: 'model-request', ...origin, request: { ...metadata, toolSchema } };
     const entry = log.appendAt({ type: 'plugin-record', namespace, category: 'execution', data }, leaf, leaf);

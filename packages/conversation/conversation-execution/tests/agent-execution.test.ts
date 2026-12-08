@@ -599,7 +599,9 @@ test(
         };
       },
     });
-    const log = () => sessions.inspectLog(record.id, (history) => history.branch(history.leafId))
+    const log = () =>
+      sessions
+        .inspectLog(record.id, (history) => history.branch(history.leafId))
         .map((entry) => transcriptMessage(entry)?.message)
         .filter((message) => message?.role === 'toolResult');
     const started: string[] = [];
@@ -830,7 +832,10 @@ test('text models see historical placeholders in the request and audit snapshot,
   );
   assert.doesNotMatch(JSON.stringify(requestSnapshot(log, request.id)), /iVBORw0KGgo=/);
   assert.match(JSON.stringify(requestSnapshot(log, request.id)), /Image unavailable/);
-  assert.match(JSON.stringify(projectTimeline(log, log.leafId).timeline.filter(isViewMessage)), /iVBORw0KGgo=/);
+  assert.match(
+    JSON.stringify(projectTimeline(log, log.leafId).timeline.filter(isViewMessage)),
+    /iVBORw0KGgo=/,
+  );
   const previous = projectTimeline(log, log.leafId);
   await assert.rejects(
     agent.prompt(ctx, record, 'New image', () => {}, { signal, choice, images: [image] }),
