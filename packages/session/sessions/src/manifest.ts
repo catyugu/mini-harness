@@ -3,7 +3,7 @@ import { setup } from './setup.ts';
 
 const plugin: Plugin.Object = {
   inject: ['harnessProfileScopes', 'harnessProfile', 'harnessSessionPersistence'],
-  provide: ['harnessSessions'],
+  provide: ['harnessSessions', 'harnessWorkspaceSessionRemoval'],
   apply: setup,
 };
 

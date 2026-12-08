@@ -19,7 +19,9 @@ export function setup(ctx: Context) {
       registry.dispose();
     };
     ctx.on('session/membership-changed', (id) => ctx.harnessProfileScopes.changed(`session:${id}`));
-    ctx.on('workspace/delete-sessions', (id) => registry.removeWorkspaceSessions(id));
+    yield owner.provide('harnessWorkspaceSessionRemoval', (id: string) =>
+      ctx.fiber.run(() => registry.removeWorkspaceSessions(id)),
+    );
     ctx.on('harness/ready', () => registry.recoverCleanup());
     ctx.on('harness/quiesce', () => registry.close());
   });

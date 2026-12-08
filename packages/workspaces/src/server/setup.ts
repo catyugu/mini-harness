@@ -1,5 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { applicationResources } from '@mini-harness/plugin-api/scopes';
+import { DomainError } from '@mini-harness/platform/errors';
 import { WorkspaceCatalog } from './catalog.ts';
 
 export function setup(ctx: Context) {
@@ -10,7 +11,11 @@ export function setup(ctx: Context) {
     membership(id) {
       void ctx.harnessProfileScopes.changed(`workspace:${id}`).catch((error) => ctx.logger.error(error));
     },
-    deleteSessions: async (id) => (await ctx.serial('workspace/delete-sessions', id)) ?? [],
+    deleteSessions: (id) => {
+      const remove = ctx.get('harnessWorkspaceSessionRemoval');
+      if (!remove) throw new DomainError('unavailable', 'Session removal authority is unavailable');
+      return remove(id);
+    },
     forgetScope: (id) => ctx.harnessProfileScopes.forget([`workspace:${id}`], lifetime),
     assertRemovable: () => ctx.harnessProfile.assertWritable(),
   });

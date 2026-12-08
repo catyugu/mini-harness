@@ -587,6 +587,7 @@ export class SessionRegistry implements Sessions {
 
   /** Workspace removal has already reserved its catalog entry. */
   removeWorkspaceSessions(workspaceId: string) {
+    this.assertOpen();
     return this.deleteOwnedTree(this.list(workspaceId).map(({ id }) => id));
   }
 
