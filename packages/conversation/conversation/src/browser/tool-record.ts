@@ -7,7 +7,7 @@ import type { RecordRenderer } from './history-api.ts';
 import { textOf } from './conversation/timeline.ts';
 
 export type ToolView = ToolDisplay & { streams?: Readonly<Record<string, string>> };
-type Renderer = (tool: ToolView, signal: AbortSignal) => HTMLElement | null | undefined;
+type Renderer = (tool: ToolView, signal: AbortSignal) => HTMLElement | 'hidden' | undefined;
 
 export { toolRecordOwner };
 
@@ -31,12 +31,12 @@ export function toolCard(
       rendering = new AbortController();
       const lifetime = rendering.signal;
       const data: ToolView = { ...(content as ToolDisplay), streams };
-      const render = (renderer: Renderer | undefined) => {
+      const render = (renderer?: Renderer) => {
         if (!renderer) return;
         const child = new AbortController();
         try {
           const node = renderer(data, AbortSignal.any([lifetime, child.signal]));
-          if (!node) child.abort();
+          if (!node || node === 'hidden') child.abort();
           return node;
         } catch (error) {
           console.error('Conversation extension failed', error);
@@ -56,9 +56,9 @@ export function toolCard(
         error: 'Failed',
       };
       const customStatus = render(parts.status);
-      status.replaceChildren(customStatus ?? labels[data.state]);
+      status.replaceChildren(customStatus && customStatus !== 'hidden' ? customStatus : labels[data.state]);
       const annotation = render(parts.summary);
-      if (annotation) heading.push(annotation);
+      if (annotation && annotation !== 'hidden') heading.push(annotation);
       const elapsed = data.elapsedMs;
       if (elapsed !== undefined && Number.isFinite(elapsed)) {
         const duration = document.createElement('span');
@@ -70,7 +70,7 @@ export function toolCard(
       summary.replaceChildren(...heading, status);
       body.replaceChildren();
       const input = render(parts.input);
-      if (input) body.append(input);
+      if (input && input !== 'hidden') body.append(input);
       else if (input === undefined && data.arguments !== undefined) {
         const args = document.createElement('pre');
         args.className = 'tool-arguments code-block';
@@ -78,7 +78,7 @@ export function toolCard(
         body.append(args);
       }
       const output = render(parts.output);
-      if (output) body.append(output);
+      if (output && output !== 'hidden') body.append(output);
       else if (output === undefined) {
         const text = textOf(data.content) || Object.values(data.streams ?? {}).join('');
         if (text) {
@@ -97,7 +97,7 @@ export function toolCard(
         }
       }
       const action = render(parts.action);
-      if (action) body.append(action);
+      if (action && action !== 'hidden') body.append(action);
     };
     update(record);
     subscribe(update);

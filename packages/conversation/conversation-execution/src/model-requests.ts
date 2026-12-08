@@ -17,7 +17,7 @@ type ModelRecord =
 
 const namespace = 'runs/model-requests';
 
-export function modelRecord(entry: SessionEntry | undefined) {
+export function modelRecord(entry?: SessionEntry) {
   const record = recordIn<ModelRecord>(entry, namespace);
   if (!record) return;
   const { id, seq, parentId, data } = record;

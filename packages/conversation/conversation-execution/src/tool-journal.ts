@@ -15,7 +15,7 @@ type ToolRecord =
 
 const namespace = 'tools/journal';
 
-export function toolRecord(entry: SessionEntry | undefined) {
+export function toolRecord(entry?: SessionEntry) {
   const record = recordIn<ToolRecord>(entry, namespace);
   if (!record) return;
   const { data, id, parentId } = record;
@@ -61,7 +61,7 @@ export function acceptToolResult(
 
 export function storedMessage(
   log: Pick<SessionLogReader, 'entry'>,
-  entry: SessionEntry | undefined,
+  entry?: SessionEntry,
   raw = false,
 ): { message: NativeMessage; runId: string } | undefined {
   const message = transcriptMessage(entry);

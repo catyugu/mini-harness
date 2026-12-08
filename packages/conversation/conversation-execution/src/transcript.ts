@@ -35,7 +35,7 @@ type MessageRecord =
     };
 
 export function isUserRecord(
-  record: StoredData<MessageRecord> | undefined,
+  record?: StoredData<MessageRecord>,
 ): record is StoredData<UserMessageRecord> {
   return record?.message.role === 'user';
 }
@@ -111,7 +111,7 @@ export class InvalidTranscript extends Error {}
 
 const decoded = new WeakMap<SessionEntry, StoredData<MessageRecord>>();
 
-export function transcriptMessage(entry: SessionEntry | undefined): StoredData<MessageRecord> | undefined {
+export function transcriptMessage(entry?: SessionEntry): StoredData<MessageRecord> | undefined {
   if (!entry) return;
   const cached = decoded.get(entry);
   if (cached) return cached;

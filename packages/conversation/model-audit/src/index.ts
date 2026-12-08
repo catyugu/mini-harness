@@ -50,7 +50,7 @@ function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePa
   return { start, deleteCount: endBase - start, insert: actual.slice(start, endActual) };
 }
 
-function auditedRequest(log: SessionLogReader, entry: SessionEntry | undefined) {
+function auditedRequest(log: SessionLogReader, entry?: SessionEntry) {
   const request = modelRecord(entry);
   if (request?.type !== 'model-request') return;
   const replay = recordIn<AuditedRequest>(log.latest(namespace, request.id), namespace)?.data;
