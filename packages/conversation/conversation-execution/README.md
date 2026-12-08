@@ -54,7 +54,7 @@ The [Models plugin](../../model/models/README.md#model-selection-and-preferences
 | ----------------------- | ----------------------------------------------------------------------------- |
 | `runs/setup`            | Register scoped capabilities before execution.                                |
 | `runs/agent-event`      | Observe native events and contribute assistant record presentations.          |
-| `runs/prepare-input`    | Transform prepared user content before acceptance.                            |
+| `runs/prepare-input`    | Transform prepared user content before acceptance, or return `{ rejection: reason }` to reject this input.                            |
 | `runs/project-messages` | Repeatable model-visible message projection.                                  |
 | `runs/prepare-request`  | Prepare the final request once per turn.                                      |
 | `runs/recover-request`  | Repair the last attempted request; the first handler to accept recovery wins. |

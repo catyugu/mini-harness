@@ -13,7 +13,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const mounted = new Map(snapshot.ui.map((entry) => [entry.id, entry]));
   assert.equal(mounted.size, snapshot.ui.length);
   assert.ok(snapshot.ui.length);
-  assert.equal(snapshot.errors, undefined);
+  assert.deepEqual(snapshot.errors, {});
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
   const agent = mounted.get('agent');
@@ -29,7 +29,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
   assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'files'));
   await app.runtime.configuration.update({ plugins: [{ id: 'files-web', disabled: false }] });
-  const declaredStyle = files.styles?.[0];
+  const declaredStyle = files.styles[0];
   assert.ok(declaredStyle);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
 
@@ -100,7 +100,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal((await fetch(base + terminal.browser)).status, 200);
   const conversation = changed.ui.find(({ id }) => id === 'conversation');
   assert.ok(conversation);
-  const conversationStyle = conversation?.styles?.[0];
+  const conversationStyle = conversation.styles[0];
   assert.ok(conversationStyle);
   const sheet = await fetch(base + conversationStyle);
   assert.equal(sheet.status, 200);
@@ -130,7 +130,7 @@ test('native configuration rejects a browser settings proposal before publishing
   assert.equal(readFileSync(profileFile, 'utf8'), previous);
   assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
-  assert.equal(published.errors, undefined);
+  assert.deepEqual(published.errors, {});
   assert.deepEqual(published.ui.find(({ id }) => id === 'agent')?.config, { maxTurns: 64 });
   assert.deepEqual(published.ui.find(({ id }) => id === 'theme')?.config, { appearance: 'dark' });
   assert.deepEqual(published.ui.find(({ id }) => id === 'sending-mode')?.config, {
@@ -189,9 +189,9 @@ test('browser publication is independent of server activation and limits externa
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
   assert.ok(app.runtime.loader.get('metadata-free')?.active);
-  assert.equal(published.errors?.['metadata-free'], undefined);
+  assert.equal(published.errors['metadata-free'], undefined);
   assert.equal(app.runtime.loader.get('standalone'), undefined);
-  assert.ok(published.errors?.['invalid-assets']);
+  assert.ok(published.errors['invalid-assets']);
   assert.equal(
     published.ui.some(({ id }) => id === 'invalid-assets'),
     false,
@@ -201,8 +201,8 @@ test('browser publication is independent of server activation and limits externa
     assert.ok(entry);
     assert.match(entry.browser, new RegExp('^/plugin-assets/' + id + '/'));
     assert.equal((await fetch(base + entry.browser)).status, 200);
-    assert.equal(entry.styles?.length, 1);
-    assert.equal((await fetch(base + entry.styles![0])).status, 200);
+    assert.equal(entry.styles.length, 1);
+    assert.equal((await fetch(base + entry.styles[0])).status, 200);
     assert.equal((await fetch(new URL('../local.json', base + entry.browser))).status, 404);
   }
   const standalone = published.ui.find(({ id }) => id === 'standalone')!;

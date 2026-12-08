@@ -1,17 +1,17 @@
 /** Browser entry wire contract; independent of any UI renderer or Host implementation. */
-export interface BrowserEntry {
+export type BrowserEntry = {
   id: string;
   browser: string;
-  styles?: string[];
+  styles: string[];
   config: Record<string, unknown>;
-}
+};
 
-export interface BrowserBootstrap {
+export type BrowserBootstrap = {
   ui: BrowserEntry[];
-  errors?: Record<string, string>;
-}
+  errors: Record<string, string>;
+};
 
-export interface BrowserProfile extends BrowserBootstrap {
+export type BrowserProfile = BrowserBootstrap & {
   epoch: string;
   revision: number;
-}
+};

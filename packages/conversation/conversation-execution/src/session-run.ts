@@ -20,7 +20,7 @@ import {
 } from '@mini-harness/llm/api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { recordModelRequests } from './model-requests.ts';
-import { applyTransforms, recoverRequest } from './transforms.ts';
+import { applyTransforms, invoke, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { imageInputRejection, prepareModelMessages, resolveThinking } from '@mini-harness/models/selection';
 
@@ -92,12 +92,13 @@ async function runAgent(
     const taskRef = origin.taskId ? ' (task ' + origin.taskId + ')' : '';
     const text =
       origin.source === 'user' ? item.text : '[' + origin.source + sender + taskRef + '] ' + item.text;
-    const initial: NativeUserMessage['content'] = [{ type: 'text', text }, ...item.images];
-    const content = await applyTransforms(
-      ctx.events.listeners('runs/prepare-input', scopeTarget(ctx)),
-      initial,
-      context,
-    );
+    let content: NativeUserMessage['content'] = [{ type: 'text', text }, ...item.images];
+    for (const hook of ctx.events.listeners('runs/prepare-input', scopeTarget(ctx))) {
+      const result = await invoke(hook, content, context);
+      if (result === undefined) continue;
+      if ('rejection' in result) return result;
+      content = result;
+    }
     validateNativeMessage({ role: 'user', content, timestamp: 0 });
     const preparedImages = content.filter((part) => part.type === 'image');
     const rejection = imageInputRejection(capabilities, preparedImages.length);

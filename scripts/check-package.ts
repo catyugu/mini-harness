@@ -447,9 +447,9 @@ async function checkPackage() {
       await get('/api/bootstrap')
     ).json();
     assert.doesNotMatch(JSON.stringify(bootstrap), new RegExp(secret));
-    assert.equal(bootstrap.errors, undefined);
+    assert.deepEqual(bootstrap.errors, {});
     const layout = bootstrap.ui.find(({ id }) => id === 'layout');
-    assert.ok(layout?.browser && layout.styles?.length);
+    assert.ok(layout?.browser && layout.styles.length);
     assert.equal((await get(layout.browser)).status, 200);
     assert.equal((await get(layout.styles[0])).status, 200);
     const notes = bootstrap.ui.find(({ id }) => id === 'task-notes');

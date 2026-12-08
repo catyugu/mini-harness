@@ -62,7 +62,7 @@ async function boot() {
   let currentFailures = new Map<string, string>();
   const applyGraph = async (snapshot: BrowserProfile) => {
     const failures = await sync(snapshot);
-    for (const [id, message] of Object.entries(snapshot.errors ?? {})) {
+    for (const [id, message] of Object.entries(snapshot.errors)) {
       failures.set(id, new Error('Browser publication failed: ' + message));
     }
     const nextFailures = new Map(

@@ -1,13 +1,13 @@
 import type { QueueEntry, RunProjection, RunSummary } from '@mini-harness/conversation-execution/stream';
 import type { SessionRecord } from '@mini-harness/sessions/identity';
 
-export interface SessionSummary extends SessionRecord {
+export type SessionSummary = SessionRecord & {
   updatedAt: string;
   waitingForUser: boolean;
-  logError?: string;
-  run?: RunSummary;
-}
+  logError: string | undefined;
+  run: RunSummary | undefined;
+};
 
-export interface RunSnapshot extends RunProjection {
+export type RunSnapshot = RunProjection & {
   queue: QueueEntry[];
-}
+};

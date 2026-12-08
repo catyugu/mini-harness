@@ -7,10 +7,10 @@ import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import type { BrowserBootstrap } from '@mini-harness/ui-runtime/bootstrap';
 import type { Context, LoadedModule } from 'mini-harness/cordis';
 
-export interface Asset {
+export type Asset = {
   path: string;
   mime: string;
-}
+};
 
 function localPath(url: string) {
   const path = fileURLToPath(url);
@@ -217,7 +217,6 @@ export function browserPublication(ctx: Context) {
       errors.push([id, error instanceof Error ? error.message : String(error)]);
     }
   }
-  const bootstrap: BrowserBootstrap = { ui };
-  if (errors.length) bootstrap.errors = Object.fromEntries(errors);
+  const bootstrap: BrowserBootstrap = { ui, errors: Object.fromEntries(errors) };
   return { bootstrap, assets };
 }

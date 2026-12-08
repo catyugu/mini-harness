@@ -51,7 +51,7 @@ export interface InputContext {
   readonly signal: AbortSignal;
 }
 
-type InputPreparation = Transform<NativeUserMessage['content'], InputContext>;
+type InputPreparation = Transform<NativeUserMessage['content'], InputContext, NativeUserMessage['content'] | { rejection: string }>;
 
 interface ToolResultContext extends StepContext {
   readonly callId: string;

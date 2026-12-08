@@ -118,7 +118,7 @@ export const apply = (ctx) => {
       ctx.provide('inputTransform', true);
       ctx.on("runs/prepare-input", (content, { original }) => {
         appendFileSync(${JSON.stringify(trace)}, 'prepare ' + original.userText + '\\n');
-        if (original.userText === 'Blocked') throw new Error('fixture input denied');
+        if (original.userText === 'Blocked') return { rejection: 'fixture input denied' };
         return [...content, { type: 'text', text: '[z]' }];
       });
     };

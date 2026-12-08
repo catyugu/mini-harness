@@ -1,18 +1,18 @@
 import type { Context } from 'mini-harness/cordis';
 import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
 
-export type Transform<Value, Input> = (
+export type Transform<Value, Input, Output = Value> = (
   value: Value,
   context: Input,
-) => Value | undefined | Promise<Value | undefined>;
+) => Output | undefined | Promise<Output | undefined>;
 
-type Listener<Value, Input> = { context: Context; callback: Transform<Value, Input> };
+type Listener<Value, Input, Output = Value> = { context: Context; callback: Transform<Value, Input, Output> };
 
-async function invoke<Value, Input extends { signal: AbortSignal }>(
-  { context, callback }: Listener<Value, Input>,
+export async function invoke<Value, Input extends { signal: AbortSignal }, Output>(
+  { context, callback }: Listener<Value, Input, Output>,
   value: Value,
   input: Input,
-): Promise<Value | undefined> {
+): Promise<Output | undefined> {
   const { signal, ...data } = input;
   signal.throwIfAborted();
   try {
