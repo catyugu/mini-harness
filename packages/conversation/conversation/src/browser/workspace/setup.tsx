@@ -13,7 +13,10 @@ function WelcomeWorkspace({ ctx }: { ctx: Context }) {
     },
     [ctx, workspaces],
   );
-  const path = useViewStore(subscribe, () => !select.activeConversation && workspaces.find(select.selectedWorkspace ?? '')?.path || '');
+  const path = useViewStore(
+    subscribe,
+    () => (!select.activeConversation && workspaces.find(select.selectedWorkspace ?? '')?.path) || '',
+  );
   return (
     <div className="workspace-button ui-row" title={path} hidden={!path}>
       <Icon name="folder" />

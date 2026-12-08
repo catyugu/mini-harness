@@ -21,7 +21,9 @@ function Elapsed({ run }: { run: RunInfo }) {
   }, [running]);
   const end = run.finishedAt ? Date.parse(run.finishedAt) : Math.max(now, Date.parse(run.createdAt));
   const seconds = Math.max(0, Math.floor((end - Date.parse(run.createdAt)) / 1000));
-  return <time>{seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s'}</time>;
+  return (
+    <time>{seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s'}</time>
+  );
 }
 
 export function RunSummary({ run, waitingForUser }: { run: RunInfo | undefined; waitingForUser: boolean }) {

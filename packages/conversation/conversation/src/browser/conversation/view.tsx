@@ -13,13 +13,20 @@ function OperationFeedback({ ctx }: { ctx: Context }) {
   useLayoutEffect(() => {
     const lifetime = new AbortController();
     const report = (message: unknown) =>
-      setFeedback({ text: message instanceof Error ? message.message : String(message), error: typeof message !== 'string' });
+      setFeedback({
+        text: message instanceof Error ? message.message : String(message),
+        error: typeof message !== 'string',
+      });
     onView(ctx, lifetime.signal, 'conversation/feedback', report);
     onView(ctx, lifetime.signal, 'browser/error', report);
     onView(ctx, lifetime.signal, 'selection/changed', () => setFeedback(undefined));
     return () => lifetime.abort();
   }, [ctx]);
-  return <div id="operationFeedback" className={feedback?.error ? 'status error' : 'status'} role="status">{feedback?.text}</div>;
+  return (
+    <div id="operationFeedback" className={feedback?.error ? 'status error' : 'status'} role="status">
+      {feedback?.text}
+    </div>
+  );
 }
 
 function RunStatus({ ctx }: { ctx: Context }) {
@@ -35,7 +42,11 @@ function RunStatus({ ctx }: { ctx: Context }) {
   else if (status === 'reconnecting') text = 'Reconnecting…';
   else if (run?.state === 'queued') text = 'Queued…';
   else text = records.findLast((record) => record.activity)?.activity ?? (isRunning(run) ? 'Thinking…' : '');
-  return <div id="status" className="status" role="status">{text}</div>;
+  return (
+    <div id="status" className="status" role="status">
+      {text}
+    </div>
+  );
 }
 
 function ConversationLayout({ ctx }: { ctx: Context }) {
@@ -49,7 +60,11 @@ function ConversationLayout({ ctx }: { ctx: Context }) {
   const loadError = useRunPart(runs, 'loadError');
   const connectionError = useRunPart(runs, 'connectionError');
   const draft = useDraft(ctx);
-  const showWelcome = status !== 'loading' && !draft.awaitingAcceptance && !isRunning(run) && !history?.timeline.some(hasContent);
+  const showWelcome =
+    status !== 'loading' &&
+    !draft.awaitingAcceptance &&
+    !isRunning(run) &&
+    !history?.timeline.some(hasContent);
   const composer = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
   const messages = useRef<HTMLDivElement>(null);
@@ -77,13 +92,26 @@ function ConversationLayout({ ctx }: { ctx: Context }) {
       <RunSummary run={run} waitingForUser={session?.waitingForUser ?? false} />
       <div className="composer-wrap ui-content-width">
         <div id="composerHeader" className="ui-pane-list" ref={header} />
-        <Queue queue={queue} cancel={(id) => void runs.cancelQueue(id)?.catch((error) => ctx.emit('conversation/feedback', error))} />
+        <Queue
+          queue={queue}
+          cancel={(id) =>
+            void runs.cancelQueue(id)?.catch((error) => ctx.emit('conversation/feedback', error))
+          }
+        />
         <RunStatus ctx={ctx} />
-        <div id="runError" className="status error" role="status">{loadError ?? connectionError}</div>
-        <div id="logError" className="status error" role="status">{session?.logError}</div>
+        <div id="runError" className="status error" role="status">
+          {loadError ?? connectionError}
+        </div>
+        <div id="logError" className="status error" role="status">
+          {session?.logError}
+        </div>
         <OperationFeedback ctx={ctx} />
-        <div id="attachmentError" className="status error" role="status">{draft.attachmentError}</div>
-        <div id="submissionError" className="status error" role="status">{draft.submissionError}</div>
+        <div id="attachmentError" className="status error" role="status">
+          {draft.attachmentError}
+        </div>
+        <div id="submissionError" className="status error" role="status">
+          {draft.submissionError}
+        </div>
         <div id="composerOutlet" ref={composer} />
         <div id="composerFooter" ref={footer} />
       </div>
@@ -93,7 +121,8 @@ function ConversationLayout({ ctx }: { ctx: Context }) {
 
 export function registerConversationLayout(ctx: Context) {
   const { miniSelection: selection, miniSessions: sessions } = ctx;
-  const title = () => ctx.miniHeader.setTitle(sessions.find(selection.activeConversation)?.title ?? 'New conversation');
+  const title = () =>
+    ctx.miniHeader.setTitle(sessions.find(selection.activeConversation)?.title ?? 'New conversation');
   ctx.on('selection/changed', title);
   sessions.subscribe(title, ctx.fiber.signal);
   title();

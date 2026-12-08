@@ -7,13 +7,7 @@ export const modeLabel: Record<MessageMode, string> = {
   queue: 'Queue',
 };
 
-export function Queue({
-  queue,
-  cancel,
-}: {
-  queue: readonly QueueEntry[];
-  cancel: (id?: string) => void;
-}) {
+export function Queue({ queue, cancel }: { queue: readonly QueueEntry[]; cancel: (id?: string) => void }) {
   return (
     <div id="queuedMessages" className="queued-messages" hidden={!queue.length}>
       {queue.map((item) => {
