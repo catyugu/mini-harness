@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useSyncExternalStore } from 'react';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { providerManager } from './provider-manager.ts';
+import { ProviderManager } from './provider-manager.tsx';
 import type { Context } from 'mini-harness/cordis';
 
 export function registerModelSettings(ctx: Context) {
@@ -12,20 +12,12 @@ export function registerModelSettings(ctx: Context) {
       id: 'providers',
       sectionId: 'model',
       View({ signal }) {
-        const ref = useRef<HTMLDivElement>(null);
-        useLayoutEffect(() => {
-          const lifetime = new AbortController();
-          const own = AbortSignal.any([signal, lifetime.signal]);
-          const manager = providerManager(ctx, models.get, models.refresh, own);
-          settings.onClose(manager.reset, own);
-          models.subscribe(manager.render, own);
-          ref.current!.append(manager.content);
-          return () => {
-            lifetime.abort();
-            manager.content.remove();
-          };
-        }, [signal]);
-        return <div ref={ref} className="slot-portal" />;
+        const snapshot = useSyncExternalStore(models.subscribe, models.get);
+        return snapshot.canManageProviders ? (
+          <ProviderManager ctx={ctx} snapshot={snapshot} signal={signal} />
+        ) : (
+          <p className="hint">Models are provided by plugins.</p>
+        );
       },
     },
     browserPluginSettings(ctx),
