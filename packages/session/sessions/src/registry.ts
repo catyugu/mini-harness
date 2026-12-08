@@ -14,6 +14,8 @@ import type {
   PluginRecordQuery,
   RecordOwner,
   SessionChange,
+  SessionCreation,
+  SessionForkOptions,
   SessionHistoryPosition,
   SessionInitialization,
   SessionRecords,
@@ -192,7 +194,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private newSession(
-    { ownerId = null, title, workspaceId }: NonNullable<Parameters<Sessions['create']>[0]>,
+    { ownerId = null, title, workspaceId }: SessionCreation,
     origin: SessionOrigin | null,
   ): SessionRecord {
     this.assertOpen();
@@ -225,20 +227,20 @@ export class SessionRegistry implements Sessions {
     };
   }
 
-  create(input: NonNullable<Parameters<Sessions['create']>[0]> = {}) {
+  create(input: SessionCreation = {}) {
     return this.createSnapshot(input, null, emptyInitialization);
   }
 
-  createInitialized(input: Parameters<Sessions['createInitialized']>[0], initial: SessionInitialization) {
+  createInitialized(input: SessionCreation, initial: SessionInitialization) {
     return this.createSnapshot(input, null, initial);
   }
 
-  fork(origin: SessionOrigin, { initial = emptyInitialization, ...input }: NonNullable<Parameters<Sessions['fork']>[1]> = {}) {
+  fork(origin: SessionOrigin, { initial = emptyInitialization, ...input }: SessionForkOptions = {}) {
     return this.createSnapshot(input, origin, initial);
   }
 
   private createSnapshot(
-    input: Parameters<Sessions['createInitialized']>[0],
+    input: SessionCreation,
     origin: SessionOrigin | null,
     initial: SessionInitialization,
   ) {

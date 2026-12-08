@@ -28,7 +28,7 @@ export interface SessionChange {
   commit?: SessionCommit;
 }
 
-interface SessionCreation {
+export interface SessionCreation {
   ownerId?: string | null;
   title?: string;
   workspaceId?: string | null;
@@ -39,6 +39,10 @@ export interface SessionInitialization {
   records: readonly LogRecord[];
   /** Original uploads supplied with the initialization records. */
   attachments: readonly SessionAttachment[];
+}
+
+export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
+  initial?: SessionInitialization;
 }
 
 /** In-memory topology of the selected path. */
@@ -78,10 +82,7 @@ export interface Sessions {
   /** Create a fresh session with additional records and uploads. */
   createInitialized(input: SessionCreation, initial: SessionInitialization): Promise<SessionRecord>;
   /** Inherit the source history and state, then append any supplied initial records. */
-  fork(
-    origin: SessionOrigin,
-    input?: Pick<SessionCreation, 'ownerId' | 'title'> & { initial?: SessionInitialization },
-  ): Promise<SessionRecord>;
+  fork(origin: SessionOrigin, input?: SessionForkOptions): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
   beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;
