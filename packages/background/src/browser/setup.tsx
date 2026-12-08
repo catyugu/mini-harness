@@ -54,7 +54,12 @@ function setup(ctx: Context) {
   const signal = ctx.fiber.signal;
   const events = new EventTarget();
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/background';
-  type Snapshot = { active: string | undefined; tasks: readonly Work[]; notice: string; request?: { id: string } };
+  type Snapshot = {
+    active: string | undefined;
+    tasks: readonly Work[];
+    notice: string;
+    request?: { id: string };
+  };
   let snapshot: Snapshot = { active: undefined, tasks: [], notice: '' };
   let refreshRequest: AbortController | undefined;
   const read = () => snapshot;
@@ -68,8 +73,14 @@ function setup(ctx: Context) {
   };
   function useLabels(task: Work) {
     const labels = useSyncExternalStore(ctx.miniMessages.subscribe, ctx.miniMessages.toolLabels);
-    const label = (field: 'input' | 'summary' | 'diagnostics') => labels.get(field + ':' + task.tool)?.(toolView(task));
-    return { title: label('input') || task.name, status: label('summary') || status(task), diagnostics: label('diagnostics'), input: label('input') };
+    const label = (field: 'input' | 'summary' | 'diagnostics') =>
+      labels.get(field + ':' + task.tool)?.(toolView(task));
+    return {
+      title: label('input') || task.name,
+      status: label('summary') || status(task),
+      diagnostics: label('diagnostics'),
+      input: label('input'),
+    };
   }
 
   async function refresh() {
@@ -120,8 +131,13 @@ function setup(ctx: Context) {
             if (own.aborted || data.cursor <= cursor) break;
             cursor = data.cursor;
             setContent((previous) => {
-              const joined = (data.truncated ? '' : previous.output) + data.chunks.map(({ text }) => text).join('');
-              return { output: joined.slice(-1024 * 1024), truncated: previous.truncated || data.truncated || joined.length > 1024 * 1024, error: '' };
+              const joined =
+                (data.truncated ? '' : previous.output) + data.chunks.map(({ text }) => text).join('');
+              return {
+                output: joined.slice(-1024 * 1024),
+                truncated: previous.truncated || data.truncated || joined.length > 1024 * 1024,
+                error: '',
+              };
             });
           }
         } catch (error) {
@@ -271,128 +287,132 @@ function setup(ctx: Context) {
   }
 
   function TasksButton({ signal, data }: { signal: AbortSignal; data: Snapshot }) {
-      const { active, tasks, notice, request } = data;
-      const { trigger, panel, show, hide } = usePopover(signal, placement);
-      const [expanded, setExpanded] = useState<string>();
-      const [finishedOpen, setFinishedOpen] = useState<boolean>();
-      const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
-      const [open, setOpen] = useState(false);
-      const [now, setNow] = useState(Date.now);
-      useLayoutEffect(() => {
-        if (!request) return;
-        setDismissed((previous) => new Set([...previous].filter((id) => id !== request.id)));
-        if (tasks.some((task) => task.id === request.id && !live(task))) setFinishedOpen(true);
-        setExpanded(request.id);
-        show();
-      }, [request]);
-      useEffect(() => {
-        if (!open) return;
-        const timer = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(timer);
-      }, [open]);
-      const pending = tasks.filter(live);
-      const settled = tasks.filter((task) => !live(task) && !dismissed.has(task.id));
-      const finished = finishedOpen ?? !pending.length;
-      const total = pending.length + settled.length;
-      const hidden = !active || (!total && !notice);
-      useLayoutEffect(() => {
-        if (hidden) hide();
-      }, [hidden]);
-      const rows = (items: readonly Work[]) =>
-        active &&
-        items.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            sessionId={active}
-            signal={signal}
-            now={now}
-            expanded={task.id === expanded}
-            toggle={() => setExpanded(task.id === expanded ? undefined : task.id)}
-          />
-        ));
-      return (
-        <div className="background-tasks" hidden={hidden}>
-          <button
-            ref={trigger}
-            type="button"
-            className="link-button ui-disclosure-trigger"
-            aria-label="Tasks"
-            aria-expanded={false}
-            aria-controls="backgroundTasks"
-            popoverTarget="backgroundTasks"
-            title={pending.length + ' running · ' + settled.length + ' finished'}
-            data-tone={pending.length ? 'info' : 'neutral'}
-          >
-            <span className="task-count">
-              {total} {total === 1 ? 'task' : 'tasks'}
-            </span>
-            <Icon name="chevron" />
-          </button>
-          <div
-            ref={panel}
-            id="backgroundTasks"
-            className="background-task-list ui-popover"
-            popover="auto"
-            role="region"
-            aria-label="Tasks"
-            onToggle={({ currentTarget }) => {
-              const visible = currentTarget.matches(':popover-open');
-              setOpen(visible);
-              if (visible) {
-                setNow(Date.now());
-                void refresh();
-              } else setExpanded(undefined);
-            }}
-          >
-            <p className="task-notice" role="status">
-              {notice}
-            </p>
-            <section className="task-group" hidden={!pending.length}>
-              <h3>
-                Running <span>{pending.length}</span>
-              </h3>
-              <div className="task-rows">{rows(pending)}</div>
-            </section>
-            <section className="task-group" hidden={!settled.length}>
-              <div className="task-group-header">
-                <button
-                  type="button"
-                  className="task-group-toggle"
-                  aria-expanded={finished}
-                  onClick={() => {
-                    setFinishedOpen(!finished);
-                    if (finished && settled.some(({ id }) => id === expanded)) setExpanded(undefined);
-                  }}
-                >
-                  <Icon name="chevron" />
-                  <span>Finished {settled.length}</span>
-                </button>
-                <button
-                  type="button"
-                  className="task-clear"
-                  title="Hide finished jobs from this panel without deleting their history"
-                  onClick={() => {
-                    setDismissed(new Set([...dismissed, ...settled.map(({ id }) => id)]));
-                    setFinishedOpen(undefined);
-                    if (settled.some(({ id }) => id === expanded)) setExpanded(undefined);
-                  }}
-                >
-                  Clear
-                </button>
-              </div>
-              <div className="task-rows" hidden={!finished}>
-                {finished && rows(settled)}
-              </div>
-            </section>
-          </div>
+    const { active, tasks, notice, request } = data;
+    const { trigger, panel, show, hide } = usePopover(signal, placement);
+    const [expanded, setExpanded] = useState<string>();
+    const [finishedOpen, setFinishedOpen] = useState<boolean>();
+    const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+    const [open, setOpen] = useState(false);
+    const [now, setNow] = useState(Date.now);
+    useLayoutEffect(() => {
+      if (!request) return;
+      setDismissed((previous) => new Set([...previous].filter((id) => id !== request.id)));
+      if (tasks.some((task) => task.id === request.id && !live(task))) setFinishedOpen(true);
+      setExpanded(request.id);
+      show();
+    }, [request]);
+    useEffect(() => {
+      if (!open) return;
+      const timer = setInterval(() => setNow(Date.now()), 1000);
+      return () => clearInterval(timer);
+    }, [open]);
+    const pending = tasks.filter(live);
+    const settled = tasks.filter((task) => !live(task) && !dismissed.has(task.id));
+    const finished = finishedOpen ?? !pending.length;
+    const total = pending.length + settled.length;
+    const hidden = !active || (!total && !notice);
+    useLayoutEffect(() => {
+      if (hidden) hide();
+    }, [hidden]);
+    const rows = (items: readonly Work[]) =>
+      active &&
+      items.map((task) => (
+        <TaskRow
+          key={task.id}
+          task={task}
+          sessionId={active}
+          signal={signal}
+          now={now}
+          expanded={task.id === expanded}
+          toggle={() => setExpanded(task.id === expanded ? undefined : task.id)}
+        />
+      ));
+    return (
+      <div className="background-tasks" hidden={hidden}>
+        <button
+          ref={trigger}
+          type="button"
+          className="link-button ui-disclosure-trigger"
+          aria-label="Tasks"
+          aria-expanded={false}
+          aria-controls="backgroundTasks"
+          popoverTarget="backgroundTasks"
+          title={pending.length + ' running · ' + settled.length + ' finished'}
+          data-tone={pending.length ? 'info' : 'neutral'}
+        >
+          <span className="task-count">
+            {total} {total === 1 ? 'task' : 'tasks'}
+          </span>
+          <Icon name="chevron" />
+        </button>
+        <div
+          ref={panel}
+          id="backgroundTasks"
+          className="background-task-list ui-popover"
+          popover="auto"
+          role="region"
+          aria-label="Tasks"
+          onToggle={({ currentTarget }) => {
+            const visible = currentTarget.matches(':popover-open');
+            setOpen(visible);
+            if (visible) {
+              setNow(Date.now());
+              void refresh();
+            } else setExpanded(undefined);
+          }}
+        >
+          <p className="task-notice" role="status">
+            {notice}
+          </p>
+          <section className="task-group" hidden={!pending.length}>
+            <h3>
+              Running <span>{pending.length}</span>
+            </h3>
+            <div className="task-rows">{rows(pending)}</div>
+          </section>
+          <section className="task-group" hidden={!settled.length}>
+            <div className="task-group-header">
+              <button
+                type="button"
+                className="task-group-toggle"
+                aria-expanded={finished}
+                onClick={() => {
+                  setFinishedOpen(!finished);
+                  if (finished && settled.some(({ id }) => id === expanded)) setExpanded(undefined);
+                }}
+              >
+                <Icon name="chevron" />
+                <span>Finished {settled.length}</span>
+              </button>
+              <button
+                type="button"
+                className="task-clear"
+                title="Hide finished jobs from this panel without deleting their history"
+                onClick={() => {
+                  setDismissed(new Set([...dismissed, ...settled.map(({ id }) => id)]));
+                  setFinishedOpen(undefined);
+                  if (settled.some(({ id }) => id === expanded)) setExpanded(undefined);
+                }}
+              >
+                Clear
+              </button>
+            </div>
+            <div className="task-rows" hidden={!finished}>
+              {finished && rows(settled)}
+            </div>
+          </section>
         </div>
-      );
+      </div>
+    );
   }
-  ctx.miniSlots.register('header.actions', ({ signal }) => {
-    const data = useSyncExternalStore(subscribe, read);
-    return <TasksButton key={data.active} data={data} signal={signal} />;
-  }, { key: 'tasks' });
+  ctx.miniSlots.register(
+    'header.actions',
+    ({ signal }) => {
+      const data = useSyncExternalStore(subscribe, read);
+      return <TasksButton key={data.active} data={data} signal={signal} />;
+    },
+    { key: 'tasks' },
+  );
 
   function Receipt({ taskId, signal }: { taskId: string; signal: AbortSignal }) {
     const { tasks } = useSyncExternalStore(subscribe, read);
