@@ -92,14 +92,12 @@ function copyNotices(metafile: Metafile, notices: string) {
 
 copyNotices(editor.metafile, join('dist', dirname(conversation), '..', 'vendor'));
 
-const reactOutput = join('dist', 'vendor', 'react');
+const reactSource = join(workspace.get('@mini-harness/ui-runtime')!.directory, 'src', 'browser', 'vendor', 'react');
+const reactOutput = join('dist', reactSource);
 const react = await build({
-  entryPoints: {
-    react: 'scripts/react/react.ts',
-    'react-dom': 'scripts/react/react-dom.ts',
-    'react-dom-client': 'scripts/react/react-dom-client.ts',
-    'jsx-runtime': 'scripts/react/jsx-runtime.ts',
-  },
+  entryPoints: ['react', 'react-dom', 'react-dom-client', 'jsx-runtime'].map((name) =>
+    join(reactSource, name + '.ts'),
+  ),
   outdir: reactOutput,
   bundle: true,
   splitting: true,

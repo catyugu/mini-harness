@@ -63,10 +63,10 @@ const importMap = {
         return assets.has(path) ? [['mini-harness' + name.slice(1), '/' + path]] : [];
       }),
     ),
-    react: '/vendor/react/react.js',
-    'react-dom': '/vendor/react/react-dom.js',
-    'react-dom/client': '/vendor/react/react-dom-client.js',
-    'react/jsx-runtime': '/vendor/react/jsx-runtime.js',
+    react: '/packages/web/ui-runtime/src/browser/vendor/react/react.js',
+    'react-dom': '/packages/web/ui-runtime/src/browser/vendor/react/react-dom.js',
+    'react-dom/client': '/packages/web/ui-runtime/src/browser/vendor/react/react-dom-client.js',
+    'react/jsx-runtime': '/packages/web/ui-runtime/src/browser/vendor/react/jsx-runtime.js',
   },
 };
 
