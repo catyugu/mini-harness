@@ -8,13 +8,14 @@ import type {
   RunActivity,
   RunHistory,
   RunInfo,
+  RunStatus,
 } from '@mini-harness/conversation-execution/stream';
 
 export interface RunProjectionState extends RunActivity {
   /** While this identity is unchanged, partial only grows by appending text. */
   partialId: symbol;
   history?: Readonly<RunHistory>;
-  run?: RunInfo;
+  run?: RunStatus;
   queue: readonly QueueEntry[];
   status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
   /** The selected session has an unconfirmed input or branch change. */

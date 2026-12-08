@@ -4,6 +4,7 @@ import {
   isRunning,
   type QueueEntry,
   type RunInfo,
+  type RunStatus,
   type RunEvent,
   type RunProjection as ReplaySnapshot,
 } from '@mini-harness/conversation-execution/stream';
@@ -125,7 +126,7 @@ export function createRunProjection(ctx: Context): RunProjection {
 
   async function follow(current: Visit, run: RunInfo) {
     const { id, signal } = current;
-    let terminal: RunInfo | undefined;
+    let terminal: RunStatus | undefined;
     try {
       await observeRun(
         id,

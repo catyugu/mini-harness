@@ -16,14 +16,17 @@ export class ActiveRun {
 
   sequence = 0;
   inputEntryId: string | null = null;
-  answerEntryId?: string;
-  writeError?: Error;
+  answerEntryId: string | null = null;
+  writeError: Error | undefined;
+  private accepted: ((info: RunInfo) => void) | undefined;
 
   constructor(
     readonly handle: TaskHandle<void>,
     readonly pending: ReadonlySet<string>,
-    private accepted?: (info: RunInfo) => void,
-  ) {}
+    accepted?: (info: RunInfo) => void,
+  ) {
+    this.accepted = accepted;
+  }
 
   takeRevisionReceipt() {
     const accepted = this.accepted;

@@ -10,6 +10,7 @@ import type {
   RunEvent,
   RunHistory,
   RunInfo,
+  RunStatus,
   RunProjection,
 } from './shared/stream.ts';
 
@@ -65,7 +66,7 @@ export interface ConversationExecutionPort {
   /** Live Task handle, available after the admitted Run launches. */
   currentRun(id: string): TaskHandle<void> | undefined;
   /** Live Run or latest settlement on the selected branch. */
-  info(id: string): RunInfo | undefined;
+  info(id: string): RunStatus | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
   /** Execute provider-owned work in the conversation's exclusive lane and agent scope. */

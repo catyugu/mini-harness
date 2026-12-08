@@ -113,10 +113,17 @@ export class Background {
     const saveWork = (work: Work) => save(log, namespace, input.id, work);
     const snapshot = (): Work => {
       const { id: _, owner: _owner, lane: _lane, ...state } = handle.snapshot();
-      return { ...input, ...state, outputCursor: output.cursor, progress };
+      return {
+        ...input, ...state,
+        startedAt: state.startedAt ?? null,
+        finishedAt: state.finishedAt ?? null,
+        error: state.error ?? null,
+        outputCursor: output.cursor, progress: progress ?? null, result: null,
+      };
     };
     const settle = (result?: ToolResult) => {
-      const { progress: _, ...work } = snapshot();
+      const work = snapshot();
+      work.progress = null;
       if (result) work.result = projectResult(result);
       if (output.cursor) save(log, outputNamespace, input.id, output.read());
       saveWork(work);

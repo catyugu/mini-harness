@@ -18,7 +18,7 @@ import {
   inboxProjection,
   inboxRecord,
 } from './inbox.ts';
-import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
+import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo, type RunStatus } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { projectTool, type ToolContentProjection } from './tool-projection.ts';
@@ -175,9 +175,9 @@ export class ConversationExecution implements ConversationExecutionPort {
       sessionId: id,
       state,
       createdAt,
-      startedAt,
-      finishedAt,
-      error,
+      startedAt: startedAt ?? null,
+      finishedAt: finishedAt ?? null,
+      error: error ?? null,
       inputEntryId: run.inputEntryId,
       answerEntryId: run.answerEntryId,
       sequence: run.sequence,
@@ -201,7 +201,7 @@ export class ConversationExecution implements ConversationExecutionPort {
             this.ctx.logger.error('Could not record run ' + task.id, error);
           }
         }
-        run.publish({ type: 'run', run: info });
+        run.publish({ type: 'run', run: { ...info, retryable: false } });
       }
     } finally {
       if (ended) {
@@ -239,22 +239,20 @@ export class ConversationExecution implements ConversationExecutionPort {
     return runs;
   }
 
-  info(id: string) {
+  info(id: string): RunStatus | undefined {
     const run = this.activeRuns.get(id);
-    if (run) return this.projectRun(id, run);
+    if (run) return { ...this.projectRun(id, run), retryable: false };
     if (this.registry.logError(id)) return;
     const position = this.registry.historyPosition(id);
     if (!position) return;
     const runs = this.runHistory(id, position);
     if (!runs) return;
     const latest = runs.latest(position);
-    if (
-      latest?.state === 'failed' &&
+    if (!latest) return;
+    const retryable = latest.state === 'failed' &&
       (latest.inputEntryId !== null ||
-        this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined))
-    )
-      return { ...latest, retryable: true } as const;
-    return latest;
+        this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined));
+    return { ...latest, retryable };
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {

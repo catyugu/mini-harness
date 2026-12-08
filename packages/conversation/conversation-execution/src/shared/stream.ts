@@ -6,17 +6,20 @@ import type { ModelChoice, ResolvedModelOptions, ThinkingLevel } from '@mini-har
 
 export interface RunInfo {
   inputEntryId: string | null;
-  answerEntryId?: string;
+  answerEntryId: string | null;
   sequence: number;
   id: string;
   sessionId: string;
   state: TaskState;
   createdAt: string;
-  startedAt?: string;
-  finishedAt?: string;
-  error?: string;
-  /** The latest failed Run has input available for explicit resubmission. */
-  retryable?: true;
+  startedAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
+}
+
+/** Current projection; retry availability is derived, never persisted. */
+export interface RunStatus extends RunInfo {
+  retryable: boolean;
 }
 
 export interface RunTermination {
@@ -24,8 +27,8 @@ export interface RunTermination {
   id: string;
   state: 'failed' | 'cancelled' | 'interrupted';
   createdAt: string;
-  finishedAt?: string;
-  error?: string;
+  finishedAt: string | null;
+  error: string | null;
 }
 
 export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'createdAt' | 'finishedAt' | 'error'>;
@@ -61,14 +64,14 @@ export interface RunActivity {
 }
 
 export interface RunProjection extends RunHistory, RunActivity {
-  run?: RunInfo;
+  run?: RunStatus;
 }
 
 export type StreamEvent =
   | RunStreamEvent
-  | { type: 'run'; run: RunInfo }
+  | { type: 'run'; run: RunStatus }
   | BranchCommit
-  | (RunProjection & { type: 'snapshot'; run: RunInfo });
+  | (RunProjection & { type: 'snapshot'; run: RunStatus });
 
 interface BranchCommit {
   type: 'branch';
