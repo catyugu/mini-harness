@@ -13,18 +13,18 @@ These rules are mandatory for built-in and installed plugins on both the server 
 
 Choose the mechanism according to the interaction, not implementation convenience.
 
-| Interaction | Mechanism |
-| --- | --- |
-| Invoke a definite domain operation | Service method |
-| Replace a complete capability | Service provision and isolation |
-| Contribute independent capabilities | Domain registration |
-| Notify synchronous observers of a fact | `ctx.emit()` |
-| Await independent participants | `ctx.parallel()` |
-| Await ordered participants with short circuit | `ctx.serial()` |
-| Select the first synchronous decision | `ctx.bail()` |
-| Wrap, intercept or replace behavior | `ctx.waterfall()` |
-| Transform domain values | Explicit domain transform |
-| Preserve facts across restarts | Durable record |
+| Interaction                                   | Mechanism                       |
+| --------------------------------------------- | ------------------------------- |
+| Invoke a definite domain operation            | Service method                  |
+| Replace a complete capability                 | Service provision and isolation |
+| Contribute independent capabilities           | Domain registration             |
+| Notify synchronous observers of a fact        | `ctx.emit()`                    |
+| Await independent participants                | `ctx.parallel()`                |
+| Await ordered participants with short circuit | `ctx.serial()`                  |
+| Select the first synchronous decision         | `ctx.bail()`                    |
+| Wrap, intercept or replace behavior           | `ctx.waterfall()`               |
+| Transform domain values                       | Explicit domain transform       |
+| Preserve facts across restarts                | Durable record                  |
 
 - The semantic owner MUST declare typed, domain-namespaced events. A service method is the default command mechanism. Do not turn a required transaction into a broadcast.
 - `emit` does not await promises. `parallel` awaits every participant and aggregates failures; participants MUST NOT rely on execution order. `serial` and `bail` stop on a Cordis bail value: neither `false`, `null` nor `undefined` stops the chain; zero and the empty string do.
