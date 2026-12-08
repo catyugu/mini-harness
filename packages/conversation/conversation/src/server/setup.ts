@@ -20,9 +20,7 @@ export function setupSessionData(ctx: Context) {
   ctx.harnessRoutes.register('GET', '/api/session-summaries', ({ url }): SessionSummary[] => {
     const ids = url.searchParams.getAll('id');
     if (ids.length > 100) throw new HttpError('invalid_input', 'Invalid conversation selection');
-    const records = ids.length
-      ? [...new Set(ids)].flatMap((id) => sessions.get(id) ?? [])
-      : sessions.list();
+    const records = ids.length ? [...new Set(ids)].flatMap((id) => sessions.get(id) ?? []) : sessions.list();
     return records.map((record) => {
       const info = execution.info(record.id);
       const modified = sessions.modifiedAt(record);

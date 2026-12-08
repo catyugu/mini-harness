@@ -18,8 +18,7 @@ function setup(ctx: Context) {
   routes.register('GET', '/api/approvals', approvals.list);
   routes.register('POST', '/api/approvals', async ({ body }) => {
     const input = (await body()) as { id?: unknown; choice?: unknown } | null;
-    if (typeof input?.id !== 'string')
-      throw new DomainError('invalid_input', 'Choose an approval decision');
+    if (typeof input?.id !== 'string') throw new DomainError('invalid_input', 'Choose an approval decision');
     approvals.decide(input.id, input.choice);
     return { ok: true };
   });

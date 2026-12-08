@@ -30,7 +30,10 @@ export default {
 
 function setupRoutes(ctx: Context) {
   const { harnessRoutes: routes, harnessSessions: sessions } = ctx;
-  routes.register('GET', '/api/status', () => ({ pid: process.pid, sessionDiagnostics: sessions.diagnostics() }));
+  routes.register('GET', '/api/status', () => ({
+    pid: process.pid,
+    sessionDiagnostics: sessions.diagnostics(),
+  }));
   routes.register('GET', '/api/sessions', () => sessions.list());
   routes.register('GET', '/api/sessions/:id', ({ params: { id } }) => sessions.assertAvailable(id));
   routes.register('GET', '/api/sessions/diagnostics', () => sessions.diagnostics());
@@ -77,9 +80,7 @@ function setupWorkspaceRoutes(ctx: Context) {
     if (!validWorkspace.test(id)) throw new HttpError('not_found', 'Workspace not found');
     return workspaces.get(id).id;
   }
-  routes.register('GET', '/api/workspaces/:id/sessions', ({ params }) =>
-    sessions.list(workspace(params.id)),
-  );
+  routes.register('GET', '/api/workspaces/:id/sessions', ({ params }) => sessions.list(workspace(params.id)));
   routes.register('POST', '/api/workspaces/:id/sessions', ({ params, body }) =>
     createSession(sessions, body, workspace(params.id)),
   );

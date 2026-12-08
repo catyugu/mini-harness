@@ -50,10 +50,7 @@ export function setup(ctx: Context) {
   ctx.harnessRoutes.register('GET', '/api/bootstrap', bootstrap);
   ctx.harnessRoutes.register('PATCH', '/api/settings/plugins/:id', async ({ body, params, signal }) => {
     const { id } = params;
-    if (
-      !publication.bootstrap.ui.some((entry) => entry.id === id) ||
-      !loader.get(id)?.module?.plugin.Config
-    )
+    if (!publication.bootstrap.ui.some((entry) => entry.id === id) || !loader.get(id)?.module?.plugin.Config)
       throw new DomainError('not_found', 'Plugin settings are unavailable');
     const config: unknown = await body();
     const fields = publicConfig(loader.get(id)?.module?.metadata);
