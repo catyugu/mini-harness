@@ -31,7 +31,18 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const { miniSelection: selection, miniRunProjection: runs, miniSessions: sessions } = ctx;
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>();
-  const blank = (): Draft => ({ options: {}, text: '', attachments: [], version: 0, loading: 0, revision: undefined, cursor: undefined, failedRun: undefined, attachmentError: undefined, submissionError: undefined });
+  const blank = (): Draft => ({
+    options: {},
+    text: '',
+    attachments: [],
+    version: 0,
+    loading: 0,
+    revision: undefined,
+    cursor: undefined,
+    failedRun: undefined,
+    attachmentError: undefined,
+    submissionError: undefined,
+  });
   const drafts = new Map<string, Drafts>();
   const key = () => selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
   function entryFor(key: string) {

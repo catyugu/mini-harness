@@ -17,7 +17,11 @@ export function createMessageView(
   viewport: HTMLElement,
   messages: HTMLElement,
   extensions: MessageContributions,
-  current: () => { workspaceId: string | undefined; sessionId: string | undefined; history: { leafId: string | null } | undefined },
+  current: () => {
+    workspaceId: string | undefined;
+    sessionId: string | undefined;
+    history: { leafId: string | null } | undefined;
+  },
   retryLast: () => void,
 ) {
   const resources = new Map<HTMLElement, AbortController>();

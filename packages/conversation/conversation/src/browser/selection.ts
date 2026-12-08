@@ -96,7 +96,8 @@ export class Selection {
   };
 
   private set(workspace: string | null, conversation: string | null, forceVisit = false) {
-    if (!forceVisit && workspace === (this.workspace ?? null) && conversation === (this.conversation ?? null)) return;
+    if (!forceVisit && workspace === (this.workspace ?? null) && conversation === (this.conversation ?? null))
+      return;
     const previous = this.visit;
     this.visit = new AbortController();
     this.workspace = workspace ?? undefined;
