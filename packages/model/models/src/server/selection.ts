@@ -1,5 +1,10 @@
 import { thinkingPreference } from '../shared/selection.ts';
-import { isThinkingLevel, type ThinkingLevel, type ModelOptions, type ModelSelection } from '@mini-harness/llm/vocabulary';
+import {
+  isThinkingLevel,
+  type ThinkingLevel,
+  type ModelOptions,
+  type ModelSelection,
+} from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ModelCatalogPort } from './api.ts';
 import type { NativeMessage } from '@mini-harness/llm/api';
