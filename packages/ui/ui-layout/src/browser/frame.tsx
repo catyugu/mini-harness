@@ -75,7 +75,9 @@ export function AppFrame({ registry }: { registry: Context['miniSlots'] }) {
             <Icon name="panel-right" />
           </button>
         </header>
-        <div id="bodySlot" />
+        <div id="bodySlot">
+          <Slot registry={registry} name="app.body" />
+        </div>
         <div id="mainSlot" hidden />
       </main>
       <aside id="inspector" className="right-panel" aria-label="Workspace panel" inert>

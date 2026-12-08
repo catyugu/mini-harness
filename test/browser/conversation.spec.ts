@@ -195,36 +195,36 @@ test('a profile can send and observe a run through a replacement conversation vi
       writeFileSync(
         join(folder, 'web.js'),
         `
+import { createElement, useCallback, useState } from 'react';
+import { useViewStore } from 'mini-harness/ui-runtime/use-view-store';
 export const inject = [
   'miniSessions', 'miniSelection', 'miniComposer', 'miniRunProjection',
   'miniModels', 'miniPermissions', 'miniSendingMode', 'miniSlots',
 ];
 
 export function apply(ctx) {
-  ctx.miniSlots.register('app.body', (signal) => {
-    const view = document.createElement('section');
-    const send = document.createElement('button');
-    const response = document.createElement('output');
+  function Replacement() {
     const { miniComposer, miniRunProjection } = ctx;
-    send.textContent = 'Send from replacement';
-    send.onclick = async () => {
-      await ctx.miniPermissions.set('readOnly');
-      miniComposer.setText('Replacement view input');
-      await miniComposer.send();
-      view.dataset.sendingMode = ctx.miniSendingMode.get();
-    };
-    miniRunProjection.subscribe(['history'], () => {
-      const id = ctx.miniSelection.activeConversation;
-      if (!ctx.miniSessions.find(id)) return;
-      const reply = miniRunProjection.get().history?.timeline.findLast(
-        (entry) => entry.type === 'message' && entry.role === 'assistant',
-      );
-      if (reply) response.textContent = reply.content[0].text;
-    }, signal);
-    send.disabled = !ctx.miniModels.get().models.some((model) => model.configured);
-    view.append(send, response);
-    return view;
-  });
+    const history = useViewStore(
+      useCallback((listener, signal) => miniRunProjection.subscribe(['history'], listener, signal), [miniRunProjection]),
+      () => miniRunProjection.get().history,
+    );
+    const reply = history?.timeline.findLast(entry => entry.type === 'message' && entry.role === 'assistant');
+    const [mode, setMode] = useState();
+    return createElement('section', { 'data-sending-mode': mode },
+      createElement('button', { type: 'button',
+        disabled: !ctx.miniModels.get().models.some(model => model.configured),
+        onClick: async () => {
+          await ctx.miniPermissions.set('readOnly');
+          miniComposer.setText('Replacement view input');
+          await miniComposer.send();
+          setMode(ctx.miniSendingMode.get());
+        },
+      }, 'Send from replacement'),
+      createElement('output', {}, reply?.content[0]?.text),
+    );
+  }
+  ctx.miniSlots.register('app.body', createElement(Replacement));
 }
 `,
       );

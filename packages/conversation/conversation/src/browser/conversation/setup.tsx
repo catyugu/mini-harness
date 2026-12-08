@@ -1,15 +1,15 @@
 import type { Context } from 'mini-harness/cordis';
 import { Icon } from '@mini-harness/ui-components';
-import { mountConversationLayout } from './view.ts';
+import { registerConversationLayout } from './view.tsx';
 import { registerComposer } from './composer-view.ts';
 import { registerHistory } from './history.ts';
 import { registerAttachments } from './attachment-input.ts';
 import { registerNavigation } from '../navigation/setup.ts';
-import { registerWorkspaceBadges } from '../workspace/setup.ts';
+import { registerWorkspaceBadges } from '../workspace/setup.tsx';
 
 const setup = (ctx: Context) => {
   const { miniSelection: state, miniLayout: layout, miniPages: pages } = ctx;
-  mountConversationLayout(ctx, ctx.miniRunProjection);
+  registerConversationLayout(ctx);
   registerComposer(ctx);
   registerHistory(ctx);
   registerAttachments(ctx);

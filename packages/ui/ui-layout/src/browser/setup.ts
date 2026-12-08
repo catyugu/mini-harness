@@ -15,13 +15,13 @@ const slots = {
   'sidebar.navigation': 'navigationSlot',
   'header.actions': 'headerActions',
   'header.context': 'headerContext',
-  'app.body': 'bodySlot',
   'dialog.root': 'dialogSlot',
 } as const;
 
 const setup = (ctx: Context) => {
   ctx.miniSlots.declare('sidebar.primary');
   ctx.miniSlots.declare('sidebar.footer');
+  ctx.miniSlots.declare('app.body', 'single');
   const { layout, pages, header, tabs, dialogs, outlet } = createAppFrame(ctx);
   ctx.provide('miniLayout', layout);
   ctx.provide('miniPages', Service.track(pages));
@@ -29,7 +29,7 @@ const setup = (ctx: Context) => {
   ctx.provide('miniTabs', tabs);
   ctx.provide('miniDialogs', Service.track(dialogs));
   for (const name of Object.keys(slots) as Array<keyof typeof slots>)
-    ctx.miniSlots.define(name, outlet(name), name === 'app.body' ? 'single' : 'list');
+    ctx.miniSlots.define(name, outlet(name));
 };
 export default {
   inject: ['miniSlots'],
