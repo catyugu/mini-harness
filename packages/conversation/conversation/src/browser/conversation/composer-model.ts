@@ -358,13 +358,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (missing.length) {
           if (version !== current.version) return;
           if (current === draft() && !current.text && !current.attachments.length && !current.revision) {
-            current.text = submission.message;
-            current.attachments = submission.attachments;
-            current.options = {
-              ...(submission.model !== undefined && { model: submission.model }),
-              ...(submission.thinkingLevel !== undefined && { thinkingLevel: submission.thinkingLevel }),
-              ...current.options,
-            };
+            const { message, attachments, ...options } = submission;
+            current.text = message;
+            current.attachments = attachments;
+            current.options = { ...options, ...current.options };
             edited(current, true);
           }
           current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';

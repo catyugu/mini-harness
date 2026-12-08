@@ -79,6 +79,9 @@ class InboxProjection {
             typeof item.original?.userText !== 'string' ||
             !Array.isArray(item.original.attachments) ||
             !item.origin ||
+            !item.modelOptions ||
+            typeof item.modelOptions !== 'object' ||
+            Array.isArray(item.modelOptions) ||
             this.seen.has(item.id)
           )
             throw new Error('Invalid queued input');

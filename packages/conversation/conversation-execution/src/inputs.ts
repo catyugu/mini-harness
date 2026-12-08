@@ -2,7 +2,7 @@ import type { Sessions } from '@mini-harness/sessions/records';
 import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { Attachment } from '@mini-harness/input/message';
 import { prepareInput } from '@mini-harness/input/prepare';
-import { validateModelOptions } from '@mini-harness/llm/options';
+import { parseModelOptions } from '@mini-harness/llm/options';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RetryInput, RevisionInput } from './api.ts';
 import type { RevisionSubmission } from './execution-input.ts';
@@ -46,13 +46,12 @@ export function prepareRevision(
   const attached = input.attachments ?? [];
   if (!Array.isArray(attached)) throw new DomainError('invalid_input', 'Invalid attachments');
   const attachments = [...target.images.filter((_, index) => !removed.includes(index)), ...attached];
-  validateModelOptions(input);
+  const modelOptions = parseModelOptions(input);
   return {
     input: {
       ...prepareSubmission(registry, log.sessionId, input.message, attachments),
       origin: { source: 'user' },
-      ...(input.model !== undefined && { model: input.model }),
-      ...(input.thinkingLevel !== undefined && { thinkingLevel: input.thinkingLevel }),
+      modelOptions,
     },
     revision: { parentId: target.parentId, expectedLeafId: input.expectedLeafId },
   };
@@ -66,10 +65,9 @@ function retrySubmission(registry: Sessions, run: RunInfo) {
     const { selection } = input;
     return {
       original: input.presentation,
-      ...(selection && {
-        model: selection.model,
-        thinkingLevel: selection.thinkingLevel ?? ('default' as const),
-      }),
+      modelOptions: selection
+        ? { model: selection.model, thinkingLevel: selection.thinkingLevel ?? ('default' as const) }
+        : {},
     };
   }
 }
@@ -77,7 +75,7 @@ function retrySubmission(registry: Sessions, run: RunInfo) {
 export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | undefined {
   const submission = retrySubmission(registry, run);
   if (!submission) return;
-  const { original, model, thinkingLevel } = submission;
+  const { original, modelOptions } = submission;
   const attachments: Attachment[] = [],
     missing: string[] = [];
   for (const { name, mimeType, id } of original.attachments) {
@@ -89,7 +87,6 @@ export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | und
     message: original.userText,
     attachments,
     missing,
-    ...(model !== undefined && { model }),
-    ...(thinkingLevel !== undefined && { thinkingLevel }),
+    ...modelOptions,
   };
 }

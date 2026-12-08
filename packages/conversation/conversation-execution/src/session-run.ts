@@ -72,7 +72,7 @@ async function runAgent(
   signal.throwIfAborted();
   const log = sessions.log(id);
   const selection = (item: PreparedInput, leafId = log.leafId) => {
-    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
+    const selected = ctx.harnessModelSelection(ctx, item.modelOptions, transcriptSelection(log, leafId));
     const { capabilities } = selectModel(models, [selected.model]);
     assertThinking(capabilities, selected.thinkingLevel);
     assertImageInput(capabilities, item.images.length);

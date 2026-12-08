@@ -5,7 +5,8 @@ import { modelMessages } from '../src/model-context.ts';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/api';
 import { modelRecord } from '../src/model-requests.ts';
 import { isViewMessage } from '../src/shared/message.ts';
-import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ModelOptions, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import { parseModelOptions } from '@mini-harness/llm/options';
 import { expectPresent } from '../../../../test/support/required.ts';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -112,9 +113,9 @@ async function fixture(
       emit: (event: RunStreamEvent) => void,
       options: {
         signal: AbortSignal;
-        choice?: NonNullable<InboxItem['model']>;
+        choice?: NonNullable<ModelOptions['model']>;
         images?: InboxItem['images'];
-        thinkingLevel?: NonNullable<InboxItem['thinkingLevel']>;
+        thinkingLevel?: NonNullable<ModelOptions['thinkingLevel']>;
       },
     ) {
       const log = sessions.log(record.id);
@@ -125,8 +126,7 @@ async function fixture(
         original: { userText: text, attachments: [] },
         text,
         images: options.images ?? [],
-        ...(options.choice && { model: options.choice }),
-        ...(options.thinkingLevel !== undefined && { thinkingLevel: options.thinkingLevel }),
+        modelOptions: parseModelOptions({ model: options.choice, thinkingLevel: options.thinkingLevel }),
       });
       const fiber = ctx.isolate('harnessRunRecords').plugin({
         provide: ['harnessRunRecords'],
@@ -167,10 +167,11 @@ function queueInput(
   {
     attachments = [],
     ...options
-  }: Pick<InboxItem, 'model' | 'thinkingLevel'> & { attachments?: Attachment[] } = {},
+  }: ModelOptions & { attachments?: Attachment[] } = {},
 ) {
   const log = sessions.log(id);
   const model = options.model ?? projectTimeline(log, log.leafId).model;
+  if (model) options.model = model;
   const { files, ...prepared } = prepareInput(text, attachments);
   sessions.storeAttachments(id, files);
   new Inbox(log).enqueue({
@@ -178,8 +179,7 @@ function queueInput(
     mode,
     origin: { source: 'user' },
     ...prepared,
-    ...options,
-    ...(model && { model }),
+    modelOptions: options,
   });
   return new Inbox(log).queue();
 }
@@ -537,8 +537,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
     original: { userText: 'Stale instruction', attachments: [] },
     text: 'Stale instruction',
     images: [],
-    model: { provider: model.provider, id: 'new-model' },
-    thinkingLevel: 'high',
+    modelOptions: { model: { provider: model.provider, id: 'new-model' }, thinkingLevel: 'high' },
   });
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
   await queueInput(sessions, record.id, 'Switch to a reasoning model', 'queue', {

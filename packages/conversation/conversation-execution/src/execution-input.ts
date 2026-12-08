@@ -53,7 +53,7 @@ export async function withExecutionInput(
   }
 
   function commit(
-    { origin, original, images, model: requestedModel }: PreparedInput,
+    { origin, original, images, modelOptions }: PreparedInput,
     { content, selection }: Awaited<ReturnType<PrepareDelivery>>,
     messageId?: string,
     edit?: RevisionSubmission['revision'],
@@ -78,7 +78,7 @@ export async function withExecutionInput(
         sessionId: log.sessionId,
         inputEntryId: entry.id,
         source: origin.source,
-        requestedModel,
+        requestedModel: modelOptions.model,
         model: selection?.model,
       })
       .catch((error) =>
