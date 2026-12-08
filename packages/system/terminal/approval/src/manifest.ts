@@ -68,11 +68,13 @@ function setup(ctx: Context) {
       : undefined,
   );
   ctx.on('session/log-fault', (id) => settleSession(id, 'cancelled'));
-  ctx.effect(() => sessions.registerResources({
-    drain(ids) {
-      for (const id of ids) settleSession(id, 'cancelled');
-    },
-  }));
+  ctx.effect(() =>
+    sessions.registerResources({
+      drain(ids) {
+        for (const id of ids) settleSession(id, 'cancelled');
+      },
+    }),
+  );
 
   const service: ApprovalService = {
     getMode,

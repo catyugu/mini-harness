@@ -56,7 +56,7 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
 
   async function closeAll(selected: Terminal[]) {
     const settled = await Promise.allSettled(selected.map(close));
-    const errors = settled.flatMap((result) => result.status === 'rejected' ? [result.reason] : []);
+    const errors = settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
     if (errors.length) throw new AggregateError(errors, 'Terminal cleanup failed');
   }
 

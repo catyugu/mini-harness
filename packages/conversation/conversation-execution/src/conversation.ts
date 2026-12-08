@@ -98,9 +98,10 @@ export class ConversationExecution implements ConversationExecutionPort {
         provider: this.ctx,
         signal: provider.fiber.signal,
       },
-      (task) => this.withRunContext(id, task, (ctx) =>
-        provider.fiber === this.ctx.fiber ? work(ctx, task) : task.runIn(provider, () => work(ctx, task)),
-      ),
+      (task) =>
+        this.withRunContext(id, task, (ctx) =>
+          provider.fiber === this.ctx.fiber ? work(ctx, task) : task.runIn(provider, () => work(ctx, task)),
+        ),
     );
   }
 
