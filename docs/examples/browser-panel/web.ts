@@ -57,7 +57,7 @@ export async function apply(ctx: Context, config: { replaceComposer: boolean }) 
     } satisfies SettingsContribution,
     browserPluginSettings(ctx),
   );
-  ctx.miniMessages.registerControl(
+  ctx.miniMessages.registerFooterItem(
     actionControl({
       id: 'example-use-message',
       label: 'Use message in draft',

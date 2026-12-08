@@ -1,9 +1,9 @@
 import { forkConversation } from '@mini-harness/conversation/browser/execution-client';
-import { actionControl, type MessageControlTarget } from '@mini-harness/conversation/browser/history-api';
+import { actionControl, type MessageFooterTarget } from '@mini-harness/conversation/browser/history-api';
 import type { Context } from 'mini-harness/cordis';
 
 const setup = (ctx: Context) => {
-  ctx.miniMessages.registerControl(
+  ctx.miniMessages.registerFooterItem(
     actionControl({
       id: 'session-helper:copy',
       label: 'Copy message',
@@ -16,7 +16,7 @@ const setup = (ctx: Context) => {
       },
     }),
   );
-  ctx.miniMessages.registerControl(
+  ctx.miniMessages.registerFooterItem(
     actionControl({
       id: 'session-helper:edit',
       label: 'Edit message',
@@ -32,7 +32,7 @@ const setup = (ctx: Context) => {
       },
     }),
   );
-  ctx.miniMessages.registerControl(
+  ctx.miniMessages.registerFooterItem(
     actionControl({
       id: 'session-helper:fork',
       label: 'Fork conversation here',
@@ -51,7 +51,7 @@ const setup = (ctx: Context) => {
   );
 };
 
-function forkPoint(target: MessageControlTarget) {
+function forkPoint(target: MessageFooterTarget) {
   if (target.type !== 'assistant-turn') return;
   const last = target.messages.at(-1);
   if (last?.role === 'assistant' && !last.content.some(({ type }) => type === 'toolCall')) return last.id;

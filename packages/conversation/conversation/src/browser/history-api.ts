@@ -3,7 +3,7 @@ import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
 import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 
-export type MessageControlTarget =
+export type MessageFooterTarget =
   | {
       readonly type: 'user-message';
       readonly message: Extract<ViewMessage, { role: 'user' }>;
@@ -16,24 +16,24 @@ export type MessageControlTarget =
       readonly rawText: string;
     };
 
-export interface MessageControlContext {
+export interface MessageFooterContext {
   readonly signal: AbortSignal;
   readonly sessionId: string;
   readonly leafId?: string | null;
-  readonly target: MessageControlTarget;
+  readonly target: MessageFooterTarget;
 }
-export interface MessageControl {
+export interface MessageFooterItem {
   id: string;
   order?: number;
-  visible(context: MessageControlContext): boolean;
-  render(context: MessageControlContext): HTMLElement;
+  visible(context: MessageFooterContext): boolean;
+  render(context: MessageFooterContext): HTMLElement;
 }
 
-export type MessageAction = Omit<MessageControl, 'render'> & {
+export type MessageAction = Omit<MessageFooterItem, 'render'> & {
   label: string;
   successLabel?: string;
   icon: PluginIcon;
-  run(context: MessageControlContext): void | Promise<void>;
+  run(context: MessageFooterContext): void | Promise<void>;
 };
 
 export function actionControl({
@@ -44,7 +44,7 @@ export function actionControl({
   successLabel,
   icon,
   run,
-}: MessageAction): MessageControl {
+}: MessageAction): MessageFooterItem {
   return {
     id,
     order,
@@ -95,7 +95,7 @@ declare module 'mini-harness/cordis' {
 }
 
 export interface MessageContributions {
-  controlsForMessage(): MessageControl[];
+  footerItems(): MessageFooterItem[];
   subscribe(listener: () => void, signal: AbortSignal): void;
   recordRenderer(plugin: string, kind: string): RecordRenderer | undefined;
   renderRecord(
@@ -104,7 +104,7 @@ export interface MessageContributions {
     context: { sessionId: string; signal: AbortSignal },
   ): { node: HTMLElement; update(record: LiveRecord): void } | undefined;
   registerRecord(plugin: string, kind: string, render: RecordRenderer, priority?: number): () => void;
-  registerControl(control: MessageControl): () => void;
+  registerFooterItem(item: MessageFooterItem): () => void;
 }
 
 declare module '@mini-harness/ui-slots/browser/api' {

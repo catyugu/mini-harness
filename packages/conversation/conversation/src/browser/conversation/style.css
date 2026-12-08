@@ -349,7 +349,7 @@ button.file-card:hover {
   max-width: 100%;
   border-radius: var(--radius-lg);
 }
-.message-actions {
+.message-footer {
   --message-action-size: 24px;
   display: flex;
   align-items: center;
@@ -357,14 +357,14 @@ button.file-card:hover {
   padding-top: 3px;
   min-height: var(--message-action-size);
 }
-.message-actions .message-action {
+.message-footer .message-action {
   flex: none;
   min-width: var(--message-action-size);
   min-height: var(--message-action-size);
   padding: 4px;
   border-radius: 7px;
 }
-.message-actions .message-action:is(:hover, :focus-visible) {
+.message-footer .message-action:is(:hover, :focus-visible) {
   background: var(--hover);
   color: var(--ink);
 }
@@ -378,7 +378,7 @@ button.file-card:hover {
   font-size: var(--font-caption);
   font-variant-numeric: tabular-nums;
 }
-.message-row.user .message-actions {
+.message-row.user .message-footer {
   justify-content: flex-end;
 }
 .message-row.user .message-time {
@@ -386,7 +386,7 @@ button.file-card:hover {
   margin: 0 8px 0 0;
 }
 @media (max-width: 860px) {
-  .message-actions {
+  .message-footer {
     --message-action-size: var(--control);
   }
 }

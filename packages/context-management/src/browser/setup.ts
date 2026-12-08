@@ -332,7 +332,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   );
 
   ctx.inject(['miniMessages'], (history) => {
-    history.miniMessages.registerControl({
+    history.miniMessages.registerFooterItem({
       id: 'token-usage',
       order: 0,
       visible: ({ target }) => target.type === 'assistant-turn',

@@ -1,10 +1,10 @@
 import { Service, type Context } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
-import type { MessageControl, RecordRenderer } from '../history-api.ts';
+import type { MessageFooterItem, RecordRenderer } from '../history-api.ts';
 
 export class MessageExtensions {
-  private readonly controls = new Map<string, MessageControl>();
+  private readonly items = new Map<string, MessageFooterItem>();
   private readonly records = new KeyedRegistry<string, RecordRenderer>();
   constructor(private readonly ctx: Context) {}
 
@@ -71,17 +71,17 @@ export class MessageExtensions {
     };
   }
 
-  controlsForMessage() {
-    return [...this.controls.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  footerItems() {
+    return [...this.items.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   }
 
-  registerControl(control: MessageControl) {
+  registerFooterItem(item: MessageFooterItem) {
     return Service.caller(this).effect(() => {
-      if (this.controls.has(control.id)) throw new Error('Duplicate message control: ' + control.id);
-      this.controls.set(control.id, control);
+      if (this.items.has(item.id)) throw new Error('Duplicate message item: ' + item.id);
+      this.items.set(item.id, item);
       this.changed();
       return () => {
-        this.controls.delete(control.id);
+        this.items.delete(item.id);
         this.changed();
       };
     });
