@@ -50,16 +50,16 @@ The [Models plugin](../../model/models/README.md#model-selection-and-preferences
 
 [`mini-harness/conversation-execution/events`](src/execution-events.ts) declares the hooks used by the default strategy:
 
-| Hook                    | Purpose                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `runs/setup`            | Register scoped capabilities before execution.                                |
-| `runs/agent-event`      | Observe native events and contribute assistant record presentations.          |
-| `runs/prepare-input`    | Transform prepared user content before acceptance, or return `{ rejection: reason }` to reject this input.                            |
-| `runs/project-messages` | Repeatable model-visible message projection.                                  |
-| `runs/prepare-request`  | Prepare the final request once per turn.                                      |
-| `runs/recover-request`  | Repair the last attempted request; the first handler to accept recovery wins. |
-| `runs/model-retry`      | Return the retry delay in milliseconds before output has streamed.            |
-| `runs/tool-result`      | Transform accepted tool content after raw execution is persisted.             |
+| Hook                    | Purpose                                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `runs/setup`            | Register scoped capabilities before execution.                                                             |
+| `runs/agent-event`      | Observe native events and contribute assistant record presentations.                                       |
+| `runs/prepare-input`    | Transform prepared user content before acceptance, or return `{ rejection: reason }` to reject this input. |
+| `runs/project-messages` | Repeatable model-visible message projection.                                                               |
+| `runs/prepare-request`  | Prepare the final request once per turn.                                                                   |
+| `runs/recover-request`  | Repair the last attempted request; the first handler to accept recovery wins.                              |
+| `runs/model-retry`      | Return the retry delay in milliseconds before output has streamed.                                         |
+| `runs/tool-result`      | Transform accepted tool content after raw execution is persisted.                                          |
 
 Conversation Execution dispatches `runs/setup` for the scoped run. The other hooks extend the default Agent strategy. A replacement strategy defines its own execution behavior. `runs/setup` receives the target Run Context. Resolve the target tool or prompt service from that Context and pass the contributing Context as the registration provider. Register directly without returning a disposer. Tools and Prompt own both lifecycle constraints, so either lifetime ending releases the contribution. Synchronous record observers own any per-run state they need. Return transformed values instead of mutating inputs. The [execution reference](../../../docs/subsystems/execution.md) describes their position in the persistence flow.
 
