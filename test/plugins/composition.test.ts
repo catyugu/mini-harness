@@ -651,12 +651,12 @@ export const apply = (ctx) => {
       };
       ctx.harnessModels.register(source, adapter);
       ctx.provide('harnessModelSelection', (scope, requested, previous) => {
-        const selected = selectModel(scope.harnessModels, [
+        const binding = selectModel(scope.harnessModels, [
           requested.model ?? previous?.model ?? { provider, id: 'child-model' },
         ]);
         return {
-          model: selected.model,
-          thinkingLevel: resolveThinking(selected.capabilities, requested.thinkingLevel, previous?.thinkingLevel),
+          binding,
+          thinkingLevel: resolveThinking(binding.capabilities, requested.thinkingLevel, previous?.thinkingLevel),
         };
       });
     };

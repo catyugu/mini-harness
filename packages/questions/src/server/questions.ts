@@ -43,8 +43,10 @@ export function setupQuestions(ctx: Context) {
   ctx.on('runs/ended', ({ sessionId, state }) => {
     if (state === 'interrupted') changed(sessionId);
   });
-  ctx.on('session/changed', ({ id, commit, deleted }) => {
-    if (deleted) changed(id);
+  ctx.on('session/membership-changed', (id) => {
+    if (!sessions.get(id)) changed(id);
+  });
+  ctx.on('session/changed', ({ id, commit }) => {
     if (!commit || commit.previousLeafId === commit.leafId) return;
     const { entry, previousLeafId } = commit;
     if (entry.type === 'branch-selection' || entry.parentId !== previousLeafId || questionRecord(entry))

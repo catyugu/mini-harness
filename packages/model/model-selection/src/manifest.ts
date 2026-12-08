@@ -8,7 +8,7 @@ const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
     previous?.model,
     ctx.get('harnessModelPreference')?.recent() ?? undefined,
   );
-  const selected = selectModel(
+  const binding = selectModel(
     ctx.harnessModels,
     choices,
     item.model
@@ -16,8 +16,8 @@ const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
       : undefined,
   );
   return {
-    model: selected.model,
-    thinkingLevel: resolveThinking(selected.capabilities, item.thinkingLevel, previous?.thinkingLevel),
+    binding,
+    thinkingLevel: resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel),
   };
 };
 

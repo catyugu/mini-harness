@@ -128,18 +128,18 @@ function commitActivity({ partial, records }: RunActivity, entries: readonly His
   return { partial, records };
 }
 
-export function applyActivity(activity: RunActivity, event: StreamEvent): Partial<RunActivity> {
+export function applyActivity({ partial, records }: RunActivity, event: StreamEvent): RunActivity {
   switch (event.type) {
     case 'assistant-start':
-      return { partial: '' };
+      return { partial: '', records };
     case 'delta':
-      return { partial: activity.partial + event.text };
+      return { partial: partial + event.text, records };
     case 'record-update':
-      return { records: updateRecords(activity.records, event) };
+      return { partial, records: updateRecords(records, event) };
     case 'branch':
-      return commitActivity(activity, event.entries);
+      return commitActivity({ partial, records }, event.entries);
     default:
-      return {};
+      return { partial, records };
   }
 }
 

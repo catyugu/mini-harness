@@ -10,7 +10,6 @@ import {
 import type { ModelCatalogPort } from '@mini-harness/models/api';
 import type { RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
 import { requestModel, type ModelFailure } from '@mini-harness/llm/request';
-import { selectModel } from '@mini-harness/models/selection';
 import { DomainError } from '@mini-harness/platform/errors';
 import {
   modelContext,
@@ -116,7 +115,8 @@ export class ContextManagement {
     if (available <= 0) return;
     const desired = target - fixed - retained;
     const checkpointTarget = desired > 0 ? Math.min(desired, available) : available;
-    const binding = settings.summaryModel ? selectModel(this.models, [settings.summaryModel]) : this.binding;
+    const binding = settings.summaryModel ? this.models.resolve(settings.summaryModel) : this.binding;
+    if (!binding) throw new DomainError('invalid_input', 'Summary model is unavailable');
     const { model, capabilities } = binding;
     let scale: number | undefined;
     const summaryRequest: LlmRequest = {

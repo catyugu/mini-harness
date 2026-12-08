@@ -22,12 +22,7 @@ import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
-import {
-  prepareModelMessages,
-  resolveThinking,
-  selectModel,
-  assertImageInput,
-} from '@mini-harness/models/selection';
+import { prepareModelMessages, resolveThinking, assertImageInput } from '@mini-harness/models/selection';
 
 export async function executeSession(
   sessions: Sessions,
@@ -73,17 +68,18 @@ async function runAgent(
   const log = sessions.log(id);
   const selection = (item: PreparedInput, leafId = log.leafId) => {
     const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
-    const { capabilities } = selectModel(models, [selected.model]);
-    resolveThinking(capabilities, selected.thinkingLevel);
-    assertImageInput(capabilities, item.images.length);
-    return { selected, capabilities };
+    assertImageInput(selected.binding.capabilities, item.images.length);
+    return selected;
   };
 
-  const prepare = async (item: PreparedInput, { selected, capabilities }: ReturnType<typeof selection>) => {
+  const prepare = async (
+    item: PreparedInput,
+    { binding: { model, capabilities }, thinkingLevel }: ReturnType<typeof selection>,
+  ) => {
     const { origin } = item;
     const context: InputContext = {
       sessionId: id,
-      model: selected.model,
+      model,
       source: origin.source,
       signal,
       original: { ...item.original, images: item.images },
@@ -104,7 +100,7 @@ async function runAgent(
     assertImageInput(capabilities, preparedImages.length);
     signal.throwIfAborted();
     sessions.assertAvailable(id);
-    return { selection: selected, content };
+    return { selection: { model, thinkingLevel }, content };
   };
 
   const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
@@ -126,7 +122,8 @@ async function runAgent(
     const { model, thinkingLevel } = current;
     const cwd = sessions.workspacePath(id);
     const step: StepContext = { sessionId: id, turn, cwd, model, signal };
-    const binding = selectModel(models, [model]);
+    const binding = models.resolve(model);
+    if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
     const { capabilities } = binding;
     const projectMessages = async (messages: NativeMessage[], requestSignal: AbortSignal) => {
       const hooks = ctx.events.listeners('runs/project-messages', target);

@@ -24,7 +24,6 @@ export type PluginRecordQuery = { limit?: number; keyPrefix?: string } | { key: 
 
 export interface SessionChange {
   id: string;
-  deleted: boolean;
   commit?: SessionCommit;
 }
 
