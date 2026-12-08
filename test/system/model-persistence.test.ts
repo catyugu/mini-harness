@@ -118,7 +118,11 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     assert.equal(execution.info(session.id)?.state, 'queued');
     await execution.currentRun(session.id)?.result;
     assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
-    await sendRun(context, (await registry.create()).id, 'Use the current preference despite the failed write');
+    await sendRun(
+      context,
+      (await registry.create()).id,
+      'Use the current preference despite the failed write',
+    );
     assert.equal(execution.info(session.id)?.state, 'completed');
     assert.equal(mock.requests.at(-1)?.model, 'second-model');
     await context.harnessModelStore.saveProvider({

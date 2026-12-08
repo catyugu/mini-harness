@@ -20,7 +20,11 @@ type Decision = ApprovalChoice | 'automatic' | 'expired' | 'cancelled';
 const modeNamespace = 'approval/mode';
 const grantsNamespace = 'approval/grants';
 const modeRecord = (data: ApprovalMode): PluginRecord<ApprovalMode> => ({
-  type: 'plugin-record', namespace: modeNamespace, key: 'mode', category: 'state', data,
+  type: 'plugin-record',
+  namespace: modeNamespace,
+  key: 'mode',
+  category: 'state',
+  data,
 });
 
 export const metadata = { publicConfig: ['defaultMode', 'timeoutMs'] };
