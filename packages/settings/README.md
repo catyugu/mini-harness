@@ -17,7 +17,7 @@ Browser plugins import [`mini-harness/ui-settings`](src/browser/api.ts):
 
 ## Contributing controls
 
-Use `miniSettingsRegistry.register(owner, contribution, configuration)` directly; the calling Fiber owns the registration. `owner` is the browser Entry ID from `browserPluginId(ctx)`; `configuration` normally comes from `browserPluginSettings(ctx)`. The [Task notes example](../../docs/examples/task-notes/web.ts) is a complete, build-checked contribution, and the [settings cookbook](../../docs/cookbook/adding-a-settings-page.md) explains its setup.
+Use `miniSettingsRegistry.register(owner, contribution, configuration)` directly; the calling Fiber owns the registration. `owner` is the browser Entry ID from `browserPluginId(ctx)`; `configuration` normally comes from `browserPluginSettings(ctx)`. The [Task notes example](../../docs/examples/task-notes/web.tsx) is a complete, build-checked contribution, and the [settings cookbook](../../docs/cookbook/adding-a-settings-page.md) explains its setup.
 
 Define a page with `registerSection({ id, title, icon, order })`. The defining Entry owns that ID and its navigation metadata for the given lifetime. Its returned updater can change the label, icon or order while preserving the section's identity and mounted controls. Settings defines `general`.
 

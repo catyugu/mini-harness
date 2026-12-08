@@ -1,10 +1,11 @@
+import { useSyncExternalStore } from 'react';
 import { onView } from '@mini-harness/ui-runtime/view-events';
-import { button, field } from '@mini-harness/ui-components';
+import { Button, button, field } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/conversation/browser/composer-api';
 import type {} from '@mini-harness/conversation/browser/session-data';
 import type {} from '@mini-harness/conversation/browser/selection';
-import { toolCard } from '@mini-harness/conversation/browser/tool-record';
+import { toolCard, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import { toolRecordId, toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
 import type {} from '@mini-harness/settings/browser/api';
 import { bindFormSubmit, fromMarkup } from '@mini-harness/ui-components';
@@ -122,46 +123,69 @@ async function setup(ctx: Context) {
     render();
     return list;
   });
-  ctx.miniMessages.registerRecord(toolRecordOwner, toolName, (record, context) => {
-    const status = document.createElement('span');
-    const body = document.createElement('div');
-    const text = fromMarkup('<div class="question-reply"></div>');
-    const open = button('Open questions');
-    body.append(text, open);
-    open.onclick = () => {
-      const pane = document.getElementById(paneId(record.id)) as HTMLDetailsElement | null;
-      if (!pane) return;
-      pane.open = true;
-      pane.scrollIntoView({ block: 'nearest' });
-      pane.querySelector('summary')?.focus({ preventScroll: true });
-    };
-    return toolCard({
+  ctx.miniMessages.registerRecord(
+    toolRecordOwner,
+    toolName,
+    toolCard({
       input: () => null,
-      output: () => body,
-      status(tool, signal) {
-        const render = () => {
-          const snapshot = store.get();
-          const batch =
-            snapshot?.id === context.sessionId
-              ? snapshot.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === record.id)
-              : undefined;
-          status.textContent = batch
-            ? questionStatus[batch.state]
-            : questionStatus[tool.state === 'running' ? 'waiting' : 'closed'];
-          open.hidden = batch?.state !== 'waiting' && batch?.state !== 'pending';
-          text.textContent = batch
-            ? batch.state === 'answered'
-              ? batch.reply
-              : batch.questions.map(({ text }) => text).join('\n\n')
-            : (tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n') ?? '');
-          text.hidden = !text.textContent;
-        };
-        store.subscribe(render, signal);
-        render();
-        return status;
-      },
-    })(record, context);
-  });
+      output: (tool, { record, sessionId, signal }) => (
+        <QuestionResult tool={tool} id={record.id} sessionId={sessionId} signal={signal} />
+      ),
+      status: (tool, { record, sessionId }) => (
+        <QuestionStatus id={record.id} sessionId={sessionId} running={tool.state === 'running'} />
+      ),
+    }),
+  );
+
+  function readBatch(id: string, sessionId: string) {
+    const snapshot = store.get();
+    return snapshot?.id === sessionId
+      ? snapshot.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === id)
+      : undefined;
+  }
+  function QuestionStatus({ id, sessionId, running }: { id: string; sessionId: string; running: boolean }) {
+    const batch = useSyncExternalStore(store.subscribe, () => readBatch(id, sessionId));
+    return questionStatus[batch?.state ?? (running ? 'waiting' : 'closed')];
+  }
+  function QuestionResult({
+    tool,
+    id,
+    sessionId,
+    signal,
+  }: {
+    tool: ToolView;
+    id: string;
+    sessionId: string;
+    signal: AbortSignal;
+  }) {
+    const batch = useSyncExternalStore(store.subscribe, () => readBatch(id, sessionId));
+    const text = batch
+      ? batch.state === 'answered'
+        ? batch.reply
+        : batch.questions.map(({ text }) => text).join('\n\n')
+      : tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
+    return (
+      <div>
+        <div className="question-reply" hidden={!text}>
+          {text}
+        </div>
+        {(batch?.state === 'waiting' || batch?.state === 'pending') && (
+          <Button
+            onClick={() => {
+              if (signal.aborted) return;
+              const pane = document.getElementById(paneId(id)) as HTMLDetailsElement | null;
+              if (!pane) return;
+              pane.open = true;
+              pane.scrollIntoView({ block: 'nearest' });
+              pane.querySelector('summary')?.focus({ preventScroll: true });
+            }}
+          >
+            Open questions
+          </Button>
+        )}
+      </div>
+    );
+  }
 }
 
 export default {

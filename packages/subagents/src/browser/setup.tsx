@@ -1,9 +1,9 @@
-import type { RecordRenderer } from '@mini-harness/conversation/browser/history-api';
+import { useSyncExternalStore } from 'react';
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import { registerConfiguration } from './configuration.ts';
 import type { Context } from 'mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation-execution/stream';
-import { icon } from '@mini-harness/ui-components';
+import { icon, Icon } from '@mini-harness/ui-components';
 import { bindPopover, fromMarkup, required } from '@mini-harness/ui-components';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean) {
@@ -24,45 +24,51 @@ function childReceipt({ details }: ToolView) {
   if (typeof sessionId === 'string' && typeof runId === 'string') return { sessionId, runId };
 }
 
-function childToolCard({ miniSessions: sessions, miniSelection: selection }: Context): RecordRenderer {
-  return (record, context) =>
-    toolCard({
-      output: (tool, lifetime) => {
-        const receipt = childReceipt(tool);
-        if (!receipt) return;
-        const output = document.createElement('div');
-        const text = document.createElement('span');
-        text.className = 'subagent-receipt';
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'link-button';
-        button.append(icon('chevron'), document.createTextNode(' Open child conversation'));
-        const ownedChild = () => {
-          const child = sessions.find(receipt.sessionId);
-          return child?.ownerId === context.sessionId ? child : undefined;
-        };
-        button.onclick = () => {
-          if (ownedChild()) selection.selectConversation(receipt.sessionId);
-        };
-        const update = () => {
-          const child = ownedChild();
-          text.textContent = child
+function childToolCard({ miniSessions: sessions, miniSelection: selection }: Context) {
+  function Receipt({
+    sessionId,
+    runId,
+    ownerId,
+    signal,
+  }: {
+    sessionId: string;
+    runId: string;
+    ownerId: string;
+    signal: AbortSignal;
+  }) {
+    const read = () => {
+      const child = sessions.find(sessionId);
+      return child?.ownerId === ownerId ? child : undefined;
+    };
+    const child = useSyncExternalStore((listener) => sessions.subscribe(listener, signal), read);
+    return (
+      <div>
+        <span className="subagent-receipt">
+          {child
             ? child.title + ' · ' + runStatus(child.run, child.waitingForUser)
-            : `Session ${receipt.sessionId} · Run ${receipt.runId}`;
-          button.hidden = !child;
-        };
-        output.append(text, button);
-        sessions.subscribe(update, lifetime);
-        update();
-        return output;
-      },
-      status: (tool) => {
-        if (!childReceipt(tool)) return;
-        const node = document.createElement('span');
-        node.textContent = 'Accepted';
-        return node;
-      },
-    })(record, context);
+            : `Session ${sessionId} · Run ${runId}`}
+        </span>
+        {child && (
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              if (!signal.aborted && read()) selection.selectConversation(sessionId);
+            }}
+          >
+            <Icon name="chevron" /> Open child conversation
+          </button>
+        )}
+      </div>
+    );
+  }
+  return toolCard({
+    output(tool, { sessionId, signal }) {
+      const receipt = childReceipt(tool);
+      if (receipt) return <Receipt {...receipt} ownerId={sessionId} signal={signal} />;
+    },
+    status: (tool) => (childReceipt(tool) ? 'Accepted' : undefined),
+  });
 }
 
 const setup = (ctx: Context) => {

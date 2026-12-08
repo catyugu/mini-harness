@@ -138,18 +138,29 @@ Below display math`,
       writeFileSync(
         join(folder, 'web.js'),
         `
+    import { useEffect, useState } from "react";
+    import { jsx } from "react/jsx-runtime";
     import { toolCard, toolRecordOwner } from "mini-harness/conversation/tool-record";
     export const inject = ["miniMessages"];
 
-    export const apply = (ctx) => {
-          ctx.miniMessages.registerRecord(toolRecordOwner, 'ls', toolCard({ output: (_tool, signal) => {
-            document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers ?? 0) + 1);
-            signal.addEventListener('abort', () => {
-              document.body.dataset.activeFailedRenderers = String(Number(document.body.dataset.activeFailedRenderers) - 1);
-            }, { once: true });
-            throw new Error('broken fixture tool renderer');
-          } }));
+    function BrokenOutput() {
+      const [failed, setFailed] = useState(false);
+      useEffect(() => {
+        const body = document.body;
+        body.dataset.activeFailedRenderers = String(Number(body.dataset.activeFailedRenderers ?? 0) + 1);
+        setFailed(true);
+        return () => {
+          body.dataset.activeFailedRenderers = String(Number(body.dataset.activeFailedRenderers) - 1);
         };
+      }, []);
+      if (failed) throw new Error('broken fixture tool renderer');
+      return null;
+    }
+
+    export function apply(ctx) {
+      ctx.miniMessages.registerRecord(toolRecordOwner, 'ls', toolCard({ output: () => jsx(BrokenOutput, {}) }));
+    }
+
     `,
       );
       addWebProfileEntries(paths, [

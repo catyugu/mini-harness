@@ -1,21 +1,25 @@
 import type { Context } from 'mini-harness/cordis';
 
 import { browserPluginId, browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
-import { status, field as labeledField } from 'mini-harness/ui-components';
-import type { RecordRenderer } from 'mini-harness/conversation/history';
+import { field as labeledField } from 'mini-harness/ui-components';
 import { toolCard, toolRecordOwner } from 'mini-harness/conversation/tool-record';
 import type { SettingsContribution } from 'mini-harness/ui-settings';
 
 export const inject = ['miniMessages', 'miniSettingsRegistry'];
 
 export function apply(ctx: Context) {
-  const renderRecord: RecordRenderer = (record) => status(record.title + ': ' + String(record.content ?? ''));
-  ctx.miniMessages.registerRecord(browserPluginId(ctx), 'note', renderRecord);
+  ctx.miniMessages.registerRecord(browserPluginId(ctx), 'note', function Note({ record }) {
+    return (
+      <p role="status">
+        {record.title}: {String(record.content ?? '')}
+      </p>
+    );
+  });
   ctx.miniMessages.registerRecord(
     toolRecordOwner,
     'save_task_note',
     toolCard({
-      output: ({ state }) => (state === 'finished' ? status('Saved to task notes') : undefined),
+      output: ({ state }) => (state === 'finished' ? <p role="status">Saved to task notes</p> : undefined),
     }),
   );
   ctx.miniSettingsRegistry.registerSection({ id: 'task-notes', title: 'Task notes' });

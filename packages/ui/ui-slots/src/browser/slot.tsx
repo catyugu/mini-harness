@@ -1,7 +1,10 @@
 import { Component, useSyncExternalStore, type ReactNode } from 'react';
 import type { SlotOutlet, SlotView } from './api.ts';
 
-class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class ViewBoundary extends Component<
+  { children: ReactNode; fallback?: ReactNode },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -9,7 +12,7 @@ class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   }
 
   render() {
-    if (this.state.failed) return null;
+    if (this.state.failed) return this.props.fallback ?? null;
     return this.props.children;
   }
 }

@@ -1,8 +1,9 @@
+import { useSyncExternalStore } from 'react';
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import type { Context } from 'mini-harness/cordis';
 import type { Work, WorkOutput } from '../shared/work.ts';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
-import { icon } from '@mini-harness/ui-components';
+import { Button, icon } from '@mini-harness/ui-components';
 import { bindPopover, button, fromMarkup, required } from '@mini-harness/ui-components';
 
 const statusTone = {
@@ -95,26 +96,7 @@ function setup(ctx: Context) {
   let expanded: ReturnType<typeof createOutput> | undefined;
 
   function toolLabel(task: Work, field: 'input' | 'summary' | 'diagnostics') {
-    if (!active) return;
-    const renderer = ctx.miniMessages.recordRenderer(toolRecordOwner, field + ':' + task.tool);
-    if (!renderer) return;
-    const data = toolView(task);
-    const lifetime = new AbortController();
-    const label = ctx.miniMessages.renderRecord(
-      renderer,
-      {
-        type: 'record',
-        id: task.id,
-        plugin: toolRecordOwner,
-        instanceId: toolRecordOwner,
-        kind: task.tool,
-        title: task.name,
-        content: data,
-      },
-      { sessionId: active, signal: lifetime.signal },
-    )?.node.textContent;
-    lifetime.abort();
-    return label;
+    return ctx.miniMessages.toolLabel(field + ':' + task.tool, toolView(task));
   }
 
   function label(task: Work) {
@@ -389,43 +371,43 @@ function setup(ctx: Context) {
     if (open()) for (const row of rows.values()) row.tick();
   }, 1000);
   ctx.effect(() => () => clearInterval(interval));
-  const receipt = ({ details }: { details?: Record<string, unknown> }, signal: AbortSignal) => {
-    const taskId = details?.workId;
-    if (typeof taskId !== 'string') return;
-    const node = document.createElement('div');
-    node.className = 'task-receipt';
-    const text = document.createElement('span');
-    node.append(text);
-    const view = button('View task', 'quiet');
-    view.onclick = () => {
-      const task = tasks.find(({ id }) => id === taskId);
-      if (!task) return;
-      dismissed.delete(taskId);
-      if (!live(task)) finishedOpen = true;
-      render();
-      if (!open()) show();
-      if (expanded?.id !== taskId) showOutput(task);
-    };
-    node.append(view);
-    const update = () => {
-      const task = tasks.find(({ id }) => id === taskId);
-      text.textContent = task ? label(task) + ' · ' + statusLabel(task) : 'Accepted';
-    };
-    events.addEventListener('change', update, { signal });
-    update();
-    return node;
+  const subscribe = (listener: () => void) => {
+    events.addEventListener('change', listener);
+    return () => events.removeEventListener('change', listener);
   };
+  function Receipt({ taskId, signal }: { taskId: string; signal: AbortSignal }) {
+    const text = useSyncExternalStore(subscribe, () => {
+      const task = tasks.find(({ id }) => id === taskId);
+      return task ? label(task) + ' · ' + statusLabel(task) : 'Accepted';
+    });
+    return (
+      <div className="task-receipt">
+        <span>{text}</span>
+        <Button
+          variant="quiet"
+          onClick={() => {
+            if (signal.aborted) return;
+            const task = tasks.find(({ id }) => id === taskId);
+            if (!task) return;
+            dismissed.delete(taskId);
+            if (!live(task)) finishedOpen = true;
+            render();
+            if (!open()) show();
+            if (expanded?.id !== taskId) showOutput(task);
+          }}
+        >
+          View task
+        </Button>
+      </div>
+    );
+  }
   ctx.miniMessages.registerRecord(
     toolRecordOwner,
     'start_background',
     toolCard({
-      output: receipt,
-      status: ({ details }) => {
-        if (details?.state !== 'accepted') return;
-        const node = document.createElement('span');
-        node.textContent = 'Accepted';
-        return node;
-      },
+      output: ({ details }, { signal }) =>
+        typeof details?.workId === 'string' ? <Receipt taskId={details.workId} signal={signal} /> : undefined,
+      status: ({ details }) => (details?.state === 'accepted' ? 'Accepted' : undefined),
     }),
   );
   void refresh();

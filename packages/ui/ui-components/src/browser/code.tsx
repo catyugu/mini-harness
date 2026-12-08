@@ -14,3 +14,15 @@ export function diffBlock(parts: Iterable<DiffPart>) {
   }
   return block;
 }
+
+export function DiffBlock({ parts }: { parts: readonly DiffPart[] }) {
+  return (
+    <pre className="code-block ui-diff">
+      {parts.map(({ text, tone }, index) => (
+        <span key={index} data-tone={tone}>
+          {text}
+        </span>
+      ))}
+    </pre>
+  );
+}

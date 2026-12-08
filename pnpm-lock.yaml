@@ -210,6 +210,9 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../web/ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/context-management:
     dependencies:
@@ -255,6 +258,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/conversation/agent-reasoning:
     dependencies:
@@ -267,6 +273,9 @@ importers:
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../../ui/ui-components
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/conversation/conversation:
     dependencies:
@@ -492,6 +501,9 @@ importers:
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/git-diff:
     dependencies:
@@ -617,6 +629,9 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../web/ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/session/session-fs:
     dependencies:
@@ -725,6 +740,9 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../web/ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/system/process: {}
 
@@ -763,6 +781,9 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../../web/ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/system/terminal/approval:
     dependencies:

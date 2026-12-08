@@ -1,4 +1,5 @@
-import { Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
+import { Fragment, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ViewAttachment, ViewMessage } from '@mini-harness/conversation-execution/message';
 import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
@@ -9,10 +10,11 @@ import { Icon } from '@mini-harness/ui-components';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
 import type {
   MessageContributions,
+  RecordContribution,
   MessageFooterContext,
-  MessageFooterItem,
+  MessageFooterContribution,
   MessageFooterTarget,
-} from '../history-api.ts';
+} from '../history-api.tsx';
 import type { RunProjection } from '../run-projection-api.ts';
 import { attachmentCardLabel } from './attachment-card.ts';
 import { references } from './file-references.ts';
@@ -76,39 +78,17 @@ function LiveMarkdown({
   return <div ref={host} className="message assistant" />;
 }
 
-function FooterControl({ item, context }: { item: MessageFooterItem; context: MessageFooterContext }) {
-  const host = useRef<HTMLSpanElement>(null);
-  const current = useRef(context);
-  useLayoutEffect(() => {
-    current.current = context;
-  }, [context]);
-  useLayoutEffect(() => {
-    const controller = new AbortController();
-    const signal = AbortSignal.any([context.signal, controller.signal]);
-    const at = host.current!;
-    try {
-      at.append(
-        item.render({
-          sessionId: context.sessionId,
-          get leafId() {
-            return current.current.leafId;
-          },
-          get target() {
-            return current.current.target;
-          },
-          signal,
-        }),
-      );
-    } catch (error) {
-      controller.abort();
-      console.error('Conversation extension failed', error);
-    }
-    return () => {
-      controller.abort();
-      at.replaceChildren();
-    };
-  }, [item, context.sessionId, context.signal]);
-  return <span ref={host} className="slot-portal" />;
+function FooterControl({
+  item,
+  context,
+}: {
+  item: MessageFooterContribution;
+  context: MessageFooterContext;
+}) {
+  const { View, signal: registered } = item;
+  const signal = useMemo(() => AbortSignal.any([registered, context.signal]), [registered, context.signal]);
+  const data = { ...context, signal };
+  return item.visible(data) ? <View {...data} /> : null;
 }
 
 function Footer({
@@ -117,7 +97,7 @@ function Footer({
   target,
   timestamp,
 }: {
-  items: readonly MessageFooterItem[];
+  items: readonly MessageFooterContribution[];
   visit: Visit;
   target: MessageFooterTarget;
   timestamp: number;
@@ -136,14 +116,11 @@ function Footer({
             minute: '2-digit',
           })}
       </time>
-      {items.map((item) => {
-        try {
-          return item.visible(context) && <FooterControl key={item.id} item={item} context={context} />;
-        } catch (error) {
-          console.error('Conversation extension failed', error);
-          return null;
-        }
-      })}
+      {items.map((item) => (
+        <ViewBoundary key={item.instance}>
+          <FooterControl item={item} context={context} />
+        </ViewBoundary>
+      ))}
     </div>
   );
 }
@@ -158,34 +135,32 @@ function RecordView({
   visit: Visit;
 }) {
   const renderer = extensions.recordRenderer(record.plugin, record.kind);
-  const ref = useRef<HTMLDivElement>(null);
-  const current = useRef(record);
-  const mounted = useRef<ReturnType<MessageContributions['renderRecord']>>(undefined);
-  const [rendered, setRendered] = useState(false);
-  useLayoutEffect(() => {
-    current.current = record;
-    mounted.current?.update(record);
-  }, [record]);
-  useLayoutEffect(() => {
-    const host = ref.current!;
-    const lifetime = new AbortController();
-    const signal = AbortSignal.any([visit.signal, lifetime.signal]);
-    const shown = extensions.renderRecord(renderer, current.current, { sessionId: visit.sessionId, signal });
-    if (shown) host.append(shown.node);
-    mounted.current = shown;
-    setRendered(Boolean(shown));
-    return () => {
-      lifetime.abort();
-      shown?.node.remove();
-      mounted.current = undefined;
-    };
-  }, [extensions, renderer, visit.sessionId, visit.signal]);
+  const fallback = <p className="hint">{record.title}</p>;
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
-      <div ref={ref} className="slot-portal" />
-      {!rendered && <p className="hint">{record.title}</p>}
+      {renderer ? (
+        <ViewBoundary key={renderer.id} fallback={fallback}>
+          <ContributedRecord renderer={renderer} record={record} visit={visit} />
+        </ViewBoundary>
+      ) : (
+        fallback
+      )}
     </div>
   );
+}
+
+function ContributedRecord({
+  renderer,
+  record,
+  visit,
+}: {
+  renderer: RecordContribution;
+  record: LiveRecord;
+  visit: Visit;
+}) {
+  const { View, signal: registration } = renderer;
+  const signal = useMemo(() => AbortSignal.any([registration, visit.signal]), [registration, visit.signal]);
+  return <View record={record} sessionId={visit.sessionId} signal={signal} />;
 }
 
 function Termination({ run, retry }: { run: RunTermination; retry?: () => void }) {

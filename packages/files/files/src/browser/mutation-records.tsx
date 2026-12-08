@@ -1,5 +1,5 @@
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
-import { diffBlock, type DiffPart } from '@mini-harness/ui-components';
+import { DiffBlock, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
 function recordedArgs(args: unknown) {
@@ -9,20 +9,17 @@ function recordedArgs(args: unknown) {
 function fileSummary(tool: ToolView) {
   const { path } = recordedArgs(tool.arguments);
   if (typeof path !== 'string') return;
-  const label = document.createElement('span');
-  label.className = 'ui-truncate ui-fill';
-  label.textContent = path;
-  label.title = path;
-  return label;
+  return (
+    <span className="ui-truncate ui-fill" title={path}>
+      {path}
+    </span>
+  );
 }
 
 function writeInput({ arguments: args }: ToolView) {
   const { content } = recordedArgs(args);
   if (typeof content !== 'string') return;
-  const body = document.createElement('pre');
-  body.className = 'code-block';
-  body.textContent = content;
-  return body;
+  return <pre className="code-block">{content}</pre>;
 }
 
 function replacement(before: string, after: string): DiffPart[] {
@@ -68,7 +65,7 @@ function editInput({ arguments: args }: ToolView) {
       break;
     }
   }
-  return parts.length ? diffBlock(parts) : null;
+  return parts.length ? <DiffBlock parts={parts} /> : null;
 }
 
 export function registerMutationRecords(ctx: Context) {

@@ -94,10 +94,7 @@ function configurationForm(configuration: BrowserPluginSettings, shells: ShellIn
 }
 
 function outputBlock(text: string) {
-  const pre = document.createElement('pre');
-  pre.className = 'code-block';
-  pre.textContent = text;
-  return pre;
+  return <pre className="code-block">{text}</pre>;
 }
 
 function renderOutput(tool: ToolView, format: (result: Record<string, unknown>) => string) {
@@ -140,26 +137,11 @@ function renderResult(tool: ToolView) {
 function renderExitCode({ details }: ToolView) {
   const code = details?.exitCode;
   if (typeof code !== 'number') return;
-  const node = document.createElement('span');
-  node.className = 'tool-exit-code';
-  node.textContent = 'Exit ' + code;
-  if (code !== 0) node.dataset.failed = 'true';
-  return node;
-}
-
-function renderInput({ arguments: args }: ToolView) {
-  if (!args || typeof args !== 'object' || !('command' in args) || typeof args.command !== 'string') return;
-  const node = document.createElement('span');
-  node.textContent = args.command;
-  return node;
-}
-
-function renderDiagnostics({ details }: ToolView) {
-  const paths = [details?.stdoutOverflow, details?.stderrOverflow].filter((path) => typeof path === 'string');
-  if (!paths.length) return;
-  const node = document.createElement('span');
-  node.textContent = paths.join(' · ');
-  return node;
+  return (
+    <span className="tool-exit-code" data-failed={code !== 0 ? 'true' : undefined}>
+      Exit {code}
+    </span>
+  );
 }
 
 function registerToolViews(ctx: Context) {
@@ -174,15 +156,19 @@ function registerToolViews(ctx: Context) {
   for (const name of ['terminal_send', 'terminal_read']) {
     ctx.miniMessages.registerRecord(toolRecordOwner, name, toolCard({ output: renderTerminalOutput }));
   }
-  for (const [field, render] of Object.entries({
-    input: renderInput,
-    summary: renderExitCode,
-    diagnostics: renderDiagnostics,
-  })) {
-    ctx.miniMessages.registerRecord(toolRecordOwner, field + ':shell', ({ content }) =>
-      render(content as ToolView),
+  ctx.miniMessages.registerToolLabel('input:shell', ({ arguments: args }) => {
+    if (args && typeof args === 'object' && 'command' in args && typeof args.command === 'string')
+      return args.command;
+  });
+  ctx.miniMessages.registerToolLabel('summary:shell', ({ details }) => {
+    if (typeof details?.exitCode === 'number') return 'Exit ' + details.exitCode;
+  });
+  ctx.miniMessages.registerToolLabel('diagnostics:shell', ({ details }) => {
+    const paths = [details?.stdoutOverflow, details?.stderrOverflow].filter(
+      (path) => typeof path === 'string',
     );
-  }
+    if (paths.length) return paths.join(' · ');
+  });
 }
 
 export default {

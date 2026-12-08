@@ -5,7 +5,7 @@ export { choicePicker } from './choice-picker.ts';
 export { field, toggle, saveToggle, bindFormSubmit } from './field.ts';
 export { dialog, closeOnBackdrop, confirmAction } from './dialog.ts';
 export { disclosurePane, recordRow } from './disclosure.ts';
-export { diffBlock, type DiffPart } from './code.ts';
+export { DiffBlock, diffBlock, type DiffPart } from './code.tsx';
 export { status } from './feedback.ts';
 export { positionFloating, bindPopover, type FloatingOptions } from './popover.ts';
 export { overflowActions } from './actions.ts';

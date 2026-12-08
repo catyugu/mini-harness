@@ -1,11 +1,11 @@
+import { Fragment, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/conversation/browser/composer-api';
 import type { RunProjection } from '@mini-harness/conversation/browser/run-projection-api';
-import type { RecordRenderer } from '@mini-harness/conversation/browser/history-api';
 import type { SettingsContribution } from '@mini-harness/settings/browser/api';
 import type { SlotRenderer } from '@mini-harness/ui-slots/browser/api';
 import type { BrowserProjection } from '@mini-harness/ui-runtime/projection-api';
-import { bindPopover, iconButton, recordRow } from '@mini-harness/ui-components';
+import { bindPopover, iconButton, Icon } from '@mini-harness/ui-components';
 import { renderMarkdown } from '@mini-harness/ui-markdown';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
@@ -69,20 +69,21 @@ function rows(list: HTMLElement, values: [string, string | undefined][]) {
   );
 }
 
+function usageRows(usage?: TokenTotals): [string, string | undefined][] {
+  return usage
+    ? [
+        ['Total usage', tokens(totalInput(usage) + usage.output)],
+        ['Uncached input', tokens(usage.input)],
+        ['Cache read', tokens(usage.cacheRead)],
+        ['Cache write', usage.cacheWrite === undefined ? undefined : tokens(usage.cacheWrite)],
+        ['Output', tokens(usage.output)],
+        ['Input cache hit rate', cache(usage)],
+      ]
+    : [['Usage', 'Unavailable']];
+}
+
 function showUsage(list: HTMLElement, usage?: TokenTotals) {
-  rows(
-    list,
-    usage
-      ? [
-          ['Total usage', tokens(totalInput(usage) + usage.output)],
-          ['Uncached input', tokens(usage.input)],
-          ['Cache read', tokens(usage.cacheRead)],
-          ['Cache write', usage.cacheWrite === undefined ? undefined : tokens(usage.cacheWrite)],
-          ['Output', tokens(usage.output)],
-          ['Input cache hit rate', cache(usage)],
-        ]
-      : [['Usage', 'Unavailable']],
-  );
+  rows(list, usageRows(usage));
 }
 
 function showOccupancy(list: HTMLElement, bar: HTMLElement, state: ContextState) {
@@ -332,28 +333,79 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   );
 
   ctx.inject(['miniMessages'], (history) => {
+    const subscribe = (listener: () => void) => {
+      updates.addEventListener('change', listener);
+      return () => updates.removeEventListener('change', listener);
+    };
     history.miniMessages.registerFooterItem({
       id: 'token-usage',
       order: 0,
       visible: ({ target }) => target.type === 'assistant-turn',
-      render({ sessionId, target, signal }) {
-        const usage = detail('Turn token usage', signal);
-        usage.node.className = 'turn-usage';
-        const list = document.createElement('dl');
-        usage.panel.append(list);
-        const render = () => {
-          const total =
-            target.type === 'assistant-turn' && sessionId === active()
-              ? state?.assistantUsage[target.id]
-              : undefined;
-          usage.node.hidden = !total;
-          if (!total) return;
-          usage.trigger.textContent = short.format(totalInput(total) + total.output) + ' tok';
-          showUsage(list, total);
-        };
-        updates.addEventListener('change', render, { signal });
-        render();
-        return usage.node;
+      View({ sessionId, target, signal }) {
+        const total = useSyncExternalStore(subscribe, () =>
+          target.type === 'assistant-turn' && sessionId === active()
+            ? state?.assistantUsage[target.id]
+            : undefined,
+        );
+        const trigger = useRef<HTMLButtonElement>(null);
+        const panel = useRef<HTMLDivElement>(null);
+        const toggle = useRef<() => void>(null);
+        const available = Boolean(total);
+        useLayoutEffect(() => {
+          if (!available) return;
+          const lifetime = new AbortController();
+          const node = panel.current!;
+          const show = bindPopover(trigger.current!, node, AbortSignal.any([signal, lifetime.signal]), {
+            width: 340,
+            prefer: 'above',
+            maxHeight: 510,
+          });
+          toggle.current = () => {
+            if (node.matches(':popover-open')) node.hidePopover();
+            else show();
+          };
+          return () => {
+            lifetime.abort();
+            toggle.current = null;
+          };
+        }, [available, signal]);
+        if (!total) return null;
+        return (
+          <div className="turn-usage">
+            <button
+              type="button"
+              ref={trigger}
+              className="context-statistic link-button"
+              aria-label="Turn token usage"
+              title="Turn token usage"
+              aria-haspopup="dialog"
+              onClick={() => {
+                if (!signal.aborted) toggle.current?.();
+              }}
+            >
+              {short.format(totalInput(total) + total.output)} tok
+            </button>
+            <div
+              ref={panel}
+              className="ui-popover context-details"
+              popover="auto"
+              role="dialog"
+              aria-label="Turn token usage"
+            >
+              <dl>
+                {usageRows(total).map(
+                  ([label, value]) =>
+                    value !== undefined && (
+                      <Fragment key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </Fragment>
+                    ),
+                )}
+              </dl>
+            </div>
+          </div>
+        );
       },
     });
   });
@@ -372,13 +424,23 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
 function setup(ctx: Context) {
   ctx.on('internal/update', () => {});
   ctx.inject(['miniMessages'], (history) => {
-    const checkpoint: RecordRenderer = (record) => {
-      if (typeof record.content !== 'string') throw new Error('Invalid checkpoint summary');
-      const body = document.createElement('div');
-      renderMarkdown(body, record.content);
-      return recordRow(record.title, body);
-    };
-    history.miniMessages.registerRecord('context-management', 'checkpoint', checkpoint);
+    history.miniMessages.registerRecord('context-management', 'checkpoint', function Checkpoint({ record }) {
+      const body = useRef<HTMLDivElement>(null);
+      const content = record.content;
+      if (typeof content !== 'string') throw new Error('Invalid checkpoint summary');
+      useLayoutEffect(() => {
+        renderMarkdown(body.current!, content);
+      }, [content]);
+      return (
+        <details className="ui-record ui-disclosure">
+          <summary>
+            <Icon name="chevron" />
+            <span className="ui-record-label">{record.title}</span>
+          </summary>
+          <div className="ui-record-body" ref={body} />
+        </details>
+      );
+    });
   });
   ctx.inject(['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'miniSelection'], (stats) =>
     mountStats(stats, () => profileSettings(ctx)),

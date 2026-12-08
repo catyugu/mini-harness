@@ -32,7 +32,7 @@ export function IconButton({
   className,
   title = label,
   ...props
-}: Omit<ComponentProps<'button'>, 'children'> & {
+}: Omit<ComponentProps<'button'>, 'children' | 'name'> & {
   name: PluginIcon;
   label: string;
 }) {

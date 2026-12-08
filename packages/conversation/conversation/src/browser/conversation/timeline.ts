@@ -1,6 +1,6 @@
 import type { LiveRecord, RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
-import type { MessageFooterTarget } from '../history-api.ts';
+import type { MessageFooterTarget } from '../history-api.tsx';
 
 export const textOf = (content: MessageContent = []) =>
   content

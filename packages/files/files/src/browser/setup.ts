@@ -3,7 +3,7 @@ import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/
 import type { Context } from 'mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import { fileTree } from './tree.ts';
-import { registerMutationRecords } from './mutation-records.ts';
+import { registerMutationRecords } from './mutation-records.tsx';
 
 function setup(ctx: Context) {
   type Directory = { path: string; expanded: Set<string> };
