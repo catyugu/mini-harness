@@ -4,6 +4,8 @@ mini-harness is a native agent harness distributed as one npm package. The appli
 
 ## Source, composition and lifetime
 
+The mandatory [plugin composition contracts](code-style/plugin-composition.md) govern the boundaries described here.
+
 | Relationship        | Defined by                                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------- |
 | Source ownership    | Workspace manifests and [package directories](packages.md) grouped by related capabilities. |

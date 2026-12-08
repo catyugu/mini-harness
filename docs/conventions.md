@@ -1,6 +1,7 @@
 # Engineering conventions
 
 These are design constraints for new changes, not claims that every existing implementation is ideal.
+[Plugin composition contracts](code-style/plugin-composition.md) define the mandatory architecture rules for all plugins.
 
 - The application is a composition of native Cordis plugins and YAML Profiles. Required services are declared through injection, not a parallel application-wide registry.
 - Every shared state has exactly one owner. Other layers use its contract, observe its projection, or contribute at its explicit extension points.
