@@ -36,6 +36,9 @@ test('explicit reads use native paths while searches and writes use the workspac
     const tool: ToolDefinition = fileTools[name](binding);
     return tool.execute(value, {
       callId: 'test',
+      executionId: undefined,
+      report: undefined,
+      waitFor: undefined,
       signal: new AbortController().signal,
       assertAllowed,
       update() {},

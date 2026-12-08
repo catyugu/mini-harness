@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
 type Skill = { name: string; description: string; content: string; file: string; root: string };
-export type SkillRoots = (cwd: string | undefined) => readonly string[];
+export type SkillRoots = (cwd?: string) => readonly string[];
 
 export function defaultSkillRoots(appHome: string, userHome = homedir()): SkillRoots {
   return (cwd) => [
@@ -69,7 +69,7 @@ export class SkillLoader {
     private readonly diagnose: (path: string, error: unknown) => void,
   ) {}
 
-  async discover(cwd: string | undefined): Promise<Skill[]> {
+  async discover(cwd?: string): Promise<Skill[]> {
     const skills = new Map<string, Skill>();
     const files = new Set<string>();
     let entriesLeft = maximumEntries;
@@ -119,7 +119,7 @@ export class SkillLoader {
     return [...skills.values()].sort((a, b) => a.name.localeCompare(b.name, 'en'));
   }
 
-  async list(cwd: string | undefined) {
+  async list(cwd?: string) {
     return (await this.discover(cwd)).map(({ name, description }) => ({ name, description }));
   }
 
@@ -129,7 +129,7 @@ export class SkillLoader {
     return skill;
   }
 
-  async prompt(cwd: string | undefined) {
+  async prompt(cwd?: string) {
     const skills = await this.list(cwd);
     if (!skills.length) return '';
     return (

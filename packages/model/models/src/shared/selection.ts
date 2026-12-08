@@ -6,7 +6,7 @@ export function modelCandidates(
   recent?: ModelChoice,
 ): readonly ModelSelection[] {
   if (requested) return [requested];
-  return [inherited, recent].filter((choice) => choice != null);
+  return [inherited, recent].filter((choice) => choice !== undefined);
 }
 
 export function thinkingPreference(
