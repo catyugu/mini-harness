@@ -4,20 +4,20 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 const current = new AsyncLocalStorage<AbortController>();
 
 export class RequestWork {
-  private readonly active = new Map<AbortController, Promise<unknown>>();
+  private readonly active = new Map<AbortController, { owner: object; work: Promise<unknown> }>();
 
-  run<T>(controller: AbortController, handle: () => T | Promise<T>) {
+  run<T>(owner: object, controller: AbortController, handle: () => T | Promise<T>) {
     const work = Promise.resolve().then(() => current.run(controller, handle));
-    this.active.set(controller, work);
+    this.active.set(controller, { owner, work });
     return work.finally(() => this.active.delete(controller));
   }
 
-  async close(reason?: unknown) {
+  async close(owner?: object, reason?: unknown) {
     const pending: Promise<unknown>[] = [];
-    for (const [controller, work] of this.active) {
-      if (controller === current.getStore()) continue;
+    for (const [controller, entry] of this.active) {
+      if ((owner && entry.owner !== owner) || controller === current.getStore()) continue;
       controller.abort(reason);
-      pending.push(work);
+      pending.push(entry.work);
     }
     await Promise.allSettled(pending);
   }

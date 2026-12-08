@@ -50,7 +50,6 @@ function requestBody(req: IncomingMessage, max = 1024 * 1024, signal?: AbortSign
 
 export class RouteRegistry implements RoutePort {
   private readonly admission = new AbortController();
-  private readonly active = new Set<Promise<unknown>>();
   private readonly routes = new Map<
     string,
     {
@@ -59,10 +58,11 @@ export class RouteRegistry implements RoutePort {
       names: string[];
       literal: boolean;
       handler: RouteHandler;
-      work: RequestWork;
       lifetime: AbortSignal;
     }
   >();
+
+  constructor(private readonly work: RequestWork) {}
 
   register(method: string, path: string, handler: RouteHandler) {
     const caller = Service.caller(this);
@@ -91,23 +91,18 @@ export class RouteRegistry implements RoutePort {
         names,
         literal: names.length === 0,
         handler,
-        work: new RequestWork(),
         lifetime: caller.fiber.signal,
       };
       this.routes.set(key, entry);
       return async () => {
-        if (this.routes.get(key) === entry) this.routes.delete(key);
-        await entry.work.close(new HttpError('invalid_input', 'Route is no longer available'));
+        this.routes.delete(key);
+        await this.work.close(entry, new HttpError('invalid_input', 'Route is no longer available'));
       };
     });
   }
 
   seal() {
     this.admission.abort(new HttpError('unavailable', 'Application is closing'));
-  }
-
-  async drain() {
-    await Promise.allSettled(this.active);
   }
 
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL) {
@@ -141,10 +136,10 @@ export class RouteRegistry implements RoutePort {
       signal.removeEventListener('abort', close);
       disconnect.abort();
     });
-    const active = route.work.run(controller, () => {
+    return this.work.run(route, controller, async () => {
       signal.throwIfAborted();
       if (route.lifetime.aborted) throw new HttpError('unavailable', 'Route is no longer available');
-      return route.handler({
+      const result = await route.handler({
         url,
         params,
         request: req,
@@ -156,23 +151,16 @@ export class RouteRegistry implements RoutePort {
           return result;
         },
       });
+      if (res.destroyed || res.writableEnded || res.headersSent) return;
+      signal.throwIfAborted();
+      if (result instanceof HttpReply) {
+        res.writeHead(result.status, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          ...result.headers,
+        });
+        res.end(JSON.stringify(result.body));
+      } else json(res, 200, result ?? null);
     });
-    this.active.add(active);
-    return active
-      .then((result) => {
-        if (res.destroyed || res.writableEnded || res.headersSent) return;
-        signal.throwIfAborted();
-        if (result instanceof HttpReply) {
-          res.writeHead(result.status, {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'no-store',
-            ...result.headers,
-          });
-          res.end(JSON.stringify(result.body));
-        } else json(res, 200, result ?? null);
-      })
-      .finally(() => {
-        this.active.delete(active);
-      });
   }
 }

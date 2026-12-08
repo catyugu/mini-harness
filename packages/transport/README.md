@@ -1,6 +1,6 @@
 # Transport
 
-Route, upgrade and projection-domain registrations are owned by the calling Fiber. Register directly; early withdrawal drains accepted work. RequestWork retains transport-specific cancellation and permits a configuration request to withdraw its own route without joining itself.
+Route, upgrade and projection-domain registrations are owned by the calling Fiber. Register directly; early withdrawal drains accepted work. A single Transport request registry tracks HTTP and upgrade work, including withdrawn registrations until their work settles. A configuration request can withdraw its own route without joining itself.
 
 Provides HTTP route and upgrade registration, request lifetimes, and projection-change notices. Transport owns routing and request lifetimes. Feature plugins own payload validation and domain operations. [UI Gateway](../web/ui-gateway/README.md) owns the Web listener and authentication.
 
