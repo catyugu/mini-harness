@@ -1,4 +1,4 @@
-import { ScopedLayers, scopeOf, type ScopeKey } from '@mini-harness/plugin-api/scopes';
+import { ScopedLayers, scopeOf } from '@mini-harness/plugin-api/scopes';
 import { toolNamePattern } from '@mini-harness/llm/vocabulary';
 import { Service, type Context } from 'mini-harness/cordis';
 import {
