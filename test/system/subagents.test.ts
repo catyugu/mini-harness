@@ -97,16 +97,14 @@ test(
     const root = await sessions.create();
     await sendRun(ctx, root.id, 'Remember this context');
     const published = new Map<string, string[]>();
-    const observe = (event: Event) => {
-      const id = (event as CustomEvent<string>).detail;
+    const observe = (id: string) => {
       if (sessions.get(id)?.ownerId === root.id)
         published.set(
           id,
           execution.queue(id).map(({ summary }) => summary),
         );
     };
-    sessions.events.addEventListener('membership', observe);
-    t.after(() => sessions.events.removeEventListener('membership', observe));
+    t.after(ctx.on('session/membership-changed', observe));
     const opening = sendRun(ctx, root.id, 'Open both kinds of child');
     await forkEntered.promise;
     assert.equal(await opening, 'Batch finished');
@@ -205,9 +203,10 @@ test('invalid input and failed initialization never publish a child', async (t) 
   const { harnessSessions: sessions, harnessSessionPersistence: storage } = ctx;
   const parent = await sessions.create();
   const published: string[] = [];
-  const observe = (event: Event) => published.push((event as CustomEvent<string>).detail);
-  sessions.events.addEventListener('membership', observe);
-  t.after(() => sessions.events.removeEventListener('membership', observe));
+  const observe = (id: string) => {
+    published.push(id);
+  };
+  t.after(ctx.on('session/membership-changed', observe));
   await assert.rejects(spawn(ctx, parent.id, '   '), /Invalid message/);
 
   let failedId: string | undefined;
@@ -472,14 +471,12 @@ test(
     const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
     const parent = await sessions.create();
     let stopped = false;
-    const stopParent = (event: Event) => {
-      const id = (event as CustomEvent<string>).detail;
+    const stopParent = (id: string) => {
       if (sessions.get(id)?.ownerId !== parent.id) return;
       const run = execution.currentRun(parent.id);
       if (run) stopped = execution.stop(parent.id, run.id);
     };
-    sessions.events.addEventListener('membership', stopParent);
-    t.after(() => sessions.events.removeEventListener('membership', stopParent));
+    t.after(ctx.on('session/membership-changed', stopParent));
     await assert.rejects(sendRun(ctx, parent.id, 'start child'), /Stopped by the user/);
     assert.equal(stopped, true);
     await childEntered.promise;

@@ -7,7 +7,7 @@ import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { MiniHarnessRuntime } from '../support/profile.ts';
 import { readJson, writeJson } from '@mini-harness/platform/json';
-import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
+import { createFixturePaths, createMockProvider, recentModelFile } from '../support/mock-provider.ts';
 
 test('recent main model survives child overrides and a restart through the native agent', async (t) => {
   const mock = await createMockProvider();
@@ -29,8 +29,8 @@ test('recent main model survives child overrides and a restart through the nativ
   const other = await runtime.ctx.harnessSessions.create();
   await sendRun(runtime.ctx, old.id, 'First');
   const original = conversationHistory(runtime.ctx, old.id);
-  await runtime.configuration.update({
-    plugins: [{ id: 'recent-model', config: { model: { provider: 'local-mock', id: 'second-model' } } }],
+  await sendRun(runtime.ctx, (await runtime.ctx.harnessSessions.create()).id, 'Choose a model', undefined, {
+    model: { provider: 'local-mock', id: 'second-model' },
   });
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   assert.deepEqual(conversationHistory(runtime.ctx, old.id).timeline, original.timeline);
@@ -105,7 +105,7 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   const context = runtime.ctx;
   const { harnessSessions: registry, harnessConversationExecution: execution } = context;
   const session = await registry.create();
-  const config = join(paths.home, 'profiles', 'web', 'cordis.yml');
+  const config = recentModelFile(paths.home);
   const old = config + '.original';
   renameSync(config, old);
   mkdirSync(config);

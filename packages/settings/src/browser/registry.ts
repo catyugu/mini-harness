@@ -1,4 +1,4 @@
-import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
+import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { PluginSettingsRenderer, SettingsContribution, SettingsSection } from './api.ts';
 
 interface Entry {
@@ -85,7 +85,7 @@ export class SettingsRegistry extends EventTarget {
     return update;
   }
 
-  register(owner: string, contribution: SettingsContribution, configuration: PluginConfiguration) {
+  register(owner: string, contribution: SettingsContribution, configuration: BrowserPluginSettings) {
     const { id, sectionId, order = 0, render } = contribution;
     const key = owner + '/' + id;
     if (!validId.test(id) || !validId.test(sectionId) || !Number.isFinite(order))
@@ -135,7 +135,7 @@ export class SettingsRegistry extends EventTarget {
 const validId = /^[a-z][a-z0-9.-]{0,95}$/;
 
 function bindControl<T>(
-  configuration: PluginConfiguration,
+  configuration: BrowserPluginSettings,
   signal: AbortSignal,
   control: HTMLInputElement | HTMLSelectElement,
   key: string,
@@ -149,10 +149,9 @@ function bindControl<T>(
   status.setAttribute('role', 'alert');
   const sync = () => binding.read(configuration.get<T>(key));
   sync();
-  const unsubscribe = configuration.subscribe<T>(key, (value) => {
-    if (!control.disabled) binding.read(value);
-  });
-  signal.addEventListener('abort', unsubscribe, { once: true });
+  configuration.onUpdate(() => {
+    if (!control.disabled) sync();
+  }, signal);
   control.addEventListener(
     'change',
     async () => {
@@ -161,7 +160,7 @@ function bindControl<T>(
       control.setAttribute('aria-busy', 'true');
       status.textContent = '';
       try {
-        await configuration.set(key, binding.write());
+        await configuration.patch({ [key]: binding.write() });
       } catch (error) {
         if (!signal.aborted) status.textContent = error instanceof Error ? error.message : String(error);
       } finally {

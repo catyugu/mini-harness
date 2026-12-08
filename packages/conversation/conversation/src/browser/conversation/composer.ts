@@ -1,3 +1,4 @@
+import { onView } from '@mini-harness/ui-runtime/view-events';
 import { fromMarkup, scopedElements } from '@mini-harness/ui-components';
 import { icon } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
@@ -25,7 +26,7 @@ export function createSendButton(ctx: Context, signal: AbortSignal, label = () =
     node.title = label();
     node.setAttribute('aria-label', node.title);
   };
-  model.subscribe(render, signal);
+  onView(ctx, signal, 'composer/changed', () => render());
   runs.subscribe(['run', 'status', 'mutating', 'history'], render, signal);
   render();
   return { node, render };

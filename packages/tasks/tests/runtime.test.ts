@@ -13,11 +13,14 @@ function gate() {
 }
 
 test('cancellation is a request until execution finishes cleaning up', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const ctx = new Context();
+  const runtime = new TaskRuntime(ctx);
   const entered = gate();
   const cleanup = gate();
   const states: string[] = [];
-  runtime.subscribe(({ task: { state } }) => states.push(state));
+  ctx.on('tasks/changed', ({ task: { state } }) => {
+    states.push(state);
+  });
   const task = runtime.start({ owner: 'resource' }, async ({ signal }) => {
     entered.release();
     await cleanup.promise;
@@ -104,11 +107,14 @@ test('ownership, not creation, controls cancellation and deletion', async () => 
 });
 
 test('owner removal rejects new work immediately and drains until cleanup', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const ctx = new Context();
+  const runtime = new TaskRuntime(ctx);
   const entered = gate();
   const release = gate();
   const events: string[] = [];
-  runtime.subscribe(({ type }) => events.push(type));
+  ctx.on('tasks/changed', ({ type }) => {
+    events.push(type);
+  });
   const task = runtime.start({ owner: 'resource' }, async () => {
     entered.release();
     await release.promise;
@@ -181,13 +187,14 @@ test('arbitrary results are delivered without retaining arbitrary objects', asyn
 });
 
 test('terminal observation cannot retroactively cancel a wait', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const ctx = new Context();
+  const runtime = new TaskRuntime(ctx);
   const cancel = new AbortController();
   const gatekeeper = gate();
   const task = runtime.start({ owner: 'one' }, async () => {
     await gatekeeper.promise;
   });
-  runtime.subscribe(({ task: snapshot }) => {
+  ctx.on('tasks/changed', ({ task: snapshot }) => {
     if (snapshot.id === task.id && snapshot.state === 'completed') cancel.abort();
   });
   const result = runtime.wait(task.id, cancel.signal);
@@ -196,9 +203,10 @@ test('terminal observation cannot retroactively cancel a wait', async () => {
 });
 
 test('a cancellation during running observation prevents invocation of executor code', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const ctx = new Context();
+  const runtime = new TaskRuntime(ctx);
   let executed = false;
-  runtime.subscribe(({ task }) => {
+  ctx.on('tasks/changed', ({ task }) => {
     if (task.state === 'running') runtime.cancel(task.id);
   });
   const handle = runtime.start({ owner: 'one' }, async () => {
@@ -210,8 +218,8 @@ test('a cancellation during running observation prevents invocation of executor 
 });
 
 test('creator disposal does not cancel a task executed by another provider fiber', async () => {
-  const runtime = new TaskRuntime(new Context());
   const ctx = new Context();
+  const runtime = new TaskRuntime(ctx);
   ctx.provide('harnessTasks', runtime.service());
   const entered = gate();
   const cleaning = gate();
@@ -223,7 +231,7 @@ test('creator disposal does not cancel a task executed by another provider fiber
   const creator = ctx.plugin({
     inject: ['harnessTasks'],
     apply(caller) {
-      caller.harnessTasks.subscribe(() => {
+      caller.on('tasks/changed', () => {
         observations++;
       });
       handle = caller.harnessTasks.start(

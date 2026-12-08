@@ -40,8 +40,9 @@ export async function resolveModel(
   choice: ModelChoice,
   signal: AbortSignal,
 ) {
-  await ctx.harnessProfileScopes.prepare(address, signal);
-  const models: ModelCatalogPort = ctx.harnessProfileScopes.context(address).harnessModels;
+  const scope = await ctx.harnessProfileScopes.resolve(address, signal);
+  const models: ModelCatalogPort | undefined = scope.get('harnessModels');
+  if (!models) throw new Error('Model catalog is unavailable');
   return models.resolve(choice);
 }
 ```

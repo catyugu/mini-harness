@@ -1,5 +1,4 @@
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
-import type { SessionChange } from '@mini-harness/sessions/records';
 import type { Context } from 'mini-harness/cordis';
 import { searchSessions } from './search.ts';
 import type { RunSnapshot, SessionSummary } from '../shared/api.ts';
@@ -18,14 +17,8 @@ export function setupSessionData(ctx: Context) {
       return searchSessions(sessions, query, signal);
     }),
   );
-  ctx.effect(() => {
-    const invalidate = (event: Event) => {
-      if (event instanceof CustomEvent) changes.invalidate('sessions', event.detail.id);
-    };
-    const sources = [sessions.events, execution.events];
-    for (const source of sources) source.addEventListener('change', invalidate);
-    return () => sources.forEach((source) => source.removeEventListener('change', invalidate));
-  });
+  ctx.on('session/changed', ({ id }) => changes.invalidate('sessions', id));
+  ctx.on('conversation/execution-changed', (id) => changes.invalidate('sessions', id));
   ctx.effect(() =>
     ctx.harnessRoutes.register('GET', '/api/session-summaries', ({ url }): SessionSummary[] => {
       const ids = url.searchParams.getAll('id');
@@ -44,12 +37,11 @@ export function setupSessionData(ctx: Context) {
           error: info.error,
         };
         const lastRun = run?.finishedAt ?? run?.createdAt;
+        const scope = scopeTarget(ctx, sessions.runScope(record.id));
         return {
           ...record,
           updatedAt: lastRun && lastRun > modified ? lastRun : modified,
-          waitingForUser: ctx.events
-            .listeners('conversation/waiting-for-user', scopeTarget(ctx, sessions.runScope(record.id)))
-            .some(({ callback }) => callback(record.id) === true),
+          waitingForUser: scope.bail(scope, 'conversation/waiting-for-user', record.id) === true,
           logError: sessions.logError(record.id),
           run,
         };
@@ -63,14 +55,8 @@ export function setup(ctx: Context) {
   const add = (path: string, handler: Parameters<typeof ctx.harnessRoutes.register>[2]) =>
     ctx.effect(() => ctx.harnessRoutes.register('GET', path, handler));
   ctx.effect(() => changes.register('conversation-records'));
-  ctx.effect(() => {
-    const invalidate = (event: Event) => {
-      if (!(event instanceof CustomEvent)) return;
-      const { id, commit } = (event as CustomEvent<SessionChange>).detail;
-      if (commit && commit.leafId !== commit.previousLeafId) changes.invalidate('conversation-records', id);
-    };
-    sessions.events.addEventListener('change', invalidate);
-    return () => sessions.events.removeEventListener('change', invalidate);
+  ctx.on('session/changed', ({ id, commit }) => {
+    if (commit && commit.leafId !== commit.previousLeafId) changes.invalidate('conversation-records', id);
   });
 
   add('/api/sessions/:id/history', ({ params: { id }, url }) => {

@@ -2,7 +2,7 @@ import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversa
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { bindFormSubmit, button, field } from '@mini-harness/ui-components';
-import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
+import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '../shared/dialects.ts';
 import { shellLimits } from '../shared/limits.ts';
@@ -39,7 +39,7 @@ function caption(title: string, description: string) {
   return node;
 }
 
-function configurationForm(configuration: PluginConfiguration, shells: ShellInfo[]) {
+function configurationForm(configuration: BrowserPluginSettings, shells: ShellInfo[]) {
   const form = document.createElement('form');
   form.className = 'shell-config ui-stack';
   const note = document.createElement('p');
@@ -195,7 +195,6 @@ function registerToolViews(ctx: Context) {
 
 export default {
   apply(ctx: Context) {
-    ctx.on('internal/update', () => {});
     ctx.inject(['miniSettingsRegistry'], registerConfiguration);
     ctx.inject(['miniMessages'], registerToolViews);
   },

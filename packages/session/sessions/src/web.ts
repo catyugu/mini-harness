@@ -8,7 +8,16 @@ async function createSession(sessions: Sessions, body: RouteRequest['body'], wor
   const requested: unknown = workspaceId ?? input?.workspaceId;
   if (requested != null && typeof requested !== 'string')
     throw new HttpError('invalid_input', 'Invalid workspace ID');
-  return new HttpReply(201, await sessions.create({ workspaceId: requested }));
+  const options: unknown = input?.options;
+  if (options !== undefined && (!options || typeof options !== 'object' || Array.isArray(options)))
+    throw new HttpError('invalid_input', 'Session options must be an object');
+  return new HttpReply(
+    201,
+    await sessions.create({
+      workspaceId: requested,
+      options: options as Record<string, unknown> | undefined,
+    }),
+  );
 }
 
 export default {

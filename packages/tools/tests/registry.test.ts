@@ -11,7 +11,7 @@ import { ToolRegistry } from '../src/registry.ts';
 
 test('a scoped replacement invalidates already selected definitions and removal restores inheritance', async () => {
   const parent = createScopeKey();
-  const child = createScopeKey(parent);
+  const child = createScopeKey(() => parent);
   const registry = new ToolRegistry();
   const context = new Context();
   const make = (text: string) =>

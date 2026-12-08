@@ -4,7 +4,7 @@ export function setup(ctx: Context) {
   ctx.effect(() =>
     ctx.harnessRoutes.register('PATCH', '/api/settings', async ({ body, signal }) => {
       await ctx.harnessProfile.update(await body(), signal);
-      return { ok: true };
+      return ctx.harnessGateway.bootstrap();
     }),
   );
 }

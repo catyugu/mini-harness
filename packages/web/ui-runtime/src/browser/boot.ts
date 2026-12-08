@@ -1,9 +1,8 @@
 import { Context } from 'mini-harness/cordis';
 import { api, data, readEvents, wait, AuthenticationError } from './http.ts';
-import { RemoteStore } from './remote-store.ts';
 import { browserModules } from './modules.ts';
 import { BrowserProjections } from './projections.ts';
-import type { BrowserBootstrap } from '../shared/bootstrap.ts';
+import type { BrowserProfile } from '../shared/bootstrap.ts';
 import type { ProjectionNotice } from '@mini-harness/transport/projection-notice';
 
 /** A hash-only navigation does not reload ESM modules. Recover by reloading with the new credential. */
@@ -46,15 +45,17 @@ async function observe(projections: BrowserProjections, signal: AbortSignal) {
 }
 
 async function boot() {
-  const lifetime = new AbortController();
-  acceptTokenFromUrl();
-  window.addEventListener('hashchange', () => {
-    if (acceptTokenFromUrl()) location.reload();
-  });
   const ctx = new Context();
-  const graph = new RemoteStore(() => data<BrowserBootstrap>('/bootstrap', { signal: lifetime.signal }));
-  const report = (error: Error) =>
-    window.dispatchEvent(new CustomEvent('mini-harness:error', { detail: error }));
+  const signal = ctx.fiber.signal;
+  acceptTokenFromUrl();
+  window.addEventListener(
+    'hashchange',
+    () => {
+      if (acceptTokenFromUrl()) location.reload();
+    },
+    { signal },
+  );
+  const report = (error: Error) => ctx.emit('browser/error', error);
   const projections = new BrowserProjections((domain, error) => {
     if (error instanceof AuthenticationError) showAuthenticationError(error);
     else
@@ -65,14 +66,9 @@ async function boot() {
       );
   });
   const sync = browserModules(ctx);
-  const dispose = async () => {
-    lifetime.abort();
-    await sync({ ui: [] });
-  };
-  const failuresChanged = new EventTarget();
+
   let currentFailures = new Map<string, string>();
-  const applyGraph = async () => {
-    const snapshot = graph.get();
+  const applyGraph = async (snapshot: BrowserProfile) => {
     const failures = await sync(snapshot);
     for (const [id, message] of Object.entries(snapshot.errors ?? {})) {
       failures.set(id, new Error('Browser publication failed: ' + message));
@@ -85,41 +81,43 @@ async function boot() {
       [...nextFailures].some(([id, message]) => currentFailures.get(id) !== message);
     if (changed) for (const [id, error] of failures) console.warn('Browser plugin ' + id, error);
     currentFailures = nextFailures;
-    if (changed) failuresChanged.dispatchEvent(new Event('change'));
+    if (changed) void ctx.parallel('browser/plugin-failures').catch((error) => ctx.logger.error(error));
     return failures;
   };
   ctx.provide('miniProjections', projections);
-  ctx.provide('miniBrowserFailures', {
-    get: (id: string) => currentFailures.get(id),
-    subscribe: (listener: () => void, signal: AbortSignal) =>
-      failuresChanged.addEventListener('change', listener, { signal }),
-  });
-  ctx.provide('miniSwitch', async () => {
-    await graph.refresh();
-    return applyGraph();
-  });
-  try {
-    await graph.refresh();
-    const failures = await applyGraph();
-    if (failures.size) report(new Error('Browser plugins failed: ' + [...failures.keys()].join(', ')));
-    const release = projections.register('plugins', {
-      async sync(revision, reconnect) {
-        await graph.sync(revision, reconnect);
-        const failures = await applyGraph();
-        if (failures.size) report(new Error('Browser plugins failed: ' + [...failures.keys()].join(', ')));
-      },
+  let latest: { revision: number; applying: ReturnType<typeof applyGraph> } | undefined;
+  const apply = (profile: BrowserProfile) => {
+    if (latest && latest.revision >= profile.revision) return latest.applying;
+    const applying = applyGraph(profile).catch((error) => {
+      if (latest?.applying === applying) latest = undefined;
+      throw error;
     });
-    lifetime.signal.addEventListener('abort', release, { once: true });
-    void observe(projections, lifetime.signal);
+    latest = { revision: profile.revision, applying };
+    return applying;
+  };
+  ctx.provide('miniBrowserProfile', { apply, failure: (id: string) => currentFailures.get(id) });
+  async function refresh() {
+    const profile = await data<BrowserProfile>('/bootstrap', { signal });
+    const failures = await apply(profile);
+    if (failures.size) report(new Error('Browser plugins failed: ' + [...failures.keys()].join(', ')));
+  }
+  try {
+    await refresh();
+    ctx.effect(() => projections.register('plugins', { sync: refresh }));
+    void ctx.fiber
+      .run((signal) => observe(projections, signal))
+      .catch((error) => {
+        if (!signal.aborted) report(error);
+      });
     window.addEventListener(
       'pagehide',
       (event) => {
-        if (!event.persisted) void dispose();
+        if (!event.persisted) void ctx.fiber.dispose();
       },
-      { signal: lifetime.signal },
+      { signal },
     );
   } catch (error) {
-    await dispose();
+    await ctx.fiber.dispose();
     throw error;
   }
 }

@@ -30,7 +30,6 @@ const entryId = { type: 'string', pattern: pluginIdPattern.source };
 const serverFields = {
   module: text,
   disabled: { type: 'boolean' },
-  live: { type: 'boolean' },
   inject: { type: 'array', items: text },
   isolate: { type: 'array', items: text },
   entries: { type: 'array', items: { $ref: '#/$defs/serverEntry' } },
@@ -232,7 +231,7 @@ function compose(declarations: readonly Declaration[]): ProfileConfiguration {
 }
 
 function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
-  const { id: localId, module, source, disabled, live, inject, config, isolate, entries } = entry;
+  const { id: localId, module, source, disabled, inject, config, isolate, entries } = entry;
   const id = prefix + localId;
   if (!module) throw new DomainError('invalid_input', 'Server entry requires a module: ' + id);
   if (module === 'cordis:group') {
@@ -251,7 +250,6 @@ function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
     module,
     source,
     disabled,
-    live,
     inject,
     config,
     isolate,

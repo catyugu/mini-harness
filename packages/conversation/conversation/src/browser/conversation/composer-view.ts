@@ -1,3 +1,4 @@
+import { onView } from '@mini-harness/ui-runtime/view-events';
 import { overflowActions } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { fromMarkup, required, scopedElements } from '@mini-harness/ui-components';
@@ -113,12 +114,12 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
   });
   element('stop').onclick = () =>
     void runs.cancel().catch((error) => ctx.emit('conversation/feedback', error));
-  model.subscribe((focus) => {
+  onView(ctx, signal, 'composer/changed', (focus) => {
     render(focus);
     ui.refresh(true);
-  }, signal);
+  });
   runs.subscribe(['run', 'status', 'history'], () => render(), signal);
-  window.addEventListener('mini-harness:focus-composer', () => editor.focus(), { signal });
+  onView(ctx, signal, 'composer/focus', () => editor.focus());
   render();
   return composer;
 }

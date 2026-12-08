@@ -13,12 +13,8 @@ export function setup(ctx: Context) {
   const work = new Background(ctx);
   ctx.provide('harnessBackground', work);
   ctx.effect(() => () => work.drain());
-  ctx.effect(() =>
-    ctx.harnessSessions.beforeDelete({
-      busy: (id) => work.busy(id),
-      quiesce: (ids) => work.drain(ids),
-    }),
-  );
+  ctx.on('session/busy', (id) => work.busy(id) || undefined);
+  ctx.on('session/quiesce', (ids) => work.drain(ids));
   ctx.on('harness/start', () => work.recover());
   ctx.effect(() =>
     ctx.harnessTools.register({

@@ -18,6 +18,7 @@ const profileScopes = new WeakMap<ReturnType<typeof getPaths>, Map<string, Scope
 interface CatalogLifecycle {
   change(): void;
   membership(id: string): void;
+  deleteSessions(id: string): Promise<string[]>;
   forgetScope(id: string): Promise<void>;
   assertRemovable(): void;
 }
@@ -28,7 +29,6 @@ export class WorkspaceCatalog {
   private records: WorkspaceRecord[];
   private readonly runtimeScopes: Map<string, ScopeKey>;
   private readonly startupId: string;
-  private readonly removalHooks = new Set<(id: string) => Promise<string[]>>();
   private readonly removing = new Map<string, Promise<{ removed: string; deleted: string[] }>>();
   private closing = false;
 
@@ -132,13 +132,6 @@ export class WorkspaceCatalog {
     if (this.removing.has(id)) throw new DomainError('conflict', 'Workspace is being deleted');
   }
 
-  beforeRemove(handler: (id: string) => Promise<string[]>) {
-    this.removalHooks.add(handler);
-    return () => {
-      this.removalHooks.delete(handler);
-    };
-  }
-
   remove(id: string) {
     this.lifecycle.assertRemovable();
     if (this.closing) throw new DomainError('unavailable', 'Workspaces are closing');
@@ -146,12 +139,12 @@ export class WorkspaceCatalog {
     this.get(id);
     const work = Promise.resolve()
       .then(async () => {
-        const groups = await Promise.all([...this.removalHooks].map((hook) => hook(id)));
+        const deleted = await this.lifecycle.deleteSessions(id);
         await this.lifecycle.forgetScope(id);
         this.save(this.records.filter((record) => record.id !== id));
         this.lifecycle.membership(id);
         this.runtimeScopes.delete(id);
-        return { removed: id, deleted: groups.flat() };
+        return { removed: id, deleted };
       })
       .finally(() => this.removing.delete(id));
     this.removing.set(id, work);

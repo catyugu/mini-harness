@@ -7,7 +7,7 @@ export function syncWorkspaceTabs(ctx: Context) {
     tabs.selectScope(selection.selectedWorkspace);
     tabs.prune(new Set(workspaces.get().map(({ id }) => id)));
   };
-  selection.subscribe(update, signal);
+  ctx.on('selection/changed', update);
   workspaces.subscribe(update, signal);
   update();
 }

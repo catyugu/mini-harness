@@ -92,4 +92,4 @@ The package command also accepts `update`, `remove`, local directories, tarballs
 
 The application writes accepted edits directly to the corresponding declaration in `cordis.yml`. A rejected update leaves the previous runtime configuration and the user file in place. Manual YAML edits take effect on the next launch. CLI overlays are temporary. Entries covered by a CLI overlay cannot be edited through the application while the overlay is active.
 
-A native `internal/update` listener can handle or reject a candidate. Otherwise a non-live update restarts the affected activation, and a live update preserves it. Cordis manages the consumers of changed services. [Cordis lifecycle](cordis.md)
+A native `internal/update` listener can handle or reject a candidate. The affected activation restarts by default. Cordis manages the consumers of changed services. [Cordis lifecycle](cordis.md)

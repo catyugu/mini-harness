@@ -41,7 +41,7 @@ export async function setupSessionData(ctx: Context) {
       return data;
     },
     subscribe: sessions.subscribe,
-    create: (workspace) => write(workspaceRoute(workspace, '/sessions'), 'POST', {}),
+    create: (workspace, options) => write(workspaceRoute(workspace, '/sessions'), 'POST', { options }),
     async rename(id, title) {
       await write(path(id), 'PATCH', { title });
     },

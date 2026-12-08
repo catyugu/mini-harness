@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     "./bootstrap": "./src/shared/bootstrap.ts",
+    "./view-events": "./src/browser/view-events.ts",
+    "./sdk/ui-runtime/view-events": "./src/browser/view-events.ts",
     "./graph-api": "./src/browser/graph-api.ts",
     "./http": "./src/browser/http.ts",
     "./projection-api": "./src/browser/projection-api.ts",

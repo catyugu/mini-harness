@@ -21,7 +21,7 @@ function setupRoutes(ctx: Context) {
       if (sessionId) {
         if (sessions.get(sessionId)?.workspaceId !== workspace.id)
           throw new DomainError('not_found', 'Conversation not found');
-        await ctx.harnessProfileScopes.prepare(`session:${sessionId}`, signal);
+        await ctx.harnessProfileScopes.resolve(`session:${sessionId}`, signal);
         signal.throwIfAborted();
         return skills.list(sessions.workspacePath(sessionId));
       }

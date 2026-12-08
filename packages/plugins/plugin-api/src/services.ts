@@ -1,5 +1,3 @@
-import type { PluginConfiguration } from './shared/plugin-configuration.ts';
-
 export interface PluginData {
   read<T>(name: string, fallback: T): T;
   write(name: string, value: unknown): void;
@@ -16,6 +14,5 @@ declare module 'mini-harness/cordis' {
   interface Context {
     harnessPluginData: PluginData;
     harnessPluginSecrets: PluginSecrets;
-    harnessPluginSettings: PluginConfiguration;
   }
 }

@@ -7,7 +7,6 @@ import { registerNavigation } from '../navigation/setup.ts';
 import { registerWorkspaceBadges } from '../workspace/setup.ts';
 
 const setup = (ctx: Context) => {
-  const signal = ctx.fiber.signal;
   const { miniSelection: state, miniLayout: layout, miniPages: pages } = ctx;
   mountConversationLayout(ctx, ctx.miniRunProjection);
   registerComposer(ctx);
@@ -17,7 +16,7 @@ const setup = (ctx: Context) => {
   registerWorkspaceBadges(ctx);
   function focusDraft() {
     layout.closeDrawer();
-    window.dispatchEvent(new Event('mini-harness:focus-composer'));
+    ctx.emit('composer/focus');
   }
   ctx.effect(() =>
     ctx.miniSlots.register(
@@ -44,14 +43,14 @@ const setup = (ctx: Context) => {
     ),
   );
   let active = state.activeConversation;
-  state.subscribe(() => {
+  ctx.on('selection/changed', () => {
     if (state.activeConversation === active) return;
     active = state.activeConversation;
     if (active) {
       pages.open();
       layout.closeDrawer();
     }
-  }, signal);
+  });
 };
 
 export default {

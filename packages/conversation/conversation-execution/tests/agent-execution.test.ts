@@ -643,18 +643,17 @@ test(
       }),
     );
     const snapshots: string[][] = [];
-    const committed = (event: Event) => {
-      const { commit } = (event as CustomEvent<SessionChange>).detail;
+    const committed = ({ commit }: SessionChange) => {
       const message = transcriptMessage(commit?.entry)?.message;
       if (message?.role !== 'toolResult') return;
       snapshots.push(log().map(({ toolCallId }) => toolCallId));
       if (message.toolCallId === 'two') release();
     };
-    sessions.events.addEventListener('change', committed);
+    const unsubscribe = ctx.on('session/changed', committed);
     try {
       await agent.prompt(ctx, record, 'Run batch', () => {}, { signal: AbortSignal.timeout(3000) });
     } finally {
-      sessions.events.removeEventListener('change', committed);
+      unsubscribe();
     }
     assert.deepEqual(started, ['before', 'one', 'two', 'after']);
     assert.deepEqual(snapshots, [

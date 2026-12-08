@@ -4,10 +4,13 @@ export interface BrowserEntry {
   browser: string;
   styles?: string[];
   config: Record<string, unknown>;
-  live?: boolean;
 }
 
 export interface BrowserBootstrap {
   ui: BrowserEntry[];
   errors?: Record<string, string>;
+}
+
+export interface BrowserProfile extends BrowserBootstrap {
+  revision: number;
 }

@@ -1,14 +1,10 @@
 import { registerSendingModeView } from './sending-mode-view.ts';
-import { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
 import { isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
 import type { Context } from 'mini-harness/cordis';
 
 export interface SendingModeData {
-  readonly configuration: PluginConfiguration;
   get(): MessageMode;
   set(mode: MessageMode): void;
-  subscribe(listener: () => void, signal: AbortSignal): void;
 }
 
 declare module 'mini-harness/cordis' {
@@ -18,35 +14,30 @@ declare module 'mini-harness/cordis' {
 }
 
 const setup = (ctx: Context) => {
-  const configuration = browserPluginSettings(ctx);
   const { miniRunProjection: runs, miniSelection: selection, miniSessions: sessions } = ctx;
-  const changes = new EventTarget();
   const choices = new Map<string, MessageMode>();
-  const notify = () => {
-    changes.dispatchEvent(new Event('change'));
-    ctx.emit('composer/delivery-changed');
-  };
-  configuration.subscribe('messageMode', notify);
+  const notify = () => ctx.emit('composer/delivery-changed');
+  ctx.on('selection/changed', notify);
+  let { messageMode } = ctx.fiber.effectiveConfig as { messageMode: MessageMode };
+  ctx.on('internal/update', (config: { messageMode: MessageMode }) => {
+    messageMode = config.messageMode;
+    notify();
+  });
   sessions.subscribe(() => {
     for (const id of choices.keys()) if (!sessions.find(id)) choices.delete(id);
   }, ctx.fiber.signal);
   function get() {
     const id = selection.activeConversation;
-    return (id ? choices.get(id) : undefined) ?? configuration.get<MessageMode>('messageMode');
+    return (id ? choices.get(id) : undefined) ?? messageMode;
   }
   ctx.on('composer/delivery', () => (isRunning(runs.get().run) ? get() : undefined));
   ctx.provide('miniSendingMode', {
-    configuration,
     get,
     set(mode) {
       const id = selection.activeConversation;
       if (!id) return;
       choices.set(id, mode);
       notify();
-    },
-    subscribe(listener, signal) {
-      changes.addEventListener('change', listener, { signal });
-      selection.subscribe(listener, signal);
     },
   });
   ctx.inject(['miniSlots', 'miniSettingsRegistry', 'miniComposer'], registerSendingModeView);

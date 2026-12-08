@@ -19,7 +19,7 @@ export interface ProfileScopes {
   /** Notify configured compositions after membership changes. Lifecycle callbacks only schedule work. */
   changed(address: ScopeAddress): Promise<void>;
   /** Wait for the composition from a runtime handler, subject to cancellation. */
-  prepare(address: ScopeAddress, signal?: AbortSignal): Promise<void>;
+  resolve(address: ScopeAddress, signal?: AbortSignal): Promise<Context>;
   context(address?: ScopeAddress | null): Context;
   address(address: ScopeAddress): readonly ScopeAddress[];
   forget(keys: readonly ScopeAddress[], signal: AbortSignal): Promise<void>;

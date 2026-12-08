@@ -66,7 +66,7 @@ test('native Cordis Config applies defaults and rejects invalid changes before s
   writeFileSync(
     join(folder, 'plugin.js'),
     `
-export const inject = ["harnessPluginSettings","harnessTools"];
+export const inject = ["harnessProfile","harnessTools"];
 
 import { defineConfig } from 'mini-harness/configuration';
 import { readFileSync } from 'node:fs';
@@ -74,12 +74,21 @@ export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.jso
 
 export const apply = (ctx) => {
     const changes = [];
-    ctx.harnessPluginSettings.subscribe('count', (value) => changes.push(value));
+    let previous = ctx.fiber.effectiveConfig.count;
+    ctx.on('internal/update', (candidate) => {
+      if (candidate.count === 6) throw new Error('Rejected by plugin');
+    });
+    ctx.on('profile/committed', () => {
+      const { count } = ctx.fiber.effectiveConfig;
+      if (previous !== count) changes.push(count);
+      previous = count;
+    });
     ctx.effect(() => ctx.harnessTools.register({ name: 'schema_value', access: 'normal', description: 'Fixture', parameters: { type: 'object', properties: {} },
       async execute(changesToSave) {
-        if (Object.keys(changesToSave).length) await ctx.harnessPluginSettings.patch(changesToSave);
-        return { state: 'finished', content: [{ type: 'text', text: ctx.harnessPluginSettings.get('count') + ':' +
-          ctx.harnessPluginSettings.get('options').enabled + ':' + changes.join(',') }] };
+        if (Object.keys(changesToSave).length) await ctx.harnessProfile.patchConfig(['schema'], changesToSave);
+        const { count, options } = ctx.fiber.effectiveConfig;
+        return { state: 'finished', content: [{ type: 'text', text: count + ':' +
+          options.enabled + ':' + changes.join(',') }] };
       }
     }));
   };
@@ -87,7 +96,7 @@ export const apply = (ctx) => {
   );
   await runtime.start();
   await runtime.configuration.update({
-    plugins: [{ id: 'schema', module: '../../plugins/schema/plugin.js', disabled: false, live: true }],
+    plugins: [{ id: 'schema', module: '../../plugins/schema/plugin.js', disabled: false }],
   });
   const item = await runtime.ctx.harnessSessions.create();
   const tool = expectPresent(
@@ -106,6 +115,7 @@ export const apply = (ctx) => {
     options: { enabled: false },
   });
   await assert.rejects(runTool(tool, 'rejected-semantics', { count: 5 }), /Five is reserved/);
+  await assert.rejects(runTool(tool, 'rejected-update', { count: 6 }), /Rejected by plugin/);
   assert.deepEqual(storedProfile(paths).plugins.find(({ id }) => id === 'schema')?.config, {
     count: 7,
     options: { enabled: false },
@@ -259,7 +269,6 @@ test('disabled optional builtins cannot block boot or reload because their confi
     include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml'],
     plugins: [
       { id: 'conversation-title', disabled: true },
-      { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
       { id: 'subagents', disabled: true, config: { maxDepth: 100 } },
     ],
   });
@@ -399,7 +408,7 @@ export const apply = (ctx) => {
       ],
     });
   assert.equal((await toggle(true)).status, 200);
-  await app.runtime.ctx.harnessProfileScopes.prepare(scope);
+  await app.runtime.ctx.harnessProfileScopes.resolve(scope);
   const current = request('/extensions/drain/wait');
   const currentScope = request('/scoped-drain/wait', 'POST', {});
   const bodyStatus = new Promise<number | undefined>((resolve, reject) => {
@@ -487,9 +496,7 @@ test('an update cannot await another Profile transaction from a live callback', 
   );
   const { configuration, loader } = app.runtime;
   await configuration.update({
-    plugins: [
-      { id: 'reentrant', module: '../../plugins/reentrant/plugin.js', live: true, config: { value: 1 } },
-    ],
+    plugins: [{ id: 'reentrant', module: '../../plugins/reentrant/plugin.js', config: { value: 1 } }],
   });
   await assert.rejects(
     configuration.update({ plugins: [{ id: 'reentrant', config: { recursive: true } }] }),

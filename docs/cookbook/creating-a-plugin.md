@@ -50,7 +50,7 @@ Open the printed URL. Plugins should show both entries as active. An authenticat
 
 ## 4. Check configuration and cleanup
 
-While the example runs, send an authenticated `PATCH /api/settings` request with `{"plugins":[{"id":"greeting-service","config":{"prefix":"Hi"}}]}`. The non-live provider restarts and Cordis remounts the route consumer. Disable the provider from the Plugins page. The consumer waits for its dependency and its route disappears. Re-enable the provider to restore the service and route. Finally run `node dist/bin/mini-harness.js stop`.
+While the example runs, send an authenticated `PATCH /api/settings` request with `{"plugins":[{"id":"greeting-service","config":{"prefix":"Hi"}}]}`. The provider restarts and Cordis remounts the route consumer. Disable the provider from the Plugins page. The consumer waits for its dependency and its route disappears. Re-enable the provider to restore the service and route. Finally run `node dist/bin/mini-harness.js stop`.
 
 The existing [composition tests](../../test/plugins/composition.test.ts) exercise these examples, including replacement and disposal. When adapting them, check the corresponding visible behavior and failure path rather than adding a second lifecycle mechanism.
 

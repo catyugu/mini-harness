@@ -30,7 +30,6 @@ interface Drafts {
 export function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
   const { miniSelection: selection, miniRunProjection: runs, miniSessions: sessions } = ctx;
-  const changes = new EventTarget();
   const commands = new CommandRegistry(),
     completions = new Map<string, Completer>();
   const blank = (): Draft => ({ options: {}, text: '', attachments: [], version: 0, loading: 0 });
@@ -58,7 +57,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   let snapshot: { owner: Draft; value: ComposerDraft } | undefined;
   function change(focus = false) {
     snapshot = undefined;
-    changes.dispatchEvent(new CustomEvent('change', { detail: focus }));
+    void ctx.parallel('composer/changed', focus).catch((error) => ctx.logger.error(error));
   }
   function changed(current: Draft, focus = false) {
     current.version++;
@@ -69,14 +68,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     delete current.submissionError;
     changed(current, focus);
   }
-  let selected = key();
-  selection.subscribe(() => {
-    const next = key();
-    if (next !== selected) {
-      selected = next;
-      change();
-    }
-  }, signal);
+  ctx.on('selection/changed', () => change());
   sessions.subscribe(() => {
     for (const id of drafts.keys()) {
       if (!id.startsWith('workspace:') && !sessions.find(id)) drafts.delete(id);
@@ -118,8 +110,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (!workspace) throw new Error('Add a workspace before starting a conversation.');
       const origin = 'workspace:' + workspace;
       const owner = entryFor(origin);
-      id = (await sessions.create(workspace)).id;
-      await ctx.parallel('conversation/initialize', workspace, id);
+      const options: Record<string, unknown> = Object.create(null);
+      ctx.emit('conversation/draft-options', workspace, options);
+      id = (await sessions.create(workspace, options)).id;
+      void ctx.parallel('conversation/created', workspace, options).catch((error) => ctx.logger.error(error));
       drafts.set(id, owner);
       drafts.delete(origin);
       if (!visit.aborted) {
@@ -195,15 +189,6 @@ export function createComposerModel(ctx: Context): ComposerModel {
       });
       snapshot = { owner: current, value };
       return value;
-    },
-    subscribe(listener, signal) {
-      changes.addEventListener(
-        'change',
-        (event) => {
-          if (event instanceof CustomEvent) listener(event.detail === true);
-        },
-        { signal },
-      );
     },
     setOptions(options) {
       const current = draft();

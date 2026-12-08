@@ -170,6 +170,10 @@ export async function createMockProvider(
   };
 }
 
+export function recentModelFile(home: string) {
+  return join(home, 'plugin-data', 'recent-model', 'application', 'recent-model.json');
+}
+
 export function createFixturePaths(mockUrl: string) {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-e2e-'));
   const cwd = join(root, 'workspace');
@@ -195,6 +199,7 @@ export function createFixturePaths(mockUrl: string) {
       },
     },
   });
+  writeJson(recentModelFile(paths.home), { provider: 'local-mock', id: 'mock-model' });
   const profile = join(paths.home, 'profiles', 'web');
   writeJson(join(profile, 'package.json'), {
     name: 'mini-harness-profile-web',
@@ -203,13 +208,7 @@ export function createFixturePaths(mockUrl: string) {
   });
   writeJson(join(profile, 'cordis.yml'), {
     include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml'],
-    plugins: [
-      { id: 'conversation-title', disabled: true },
-      {
-        id: 'recent-model',
-        config: { model: { provider: 'local-mock', id: 'mock-model' } },
-      },
-    ],
+    plugins: [{ id: 'conversation-title', disabled: true }],
   });
   return { root, paths };
 }

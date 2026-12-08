@@ -172,7 +172,7 @@ const setup = (ctx: Context) => {
 
   ctx.effect(() => ctx.miniSlots.register('header.context', trail));
   ctx.effect(() => ctx.miniSlots.register('header.actions', container));
-  selection.subscribe(render, signal);
+  ctx.on('selection/changed', render);
   sessions.subscribe(render, signal);
   render();
   const timer = setInterval(() => {

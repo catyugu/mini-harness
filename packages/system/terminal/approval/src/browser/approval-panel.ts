@@ -1,3 +1,4 @@
+import { onView } from '@mini-harness/ui-runtime/view-events';
 import { button, iconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { approvalChoices, type PendingApproval } from '../shared/approval.ts';
@@ -84,7 +85,7 @@ export function mountApprovals(ctx: Context, signal: AbortSignal) {
     list.hidden = cards.size === 0;
   }
   approvals.subscribe(render, signal);
-  selection.subscribe(render, signal);
+  onView(ctx, signal, 'selection/changed', render);
   render();
   return panel;
 }

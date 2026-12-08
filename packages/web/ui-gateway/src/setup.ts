@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { BrowserBootstrap } from '@mini-harness/ui-runtime/bootstrap';
+import type { BrowserProfile } from '@mini-harness/ui-runtime/bootstrap';
 import type { Context, Fiber } from 'mini-harness/cordis';
 import { eventStream } from '@mini-harness/transport/http';
 import { browserPublication, publicConfig, type Asset } from './browser-assets.ts';
@@ -8,7 +8,7 @@ import { browserPublication, publicConfig, type Asset } from './browser-assets.t
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessGateway: {
-      bootstrap(): BrowserBootstrap;
+      bootstrap(): BrowserProfile;
       asset(pathname: string): Asset | undefined;
     };
   }
@@ -18,6 +18,7 @@ export function setup(ctx: Context) {
   const loader = ctx.harnessLoader;
   const changes = ctx.harnessChanges;
   let publication: ReturnType<typeof browserPublication> = { bootstrap: { ui: [] }, assets: new Map() };
+  let revision = 0;
   let queued = false;
   const signal = ctx.fiber.signal;
   function refresh(graphSettled = false) {
@@ -25,7 +26,10 @@ export function setup(ctx: Context) {
     const next = browserPublication(ctx);
     const changed = !isDeepStrictEqual(publication.bootstrap, next.bootstrap);
     publication = next;
-    if (changed || graphSettled) changes.invalidate('plugins');
+    if (changed || graphSettled) {
+      revision++;
+      changes.invalidate('plugins');
+    }
   }
   function refreshAfterStatus(fiber: Fiber) {
     const id = fiber.entry?.options.id;
@@ -42,7 +46,7 @@ export function setup(ctx: Context) {
   ctx.on('internal/status', refreshAfterStatus, { global: true });
   ctx.on('loader/settled', () => refresh(true));
 
-  const bootstrap = () => structuredClone(publication.bootstrap);
+  const bootstrap = (): BrowserProfile => structuredClone({ ...publication.bootstrap, revision });
   ctx.provide('harnessGateway', { bootstrap, asset: (pathname) => publication.assets.get(pathname) });
   ctx.effect(() => ctx.harnessRoutes.register('GET', '/api/bootstrap', bootstrap));
   ctx.effect(() =>
@@ -63,7 +67,7 @@ export function setup(ctx: Context) {
       )
         throw new DomainError('invalid_input', 'Only public plugin settings can be edited here');
       await ctx.harnessProfile.patchConfig([id], config as Record<string, unknown>, signal);
-      return { ok: true };
+      return bootstrap();
     }),
   );
   ctx.effect(() =>

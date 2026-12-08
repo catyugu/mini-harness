@@ -11,8 +11,8 @@ export default {
   provide: ['miniSessions', 'miniSelection', 'miniMessages', 'miniRunProjection', 'miniComposer'],
   async apply(ctx: Context) {
     await setupSessionData(ctx);
-    ctx.provide('miniSelection', new Selection(ctx.miniSessions, ctx.miniWorkspaces, ctx.fiber.signal));
-    ctx.provide('miniMessages', new MessageExtensions());
+    ctx.provide('miniSelection', new Selection(ctx));
+    ctx.provide('miniMessages', new MessageExtensions(ctx));
     ctx.provide('miniRunProjection', createRunProjection(ctx));
     ctx.provide('miniComposer', createComposerModel(ctx));
     ctx.inject(['miniTabs'], syncWorkspaceTabs);

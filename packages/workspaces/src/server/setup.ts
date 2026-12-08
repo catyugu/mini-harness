@@ -10,6 +10,7 @@ export function setup(ctx: Context) {
     membership(id) {
       void ctx.harnessProfileScopes.changed(`workspace:${id}`).catch((error) => ctx.logger.error(error));
     },
+    deleteSessions: async (id) => (await ctx.serial('workspace/delete-sessions', id)) ?? [],
     forgetScope: (id) => ctx.harnessProfileScopes.forget([`workspace:${id}`], lifetime),
     assertRemovable: () => ctx.harnessProfile.assertWritable(),
   });

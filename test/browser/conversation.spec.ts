@@ -235,11 +235,15 @@ export function apply(ctx) {
     },
   });
   await page.goto(host.url + '/#token=' + host.token);
-  const permission = page.waitForResponse(
-    (response) => response.request().method() === 'PATCH' && response.url().endsWith('/permissions'),
+  const session = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/sessions'),
   );
   await page.getByRole('button', { name: 'Send from replacement' }).click();
-  expect(await (await permission).json()).toBe('readOnly');
+  const { id } = await (await session).json();
+  const permission = await page.request.get(host.url + '/api/sessions/' + id + '/permissions', {
+    headers: { Authorization: 'Bearer ' + host.token },
+  });
+  expect(await permission.json()).toBe('readOnly');
   await expect(page.getByRole('status').filter({ hasText: 'Mock response' })).toBeVisible();
   await expect(page.locator('[data-sending-mode]')).toHaveAttribute('data-sending-mode', 'interrupt');
 });

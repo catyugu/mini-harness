@@ -51,7 +51,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.deepEqual(saved.include, supplied.include);
     assert.deepEqual(
       saved.plugins.map(({ id }: { id: string }) => id),
-      ['conversation-title', 'recent-model', 'plugins', 'layout', 'file-preview'],
+      ['conversation-title', 'plugins', 'layout', 'file-preview'],
     );
   } finally {
     await app.close();

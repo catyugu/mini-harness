@@ -1,4 +1,4 @@
-import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
+import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
 
 export interface SettingsSection {
@@ -10,7 +10,7 @@ export interface SettingsSection {
 
 export interface SettingsContext {
   readonly signal: AbortSignal;
-  readonly configuration: PluginConfiguration;
+  readonly configuration: BrowserPluginSettings;
   /** Keep a control synchronized and return its inline error status. */
   bind<T>(
     control: HTMLInputElement | HTMLSelectElement,
@@ -46,7 +46,7 @@ declare module 'mini-harness/cordis' {
       register(
         owner: string,
         contribution: SettingsContribution,
-        configuration: PluginConfiguration,
+        configuration: BrowserPluginSettings,
       ): () => void;
       /** Register the configuration view for the owning browser Entry. */
       registerPlugin(owner: string, render: PluginSettingsRenderer): () => void;

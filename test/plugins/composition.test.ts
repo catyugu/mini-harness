@@ -225,7 +225,7 @@ export const apply = (ctx, config) => {
   );
   assert.ok(existsSync(join(instance, 'seen.json')));
   for (const id of [parent.id, child.id, sibling.id, outside.id])
-    await app.runtime.ctx.harnessProfileScopes.prepare(`session:${id}`);
+    await app.runtime.ctx.harnessProfileScopes.resolve(`session:${id}`);
   const tools = app.runtime.ctx.harnessTools;
   const names = (id: string) =>
     tools
@@ -336,7 +336,7 @@ export const apply = (ctx) => {
     ).status,
     200,
   );
-  await ctx.harnessProfileScopes.prepare(`session:${child.id}`);
+  await ctx.harnessProfileScopes.resolve(`session:${child.id}`);
   assert.throws(() => runTool(original, 'old', { path: 'README.md' }), /no longer available/);
   await sendRun(app.runtime.ctx, child.id, 'Continue');
   const sent = expectPresent(mock.requests.at(-1), 'request with tools');
@@ -481,7 +481,7 @@ export const apply = (ctx, config) => { ctx.effect(() => ctx.harnessModels.regis
   assert.equal(await sendRun(app.runtime.ctx, sibling.id, 'Sibling task'), 'Mock response');
   assert.equal(mock.requests.length, 1);
   assert.deepEqual(
-    app.runtime.ctx.harnessProfileScopes.context(`session:${child.id}`).harnessModels.list(),
+    app.runtime.ctx.harnessProfileScopes.context(`session:${child.id}`).get('harnessModels')!.list(),
     app.runtime.ctx.harnessModels.list(),
   );
   assert.equal(

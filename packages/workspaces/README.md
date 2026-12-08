@@ -17,7 +17,7 @@ export function registerProject(ctx: Context, absolutePath: string) {
 
 Registration canonicalizes an existing absolute directory, reuses its identity if already registered, and persists a new catalog record otherwise. The configuration directory and its descendants cannot be workspace roots. `get` reports a missing workspace; `resolveRoot` verifies that a root still resolves to the registered identity. Consumers should call `assertAvailable` before starting work that must not race workspace removal.
 
-The [server API](src/server/api.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `beforeRemove` registers asynchronous domain cleanup and returns a disposer; `remove` admits and settles the removal in the catalog.
+The [server API](src/server/api.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `remove` reserves the workspace and awaits its Sessions provider through `workspace/delete-sessions` before updating the catalog.
 
 ## Activation and projections
 

@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { fixture } from '../support/api-fixture.ts';
+import { recentModelFile } from '../support/mock-provider.ts';
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish } = await fixture(t);
@@ -89,11 +90,6 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   });
   assert.equal(save.status, 200, JSON.stringify(save.body));
   const model = { provider: 'gui-test', id: 'gui-model' };
-  assert.equal(
-    (await request('/settings', 'PATCH', { plugins: [{ id: 'recent-model', config: { model } }] })).status,
-    200,
-  );
-  assert.deepEqual((await request('/models')).body.recent, model);
   assert.equal((await request('/settings/plugins/theme', 'PATCH', { appearance: 'lavender' })).status, 400);
   assert.equal(
     (await request('/settings/plugins/theme', 'PATCH', { model: { provider: '', id: '' } })).status,
@@ -115,6 +111,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
       await request('/sessions/' + session.id + '/runs', 'POST', {
         target: { leafId: null },
         message: 'Read the image and text',
+        model,
         attachments: [
           { name: 'one.png', mimeType: 'image/png', data: png },
           {
@@ -128,6 +125,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     202,
   );
   assert.equal((await finish(session.id)).body.run.state, 'completed');
+  assert.deepEqual((await request('/models')).body.recent, model);
   assert.match(JSON.stringify(mock.requests.at(-1)), /ATTACHED CONTENT/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /image_url/);
   const history = (await request('/sessions/' + session.id + '/history')).body;
@@ -179,10 +177,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     failObserver();
   }
   assert.deepEqual((await request('/models')).body.recent, null);
-  assert.deepEqual(
-    app.runtime.settings.plugins.find(({ id }) => id === 'recent-model')?.config?.model,
-    model,
-  );
+  assert.deepEqual(JSON.parse(readFileSync(recentModelFile(paths.home), 'utf8')), model);
   assert.equal(
     (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),
     false,

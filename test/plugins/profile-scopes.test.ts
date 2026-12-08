@@ -13,7 +13,6 @@ import {
   scopeChainOf,
   scopeOf,
   scopeTarget,
-  setScopeParent,
   tagScope,
 } from '@mini-harness/plugin-api/scopes';
 
@@ -82,9 +81,9 @@ const replacement = (value: string, fail = false) => ({
 
 test('scope groups inherit the nearest configured ancestor and roll back a failed replacement', async (t) => {
   const workspace = createScopeKey();
-  const parent = createScopeKey(workspace);
-  const child = createScopeKey(parent);
-  const sibling = createScopeKey(workspace);
+  const parent = createScopeKey(() => workspace);
+  const child = createScopeKey(() => parent);
+  const sibling = createScopeKey(() => workspace);
   const keys = new Map([
     ['parent', parent],
     ['child', child],
@@ -181,7 +180,7 @@ test('late members and namespace owners mount configured descendants without rem
         inject: ['harnessProfileScopes'],
         async apply(owner) {
           await assert.rejects(
-            owner.harnessProfileScopes.prepare('task:child'),
+            owner.harnessProfileScopes.resolve('task:child'),
             /cannot wait for scope composition/,
           );
           await owner.harnessProfileScopes.changed('task:child');
@@ -200,7 +199,7 @@ test('late members and namespace owners mount configured descendants without rem
   const scopes = ctx.harnessProfileScopes;
   const model = () => scopes.context('task:child').get('greeting');
   const sibling = tree.get('profile-scopes/project:beta/greeting');
-  await assert.rejects(scopes.prepare('project:alpha'), /Plugin scope not found/);
+  await assert.rejects(scopes.resolve('project:alpha'), /Plugin scope not found/);
   assert.equal(tree.get('profile-scopes/task:child/local'), undefined);
 
   // A membership notification can arrive while another Loader turn is active.
@@ -219,11 +218,11 @@ test('late members and namespace owners mount configured descendants without rem
   await entered;
   resources.set('alpha', createScopeKey());
   const changed = scopes.changed('project:alpha');
-  const ready = scopes.prepare('task:child');
+  const ready = scopes.resolve('task:child');
   const settled = Promise.all([blocking, changed, ready]);
   release();
   await settled;
-  await assert.rejects(scopes.prepare('task:child', AbortSignal.abort(new Error('Cancelled'))), /Cancelled/);
+  await assert.rejects(scopes.resolve('task:child', AbortSignal.abort(new Error('Cancelled'))), /Cancelled/);
   assert.equal(model(), 'nested');
   assert.deepEqual(effects, ['mounted']);
   assert.equal(tree.get('profile-scopes/project:beta/greeting'), sibling);
@@ -317,17 +316,16 @@ test('runtime parent rebinding is acyclic and existing event targets use current
   const ctx = new Context();
   const left = createScopeKey();
   const right = createScopeKey();
-  const child = createScopeKey(left);
+  let parent = left;
+  const child = createScopeKey(() => parent);
   const event = Symbol('scope-event');
   const seen: string[] = [];
   tagScope(ctx.extend(), left).on(event, () => seen.push('left'));
   tagScope(ctx.extend(), right).on(event, () => seen.push('right'));
   const target = scopeTarget(ctx, child);
   target.emit(target, event);
-  setScopeParent(child, right);
+  parent = right;
   target.emit(target, event);
   assert.deepEqual(seen, ['left', 'right']);
-  assert.deepEqual(scopeChainOf(child), [child, right]);
-  assert.throws(() => setScopeParent(right, child), /Cyclic scope ancestry/);
   assert.deepEqual(scopeChainOf(child), [child, right]);
 });

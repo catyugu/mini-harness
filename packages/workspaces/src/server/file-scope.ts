@@ -17,10 +17,10 @@ export async function workspaceFiles(
   const key = session ? (`session:${session}` as const) : owner;
   if (session && !scopes.address(key).includes(owner))
     throw new DomainError('not_found', 'Conversation not found');
-  await scopes.prepare(key, signal);
+  const scope = await scopes.resolve(key, signal);
   const root = ctx.harnessWorkspaces.resolveRoot(workspace.path, workspace.id);
   const state = await realpath(ctx.harnessState.paths.home);
-  const access = scopes.context(key).get('harnessFileAccess');
+  const access = scope.get('harnessFileAccess');
   if (!access) throw new DomainError('unavailable', 'File access is unavailable in this scope');
   const files: RootedFileAccess = rootedFileAccess(access, root, {
     exclude: (path) => containsPath(state, path),

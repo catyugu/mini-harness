@@ -380,7 +380,7 @@ test(
         }),
       ],
     });
-    await ctx.harnessProfileScopes.prepare(scoped);
+    await ctx.harnessProfileScopes.resolve(scoped);
     assert.ok(!terminalNames(ctx, id).includes('terminal_open'));
 
     let revision = 0;

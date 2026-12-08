@@ -8,34 +8,18 @@ export function setup(ctx: Context) {
   ctx.effect(function* () {
     yield ctx.harnessProfileScopes.register(owner, 'session', (id) => registry.scopeDescriptor(id));
     const registry = new SessionRegistry(
+      ctx,
       ctx.harnessSessionPersistence,
-      () => ctx.get('harnessWorkspaces'),
       (keys) => ctx.harnessProfileScopes.forget(keys, lifetime),
       () => ctx.harnessProfile.assertWritable(),
-      (id, record) => ctx.bail('session/display-group', id, record),
-      (session, records) => ctx.emit('session/initialize', session, records),
     );
     yield owner.provide('harnessSessions', registry);
     yield async () => {
       await registry.close();
       registry.dispose();
     };
-    ctx.effect(() => {
-      const changed = (event: Event) => {
-        void ctx.harnessProfileScopes
-          .changed(`session:${(event as CustomEvent<string>).detail}`)
-          .catch((error) => ctx.logger.error(error));
-      };
-      registry.events.addEventListener('membership', changed);
-      return () => registry.events.removeEventListener('membership', changed);
-    });
-    ctx.inject(['harnessWorkspaces'], (workspace) => {
-      registry.bindWorkspaces(workspace.harnessWorkspaces);
-      workspace.effect(() => () => registry.bindWorkspaces());
-      workspace.effect(() =>
-        workspace.harnessWorkspaces.beforeRemove((id) => registry.removeWorkspaceSessions(id)),
-      );
-    });
+    ctx.on('session/membership-changed', (id) => ctx.harnessProfileScopes.changed(`session:${id}`));
+    ctx.on('workspace/delete-sessions', (id) => registry.removeWorkspaceSessions(id));
     ctx.on('harness/ready', () => registry.recoverCleanup());
     ctx.on('harness/quiesce', () => registry.close());
   });

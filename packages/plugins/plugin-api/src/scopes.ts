@@ -3,30 +3,24 @@ import { Context } from 'mini-harness/cordis';
 /** Opaque, identity-compared runtime scope. Scope routing is not an access boundary. */
 export type ScopeKey = object;
 const scopeTag = Symbol('mini-harness.scope');
-const parents = new WeakMap<ScopeKey, ScopeKey>();
+const scopeParent = Symbol('mini-harness.scope-parent');
 
-export function createScopeKey(parent?: ScopeKey): ScopeKey {
-  const key = {};
-  if (parent) parents.set(key, parent);
-  return key;
-}
-
-/** Change a runtime relationship explicitly. The topology is always acyclic. */
-export function setScopeParent(key: ScopeKey, parent?: ScopeKey) {
-  if (scopeChainOf(parent).includes(key)) throw new Error('Cyclic scope ancestry');
-  if (parent) parents.set(key, parent);
-  else parents.delete(key);
+export function createScopeKey(parent?: () => ScopeKey | undefined): ScopeKey {
+  return Object.freeze({ [scopeParent]: parent });
 }
 
 export function scopeParentOf(key: ScopeKey) {
-  return parents.get(key);
+  return (key as { [scopeParent]?: () => ScopeKey | undefined })[scopeParent]?.();
 }
 
 /** Nearest scope first. */
 export function scopeChainOf(key?: ScopeKey): ScopeKey[] {
-  const chain: ScopeKey[] = [];
-  for (; key; key = scopeParentOf(key)) chain.push(key);
-  return chain;
+  const chain = new Set<ScopeKey>();
+  for (; key; key = scopeParentOf(key)) {
+    if (chain.has(key)) throw new Error('Cyclic scope ancestry');
+    chain.add(key);
+  }
+  return [...chain];
 }
 
 /** Rank visible contributions by nearest scope, then descending priority. */

@@ -2,13 +2,8 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { Service } from 'mini-harness/cordis';
-import {
-  pluginConfiguration,
-  pluginEntryFiber,
-  type PluginConfiguration,
-} from './shared/plugin-configuration.ts';
+import { pluginEntryFiber } from './shared/plugin-configuration.ts';
 import { entryAddress } from './entry-address.ts';
-import type { ProfileConfigurationStore } from '@mini-harness/cordis-include/profile';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import { protectLocal } from '@mini-harness/platform/local-secret';
 import { readJson, writeJson } from '@mini-harness/platform/json';
@@ -77,46 +72,13 @@ function pluginSecrets(directory: string): PluginSecrets {
 }
 
 export default {
-  inject: ['harnessProfile', 'harnessState'],
-  provide: ['harnessPluginData', 'harnessPluginSecrets', 'harnessPluginSettings'],
-  apply(ctx: Context & { harnessState: { paths: Paths }; harnessProfile: ProfileConfigurationStore }) {
+  inject: ['harnessState'],
+  provide: ['harnessPluginData', 'harnessPluginSecrets'],
+  apply(ctx: Context & { harnessState: { paths: Paths } }) {
     const directory = join(ctx.harnessState.paths.home, 'plugin-data');
-    const profile = ctx.harnessProfile;
     ctx.provide('harnessPluginData', pluginData(directory));
     ctx.provide('harnessPluginSecrets', pluginSecrets(directory));
     ctx.on('profile/scopes-forgotten', (keys) => removeScopeData(directory, keys));
-    const handles = new WeakMap<AbortSignal, PluginConfiguration>();
-    function configuration(caller: Context) {
-      const lifetime = caller.fiber.signal;
-      let handle = handles.get(lifetime);
-      if (!handle) {
-        const { path } = entryAddress(pluginEntryFiber(caller));
-        handle = pluginConfiguration(
-          caller,
-          (config, signal) => profile.patchConfig(path, config, signal),
-          (notify) => caller.on('profile/committed', notify),
-        );
-        handles.set(lifetime, handle);
-      }
-      return handle;
-    }
-    ctx.provide(
-      'harnessPluginSettings',
-      Service.track<PluginConfiguration>({
-        get<T>(key: string) {
-          return configuration(Service.caller(this)).get<T>(key);
-        },
-        patch(values) {
-          return configuration(Service.caller(this)).patch(values);
-        },
-        set(key, value) {
-          return configuration(Service.caller(this)).set(key, value);
-        },
-        subscribe<T>(key: string, listener: (value: T) => void) {
-          return configuration(Service.caller(this)).subscribe(key, listener);
-        },
-      }),
-    );
   },
 };
 

@@ -1,3 +1,4 @@
+import { onView } from '@mini-harness/ui-runtime/view-events';
 import type { Context } from 'mini-harness/cordis';
 import { bindFormSubmit, button, choicePicker, field, icon } from '@mini-harness/ui-components';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
@@ -29,7 +30,9 @@ function registerControl(ctx: Context) {
           },
         );
         const render = () => picker.update(options, mode.get());
-        mode.subscribe(render, signal);
+        onView(ctx, signal, 'conversation/mode-changed', (endpoint) => {
+          if (endpoint === 'approval-mode') render();
+        });
         render();
         return picker.node;
       },
@@ -53,7 +56,7 @@ export function registerApprovals(ctx: Context) {
       remove = undefined;
     }
   };
-  selection.subscribe(render, ctx.fiber.signal);
+  ctx.on('selection/changed', render);
   approvals.subscribe(render, ctx.fiber.signal);
   ctx.effect(() => () => remove?.());
   render();
@@ -96,7 +99,6 @@ export default {
   inject: ['miniSelection', 'miniProjections'],
   provide: ['miniApprovals'],
   async apply(ctx: Context) {
-    ctx.on('internal/update', () => {});
     await setupApprovalData(ctx);
     ctx.inject(['miniSlots'], registerControl);
     ctx.inject(['miniSlots', 'miniRunProjection'], registerApprovals);

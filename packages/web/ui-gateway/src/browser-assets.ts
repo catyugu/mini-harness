@@ -211,7 +211,6 @@ export function browserPublication(ctx: Context) {
         browser: published.browser,
         styles: published.styles,
         config: wireConfig,
-        live: provider.live,
       });
       for (const [url, asset] of published.assets) assets.set(url, asset);
     } catch (error) {

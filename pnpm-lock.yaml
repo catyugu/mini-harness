@@ -513,9 +513,6 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
-      '@mini-harness/platform':
-        specifier: workspace:*
-        version: link:../../platform
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../../plugins/plugin-api
@@ -641,6 +638,9 @@ importers:
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../ui/ui-components
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../web/ui-runtime
 
   packages/skills:
     dependencies:

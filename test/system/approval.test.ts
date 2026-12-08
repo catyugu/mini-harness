@@ -124,6 +124,24 @@ test('the configured default applies only to new conversations', async (t) => {
   assert.deepEqual(sessions.list(), before);
   const fresh = await sessions.create();
   assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'automatic');
+  const published: { id: string; mode: string; access: string }[] = [];
+  t.after(
+    ctx.on('session/membership-changed', (id) => {
+      published.push({
+        id,
+        mode: ctx.harnessApprovals.getMode(id),
+        access: ctx.harnessConversationPermissions.effective(id),
+      });
+    }),
+  );
+  const invalid = await request('/sessions', 'POST', { options: { permissions: 'always' } });
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(published, []);
+  const created = await request('/sessions', 'POST', {
+    options: { 'approval-mode': 'standard', permissions: 'readOnly' },
+  });
+  assert.equal(created.status, 201);
+  assert.deepEqual(published, [{ id: created.body.id, mode: 'standard', access: 'readOnly' }]);
   const oldFork = await sessions.fork({ sessionId: existing.id, entryId: null });
   assert.equal(ctx.harnessApprovals.getMode(oldFork.id), 'standard');
   await app.runtime.configuration.update({

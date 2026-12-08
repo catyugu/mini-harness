@@ -21,7 +21,6 @@ plugins:
     module: mini-harness/plugins/tool-executor
   - id: context-management
     module: mini-harness/plugins/context-management
-    live: true
   - id: prompt
     module: mini-harness/plugins/agent-prompt
   - id: prompt-defaults
@@ -50,7 +49,6 @@ plugins:
     module: mini-harness/plugins/conversation-title
   - id: recent-model
     module: mini-harness/plugins/models
-    live: true
   - id: file-access
     module: mini-harness/plugins/file-access
   - id: files
@@ -61,7 +59,6 @@ plugins:
     module: mini-harness/plugins/background
   - id: subagents
     module: mini-harness/plugins/subagents
-    live: true
   - id: terminal
     module: mini-harness/plugins/terminal
   - id: process

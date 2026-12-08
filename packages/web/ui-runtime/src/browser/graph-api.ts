@@ -1,11 +1,14 @@
-export type BrowserPluginFailures = ReadonlyMap<string, unknown>;
+import type { BrowserProfile } from '../shared/bootstrap.ts';
 
 declare module 'mini-harness/cordis' {
   interface Context {
-    miniSwitch: () => Promise<BrowserPluginFailures>;
-    miniBrowserFailures: {
-      get(id: string): string | undefined;
-      subscribe(listener: () => void, signal: AbortSignal): void;
+    miniBrowserProfile: {
+      apply(profile: BrowserProfile): Promise<ReadonlyMap<string, unknown>>;
+      failure(id: string): string | undefined;
     };
+  }
+  interface Events {
+    'browser/plugin-failures'(): void;
+    'browser/error'(error: Error): void;
   }
 }

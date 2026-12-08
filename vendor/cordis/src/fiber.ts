@@ -15,7 +15,7 @@ declare module './context.ts' {
 
 /** Entry metadata used by core without depending on a particular loader. */
 export interface FiberEntry {
-  readonly options: { id: string, inject?: Inject, live?: boolean }
+  readonly options: { id: string, inject?: Inject }
   prepare?(ctx: Context): void | Promise<void>
   activate?(ctx: Context): void
 }
@@ -862,9 +862,6 @@ export class Fiber {
       restarted = true
       return fiber.restart()
     }
-    const fallback = () => {
-      if (!fiber.entry?.options.live) return restart()
-    }
     const publish = () => {
       if (!restarted && fiber.uid !== null && fiber._configRevision === configRevision
         && fiber._runner.epoch === epoch && fiber.committed === committed) {
@@ -872,7 +869,7 @@ export class Fiber {
       }
     }
     const result = loaded
-      ? fiber.context.waterfall(fiber, 'internal/update', resolved, fallback)
+      ? fiber.context.waterfall(fiber, 'internal/update', resolved, restart)
       : restart()
     // a listener may veto the restart, in which case there is nothing to await
     if (result === undefined) {

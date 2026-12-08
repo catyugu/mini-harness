@@ -125,12 +125,7 @@ export class SlotRegistry {
       throw error;
     }
     for (const [entry, active] of staged) owner.active.set(entry, active);
-    const nodes = entries.map((entry) => {
-      const active = owner.active.get(entry);
-      if (!active) throw new Error('Missing mounted slot contribution');
-      return active.node;
-    });
-    owner.place(nodes);
+    owner.place(entries.map((entry) => owner.active.get(entry)!.node));
   }
 }
 

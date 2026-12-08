@@ -1,21 +1,17 @@
-import type { SessionsData } from './session-data/api.ts';
-import type { WorkspacesData } from '@mini-harness/workspaces/browser/api';
+import type { Context } from 'mini-harness/cordis';
 
 const workspaceKey = 'mini-harness-workspace';
 const sessionKey = 'mini-harness-active';
 
 export class Selection {
-  private readonly changes = new EventTarget();
   private workspace = localStorage.getItem(workspaceKey) ?? undefined;
   private conversation: string | undefined;
   private visit = new AbortController();
   private readonly deletions = new Set<ReadonlySet<string>>();
 
-  constructor(
-    private readonly sessions: SessionsData,
-    private readonly workspaces: WorkspacesData,
-    lifetime: AbortSignal,
-  ) {
+  constructor(private readonly ctx: Context) {
+    const { miniSessions: sessions, miniWorkspaces: workspaces } = ctx;
+    const lifetime = ctx.fiber.signal;
     const remembered = sessionStorage.getItem(sessionKey);
     this.reconcile();
     const available = sessions.get().filter(({ workspaceId }) => this.hasWorkspace(workspaceId));
@@ -28,7 +24,7 @@ export class Selection {
 
     sessions.subscribe(this.reconcile, lifetime);
     workspaces.subscribe(this.reconcile, lifetime);
-    lifetime.addEventListener('abort', () => this.visit.abort(), { once: true });
+    ctx.effect(() => () => this.visit.abort());
   }
 
   get selectedWorkspace() {
@@ -48,12 +44,12 @@ export class Selection {
   }
 
   selectWorkspace(id: string) {
-    if (!this.workspaces.find(id)) throw new Error('Workspace not found');
+    if (!this.ctx.miniWorkspaces.find(id)) throw new Error('Workspace not found');
     if (this.workspace !== id) this.set(id, undefined);
   }
 
   selectConversation(id: string) {
-    const session = this.sessions.find(id);
+    const session = this.ctx.miniSessions.find(id);
     if (!session || !this.hasWorkspace(session.workspaceId)) throw new Error('Conversation not found');
     if (!this.isDeleting(id)) this.set(session.workspaceId ?? undefined, id);
   }
@@ -63,7 +59,7 @@ export class Selection {
     this.deletions.add(deletion);
     if (this.conversation && this.isDeleting(this.conversation)) this.clearConversation();
     try {
-      await this.sessions.remove(ids);
+      await this.ctx.miniSessions.remove(ids);
     } finally {
       this.deletions.delete(deletion);
     }
@@ -73,29 +69,29 @@ export class Selection {
     this.set(this.workspace, undefined, true);
   }
 
-  subscribe(listener: () => void, signal: AbortSignal) {
-    this.changes.addEventListener('change', listener, { signal });
-  }
-
   private isDeleting(id: string) {
     if (!this.deletions.size) return false;
-    for (let current: string | null = id; current; current = this.sessions.find(current)?.ownerId ?? null) {
+    for (
+      let current: string | null = id;
+      current;
+      current = this.ctx.miniSessions.find(current)?.ownerId ?? null
+    ) {
       for (const deletion of this.deletions) if (deletion.has(current)) return true;
     }
     return false;
   }
 
   private hasWorkspace(workspace: string | null) {
-    return workspace === null || !!this.workspaces.find(workspace);
+    return workspace === null || !!this.ctx.miniWorkspaces.find(workspace);
   }
 
   private reconcile = () => {
-    const active = this.sessions.find(this.conversation);
+    const active = this.ctx.miniSessions.find(this.conversation);
     if (active && this.hasWorkspace(active.workspaceId)) {
       this.set(active.workspaceId ?? undefined, active.id);
     } else {
-      const workspace = this.workspace && this.workspaces.find(this.workspace);
-      this.set(workspace ? workspace.id : this.workspaces.get()[0]?.id, undefined);
+      const workspace = this.workspace && this.ctx.miniWorkspaces.find(this.workspace);
+      this.set(workspace ? workspace.id : this.ctx.miniWorkspaces.get()[0]?.id, undefined);
     }
   };
 
@@ -110,11 +106,14 @@ export class Selection {
     if (conversation) sessionStorage.setItem(sessionKey, conversation);
     else sessionStorage.removeItem(sessionKey);
     previous.abort();
-    this.changes.dispatchEvent(new Event('change'));
+    void this.ctx.parallel('selection/changed').catch((error) => this.ctx.logger.error(error));
   }
 }
 
 declare module 'mini-harness/cordis' {
+  interface Events {
+    'selection/changed'(): void;
+  }
   interface Context {
     miniSelection: Selection;
   }

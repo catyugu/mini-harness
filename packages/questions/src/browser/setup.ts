@@ -1,3 +1,4 @@
+import { onView } from '@mini-harness/ui-runtime/view-events';
 import { button, field } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/conversation/browser/composer-api';
@@ -35,7 +36,6 @@ function registerSettings(ctx: Context) {
 }
 
 async function setup(ctx: Context) {
-  ctx.on('internal/update', () => {});
   const { miniSelection: selection } = ctx;
   const signal = ctx.fiber.signal;
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/questions';
@@ -53,7 +53,7 @@ async function setup(ctx: Context) {
   });
   const refresh = () => void store.refresh().catch((error) => ctx.emit('conversation/feedback', error));
   const drafts = new Map<string, Map<string, Draft>>();
-  selection.subscribe(refresh, signal);
+  ctx.on('selection/changed', refresh);
   ctx.miniSessions.subscribe(() => {
     for (const id of drafts.keys()) if (!ctx.miniSessions.find(id)) drafts.delete(id);
   }, signal);
@@ -121,7 +121,7 @@ async function setup(ctx: Context) {
         list.hidden = !panes.size;
       }
       store.subscribe(render, signal);
-      selection.subscribe(render, signal);
+      onView(ctx, signal, 'selection/changed', render);
       const timer = setInterval(tick, 250);
       signal.addEventListener('abort', () => clearInterval(timer), { once: true });
       render();

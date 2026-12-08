@@ -26,8 +26,8 @@ function stylesheet(href: string, ctx: Context) {
   });
 }
 
-function entry({ id, browser, styles, config, live }: BrowserEntry): EntryOptions {
-  return { id, config, live, module: browser, resources: styles };
+function entry({ id, browser, styles, config }: BrowserEntry): EntryOptions {
+  return { id, config, module: browser, resources: styles };
 }
 
 export function browserModules(ctx: Context) {
@@ -47,13 +47,6 @@ export function browserModules(ctx: Context) {
           failures.set(id, new Error('Browser setup failed: ' + String(error), { cause: error }));
         }
       }
-      for (const { id } of snapshot.ui) if (entries.get(id)?.active) ctx.emit('browser/configured', id);
       return failures;
     });
-}
-
-declare module 'mini-harness/cordis' {
-  interface Events {
-    'browser/configured'(id: string): void;
-  }
 }

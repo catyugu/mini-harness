@@ -42,9 +42,7 @@ Saved keys belong to the `auth.json` credential store and are never returned to 
 
 The `model-selection` entry provides `harnessModelSelection` through `ModelSelectionPolicy` from `mini-harness/models`. Selection prefers explicit options, then the selected branch's model, then the application preference. Conversation Execution consumes this policy rather than owning it.
 
-The optional `harnessModelPreference` tracks the recent application choice. It observes `runs/input-accepted` and remembers the effective model only for an explicit user selection; inherited choices and programmatic inputs do not overwrite it. The browser sees the selection immediately while persistence writes are ordered and drained. The catalog publishes source and adapter changes directly. The preference is available only while its selected model resolves in the application catalog; transient catalog changes do not erase a user choice. Observation failures are logged without failing the committed operation. Persistence failure is reported by that owner without failing an accepted run or provider edit.
-
-The `recent-model` [configuration schema](../model-preference/src/manifest.ts) contains the recent `model`, initially empty. Its entry is live in the base Profile. Profile configuration owns persistence; the Settings UI presents it. Provider endpoint and credential administration is a separate surface.
+The optional `harnessModelPreference` tracks the recent application choice. It observes `runs/input-accepted` and remembers the effective model only for an explicit user selection; inherited choices and programmatic inputs do not overwrite it. The browser reads the current preference, which the plugin persists as private data. The catalog publishes source and adapter changes directly. The preference is available only while its selected model resolves in the application catalog; transient catalog changes do not erase a user choice. Observation failures are logged without failing the committed operation. Persistence failure is reported by that owner without failing an accepted run or provider edit.
 
 ## Verification
 
