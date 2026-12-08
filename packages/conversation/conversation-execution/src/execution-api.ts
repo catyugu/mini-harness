@@ -25,8 +25,7 @@ export type PrepareDelivery = (
 
 export interface RunExecutionInput {
   task: TaskContext;
-  /** Defined only while starting a revision. Null denotes the start of the branch. */
-  revisionParentId?: string | null;
+  revision: { parentId: string | null; expectedLeafId: string | null } | undefined;
   /** Find valid steering input and record failures for invalid inputs along the way. */
   checkSteering(validate: (item: PreparedInput) => unknown): boolean;
   /** Deliver the next input, or pass a mode to drain that mode at an execution boundary. */

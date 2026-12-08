@@ -104,7 +104,7 @@ export interface ConversationExecutionPort {
   ): () => void;
   hasInbox(id: string, messageId: string): boolean;
   queue(id: string): QueueEntry[];
-  cancelQueue(id: string, itemId?: string, signal?: AbortSignal): QueueEntry[];
+  cancelQueue(id: string, itemId?: string): QueueEntry[];
 }
 
 declare module 'mini-harness/cordis' {

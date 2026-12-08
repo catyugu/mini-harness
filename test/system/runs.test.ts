@@ -759,7 +759,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
     attachments: [],
     missing: [],
     model: { provider: 'local-mock', id: 'mock-model' },
-    thinkingLevel: undefined,
+    thinkingLevel: 'default',
   });
   const failedLeaf = log.leafId;
   assert.throws(

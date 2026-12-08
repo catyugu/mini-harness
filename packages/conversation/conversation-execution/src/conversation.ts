@@ -314,13 +314,17 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
     if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
       throw new DomainError('invalid_input', 'Invalid message ID');
-    validateModelOptions(model, thinkingLevel);
+    validateModelOptions(input);
     const { files, ...prepared } = prepareInput(input.message, input.attachments);
     return {
       messageId,
       record: inboxRecord({
         type: 'enqueue',
-        item: { ...prepared, id: messageId, mode, origin, model, thinkingLevel },
+        item: {
+          ...prepared, id: messageId, mode, origin,
+          ...(model !== undefined && { model }),
+          ...(thinkingLevel !== undefined && { thinkingLevel }),
+        },
       }),
       attachments: files,
     };
@@ -598,8 +602,7 @@ export class ConversationExecution implements ConversationExecutionPort {
     return this.registry.inspectLog(id, (log) => inboxProjection(log).queue());
   }
 
-  cancelQueue(id: string, itemId?: string, signal?: AbortSignal) {
-    signal?.throwIfAborted();
+  cancelQueue(id: string, itemId?: string) {
     this.assertOpen();
     return new Inbox(this.registry.log(id)).cancel(itemId);
   }

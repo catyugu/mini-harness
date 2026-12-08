@@ -24,7 +24,7 @@ import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
 import {
   prepareModelMessages,
-  resolveThinking,
+  assertThinking,
   selectModel,
   assertImageInput,
 } from '@mini-harness/models/selection';
@@ -64,7 +64,7 @@ async function runAgent(
 ): Promise<void> {
   const {
     task: { signal, id: runId, waitFor },
-    revisionParentId,
+    revision,
     emit,
   } = options;
   const { harnessModels: models, harnessAgent: agent, harnessToolExecutor: executeTools } = ctx;
@@ -74,7 +74,7 @@ async function runAgent(
   const selection = (item: PreparedInput, leafId = log.leafId) => {
     const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
     const { capabilities } = selectModel(models, [selected.model]);
-    resolveThinking(capabilities, selected.thinkingLevel);
+    assertThinking(capabilities, selected.thinkingLevel);
     assertImageInput(capabilities, item.images.length);
     return { selected, capabilities };
   };
@@ -109,10 +109,10 @@ async function runAgent(
 
   const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
   const first = await options.deliver({
-    prepare: (item) => prepare(item, selection(item, revisionParentId)),
+    prepare: (item) => prepare(item, selection(item, revision ? revision.parentId : log.leafId)),
   });
   if (!first) return;
-  if (revisionParentId === undefined)
+  if (!revision)
     while (await options.deliver({ mode: 'interrupt', prepare: prepareInput })) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
@@ -162,11 +162,11 @@ async function runAgent(
         ...(protocol ? protocol.present(systemPrompt, schemas, step) : { systemPrompt, tools: schemas }),
         model,
         messages,
-        thinkingLevel,
+        ...(thinkingLevel !== null && { thinkingLevel }),
       },
       preparation,
     );
-    resolveThinking(capabilities, request.thinkingLevel);
+    assertThinking(capabilities, request.thinkingLevel ?? null);
     const observers = ctx.events.listeners('runs/tool-activity', target);
     const source = Object.freeze({ sessionId: id, runId });
     const publishTool = (activity: ToolActivity) => {

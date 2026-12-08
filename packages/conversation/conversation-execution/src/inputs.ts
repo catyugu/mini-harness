@@ -46,13 +46,13 @@ export function prepareRevision(
   const attached = input.attachments ?? [];
   if (!Array.isArray(attached)) throw new DomainError('invalid_input', 'Invalid attachments');
   const attachments = [...target.images.filter((_, index) => !removed.includes(index)), ...attached];
-  validateModelOptions(input.model, input.thinkingLevel);
+  validateModelOptions(input);
   return {
     input: {
       ...prepareSubmission(registry, log.sessionId, input.message, attachments),
       origin: { source: 'user' },
-      model: input.model,
-      thinkingLevel: input.thinkingLevel,
+      ...(input.model !== undefined && { model: input.model }),
+      ...(input.thinkingLevel !== undefined && { thinkingLevel: input.thinkingLevel }),
     },
     revision: { parentId: target.parentId, expectedLeafId: input.expectedLeafId },
   };
@@ -62,8 +62,13 @@ function retrySubmission(registry: Sessions, run: RunInfo) {
   const { sessionId, inputEntryId } = run;
   if (inputEntryId === null) return registry.inspectLog(sessionId, (log) => failedSubmission(log, run.id));
   const input = transcriptMessage(registry.entry(sessionId, inputEntryId));
-  if (isUserRecord(input) && input.runId === run.id)
-    return { original: input.presentation, ...input.selection };
+  if (isUserRecord(input) && input.runId === run.id) {
+    const { selection } = input;
+    return {
+      original: input.presentation,
+      ...(selection && { model: selection.model, thinkingLevel: selection.thinkingLevel ?? 'default' as const }),
+    };
+  }
 }
 
 export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | undefined {
@@ -81,7 +86,7 @@ export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | und
     message: original.userText,
     attachments,
     missing,
-    model,
-    thinkingLevel,
+    ...(model !== undefined && { model }),
+    ...(thinkingLevel !== undefined && { thinkingLevel }),
   };
 }

@@ -112,9 +112,9 @@ async function fixture(
       emit: (event: RunStreamEvent) => void,
       options: {
         signal: AbortSignal;
-        choice?: InboxItem['model'];
+        choice?: NonNullable<InboxItem['model']>;
         images?: InboxItem['images'];
-        thinkingLevel?: InboxItem['thinkingLevel'];
+        thinkingLevel?: NonNullable<InboxItem['thinkingLevel']>;
       },
     ) {
       const log = sessions.log(record.id);
@@ -125,8 +125,8 @@ async function fixture(
         original: { userText: text, attachments: [] },
         text,
         images: options.images ?? [],
-        model: options.choice,
-        thinkingLevel: options.thinkingLevel,
+        ...(options.choice && { model: options.choice }),
+        ...(options.thinkingLevel !== undefined && { thinkingLevel: options.thinkingLevel }),
       });
       const fiber = ctx.isolate('harnessRunRecords').plugin({
         provide: ['harnessRunRecords'],
@@ -164,11 +164,10 @@ function queueInput(
   id: string,
   text: string,
   mode: InboxItem['mode'],
-  attachments?: Attachment[],
-  options?: Pick<InboxItem, 'model' | 'thinkingLevel'>,
+  { attachments = [], ...options }: Pick<InboxItem, 'model' | 'thinkingLevel'> & { attachments?: Attachment[] } = {},
 ) {
   const log = sessions.log(id);
-  const model = options?.model ?? projectTimeline(log).model;
+  const model = options.model ?? projectTimeline(log).model;
   const { files, ...prepared } = prepareInput(text, attachments);
   sessions.storeAttachments(id, files);
   new Inbox(log).enqueue({
@@ -177,7 +176,7 @@ function queueInput(
     origin: { source: 'user' },
     ...prepared,
     ...options,
-    model,
+    ...(model && { model }),
   });
   return new Inbox(log).queue();
 }
@@ -448,12 +447,8 @@ test('identical queued text preserves each attachment identity and is delivered 
   });
   await ready;
   const data = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
-  await queueInput(sessions, record.id, 'Same text', 'queue', [
-    { name: 'first.png', mimeType: 'image/png', data },
-  ]);
-  await queueInput(sessions, record.id, 'Same text', 'queue', [
-    { name: 'second.png', mimeType: 'image/png', data },
-  ]);
+  await queueInput(sessions, record.id, 'Same text', 'queue', { attachments: [{ name: 'first.png', mimeType: 'image/png', data }] });
+  await queueInput(sessions, record.id, 'Same text', 'queue', { attachments: [{ name: 'second.png', mimeType: 'image/png', data }] });
   release();
   await run;
   const users = projectTimeline(sessions.log(record.id))
@@ -538,11 +533,11 @@ test('steered and queued inputs apply the selected model and thinking level at d
     thinkingLevel: 'high',
   });
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
-  await queueInput(sessions, record.id, 'Switch to a reasoning model', 'queue', undefined, {
+  await queueInput(sessions, record.id, 'Switch to a reasoning model', 'queue', {
     model: { ...model, id: 'reasoning-model' },
     thinkingLevel: 'high',
   });
-  await queueInput(sessions, record.id, 'Switch model', 'queue', undefined, {
+  await queueInput(sessions, record.id, 'Switch model', 'queue', {
     model: { ...model, id: 'new-model' },
   });
   const queue = await queueInput(sessions, record.id, 'Cancel me', 'queue');

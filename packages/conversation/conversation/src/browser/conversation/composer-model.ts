@@ -361,8 +361,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
             current.text = submission.message;
             current.attachments = submission.attachments;
             current.options = {
-              model: submission.model,
-              thinkingLevel: submission.thinkingLevel,
+              ...(submission.model !== undefined && { model: submission.model }),
+              ...(submission.thinkingLevel !== undefined && { thinkingLevel: submission.thinkingLevel }),
               ...current.options,
             };
             edited(current, true);
