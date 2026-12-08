@@ -47,7 +47,10 @@ export class ToolRegistry implements ToolPort {
       const candidate = layer.get(name);
       if (!candidate || candidate.signal.aborted) continue;
       const { definition } = candidate;
-      if (!('resolve' in definition) || (resourceId !== undefined && (definition.visible?.(resourceId) ?? true)))
+      if (
+        !('resolve' in definition) ||
+        (resourceId !== undefined && (definition.visible?.(resourceId) ?? true))
+      )
         return candidate;
     }
   }
@@ -75,7 +78,12 @@ export class ToolRegistry implements ToolPort {
       if (allowed()) {
         available.push({
           ...tool,
-          binding: { provider: owner, signal, available: () => this.selected(name, selection) === selected, allowed },
+          binding: {
+            provider: owner,
+            signal,
+            available: () => this.selected(name, selection) === selected,
+            allowed,
+          },
         });
       }
     }

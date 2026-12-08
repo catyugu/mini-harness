@@ -132,17 +132,20 @@ const plugin: Plugin.Object = {
         async available() {
           const caller = Service.caller(this);
           const lists = await Promise.all(
-            visible(caller).filter((entry) => 'source' in entry).map(async (entry) => {
-              try {
-                const list = await entry.owner.fiber.run(
-                  () => entry.source.available?.() ?? entry.source.list(), entry.signal,
-                );
-                return [entry, list] as const;
-              } catch (error) {
-                if (!entry.signal.aborted) throw error;
-                return [entry, [] as ModelSummary[]] as const;
-              }
-            }),
+            visible(caller)
+              .filter((entry) => 'source' in entry)
+              .map(async (entry) => {
+                try {
+                  const list = await entry.owner.fiber.run(
+                    () => entry.source.available?.() ?? entry.source.list(),
+                    entry.signal,
+                  );
+                  return [entry, list] as const;
+                } catch (error) {
+                  if (!entry.signal.aborted) throw error;
+                  return [entry, [] as ModelSummary[]] as const;
+                }
+              }),
           );
           return Array.from(models(visible(caller), new Map(lists)), ({ model }) => model);
         },

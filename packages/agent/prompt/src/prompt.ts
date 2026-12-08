@@ -34,9 +34,7 @@ export class Prompt implements PromptPort {
     const scope = scopeOf(Service.caller(this));
     const sections = new Map<string, Section>();
     for (const layer of this.sections.chain(scope)) {
-      const candidates = [...layer.values()].filter(
-        ({ signal, id }) => !signal.aborted && !sections.has(id),
-      );
+      const candidates = [...layer.values()].filter(({ signal, id }) => !signal.aborted && !sections.has(id));
       candidates.sort((a, b) => b.priority - a.priority);
       for (const item of candidates) {
         const current = sections.get(item.id);
