@@ -775,12 +775,11 @@ test(
       }),
     );
     assert.ok(historical && typeof historical === 'object');
-    assert.deepEqual(historical, {
+    assert.deepEqual(historical, JSON.parse(JSON.stringify({
       sessionId: child.sessionId,
       title: 'Start before disabling',
-      run: saved.run,
-      answer: saved.answer,
-    });
+      ...saved,
+    })));
   },
 );
 

@@ -52,16 +52,16 @@ export interface BranchSelectionInput {
   expectedLeafId: string | null;
 }
 
-export interface Branches {
+export type Branches = {
   leafId: string | null;
   heads: string[];
-}
+};
 
-export interface PreparedSubmission {
+export type PreparedSubmission = {
   messageId: string;
   record: PluginRecord;
   attachments: readonly SessionAttachment[];
-}
+};
 
 type RunPolicy = Pick<TaskOptions, 'pool'>;
 

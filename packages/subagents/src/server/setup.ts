@@ -10,11 +10,11 @@ import { TaskPool } from '@mini-harness/tasks/api';
 import { defineTool, type ToolContext } from '@mini-harness/tools/api';
 import { Type, type Static } from 'typebox';
 
-interface SubagentPolicy {
+type SubagentPolicy = {
   maxDepth: number;
   maxParallel: number;
   model: ModelChoice | null;
-}
+};
 
 const creationTools = {
   spawn: { label: 'Spawn', context: 'Start a child agent with empty history.' },

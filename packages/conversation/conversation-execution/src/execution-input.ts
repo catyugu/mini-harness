@@ -98,7 +98,7 @@ export async function withExecutionInput(
     },
     async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();
-      let failure: Error | undefined;
+      let rejection: string | undefined;
       for (;;) {
         const revision = pendingRevision;
         if (revision && mode) throw new Error('Deliver the revision before draining the Inbox');
@@ -108,39 +108,34 @@ export async function withExecutionInput(
         const outcome = await atDelivery(async () => {
           if (item && inbox.next(mode)?.id !== item.id) return;
           try {
-            const value = await prepare(input, item?.mode);
-            if ('rejection' in value) return { kind: 'rejected', reason: value.rejection } as const;
-            return { kind: 'prepared', value } as const;
+            return await prepare(input, item?.mode);
           } catch (error) {
-            return { kind: 'failed', error } as const;
+            await atDelivery(() => {
+              if (item) inbox.fail(item, task.id, error);
+            });
+            throw error;
           }
         });
         if (!outcome) continue;
         const delivered = await atDelivery(() => {
-          if (outcome.kind === 'rejected') {
-            const error = new DomainError('invalid_input', outcome.reason);
-            if (!item) throw error;
-            failure = error;
-            inbox.fail(item, task.id, outcome.reason);
-            return;
-          }
-          if (outcome.kind === 'failed') {
-            if (!item) throw outcome.error;
-            failure = outcome.error instanceof Error ? outcome.error : new Error(String(outcome.error));
-            inbox.fail(item, task.id, failure);
+          if (item && inbox.next(mode)?.id !== item.id) return;
+          if ('rejection' in outcome) {
+            if (!item) throw new DomainError('invalid_input', outcome.rejection);
+            rejection = outcome.rejection;
+            inbox.fail(item, task.id, rejection);
             return;
           }
           if (revision) {
             if (pendingRevision !== revision) throw new Error('Revision was already delivered');
             assertNoPendingInput(log);
-          } else if (inbox.next(mode)?.id !== item?.id) return;
-          commit(input, outcome.value, item?.id, revision?.revision);
+          }
+          commit(input, outcome, item?.id, revision?.revision);
           pendingRevision = undefined;
           return input;
         });
         if (delivered) return delivered;
       }
-      if (!mode && failure) throw failure;
+      if (!mode && rejection !== undefined) throw new DomainError('invalid_input', rejection);
     },
     assistant(message, displays) {
       assertActive();

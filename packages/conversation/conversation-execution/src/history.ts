@@ -31,8 +31,8 @@ export function projectTimeline(
     thinkingLevel: ThinkingLevel | null = null;
   let index = 0;
   function advance(before: number) {
-    for (; settlements[index] && settlements[index].seq < before; index++) {
-      const { id, state, error, createdAt, finishedAt } = settlements[index].data;
+    for (let record = settlements[index]; record && record.seq < before; record = settlements[++index]) {
+      const { id, state, error, createdAt, finishedAt } = record.data;
       if (state === 'failed' || state === 'cancelled' || state === 'interrupted')
         timeline.push({ type: 'termination', id, state, error, createdAt, finishedAt });
     }

@@ -21,11 +21,11 @@ import { storedMessage } from './tool-journal.ts';
 export { storedMessage };
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
-export interface MessagePatch<Message = NativeMessage> {
+export type MessagePatch<Message = NativeMessage> = {
   start: number;
   deleteCount: number;
   insert: readonly Message[];
-}
+};
 
 export function applyMessagePatch<Message>(
   messages: Message[],
@@ -51,15 +51,15 @@ export interface ContextReplacement extends MessagePatch {
   preserveSource?: true;
 }
 
-interface SourcedMessage {
+type SourcedMessage = {
   readonly entryId: string;
   readonly message: NativeMessage;
-}
+};
 
-export interface SessionContext {
+export type SessionContext = {
   readonly leafId: string | null;
   readonly entries: readonly SourcedMessage[];
-}
+};
 
 interface ContextSplice {
   replacements: readonly ContextReplacement[];
