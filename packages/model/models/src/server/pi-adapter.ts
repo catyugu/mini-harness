@@ -215,6 +215,7 @@ function toProviderMessage(message: NativeMessage, selected: Model<Api>): Messag
   return {
     ...providerData,
     ...native,
+    content: structuredClone([...message.content]),
     api: String(providerData?.api ?? selected.api),
     provider: native.provider ?? selected.provider,
     model: native.model ?? selected.id,

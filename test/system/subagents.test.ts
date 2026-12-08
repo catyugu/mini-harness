@@ -794,6 +794,7 @@ test('restart projects an unknown creation outcome without starting another chil
       runId: 'interrupted-run',
       message: {
         role: 'assistant',
+        provider: undefined,
         model: undefined,
         usage: undefined,
         errorMessage: undefined,
