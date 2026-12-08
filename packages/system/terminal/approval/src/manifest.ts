@@ -31,12 +31,10 @@ export const metadata = { publicConfig: ['defaultMode', 'timeoutMs'] };
 
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
-  let config = ctx.fiber.effectiveConfig as ApprovalConfig;
-  ctx.on('internal/update', (candidate: ApprovalConfig) => {
-    config = candidate;
-  });
+  const config = () => ctx.fiber.effectiveConfig as ApprovalConfig;
+  ctx.on('internal/update', () => {});
   ctx.on('session/initialize', (_session, records, options) => {
-    const mode = options.has('approval-mode') ? options.get('approval-mode') : config.defaultMode;
+    const mode = options.has('approval-mode') ? options.get('approval-mode') : config().defaultMode;
     options.delete('approval-mode');
     if (mode !== 'standard' && mode !== 'automatic')
       throw new DomainError('invalid_input', 'Choose Standard or Automatic approval');
@@ -127,7 +125,7 @@ function setup(ctx: Context) {
           changed(sessionId);
         }
         const abort = () => finish('cancelled');
-        const timer = setTimeout(() => finish('expired'), config.timeoutMs);
+        const timer = setTimeout(() => finish('expired'), config().timeoutMs);
         timer.unref();
         signal.addEventListener('abort', abort, { once: true });
         pending.set(info.id, { key, info, settle });

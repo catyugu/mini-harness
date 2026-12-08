@@ -30,10 +30,7 @@ function formatReply(questions: Question[], answers: Answer[]) {
 }
 
 export function setupQuestions(ctx: Context) {
-  let { waitSeconds } = ctx.fiber.effectiveConfig as { waitSeconds: number };
-  ctx.on('internal/update', (candidate: { waitSeconds: number }) => {
-    waitSeconds = candidate.waitSeconds;
-  });
+  ctx.on('internal/update', () => {});
   const {
     harnessSessions: sessions,
     harnessConversationExecution: execution,
@@ -63,6 +60,7 @@ export function setupQuestions(ctx: Context) {
   function wait(id: string, key: string, signal: AbortSignal): Promise<ToolResult> {
     signal.throwIfAborted();
     if (waiting.has(key)) throw new DomainError('conflict', 'This question is already waiting');
+    const { waitSeconds } = ctx.fiber.effectiveConfig as { waitSeconds: number };
     const deadline = Date.now() + waitSeconds * 1000;
     const notify = () => {
       ctx.emit('conversation/waiting-for-user-changed', id);

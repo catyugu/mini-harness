@@ -362,10 +362,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
 }
 
 function setup(ctx: Context) {
-  let defaults = profileSettings(ctx);
-  ctx.on('internal/update', (candidate: ContextSettings) => {
-    defaults = candidate;
-  });
+  ctx.on('internal/update', () => {});
   ctx.inject(['miniMessages'], (history) => {
     const checkpoint: RecordRenderer = (record) => {
       if (typeof record.content !== 'string') throw new Error('Invalid checkpoint summary');
@@ -376,7 +373,7 @@ function setup(ctx: Context) {
     history.miniMessages.registerRecord('context-management', 'checkpoint', checkpoint);
   });
   ctx.inject(['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'miniSelection'], (stats) =>
-    mountStats(stats, () => defaults),
+    mountStats(stats, () => profileSettings(ctx)),
   );
   ctx.inject(['miniSettingsRegistry', 'miniModels'], (settings) => {
     const configuration = browserPluginSettings(settings);

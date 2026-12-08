@@ -18,16 +18,14 @@ const setup = (ctx: Context) => {
   const choices = new Map<string, MessageMode>();
   const notify = () => ctx.emit('composer/delivery-changed');
   ctx.on('selection/changed', notify);
-  let { messageMode } = ctx.fiber.effectiveConfig as { messageMode: MessageMode };
-  ctx.on('internal/update', (config: { messageMode: MessageMode }) => {
-    messageMode = config.messageMode;
-    notify();
-  });
+  ctx.on('internal/update', () => {});
+  ctx.on('loader/settled', notify);
   sessions.subscribe(() => {
     for (const id of choices.keys()) if (!sessions.find(id)) choices.delete(id);
   }, ctx.fiber.signal);
   function get() {
     const id = selection.activeConversation;
+    const { messageMode } = ctx.fiber.effectiveConfig as { messageMode: MessageMode };
     return (id ? choices.get(id) : undefined) ?? messageMode;
   }
   ctx.on('composer/delivery', () => (isRunning(runs.get().run) ? get() : undefined));

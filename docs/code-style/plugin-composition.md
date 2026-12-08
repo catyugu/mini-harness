@@ -71,7 +71,7 @@ Every mutable state and significant invariant MUST have one authority. Its contr
 - Other plugins mutate state only through the owner. Expose readonly values, snapshots and domain operations rather than writable internal references.
 - Validate external data at the authoritative boundary. Internal operations rely on established contracts; do not duplicate validation or repair state through synchronization between plugins.
 - Nullable types, unions and Boolean flags MUST express real domain semantics, not missing injection, partial initialization or confused lifetime.
-- A cache or projection is not another authority. Define its source, invalidation and reconstruction rules.
+- A cache or projection is not another authority. Define its source, invalidation and reconstruction rules. Read effective configuration from its owning Fiber; do not maintain a second copy through `internal/update`. A listener that handles an update without restarting may retain the activation; a derived view should refresh from the accepted configuration.
 - Do not add generic Entity, Repository, UnitOfWork or StateMachine infrastructure just to enforce these rules.
 
 ## Cross-domain operations and facts

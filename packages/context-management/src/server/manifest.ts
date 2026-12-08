@@ -9,7 +9,7 @@ import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { defineTool } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
-import type { ContextState } from '../shared/state.ts';
+import type { ContextSettings, ContextState } from '../shared/state.ts';
 import { Config, validateSettings } from './config.ts';
 import { configuration, ContextManagement } from './management.ts';
 import { Statistics } from './statistics.ts';
@@ -21,10 +21,8 @@ export const metadata = {
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
   const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
-  let defaults = validateSettings(ctx.fiber.effectiveConfig);
-  ctx.on('internal/update', (candidate) => {
-    defaults = validateSettings(candidate);
-  });
+  const defaults = () => ctx.fiber.effectiveConfig as ContextSettings;
+  ctx.on('internal/update', () => {});
   const namespace = 'context-management/settings';
   const key = 'settings';
   const settings = (id: string) => sessions.pluginRecords(id, namespace, { key })[0]?.data;
@@ -46,7 +44,7 @@ function setup(ctx: Context) {
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
-      configuration(settings(step.sessionId), defaults).settings,
+      configuration(settings(step.sessionId), defaults()).settings,
       step.taskId,
       reason,
     );
@@ -92,7 +90,7 @@ function setup(ctx: Context) {
         log,
         request,
         projectMessages,
-        configuration(settings(id), defaults).settings,
+        configuration(settings(id), defaults()).settings,
         taskId,
       );
     });
@@ -113,7 +111,7 @@ function setup(ctx: Context) {
         statistics.set(log, entry);
       }
       return {
-        ...configuration(settings(id), defaults),
+        ...configuration(settings(id), defaults()),
         ...entry.read(log.leafId),
       };
     });
