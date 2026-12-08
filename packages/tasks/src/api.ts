@@ -30,7 +30,7 @@ export interface TaskOptions {
   onEvent?(event: TaskEvent): void;
 }
 
-export interface TaskSnapshot {
+export type TaskSnapshot = {
   id: string;
   owner: string;
   lane: string | undefined;
@@ -40,7 +40,7 @@ export interface TaskSnapshot {
   finishedAt: string | undefined;
   cancellationRequested: boolean;
   error: string | undefined;
-}
+};
 
 export type TaskEvent = {
   type: 'created' | 'transition' | 'cancelling';

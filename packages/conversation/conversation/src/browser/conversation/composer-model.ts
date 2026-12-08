@@ -7,9 +7,11 @@ import { readFailedInput } from '../execution-client.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import type { Completer, ComposerCommand, ComposerDraft, ComposerModel } from '../composer-api.ts';
 
-interface Draft {
+type DraftAttachment = Attachment & { originalIndex: number | undefined };
+
+type Draft = {
   text: string;
-  attachments: (Attachment & { originalIndex?: number })[];
+  attachments: DraftAttachment[];
   options: ModelOptions;
   revision: { target: RevisionTarget; imageCount: number; missingAttachments: readonly string[] } | undefined;
   cursor: { start: number; end: number } | undefined;
@@ -18,13 +20,13 @@ interface Draft {
   failedRun: string | undefined;
   attachmentError: string | undefined;
   submissionError: string | undefined;
-}
+};
 
-interface Drafts {
+type Drafts = {
   input: Draft;
   edit: Draft | undefined;
   submitting: boolean;
-}
+};
 
 export function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
@@ -242,7 +244,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
               reader.readAsDataURL(file);
             });
             signal.throwIfAborted();
-            return { name: file.name, mimeType: file.type || 'application/octet-stream', data };
+            return { name: file.name, mimeType: file.type || 'application/octet-stream', data, originalIndex: undefined };
           }),
         );
         if (
@@ -289,13 +291,13 @@ export function createComposerModel(ctx: Context): ComposerModel {
         const missingAttachments: string[] = [];
         let imageCount = 0;
         const attachments = await Promise.all(
-          message.attachments.flatMap(({ id, data, name, mimeType }) => {
+          message.attachments.flatMap<Promise<DraftAttachment>>(({ id, data, name, mimeType }) => {
             if (imageMimeType.test(mimeType)) {
               return data ? [Promise.resolve({ name, mimeType, data, originalIndex: imageCount++ })] : [];
             }
             if (id)
               return [
-                sessions.readAttachment(sessionId, id, request).then((data) => ({ name, mimeType, data })),
+                sessions.readAttachment(sessionId, id, request).then((data) => ({ name, mimeType, data, originalIndex: undefined })),
               ];
             missingAttachments.push(name);
             return [];
@@ -370,7 +372,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
           if (version !== current.version) return;
           if (current === draft() && !current.text && !current.attachments.length && !current.revision) {
             current.text = submission.message;
-            current.attachments = submission.attachments;
+            current.attachments = submission.attachments.map((attachment) => ({ ...attachment, originalIndex: undefined }));
             current.options = {
               model: submission.model,
               thinkingLevel: submission.thinkingLevel,

@@ -11,12 +11,12 @@ import {
   type TaskSnapshot,
 } from './api.ts';
 
-interface Entry {
+type Entry = {
   snapshot: TaskSnapshot;
   handle: TaskHandle;
   waitingFor: Entry | undefined;
   onEvent: ((event: TaskEvent) => void) | undefined;
-}
+};
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

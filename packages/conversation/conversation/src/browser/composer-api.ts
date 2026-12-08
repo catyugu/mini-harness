@@ -37,7 +37,7 @@ export interface EditInput {
   expectedLeafId: string | null;
 }
 
-export interface ComposerDraft {
+export type ComposerDraft = {
   readonly text: string;
   readonly attachments: readonly Readonly<Attachment>[];
   readonly options: Readonly<ModelOptions>;
@@ -51,7 +51,7 @@ export interface ComposerDraft {
   readonly awaitingAcceptance: boolean;
   readonly attachmentError: string | undefined;
   readonly submissionError: string | undefined;
-}
+};
 
 export interface ComposerModel {
   draft(): ComposerDraft;

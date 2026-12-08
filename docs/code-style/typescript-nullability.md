@@ -18,7 +18,9 @@
 
 ```ts
 type Config = { timeoutMs: number };
-type ConfigInput = { timeoutMs: number | undefined };
+interface ConfigInput {
+  timeoutMs?: number;
+}
 
 // Avoid: every consumer resolves its own defaults.
 function executeWithDefaults(input: ConfigInput) {
@@ -67,13 +69,18 @@ These names illustrate distinct contracts; do not add both lookup methods withou
 
 ## Absence contracts
 
-Use `T` when a value must exist. Use `param?: T` for a function parameter that may be absent, or a default parameter when the function owns its default. Use `field: T | undefined` for a data member that may be absent, including class fields and object members. Do not declare optional data members with `?` or declare missing function parameters as `param: T | undefined`. Never combine `?` and an explicit `undefined` in the declared type, including through aliases.
+Use `T` when a value must exist. Use `interface` for contracts and input objects, and object `type` aliases for data records and state. Function parameters and interface members follow the same absence convention: use `param?: T` or `field?: T` when they may be absent. Use a default parameter when the function owns its default. For data members in object types and stored class fields, use `field: T | undefined` instead of `?`. Never combine `?` and an explicit `undefined` in the declared type, including through aliases.
 
-Use `null` only when it represents a distinct domain value. Allow `param?: T | null` and `field: T | null | undefined` if and only if absence, null and a concrete value have distinct, necessary domain semantics. Otherwise use one absence representation.
+Use `null` only when it represents a distinct domain value. Allow `param?: T | null`, optional interface members `field?: T | null`, and data members `field: T | null | undefined` if and only if absence, null and a concrete value have distinct, necessary domain semantics. Otherwise use one absence representation.
 
 ```ts
 // Omission selects the current branch; null selects empty history.
 declare function branch(leafId?: string | null): SessionEntry[];
+
+// Omission inherits the previous choice; null clears it.
+interface HistorySelection {
+  leafId?: string | null;
+}
 
 // Undefined means history is unavailable; null means it is empty.
 type HistoryPosition = { leafId: string | null | undefined };
