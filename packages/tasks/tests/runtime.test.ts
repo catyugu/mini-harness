@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TaskRuntime } from '../src/runtime.ts';
+import tasksPlugin from '../src/manifest.ts';
 import { Context } from 'mini-harness/cordis';
 import { TaskPool, type TaskHandle } from '../src/api.ts';
+
+async function runtimeIn(ctx = new Context()) {
+  await ctx.plugin(tasksPlugin);
+  return ctx.harnessTasks;
+}
 
 function gate() {
   let release!: () => void;
@@ -14,7 +19,7 @@ function gate() {
 
 test('cancellation is a request until execution finishes cleaning up', async () => {
   const ctx = new Context();
-  const runtime = new TaskRuntime(ctx);
+  const runtime = await runtimeIn(ctx);
   const entered = gate();
   const cleanup = gate();
   const states: string[] = [];
@@ -39,7 +44,7 @@ test('cancellation is a request until execution finishes cleaning up', async () 
 });
 
 test('suspending releases admission and resumes only after reacquisition', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const runtime = await runtimeIn();
   const ready = gate();
   const wake = gate();
   const target = runtime.start({ owner: 'target' }, () => wake.promise);
@@ -63,7 +68,8 @@ test('suspending releases admission and resumes only after reacquisition', async
 });
 
 test('queued cancellation does not run user code; shutdown interrupts active work', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const ctx = new Context();
+  const runtime = await runtimeIn(ctx);
   let executed = false;
   const queued = runtime.start({ owner: 'one' }, async () => {
     executed = true;
@@ -79,13 +85,13 @@ test('queued cancellation does not run user code; shutdown interrupts active wor
     });
   });
   await entered.promise;
-  await runtime.stop();
+  await ctx.parallel('harness/quiesce');
   assert.equal(running.snapshot().state, 'interrupted');
   assert.throws(() => runtime.start({ owner: 'three' }, async () => {}), /closing/);
 });
 
 test('ownership, not creation, controls cancellation and deletion', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const runtime = await runtimeIn();
   const entered = gate();
   const released = gate();
   const parent = runtime.start({ owner: 'shared' }, async ({ signal }) => {
@@ -108,7 +114,7 @@ test('ownership, not creation, controls cancellation and deletion', async () => 
 
 test('owner removal rejects new work immediately and drains until cleanup', async () => {
   const ctx = new Context();
-  const runtime = new TaskRuntime(ctx);
+  const runtime = await runtimeIn(ctx);
   const entered = gate();
   const release = gate();
   const events: string[] = [];
@@ -132,8 +138,7 @@ test('owner removal rejects new work immediately and drains until cleanup', asyn
 
 test('preallocated IDs identify tasks and are reserved until settlement', async () => {
   const ctx = new Context();
-  const runtime = new TaskRuntime(ctx);
-  ctx.provide('harnessTasks', runtime.service());
+  const runtime = await runtimeIn(ctx);
   const tasks = ctx.harnessTasks;
   const id = 'preallocated';
   const events: string[] = [];
@@ -177,7 +182,7 @@ test('preallocated IDs identify tasks and are reserved until settlement', async 
 });
 
 test('arbitrary results are delivered without retaining arbitrary objects', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const runtime = await runtimeIn();
   const value = () => 42;
   const handle = runtime.start({ owner: 'resource' }, async () => value);
   const terminal = runtime.wait(handle.id);
@@ -188,7 +193,7 @@ test('arbitrary results are delivered without retaining arbitrary objects', asyn
 
 test('terminal observation cannot retroactively cancel a wait', async () => {
   const ctx = new Context();
-  const runtime = new TaskRuntime(ctx);
+  const runtime = await runtimeIn(ctx);
   const cancel = new AbortController();
   const gatekeeper = gate();
   const task = runtime.start({ owner: 'one' }, async () => {
@@ -204,7 +209,7 @@ test('terminal observation cannot retroactively cancel a wait', async () => {
 
 test('a cancellation during running observation prevents invocation of executor code', async () => {
   const ctx = new Context();
-  const runtime = new TaskRuntime(ctx);
+  const runtime = await runtimeIn(ctx);
   let executed = false;
   ctx.on('tasks/changed', ({ task }) => {
     if (task.state === 'running') runtime.cancel(task.id);
@@ -219,8 +224,7 @@ test('a cancellation during running observation prevents invocation of executor 
 
 test('creator disposal does not cancel a task executed by another provider fiber', async () => {
   const ctx = new Context();
-  const runtime = new TaskRuntime(ctx);
-  ctx.provide('harnessTasks', runtime.service());
+  const runtime = await runtimeIn(ctx);
   const entered = gate();
   const cleaning = gate();
   const release = gate();
@@ -268,12 +272,12 @@ test('creator disposal does not cancel a task executed by another provider fiber
     release.release();
     await creator.dispose();
     await provider.dispose();
-    await runtime.stop();
+    await ctx.parallel('harness/quiesce');
   }
 });
 
 test('pool resizing, queued cancellation and failed execution return capacity', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const runtime = await runtimeIn();
   const pool = new TaskPool(1);
   const hold = gate();
   const entered = gate();
@@ -298,7 +302,7 @@ test('pool resizing, queued cancellation and failed execution return capacity', 
 });
 
 test('task waits release capacity and reject circular waits', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const runtime = await runtimeIn();
   const pool = new TaskPool(1);
   let first!: TaskHandle<void>;
   let second!: TaskHandle<void>;
@@ -313,7 +317,7 @@ test('task waits release capacity and reject circular waits', async () => {
 });
 
 test('a wait follows its original task when that task ID is reused', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const runtime = await runtimeIn();
   const hold = gate();
   const id = 'reusable';
   const waiterId = 'waiter';
@@ -347,7 +351,7 @@ test('a wait follows its original task when that task ID is reused', async () =>
 });
 
 test('a lane stays exclusive while its task releases pool capacity', async () => {
-  const runtime = new TaskRuntime(new Context());
+  const runtime = await runtimeIn();
   const pool = new TaskPool(1);
   const ready = gate();
   const wake = gate();

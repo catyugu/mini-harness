@@ -26,7 +26,7 @@ export interface TaskOptions {
   pool?: TaskPool;
   /** Exclusive admission from submission to settlement, including waits. */
   lane?: string;
-  /** Observe this execution through settlement, without retaining the observer afterwards. */
+  /** Observe execution through settlement, including during cancellation. The callback shares the task's lifetime. */
   onEvent?(event: TaskEvent): void;
 }
 
