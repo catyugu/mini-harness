@@ -9,18 +9,15 @@ import type {
 } from '../history-api.tsx';
 
 export class MessageExtensions {
-  private revision = 0;
-  private readonly items = new Map<string, MessageFooterContribution>();
+  private items: readonly MessageFooterContribution[] = [];
   private readonly records = new KeyedRegistry<string, RecordContribution>();
   private readonly labels = new Map<string, ToolLabel>();
   private nextId = 0;
   constructor(private readonly ctx: Context) {}
 
-  getRevision = () => this.revision;
   subscribe = (listener: () => void) => this.ctx.on('conversation/extensions-changed', listener);
 
   private changed() {
-    this.revision++;
     void this.ctx.parallel('conversation/extensions-changed').catch((error) => this.ctx.logger.error(error));
   }
 
@@ -61,19 +58,18 @@ export class MessageExtensions {
     return this.labels.get(kind)?.(tool);
   }
 
-  footerItems() {
-    return [...this.items.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  }
+  footerItems = () => this.items;
 
   registerFooterItem(item: MessageFooterItem) {
     return Service.caller(this).effect(() => {
-      if (this.items.has(item.id)) throw new Error('Duplicate message item: ' + item.id);
+      if (this.items.some(({ id }) => id === item.id)) throw new Error('Duplicate message item: ' + item.id);
       const lifetime = new AbortController();
-      this.items.set(item.id, { ...item, instance: this.nextId++, signal: lifetime.signal });
+      const contribution = { ...item, instance: this.nextId++, signal: lifetime.signal };
+      this.items = [...this.items, contribution].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       this.changed();
       return () => {
         lifetime.abort();
-        this.items.delete(item.id);
+        this.items = this.items.filter((entry) => entry !== contribution);
         this.changed();
       };
     });

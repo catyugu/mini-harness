@@ -43,24 +43,19 @@ function DefaultOutput({ tool }: { tool: ToolView }) {
   );
 }
 
+function Part({ render, tool, context, fallback }: {
+  render: Renderer;
+  tool: ToolView;
+  context: RecordViewProps;
+  fallback?: ReactNode;
+}) {
+  const content = render(tool, context);
+  return content === undefined ? fallback : content;
+}
+
 export function toolCard(
   parts: Partial<Record<'status' | 'summary' | 'input' | 'output' | 'action', Renderer>> = {},
 ) {
-  function Part({
-    render,
-    tool,
-    context,
-    fallback,
-  }: {
-    render?: Renderer;
-    tool: ToolView;
-    context: RecordViewProps;
-    fallback?: ReactNode;
-  }) {
-    const content = render?.(tool, context);
-    return content === undefined ? fallback : content;
-  }
-
   return function ToolCard(context: RecordViewProps) {
     const { content, streams } = context.record;
     const tool: ToolView = { ...(content as ToolDisplay), streams };
@@ -68,7 +63,13 @@ export function toolCard(
     const args = tool.arguments !== undefined && (
       <pre className="tool-arguments code-block">{JSON.stringify(tool.arguments, null, 2)}</pre>
     );
-    const output = <DefaultOutput tool={tool} />;
+    function part(render: Renderer | undefined, fallback?: ReactNode) {
+      return render ? (
+        <ViewBoundary fallback={fallback}>
+          <Part render={render} tool={tool} context={context} fallback={fallback} />
+        </ViewBoundary>
+      ) : fallback;
+    }
     return (
       <details className="tool-card ui-record ui-disclosure" data-state={tool.state}>
         <summary>
@@ -76,30 +77,20 @@ export function toolCard(
           <strong className="ui-record-label" title={tool.name}>
             {tool.name.replaceAll('_', ' ')}
           </strong>
-          <ViewBoundary>
-            <Part render={parts.summary} tool={tool} context={context} />
-          </ViewBoundary>
+          {part(parts.summary)}
           {elapsed !== undefined && Number.isFinite(elapsed) && (
             <span className="tool-duration">
               {elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s'}
             </span>
           )}
           <span className="tool-state">
-            <ViewBoundary fallback={labels[tool.state]}>
-              <Part render={parts.status} tool={tool} context={context} fallback={labels[tool.state]} />
-            </ViewBoundary>
+            {part(parts.status, labels[tool.state])}
           </span>
         </summary>
         <div className="tool-content">
-          <ViewBoundary fallback={args}>
-            <Part render={parts.input} tool={tool} context={context} fallback={args} />
-          </ViewBoundary>
-          <ViewBoundary fallback={output}>
-            <Part render={parts.output} tool={tool} context={context} fallback={output} />
-          </ViewBoundary>
-          <ViewBoundary>
-            <Part render={parts.action} tool={tool} context={context} />
-          </ViewBoundary>
+          {part(parts.input, args)}
+          {part(parts.output, <DefaultOutput tool={tool} />)}
+          {part(parts.action)}
         </div>
       </details>
     );

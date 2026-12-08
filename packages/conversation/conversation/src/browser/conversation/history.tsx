@@ -1,5 +1,5 @@
 import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
-import { Fragment, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ViewAttachment, ViewMessage } from '@mini-harness/conversation-execution/message';
 import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
@@ -9,7 +9,6 @@ import { Icon } from '@mini-harness/ui-components';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
 import type {
   MessageContributions,
-  RecordContribution,
   MessageFooterContext,
   MessageFooterContribution,
   MessageFooterTarget,
@@ -35,15 +34,7 @@ function MessageMarkdown({ text, assistant = false }: { text: string; assistant?
   return <div ref={host} className={assistant ? 'message assistant' : undefined} />;
 }
 
-function LiveMarkdown({
-  runs,
-  signal,
-  follow,
-}: {
-  runs: RunProjection;
-  signal: AbortSignal;
-  follow(): void;
-}) {
+function LiveMarkdown({ runs, signal }: { runs: RunProjection; signal: AbortSignal }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const markdown = createStreamingMarkdown(host.current!, workspaceLinkIcon);
@@ -63,7 +54,6 @@ function LiveMarkdown({
         if (!partial) return;
         markdown.append(partial.slice(offset));
         offset = partial.length;
-        follow();
       });
     }
     const unsubscribe = runs.subscribe(['partial', 'partialId'], schedule, signal);
@@ -73,7 +63,7 @@ function LiveMarkdown({
       if (frame !== undefined) cancelAnimationFrame(frame);
       markdown.reset();
     };
-  }, [runs, signal, follow]);
+  }, [runs, signal]);
   return <div ref={host} className="message assistant" />;
 }
 
@@ -91,16 +81,17 @@ function FooterControl({
 }
 
 function Footer({
-  items,
+  extensions,
   visit,
   target,
   timestamp,
 }: {
-  items: readonly MessageFooterContribution[];
+  extensions: MessageContributions;
   visit: Visit;
   target: MessageFooterTarget;
   timestamp: number;
 }) {
+  const items = useSyncExternalStore(extensions.subscribe, extensions.footerItems);
   const date = new Date(timestamp);
   const valid = Number.isFinite(date.getTime());
   const context = { ...visit, target };
@@ -133,33 +124,25 @@ function RecordView({
   record: LiveRecord;
   visit: Visit;
 }) {
-  const renderer = extensions.recordRenderer(record.plugin, record.kind);
+  const renderer = useSyncExternalStore(extensions.subscribe, () =>
+    extensions.recordRenderer(record.plugin, record.kind),
+  );
+  const signal = useMemo(
+    () => renderer ? AbortSignal.any([renderer.signal, visit.signal]) : visit.signal,
+    [renderer, visit.signal],
+  );
   const fallback = <p className="hint">{record.title}</p>;
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
       {renderer ? (
         <ViewBoundary key={renderer.id} fallback={fallback}>
-          <ContributedRecord renderer={renderer} record={record} visit={visit} />
+          <renderer.View record={record} sessionId={visit.sessionId} signal={signal} />
         </ViewBoundary>
       ) : (
         fallback
       )}
     </div>
   );
-}
-
-function ContributedRecord({
-  renderer,
-  record,
-  visit,
-}: {
-  renderer: RecordContribution;
-  record: LiveRecord;
-  visit: Visit;
-}) {
-  const { View, signal: registration } = renderer;
-  const signal = useMemo(() => AbortSignal.any([registration, visit.signal]), [registration, visit.signal]);
-  return <View record={record} sessionId={visit.sessionId} signal={signal} />;
 }
 
 function Termination({ run, retry }: { run: RunTermination; retry?: () => void }) {
@@ -225,6 +208,7 @@ export function registerHistory(ctx: Context) {
   const hasPartial = () => Boolean(runs.get().partial);
   const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
   const readVisit = () => selection.signal;
+  const readSending = () => composer.draft().awaitingAcceptance;
   const openPath = (path: string) => {
     const workspaceId = selection.selectedWorkspace;
     if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
@@ -236,19 +220,19 @@ export function registerHistory(ctx: Context) {
       const { history, run, records } = useSyncExternalStore(subscribeHistory, runs.get);
       const partial = useSyncExternalStore(subscribePartial, hasPartial);
       const visitSignal = useSyncExternalStore(subscribeSelection, readVisit);
-      useSyncExternalStore(extensions.subscribe, extensions.getRevision);
+      const visitLifetime = useMemo(() => AbortSignal.any([signal, visitSignal]), [signal, visitSignal]);
+      const sending = useSyncExternalStore(composer.subscribe, readSending);
       const viewport = useRef<HTMLElement>(null);
       const messages = useRef<HTMLDivElement>(null);
       const following = useRef(true);
       const followedOffset = useRef<number>(undefined);
-      function scrollToEnd() {
+      const scroll = useCallback(() => {
         const view = viewport.current;
         if (following.current && view?.clientHeight) {
           view.scrollTop = view.scrollHeight;
           followedOffset.current = view.scrollTop;
         }
-      }
-      const scroll = useRef(scrollToEnd).current;
+      }, []);
 
       useLayoutEffect(() => {
         const parent = viewport.current!;
@@ -272,18 +256,8 @@ export function registerHistory(ctx: Context) {
         const resize = new ResizeObserver(scroll);
         resize.observe(parent);
         resize.observe(content);
-        let sending = composer.draft().awaitingAcceptance;
-        const unsubscribe = composer.subscribe(() => {
-          const next = composer.draft().awaitingAcceptance;
-          if (!sending && next) {
-            following.current = true;
-            scroll();
-          }
-          sending = next;
-        });
         return () => {
           lifetime.abort();
-          unsubscribe();
           resize.disconnect();
         };
       }, [signal, scroll]);
@@ -292,7 +266,12 @@ export function registerHistory(ctx: Context) {
         following.current = true;
         scroll();
       }, [visitSignal, scroll]);
-      useLayoutEffect(scroll, [history, partial, records, scroll]);
+      useLayoutEffect(() => {
+        if (sending) {
+          following.current = true;
+          scroll();
+        }
+      }, [sending, scroll]);
 
       const sessionId = selection.activeConversation;
       const visit =
@@ -301,10 +280,9 @@ export function registerHistory(ctx: Context) {
               workspaceId: selection.selectedWorkspace,
               sessionId,
               leafId: history.leafId,
-              signal: visitSignal,
+              signal: visitLifetime,
             }
           : undefined;
-      const items = extensions.footerItems();
 
       function openAttachment(message: UserMessage, file: ViewAttachment, index: number, visit: Visit) {
         const workspaceId = visit.workspaceId;
@@ -325,7 +303,7 @@ export function registerHistory(ctx: Context) {
             : undefined;
         if (!resource) return;
         return () => {
-          if (!visit.signal.aborted && !signal.aborted)
+          if (!visit.signal.aborted)
             ctx.get('miniFilePreview')?.open(resource, attachmentPlacement(name, mimeType));
         };
       }
@@ -370,7 +348,7 @@ export function registerHistory(ctx: Context) {
           <div className="message-row user">
             {body}
             <Footer
-              items={items}
+              extensions={extensions}
               visit={visit}
               target={{ type: 'user-message', message, rawText: text }}
               timestamp={message.timestamp}
@@ -388,7 +366,7 @@ export function registerHistory(ctx: Context) {
             );
           if (entry.type === 'text')
             return <MessageMarkdown key={'text:' + entry.id} text={entry.text} assistant />;
-          return <LiveMarkdown key="partial" runs={runs} signal={signal} follow={scroll} />;
+          return <LiveMarkdown key="partial" runs={runs} signal={visit.signal} />;
         };
         return groupHistory(history!.timeline, run?.id, partial, records).map((row) => {
           const key = row.type + ':' + row.id;
@@ -427,7 +405,7 @@ export function registerHistory(ctx: Context) {
                   {reply.map(part)}
                   {row.target && (
                     <Footer
-                      items={items}
+                      extensions={extensions}
                       visit={visit}
                       target={row.target}
                       timestamp={row.target.messages.at(-1)!.timestamp}
