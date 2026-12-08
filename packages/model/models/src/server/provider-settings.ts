@@ -192,7 +192,17 @@ export function resolveModel(
     cost = baseline?.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     ...definition
   } = model;
-  return { api, baseUrl, ...baseline, ...definition, thinkingLevelMap, compat, cost, provider, input: [...model.input] };
+  return {
+    api,
+    baseUrl,
+    ...baseline,
+    ...definition,
+    thinkingLevelMap,
+    compat,
+    cost,
+    provider,
+    input: [...model.input],
+  };
 }
 
 function validateCompatibility(model: ProviderModelDefinition, protocol: string) {

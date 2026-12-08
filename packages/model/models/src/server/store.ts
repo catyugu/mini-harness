@@ -459,7 +459,13 @@ function definition({ id, name, input, contextWindow, maxTokens, reasoning }: Ca
 }
 
 function templateDefinition(model: CatalogModel): ProviderModelDefinition {
-  return { ...definition(model), templateId: model.id, thinkingLevelMap: undefined, compat: undefined, cost: undefined };
+  return {
+    ...definition(model),
+    templateId: model.id,
+    thinkingLevelMap: undefined,
+    compat: undefined,
+    cost: undefined,
+  };
 }
 
 function capabilities(model: CatalogModel) {
