@@ -17,12 +17,12 @@ export function apply(ctx: Context) {
     mode.setAttribute('aria-label', 'Example tool policy');
     mode.add(new Option('Read-only', 'read-only'));
     mode.add(new Option('Standard', 'standard'));
-    mode.value = settings.get<string>('mode');
-    const release = settings.subscribe<string>('mode', (value) => {
-      mode.value = value;
-    });
-    signal.addEventListener('abort', release, { once: true });
-    mode.onchange = () => void settings.set('mode', mode.value);
+    const sync = () => {
+      mode.value = settings.get<string>('mode');
+    };
+    sync();
+    settings.onUpdate(sync, signal);
+    mode.onchange = () => void settings.patch({ mode: mode.value });
     return mode;
   };
   ctx.effect(() =>

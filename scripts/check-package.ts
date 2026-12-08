@@ -266,7 +266,7 @@ async function checkPackage() {
       // @ts-expect-error The contribution must be an element or a renderer.
       ctx.effect(() => ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' }));
       const tabs: RightTabsPort = ctx.miniTabs;
-      tabs.onScopeChange(() => {}, ctx.fiber.signal);
+      ctx.on('layout/tab-scope-changed', () => tabs.inspect('Preview', document.createElement('div'), ctx.fiber.signal));
       const composer: ComposerModel = ctx.miniComposer;
       // @ts-expect-error The draft snapshot cannot be edited directly.
       composer.draft().text = 'Replace this';
@@ -402,10 +402,9 @@ async function checkPackage() {
         include: template.include,
         plugins: [
           { id: 'conversation-title', disabled: true },
-          { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
           { id: 'session-fs', disabled: true },
           { id: persistence, module: './' + persistence + '.js' },
-          { id: 'task-notes', module: pluginPack.name, browser: pluginPack.name + '/browser', live: true },
+          { id: 'task-notes', module: pluginPack.name, browser: pluginPack.name + '/browser' },
           ...additional.map(({ id, name }) => {
             if (id === 'browser-panel')
               return { id, module: name, browser: name + '/browser', config: { replaceComposer: true } };
@@ -553,11 +552,11 @@ async function checkPackage() {
     );
     if (process.argv.includes('--browser')) {
       await configure({
-        plugins: [
-          scopeComposition({ [scope]: null }),
-          { id: 'model-provider', disabled: true },
-          { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
-        ],
+        plugins: [scopeComposition({ [scope]: null }), { id: 'model-provider', disabled: true }],
+      });
+      await runIn(scopedId, {
+        message: 'Select the mock model for the browser',
+        model: { provider: 'local-mock', id: 'mock-model' },
       });
       const { chromium, expect } = await import('@playwright/test');
       const browser = await chromium.launch({ executablePath: process.env.MINI_HARNESS_CHROMIUM });

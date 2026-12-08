@@ -53,7 +53,6 @@ export interface ComposerDraft {
 
 export interface ComposerModel {
   draft(): ComposerDraft;
-  subscribe(listener: (focus: boolean) => void, signal: AbortSignal): void;
   insert(text: string): void;
   setText(text: string, start?: number, end?: number): void;
   cursor(): number;
@@ -76,12 +75,15 @@ declare module 'mini-harness/cordis' {
     miniComposer: ComposerModel;
   }
   interface Events {
-    'conversation/initialize'(workspaceId: string, sessionId: string): void | Promise<void>;
+    'conversation/draft-options'(workspaceId: string, options: Record<string, unknown>): void;
+    'conversation/created'(workspaceId: string, options: Readonly<Record<string, unknown>>): void;
     /** Select a delivery policy without modifying the input. */
     'composer/delivery'(): MessageMode | undefined;
     /** Return a reason to reject input before it is submitted. */
     'composer/before-send'(input: Readonly<RunSubmission>): string | undefined;
     'composer/delivery-changed'(): void;
+    'composer/changed'(focus: boolean): void;
+    'composer/focus'(): void;
   }
 }
 

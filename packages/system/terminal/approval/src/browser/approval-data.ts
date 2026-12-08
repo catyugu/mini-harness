@@ -30,10 +30,7 @@ export async function setupApprovalData(ctx: Context) {
     'approval-mode',
     () => (ctx.fiber.effectiveConfig as ApprovalConfig).defaultMode,
   );
-  const id = ctx.fiber.entry!.options.id;
-  ctx.on('browser/configured', (entry) => {
-    if (entry === id) mode.refreshDraft();
-  });
+  ctx.on('internal/update', () => queueMicrotask(mode.refreshDraft));
   ctx.provide('miniApprovals', {
     mode,
     get: store.get,

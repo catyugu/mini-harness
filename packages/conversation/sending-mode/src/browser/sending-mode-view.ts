@@ -1,4 +1,5 @@
-import { browserPluginId } from '@mini-harness/ui-runtime/plugin-settings';
+import { onView } from '@mini-harness/ui-runtime/view-events';
+import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { messageModes, isRunning, type MessageMode } from '@mini-harness/conversation-execution/stream';
 import { choicePicker, fromMarkup, required } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
@@ -32,7 +33,7 @@ export function registerSendingModeView(ctx: Context) {
           return content;
         },
       },
-      mode.configuration,
+      browserPluginSettings(ctx),
     ),
   );
   ctx.effect(() =>
@@ -42,7 +43,7 @@ export function registerSendingModeView(ctx: Context) {
         const button = createSendButton(ctx, signal, () =>
           isRunning(runs.get().run) ? 'Send with ' + modeLabel[mode.get()] : 'Send',
         );
-        mode.subscribe(button.render, signal);
+        onView(ctx, signal, 'composer/delivery-changed', button.render);
         return button.node;
       },
       { key: 'send', priority: 1 },
@@ -55,7 +56,7 @@ export function registerSendingModeView(ctx: Context) {
         const modes = messageModes.map((value) => ({ value, label: modeLabel[value] }));
         const picker = choicePicker<MessageMode>('Message sending mode', (value) => mode.set(value), signal);
         const render = () => picker.update(isRunning(runs.get().run) ? modes : [], mode.get());
-        mode.subscribe(render, signal);
+        onView(ctx, signal, 'composer/delivery-changed', render);
         runs.subscribe(['run'], render, signal);
         render();
         return picker.node;

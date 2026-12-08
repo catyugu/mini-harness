@@ -148,7 +148,7 @@ export default {
         if (canWait(caller)) await waitForComposition(AbortSignal.any([caller.fiber.signal, lifetime]));
         else void work?.catch((error) => ctx.logger.error(error));
       },
-      async prepare(address, signal) {
+      async resolve(address, signal) {
         const caller = Service.caller(this);
         const waitSignal = AbortSignal.any([caller.fiber.signal, lifetime, ...(signal ? [signal] : [])]);
         waitSignal.throwIfAborted();
@@ -160,7 +160,7 @@ export default {
             );
           await waitForComposition(waitSignal);
         }
-        this.context(address);
+        return this.context(address);
       },
       context(address) {
         if (!address) return root;
@@ -168,7 +168,7 @@ export default {
         const binding = bindings.get(address);
         if (!binding || (missing && hasComposition(settings.get(missing))))
           throw new DomainError('not_found', 'Plugin scope not found: ' + (missing ?? address));
-        let current = owner;
+        let current = root;
         for (const ancestor of [...bindings.keys()].reverse()) {
           const scope = settings.get(ancestor);
           if (!hasComposition(scope)) continue;
@@ -176,7 +176,7 @@ export default {
           if (!group) throw new DomainError('unavailable', 'Plugin scope is not prepared: ' + ancestor);
           current = group.ctx;
         }
-        return tagScope(root.extend({ [Context.isolate]: current[Context.isolate] }), binding.key);
+        return tagScope(current.extend(), binding.key);
       },
       address(address) {
         return [...ancestry(address).bindings.keys()].reverse();

@@ -4,8 +4,6 @@ import { bindFormSubmit, button, field } from '@mini-harness/ui-components';
 import { turnLimit } from '../shared/limits.ts';
 
 function registerConfiguration(ctx: Context) {
-  // Keep the form mounted until its save feedback has been rendered.
-  ctx.on('internal/update', () => {});
   const configuration = browserPluginSettings(ctx);
   ctx.effect(() =>
     ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), () => {
@@ -22,7 +20,7 @@ function registerConfiguration(ctx: Context) {
       const status = bindFormSubmit(
         form,
         save,
-        () => configuration.set('maxTurns', input.valueAsNumber),
+        () => configuration.patch({ maxTurns: input.valueAsNumber }),
         'Saved.',
       );
       form.append(field('Maximum turns per run', input), save, status);

@@ -112,24 +112,15 @@ function showOccupancy(list: HTMLElement, bar: HTMLElement, state: ContextState)
 }
 
 function profileSettings(ctx: Context) {
-  const configuration = browserPluginSettings(ctx);
-  const read = (): ContextSettings => ({
-    autoCompact: configuration.get('autoCompact'),
-    triggerRatio: configuration.get('triggerRatio'),
-    targetRatio: configuration.get('targetRatio'),
-    retainRatio: configuration.get('retainRatio'),
-    summaryModel: configuration.get('summaryModel'),
-  });
-  return { configuration, read };
+  return ctx.fiber.effectiveConfig as ContextSettings;
 }
 
-function mountStats(ctx: Context) {
+function mountStats(ctx: Context, defaults: () => ContextSettings) {
   const selection = ctx.miniSelection;
   const runs: RunProjection = ctx.miniRunProjection;
   const signal = ctx.fiber.signal;
   const updates = new EventTarget();
   const drafts = new Map<string, ContextSettings>();
-  const { read: defaults } = profileSettings(ctx);
   const workspace = () => selection.selectedWorkspace;
   let state: ContextState | undefined;
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/context';
@@ -165,18 +156,18 @@ function mountStats(ctx: Context) {
   }
 
   runs.subscribe(['status'], publish, signal);
-  selection.subscribe(() => {
+  ctx.on('selection/changed', () => {
     refresh = visitRefresh();
     state = undefined;
     publish();
     void refresh();
-  }, signal);
-  ctx.on('conversation/initialize', async (workspaceId, sessionId) => {
+  });
+  ctx.on('conversation/draft-options', (workspaceId, options) => {
     const settings = drafts.get(workspaceId);
-    if (!settings) return;
-    await browserRequest(ctx, path(sessionId), payload('PUT', settings));
-    drafts.delete(workspaceId);
-    if (active() === sessionId) await refresh();
+    if (settings) options.context = settings;
+  });
+  ctx.on('conversation/created', (workspaceId, options) => {
+    if (options.context === drafts.get(workspaceId)) drafts.delete(workspaceId);
   });
   const projection: BrowserProjection = {
     async sync(_revision, _reset, changed) {
@@ -363,7 +354,7 @@ function mountStats(ctx: Context) {
     );
   });
   ctx.inject(['miniComposer'], (composer) => {
-    composer.miniComposer.subscribe(publish, composer.fiber.signal);
+    composer.on('composer/changed', publish);
     const compact: ComposerCommand = {
       name: 'compact',
       group: 'Conversation',
@@ -375,6 +366,10 @@ function mountStats(ctx: Context) {
 }
 
 function setup(ctx: Context) {
+  let defaults = profileSettings(ctx);
+  ctx.on('internal/update', (candidate: ContextSettings) => {
+    defaults = candidate;
+  });
   ctx.inject(['miniMessages'], (history) => {
     const checkpoint: RecordRenderer = (record) => {
       if (typeof record.content !== 'string') throw new Error('Invalid checkpoint summary');
@@ -384,12 +379,12 @@ function setup(ctx: Context) {
     };
     history.effect(() => history.miniMessages.registerRecord('context-management', 'checkpoint', checkpoint));
   });
-  ctx.inject(
-    ['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'miniSelection'],
-    mountStats,
+  ctx.inject(['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'miniSelection'], (stats) =>
+    mountStats(stats, () => defaults),
   );
   ctx.inject(['miniSettingsRegistry', 'miniModels'], (settings) => {
-    const { configuration, read } = profileSettings(ctx);
+    const configuration = browserPluginSettings(settings);
+    const read = () => profileSettings(ctx);
     settings.miniSettingsRegistry.registerSection(
       { id: 'context', title: 'Context', icon: 'file-text', order: 40 },
       settings.fiber.signal,
@@ -409,8 +404,7 @@ function setup(ctx: Context) {
           },
         );
         const update = () => form.update(read());
-        for (const key of ['autoCompact', 'triggerRatio', 'targetRatio', 'retainRatio', 'summaryModel'])
-          signal.addEventListener('abort', configuration.subscribe(key, update), { once: true });
+        configuration.onUpdate(update, signal);
         update();
         return form.node;
       },

@@ -5,9 +5,10 @@ const setup = (ctx: Context) => {
   const apply = (theme: string) => {
     document.documentElement.dataset.theme = theme;
   };
+  type ThemeConfig = { appearance: string };
+  apply((ctx.fiber.effectiveConfig as ThemeConfig).appearance);
+  ctx.on('internal/update', ({ appearance }: ThemeConfig) => apply(appearance));
   const configuration = browserPluginSettings(ctx);
-  apply(configuration.get<string>('appearance'));
-  const unsubscribe = configuration.subscribe<string>('appearance', apply);
   ctx.inject(['miniSettingsRegistry'], (settings) => {
     settings.effect(() =>
       settings.miniSettingsRegistry.register(
@@ -44,7 +45,6 @@ const setup = (ctx: Context) => {
     );
   });
   return () => {
-    unsubscribe();
     delete document.documentElement.dataset.theme;
   };
 };

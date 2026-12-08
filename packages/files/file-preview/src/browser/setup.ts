@@ -248,7 +248,11 @@ function setup(ctx: Context) {
       },
       { once: true },
     );
-    ctx.miniTabs.onScopeChange(() => dialog.close(), dialog.signal);
+    dialog.signal.addEventListener(
+      'abort',
+      ctx.on('layout/tab-scope-changed', () => dialog.close()),
+      { once: true },
+    );
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     const actionStatus = fileActionStatus();

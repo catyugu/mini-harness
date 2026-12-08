@@ -32,6 +32,7 @@ export interface SessionCreation {
   ownerId?: string | null;
   title?: string;
   workspaceId?: string | null;
+  options?: Readonly<Record<string, unknown>>;
 }
 
 export interface SessionInitialization {
@@ -54,11 +55,6 @@ export interface SessionHistoryPosition {
 
 /** The application conversation service. */
 export interface Sessions {
-  /**
-   * `change` carries SessionChange and includes log commits after a successful write.
-   * `log-fault` carries the session ID after a log failure is recorded.
-   */
-  readonly events: EventTarget;
   get(id: string): SessionRecord | undefined;
   scope(id: string): ScopeKey | undefined;
   runScope(id: string): ScopeKey | undefined;
@@ -85,7 +81,6 @@ export interface Sessions {
   fork(origin: SessionOrigin, input?: SessionForkOptions): Promise<SessionRecord>;
   rename(id: string, title: string, source?: SessionRecord['titleSource']): SessionRecord;
   assertAvailable(id: string): SessionRecord;
-  beforeDelete(handler: { quiesce(ids: string[]): Promise<void>; busy?(id: string): boolean }): () => void;
   export(ids: string[]): (SessionRecord & { log: string; attachments: Record<string, string> })[];
   delete(ids: string[]): Promise<string[]>;
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
@@ -98,8 +93,20 @@ export interface Sessions {
 
 declare module 'mini-harness/cordis' {
   interface Events {
-    /** Contribute initial records for a fresh session before it is persisted. */
-    'session/initialize'(session: Readonly<SessionRecord>, records: LogRecord[]): void;
+    /** Session metadata or committed history changed. */
+    'session/changed'(change: SessionChange): void;
+    'session/membership-changed'(id: string): void;
+    'session/log-fault'(id: string): void;
+    /** Return true while a participant needs the conversation's writable log. */
+    'session/busy'(id: string): true | undefined;
+    /** Drain affected work before the catalog commits removal. */
+    'session/quiesce'(ids: readonly string[]): void | Promise<void>;
+    /** Consume owned options and contribute validated records before a fresh session is persisted. */
+    'session/initialize'(
+      session: Readonly<SessionRecord>,
+      records: LogRecord[],
+      options: Map<string, unknown>,
+    ): void;
     /** Resolve the display group for a new record before it is persisted. */
     'session/display-group'(sessionId: string, record: Readonly<LogRecord>): string | undefined;
   }

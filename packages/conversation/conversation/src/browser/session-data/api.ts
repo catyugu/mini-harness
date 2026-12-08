@@ -7,7 +7,7 @@ export interface SessionsData {
   refresh(id: string): Promise<void>;
   readAttachment(sessionId: string, attachmentId: string, signal: AbortSignal): Promise<string>;
   subscribe(listener: () => void, signal: AbortSignal): void;
-  create(workspaceId: string): Promise<SessionRecord>;
+  create(workspaceId: string, options: Record<string, unknown>): Promise<SessionRecord>;
   rename(id: string, title: string): Promise<void>;
   remove(ids: string[]): Promise<void>;
   search(query: string, signal: AbortSignal): Promise<SessionSearchResult[]>;

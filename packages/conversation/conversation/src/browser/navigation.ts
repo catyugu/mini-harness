@@ -28,7 +28,7 @@ export function sessionNavigation(ctx: Context) {
     if (draft) state.clearConversation();
     ctx.miniPages.open();
     ctx.miniLayout.closeDrawer();
-    if (draft) window.dispatchEvent(new Event('mini-harness:focus-composer'));
+    if (draft) ctx.emit('composer/focus');
   }
   const panel = fromMarkup(`<div class="session-navigation">
     <div class="sidebar-caption">
@@ -406,10 +406,10 @@ export function sessionNavigation(ctx: Context) {
     )
       expanded.add(parent);
   }
-  state.subscribe(() => {
+  ctx.on('selection/changed', () => {
     revealSelection(true);
     update();
-  }, signal);
+  });
   sessionStore.subscribe(update, signal);
   workspaceStore.subscribe(update, signal);
   revealSelection(false);

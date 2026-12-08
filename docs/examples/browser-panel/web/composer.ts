@@ -1,3 +1,4 @@
+import { onView } from 'mini-harness/ui-runtime/view-events';
 import type { Context } from 'mini-harness/cordis';
 import type { RunProjection } from 'mini-harness/conversation/run-projection';
 import type { ComposerModel } from 'mini-harness/conversation/composer';
@@ -55,7 +56,7 @@ export function replaceComposer(ctx: Context) {
       );
       send.disabled = loading || awaitingAcceptance || runs.get().status === 'loading';
     }
-    model.subscribe(render, signal);
+    onView(ctx, signal, 'composer/changed', () => render());
     runs.subscribe(['status'], render, signal);
     render();
     return form;

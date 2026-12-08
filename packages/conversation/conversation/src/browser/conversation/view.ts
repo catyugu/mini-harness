@@ -50,8 +50,8 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
     feedback.textContent = message instanceof Error ? message.message : String(message);
   };
   ctx.on('conversation/feedback', report);
-  window.addEventListener('mini-harness:error', (event) => report((event as CustomEvent).detail), { signal });
-  selection.subscribe(clearFeedback, signal);
+  ctx.on('browser/error', report);
+  ctx.on('selection/changed', clearFeedback);
 
   function runStatus(state: RunProjectionState) {
     if (state.status === 'loading') return 'Loading conversation…';
@@ -90,7 +90,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
     ctx.miniHeader.setTitle(session()?.title ?? 'New conversation');
     render();
   }
-  selection.subscribe(renderSelection, signal);
+  ctx.on('selection/changed', renderSelection);
   sessions.subscribe(renderSelection, signal);
   runs.subscribe(
     ['history', 'run', 'queue', 'status', 'records', 'loadError', 'connectionError'],
@@ -98,7 +98,7 @@ export function mountConversationLayout(ctx: Context, runs: RunProjection) {
     signal,
   );
   ctx.inject(['miniComposer'], (composer) => {
-    composer.miniComposer.subscribe(render, composer.fiber.signal);
+    composer.on('composer/changed', render);
     composer.effect(() => render);
   });
   renderSelection();

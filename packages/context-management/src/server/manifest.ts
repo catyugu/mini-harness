@@ -21,7 +21,10 @@ export const metadata = {
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
   const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
-  const defaults = () => validateSettings(ctx.fiber.effectiveConfig);
+  let defaults = validateSettings(ctx.fiber.effectiveConfig);
+  ctx.on('internal/update', (candidate) => {
+    defaults = validateSettings(candidate);
+  });
   const namespace = 'context-management/settings';
   const key = 'settings';
   const settings = (id: string) => sessions.pluginRecords(id, namespace, { key })[0]?.data;
@@ -43,7 +46,7 @@ function setup(ctx: Context) {
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
-      configuration(settings(step.sessionId), defaults()).settings,
+      configuration(settings(step.sessionId), defaults).settings,
       step.taskId,
       reason,
     );
@@ -89,7 +92,7 @@ function setup(ctx: Context) {
         log,
         request,
         projectMessages,
-        configuration(settings(id), defaults()).settings,
+        configuration(settings(id), defaults).settings,
         taskId,
       );
     });
@@ -110,20 +113,30 @@ function setup(ctx: Context) {
         statistics.set(log, entry);
       }
       return {
-        ...configuration(settings(id), defaults()),
+        ...configuration(settings(id), defaults),
         ...entry.read(log.leafId),
       };
     });
   }
 
-  function configure(id: string, value: unknown) {
-    const custom = value === null ? null : validateSettings(value);
-    if (custom?.summaryModel && !ctx.harnessModels.resolve(custom.summaryModel))
+  function settingsRecord(value: unknown) {
+    const data = value === null ? null : validateSettings(value);
+    if (data?.summaryModel && !ctx.harnessModels.resolve(data.summaryModel))
       throw new DomainError('invalid_input', 'Unknown summary model');
+    return { type: 'plugin-record', category: 'state', namespace, key, data } as const;
+  }
+
+  ctx.on('session/initialize', (_session, records, options) => {
+    if (!options.has('context')) return;
+    const record = settingsRecord(options.get('context'));
+    options.delete('context');
+    if (record.data) records.push(record);
+  });
+
+  function configure(id: string, value: unknown) {
+    const record = settingsRecord(value);
     sessions.assertAvailable(id);
-    const log = sessions.log(id);
-    if (custom || settings(id) != null)
-      log.append({ type: 'plugin-record', category: 'state', namespace, key, data: custom });
+    if (record.data || settings(id) != null) sessions.log(id).append(record);
   }
 
   ctx.provide('harnessContextManagement', { compact, inspect, configure });

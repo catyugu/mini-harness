@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { Context } from 'mini-harness/cordis';
 import assert from 'node:assert/strict';
 import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
@@ -21,17 +22,20 @@ test('catalog startup rejects old formats, invalid identity and ownership, and m
   const persistence = new MemorySessionPersistence();
   const previous = { version: 1, sessions: [record(null)] };
   persistence.commitCatalog(previous as unknown as SessionCatalog);
-  assert.throws(() => new SessionRegistry(persistence), /Unsupported conversation catalog version/);
+  assert.throws(
+    () => new SessionRegistry(new Context(), persistence),
+    /Unsupported conversation catalog version/,
+  );
   assert.deepEqual(persistence.loadCatalog(), previous);
   persistence.commitCatalog({ version: 2, sessions: [record(null), record(null)] });
-  assert.throws(() => new SessionRegistry(persistence), /Invalid conversation index/);
+  assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid conversation index/);
   persistence.commitCatalog({
     version: 2,
     sessions: [record(null, { ownerId: '22222222-2222-4222-8222-222222222222' })],
   });
-  assert.throws(() => new SessionRegistry(persistence), /Invalid conversation ancestry/);
+  assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid conversation ancestry/);
   persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)] });
-  assert.throws(() => new SessionRegistry(persistence), /Invalid session cleanup journal/);
+  assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid session cleanup journal/);
 });
 
 test('journaled subtree deletion resumes after partial cleanup', async (t) => {
@@ -54,13 +58,14 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   const bytes = Buffer.from('attachment awaiting cleanup');
   const id = createHash('sha256').update(bytes).digest('hex');
   persistence.storeAttachments(child, [{ id, bytes }]);
-  const sessions = new SessionRegistry(persistence);
+  const ctx = new Context();
+  const sessions = new SessionRegistry(ctx, persistence);
   await assert.rejects(sessions.delete([parent.id]), /Interrupted cleanup/);
   sessions.dispose();
   assert.deepEqual(persistence.readAttachment(child, id), bytes);
 
   const forgotten: string[] = [];
-  const restored = new SessionRegistry(persistence, undefined, async (keys) => {
+  const restored = new SessionRegistry(new Context(), persistence, async (keys) => {
     forgotten.push(...keys);
   });
   t.after(() => restored.dispose());
@@ -84,14 +89,14 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
       };
     }
   }
-  const sessions = new SessionRegistry(new UncertainWrite());
+  const ctx = new Context();
+  const sessions = new SessionRegistry(ctx, new UncertainWrite());
   t.after(() => sessions.dispose());
   const session = await sessions.create();
   assert.equal(sessions.modifiedAt(session), session.createdAt);
   const log = sessions.log(session.id);
   const commits: SessionEntry[] = [];
-  sessions.events.addEventListener('change', (event) => {
-    const commit = (event as CustomEvent<SessionChange>).detail.commit;
+  ctx.on('session/changed', ({ commit }) => {
     if (commit) commits.push(commit.entry);
   });
   assert.throws(
@@ -120,11 +125,14 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
     }
   }
   const persistence = new UncertainCatalog();
-  const sessions = new SessionRegistry(persistence);
+  const ctx = new Context();
+  const sessions = new SessionRegistry(ctx, persistence);
   const { id } = await sessions.create({ title: 'Original title' });
-  const changes: Event[] = [];
-  sessions.events.addEventListener('change', (event) => changes.push(event));
-  sessions.beforeDelete({ quiesce: async () => assert.fail('Deletion must not start with a stale catalog') });
+  const changes: SessionChange[] = [];
+  ctx.on('session/changed', (change) => {
+    changes.push(change);
+  });
+  ctx.on('session/quiesce', () => assert.fail('Deletion must not start with a stale catalog'));
 
   loseAcknowledgement = true;
   assert.throws(() => sessions.rename(id, 'Persisted title'), /Restart the Profile/);
@@ -135,7 +143,7 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
   await assert.rejects(sessions.delete([id]), /Restart the Profile/);
   sessions.dispose();
 
-  const restored = new SessionRegistry(persistence);
+  const restored = new SessionRegistry(new Context(), persistence);
   t.after(() => restored.dispose());
   assert.equal(restored.get(id)?.title, 'Persisted title');
   assert.equal(restored.rename(id, 'After reload').title, 'After reload');
@@ -143,7 +151,8 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
 
 test('Sessions verifies attachment identities for every backend', async (t) => {
   const persistence = new MemorySessionPersistence();
-  const sessions = new SessionRegistry(persistence);
+  const ctx = new Context();
+  const sessions = new SessionRegistry(ctx, persistence);
   t.after(() => sessions.dispose());
   const session = await sessions.create();
   const bytes = Buffer.from('original upload');
@@ -176,15 +185,15 @@ test('Sessions verifies attachment identities for every backend', async (t) => {
 
 test('fresh initialization publishes committed records and original uploads together', async (t) => {
   const persistence = new MemorySessionPersistence();
-  const sessions = new SessionRegistry(persistence);
+  const ctx = new Context();
+  const sessions = new SessionRegistry(ctx, persistence);
   t.after(() => sessions.dispose());
   const owner = await sessions.create();
   const bytes = Buffer.from('initial upload');
   const id = createHash('sha256').update(bytes).digest('hex');
   const namespace = 'fixture';
   const publications: { id: string; data: unknown; bytes: Buffer | undefined }[] = [];
-  sessions.events.addEventListener('membership', (event) => {
-    const sessionId = (event as CustomEvent<string>).detail;
+  ctx.on('session/membership-changed', (sessionId) => {
     publications.push({
       id: sessionId,
       data: sessions.pluginRecords(sessionId, namespace, { key: 'initial' })[0]?.data,
@@ -225,7 +234,8 @@ test('fresh initialization publishes committed records and original uploads toge
 });
 
 test('fork titles inherit the current source title and remain independent', async (t) => {
-  const sessions = new SessionRegistry(new MemorySessionPersistence());
+  const ctx = new Context();
+  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence());
   t.after(() => sessions.dispose());
   const source = await sessions.create();
   sessions.rename(source.id, 'Original title', 'auto');
@@ -272,7 +282,8 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   }
   const persistence = new InterruptedSnapshot();
   const forgotten: string[] = [];
-  const sessions = new SessionRegistry(persistence, undefined, async (keys) => {
+  const ctx = new Context();
+  const sessions = new SessionRegistry(ctx, persistence, async (keys) => {
     forgotten.push(...keys);
   });
   t.after(() => sessions.dispose());
@@ -288,9 +299,9 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   });
   const origin = { sessionId: source.id, entryId: leaf.id };
   const published: string[] = [];
-  sessions.events.addEventListener('membership', (event) =>
-    published.push((event as CustomEvent<string>).detail),
-  );
+  ctx.on('session/membership-changed', (id) => {
+    published.push(id);
+  });
   const createFork = () => sessions.fork(origin);
 
   persistence.failAttachments = true;
@@ -309,7 +320,7 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   assert.deepEqual(published, []);
 
   sessions.dispose();
-  const restored = new SessionRegistry(persistence);
+  const restored = new SessionRegistry(new Context(), persistence);
   t.after(() => restored.dispose());
   await restored.recoverCleanup();
   const fork = restored.list().find(({ id }) => id !== source.id)!;

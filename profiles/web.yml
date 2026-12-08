@@ -7,14 +7,12 @@ plugins:
   - id: core:web-server
     module: mini-harness/plugins/web-server
     required: true
-    live: true
     config:
       port: 3837
   - id: core:slots
     browser: mini-harness/plugins/ui-slots
   - id: theme
     module: mini-harness/plugins/ui-theme
-    live: true
   - id: core:components
     browser: mini-harness/plugins/ui-components
     styles:
@@ -76,7 +74,6 @@ plugins:
   - id: questions
     module: mini-harness/plugins/questions
     browser: mini-harness/plugins/questions-web
-    live: true
     styles: [../packages/questions/src/browser/style.css]
   - id: terminal-web
     module: mini-harness/plugins/terminal-web
@@ -104,9 +101,7 @@ plugins:
       - ../packages/conversation/conversation/src/browser/conversation/style.css
       - ../packages/conversation/conversation/src/browser/navigation/style.css
       - ../packages/conversation/conversation/src/browser/workspace/style.css
-    live: true
   - id: sending-mode
     module: mini-harness/plugins/conversation-sending-mode
-    live: true
   - id: session-helper
     browser: mini-harness/plugins/session-helper

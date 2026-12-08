@@ -73,7 +73,6 @@ export interface TaskPort {
   list(owner?: string): TaskSnapshot[];
   cancel(id: string, reason?: unknown): boolean;
   wait(id: string, signal?: AbortSignal): Promise<TaskSnapshot>;
-  subscribe(listener: (event: TaskEvent) => void): () => void;
   /** Exclude new work during removal, cancel and drain their tasks. The domain owns resource existence. */
   removeOwner(owner: string): Promise<void>;
 }
@@ -85,6 +84,9 @@ export class TaskInterrupted extends Error {
 }
 
 declare module 'mini-harness/cordis' {
+  interface Events {
+    'tasks/changed'(event: TaskEvent): void;
+  }
   interface Context {
     harnessTasks: TaskPort;
   }

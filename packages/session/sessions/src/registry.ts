@@ -6,6 +6,7 @@ import {
   type SessionLogPort,
   type SessionLogReader,
 } from './log-api.ts';
+import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import { randomUUID } from 'node:crypto';
@@ -13,7 +14,6 @@ import type { WorkspacePort } from '@mini-harness/workspaces/api';
 import type {
   PluginRecordQuery,
   RecordOwner,
-  SessionChange,
   SessionCreation,
   SessionForkOptions,
   SessionHistoryPosition,
@@ -21,12 +21,7 @@ import type {
   SessionRecords,
   Sessions,
 } from './records.ts';
-import {
-  createScopeKey,
-  scopeParentOf,
-  setScopeParent,
-  type ScopeKey,
-} from '@mini-harness/plugin-api/scopes';
+import { createScopeKey, scopeParentOf, type ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import { SessionHistory, type HistoryIndex } from './history.ts';
@@ -41,7 +36,6 @@ import {
   type SessionPersistence,
 } from './persistence.ts';
 
-type Participant = Parameters<Sessions['beforeDelete']>[0];
 const emptyInitialization: SessionInitialization = { records: [], attachments: [] };
 
 export class SessionRegistry implements Sessions {
@@ -49,25 +43,21 @@ export class SessionRegistry implements Sessions {
   private catalogFailure?: DomainError;
   private readonly deleting = new Set<string>();
   private readonly deletions = new Set<Promise<string[]>>();
-  private readonly participants = new Set<Participant>();
   private readonly logs = new Map<string, SessionLog>();
   private readonly runtimeScopes = new Map<string, ScopeKey>();
   private readonly indexes = new Map<string, HistoryIndex>();
   private readonly logErrors = new Map<string, string>();
   private closing = false;
   private resourceTransaction = Promise.resolve();
-  readonly events = new EventTarget();
 
   constructor(
+    private readonly ctx: Context,
     private readonly persistence: SessionPersistence,
-    private readonly workspaceService: () => WorkspacePort | undefined = () => undefined,
     private readonly forgetScopes?: (keys: ScopeAddress[]) => Promise<void>,
     private readonly assertDeletable?: () => void,
-    private readonly displayGroup: (id: string, record: LogRecord) => string | undefined = () => undefined,
-    private readonly initialize: (session: Readonly<SessionRecord>, records: LogRecord[]) => void = () => {},
   ) {
     this.state = persistence.loadCatalog();
-    validateCatalog(this.state, workspaceService());
+    validateCatalog(this.state, this.workspaceService());
     for (const record of this.state.sessions) {
       Object.freeze(record.origin);
       const history = new SessionHistory(record.id);
@@ -101,7 +91,9 @@ export class SessionRegistry implements Sessions {
   }
 
   private notify(id: string, deleted = false, commit?: SessionCommit) {
-    this.events.dispatchEvent(new CustomEvent<SessionChange>('change', { detail: { id, deleted, commit } }));
+    void this.ctx
+      .parallel('session/changed', { id, deleted, commit })
+      .catch((error) => this.ctx.logger.error(error));
   }
 
   list(workspaceId?: string | null) {
@@ -113,6 +105,10 @@ export class SessionRegistry implements Sessions {
   get(id: string) {
     const entry = this.state.sessions.find((entry) => entry.id === id);
     return entry && { ...entry };
+  }
+
+  private workspaceService(): WorkspacePort | undefined {
+    return this.ctx.get('harnessWorkspaces');
   }
 
   private parent(record: SessionRecord): ScopeAddress | undefined {
@@ -130,27 +126,14 @@ export class SessionRegistry implements Sessions {
     if (!record) return;
     let key = this.runtimeScopes.get(id);
     if (!key) {
-      const parent = this.parent(record);
-      const standing = createScopeKey(
-        parent?.startsWith('session:')
-          ? this.runScope(parent.slice('session:'.length))
-          : parent
-            ? this.workspaceService()?.scope(parent.slice('workspace:'.length))
-            : undefined,
-      );
-      this.runtimeScopes.set(id, (key = createScopeKey(standing)));
+      const { ownerId, workspaceId } = record;
+      const standing = createScopeKey(() => {
+        if (ownerId) return this.runScope(ownerId);
+        if (workspaceId) return this.workspaceService()?.scope(workspaceId);
+      });
+      this.runtimeScopes.set(id, (key = createScopeKey(() => standing)));
     }
     return key;
-  }
-
-  /** Rebind the domain's existing roots when the optional workspace provider changes. */
-  bindWorkspaces(workspaces?: WorkspacePort) {
-    for (const { id, ownerId, workspaceId } of this.state.sessions) {
-      if (ownerId) continue;
-      const run = this.runtimeScopes.get(id);
-      const key = run && scopeParentOf(run);
-      if (key) setScopeParent(key, workspaceId ? workspaces?.scope(workspaceId) : undefined);
-    }
   }
 
   scope(id: string) {
@@ -172,13 +155,6 @@ export class SessionRegistry implements Sessions {
     return record;
   }
 
-  beforeDelete(handler: Participant) {
-    this.participants.add(handler);
-    return () => {
-      this.participants.delete(handler);
-    };
-  }
-
   /** Stop accepting work; existing writers remain available while runs drain. */
   async close() {
     this.closing = true;
@@ -187,7 +163,6 @@ export class SessionRegistry implements Sessions {
   }
 
   dispose() {
-    this.bindWorkspaces();
     this.closing = true;
     for (const log of this.logs.values()) log.close();
     this.logs.clear();
@@ -268,7 +243,15 @@ export class SessionRegistry implements Sessions {
         });
       }
       const records: LogRecord[] = [];
-      if (origin === null) this.initialize(session, records);
+      if (origin === null) {
+        const options = new Map(Object.entries(input.options ?? {}));
+        this.ctx.emit('session/initialize', session, records, options);
+        if (options.size)
+          throw new DomainError(
+            'invalid_input',
+            'Unknown session options: ' + [...options.keys()].join(', '),
+          );
+      }
       for (const event of [...records, ...initial.records]) {
         if (event.type !== 'plugin-record' || event.category === undefined)
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
@@ -317,7 +300,9 @@ export class SessionRegistry implements Sessions {
     delete state.pendingCleanup;
     this.commit(state);
     this.indexes.set(session.id, history.index);
-    this.events.dispatchEvent(new CustomEvent('membership', { detail: session.id }));
+    void this.ctx
+      .parallel('session/membership-changed', session.id)
+      .catch((error) => this.ctx.logger.error(error));
     this.notify(session.id);
     return { ...session };
   }
@@ -379,7 +364,7 @@ export class SessionRegistry implements Sessions {
     if (this.logErrors.get(id) === detail) return;
     this.logErrors.set(id, detail);
     console.error('Conversation log ' + id, error);
-    this.events.dispatchEvent(new CustomEvent<string>('log-fault', { detail: id }));
+    void this.ctx.parallel('session/log-fault', id).catch((error) => this.ctx.logger.error(error));
     this.notify(id);
   }
 
@@ -460,7 +445,7 @@ export class SessionRegistry implements Sessions {
       return existing;
     }
     const record = this.assertAvailable(id);
-    if (this.logErrors.has(id) && [...this.participants].some(({ busy }) => busy?.(id)))
+    if (this.logErrors.has(id) && this.ctx.bail('session/busy', id))
       throw new DomainError('unavailable', 'The conversation must finish before reopening its log');
     const log = this.accessHistory(
       id,
@@ -474,7 +459,7 @@ export class SessionRegistry implements Sessions {
             this.indexes.delete(id);
             this.fault(id, error);
           },
-          (record) => this.displayGroup(id, record),
+          (record) => this.ctx.bail('session/display-group', id, record),
         ),
     );
     this.logs.set(id, log);
@@ -482,7 +467,7 @@ export class SessionRegistry implements Sessions {
     if (this.logErrors.delete(id)) this.notify(id);
     for (const [key, candidate] of this.logs) {
       if (this.logs.size <= 32) break;
-      if (key === id || [...this.participants].some(({ busy }) => busy?.(key))) continue;
+      if (key === id || this.ctx.bail('session/busy', key)) continue;
       candidate.close();
       this.logs.delete(key);
     }
@@ -560,7 +545,7 @@ export class SessionRegistry implements Sessions {
   export(ids: string[]) {
     return this.descendants(ids).map((id) => {
       const record = this.assertAvailable(id);
-      if ([...this.participants].some(({ busy }) => busy?.(id)))
+      if (this.ctx.bail('session/busy', id))
         throw new DomainError('invalid_input', 'Stop active conversations before exporting them');
       this.assertLogReadable(id);
       const history = this.readHistory(record);
@@ -598,8 +583,7 @@ export class SessionRegistry implements Sessions {
       throw new DomainError('conflict', 'Conversation is being deleted');
     for (const id of all) this.deleting.add(id);
     try {
-      const participants = [...this.participants];
-      await Promise.all(participants.map(({ quiesce }) => quiesce(all)));
+      await this.ctx.parallel('session/quiesce', Object.freeze(all));
       await this.transactResources(() => this.deleteRecords(all));
       return all;
     } finally {
@@ -632,7 +616,9 @@ export class SessionRegistry implements Sessions {
       await this.cleanResources();
     } finally {
       for (const id of all) {
-        this.events.dispatchEvent(new CustomEvent('membership', { detail: id }));
+        void this.ctx
+          .parallel('session/membership-changed', id)
+          .catch((error) => this.ctx.logger.error(error));
         this.notify(id, true);
       }
     }

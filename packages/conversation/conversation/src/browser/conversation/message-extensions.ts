@@ -1,3 +1,4 @@
+import type { Context } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
 import type { MessageAction, RecordRenderer, TurnFooterRenderer } from '../history-api.ts';
@@ -6,17 +7,20 @@ export class MessageExtensions {
   private readonly actions = new Map<string, MessageAction>();
   private readonly records = new KeyedRegistry<string, RecordRenderer>();
   private readonly footers = new Map<string, TurnFooterRenderer>();
-  private readonly events = new EventTarget();
+  constructor(private readonly ctx: Context) {}
+
+  private changed() {
+    void this.ctx.parallel('conversation/extensions-changed').catch((error) => this.ctx.logger.error(error));
+  }
 
   registerRecord(plugin: string, kind: string, render: RecordRenderer, priority = 0) {
     const key = JSON.stringify([plugin, kind]);
     const remove = this.records.add(key, render, priority);
-    const change = () => this.events.dispatchEvent(new Event('change'));
-    change();
+    this.changed();
     return () => {
       const selected = this.records.get(key);
       remove();
-      if (selected !== this.records.get(key)) change();
+      if (selected !== this.records.get(key)) this.changed();
     };
   }
 
@@ -69,10 +73,10 @@ export class MessageExtensions {
   registerTurnFooter(id: string, render: TurnFooterRenderer) {
     if (this.footers.has(id)) throw new Error('Duplicate turn footer: ' + id);
     this.footers.set(id, render);
-    this.events.dispatchEvent(new Event('change'));
+    this.changed();
     return () => {
       this.footers.delete(id);
-      this.events.dispatchEvent(new Event('change'));
+      this.changed();
     };
   }
 
@@ -84,17 +88,19 @@ export class MessageExtensions {
     return [...this.actions.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   }
 
-  subscribe(listener: () => void, signal: AbortSignal) {
-    this.events.addEventListener('change', listener, { signal });
-  }
-
   registerAction(action: MessageAction) {
     if (this.actions.has(action.id)) throw new Error('Duplicate message action: ' + action.id);
     this.actions.set(action.id, action);
-    this.events.dispatchEvent(new Event('change'));
+    this.changed();
     return () => {
       this.actions.delete(action.id);
-      this.events.dispatchEvent(new Event('change'));
+      this.changed();
     };
+  }
+}
+
+declare module 'mini-harness/cordis' {
+  interface Events {
+    'conversation/extensions-changed'(): void;
   }
 }

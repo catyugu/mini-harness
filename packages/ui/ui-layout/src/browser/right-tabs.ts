@@ -1,6 +1,6 @@
 import { icon } from '@mini-harness/ui-components';
 import { button, iconButton } from '@mini-harness/ui-components';
-import { Service } from 'mini-harness/cordis';
+import { Service, type Context } from 'mini-harness/cordis';
 import type { JsonValue, RightPanelEntry, RightTab, RightTabType } from './api.ts';
 
 interface TabIdentity {
@@ -71,13 +71,13 @@ export function createRightTabs(
     toggle: HTMLButtonElement;
   },
   panelChanged: (focus: boolean) => void,
-  signal: AbortSignal,
+  ctx: Context,
 ) {
+  const signal = ctx.fiber.signal;
   const states = new Map<string, PanelTabs>();
   const resources = new Map<Tab, TabResource>();
   const types = new Map<string, RightTabType<unknown>>();
   const entries = new Set<RightPanelEntry>();
-  const scopeChanges = new EventTarget();
   let scope: string | undefined;
   let emptyOpen = false;
   let nextId = 0;
@@ -301,7 +301,7 @@ export function createRightTabs(
     emptyOpen = false;
     scope = ownerId;
     if (scope) restorePanel(state(scope, open), scope);
-    scopeChanges.dispatchEvent(new Event('change'));
+    void ctx.parallel('layout/tab-scope-changed').catch((error) => ctx.logger.error(error));
     panelChanged(false);
     render();
   }
@@ -475,10 +475,6 @@ export function createRightTabs(
           render();
         };
       }, 'Panel entry: ' + id);
-    },
-    onScopeChange(listener: () => void, signal: AbortSignal) {
-      scopeChanges.addEventListener('change', listener, { signal });
-      return () => scopeChanges.removeEventListener('change', listener);
     },
     inspect(title: string, node: HTMLElement, lifetime: AbortSignal) {
       if (!scope) return;

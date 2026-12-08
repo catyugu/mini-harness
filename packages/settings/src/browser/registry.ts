@@ -1,4 +1,6 @@
-import type { PluginConfiguration } from '@mini-harness/plugin-api/plugin-configuration';
+import type { Context } from 'mini-harness/cordis';
+import { onView } from '@mini-harness/ui-runtime/view-events';
+import type { BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { PluginSettingsRenderer, SettingsContribution, SettingsSection } from './api.ts';
 
 interface Entry {
@@ -7,26 +9,28 @@ interface Entry {
   node: HTMLElement;
 }
 
-export class SettingsRegistry extends EventTarget {
+export class SettingsRegistry {
+  constructor(private readonly ctx: Context) {}
+
   private readonly details = new Map<string, PluginSettingsRenderer>();
 
   registerPlugin(owner: string, render: PluginSettingsRenderer) {
     if (this.details.has(owner)) throw new Error('Duplicate plugin settings renderer: ' + owner);
     this.details.set(owner, render);
-    this.dispatchEvent(new Event('plugin'));
+    void this.ctx
+      .parallel('settings/plugin-renderers-changed')
+      .catch((error) => this.ctx.logger.error(error));
     return () => {
       if (this.details.get(owner) !== render) return;
       this.details.delete(owner);
-      this.dispatchEvent(new Event('plugin'));
+      void this.ctx
+        .parallel('settings/plugin-renderers-changed')
+        .catch((error) => this.ctx.logger.error(error));
     };
   }
 
   hasPlugin(owner: string) {
     return this.details.has(owner);
-  }
-
-  onPluginChange(listener: () => void, signal: AbortSignal) {
-    this.addEventListener('plugin', listener, { signal });
   }
 
   mountPlugin(owner: string, container: HTMLElement, signal: AbortSignal) {
@@ -47,7 +51,7 @@ export class SettingsRegistry extends EventTarget {
         console.error('Plugin settings renderer failed', error);
       }
     };
-    this.onPluginChange(refresh, signal);
+    onView(this.ctx, signal, 'settings/plugin-renderers-changed', refresh);
     signal.addEventListener(
       'abort',
       () => {
@@ -71,21 +75,21 @@ export class SettingsRegistry extends EventTarget {
       if (!next.title.trim() || !Number.isFinite(next.order ?? 100))
         throw new Error('Invalid settings section metadata: ' + id);
       this.definitions.set(id, { ...next, id });
-      this.dispatchEvent(new Event('change'));
+      this.sectionsChanged();
     };
     update(metadata);
     signal.addEventListener(
       'abort',
       () => {
         this.definitions.delete(id);
-        this.dispatchEvent(new Event('change'));
+        this.sectionsChanged();
       },
       { once: true },
     );
     return update;
   }
 
-  register(owner: string, contribution: SettingsContribution, configuration: PluginConfiguration) {
+  register(owner: string, contribution: SettingsContribution, configuration: BrowserPluginSettings) {
     const { id, sectionId, order = 0, render } = contribution;
     const key = owner + '/' + id;
     if (!validId.test(id) || !validId.test(sectionId) || !Number.isFinite(order))
@@ -100,7 +104,7 @@ export class SettingsRegistry extends EventTarget {
         bind: (control, field, binding) => bindControl(configuration, signal, control, field, binding),
       });
       this.entries.set(key, { sectionId, order, node });
-      this.dispatchEvent(new Event('change'));
+      this.sectionsChanged();
     } catch (error) {
       lifetime.abort();
       throw error;
@@ -108,8 +112,12 @@ export class SettingsRegistry extends EventTarget {
     return () => {
       if (!this.entries.delete(key)) return;
       lifetime.abort();
-      this.dispatchEvent(new Event('change'));
+      this.sectionsChanged();
     };
+  }
+
+  private sectionsChanged() {
+    void this.ctx.parallel('settings/sections-changed').catch((error) => this.ctx.logger.error(error));
   }
 
   sections() {
@@ -135,7 +143,7 @@ export class SettingsRegistry extends EventTarget {
 const validId = /^[a-z][a-z0-9.-]{0,95}$/;
 
 function bindControl<T>(
-  configuration: PluginConfiguration,
+  configuration: BrowserPluginSettings,
   signal: AbortSignal,
   control: HTMLInputElement | HTMLSelectElement,
   key: string,
@@ -149,10 +157,9 @@ function bindControl<T>(
   status.setAttribute('role', 'alert');
   const sync = () => binding.read(configuration.get<T>(key));
   sync();
-  const unsubscribe = configuration.subscribe<T>(key, (value) => {
-    if (!control.disabled) binding.read(value);
-  });
-  signal.addEventListener('abort', unsubscribe, { once: true });
+  configuration.onUpdate(() => {
+    if (!control.disabled) sync();
+  }, signal);
   control.addEventListener(
     'change',
     async () => {
@@ -161,7 +168,7 @@ function bindControl<T>(
       control.setAttribute('aria-busy', 'true');
       status.textContent = '';
       try {
-        await configuration.set(key, binding.write());
+        await configuration.patch({ [key]: binding.write() });
       } catch (error) {
         if (!signal.aborted) status.textContent = error instanceof Error ? error.message : String(error);
       } finally {

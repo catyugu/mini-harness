@@ -23,7 +23,7 @@ export class ProjectionChanges implements ProjectionPort {
     for (const send of this.listeners) send(notice);
   }
 
-  snapshot(): ProjectionNotice {
+  snapshot(): Extract<ProjectionNotice, { type: 'snapshot' }> {
     return {
       type: 'snapshot',
       revisions: Object.fromEntries([...this.domains].map(([domain, { revision }]) => [domain, revision])),

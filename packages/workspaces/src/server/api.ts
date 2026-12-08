@@ -11,7 +11,6 @@ export interface WorkspacePort {
   rename(id: string, name: string): WorkspaceRecord;
   reorder(ids: string[]): WorkspaceRecord[];
   assertAvailable(id: string): void;
-  beforeRemove(handler: (id: string) => Promise<string[]>): () => void;
   remove(id: string): Promise<{ removed: string; deleted: string[] }>;
   browse(path: string): {
     path: string;
@@ -26,6 +25,7 @@ declare module 'mini-harness/cordis' {
   }
   interface Events {
     'workspaces/changed'(): void;
+    'workspace/delete-sessions'(id: string): Promise<string[]>;
     'workspace/files-changed'(workspaceId: string): void;
   }
 }

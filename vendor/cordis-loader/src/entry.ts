@@ -96,7 +96,7 @@ export class Entry implements FiberEntry {
   matches(options: EntryOptions) {
     const previous = this.options
     return previous.module === options.module && previous.source === options.source &&
-      Boolean(previous.disabled) === Boolean(options.disabled) && Boolean(previous.live) === Boolean(options.live) &&
+      Boolean(previous.disabled) === Boolean(options.disabled) &&
       previous.placement?.key === options.placement?.key &&
       sameData(previous.isolate, options.isolate) && sameData(previous.resources, options.resources) &&
       sameData(Inject.resolve(previous.inject), Inject.resolve(options.inject))

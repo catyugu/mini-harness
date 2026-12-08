@@ -22,7 +22,7 @@ export function registerWorkspaceBadges(ctx: Context) {
         !selected || (slot === 'header.context' ? !select.activeConversation : !!select.activeConversation);
     }
   };
-  select.subscribe(update, signal);
+  ctx.on('selection/changed', update);
   workspaces.subscribe(update, signal);
   update();
 }

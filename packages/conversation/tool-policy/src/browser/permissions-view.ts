@@ -92,7 +92,10 @@ export function registerPermissionsView(ctx: Context) {
             permissionResults.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
           }
         };
-        permissions.subscribe(renderPermission, signal);
+        const unsubscribe = ctx.on('conversation/mode-changed', (endpoint) => {
+          if (endpoint === 'permissions') renderPermission();
+        });
+        signal.addEventListener('abort', unsubscribe, { once: true });
         renderPermission();
         return node;
       },

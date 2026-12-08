@@ -42,7 +42,6 @@ function assertHistoryPointer(value: unknown): asserts value is string | null {
 }
 
 export class ConversationExecution implements ConversationExecutionPort {
-  readonly events = new EventTarget();
   private readonly activeRuns = new Map<string, ActiveRun>();
   private readonly waking = new Set<string>();
   private readonly runHistories = new WeakMap<SessionHistoryPosition, RunHistory>();
@@ -53,7 +52,9 @@ export class ConversationExecution implements ConversationExecutionPort {
   ) {}
 
   private changed(id: string) {
-    this.events.dispatchEvent(new CustomEvent('change', { detail: { id } }));
+    void this.ctx
+      .parallel('conversation/execution-changed', id)
+      .catch((error) => this.ctx.logger.error(error));
   }
 
   busy(id: string) {
@@ -607,9 +608,8 @@ export class ConversationExecution implements ConversationExecutionPort {
     const { signal } = task;
     const key = `session:${id}` as const;
     const scopes = this.ctx.harnessProfileScopes;
-    await scopes.prepare(key, signal);
+    const scope = await scopes.resolve(key, signal);
     signal.throwIfAborted();
-    const scope = scopes.context(key);
     const keyForRun = this.registry.runScope(id);
     if (!keyForRun) throw new DomainError('not_found', 'Conversation not found');
     const active = this.activeRuns.get(id);

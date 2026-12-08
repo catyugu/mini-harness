@@ -54,16 +54,10 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
     refreshes.set(workspace, timer);
   }
 
-  ctx.effect(() =>
-    sessions.beforeDelete({
-      async quiesce(ids) {
-        const removed = new Set(ids);
-        await Promise.all(
-          [...terminals.values()].filter(({ sessionId }) => removed.has(sessionId)).map(close),
-        );
-      },
-    }),
-  );
+  ctx.on('session/quiesce', async (ids) => {
+    const removed = new Set(ids);
+    await Promise.all([...terminals.values()].filter(({ sessionId }) => removed.has(sessionId)).map(close));
+  });
   ctx.on('conversation/permission-changed', (id, mode) => {
     if (mode === 'readOnly') mine(id).filter(isOperable).forEach(retire);
   });
@@ -83,11 +77,7 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
         .filter((terminal) => isOperable(terminal) && terminal.access === 'automatic')
         .forEach(retire);
   });
-  ctx.effect(() => {
-    const logFault = (event: Event) => mine((event as CustomEvent<string>).detail).forEach(retire);
-    sessions.events.addEventListener('log-fault', logFault);
-    return () => sessions.events.removeEventListener('log-fault', logFault);
-  });
+  ctx.on('session/log-fault', (id) => mine(id).forEach(retire));
   ctx.effect(() => async () => {
     for (const timer of refreshes.values()) clearTimeout(timer);
     refreshes.clear();

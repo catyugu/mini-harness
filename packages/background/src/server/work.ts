@@ -194,7 +194,7 @@ export class Background {
     return waitFor(live.settlement, context.signal);
   }
 
-  async drain(ids?: string[]) {
+  async drain(ids?: readonly string[]) {
     const active = [...this.active.values()].filter(({ sessionId }) => !ids || ids.includes(sessionId));
     for (const { handle } of active) handle.cancel();
     await Promise.allSettled(active.map(({ settlement }) => settlement));

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Context } from 'mini-harness/cordis';
 import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { displayRecords } from '../src/projection.ts';
 import { SessionRegistry } from '../src/registry.ts';
@@ -7,11 +8,11 @@ import type { SessionLogReader } from '../src/log-api.ts';
 
 async function fixture(t: test.TestContext) {
   const persistence = new MemorySessionPersistence();
-  const sessions = new SessionRegistry(persistence);
+  const sessions = new SessionRegistry(new Context(), persistence);
   const { id } = await sessions.create();
   const reopen = () => {
     sessions.dispose();
-    const restored = new SessionRegistry(persistence);
+    const restored = new SessionRegistry(new Context(), persistence);
     t.after(() => restored.dispose());
     return restored;
   };

@@ -42,7 +42,7 @@ export function apply(ctx: Context) {
       }),
     );
   }
-  draft.subscribe(render, signal);
+  ctx.on('composer/changed', render);
   runs.subscribe(['history'], render, signal);
   render();
 }

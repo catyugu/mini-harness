@@ -1,6 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/conversation-execution/api';
-import type { SessionChange } from '@mini-harness/sessions/records';
 import type {} from '@mini-harness/transport/routes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
@@ -31,7 +30,10 @@ function formatReply(questions: Question[], answers: Answer[]) {
 }
 
 export function setupQuestions(ctx: Context) {
-  ctx.on('internal/update', () => {});
+  let { waitSeconds } = ctx.fiber.effectiveConfig as { waitSeconds: number };
+  ctx.on('internal/update', (candidate: { waitSeconds: number }) => {
+    waitSeconds = candidate.waitSeconds;
+  });
   const {
     harnessSessions: sessions,
     harnessConversationExecution: execution,
@@ -44,17 +46,12 @@ export function setupQuestions(ctx: Context) {
   ctx.on('runs/ended', ({ sessionId, state }) => {
     if (state === 'interrupted') changed(sessionId);
   });
-  ctx.effect(() => {
-    const onChange = (event: Event) => {
-      const { id, commit, deleted } = (event as CustomEvent<SessionChange>).detail;
-      if (deleted) changed(id);
-      if (!commit || commit.previousLeafId === commit.leafId) return;
-      const { entry, previousLeafId } = commit;
-      if (entry.type === 'branch-selection' || entry.parentId !== previousLeafId || questionRecord(entry))
-        changed(id);
-    };
-    sessions.events.addEventListener('change', onChange);
-    return () => sessions.events.removeEventListener('change', onChange);
+  ctx.on('session/changed', ({ id, commit, deleted }) => {
+    if (deleted) changed(id);
+    if (!commit || commit.previousLeafId === commit.leafId) return;
+    const { entry, previousLeafId } = commit;
+    if (entry.type === 'branch-selection' || entry.parentId !== previousLeafId || questionRecord(entry))
+      changed(id);
   });
   const waiting = new Map<string, { id: string; deadline: number; finish(reply?: string): void }>();
   ctx.on(
@@ -66,7 +63,6 @@ export function setupQuestions(ctx: Context) {
   function wait(id: string, key: string, signal: AbortSignal): Promise<ToolResult> {
     signal.throwIfAborted();
     if (waiting.has(key)) throw new DomainError('conflict', 'This question is already waiting');
-    const { waitSeconds } = ctx.fiber.effectiveConfig as { waitSeconds: number };
     const deadline = Date.now() + waitSeconds * 1000;
     const notify = () => {
       ctx.emit('conversation/waiting-for-user-changed', id);

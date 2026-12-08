@@ -1,3 +1,4 @@
+import { onView } from '@mini-harness/ui-runtime/view-events';
 import type { Context } from 'mini-harness/cordis';
 import { createMessageView } from './messages.ts';
 
@@ -32,7 +33,7 @@ function mountHistory(ctx: Context, signal: AbortSignal) {
     () => void composer.retry(),
   );
 
-  extensions.subscribe(view.render, signal);
+  onView(ctx, signal, 'conversation/extensions-changed', view.render);
   runs.subscribe(['history', 'run', 'records'], view.render, signal);
   runs.subscribe(
     ['partial', 'partialId'],
@@ -42,11 +43,11 @@ function mountHistory(ctx: Context, signal: AbortSignal) {
     signal,
   );
   let sending = composer.draft().awaitingAcceptance;
-  composer.subscribe(() => {
+  onView(ctx, signal, 'composer/changed', () => {
     const next = composer.draft().awaitingAcceptance;
     if (!sending && next) view.follow();
     sending = next;
-  }, signal);
+  });
   view.render();
   return viewport;
 }

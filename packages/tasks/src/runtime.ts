@@ -22,7 +22,6 @@ const describe = (error: unknown) => (error instanceof Error ? error.message : S
 
 export class TaskRuntime implements TaskPort {
   private readonly entries = new Map<string, Entry>();
-  private readonly listeners = new Set<(event: TaskEvent) => void>();
   private readonly removing = new Map<string, Promise<void>>();
   private closing = false;
 
@@ -54,15 +53,6 @@ export class TaskRuntime implements TaskPort {
       wait(id, signal) {
         const lifetime = Service.caller(this).fiber.signal;
         return runtime.wait(id, signal ? AbortSignal.any([signal, lifetime]) : lifetime);
-      },
-      subscribe(listener) {
-        const caller = Service.caller(this);
-        const signal = caller.fiber.signal;
-        return caller.effect(() =>
-          runtime.subscribe((event) => {
-            if (!signal.aborted) listener(event);
-          }),
-        );
       },
       removeOwner: runtime.removeOwner.bind(runtime),
     });
@@ -262,22 +252,14 @@ export class TaskRuntime implements TaskPort {
     });
   }
 
-  subscribe(listener: (event: TaskEvent) => void) {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
   private notify(type: TaskEvent['type'], snapshot: TaskSnapshot) {
-    const local = this.entries.get(snapshot.id)?.onEvent;
-    for (const listener of local ? [local, ...this.listeners] : [...this.listeners]) {
-      try {
-        listener({ type, task: { ...snapshot } });
-      } catch {
-        // Observers cannot interrupt execution or other observers.
-      }
+    try {
+      this.entries.get(snapshot.id)?.onEvent?.({ type, task: { ...snapshot } });
+    } catch (error) {
+      this.context.logger.error(error);
     }
+    const event = Object.freeze({ type, task: Object.freeze({ ...snapshot }) });
+    void this.context.parallel('tasks/changed', event).catch((error) => this.context.logger.error(error));
   }
 
   private async drain(entries: Entry[], reason?: unknown) {

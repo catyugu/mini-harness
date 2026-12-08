@@ -1,6 +1,9 @@
 import { expect } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { parse } from 'yaml';
 import { join } from 'node:path';
+import { writeJson } from '@mini-harness/platform/json';
+import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import { addWebProfileEntries, browserTest as test, startIsolatedHost } from '../support/browser.ts';
 
 test('live Markdown survives reconnection and history remounting, then finalizes from source', async ({
@@ -227,10 +230,25 @@ test('an open tab recovers credentials and reconnects to the same instance after
   await composer.fill('Before restart');
   await send.click();
   await expect(answers).toHaveText('Mock response');
+  const changeTheme = await page.request.patch(host.url + '/api/settings/plugins/theme', {
+    headers: { Authorization: 'Bearer ' + host.token },
+    data: { appearance: 'light' },
+  });
+  expect(changeTheme.ok()).toBe(true);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await host.stop();
+  const file = join(paths.home, 'profiles', 'web', 'cordis.yml');
+  const profile = parse(readFileSync(file, 'utf8')) as { plugins: ProfileEntry[] };
+  writeJson(file, {
+    ...profile,
+    plugins: profile.plugins.map((entry) =>
+      entry.id === 'theme' ? { ...entry, config: { appearance: 'dark' } } : entry,
+    ),
+  });
   const restarted = await startIsolatedHost(paths, Number(new URL(host.url).port));
   try {
     expect(restarted.token).toBe(host.token);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await composer.fill('After restart');
     await send.click();
     await expect(answers).toHaveText(['Mock response', 'Mock response']);

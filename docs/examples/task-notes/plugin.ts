@@ -5,7 +5,6 @@ export const inject = [
   'harnessSessions',
   'harnessTasks',
   'harnessConversationExecution',
-  'harnessPluginSettings',
   'harnessPluginData',
   'harnessPluginSecrets',
   'harnessPrompt',
@@ -51,8 +50,11 @@ export function apply(ctx: Context) {
   const secrets: PluginSecrets = ctx.harnessPluginSecrets;
   const prompt: PromptPort = ctx.harnessPrompt;
   const routes: RoutePort = ctx.harnessRoutes;
-  const label = () => ctx.harnessPluginSettings.get<string>('label');
-  ctx.provide('taskNotes', { label });
+  let { label } = ctx.fiber.effectiveConfig as { label: string };
+  ctx.on('internal/update', (config: { label: string }) => {
+    label = config.label;
+  });
+  ctx.provide('taskNotes', { label: () => label });
   data.write('seen', true);
   const hasCredential = () => secrets.read('service-token') !== undefined;
   ctx.effect(() => prompt.register({ id: 'task-notes', render: () => 'Task notes are available.' }));
@@ -75,7 +77,7 @@ export function apply(ctx: Context) {
               pluginId: 'task-notes',
               instanceId: 'task-notes',
             });
-            await records.append({ note }, { kind: 'note', title: label(), source: ['data', 'note'] });
+            await records.append({ note }, { kind: 'note', title: label, source: ['data', 'note'] });
             return { state: 'finished', content: [{ type: 'text', text: 'Task note saved.' }] };
           },
         };
@@ -92,7 +94,7 @@ export function apply(ctx: Context) {
   );
   ctx.effect(() =>
     routes.register('GET', '/api/extensions/task-notes/smoke', () => ({
-      label: label(),
+      label: label,
       ready: data.read('seen', false),
       credential: hasCredential(),
     })),
@@ -117,8 +119,9 @@ export function apply(ctx: Context) {
       )
         throw new HttpError('invalid_input', 'Provide a parent conversation and a follow-up message');
       const scope = `session:${parentId}` as const;
-      await ctx.harnessProfileScopes.prepare(scope, signal);
-      const models: ModelCatalogPort = ctx.harnessProfileScopes.context(scope).harnessModels;
+      const context = await ctx.harnessProfileScopes.resolve(scope, signal);
+      const models: ModelCatalogPort | undefined = context.get('harnessModels');
+      if (!models) throw new Error('Model catalog is unavailable');
       const model = execution.history(parentId)?.model;
       if (!model || !models.resolve(model))
         throw new HttpError('invalid_input', 'Send a message to the parent conversation first');

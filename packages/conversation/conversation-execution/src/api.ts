@@ -62,7 +62,6 @@ export interface PreparedSubmission {
 type RunPolicy = Pick<TaskOptions, 'pool'>;
 
 export interface ConversationExecutionPort {
-  readonly events: EventTarget;
   /** Live Task handle, available after the admitted Run launches. */
   currentRun(id: string): TaskHandle<void> | undefined;
   /** Live Run or latest settlement on the selected branch. */
@@ -112,6 +111,7 @@ declare module 'mini-harness/cordis' {
     harnessConversationExecution: ConversationExecutionPort;
   }
   interface Events {
+    'conversation/execution-changed'(id: string): void;
     /** A scoped provider may reject user input and suspend Inbox delivery. */
     'conversation/input-restriction'(sessionId: string): string | undefined;
     'conversation/input-restriction-changed'(sessionId: string): void;

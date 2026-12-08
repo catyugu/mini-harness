@@ -1,6 +1,7 @@
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { Context } from 'mini-harness/cordis';
+import type { BrowserProfile } from '@mini-harness/ui-runtime/bootstrap';
 import type { PluginMetadata } from '../shared/metadata.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { icon } from '@mini-harness/ui-components';
@@ -11,26 +12,21 @@ const optional = (plugin: CatalogPlugin) => !plugin.id.startsWith('core:');
 
 const setup = async (ctx: Context) => {
   const signal = ctx.fiber.signal;
-  const { miniSwitch: syncPlugins, miniBrowserFailures: browserFailures } = ctx;
+  const { miniBrowserProfile: browserProfile } = ctx;
   const plugins = new RemoteStore(() => browserRequest<CatalogPlugin[]>(ctx, '/plugins'));
   await plugins.refresh();
   ctx.effect(() => ctx.miniProjections.register('plugins', plugins));
-  const refresh = async () => {
-    await plugins.refresh();
-    const failures = await syncPlugins();
-    if (failures.size) throw new Error('Browser plugins failed: ' + [...failures.keys()].join(', '));
-  };
   const catalog = pluginCatalog(
     ctx,
     () =>
       plugins.get().map((plugin) => {
-        const error = browserFailures.get(plugin.id);
+        const error = browserProfile.failure(plugin.id);
         return error ? { ...plugin, error } : plugin;
       }),
-    refresh,
+    plugins.refresh,
   );
   plugins.subscribe(catalog.refresh, signal);
-  browserFailures.subscribe(catalog.refresh, signal);
+  ctx.on('browser/plugin-failures', catalog.refresh);
 };
 
 function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: () => Promise<void>) {
@@ -78,13 +74,14 @@ function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: (
   ctx.effect(() => () => detailLifetime?.abort());
   let busy = false;
   let savingSwitch = false;
-  async function mutate(operation: () => Promise<unknown>, failed: (error: Error) => void) {
+  async function mutate(operation: () => Promise<BrowserProfile>, failed: (error: Error) => void) {
     if (busy) return false;
     busy = true;
     try {
-      await operation();
+      const profile = await operation();
       try {
-        await refresh();
+        const [failures] = await Promise.all([ctx.miniBrowserProfile.apply(profile), refresh()]);
+        if (failures.size) throw new Error('Browser plugins failed: ' + [...failures.keys()].join(', '));
       } catch (error) {
         failed(new Error('Saved on the server. ' + (error instanceof Error ? error.message : String(error))));
       }
@@ -149,7 +146,7 @@ function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: (
       try {
         const saved = await mutate(
           () =>
-            browserRequest(
+            browserRequest<BrowserProfile>(
               ctx,
               '/settings',
               payload('PATCH', { plugins: [{ id: plugin.id, disabled: !next }] }),
@@ -252,9 +249,9 @@ function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: (
     render();
     pages.open('plugins');
   };
-  registry.onPluginChange(() => {
+  ctx.on('settings/plugin-renderers-changed', () => {
     if (!detailLifetime) render();
-  }, ctx.fiber.signal);
+  });
   render();
   renderBuiltins();
   return {
@@ -267,14 +264,7 @@ function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: (
 }
 
 export default {
-  inject: [
-    'miniProjections',
-    'miniSettingsRegistry',
-    'miniPages',
-    'miniSwitch',
-    'miniBrowserFailures',
-    'miniSlots',
-  ],
+  inject: ['miniProjections', 'miniSettingsRegistry', 'miniPages', 'miniBrowserProfile', 'miniSlots'],
   provide: [],
   apply: setup,
 };

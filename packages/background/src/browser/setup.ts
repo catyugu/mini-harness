@@ -366,14 +366,14 @@ function setup(ctx: Context) {
       },
     }),
   );
-  selection.subscribe(() => {
+  ctx.on('selection/changed', () => {
     if (selection.activeConversation !== active) void refresh();
-  }, signal);
-  ctx.miniMessages.subscribe(() => {
+  });
+  ctx.on('conversation/extensions-changed', () => {
     closeOutput();
     render();
     events.dispatchEvent(new Event('change'));
-  }, signal);
+  });
   signal.addEventListener('abort', closeOutput, { once: true });
   const show = bindPopover(toggle, panel, signal);
   panel.addEventListener(

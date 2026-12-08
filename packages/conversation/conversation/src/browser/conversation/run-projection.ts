@@ -215,12 +215,12 @@ export function createRunProjection(ctx: Context): RunProjection {
     }
   }
 
-  selection.subscribe(() => {
+  ctx.on('selection/changed', () => {
     if (visit ? !visit.signal.aborted : !selection.activeConversation) return;
     visit = selectedVisit();
     replace(emptyProjection());
     void refresh();
-  }, lifetime);
+  });
   sessions.subscribe(() => {
     const latest = sessions.find(selection.activeConversation)?.run;
     if (latest && latest.id !== state.run?.id) void refresh();

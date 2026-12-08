@@ -1,3 +1,4 @@
+import { onView } from '@mini-harness/ui-runtime/view-events';
 import type { Context } from 'mini-harness/cordis';
 import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { choicePicker } from '@mini-harness/ui-components';
@@ -68,7 +69,7 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
       thinking && levels.includes(thinking) ? thinking : null,
     );
   }
-  model.subscribe(render, signal);
+  onView(ctx, signal, 'composer/changed', () => render());
   runs.subscribe(['history', 'run'], render, signal);
   ctx.miniModels.subscribe(render, signal);
   render();

@@ -4,7 +4,6 @@ import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 export interface ConversationMode<T extends string, View extends string = T> {
   get(): T | View | undefined;
   set(mode: T): Promise<void>;
-  subscribe(listener: () => void, signal: AbortSignal): void;
 }
 
 /** A session value with an independent workspace draft before the first message. */
@@ -17,11 +16,11 @@ export function conversationMode<T extends string, View extends string = T>(
   const selection = ctx.miniSelection;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const draftModes = new Map<string, T>();
-  const changes = new EventTarget();
   let persisted: View | undefined;
   let revision = 0;
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/' + endpoint;
-  const changed = () => changes.dispatchEvent(new Event('change'));
+  const changed = () =>
+    void ctx.parallel('conversation/mode-changed', endpoint).catch((error) => ctx.logger.error(error));
   function get() {
     const id = selection.activeConversation;
     if (id) return persisted;
@@ -33,12 +32,20 @@ export function conversationMode<T extends string, View extends string = T>(
     if (id) {
       if (get() === undefined) throw new Error('Conversation mode is unavailable');
       const visit = selection.signal;
-      await browserRequest(ctx, path(id), payload('PATCH', { mode }));
-      if (!visit.aborted) await refresh();
+      const accepted = await browserRequest<View>(ctx, path(id), payload('PATCH', { mode }));
+      if (!visit.aborted) {
+        revision++;
+        update(accepted);
+      }
     } else if (selection.selectedWorkspace) {
       draftModes.set(selection.selectedWorkspace, mode);
       changed();
     }
+  }
+  function update(mode: View | undefined) {
+    if (persisted === mode) return;
+    persisted = mode;
+    changed();
   }
   async function refresh() {
     const id = selection.activeConversation;
@@ -48,14 +55,10 @@ export function conversationMode<T extends string, View extends string = T>(
     const request = ++revision;
     try {
       const mode = await browserRequest<View>(ctx, path(id), { signal });
-      if (!signal.aborted && request === revision) {
-        persisted = mode;
-        changed();
-      }
+      if (!signal.aborted && request === revision) update(mode);
     } catch (error) {
       if (!signal.aborted && request === revision) {
-        persisted = undefined;
-        changed();
+        update(undefined);
         throw error;
       }
     }
@@ -68,7 +71,7 @@ export function conversationMode<T extends string, View extends string = T>(
       if (current === selection.signal && error?.name !== 'AbortError') report(error);
     });
   }
-  selection.subscribe(selected, ctx.fiber.signal);
+  ctx.on('selection/changed', selected);
   selected();
   ctx.effect(() =>
     ctx.miniProjections.register(projection, {
@@ -77,10 +80,12 @@ export function conversationMode<T extends string, View extends string = T>(
       },
     }),
   );
-  ctx.on('conversation/initialize', async (workspace, id) => {
+  ctx.on('conversation/draft-options', (workspace, options) => {
     const mode = draftModes.get(workspace);
-    if (mode !== undefined) await browserRequest(ctx, path(id), payload('PATCH', { mode }));
-    draftModes.delete(workspace);
+    if (mode !== undefined) options[endpoint] = mode;
+  });
+  ctx.on('conversation/created', (workspace, options) => {
+    if (options[endpoint] === draftModes.get(workspace)) draftModes.delete(workspace);
   });
   return {
     get,
@@ -88,8 +93,11 @@ export function conversationMode<T extends string, View extends string = T>(
     refreshDraft() {
       if (!selection.activeConversation) changed();
     },
-    subscribe(listener, signal) {
-      changes.addEventListener('change', listener, { signal });
-    },
   };
+}
+
+declare module 'mini-harness/cordis' {
+  interface Events {
+    'conversation/mode-changed'(endpoint: string): void;
+  }
 }

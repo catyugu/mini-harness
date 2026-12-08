@@ -31,10 +31,16 @@ export const metadata = { publicConfig: ['defaultMode', 'timeoutMs'] };
 
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
-  const config = () => ctx.fiber.effectiveConfig as ApprovalConfig;
-  ctx.on('internal/update', () => {});
-  ctx.on('session/initialize', (_session, records) => {
-    if (config().defaultMode === 'automatic') records.push(modeRecord('automatic'));
+  let config = ctx.fiber.effectiveConfig as ApprovalConfig;
+  ctx.on('internal/update', (candidate: ApprovalConfig) => {
+    config = candidate;
+  });
+  ctx.on('session/initialize', (_session, records, options) => {
+    const mode = options.has('approval-mode') ? options.get('approval-mode') : config.defaultMode;
+    options.delete('approval-mode');
+    if (mode !== 'standard' && mode !== 'automatic')
+      throw new DomainError('invalid_input', 'Choose Standard or Automatic approval');
+    if (mode === 'automatic') records.push(modeRecord(mode));
   });
   const pending = new Map<string, { key: string; info: PendingApproval; settle(decision: Decision): void }>();
   const getMode = (id: string): ApprovalMode =>
@@ -63,18 +69,10 @@ function setup(ctx: Context) {
       ? 'A tool approval is pending. Resolve it or stop the response before sending input.'
       : undefined,
   );
-  ctx.effect(() => {
-    const fault = (event: Event) => settleSession((event as CustomEvent<string>).detail, 'cancelled');
-    sessions.events.addEventListener('log-fault', fault);
-    return () => sessions.events.removeEventListener('log-fault', fault);
+  ctx.on('session/log-fault', (id) => settleSession(id, 'cancelled'));
+  ctx.on('session/quiesce', (ids) => {
+    for (const id of ids) settleSession(id, 'cancelled');
   });
-  ctx.effect(() =>
-    sessions.beforeDelete({
-      async quiesce(ids) {
-        for (const id of ids) settleSession(id, 'cancelled');
-      },
-    }),
-  );
   ctx.effect(() => () => {
     for (const id of new Set([...pending.values()].map(({ info }) => info.sessionId)))
       settleSession(id, 'cancelled');
@@ -131,7 +129,7 @@ function setup(ctx: Context) {
           changed(sessionId);
         }
         const abort = () => finish('cancelled');
-        const timer = setTimeout(() => finish('expired'), config().timeoutMs);
+        const timer = setTimeout(() => finish('expired'), config.timeoutMs);
         timer.unref();
         signal.addEventListener('abort', abort, { once: true });
         pending.set(info.id, { key, info, settle });
