@@ -185,7 +185,10 @@ function documentPatches(document: Document, file: string, used = new Set<string
       if (!entry.id) {
         let salt = 0;
         do {
-          entry.id = createHash('sha256').update(JSON.stringify([file, ...path, index, salt++])).digest('hex').slice(0, 8);
+          entry.id = createHash('sha256')
+            .update(JSON.stringify([file, ...path, index, salt++]))
+            .digest('hex')
+            .slice(0, 8);
         } while (used.has(entry.id));
       }
       used.add(entry.id);
@@ -374,15 +377,19 @@ function editRow(document: Document, patch: PatchOptions) {
     items.add(document.createNode(patch));
     return;
   }
-  const index = items.items.map((_, i) => i).reverse().find(
-    (i) => {
-      const item = items.items[i];
-      return isMap(item) &&
-      item.get('id') === patch.id &&
-      !item.has('insert') &&
-      (!item.has('name') || item.get('name') === patch.name);
-    },
-  ) ?? -1;
+  const index =
+    items.items
+      .map((_, i) => i)
+      .reverse()
+      .find((i) => {
+        const item = items.items[i];
+        return (
+          isMap(item) &&
+          item.get('id') === patch.id &&
+          !item.has('insert') &&
+          (!item.has('name') || item.get('name') === patch.name)
+        );
+      }) ?? -1;
   if (index < 0) items.add(document.createNode(patch));
   else
     for (const [key, value] of Object.entries(patch)) {
@@ -452,20 +459,18 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         signal?.throwIfAborted();
         const layers = readLayers(file, patches);
         const user = layers.user!;
-        const current = compose(
-          layers.manifest,
-          [...layers.bundles, user, ...layers.higher],
-          (...args) => ctx.logger.warn(...args),
+        const current = compose(layers.manifest, [...layers.bundles, user, ...layers.higher], (...args) =>
+          ctx.logger.warn(...args),
         );
         const before = String(user.document);
         edit(user.document, current, layers);
         if (String(user.document) === before) return;
         user.patches = documentPatches(user.document, file);
-        const lower = compose(layers.manifest, [...layers.bundles, user], (...args) => ctx.logger.warn(...args));
-        const candidate = compose(
-          layers.manifest,
-          [...layers.bundles, user, ...layers.higher],
-          (...args) => ctx.logger.warn(...args),
+        const lower = compose(layers.manifest, [...layers.bundles, user], (...args) =>
+          ctx.logger.warn(...args),
+        );
+        const candidate = compose(layers.manifest, [...layers.bundles, user, ...layers.higher], (...args) =>
+          ctx.logger.warn(...args),
         );
         const lowerRows = new Map(flatten(lower.plugins).map((row) => [row.id, row]));
         const candidateRows = new Map(flatten(candidate.plugins).map((row) => [row.id, row]));

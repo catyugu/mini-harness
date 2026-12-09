@@ -69,6 +69,7 @@ declare module 'mini-harness/cordis' {
 /** Runtime settings values are data, never executable YAML expressions. */
 export function assertData(value: unknown): void {
   if (!value || typeof value !== 'object') return;
-  if (Object.hasOwn(value, '__jsExpr')) throw new DomainError('invalid_input', 'JavaScript expressions are only allowed in local profile files');
+  if (Object.hasOwn(value, '__jsExpr'))
+    throw new DomainError('invalid_input', 'JavaScript expressions are only allowed in local profile files');
   for (const item of Object.values(value)) assertData(item);
 }
