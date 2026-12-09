@@ -172,32 +172,47 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
 
 function nestedConditional(node: ts.Node): boolean {
   if (ts.isConditionalExpression(node)) return true;
-  return ts.forEachChild(node, (child) => {
-    if (ts.isFunctionLike(node) && 'body' in node && child === node.body) return;
-    if (ts.isPropertyDeclaration(node) && child === node.initializer) return;
-    if (ts.isClassStaticBlockDeclaration(node)) return;
-    return nestedConditional(child);
-  }) ?? false;
+  return (
+    ts.forEachChild(node, (child) => {
+      if (ts.isFunctionLike(node) && 'body' in node && child === node.body) return;
+      if (ts.isPropertyDeclaration(node) && child === node.initializer) return;
+      if (ts.isClassStaticBlockDeclaration(node)) return;
+      return nestedConditional(child);
+    }) ?? false
+  );
 }
 
 function unknownType(node: ts.TypeNode): boolean {
   if (ts.isParenthesizedTypeNode(node)) return unknownType(node.type);
-  return node.kind === ts.SyntaxKind.UnknownKeyword || (ts.isUnionTypeNode(node) && node.types.some(unknownType));
+  return (
+    node.kind === ts.SyntaxKind.UnknownKeyword || (ts.isUnionTypeNode(node) && node.types.some(unknownType))
+  );
 }
 
 test('Core Guidelines reject new nested conditionals and direct assertions to unknown', () => {
-  const baseline: string[] = JSON.parse(readFileSync(join(root, 'test/system/core-guidelines.baseline.json'), 'utf8'));
+  const baseline: string[] = JSON.parse(
+    readFileSync(join(root, 'test/system/core-guidelines.baseline.json'), 'utf8'),
+  );
   const remaining = [...baseline];
   const unexpected: string[] = [];
   for (const file of [
-    ...['packages', 'bin', 'scripts', 'test', 'docs/examples'].flatMap((directory) => sources(join(root, directory))),
-    ...readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name)).map(({ name }) => join(root, name)),
+    ...['packages', 'bin', 'scripts', 'test', 'docs/examples'].flatMap((directory) =>
+      sources(join(root, directory)),
+    ),
+    ...readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
+      .map(({ name }) => join(root, name)),
   ]) {
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     function visit(node: ts.Node) {
       let rule: 'G.5' | 'unknown-cast' | undefined;
-      if (ts.isConditionalExpression(node) && [node.condition, node.whenTrue, node.whenFalse].some(nestedConditional)) rule = 'G.5';
-      if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && unknownType(node.type)) rule = 'unknown-cast';
+      if (
+        ts.isConditionalExpression(node) &&
+        [node.condition, node.whenTrue, node.whenFalse].some(nestedConditional)
+      )
+        rule = 'G.5';
+      if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && unknownType(node.type))
+        rule = 'unknown-cast';
       if (rule) {
         const tokens: (number | string)[] = [];
         const collect = (child: ts.Node) => {
@@ -220,8 +235,13 @@ test('Core Guidelines reject new nested conditionals and direct assertions to un
     }
     visit(source);
   }
-  assert.ok(!unexpected.length && !remaining.length, [
-    'New violations (fix the code):', ...unexpected,
-    'Stale allowances (delete the entries):', ...remaining,
-  ].join('\n'));
+  assert.ok(
+    !unexpected.length && !remaining.length,
+    [
+      'New violations (fix the code):',
+      ...unexpected,
+      'Stale allowances (delete the entries):',
+      ...remaining,
+    ].join('\n'),
+  );
 });
