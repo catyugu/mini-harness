@@ -95,6 +95,7 @@ export interface Sessions {
   /** Admit new work with assertAvailable. Active work may use its open log while draining. */
   log(id: string): SessionLogPort;
   storeAttachments(id: string, files: readonly SessionAttachment[]): void;
+  attachmentDirectory(id: string): string | undefined;
   /** Reads original bytes referenced by a committed record in this conversation. */
   readAttachment(id: string, attachmentId: string): Buffer | undefined;
 }

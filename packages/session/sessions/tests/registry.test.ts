@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { Context } from 'mini-harness/cordis';
 import assert from 'node:assert/strict';
-import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
+import { attachmentRoot, MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionChange } from '../src/records.ts';
 import type { SessionCatalog, SessionEntry, SessionIdentity, SessionRecord } from '../src/persistence.ts';
@@ -18,8 +18,8 @@ const record = (workspaceId: string | null, overrides: Partial<SessionRecord> = 
   ...overrides,
 });
 
-test('catalog startup rejects old formats, invalid identity and ownership, and malformed cleanup', () => {
-  const persistence = new MemorySessionPersistence();
+test('catalog startup rejects old formats, invalid identity and ownership, and malformed cleanup', (t) => {
+  const persistence = new MemorySessionPersistence(attachmentRoot(t));
   const previous = { version: 1, sessions: [record(null)] };
   persistence.commitCatalog(previous as unknown as SessionCatalog);
   assert.throws(
@@ -53,7 +53,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
       super.remove(session);
     }
   }
-  const persistence = new InterruptedRemoval();
+  const persistence = new InterruptedRemoval(attachmentRoot(t));
   persistence.commitCatalog({ version: 2, sessions: [parent, child, unrelated] });
   const bytes = Buffer.from('attachment awaiting cleanup');
   const id = createHash('sha256').update(bytes).digest('hex');
@@ -90,7 +90,7 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
     }
   }
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, new UncertainWrite());
+  const sessions = new SessionRegistry(ctx, new UncertainWrite(attachmentRoot(t)));
   t.after(() => sessions.dispose());
   const session = await sessions.create();
   assert.equal(sessions.modifiedAt(session), session.createdAt);
@@ -124,7 +124,7 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
       }
     }
   }
-  const persistence = new UncertainCatalog();
+  const persistence = new UncertainCatalog(attachmentRoot(t));
   const ctx = new Context();
   const sessions = new SessionRegistry(ctx, persistence);
   const { id } = await sessions.create({ title: 'Original title' });
@@ -152,7 +152,7 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
 });
 
 test('Sessions verifies attachment identities for every backend', async (t) => {
-  const persistence = new MemorySessionPersistence();
+  const persistence = new MemorySessionPersistence(attachmentRoot(t));
   const ctx = new Context();
   const sessions = new SessionRegistry(ctx, persistence);
   t.after(() => sessions.dispose());
@@ -186,7 +186,7 @@ test('Sessions verifies attachment identities for every backend', async (t) => {
 });
 
 test('fresh initialization publishes committed records and original uploads together', async (t) => {
-  const persistence = new MemorySessionPersistence();
+  const persistence = new MemorySessionPersistence(attachmentRoot(t));
   const ctx = new Context();
   const sessions = new SessionRegistry(ctx, persistence);
   t.after(() => sessions.dispose());
@@ -237,7 +237,7 @@ test('fresh initialization publishes committed records and original uploads toge
 
 test('fork titles inherit the current source title and remain independent', async (t) => {
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence());
+  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence(attachmentRoot(t)));
   t.after(() => sessions.dispose());
   const source = await sessions.create();
   sessions.rename(source.id, 'Original title', 'auto');
@@ -282,7 +282,7 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
       }
     }
   }
-  const persistence = new InterruptedSnapshot();
+  const persistence = new InterruptedSnapshot(attachmentRoot(t));
   const forgotten: string[] = [];
   const ctx = new Context();
   const sessions = new SessionRegistry(ctx, persistence, async (keys) => {
@@ -334,9 +334,9 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   );
 });
 
-test('session removal waits for resource participants even while their Fibers unload', async () => {
+test('session removal waits for resource participants even while their Fibers unload', async (t) => {
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence());
+  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence(attachmentRoot(t)));
   const { id } = await sessions.create();
   const hold = Promise.withResolvers<void>();
   const disposed = Promise.withResolvers<void>();

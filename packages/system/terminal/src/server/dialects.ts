@@ -122,7 +122,6 @@ export function shellArgument(available: readonly ShellDialect[]) {
 
 export function shellEnvironment(): NodeJS.ProcessEnv {
   const env = { ...process.env };
-  delete env.MINI_HARNESS_ATTACHMENTS;
   if (windows) env.PYTHONIOENCODING = 'utf-8';
   return env;
 }

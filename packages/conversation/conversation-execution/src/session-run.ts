@@ -141,8 +141,14 @@ async function runAgent(
       label,
       metadata,
     }));
-    const systemPrompt =
-      (await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
+    const prompt = await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal });
+    const directory = sessions.attachmentDirectory(id);
+    const systemPrompt = [
+      prompt,
+      directory &&
+        'Original uploads are stored in ' + JSON.stringify(directory) +
+        '. Each attachment index ID is its filename in this directory. Use ordinary filesystem paths. Do not modify the original uploads.',
+    ].filter(Boolean).join('\n\n');
     const messages = await projectMessages(modelMessages(log), signal);
     const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));

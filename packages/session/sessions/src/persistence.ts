@@ -46,6 +46,8 @@ export interface SessionPersistence {
 
   /** Persist original bytes whose content identity Sessions has verified. */
   storeAttachments(session: SessionRecord, files: readonly SessionAttachment[]): void;
+  /** Absolute directory of original uploads, named by content identity; absent before storage exists. */
+  attachmentDirectory(session: SessionRecord): string | undefined;
   /** Return original bytes for a content identity. Sessions verifies the returned bytes. */
   readAttachment(session: SessionRecord, id: string): Buffer | undefined;
 

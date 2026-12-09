@@ -1,10 +1,5 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import type { Context } from 'mini-harness/cordis';
-import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
 import type {} from '@mini-harness/approval/api';
@@ -37,13 +32,6 @@ export function setup(ctx: Context) {
         {
           command: Type.String({ minLength: 1, maxLength: 16000 }),
           shell: shellArgument(shells.available),
-          attachmentIds: Type.Optional(
-            Type.Array(Type.String({ pattern: attachmentIdPattern.source }), {
-              uniqueItems: true,
-              description:
-                'Committed upload IDs needed by this command. The files are named by ID in MINI_HARNESS_ATTACHMENTS.',
-            }),
-          ),
           timeoutMs: Type.Optional(
             Type.Integer({
               minimum: 1,
@@ -66,64 +54,46 @@ export function setup(ctx: Context) {
         const approvals = ctx.get('harnessApprovals');
         const risk = approvals && dangerousCommand(args.command, dialect.id);
         const launch = async (): Promise<ToolResult> => {
-          const attachments = args.attachmentIds ?? [];
+          const env = shellEnvironment();
+          const command = {
+            file: dialect.file,
+            args: dialect.command(args.command, env),
+            cwd,
+            env,
+            windowsVerbatimArguments: dialect.windowsVerbatimArguments,
+          };
+          const timeoutMs = args.timeoutMs ?? options.timeoutMs;
           assertAllowed();
-          const directory = attachments.length
-            ? await mkdtemp(join(tmpdir(), 'mini-harness-attachments-'))
-            : undefined;
+          const startedAt = performance.now();
           try {
-            const env = shellEnvironment();
-            if (directory) {
-              for (const id of attachments) {
-                assertAllowed();
-                const bytes = sessions.readAttachment(sessionId, id);
-                if (!bytes) throw new DomainError('not_found', 'Missing uploaded attachment: ' + id);
-                await writeFile(join(directory, id), bytes, { mode: 0o600, flag: 'wx', signal });
-              }
-              env.MINI_HARNESS_ATTACHMENTS = directory;
-            }
-            const command = {
-              file: dialect.file,
-              args: dialect.command(args.command, env),
-              cwd,
-              env,
-              windowsVerbatimArguments: dialect.windowsVerbatimArguments,
-            };
-            const timeoutMs = args.timeoutMs ?? options.timeoutMs;
-            assertAllowed();
-            const startedAt = performance.now();
-            try {
-              const output = await runShellCommand(
-                execution,
-                command,
+            const output = await runShellCommand(
+              execution,
+              command,
+              timeoutMs,
+              options.maxOutputBytes,
+              signal,
+              write,
+            );
+            return {
+              content: [{ type: 'text', text: JSON.stringify(output) }],
+              summary: output.reason ?? 'Exit ' + output.code,
+              state:
+                output.reason === 'cancelled'
+                  ? 'cancelled'
+                  : output.reason || output.code !== 0
+                    ? 'error'
+                    : 'finished',
+              displayDetails: {
+                exitCode: output.code,
                 timeoutMs,
-                options.maxOutputBytes,
-                signal,
-                write,
-              );
-              return {
-                content: [{ type: 'text', text: JSON.stringify(output) }],
-                summary: output.reason ?? 'Exit ' + output.code,
-                state:
-                  output.reason === 'cancelled'
-                    ? 'cancelled'
-                    : output.reason || output.code !== 0
-                      ? 'error'
-                      : 'finished',
-                displayDetails: {
-                  exitCode: output.code,
-                  timeoutMs,
-                  stdoutOverflow: output.stdoutOverflow,
-                  stderrOverflow: output.stderrOverflow,
-                },
-                elapsedMs: performance.now() - startedAt,
-              };
-            } finally {
-              const workspaceId = sessions.get(sessionId)?.workspaceId;
-              if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
-            }
+                stdoutOverflow: output.stdoutOverflow,
+                stderrOverflow: output.stderrOverflow,
+              },
+              elapsedMs: performance.now() - startedAt,
+            };
           } finally {
-            if (directory) await rm(directory, { recursive: true, force: true });
+            const workspaceId = sessions.get(sessionId)?.workspaceId;
+            if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
           }
         };
         return approvals && risk

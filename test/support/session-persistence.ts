@@ -1,4 +1,8 @@
 import type { Plugin } from 'mini-harness/cordis';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { TestContext } from 'node:test';
 import type {
   SessionAttachment,
   SessionCatalog,
@@ -11,7 +15,7 @@ import type {
 export class MemorySessionPersistence implements SessionPersistence {
   private catalog: SessionCatalog = { version: 2, sessions: [] };
   private readonly histories = new Map<string, SessionEntry[]>();
-  private readonly attachments = new Map<string, Map<string, Buffer>>();
+  constructor(private readonly root: string) {}
 
   loadCatalog() {
     return structuredClone(this.catalog);
@@ -46,28 +50,40 @@ export class MemorySessionPersistence implements SessionPersistence {
   }
 
   storeAttachments(session: SessionRecord, files: readonly SessionAttachment[]) {
-    const attachments = this.attachments.get(session.id) ?? new Map<string, Buffer>();
-    for (const { id, bytes } of files) attachments.set(id, Buffer.from(bytes));
-    this.attachments.set(session.id, attachments);
+    const directory = join(this.root, session.id);
+    mkdirSync(directory, { recursive: true });
+    for (const { id, bytes } of files) writeFileSync(join(directory, id), bytes);
+  }
+
+  attachmentDirectory(session: SessionRecord) {
+    const directory = join(this.root, session.id);
+    if (existsSync(directory)) return directory;
   }
 
   readAttachment(session: SessionRecord, id: string) {
-    const bytes = this.attachments.get(session.id)?.get(id);
-    return bytes && Buffer.from(bytes);
+    const file = join(this.root, session.id, id);
+    if (existsSync(file)) return readFileSync(file);
   }
 
   checkRemoval() {}
 
   remove({ id }: SessionIdentity) {
     this.histories.delete(id);
-    this.attachments.delete(id);
+    rmSync(join(this.root, id), { recursive: true, force: true });
   }
 }
 
+export function attachmentRoot(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), 'mini-harness-test-uploads-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+
 const plugin: Plugin.Object = {
+  inject: ['harnessState'],
   provide: ['harnessSessionPersistence'],
   apply(ctx) {
-    ctx.provide('harnessSessionPersistence', new MemorySessionPersistence());
+    ctx.provide('harnessSessionPersistence', new MemorySessionPersistence(join(ctx.harnessState.paths.home, 'test-uploads')));
   },
 };
 

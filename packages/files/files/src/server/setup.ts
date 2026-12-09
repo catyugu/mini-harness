@@ -1,7 +1,6 @@
 import { explicitFileReader, rootedFileAccess, type RootedFileAccess } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions/records';
-import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
 import { resolve } from 'node:path';
 import type { Context } from 'mini-harness/cordis';
 import { fileTools } from './tools.ts';
@@ -23,26 +22,10 @@ export function setup(ctx: Context) {
           if (!files) throw new DomainError('unavailable', 'File access is unavailable');
           return files;
         };
-        const reader = () => explicitFileReader(access(), cwd);
         return bind({
           cwd,
           access: () => rootedFileAccess(access(), cwd, { exclude: (path) => containsPath(state, path) }),
-          explicit: () => ({
-            async *chunks(path, signal) {
-              if (!path.startsWith('attachment:')) {
-                yield* reader().chunks(path, signal);
-                return;
-              }
-              signal?.throwIfAborted();
-              const attachmentId = path.slice('attachment:'.length);
-              if (!attachmentIdPattern.test(attachmentId))
-                throw new DomainError('invalid_input', 'Invalid attachment ID');
-              const bytes = sessions.readAttachment(id, attachmentId);
-              if (!bytes) throw new DomainError('not_found', 'Missing uploaded attachment: ' + attachmentId);
-              yield bytes;
-            },
-            entries: (path, signal) => reader().entries(path, signal),
-          }),
+          explicit: () => explicitFileReader(access(), cwd),
           changed: () => {
             const workspaceId = sessions.get(id)?.workspaceId;
             if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);

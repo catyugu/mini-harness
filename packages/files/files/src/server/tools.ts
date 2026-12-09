@@ -62,8 +62,7 @@ export const fileTools = {
       name: 'read',
       access: 'always',
       label: 'Read',
-      description:
-        'Read UTF-8 text from a file path or attachment:<upload ID>. Text offsets are 1-based line numbers.',
+      description: 'Read a UTF-8 text file. Text offsets are 1-based line numbers.',
       parameters: Type.Object(
         { path: pathSchema, offset: Type.Optional(Type.Integer({ minimum: 1 })), limit: limitSchema },
         { additionalProperties: false },
@@ -88,7 +87,7 @@ export const fileTools = {
       name: 'read_image',
       access: 'always',
       label: 'Read image',
-      description: 'Read a PNG, JPEG, GIF or WebP image from a file path or attachment:<upload ID>.',
+      description: 'Read a PNG, JPEG, GIF or WebP image file.',
       parameters: Type.Object({ path: pathSchema }, { additionalProperties: false }),
       async execute({ path }, { signal }) {
         const bytes = await readSource(explicit(), path, signal);

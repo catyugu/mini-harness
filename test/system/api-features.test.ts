@@ -239,13 +239,14 @@ test('unbound conversations use the startup directory and read committed uploads
   const bytes = Buffer.from('workspace-free attachment');
   const data = bytes.toString('base64');
   const attachmentId = createHash('sha256').update(bytes).digest('hex');
-  const path = 'attachment:' + attachmentId;
+  let path = '';
   const { request, finish, mock, app, paths } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Read complete' : { tool: 'read', args: { path } },
   );
   const { body: session, status } = await request('/sessions', 'POST', { workspaceId: null });
   assert.equal(status, 201);
   assert.equal(session.workspaceId, null);
+  path = join(paths.home, 'sessions', 'unbound', session.id, 'attachments', attachmentId);
   const started = await request('/sessions/' + session.id + '/runs', 'POST', {
     target: { leafId: null },
     message: 'Read attachment',
@@ -257,6 +258,7 @@ test('unbound conversations use the startup directory and read committed uploads
   const id = history.timeline.find((message: { role: string }) => message.role === 'user').attachments[0].id;
   assert.equal(id, attachmentId);
   assert.deepEqual((await request('/sessions/' + session.id + '/attachments/' + id)).body, { data });
+  assert.ok(JSON.stringify(mock.requests[0]).includes(JSON.stringify(join(path, '..')).slice(1, -1)));
   assert.match(JSON.stringify(mock.requests[0]), new RegExp(attachmentId));
   assert.doesNotMatch(JSON.stringify(mock.requests[0]), /workspace-free attachment/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /workspace-free attachment/);
@@ -277,8 +279,7 @@ test('unbound conversations use the startup directory and read committed uploads
   await runTool(write, 'unbound-write', { path: 'created.txt', content: 'written' });
   assert.equal(readFileSync(join(paths.cwd, 'created.txt'), 'utf8'), 'written');
   const { body: sibling } = await request('/sessions', 'POST', { workspaceId: null });
-  const siblingRead = list(sibling.id).find(({ name }) => name === 'read');
-  assert.ok(siblingRead);
-  await assert.rejects(runTool(siblingRead, 'foreign-upload', { path }), /Missing uploaded attachment/);
+  assert.equal((await request('/sessions/' + sibling.id + '/attachments/' + id)).status, 404);
+  assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id, sibling.id] })).status, 200);
 });

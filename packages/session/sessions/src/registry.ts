@@ -344,6 +344,10 @@ export class SessionRegistry implements Sessions {
     if (files.length) this.persistence.storeAttachments(record, files);
   }
 
+  attachmentDirectory(id: string) {
+    return this.persistence.attachmentDirectory(this.assertAvailable(id));
+  }
+
   private assertAttachmentIdentity({ id, bytes }: SessionAttachment) {
     if (attachmentId(bytes) !== id)
       throw new DomainError('invalid_input', 'Invalid attachment content identity');
