@@ -112,9 +112,9 @@ function parseModel(entry: RecordValue): ModelConfig {
     maxTokens,
     ...(thinkingLevelMap === undefined
       ? {}
-      : { thinkingLevelMap: thinkingLevelMap as ModelConfig['thinkingLevelMap'] }),
-    ...(compat === undefined ? {} : { compat: compat as ModelConfig['compat'] }),
-    ...(cost === undefined ? {} : { cost: cost as ModelConfig['cost'] }),
+      : { thinkingLevelMap: thinkingLevelMap as NonNullable<ModelConfig['thinkingLevelMap']> }),
+    ...(compat === undefined ? {} : { compat: compat as NonNullable<ModelConfig['compat']> }),
+    ...(cost === undefined ? {} : { cost: cost as NonNullable<ModelConfig['cost']> }),
   };
 }
 

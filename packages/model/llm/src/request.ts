@@ -108,7 +108,7 @@ export async function requestModel(
       attempt,
       signal,
       error: message.errorMessage || 'Model request failed',
-      kind: message.errorKind,
+      ...(message.errorKind ? { kind: message.errorKind } : {}),
     };
     if (failure.kind && failure.kind !== 'transient') {
       const next = await options.recover?.(snapshot, failure);

@@ -14,8 +14,8 @@ async function createSession(sessions: Sessions, body: RouteRequest['body'], wor
   return new HttpReply(
     201,
     await sessions.create({
-      workspaceId: requested,
-      options: options as Record<string, unknown> | undefined,
+      ...(requested === undefined ? {} : { workspaceId: requested }),
+      ...(options === undefined ? {} : { options: options as Record<string, unknown> }),
     }),
   );
 }

@@ -151,7 +151,7 @@ export class ModelStore implements ModelStorePort {
       ...provider,
       baseUrl,
       models: override.baseUrl ? models.map((model) => ({ ...model, baseUrl })) : models,
-      endpointOverride: override.baseUrl,
+      ...(override.baseUrl === undefined ? {} : { endpointOverride: override.baseUrl }),
     };
   }
 
@@ -330,6 +330,8 @@ export class ModelStore implements ModelStorePort {
         builtin && Object.hasOwn(this.configuration.builtins, id)
           ? this.configuration.builtins[id]
           : undefined;
+      const custom = this.configuration.providers[id];
+      if (!builtin && !custom) throw new Error('Missing provider configuration: ' + id);
       return {
         id,
         name,

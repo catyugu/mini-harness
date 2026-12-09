@@ -63,11 +63,8 @@ export class ContextManagement {
     messages: NativeMessage[],
     projectMessages: ProjectMessages,
   ) {
-    return this.measure(log, {
-      ...request,
-      messages: await projectMessages(messages, request.signal),
-      inputMeasurement: undefined,
-    });
+    const { inputMeasurement: _, ...settings } = request;
+    return this.measure(log, { ...settings, messages: await projectMessages(messages, request.signal) });
   }
 
   private async replace(

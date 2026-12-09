@@ -24,7 +24,11 @@ function formatReply(questions: Question[], answers: Answer[]) {
   const items = questions.map(({ text, options }, index) => {
     const answer = answers[index];
     if (!answer) return text + '\nSkipped';
-    const selected = answer.options.map((index) => '- ' + options[index].label);
+    const selected = answer.options.map((index) => {
+      const option = options[index];
+      if (!option) throw new Error('Invalid answer option');
+      return '- ' + option.label;
+    });
     if (answer.custom) selected.push('- ' + answer.custom);
     return [text, ...selected].join('\n');
   });

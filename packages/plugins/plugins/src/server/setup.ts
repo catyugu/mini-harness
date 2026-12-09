@@ -44,7 +44,7 @@ function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?:
     const { title = fallback.title, description = fallback.description, icon } = info;
     if (typeof title !== 'string' || !title.trim() || typeof description !== 'string')
       throw new Error('Invalid plugin locale display text: ' + path);
-    return { title, description, icon };
+    return { title, description, ...(icon === undefined ? {} : { icon }) };
   } catch (error) {
     return { ...fallback, metadataError: 'Plugin locale: ' + String(error) };
   }
@@ -87,9 +87,9 @@ export function setup(ctx: Context) {
         id,
         title,
         description,
-        icon,
-        module,
-        error: error ?? metadataError,
+        ...(icon === undefined ? {} : { icon }),
+        ...(module === undefined ? {} : { module }),
+        ...(error !== undefined || metadataError !== undefined ? { error: error ?? metadataError! } : {}),
         external: !(module || browser || '').startsWith('mini-harness/plugins/'),
         state: disabled
           ? 'disabled'

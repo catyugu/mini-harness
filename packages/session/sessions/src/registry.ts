@@ -137,7 +137,11 @@ export class SessionRegistry implements Sessions {
 
   scopeDescriptor(id: string) {
     const record = this.get(id);
-    if (record) return { key: this.scope(id)!, parent: this.parent(record) };
+    const key = this.scope(id);
+    if (record && key) {
+      const parent = this.parent(record);
+      return parent === undefined ? { key } : { key, parent };
+    }
   }
 
   runScope(id: string): ScopeKey | undefined {
@@ -243,7 +247,7 @@ export class SessionRegistry implements Sessions {
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
       const { title = source && `Branch · ${source.title}`.slice(0, 140) } = input;
       const session = Object.freeze(
-        this.newSession(source ? { ...input, title, workspaceId: source.workspaceId } : input, origin),
+        this.newSession(source ? { ...input, ...(title === undefined ? {} : { title }), workspaceId: source.workspaceId } : input, origin),
       );
       const history = new SessionHistory(session.id);
       if (origin !== null) {
@@ -521,7 +525,7 @@ export class SessionRegistry implements Sessions {
           type: 'plugin-record',
           namespace,
           data,
-          displays: display && [{ ...display, owner }],
+          ...(display ? { displays: [{ ...display, owner }] } : {}),
         }).id;
       },
     };
