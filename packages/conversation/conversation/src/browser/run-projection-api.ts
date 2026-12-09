@@ -2,7 +2,7 @@ import type {
   BranchSelectionInput,
   RevisionInput,
   RunSubmission,
-} from '@mini-harness/conversation-execution/api';
+} from '@mini-harness/conversation-execution/stream';
 import type {
   QueueEntry,
   RunActivity,

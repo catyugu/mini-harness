@@ -188,7 +188,7 @@ function unknownType(node: ts.TypeNode): boolean {
   );
 }
 
-test('Core Guidelines reject nested conditionals and direct assertions to unknown', () => {
+test('Core Guidelines reject nested conditionals, unknown assertions and root access outside scope infrastructure', () => {
   const violations: string[] = [];
   for (const file of [
     ...['packages', 'bin', 'scripts', 'test', 'docs/examples'].flatMap((directory) =>
@@ -200,7 +200,7 @@ test('Core Guidelines reject nested conditionals and direct assertions to unknow
   ]) {
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     function visit(node: ts.Node) {
-      let rule: 'G.5' | 'unknown-cast' | undefined;
+      let rule: 'G.5' | 'unknown-cast' | 'cordis-root' | undefined;
       if (
         ts.isConditionalExpression(node) &&
         [node.condition, node.whenTrue, node.whenFalse].some(nestedConditional)
@@ -208,6 +208,23 @@ test('Core Guidelines reject nested conditionals and direct assertions to unknow
         rule = 'G.5';
       if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && unknownType(node.type))
         rule = 'unknown-cast';
+      const scopeInfrastructure = [
+        join(root, 'packages/plugins/plugin-api/src/scopes.ts'),
+        join(root, 'packages/plugins/plugin-api/src/scope-binding.ts'),
+      ].includes(file);
+      if (
+        !scopeInfrastructure &&
+        ((ts.isPropertyAccessExpression(node) &&
+          node.name.text === 'root' &&
+          ts.isIdentifier(node.expression) &&
+          ['Context', 'symbols'].includes(node.expression.text)) ||
+          (ts.isCallExpression(node) &&
+            ts.isPropertyAccessExpression(node.expression) &&
+            node.expression.expression.getText(source) === 'Symbol' &&
+            node.expression.name.text === 'for' &&
+            node.arguments.some((argument) => ts.isStringLiteral(argument) && argument.text === 'cordis.root')))
+      )
+        rule = 'cordis-root';
       if (rule) {
         const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
         violations.push(relative(root, file) + ':' + line + ': ' + rule);

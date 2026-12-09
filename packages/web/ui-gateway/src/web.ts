@@ -1,11 +1,12 @@
-import { Context, type Plugin } from 'mini-harness/cordis';
+import type { Context, Plugin } from 'mini-harness/cordis';
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeJson } from '@mini-harness/platform/json';
 import { webServer } from './server.ts';
 
-const openedPorts = new WeakMap<Context, number>();
+// The application state identity survives listener reactivation, but not a new application.
+const openedPorts = new WeakMap<Context['harnessState'], number>();
 
 const plugin: Plugin.Object = {
   inject: [
@@ -22,7 +23,8 @@ const plugin: Plugin.Object = {
       throw new DomainError('conflict', 'Changing HTTP server configuration requires a Profile restart');
     });
     const launch = ctx.harnessLaunch;
-    const paths = ctx.harnessState.paths;
+    const state = ctx.harnessState;
+    const { paths } = state;
     const web = webServer(ctx, () => ctx.harnessWebToken(), launch.shutdown);
     ctx.provide('harnessWeb', web);
     let published = false;
@@ -47,8 +49,7 @@ const plugin: Plugin.Object = {
       }
     }
 
-    const root = ctx[Context.root];
-    const previous = openedPorts.get(root);
+    const previous = openedPorts.get(state);
     if (previous !== undefined) {
       await listen(previous);
       return;
@@ -77,7 +78,7 @@ const plugin: Plugin.Object = {
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
       const token = ctx.harnessWebToken(reset);
       const url = await listen(port);
-      openedPorts.set(root, port);
+      openedPorts.set(state, port);
       const address = url + '/#token=' + token;
       if (launch.detached) {
         console.log('mini-harness listening at ' + url);

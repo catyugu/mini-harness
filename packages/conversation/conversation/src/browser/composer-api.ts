@@ -1,7 +1,7 @@
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 import type { Attachment } from '@mini-harness/input/message';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { MessageMode, RevisionTarget, RunSubmission } from '@mini-harness/conversation-execution/api';
+import type { MessageMode, RevisionTarget, RunSubmission } from '@mini-harness/conversation-execution/stream';
 
 export interface ComposerCommand {
   name: string;

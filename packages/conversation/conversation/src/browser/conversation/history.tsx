@@ -4,7 +4,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/browser/file-navigation';
-import type { PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
+import type { FilePreviewPort, PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
 import { Icon } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
@@ -15,6 +15,7 @@ import type {
   MessageFooterTarget,
 } from '../history-api.tsx';
 import type { RunProjection } from '../run-projection-api.ts';
+import type { SessionsData } from '../session-data/api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
@@ -180,15 +181,15 @@ function Termination({ run, retry }: { run: RunTermination; retry: (() => void) 
 type UserMessage = Extract<ViewMessage, { role: 'user' }>;
 
 function StoredFile({
-  ctx,
+  readAttachment,
   file,
   visit,
-  previewAvailable,
+  preview,
 }: {
-  ctx: Context;
+  readAttachment: SessionsData['readAttachment'];
   file: StoredAttachment;
   visit: Visit;
-  previewAvailable: boolean;
+  preview: FilePreviewPort | undefined;
 }) {
   const { sessionId, workspaceId, signal } = visit;
   const resource: PreviewResource = {
@@ -199,19 +200,19 @@ function StoredFile({
     mimeType: file.mimeType,
   };
   const readData = useCallback(
-    (own: AbortSignal) => ctx.miniSessions.readAttachment(sessionId, file.id, own),
-    [ctx, sessionId, file.id],
+    (own: AbortSignal) => readAttachment(sessionId, file.id, own),
+    [readAttachment, sessionId, file.id],
   );
   return (
     <FileAttachment
       file={file}
       signal={signal}
       readData={readData}
-      popup={ctx.get('miniFilePreview')?.target(resource, workspaceId).kind === 'tab' ? undefined : 'dialog'}
+      popup={preview?.target(resource, workspaceId).kind === 'tab' ? undefined : 'dialog'}
       open={
-        previewAvailable
+        preview
           ? () => {
-              if (!signal.aborted) ctx.get('miniFilePreview')?.open(resource, workspaceId);
+              if (!signal.aborted) preview.open(resource, workspaceId);
             }
           : undefined
       }
@@ -283,9 +284,7 @@ export function registerHistory(ctx: Context) {
       const visitSignal = useSyncExternalStore(subscribeSelection, readVisit);
       const visitLifetime = useMemo(() => AbortSignal.any([signal, visitSignal]), [signal, visitSignal]);
       const sending = useSyncExternalStore(composer.subscribe, readSending);
-      const previewAvailable = useSyncExternalStore(subscribePreview, () =>
-        Boolean(ctx.get('miniFilePreview')),
-      );
+      const preview = useSyncExternalStore(subscribePreview, () => ctx.get('miniFilePreview'));
       const viewport = useRef<HTMLElement>(null);
       const messages = useRef<HTMLDivElement>(null);
       const following = useRef(true);
@@ -359,10 +358,10 @@ export function registerHistory(ctx: Context) {
                 {attachments.map((file, index) => (
                   <StoredFile
                     key={file.id + ':' + index}
-                    ctx={ctx}
+                    readAttachment={sessions.readAttachment}
                     file={file}
                     visit={visit}
-                    previewAvailable={previewAvailable}
+                    preview={preview}
                   />
                 ))}
               </div>

@@ -6,7 +6,7 @@ import type {
   RetryInput,
   BranchSelectionInput,
   Branches,
-} from '@mini-harness/conversation-execution/api';
+} from '@mini-harness/conversation-execution/stream';
 import type { QueueEntry, RunHistory, RunInfo } from '@mini-harness/conversation-execution/stream';
 
 import type { SessionRecord } from '@mini-harness/sessions/identity';

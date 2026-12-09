@@ -1,13 +1,15 @@
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
 export type { SessionEvent } from './session-events.ts';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { HashedBytes } from '@mini-harness/platform/content-address';
 import type { Context } from 'mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
 import type {
+  BranchSelectionInput,
+  RevisionInput,
+  RetryInput,
+  RunSubmission,
   MessageMode,
   QueueEntry,
   RunEvent,
@@ -17,42 +19,7 @@ import type {
 } from './shared/stream.ts';
 
 export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts';
-export type { MessageMode, QueueEntry, RunInfo } from './shared/stream.ts';
-
-interface MessageInput {
-  message: string;
-  attachments?: Attachment[];
-}
-
-export interface RunSubmission extends MessageInput, ModelOptions {
-  mode?: MessageMode;
-  origin?: MessageOrigin;
-  messageId?: string;
-  /** HTTP input requires a displayed history position or a live Run; native delivery may omit it. */
-  target?: { leafId: string | null } | { runId: string };
-}
-
-export interface RevisionTarget {
-  sourceEntryId: string;
-  expectedLeafId: string | null;
-}
-
-export type RevisionInput = MessageInput & ModelOptions & RevisionTarget;
-
-export interface RetryInput extends MessageInput, ModelOptions {
-  attachments: Attachment[];
-  missing: string[];
-}
-
-export interface BranchSelectionInput {
-  leafId: string | null;
-  expectedLeafId: string | null;
-}
-
-export interface Branches {
-  leafId: string | null;
-  heads: string[];
-}
+export type { BranchSelectionInput, Branches, MessageMode, QueueEntry, RevisionInput, RevisionTarget, RetryInput, RunInfo, RunSubmission } from './shared/stream.ts';
 
 export interface PreparedSubmission {
   messageId: string;

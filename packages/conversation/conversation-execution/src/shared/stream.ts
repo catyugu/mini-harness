@@ -1,8 +1,8 @@
 import type { HistoryEntry } from './message.ts';
 import type { TaskState } from '@mini-harness/tasks/api';
-import type { MessageOrigin } from '@mini-harness/input/message';
+import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 
 export interface RunInfo {
   inputEntryId: string | null;
@@ -38,6 +38,41 @@ export type RunHistoryEntry = HistoryEntry | RunTermination;
 export const messageModes = ['steer', 'interrupt', 'queue'] as const;
 export type MessageMode = (typeof messageModes)[number];
 export const defaultMessageMode: MessageMode = 'interrupt';
+
+interface MessageInput {
+  message: string;
+  attachments?: Attachment[];
+}
+
+export interface RunSubmission extends MessageInput, ModelOptions {
+  mode?: MessageMode;
+  origin?: MessageOrigin;
+  messageId?: string;
+  /** HTTP input requires a displayed history position or a live Run; native delivery may omit it. */
+  target?: { leafId: string | null } | { runId: string };
+}
+
+export interface RevisionTarget {
+  sourceEntryId: string;
+  expectedLeafId: string | null;
+}
+
+export type RevisionInput = MessageInput & ModelOptions & RevisionTarget;
+
+export interface RetryInput extends MessageInput, ModelOptions {
+  attachments: Attachment[];
+  missing: string[];
+}
+
+export interface BranchSelectionInput {
+  leafId: string | null;
+  expectedLeafId: string | null;
+}
+
+export interface Branches {
+  leafId: string | null;
+  heads: string[];
+}
 
 export interface QueueEntry {
   id: string;

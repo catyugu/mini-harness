@@ -417,6 +417,9 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../platform
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions

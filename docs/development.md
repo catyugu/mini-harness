@@ -27,6 +27,10 @@ Use a separate `MINI_HARNESS_HOME` for experiments that should not touch your no
 
 Choose the suite according to [test ownership](code-style/testing.md) and follow [module import boundaries](code-style/module-imports.md). After building, run a focused test with `node --test dist/packages/tasks/tests/runtime.test.js` (substitute the relevant compiled test file). The Node test runner also covers [framework](../test/framework/), [plugin integration](../test/plugins/) and [system](../test/system/) suites. For browser tests, first run `pnpm exec playwright install chromium --only-shell`; the [browser suites](../test/browser/) cover desktop, tablet, and mobile workflows.
 
+## Compiler boundaries
+
+Host and Client sources are checked in independent TypeScript programs: [Host](../tsconfig.host.json) has Node ambient types and no DOM library; [Client](../tsconfig.client.json) has browser libraries and no automatic Node ambient types. Shared protocol types must not depend on server implementations. The existing build and typecheck commands run both checks before the aggregate program emits the single-package distribution and integration tests. No separate package publication or CI job is required.
+
 ## Distribution
 
 The build discovers manifests from the pnpm workspace patterns and stages the publishable package in `dist/`. Workspace manifests declare plugins under `./plugin/<id>` and SDK entry points under `./sdk/<name>`. The staged manifest exposes them as `mini-harness/plugins/<id>` and `mini-harness/<name>`. Each plugin package exports its flat `locale/` resources under `./locale/`. The staged manifest exposes those resources under `mini-harness/plugins/<id>/locale/` for each declared plugin entry. Related entries share the same files, with metadata keyed by published plugin specifier; distinct business plugins use nested workspace packages, not nested locale directories. The examples compile against that same manifest. Profiles, browser assets, SDK declarations, documentation and notices ship alongside the compiled code.
