@@ -1,8 +1,7 @@
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import type { Context } from 'mini-harness/cordis';
 import { Type } from 'typebox';
-import { runShellCommand } from './command.ts';
-import { systemAnsiEncoding } from './encoding.ts';
+import { createShellRunner } from './command.ts';
 import type {} from '@mini-harness/approval/api';
 import { dangerousCommand } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
@@ -20,7 +19,7 @@ export function setup(ctx: Context) {
   const shells = discoverShells(options.shell, options.executables);
   ctx.provide('harnessTerminal', { dialects: shells.info });
   if (!shells.available.length) return;
-  const legacyEncoding = systemAnsiEncoding();
+  const runShellCommand = createShellRunner(options.maxOutputBytes);
   registerTerminalTools(ctx, shells, options.maxOutputBytes);
   const tool = (sessionId: string, caller: Context) =>
     defineTool({
@@ -68,13 +67,7 @@ export function setup(ctx: Context) {
           assertAllowed();
           const startedAt = performance.now();
           try {
-            const output = await runShellCommand(
-              execution,
-              command,
-              { timeoutMs, maxOutputBytes: options.maxOutputBytes, legacyEncoding },
-              signal,
-              write,
-            );
+            const output = await runShellCommand(execution, command, timeoutMs, signal, write);
             return {
               content: [{ type: 'text', text: JSON.stringify(output) }],
               summary: output.reason ?? 'Exit ' + output.code,

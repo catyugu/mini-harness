@@ -1,14 +1,12 @@
 import { mkdtemp, open, rm, type FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Readable } from 'node:stream';
 import type { ProcessCommand, ProcessPort } from '@mini-harness/process/api';
-import { decodeOutput } from './encoding.ts';
+import { decodeOutput, systemAnsiEncoding } from './encoding.ts';
 
 async function capture(
-  stream: Readable,
+  texts: AsyncIterable<string>,
   limit: number,
-  legacyEncoding: string,
   spill: () => Promise<string>,
   write?: (text: string) => void,
 ) {
@@ -17,7 +15,7 @@ async function capture(
   let overflow: string | undefined;
   let file: FileHandle | undefined;
   try {
-    for await (let text of decodeOutput(stream, legacyEncoding)) {
+    for await (let text of texts) {
       write?.(text);
       if (!file) {
         const size = Buffer.byteLength(text);
@@ -46,64 +44,61 @@ async function capture(
   }
 }
 
-export async function runShellCommand(
-  execution: ProcessPort,
-  command: ProcessCommand,
-  {
-    timeoutMs,
-    maxOutputBytes,
-    legacyEncoding,
-  }: { timeoutMs: number; maxOutputBytes: number; legacyEncoding: string },
-  signal?: AbortSignal,
-  write?: (text: string, channel: 'stdout' | 'stderr') => void,
-) {
-  signal?.throwIfAborted();
-  const controller = new AbortController();
-  let reason: 'timeout' | 'cancelled' | undefined;
-  function terminate(cause: NonNullable<typeof reason>) {
-    reason ??= cause;
-    controller.abort();
-  }
-  const child = execution.start(command, controller.signal);
-  const timeout = setTimeout(() => terminate('timeout'), timeoutMs);
-  const cancel = () => terminate('cancelled');
-  signal?.addEventListener('abort', cancel, { once: true });
-  if (signal?.aborted) cancel();
-
-  let temporary: Promise<string> | undefined;
-  const spill = async (channel: string) =>
-    join(await (temporary ??= mkdtemp(join(tmpdir(), 'mini-harness-output-'))), channel + '.log');
-  child.stdin.end();
-  const collect = (channel: 'stdout' | 'stderr') =>
-    capture(
-      child[channel],
-      maxOutputBytes,
-      legacyEncoding,
-      () => spill(channel),
-      (text) => write?.(text, channel),
-    );
-  const pending = [child.finished, collect('stdout'), collect('stderr')] as const;
-  try {
-    const [status, stdout, stderr] = await Promise.all(pending);
-    return {
-      ...status,
-      reason,
-      stdout: stdout.text,
-      stderr: stderr.text,
-      stdoutOverflow: stdout.overflow,
-      stderrOverflow: stderr.overflow,
-      truncated: Boolean(stdout.overflow || stderr.overflow),
-    };
-  } catch (error) {
-    controller.abort();
-    await Promise.allSettled(pending);
-    if (temporary) {
-      const directory = await temporary.catch(() => undefined);
-      if (directory) await rm(directory, { recursive: true, force: true });
+export function createShellRunner(maxOutputBytes: number, legacyEncoding = systemAnsiEncoding()) {
+  return async function runShellCommand(
+    execution: ProcessPort,
+    command: ProcessCommand,
+    timeoutMs: number,
+    signal?: AbortSignal,
+    write?: (text: string, channel: 'stdout' | 'stderr') => void,
+  ) {
+    signal?.throwIfAborted();
+    const controller = new AbortController();
+    let reason: 'timeout' | 'cancelled' | undefined;
+    function terminate(cause: NonNullable<typeof reason>) {
+      reason ??= cause;
+      controller.abort();
     }
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-    signal?.removeEventListener('abort', cancel);
-  }
+    const child = execution.start(command, controller.signal);
+    const timeout = setTimeout(() => terminate('timeout'), timeoutMs);
+    const cancel = () => terminate('cancelled');
+    signal?.addEventListener('abort', cancel, { once: true });
+    if (signal?.aborted) cancel();
+
+    let temporary: Promise<string> | undefined;
+    const spill = async (channel: string) =>
+      join(await (temporary ??= mkdtemp(join(tmpdir(), 'mini-harness-output-'))), channel + '.log');
+    child.stdin.end();
+    const collect = (channel: 'stdout' | 'stderr') =>
+      capture(
+        decodeOutput(child[channel], legacyEncoding),
+        maxOutputBytes,
+        () => spill(channel),
+        (text) => write?.(text, channel),
+      );
+    const pending = [child.finished, collect('stdout'), collect('stderr')] as const;
+    try {
+      const [status, stdout, stderr] = await Promise.all(pending);
+      return {
+        ...status,
+        reason,
+        stdout: stdout.text,
+        stderr: stderr.text,
+        stdoutOverflow: stdout.overflow,
+        stderrOverflow: stderr.overflow,
+        truncated: Boolean(stdout.overflow || stderr.overflow),
+      };
+    } catch (error) {
+      controller.abort();
+      await Promise.allSettled(pending);
+      if (temporary) {
+        const directory = await temporary.catch(() => undefined);
+        if (directory) await rm(directory, { recursive: true, force: true });
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener('abort', cancel);
+    }
+  };
 }

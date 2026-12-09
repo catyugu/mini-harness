@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { ProcessCommand } from '@mini-harness/process/api';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { createFixturePaths } from '../../../../test/support/mock-provider.ts';
-import { runShellCommand } from '../src/server/command.ts';
+import { createShellRunner } from '../src/server/command.ts';
 import { decodeOutput } from '../src/server/encoding.ts';
 import { Readable } from 'node:stream';
 import { dangerousCommand } from '../src/server/risk.ts';
@@ -12,8 +12,6 @@ import { psreadline } from './fixtures/psreadline.ts';
 import { readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { ShellDialect } from '../src/shared/dialects.ts';
-
-const captureOptions = { timeoutMs: 10000, maxOutputBytes: 64000, legacyEncoding: 'utf-8' };
 
 const node = (code: string): ProcessCommand => ({
   file: process.execPath,
@@ -35,20 +33,18 @@ async function processExecution(t: TestContext) {
 
 test('shell reports cancellation and timeouts', { timeout: 15000 }, async (t) => {
   const execution = await processExecution(t);
+  const runShellCommand = createShellRunner(64000, 'utf-8');
   const long = 'setTimeout(() => {}, 10000)';
   const controller = new AbortController();
   const cancelled = await runShellCommand(
     execution,
     node('console.log("ready"); ' + long),
-    { ...captureOptions, timeoutMs: 60000 },
+    60000,
     controller.signal,
     () => controller.abort(),
   );
   assert.equal(cancelled.reason, 'cancelled');
-  assert.equal(
-    (await runShellCommand(execution, node(long), { ...captureOptions, timeoutMs: 100 })).reason,
-    'timeout',
-  );
+  assert.equal((await runShellCommand(execution, node(long), 100)).reason, 'timeout');
 });
 
 test('each stream preserves Unicode across chunks and spills complete characters independently', async (t) => {
@@ -57,10 +53,11 @@ test('each stream preserves Unicode across chunks and spills complete characters
     'const bytes = Buffer.from("a中😀日本語"); process.stdout.write(bytes.subarray(0, 2)); ' +
     'setTimeout(() => { process.stdout.write(bytes.subarray(2)); process.stderr.write("한글abc"); }, 30);';
   const live = { stdout: '', stderr: '' };
+  const runShellCommand = createShellRunner(6, 'gbk');
   const result = await runShellCommand(
     execution,
     node(code),
-    { ...captureOptions, maxOutputBytes: 6, legacyEncoding: 'gbk' },
+    10000,
     undefined,
     (text, channel) => {
       live[channel] += text;
@@ -76,11 +73,7 @@ test('each stream preserves Unicode across chunks and spills complete characters
   assert.equal(await readFile(result.stdoutOverflow, 'utf8'), '😀日本語');
   assert.equal(await readFile(result.stderrOverflow, 'utf8'), 'abc');
   assert.deepEqual(live, { stdout: 'a中😀日本語', stderr: '한글abc' });
-  const small = await runShellCommand(execution, node('console.log("中文😀")'), {
-    ...captureOptions,
-    maxOutputBytes: 64,
-    legacyEncoding: 'gbk',
-  });
+  const small = await createShellRunner(64, 'gbk')(execution, node('console.log("中文😀")'), 10000);
   assert.equal(small.stdout, '中文😀\n');
   assert.equal(small.truncated, false);
   assert.equal(small.stdoutOverflow, undefined);
@@ -95,10 +88,11 @@ test('shell decodes legacy stderr independently of UTF-8 stdout and spills decod
     'const bytes = Buffer.from("cfb5cdb3b4edcef3", "hex"); process.stderr.write(bytes.subarray(0, 5)); ' +
     'setTimeout(() => process.stderr.write(bytes.subarray(5)), 30);';
   const live = { stdout: '', stderr: '' };
+  const runShellCommand = createShellRunner(10, 'gbk');
   const result = await runShellCommand(
     execution,
     node(code),
-    { ...captureOptions, maxOutputBytes: 10, legacyEncoding: 'gbk' },
+    10000,
     undefined,
     (text, channel) => {
       live[channel] += text;
