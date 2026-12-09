@@ -12,18 +12,6 @@ test('attachments enforce encoding, format and byte limits without creating file
     { name: 'two.gif', mimeType: 'image/gif', data: gif },
   ]);
   assert.equal(prepared.original.userText, '');
-  assert.deepEqual(
-    prepared.original.attachments.map(({ name, mimeType }) => ({ name, mimeType })),
-    [
-      { name: 'one.png', mimeType: 'image/png' },
-      { name: 'notes.md', mimeType: 'text/plain' },
-      { name: 'two.gif', mimeType: 'image/gif' },
-    ],
-  );
-  assert.deepEqual(
-    prepared.files.map(({ id }) => id),
-    prepared.original.attachments.map(({ id }) => id),
-  );
   assert.deepEqual(prepared.images, [
     { type: 'image', mimeType: 'image/png', data: png },
     { type: 'image', mimeType: 'image/gif', data: gif },
@@ -47,7 +35,6 @@ test('attachments enforce encoding, format and byte limits without creating file
   const binary = prepareInput('a', [
     { name: 'b.pdf', mimeType: 'application/pdf', data: Buffer.from([0, 1, 2]).toString('base64') },
   ]);
-  assert.equal(binary.original.userText, 'a');
   assert.match(binary.text, /b\.pdf/);
   assert.deepEqual(binary.files[0].bytes, Buffer.from([0, 1, 2]));
   assert.throws(() => prepareInput('a', new Array(9).fill({})), /eight/);

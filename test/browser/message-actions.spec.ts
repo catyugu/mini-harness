@@ -158,3 +158,24 @@ test('a rejected image draft stays with its conversation and can be sent again',
   expect(mock.requests.at(-1)?.model).toBe('vision-model');
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
 });
+
+test('unbound draft and stored attachments open the same preview dialog', async ({ page, launch }) => {
+  const { host } = await launch();
+  const created = await page.request.post(host.url + '/api/sessions', {
+    headers: { Authorization: 'Bearer ' + host.token },
+    data: { workspaceId: null },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = await created.json();
+  await page.goto(host.url + '/#token=' + host.token);
+  await expect(page.locator('#session-' + id)).toHaveAttribute('aria-current', 'page');
+  await page.locator('#composer input[type=file]').setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Preview this note') });
+  const preview = page.getByRole('dialog', { name: 'note.txt' });
+  await page.getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(preview.getByText('Preview this note')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(preview.getByText('Preview this note')).toBeVisible();
+});

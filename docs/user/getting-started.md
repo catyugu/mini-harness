@@ -74,8 +74,8 @@ Place a skill in a directory containing `SKILL.md`, then use `/skill:name` to at
 
 1. `~/.agents/skills/`
 2. `~/.mini-harness/skills/` or `$MINI_HARNESS_HOME/skills/`
-3. `<workspace>/.agents/skills/`
-4. `<workspace>/.mini-harness/skills/`
+3. `<working-directory>/.agents/skills/`
+4. `<working-directory>/.mini-harness/skills/`
 
 Skill directories and instruction files may be links to locations outside the workspace. The agent can use `read` and `ls` with explicit paths to reach referenced resources. Review their targets and instructions before loading them. Native prompts also read regular, unlinked `AGENTS.md` files in the configuration directory and workspace root. Reads and discovery are bounded; see [Skills](../../packages/skills/README.md) for the file format and limits.
 

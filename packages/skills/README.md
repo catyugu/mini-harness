@@ -23,8 +23,8 @@ With the `skills` plugin enabled, invoke it using `/skill:review-changes` in a u
 
 1. `~/.agents/skills`
 2. `<application-home>/skills`, normally `~/.mini-harness/skills`
-3. `<workspace>/.agents/skills`
-4. `<workspace>/.mini-harness/skills`
+3. `<working-directory>/.agents/skills`
+4. `<working-directory>/.mini-harness/skills`
 
 The workspace roots are omitted for an unbound conversation. Changing `MINI_HARNESS_HOME` changes the application root, not the user's `.agents` root. Discovery runs on demand, so edited instructions are picked up on a subsequent list or load.
 

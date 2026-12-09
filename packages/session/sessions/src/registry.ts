@@ -364,7 +364,7 @@ export class SessionRegistry implements Sessions {
 
   private attachmentBytes(record: SessionRecord, id: string) {
     const directory = attachmentDirectory(this.paths.home, record.id);
-    const bytes = directory && readAttachmentFile(directory, id);
+    const bytes = directory ? readAttachmentFile(directory, id) : undefined;
     if (bytes && attachmentId(bytes) !== id)
       throw new DomainError('unavailable', 'Stored attachment content does not match its identity: ' + id);
     return bytes;

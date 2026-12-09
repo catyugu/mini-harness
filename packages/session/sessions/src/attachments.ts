@@ -42,7 +42,7 @@ function ownedDirectory(path: string, create: boolean): string | undefined {
 
 export function attachmentDirectory(home: string, id: string, create = false) {
   const root = ownedDirectory(join(home, 'attachments'), create);
-  return root && ownedDirectory(join(root, id), create);
+  return root ? ownedDirectory(join(root, id), create) : undefined;
 }
 
 export function deleteAttachments(home: string, id: string) {

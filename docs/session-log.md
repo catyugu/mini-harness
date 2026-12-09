@@ -20,7 +20,7 @@ inside managed storage; symlinked directories, symlinked files, aliased hardlink
 and files replaced while open are rejected. New directories use mode `0700` and
 new log files use `0600` where supported.
 
-Original uploads are stored under `<conversation-id>/attachments/<sha256>` beside the JSONL file. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
+Sessions stores original uploads under `<application-home>/attachments/<conversation-id>/<sha256>`, independently of the history provider. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
 
 Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 3 `session` header specifies the JSONL format. Every later line contains a
 native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
@@ -112,7 +112,7 @@ native JSONL string in `log`, plus an `attachments` map of content identities to
 conversations must be stopped before exporting, so each export is a coherent
 snapshot. Sessions encodes the same export for every provider.
 
-Deletion first marks the selected tree as unavailable, drains registered participants, checks storage can be removed safely and closes its writers. Sessions commits catalog removal together with the cleanup journal, releases scoped configurations and instances, then asks the provider to remove history and attachments. Restart finishes any remaining cleanup. Deleting a workspace
+Deletion first marks the selected tree as unavailable, drains registered participants, checks storage can be removed safely and closes its writers. Sessions commits catalog removal together with the cleanup journal, releases scoped configurations and instances, then asks the provider to remove history and removes original uploads. Restart finishes any remaining cleanup. Deleting a workspace
 cascades through its conversations while retaining the user's project files.
 There is no archive state.
 
