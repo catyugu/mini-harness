@@ -183,7 +183,7 @@ test('video attachments play in a dialog and workspace references play in the pa
   const chooser = await choosing;
   const disabled = await page.request.patch(host.url + '/api/settings', {
     headers: { Authorization: 'Bearer ' + host.token },
-    data: { plugins: [{ id: 'approval', disabled: true }] },
+    data: [{ id: 'approval', disabled: true }],
   });
   expect(disabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
