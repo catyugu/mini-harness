@@ -27,7 +27,7 @@ function stylesheet(href: string, ctx: Context) {
 }
 
 function entry({ id, browser, styles, config }: BrowserEntry): EntryOptions {
-  return { id, config, name: browser, resources: styles };
+  return { id, config, name: browser, ...(styles === undefined ? {} : { resources: styles }) };
 }
 
 export function browserModules(ctx: Context) {

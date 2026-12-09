@@ -20,7 +20,7 @@ export function promptState(
     constructor(readonly path: string) {
       super();
     }
-    eq(other: FileReference) {
+    override eq(other: FileReference) {
       return this.path === other.path;
     }
     toDOM() {

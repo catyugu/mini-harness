@@ -18,7 +18,7 @@ export type TurnPart = { type: 'text'; id: string; text: string } | { type: 'par
 interface Turn {
   type: 'turn';
   id: string;
-  runId?: string;
+  runId: string | undefined;
   execution: TurnPart[];
   reply: TurnPart[];
   messages?: [AssistantMessage, ...AssistantMessage[]];
@@ -47,7 +47,7 @@ export function groupHistory(
     turn = undefined;
   }
 
-  function response(runId?: string) {
+  function response(runId?: string): Turn {
     if (turn?.runId !== runId) finish();
     return (turn ??= {
       type: 'turn',

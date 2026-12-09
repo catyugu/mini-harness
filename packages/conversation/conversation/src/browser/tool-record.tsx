@@ -63,7 +63,7 @@ export function toolCard(
 ) {
   return function ToolCard(context: RecordViewProps) {
     const { content, streams } = context.record;
-    const tool: ToolView = { ...(content as ToolDisplay), streams };
+    const tool: ToolView = { ...(content as ToolDisplay), ...(streams === undefined ? {} : { streams }) };
     const elapsed = tool.elapsedMs;
     const args = tool.arguments !== undefined && (
       <pre className="tool-arguments code-block">{JSON.stringify(tool.arguments, null, 2)}</pre>

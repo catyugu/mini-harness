@@ -84,7 +84,7 @@ export function actionControl({
       />
     );
   }
-  return { id, order, View: (context) => (visible(context) ? <Control {...context} /> : null) };
+  return { id, ...(order === undefined ? {} : { order }), View: (context) => (visible(context) ? <Control {...context} /> : null) };
 }
 
 export interface MessageFooterContribution extends MessageFooterItem {

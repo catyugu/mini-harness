@@ -6,7 +6,7 @@ function localLinkPath(href: string, report?: (message: string) => void) {
   if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) return;
   let path: string;
   try {
-    path = decodeURIComponent(target.split(/[?#]/, 1)[0]);
+    path = decodeURIComponent(target.replace(/[?#][\s\S]*$/, ''));
   } catch {
     report?.('Invalid link encoding.');
     return '';
