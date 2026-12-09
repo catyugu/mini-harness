@@ -169,7 +169,7 @@ export function applyPatches(
     const overridden = keys.get(id) ?? new Map<string, number>();
     keys.set(id, overridden);
     for (const [key, value] of Object.entries(overrides)) {
-      target[key] = value;
+      Reflect.set(target, key, value);
       overridden.set(key, index);
     }
 

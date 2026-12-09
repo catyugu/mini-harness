@@ -55,7 +55,7 @@ test(
   async (t) => {
     const context = new Context();
     const entries = new EntryTree(context, () => ({ plugin: provider }));
-    await entries.update([{ id: 'process', module: 'process' }]);
+    await entries.update([{ id: 'process', name: 'process' }]);
     const terminal = context.harnessProcess.startTerminal?.(
       node(
         'process.on("SIGHUP", () => {}); console.log("ready " + process.pid); setInterval(() => {}, 1000)',
@@ -107,7 +107,7 @@ test(
     t.after(async () => {
       await entries.update([]);
     });
-    await entries.update([{ id: 'process', module: 'process' }]);
+    await entries.update([{ id: 'process', name: 'process' }]);
     const processes = context.harnessProcess;
     const code =
       'console.log((process.stdin.isTTY ? "tty-ready " : "pipe-ready ") + process.pid); setInterval(() => {}, 1000)';

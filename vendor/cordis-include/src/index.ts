@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -24,7 +25,7 @@ import {
   type ProfileConfiguration,
   type ProfileEntry,
 } from './profile.ts';
-import { applyPatches, ensureIds, ensureInsertIds, type PatchOptions } from './patch.ts';
+import { applyPatches, type PatchOptions } from './patch.ts';
 import { entryDocument, stringifyEntryYaml } from './yaml.ts';
 
 export { applyPatches as applyEntryPatches, type PatchOptions } from './patch.ts';
@@ -167,7 +168,7 @@ function readDocument(file: string, optional: boolean) {
 }
 
 /** Assign ids to native entry lists in the owning document before composition. */
-function documentPatches(document: Document, used = new Set<string>()): PatchOptions[] {
+function documentPatches(document: Document, file: string, used = new Set<string>()): PatchOptions[] {
   const patches = checkPatches(document.toJS());
   const reserve = (entries: ProfileEntry[]) => {
     for (const entry of entries) {
@@ -179,10 +180,14 @@ function documentPatches(document: Document, used = new Set<string>()): PatchOpt
     if (row.insert) reserve(row.insert);
     if (row.group && Array.isArray(row.config)) reserve(row.config);
   }
-  ensureInsertIds(patches, (id) => used.has(id));
   const assign = (entries: ProfileEntry[], path: (string | number)[]) => {
     for (const [index, entry] of entries.entries()) {
-      if (!entry.id) ensureIds([entry], (id) => used.has(id));
+      if (!entry.id) {
+        let salt = 0;
+        do {
+          entry.id = createHash('sha256').update(JSON.stringify([file, ...path, index, salt++])).digest('hex').slice(0, 8);
+        } while (used.has(entry.id));
+      }
       used.add(entry.id);
       if (!document.getIn([...path, index, 'id'])) document.setIn([...path, index, 'id'], entry.id);
       if (entry.group && Array.isArray(entry.config)) assign(entry.config, [...path, index, 'config']);
@@ -203,7 +208,7 @@ interface Layer {
 
 function layer(file: string, optional = false, used = new Set<string>()): Layer {
   const document = readDocument(file, optional);
-  return { file, document, patches: documentPatches(document, used) };
+  return { file, document, patches: documentPatches(document, file, used) };
 }
 
 function readLayers(file: string, overlays: readonly string[], defaults = false) {
@@ -245,7 +250,7 @@ function declared({ file, patches }: Layer): PatchOptions[] {
   return patches.map((row) => ({
     ...row,
     ...(row.insert ? { insert: declare(row.insert, file) } : {}),
-    ...(Array.isArray(row.config) ? { config: declare(row.config, file) } : {}),
+    ...(row.group && Array.isArray(row.config) ? { config: declare(row.config, file) } : {}),
     ...(row.browser === undefined ? {} : { browserSource: file }),
     ...(row.styles ? { stylesSource: file } : {}),
   }));
@@ -369,13 +374,15 @@ function editRow(document: Document, patch: PatchOptions) {
     items.add(document.createNode(patch));
     return;
   }
-  const index = items.items.findLastIndex(
-    (item) =>
-      isMap(item) &&
+  const index = items.items.map((_, i) => i).reverse().find(
+    (i) => {
+      const item = items.items[i];
+      return isMap(item) &&
       item.get('id') === patch.id &&
       !item.has('insert') &&
-      (!item.has('name') || item.get('name') === patch.name),
-  );
+      (!item.has('name') || item.get('name') === patch.name);
+    },
+  ) ?? -1;
   if (index < 0) items.add(document.createNode(patch));
   else
     for (const [key, value] of Object.entries(patch)) {
@@ -408,7 +415,7 @@ function removeRows(document: Document, ids: ReadonlySet<string>) {
       }
       for (const key of ['insert', 'config']) {
         const children = row.get(key);
-        if (isSeq(children)) {
+        if ((key === 'insert' || row.get('group') === true) && isSeq(children)) {
           remove(children);
           if (key === 'insert' && !children.items.length) deleteItem(document, list, index);
         }
@@ -423,7 +430,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
   let accepted = compose(
     initial.manifest,
     [...initial.bundles, initial.user!, ...initial.higher],
-    ctx.logger.warn,
+    (...args) => ctx.logger.warn(...args),
   );
   let closing = false;
 
@@ -448,17 +455,17 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         const current = compose(
           layers.manifest,
           [...layers.bundles, user, ...layers.higher],
-          ctx.logger.warn,
+          (...args) => ctx.logger.warn(...args),
         );
         const before = String(user.document);
         edit(user.document, current, layers);
         if (String(user.document) === before) return;
-        user.patches = documentPatches(user.document);
-        const lower = compose(layers.manifest, [...layers.bundles, user], ctx.logger.warn);
+        user.patches = documentPatches(user.document, file);
+        const lower = compose(layers.manifest, [...layers.bundles, user], (...args) => ctx.logger.warn(...args));
         const candidate = compose(
           layers.manifest,
           [...layers.bundles, user, ...layers.higher],
-          ctx.logger.warn,
+          (...args) => ctx.logger.warn(...args),
         );
         const lowerRows = new Map(flatten(lower.plugins).map((row) => [row.id, row]));
         const candidateRows = new Map(flatten(candidate.plugins).map((row) => [row.id, row]));
@@ -553,7 +560,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
           {
             ...layers.user!,
             document: inheritedDocument,
-            patches: documentPatches(inheritedDocument),
+            patches: documentPatches(inheritedDocument, file),
           },
         ]);
         const base = flatten(inherited.plugins).find((row) => row.id === id)?.config ?? {};

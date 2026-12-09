@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { EntryTree, EntryOptions } from 'mini-harness/cordis';
+import { DomainError } from '@mini-harness/platform/errors';
 
 /** Persistent address in a Profile, not a runtime scope key. */
 export type ScopeAddress = `${string}:${string}`;
@@ -63,4 +64,11 @@ declare module 'mini-harness/cordis' {
   interface Events {
     'profile/committed'(): void;
   }
+}
+
+/** Runtime settings values are data, never executable YAML expressions. */
+export function assertData(value: unknown): void {
+  if (!value || typeof value !== 'object') return;
+  if (Object.hasOwn(value, '__jsExpr')) throw new DomainError('invalid_input', 'JavaScript expressions are only allowed in local profile files');
+  for (const item of Object.values(value)) assertData(item);
 }

@@ -20,7 +20,7 @@ function readProfile(paths: { home: string }) {
 
 export function readWebProfile(paths: { home: string }) {
   const patches = readProfile(paths);
-  return { configuration: (id: string) => patches.findLast((item) => item.id === id)?.config };
+  return { configuration: (id: string) => [...patches].reverse().find((item) => item.id === id)?.config };
 }
 
 export function addWebProfileEntries(

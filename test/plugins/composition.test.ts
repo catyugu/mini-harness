@@ -181,7 +181,7 @@ export const apply = (ctx, config) => {
   const sessionKey = 'session:' + parent.id;
   const scopes = {
     [workspaceKey]: {
-      isolate: { exampleGreeting: true },
+      isolate: { exampleGreeting: true as const },
       config: [
         { id: 'workspace-greeting', name: '../../plugins/workspace-greeting/plugin.js', disabled: false },
       ],
