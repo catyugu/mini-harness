@@ -100,11 +100,15 @@ export class PiLlm implements LlmAdapter {
       value?.status === 408 ||
       value?.status === 429 ||
       (value?.status ?? 0) >= 500 ||
-      /\b(?:408|429|50[0234]|529|ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b|fetch failed|rate limit|overloaded|connection (?:reset|terminated)/i.test(
+      /\b(?:408|429|50[0234]|529|ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b|fetch failed|rate limit|overloaded|connection (?:reset|terminated|error)|socket (?:hang up|disconnected)|before secure TLS connection/i.test(
         message,
       )
     )
       return 'transient';
+    if (error instanceof Error && error.cause && error.cause !== error) {
+      const kind = this.classifyError(error.cause);
+      if (kind !== 'permanent') return kind;
+    }
     return 'permanent';
   }
 

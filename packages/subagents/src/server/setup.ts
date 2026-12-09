@@ -228,7 +228,7 @@ export function setup(ctx: Context) {
         access: 'normal',
         label: 'Subagent',
         description:
-          'Inspect or wait for a run in your ownership tree. Stop only an active run of a direct child. By default selects the current run or the latest settlement on the selected branch.',
+          'Inspect or wait up to 60 seconds for a run in your ownership tree. Stop only an active run of a direct child. By default selects the current run or the latest settlement on the selected branch.',
         parameters: Type.Object({
           action: Type.Union([Type.Literal('status'), Type.Literal('wait'), Type.Literal('stop')]),
           sessionId: Type.String({ minLength: 1, maxLength: 128 }),
@@ -255,7 +255,14 @@ export function setup(ctx: Context) {
               throw new DomainError('unavailable', 'The agent run has not launched');
             if (!waitFor)
               throw new DomainError('unavailable', 'This execution does not support cooperative waiting');
-            await waitFor(selected);
+            const deadline = AbortSignal.timeout(60_000);
+            try {
+              await waitFor(selected, deadline);
+            } catch (error) {
+              signal.throwIfAborted();
+              if (error !== deadline.reason) throw error;
+              return response({ ...identity, run: execution.info(sessionId) });
+            }
             signal.throwIfAborted();
           }
           const result = execution.result(sessionId, selected);
