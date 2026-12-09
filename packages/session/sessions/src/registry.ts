@@ -247,15 +247,12 @@ export class SessionRegistry implements Sessions {
     return this.transactResources(async () => {
       await this.cleanResources();
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
-      const { title = source && `Branch · ${source.title}`.slice(0, 140) } = input;
-      const session = Object.freeze(
-        this.newSession(
-          source
-            ? { ...input, ...(title === undefined ? {} : { title }), workspaceId: source.workspaceId }
-            : input,
-          origin,
-        ),
-      );
+      let creation = input;
+      if (source) {
+        const { title = `Branch · ${source.title}`.slice(0, 140) } = input;
+        creation = { ...input, title, workspaceId: source.workspaceId };
+      }
+      const session = Object.freeze(this.newSession(creation, origin));
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {

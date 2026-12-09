@@ -70,11 +70,9 @@ function QuestionPage({
                     const selected = single ? [] : (answer?.options ?? []).filter((value) => value !== index);
                     if (currentTarget.checked) selected.push(index);
                     const text = single && customOpen ? '' : custom;
-                    setAnswer(
-                      selected.length || customOpen
-                        ? { options: selected, ...(text === undefined ? {} : { custom: text }) }
-                        : undefined,
-                    );
+                    if (selected.length || customOpen)
+                      setAnswer({ options: selected, ...(text === undefined ? {} : { custom: text }) });
+                    else setAnswer(undefined);
                   }}
                 />
                 <span className="ui-fill">

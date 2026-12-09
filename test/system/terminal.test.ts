@@ -168,8 +168,8 @@ test('Shell preserves native workspace and environment', async (t) => {
   }
   const unavailable = dialects.find(({ executable }) => !executable);
   if (unavailable)
-    assert.throws(
-      () => runTool(shell, 'unavailable-dialect', { shell: unavailable.id, command: 'echo unreachable' }),
+    await assert.rejects(
+      runTool(shell, 'unavailable-dialect', { shell: unavailable.id, command: 'echo unreachable' }),
       /Invalid arguments/,
     );
 

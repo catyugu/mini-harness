@@ -67,15 +67,15 @@ test('recovery opens a separate request version that owns its retries', async ()
     async stream({ systemPrompt }, emit) {
       prompts.push(systemPrompt);
       const { usage, ...response } = answer;
-      const message: NativeAssistantMessage =
-        prompts.length === 3
-          ? answer
-          : {
-              ...response,
-              stopReason: 'error',
-              errorKind: systemPrompt === 'original' ? 'context-overflow' : 'transient',
-              ...(systemPrompt === 'original' ? {} : usage ? { usage } : {}),
-            };
+      let message: NativeAssistantMessage = answer;
+      if (prompts.length !== 3) {
+        message = {
+          ...response,
+          stopReason: 'error',
+          errorKind: systemPrompt === 'original' ? 'context-overflow' : 'transient',
+          ...(systemPrompt !== 'original' && usage ? { usage } : {}),
+        };
+      }
       emit({ type: 'done', message });
     },
   };

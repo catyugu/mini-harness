@@ -201,12 +201,11 @@ export class PiLlm implements LlmAdapter {
         finished = true;
         const result = event.type === 'done' ? event.message : event.error;
         const message = fromProviderMessage(result);
-        const errorKind =
-          message.stopReason === 'error'
-            ? isContextOverflow(result, model.contextWindow)
-              ? 'context-overflow'
-              : this.classifyError(result.errorMessage)
-            : undefined;
+        let errorKind;
+        if (message.stopReason === 'error')
+          errorKind = isContextOverflow(result, model.contextWindow)
+            ? 'context-overflow'
+            : this.classifyError(result.errorMessage);
         yield { type: 'done', message: errorKind ? { ...message, errorKind } : message };
       }
     }
@@ -250,7 +249,11 @@ function toProviderMessage(message: NativeMessage, selected: Model<Api>): Messag
 function fromProviderMessage(message: AssistantMessage): NativeAssistantMessage {
   const { role, content, timestamp, provider, model, usage, stopReason, errorMessage, ...providerData } =
     structuredClone(message);
-  const reason = stopReason === 'deferred' || stopReason === 'pending' ? 'error' : stopReason;
+  const nonterminal = stopReason === 'deferred' || stopReason === 'pending';
+  const reason = nonterminal ? 'error' : stopReason;
+  let failure: string | undefined;
+  if (nonterminal) failure = 'Nonterminal provider response: ' + stopReason;
+  else if (reason === 'error' || reason === 'aborted') failure = errorMessage;
   return {
     role,
     content,
@@ -266,11 +269,7 @@ function fromProviderMessage(message: AssistantMessage): NativeAssistantMessage 
         : {}),
     },
     stopReason: reason,
-    ...(stopReason === 'deferred' || stopReason === 'pending'
-      ? { errorMessage: 'Nonterminal provider response: ' + stopReason }
-      : (reason === 'error' || reason === 'aborted') && errorMessage !== undefined
-        ? { errorMessage }
-        : {}),
+    ...(failure === undefined ? {} : { errorMessage: failure }),
     providerData,
   };
 }
