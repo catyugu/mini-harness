@@ -4,7 +4,14 @@ import type {} from '@mini-harness/transport/routes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import { callKey, type QuestionsSnapshot, toolName } from '../shared/questions.ts';
-import { parameters, readAnswers, validQuestion, type Answer, type Question, type QuestionOutcome } from '../shared/schema.ts';
+import {
+  parameters,
+  readAnswers,
+  validQuestion,
+  type Answer,
+  type Question,
+  type QuestionOutcome,
+} from '../shared/schema.ts';
 import { projectQuestions, questionRecord, replyOwner } from './projection.ts';
 
 const result = (outcome: QuestionOutcome): ToolResult => ({

@@ -60,7 +60,10 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   const submitted = await Promise.all([request(path, 'POST', valid), request(path, 'POST', valid)]);
   assert.deepEqual(submitted.map(({ status }) => status).sort(), [200, 409]);
   await run.result;
-  const outcome = { status: 'answered', reply: 'Answers to your questions\n\nWhich scope?\n- Current module\n\nWhich outputs?\nSkipped' };
+  const outcome = {
+    status: 'answered',
+    reply: 'Answers to your questions\n\nWhich scope?\n- Current module\n\nWhich outputs?\nSkipped',
+  };
   const last = toolRecords(execution.history(id).timeline).at(-1)?.content;
   assert.deepEqual(last?.content, [{ type: 'text', text: JSON.stringify(outcome) }]);
   assert.deepEqual((await request(path)).body.batches[0], {

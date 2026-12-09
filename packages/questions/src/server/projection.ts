@@ -65,7 +65,8 @@ export function projectQuestions(
         continue;
       }
       const [part] = message.content;
-      if (message.content.length !== 1 || part?.type !== 'text') throw new Error('Invalid question outcome content');
+      if (message.content.length !== 1 || part?.type !== 'text')
+        throw new Error('Invalid question outcome content');
       const outcome = readOutcome(part.text);
       if (outcome.status === 'answered') {
         batches.set(key, { ...batch, state: 'answered', reply: outcome.reply });
