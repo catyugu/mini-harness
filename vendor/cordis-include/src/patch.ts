@@ -106,6 +106,7 @@ export function applyPatches(
   data: EntryOptions[],
   patches: PatchOptions[] | undefined,
   warn: Warn = () => {},
+  prepare: (entries: EntryOptions[], index: number, key: 'insert' | 'config') => EntryOptions[] = (entries) => entries,
 ): PatchResult {
   data = structuredClone(data);
   const entries = new Map<string, EntryOptions>();
@@ -144,7 +145,7 @@ export function applyPatches(
     if (insert) {
       if (id && !target) return warn('patch insert: entry %C not found', id);
       if (target && !target.group) return warn('patch insert: entry %C is not a group', id);
-      const clone = structuredClone(insert);
+      const clone = structuredClone(prepare(insert, index, 'insert'));
       if (target) {
         if (!Array.isArray(target.config)) target.config = [];
         target.config.push(...clone);
@@ -176,8 +177,9 @@ export function applyPatches(
     // entries of a group config the patch supplies can be patched in turn
     if ('config' in overrides && target.group && Array.isArray(target.config)) {
       // ids go on the patch itself, before the tree takes its own copy
-      ensureIds(target.config, (id) => entries.has(id));
-      target.config = structuredClone(target.config);
+      const prepared = prepare(target.config, index, 'config');
+      ensureIds(prepared, (id) => entries.has(id));
+      target.config = structuredClone(prepared);
       mount(target.config, { type: 'embedded', index, key: 'config' });
     }
   });

@@ -167,40 +167,35 @@ function readDocument(file: string, optional: boolean) {
   return document;
 }
 
-/** Assign ids to native entry lists in the owning document before composition. */
-function documentPatches(document: Document, file: string, used = new Set<string>()): PatchOptions[] {
-  const patches = checkPatches(document.toJS());
-  const reserve = (entries: ProfileEntry[]) => {
-    for (const entry of entries) {
-      if (entry.id) used.add(entry.id);
-      if (entry.group && Array.isArray(entry.config)) reserve(entry.config);
+/** Assign IDs only to entry lists identified by the native patch evaluator. */
+function identifyEntries(entries: ProfileEntry[], path: (string | number)[], { file, document }: Layer, used: Set<string>) {
+  const reserve = (rows: ProfileEntry[]) => {
+    for (const row of rows) {
+      if (row.id) used.add(row.id);
+      if (row.group && Array.isArray(row.config)) reserve(row.config);
     }
   };
-  for (const row of patches) {
-    if (row.insert) reserve(row.insert);
-    if (row.group && Array.isArray(row.config)) reserve(row.config);
-  }
-  const assign = (entries: ProfileEntry[], path: (string | number)[]) => {
-    for (const [index, entry] of entries.entries()) {
+  for (const row of entries) checkEntry(row);
+  reserve(entries);
+  const assign = (rows: ProfileEntry[], prefix: (string | number)[]) => {
+    for (const [index, entry] of rows.entries()) {
+      const address = [...prefix, index];
       if (!entry.id) {
         let salt = 0;
         do {
           entry.id = createHash('sha256')
-            .update(JSON.stringify([file, ...path, index, salt++]))
+            .update(JSON.stringify([file, ...address, salt++]))
             .digest('hex')
             .slice(0, 8);
         } while (used.has(entry.id));
+        document.setIn([...address, 'id'], entry.id);
       }
       used.add(entry.id);
-      if (!document.getIn([...path, index, 'id'])) document.setIn([...path, index, 'id'], entry.id);
-      if (entry.group && Array.isArray(entry.config)) assign(entry.config, [...path, index, 'config']);
+      if (entry.group && Array.isArray(entry.config)) assign(entry.config, [...address, 'config']);
     }
   };
-  for (const [index, row] of patches.entries()) {
-    if (row.insert) assign(row.insert, [index, 'insert']);
-    if (row.group && Array.isArray(row.config)) assign(row.config, [index, 'config']);
-  }
-  return patches;
+  assign(entries, path);
+  return declare(entries, file);
 }
 
 interface Layer {
@@ -209,24 +204,23 @@ interface Layer {
   patches: PatchOptions[];
 }
 
-function layer(file: string, optional = false, used = new Set<string>()): Layer {
+function layer(file: string, optional = false): Layer {
   const document = readDocument(file, optional);
-  return { file, document, patches: documentPatches(document, file, used) };
+  return { file, document, patches: checkPatches(document.toJS()) };
 }
 
 function readLayers(file: string, overlays: readonly string[], defaults = false) {
   const directory = dirname(file);
   const manifest = readProfileManifest(directory);
-  const used = new Set<string>();
   const bundles = manifest.bundles
     .flatMap((name) => bundleFiles(name, join(directory, 'package.json')))
-    .map((path) => layer(path, false, used));
-  const user = defaults ? undefined : layer(file, true, used);
+    .map((path) => layer(path));
+  const user = defaults ? undefined : layer(file, true);
   const higher = defaults
     ? []
     : [
-        layer(join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME), true, used),
-        ...overlays.map((path) => layer(resolve(path), false, used)),
+        layer(join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME), true),
+        ...overlays.map((path) => layer(resolve(path))),
       ];
   return { manifest, bundles, user, higher };
 }
@@ -252,8 +246,6 @@ function declare(entries: ProfileEntry[], file: string): ProfileEntry[] {
 function declared({ file, patches }: Layer): PatchOptions[] {
   return patches.map((row) => ({
     ...row,
-    ...(row.insert ? { insert: declare(row.insert, file) } : {}),
-    ...(row.group && Array.isArray(row.config) ? { config: declare(row.config, file) } : {}),
     ...(row.browser === undefined ? {} : { browserSource: file }),
     ...(row.styles ? { stylesSource: file } : {}),
   }));
@@ -271,7 +263,14 @@ function compose(
   layers: readonly Layer[],
   warn: (message: string, ...args: any[]) => void = console.warn,
 ): ProfileConfiguration {
-  const { data: plugins } = applyPatches([], layers.flatMap(declared), warn);
+  const origins = layers.flatMap((layer) =>
+    declared(layer).map((patch, position) => ({ layer, patch, position })),
+  );
+  const used = new Set<string>();
+  const { data: plugins } = applyPatches([], origins.map(({ patch }) => patch), warn, (entries, index, key) => {
+    const { layer, position } = origins[index];
+    return identifyEntries(entries, [position, key], layer, used);
+  });
   const ids = new Set<string>();
   for (const row of flatten(plugins)) {
     if (!row.id || ids.has(row.id)) throw invalid('Duplicate Profile entry ID: ' + row.id);
@@ -465,7 +464,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         const before = String(user.document);
         edit(user.document, current, layers);
         if (String(user.document) === before) return;
-        user.patches = documentPatches(user.document, file);
+        user.patches = checkPatches(user.document.toJS());
         const lower = compose(layers.manifest, [...layers.bundles, user], (...args) =>
           ctx.logger.warn(...args),
         );
@@ -497,11 +496,16 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
           }
           for (const key of new Set([...Object.keys(prior), ...Object.keys(next)])) {
             if (key === 'source' || key === 'browserSource' || key === 'stylesSource') continue;
-            const oldValue = Reflect.get(prior, key);
-            const value = Reflect.get(next, key);
+            // Child edits are checked on their own rows; a group only owns its child list.
+            const valueOf = (row: ProfileEntry, field: string) =>
+              field === 'config' && row.group && Array.isArray(row.config)
+                ? row.config.map(({ id }: ProfileEntry) => id)
+                : Reflect.get(row, field);
+            const oldValue = valueOf(prior, key);
+            const value = valueOf(next, key);
             if (
               !isDeepStrictEqual(oldValue, value) &&
-              (!effective || !isDeepStrictEqual(Reflect.get(effective, key), value))
+              (!effective || !isDeepStrictEqual(valueOf(effective, key), value))
             )
               throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
           }
@@ -565,7 +569,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
           {
             ...layers.user!,
             document: inheritedDocument,
-            patches: documentPatches(inheritedDocument, file),
+            patches: checkPatches(inheritedDocument.toJS()),
           },
         ]);
         const base = flatten(inherited.plugins).find((row) => row.id === id)?.config ?? {};

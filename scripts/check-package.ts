@@ -534,7 +534,7 @@ async function checkPackage() {
       scopeComposition({
         [scope]: {
           isolate: { harnessRunExecution: true },
-          config: [{ id: 'run-strategy', name: 'mini-harness-sdk-run-strategy' }],
+          config: [{ id: 'scoped-run-strategy', name: 'mini-harness-sdk-run-strategy' }],
         },
       }),
     ]);

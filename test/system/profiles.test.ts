@@ -183,6 +183,67 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   }
 });
 
+test('native patches replace group children, preserve expressions and serialize configuration edits', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mini-harness-native-patch-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
+  ensurePaths(paths);
+  const directory = initializeProfile('native', paths);
+  const file = join(directory, 'cordis.patch.yml');
+  writeAtomic(join(directory, 'fixture.mjs'), `
+    export default function(ctx, config) {
+      ctx.provide('patchValue', config.value);
+    }
+  `);
+  writeAtomic(file, `# User patch
+- insert:
+    - id: group
+      name: cordis:group
+      group: true
+      config: []
+    - name: ./fixture.mjs
+      disabled: !!js "true"
+- id: group
+  insert:
+    - id: child
+      name: ./fixture.mjs
+      config:
+        value: !!js "'initial'"
+- id: child
+  name: wrong-module
+  config: { value: ignored }
+`);
+  const app = await bootProfile('native', paths, launch);
+  try {
+    const { harnessProfile: profile, harnessLoader: loader } = app.ctx;
+    const value = () => loader.get('group')?.fiber?.ctx.get('patchValue');
+    assert.equal(value(), 'initial');
+    const anonymous = profile.settings.plugins.find((row) => row.id !== 'group')?.id;
+    assert.ok(anonymous);
+    assert.equal(loader.get(anonymous)?.fiber, undefined);
+    await Promise.all([
+      profile.editConfig('child', (config) => ({ ...config, first: 1 })),
+      profile.editConfig('child', (config) => ({ ...config, second: 2 })),
+    ]);
+    const saved = readFileSync(file, 'utf8');
+    assert.match(saved, /# User patch/);
+    assert.match(saved, /!!js/);
+    assert.match(saved, /first: 1/);
+    assert.match(saved, /second: 2/);
+    assert.equal(value(), 'initial');
+    await profile.update([{ id: 'group', config: [
+      { id: 'replacement', name: './fixture.mjs', config: { value: 'replacement' } },
+    ] }]);
+    assert.equal(loader.get('group/child'), undefined);
+    assert.equal(value(), 'replacement');
+    await profile.update([{ id: 'replacement', config: { value: 'updated' } }]);
+    assert.equal(value(), 'updated');
+    assert.ok(profile.settings.plugins.some(({ id }) => id === anonymous));
+  } finally {
+    await app.close();
+  }
+});
+
 test('a third-party plugin uses tools, models and subprocesses from a Profile without Pi or Sessions', async (t) => {
   const mock = await createMockProvider();
   const { paths, root } = createFixturePaths(mock.url);
