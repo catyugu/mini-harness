@@ -3,40 +3,40 @@
 import type { ProfileEntry as EntryOptions } from './profile.ts';
 
 export interface PatchOptions {
-  id?: string
-  insert?: EntryOptions[]
-  name?: string
-  config?: any
-  group?: boolean | null
-  disabled?: boolean | null
-  inject?: any
-  intercept?: any
-  isolate?: any
-  [key: string]: any
+  id?: string;
+  insert?: EntryOptions[];
+  name?: string;
+  config?: any;
+  group?: boolean | null;
+  disabled?: boolean | null;
+  inject?: any;
+  intercept?: any;
+  isolate?: any;
+  [key: string]: any;
 }
 
-export type Warn = (format: string, ...args: any[]) => void
+export type Warn = (format: string, ...args: any[]) => void;
 
 function randomId(used: (id: string) => boolean) {
-  let id: string
+  let id: string;
   do {
-    id = Math.random().toString(16).slice(2, 10)
-  } while (used(id))
-  return id
+    id = Math.random().toString(16).slice(2, 10);
+  } while (used(id));
+  return id;
 }
 
 /** Give every entry (nested groups included) an id, in place. */
 export function ensureIds(entries: EntryOptions[], used: (id: string) => boolean) {
   for (const entry of entries) {
-    if (!entry.id) entry.id = randomId(used)
-    if (entry.group && Array.isArray(entry.config)) ensureIds(entry.config, used)
+    if (!entry.id) entry.id = randomId(used);
+    if (entry.group && Array.isArray(entry.config)) ensureIds(entry.config, used);
   }
 }
 
 /** Runtime changes are routed back to an inserted entry by its id, so every insert needs one. */
 export function ensureInsertIds(patches: PatchOptions[] | undefined, used: (id: string) => boolean) {
   for (const patch of patches ?? []) {
-    if (patch.insert) ensureIds(patch.insert, used)
+    if (patch.insert) ensureIds(patch.insert, used);
   }
 }
 
@@ -44,29 +44,29 @@ export function ensureInsertIds(patches: PatchOptions[] | undefined, used: (id: 
  * Who supplies an entry, or one key of it, in the patched tree: the file, a
  * patch that overrides that key, or the patch the entry is written in.
  */
-export type EntryOwner = EntryOwner.File | EntryOwner.Patch | EntryOwner.Embedded
+export type EntryOwner = EntryOwner.File | EntryOwner.Patch | EntryOwner.Embedded;
 
 export namespace EntryOwner {
   export interface File {
-    type: 'file'
+    type: 'file';
   }
 
   export interface Patch {
-    type: 'patch'
+    type: 'patch';
     /** Index into the patch list. */
-    index: number
+    index: number;
   }
 
   /** An entry written in `patches[index][key]`. */
   export interface Embedded {
-    type: 'embedded'
+    type: 'embedded';
     /** Index into the patch list. */
-    index: number
-    key: 'insert' | 'config'
+    index: number;
+    key: 'insert' | 'config';
   }
 }
 
-const FILE: EntryOwner.File = { type: 'file' }
+const FILE: EntryOwner.File = { type: 'file' };
 
 /** Where every entry and key of a patched tree comes from. */
 export class PatchIndex {
@@ -77,24 +77,24 @@ export class PatchIndex {
 
   /** Owner of the entry as a whole. */
   entry(id: string | null) {
-    if (id === null) return FILE
-    return this.owners.get(id) ?? FILE
+    if (id === null) return FILE;
+    return this.owners.get(id) ?? FILE;
   }
 
   /** Owner of one key of an entry. */
   key(id: string, key: string): EntryOwner {
-    const index = this.keys.get(id)?.get(key)
-    return index === undefined ? this.entry(id) : { type: 'patch', index }
+    const index = this.keys.get(id)?.get(key);
+    return index === undefined ? this.entry(id) : { type: 'patch', index };
   }
 
   fileOwned(id: string, key: string | null) {
-    return (key === null ? this.entry(id) : this.key(id, key)).type === 'file'
+    return (key === null ? this.entry(id) : this.key(id, key)).type === 'file';
   }
 }
 
 export interface PatchResult {
-  data: EntryOptions[]
-  index: PatchIndex
+  data: EntryOptions[];
+  index: PatchIndex;
 }
 
 /**
@@ -102,81 +102,85 @@ export interface PatchResult {
  * are cloned too, so the tree owns every entry it mounts. The index is built
  * in the same pass, so a patch that does not apply owns nothing.
  */
-export function applyPatches(data: EntryOptions[], patches: PatchOptions[] | undefined, warn: Warn = () => {}): PatchResult {
-  data = structuredClone(data)
-  const entries = new Map<string, EntryOptions>()
-  const owners = new Map<string, EntryOwner.File | EntryOwner.Embedded>()
-  const keys = new Map<string, Map<string, number>>()
+export function applyPatches(
+  data: EntryOptions[],
+  patches: PatchOptions[] | undefined,
+  warn: Warn = () => {},
+): PatchResult {
+  data = structuredClone(data);
+  const entries = new Map<string, EntryOptions>();
+  const owners = new Map<string, EntryOwner.File | EntryOwner.Embedded>();
+  const keys = new Map<string, Map<string, number>>();
 
   const mount = (list: EntryOptions[], owner: EntryOwner.File | EntryOwner.Embedded) => {
     for (const options of list) {
       if (options.id) {
-        entries.set(options.id, options)
-        owners.set(options.id, owner)
+        entries.set(options.id, options);
+        owners.set(options.id, owner);
         // earlier overrides were aimed at the entry this one replaces
-        keys.delete(options.id)
+        keys.delete(options.id);
       }
-      if (options.group && Array.isArray(options.config)) mount(options.config, owner)
+      if (options.group && Array.isArray(options.config)) mount(options.config, owner);
     }
-  }
+  };
 
   const unmount = (list: EntryOptions[]) => {
     for (const options of list) {
       if (options.id) {
-        entries.delete(options.id)
-        owners.delete(options.id)
-        keys.delete(options.id)
+        entries.delete(options.id);
+        owners.delete(options.id);
+        keys.delete(options.id);
       }
-      if (options.group && Array.isArray(options.config)) unmount(options.config)
+      if (options.group && Array.isArray(options.config)) unmount(options.config);
     }
-  }
+  };
 
-  mount(data, FILE)
+  mount(data, FILE);
 
   patches?.forEach((patch, index) => {
-    const { id, insert, name, ...overrides } = patch
-    const target = id ? entries.get(id) : undefined
+    const { id, insert, name, ...overrides } = patch;
+    const target = id ? entries.get(id) : undefined;
 
     if (insert) {
-      if (id && !target) return warn('patch insert: entry %C not found', id)
-      if (target && !target.group) return warn('patch insert: entry %C is not a group', id)
-      const clone = structuredClone(insert)
+      if (id && !target) return warn('patch insert: entry %C not found', id);
+      if (target && !target.group) return warn('patch insert: entry %C is not a group', id);
+      const clone = structuredClone(insert);
       if (target) {
-        if (!Array.isArray(target.config)) target.config = []
-        target.config.push(...clone)
+        if (!Array.isArray(target.config)) target.config = [];
+        target.config.push(...clone);
       } else {
-        data.push(...clone)
+        data.push(...clone);
       }
-      mount(clone, { type: 'embedded', index, key: 'insert' })
-      return
+      mount(clone, { type: 'embedded', index, key: 'insert' });
+      return;
     }
 
-    if (!id) return warn('patch: id is required for non-insert patches')
-    if (!target) return warn('patch: entry %C not found', id)
+    if (!id) return warn('patch: id is required for non-insert patches');
+    if (!target) return warn('patch: entry %C not found', id);
     if (name && name !== target.name) {
-      return warn('patch: name mismatch for %C (expected %C, got %C), skipping', id, target.name, name)
+      return warn('patch: name mismatch for %C (expected %C, got %C), skipping', id, target.name, name);
     }
 
     // the entries of a group config the patch replaces go away with it
     if ('config' in overrides && target.group && Array.isArray(target.config)) {
-      unmount(target.config)
+      unmount(target.config);
     }
 
-    const overridden = keys.get(id) ?? new Map<string, number>()
-    keys.set(id, overridden)
+    const overridden = keys.get(id) ?? new Map<string, number>();
+    keys.set(id, overridden);
     for (const [key, value] of Object.entries(overrides)) {
-      target[key] = value
-      overridden.set(key, index)
+      target[key] = value;
+      overridden.set(key, index);
     }
 
     // entries of a group config the patch supplies can be patched in turn
     if ('config' in overrides && target.group && Array.isArray(target.config)) {
       // ids go on the patch itself, before the tree takes its own copy
-      ensureIds(target.config, id => entries.has(id))
-      target.config = structuredClone(target.config)
-      mount(target.config, { type: 'embedded', index, key: 'config' })
+      ensureIds(target.config, (id) => entries.has(id));
+      target.config = structuredClone(target.config);
+      mount(target.config, { type: 'embedded', index, key: 'config' });
     }
-  })
+  });
 
-  return { data, index: new PatchIndex(owners, keys) }
+  return { data, index: new PatchIndex(owners, keys) };
 }

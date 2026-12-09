@@ -9,15 +9,15 @@ const JsExpr: ScalarTag = {
   resolve: (source) => ({ __jsExpr: source }),
   // quoted like any other string
   stringify: (item, ctx, onComment, onChompKeep) => {
-    const scalar = new Scalar((item.value as any).__jsExpr)
-    return stringifyString(Object.assign(scalar, { type: item.type }), ctx, onComment, onChompKeep)
+    const scalar = new Scalar((item.value as any).__jsExpr);
+    return stringifyString(Object.assign(scalar, { type: item.type }), ctx, onComment, onChompKeep);
   },
-}
+};
 
 const yamlOptions: SchemaOptions = {
   schema: 'core',
   customTags: [JsExpr],
-}
+};
 
 export function entryDocument(content: string) {
   const document = parseDocument(content, yamlOptions);

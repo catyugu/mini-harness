@@ -5,7 +5,11 @@ import { parse } from 'yaml';
 import { writeJson, writeAtomic } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import {
-  exportProfile, readProfile, readProfileManifest, PROFILE_PATCH_FILENAME, type ProfileManifest,
+  exportProfile,
+  readProfile,
+  readProfileManifest,
+  PROFILE_PATCH_FILENAME,
+  type ProfileManifest,
 } from '@mini-harness/cordis-include/plugin/profile-include';
 
 const profileName = /^[a-z0-9][a-z0-9._-]*$/i;
@@ -32,7 +36,9 @@ function createProfile(name: string, paths: Paths, profile: ProfileManifest) {
     throw new Error('Profile already exists: ' + name);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   writeJson(manifest, {
-    name: 'mini-harness-profile-' + name.toLowerCase(), private: true, type: 'module',
+    name: 'mini-harness-profile-' + name.toLowerCase(),
+    private: true,
+    type: 'module',
     miniHarness: { profile },
   });
   writeAtomic(join(directory, PROFILE_PATCH_FILENAME), '[]\n');
