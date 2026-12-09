@@ -16,7 +16,9 @@ export function attachmentView(
     const image = document.createElement('img');
     image.alt = file.name;
     void Promise.resolve(readData()).then(
-      (data) => { image.src = 'data:' + file.mimeType + ';base64,' + data; },
+      (data) => {
+        image.src = 'data:' + file.mimeType + ';base64,' + data;
+      },
       (error) => {
         image.alt = 'Could not load ' + file.name;
         image.title = error instanceof Error ? error.message : String(error);

@@ -188,9 +188,11 @@ export function createMessageView(
         const resource = workspaceId
           ? { kind: 'attachment' as const, workspaceId, sessionId, id, name, mimeType }
           : undefined;
-        list.append(attachmentView(ctx, file, resource, () =>
-          ctx.miniSessions.readAttachment(sessionId, id, lifetime.signal),
-        ));
+        list.append(
+          attachmentView(ctx, file, resource, () =>
+            ctx.miniSessions.readAttachment(sessionId, id, lifetime.signal),
+          ),
+        );
       }
       bubble.append(list);
     }
