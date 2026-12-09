@@ -445,7 +445,7 @@ export class ModelStore implements ModelStorePort {
     const provider = id ? this.effective.get(id) : undefined;
     if (!key && provider) {
       const stored = await this.credentials.read(provider.id);
-      if (stored?.type === 'api_key') key = stored.key;
+      if (stored?.type === 'api_key' && stored.key) key = stored.key;
       else if (provider.baseUrl === baseUrl && provider.api === api)
         key =
           (provider.discoveryKey
