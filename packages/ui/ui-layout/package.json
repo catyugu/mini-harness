@@ -5,12 +5,13 @@
   "type": "module",
   "exports": {
     "./browser/api": "./src/browser/api.ts",
-    "./plugin/ui-layout": "./src/browser/setup.ts",
+    "./plugin/ui-layout": "./src/browser/setup.tsx",
     "./sdk/ui-layout": "./src/browser/api.ts",
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-slots": "workspace:*"
+    "@mini-harness/ui-slots": "workspace:*",
+    "react": "19.3.1"
   }
 }

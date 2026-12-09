@@ -23,12 +23,3 @@ export function referenceButton(path: string, open: (path: string) => void) {
   button.addEventListener('click', () => open(path));
   return button;
 }
-
-export function renderReferences(root: HTMLElement, text: string, open: (path: string) => void) {
-  let offset = 0;
-  for (const { start, end, path } of references(text)) {
-    root.append(text.slice(offset, start), referenceButton(path, open));
-    offset = end;
-  }
-  root.append(text.slice(offset));
-}

@@ -51,12 +51,11 @@ const paths = {
   skills: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3z',
 };
 // Folder, settings and panel contours follow DeepSeek Harness's MIT-licensed icon artwork.
-export function icon(spec: PluginIcon = 'plugin') {
+export function iconGeometry(spec: PluginIcon) {
   const name = typeof spec === 'string' ? spec : '';
   const custom = typeof spec === 'object' && spec !== null ? spec : undefined;
   const iconPath =
     custom?.path ?? (Object.hasOwn(paths, name) ? paths[name as keyof typeof paths] : paths.plugin);
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   const dsh =
     name === 'settings' ||
     name === 'folder' ||
@@ -65,39 +64,36 @@ export function icon(spec: PluginIcon = 'plugin') {
     name === 'ellipsis' ||
     name === 'new-chat' ||
     name === 'triangle';
-  svg.setAttribute(
-    'viewBox',
-    custom?.viewBox ?? (name === 'settings' ? '.5 .5 15 15' : dsh ? '0 0 16 16' : '0 0 24 24'),
-  );
+  return {
+    path: iconPath,
+    viewBox: custom?.viewBox ?? (name === 'settings' ? '.5 .5 15 15' : dsh ? '0 0 16 16' : '0 0 24 24'),
+    width: dsh ? (name === 'settings' ? 1.3 : 1) : 1.7,
+    cap: dsh ? ('butt' as const) : ('round' as const),
+    join: dsh ? ('miter' as const) : ('round' as const),
+    fixedStroke: dsh,
+    filled: name === 'ellipsis' || name === 'triangle',
+  };
+}
+
+export function icon(spec: PluginIcon = 'plugin') {
+  const value = iconGeometry(spec);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', value.viewBox);
   svg.setAttribute('width', '18');
   svg.setAttribute('height', '18');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', dsh ? (name === 'settings' ? '1.3' : '1') : '1.7');
-  svg.setAttribute('stroke-linecap', dsh ? 'butt' : 'round');
-  svg.setAttribute('stroke-linejoin', dsh ? 'miter' : 'round');
+  svg.setAttribute('stroke-width', String(value.width));
+  svg.setAttribute('stroke-linecap', value.cap);
+  svg.setAttribute('stroke-linejoin', value.join);
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(svg.namespaceURI, 'path');
-  path.setAttribute('d', iconPath);
-  if (dsh) path.setAttribute('vector-effect', 'non-scaling-stroke');
-  if (name === 'ellipsis' || name === 'triangle') {
+  path.setAttribute('d', value.path);
+  if (value.fixedStroke) path.setAttribute('vector-effect', 'non-scaling-stroke');
+  if (value.filled) {
     path.setAttribute('fill', 'currentColor');
     path.setAttribute('stroke', 'none');
   }
   svg.append(path);
   return svg;
-}
-export function hydrateIcons(root: ParentNode = document) {
-  const nodes = [...root.querySelectorAll<HTMLElement>('[data-icon]')];
-  if (root instanceof HTMLElement && root.matches('[data-icon]')) nodes.unshift(root);
-  for (const node of nodes) {
-    node.replaceChildren(icon(node.dataset.icon ?? 'plugin'));
-    node.removeAttribute('data-icon');
-  }
-}
-
-export function fileLabel(node: HTMLElement, name: string, kind: 'file' | 'folder' | 'folder-open') {
-  const label = document.createElement('span');
-  label.textContent = name;
-  node.append(icon(kind), label);
 }

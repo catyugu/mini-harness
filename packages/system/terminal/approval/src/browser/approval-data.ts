@@ -10,7 +10,7 @@ import {
 export interface ApprovalsData {
   get(): readonly PendingApproval[];
   mode: ConversationMode<ApprovalMode>;
-  subscribe(listener: () => void, signal: AbortSignal): void;
+  subscribe(listener: () => void, signal?: AbortSignal): () => void;
   decide(id: string, choice: ApprovalChoice): Promise<void>;
 }
 

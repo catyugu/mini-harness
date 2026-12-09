@@ -9,7 +9,7 @@ export interface ModelsData {
     protocols: ProtocolInfo[];
     canManageProviders: boolean;
   };
-  subscribe(listener: () => void, signal: AbortSignal): void;
+  subscribe(listener: () => void, signal?: AbortSignal): () => void;
   refresh(): Promise<void>;
 }
 

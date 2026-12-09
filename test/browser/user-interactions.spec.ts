@@ -53,7 +53,9 @@ test('mobile approvals replace the composer and retain message, attachment and q
       const custom = panes.first().getByRole('textbox', { name: 'Custom answer' });
       await expect(panes.first().getByRole('radio').last()).toHaveAccessibleName(/Recommended choice/);
       await panes.first().getByRole('button', { name: 'Add a custom answer' }).click();
-      await custom.fill('My scope');
+      await custom.fill('   ');
+      await expect(panes.first().getByRole('button', { name: 'Submit', exact: true })).toBeDisabled();
+      await custom.fill(' My scope ');
 
       await sendPrompt('Request approval');
       await expect(prompt).not.toHaveText('Request approval');
@@ -74,7 +76,7 @@ test('mobile approvals replace the composer and retain message, attachment and q
       await deny.click();
       await expect(prompt).toHaveText('Keep this message');
       await expect(page.getByText('draft.txt', { exact: true })).toBeVisible();
-      await expect(custom).toHaveValue('My scope');
+      await expect(custom).toHaveValue(' My scope ');
       await panes.first().getByRole('button', { name: 'Submit', exact: true }).click();
       await expect(page.getByRole('region', { name: 'Messages' })).toContainText('My scope');
     } finally {

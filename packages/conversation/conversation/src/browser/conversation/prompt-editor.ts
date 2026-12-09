@@ -12,7 +12,10 @@ import {
 } from './editor-vendor.ts';
 import { referenceButton, references } from './file-references.ts';
 
-export function promptEditor(parent: HTMLElement, open: (path: string) => void, signal: AbortSignal) {
+export function promptState(
+  open: (path: string) => void,
+  change: (value: string, start: number, end: number, composing: boolean) => void,
+) {
   class FileReference extends WidgetType {
     constructor(readonly path: string) {
       super();
@@ -47,7 +50,6 @@ export function promptEditor(parent: HTMLElement, open: (path: string) => void, 
     },
   );
 
-  let syncing = false;
   const extensions = [
     history(),
     keymap.of([...historyKeymap, ...defaultKeymap]),
@@ -66,56 +68,19 @@ export function promptEditor(parent: HTMLElement, open: (path: string) => void, 
       spellcheck: 'true',
     }),
     EditorView.updateListener.of((update) => {
-      if (!syncing && (update.docChanged || update.selectionSet)) {
-        update.view.contentDOM.dispatchEvent(new Event('draft-change'));
+      if (
+        (update.docChanged || update.selectionSet) &&
+        !update.transactions.some((transaction) => transaction.isUserEvent('input.sync'))
+      ) {
+        const { from, to } = update.state.selection.main;
+        change(update.state.doc.toString(), from, to, update.view.composing);
       }
     }),
   ];
-  const state = (doc: string, cursor: number) =>
+  return (doc: string, cursor: number) =>
     EditorState.create({
       doc,
       extensions,
       selection: { anchor: Math.min(cursor, doc.length) },
     });
-  const editor = new EditorView({ parent, state: state('', 0) });
-  signal.addEventListener('abort', () => editor.destroy(), { once: true });
-
-  return {
-    element: editor.contentDOM,
-    get value() {
-      return editor.state.doc.toString();
-    },
-    get start() {
-      return editor.state.selection.main.from;
-    },
-    get end() {
-      return editor.state.selection.main.to;
-    },
-    get composing() {
-      return editor.composing;
-    },
-    focus() {
-      editor.focus();
-    },
-    sync(value: string, cursor: number) {
-      editor.setState(state(value, cursor));
-    },
-    select(cursor: number) {
-      syncing = true;
-      try {
-        editor.dispatch({ selection: { anchor: Math.min(cursor, editor.state.doc.length) } });
-      } finally {
-        syncing = false;
-      }
-    },
-    replace(from: number, to: number, insert: string) {
-      editor.dispatch({
-        changes: { from, to, insert },
-        selection: { anchor: from + insert.length },
-        userEvent: 'input.complete',
-      });
-    },
-  };
 }
-
-export type PromptEditor = ReturnType<typeof promptEditor>;

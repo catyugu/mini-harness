@@ -1,289 +1,220 @@
-interface LayoutElements {
-  root: HTMLElement;
-  sidebar: HTMLElement;
-  sidebarButton: HTMLElement;
-  sidebarClose: HTMLElement;
-  sidebarResize: HTMLElement;
-  main: HTMLElement;
-  overlay: HTMLElement;
-  panel: HTMLElement;
-  panelButton: HTMLElement;
-  panelClose: HTMLElement;
-  panelResize: HTMLElement;
+import type { KeyboardEvent as ReactKeyEvent, PointerEvent as ReactPointerEvent } from 'react';
+
+const sidebarStateKey = 'mini-harness-sidebar';
+const sidebarWidthKey = 'mini-harness-sidebar-width';
+const panelWidthKey = 'mini-harness-panel-width';
+const sidebarMin = 280;
+const sidebarMax = 380;
+const panelMin = 260;
+const collapsedWidth = 56;
+const mainMin = 520;
+
+function clamp(value: number, min: number, max: number) {
+  return Math.round(Math.max(min, Math.min(value, max)));
 }
 
 export function createLayout(
-  view: LayoutElements,
-  signal: AbortSignal,
   tabs: { panelOpen(): boolean; setPanel(open: boolean, focus?: boolean): void },
+  signal: AbortSignal,
 ) {
-  const {
-    root,
-    sidebar,
-    sidebarButton,
-    sidebarClose,
-    sidebarResize,
-    main,
-    overlay,
-    panel,
-    panelButton,
-    panelClose,
-    panelResize,
-  } = view;
   const narrow = matchMedia('(max-width: 860px)');
-  const sidebarStateKey = 'mini-harness-sidebar';
-  const sidebarWidthKey = 'mini-harness-sidebar-width';
-  const panelWidthKey = 'mini-harness-panel-width';
-  const sidebarMin = 280;
-  const sidebarMax = 380;
-  const collapsedWidth = 56;
-  const panelMin = 260;
-  const mainMin = 520;
+  const viewport = window.visualViewport;
   let sidebarWidth = Number(localStorage.getItem(sidebarWidthKey)) || 340;
   let panelWidth = Number(localStorage.getItem(panelWidthKey)) || 380;
   let desktopSidebar = localStorage.getItem(sidebarStateKey) !== 'collapsed';
   let drawer = false;
-  let panelTrigger: HTMLElement;
-  const viewport = window.visualViewport;
+  let drag: { side: 'sidebar' | 'panel'; id: number; start: number; width: number } | undefined;
+  let panelTrigger: HTMLElement | undefined;
+  let requestedFocus: HTMLElement | string | undefined;
+  const listeners = new Set<() => void>();
 
-  function clamp(value: number, min: number, max: number) {
-    return Math.round(Math.max(min, Math.min(value, max)));
-  }
-  function sidebarSize(value = sidebarWidth) {
-    return clamp(value, sidebarMin, sidebarMax);
-  }
   function derive() {
     const mobile = narrow.matches;
-    const left = sidebarSize();
+    const left = clamp(sidebarWidth, sidebarMin, sidebarMax);
     const space = innerWidth - (desktopSidebar ? left : collapsedWidth) - mainMin;
     const rightMax = Math.round(Math.max(panelMin, Math.min(innerWidth * 0.48, space)));
     const floating = mobile || space < panelMin;
     const panelOpen = tabs.panelOpen();
-    const panelModal = floating && panelOpen;
     return {
       mobile,
+      drawer,
+      desktopSidebar,
       left,
       rightMax,
       floating,
       panelOpen,
-      panelModal,
+      leftWidth: desktopSidebar ? left : collapsedWidth,
       right: clamp(panelWidth, panelMin, rightMax),
-      modal: panelModal ? panel : mobile && drawer ? sidebar : undefined,
+      modal: floating && panelOpen ? 'inspector' : mobile && drawer ? 'sidebar' : undefined,
+      height: viewport?.height ?? innerHeight,
+      resizing: drag !== undefined,
     };
   }
-  let geometry = derive();
-  function render() {
-    geometry = derive();
-    const { mobile, left, right, rightMax, floating, panelOpen, panelModal, modal } = geometry;
-    const focused = document.activeElement;
-    const focusPanel = panelModal && (!panel.contains(focused) || focused === panelResize);
-    if (focusPanel && focused instanceof HTMLElement && focused !== document.body && !panel.contains(focused))
-      panelTrigger = focused;
-    root.classList.toggle('navigation-drawer', mobile);
-    sidebar.classList.toggle('open', mobile && drawer);
-    sidebarClose.hidden = !mobile;
-    sidebar.inert = panelModal || (mobile && !drawer);
-    sidebarResize.hidden = mobile || !desktopSidebar;
-    root.classList.toggle('sidebar-collapsed', !mobile && !desktopSidebar);
-    root.classList.toggle('right-open', panelOpen);
-    root.classList.toggle('panel-drawer', floating);
-    panelResize.hidden = !panelOpen || floating;
-    sidebarButton.setAttribute('aria-expanded', String(mobile ? drawer : desktopSidebar));
-    panelButton.setAttribute('aria-expanded', String(panelOpen));
-    panel.inert = !panelOpen;
-    main.inert = Boolean(modal);
-    overlay.hidden = !modal;
-    overlay.setAttribute('aria-label', panelModal ? 'Dismiss workspace panel' : 'Close navigation');
-    for (const element of [sidebar, panel]) {
-      if (element === modal) {
-        element.setAttribute('role', 'dialog');
-        element.setAttribute('aria-modal', 'true');
-      } else {
-        element.removeAttribute('role');
-        element.removeAttribute('aria-modal');
-      }
-    }
-    root.style.setProperty('--left-width', (desktopSidebar ? left : collapsedWidth) + 'px');
-    root.style.setProperty('--right-width', right + 'px');
-    for (const [handle, size, min, max] of [
-      [sidebarResize, left, sidebarMin, sidebarMax],
-      [panelResize, right, panelMin, rightMax],
-    ] as const) {
-      handle.setAttribute('aria-valuenow', String(size));
-      handle.setAttribute('aria-valuemin', String(min));
-      handle.setAttribute('aria-valuemax', String(max));
-    }
-    if (focusPanel) panelClose.focus();
+  let snapshot = derive();
+  function publish() {
+    snapshot = derive();
+    for (const listener of listeners) listener();
   }
 
   function closeDrawer(restore = true) {
     if (!drawer) return;
     drawer = false;
-    render();
-    if (restore) sidebarButton.focus();
+    if (restore) requestedFocus = 'sidebarOpen';
+    publish();
   }
+
   function panelChanged(focus: boolean) {
     const open = tabs.panelOpen();
-    if (open === geometry.panelOpen) return;
+    if (open === snapshot.panelOpen) return;
+    const origin = document.activeElement;
     if (open) {
-      const origin = document.activeElement as HTMLElement;
-      panelTrigger = origin && !panel.contains(origin) && !sidebar.contains(origin) ? origin : panelButton;
+      panelTrigger =
+        origin instanceof HTMLElement && !origin.closest('#inspector, #sidebar') ? origin : undefined;
+      drawer = false;
+      if (focus) requestedFocus = 'inspectorClose';
+    } else if (focus || origin?.closest('#inspector')) {
+      requestedFocus = panelTrigger ?? 'inspectorOpen';
     }
-    if (open) drawer = false;
-    if (!open && panel.contains(document.activeElement)) focus = true;
-    render();
-    if (open && focus && !geometry.floating) panelClose.focus();
-    if (!open && focus)
-      (panelTrigger?.isConnected && !panelTrigger.closest('[inert]') ? panelTrigger : panelButton).focus();
+    publish();
   }
-  sidebarButton.onclick = () => {
+
+  function toggleSidebar() {
     if (narrow.matches) {
-      if (drawer) closeDrawer();
-      else {
-        tabs.setPanel(false);
-        drawer = true;
-        render();
-        sidebarClose.focus();
-      }
+      if (drawer) return closeDrawer();
+      tabs.setPanel(false);
+      drawer = true;
+      requestedFocus = 'sidebarClose';
     } else {
       desktopSidebar = !desktopSidebar;
       localStorage.setItem(sidebarStateKey, desktopSidebar ? 'open' : 'collapsed');
-      render();
     }
-  };
-  sidebarClose.onclick = () => closeDrawer();
-  panelClose.onclick = () => tabs.setPanel(false, true);
-  overlay.onclick = () => {
-    if (tabs.panelOpen()) tabs.setPanel(false, true);
-    else closeDrawer();
-  };
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
-      if (event.key === 'Escape' && (tabs.panelOpen() || drawer)) {
-        if (document.querySelector(':popover-open')) return;
-        event.preventDefault();
-        if (tabs.panelOpen()) tabs.setPanel(false, true);
-        else closeDrawer();
-      }
-      const container = geometry.modal;
-      if (event.key !== 'Tab' || !container) return;
-      const controls = [
-        ...container.querySelectorAll<HTMLElement>(
-          'button, a[href], input, select, textarea, summary, [tabindex]',
-        ),
-      ].filter(
-        (node) =>
-          node.tabIndex >= 0 &&
-          !node.matches(':disabled') &&
-          node.getClientRects().length &&
-          !node.closest('[inert]'),
-      );
-      const first = controls[0],
-        last = controls.at(-1);
-      if (
-        !container.contains(document.activeElement) ||
-        document.activeElement === (event.shiftKey ? first : last)
-      ) {
-        event.preventDefault();
-        (event.shiftKey ? last : first)?.focus();
-      }
-    },
-    { signal },
-  );
-
-  function bindResize(
-    handle: HTMLElement,
-    direction: 1 | -1,
-    key: string,
-    currentSize: () => number,
-    preferredSize: () => number,
-    setWidth: (value: number) => void,
-  ) {
-    let drag: { id: number; start: number; width: number } | undefined;
-    const save = () => localStorage.setItem(key, String(preferredSize()));
-    handle.addEventListener(
-      'pointerdown',
-      (event) => {
-        if (event.button !== 0 || drag) return;
-        event.preventDefault();
-        handle.focus();
-        drag = { id: event.pointerId, start: event.clientX, width: currentSize() };
-        root.classList.add('resizing');
-        handle.setPointerCapture(event.pointerId);
-      },
-      { signal },
-    );
-    handle.addEventListener(
-      'pointermove',
-      (event) => {
-        if (drag?.id !== event.pointerId) return;
-        setWidth(drag.width + direction * (event.clientX - drag.start));
-        render();
-      },
-      { signal },
-    );
-    handle.addEventListener(
-      'lostpointercapture',
-      (event) => {
-        if (drag?.id !== event.pointerId) return;
-        drag = undefined;
-        root.classList.remove('resizing');
-        save();
-      },
-      { signal },
-    );
-    handle.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-        event.preventDefault();
-        const delta = event.key === 'ArrowRight' ? 20 : -20;
-        setWidth(currentSize() + direction * delta);
-        render();
-        save();
-      },
-      { signal },
-    );
+    publish();
   }
 
-  bindResize(
-    sidebarResize,
-    1,
-    sidebarWidthKey,
-    () => geometry.left,
-    () => sidebarWidth,
-    (value) => {
-      sidebarWidth = sidebarSize(value);
-    },
-  );
-  bindResize(
-    panelResize,
-    -1,
-    panelWidthKey,
-    () => geometry.right,
-    () => panelWidth,
-    (value) => {
-      panelWidth = clamp(value, panelMin, geometry.rightMax);
-    },
-  );
+  function dismiss() {
+    if (tabs.panelOpen()) tabs.setPanel(false, true);
+    else closeDrawer();
+  }
+
+  function focus(root: HTMLElement) {
+    const panel = root.querySelector<HTMLElement>('#inspector')!;
+    const close = root.querySelector<HTMLElement>('#inspectorClose')!;
+    const active = document.activeElement;
+    const target = requestedFocus;
+    requestedFocus = undefined;
+    if (snapshot.modal === 'inspector' && (!panel.contains(active) || active?.id === 'panelResize')) {
+      close.focus();
+    } else if (target === 'inspectorClose' && panel.contains(active)) {
+      // A newly opened tab may already have taken focus.
+    } else if (target instanceof HTMLElement) {
+      (target.isConnected && !target.closest('[inert]')
+        ? target
+        : root.querySelector<HTMLElement>('#inspectorOpen')
+      )?.focus();
+    } else if (target) {
+      root.querySelector<HTMLElement>('#' + target)?.focus();
+    }
+  }
+
+  function keydown(event: KeyboardEvent, root: HTMLElement) {
+    if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (event.key === 'Escape' && (tabs.panelOpen() || drawer)) {
+      if (document.querySelector(':popover-open')) return;
+      event.preventDefault();
+      dismiss();
+    }
+    if (event.key !== 'Tab' || !snapshot.modal) return;
+    const container = root.querySelector<HTMLElement>('#' + snapshot.modal)!;
+    const controls = [
+      ...container.querySelectorAll<HTMLElement>(
+        'button, a[href], input, select, textarea, summary, [tabindex]',
+      ),
+    ].filter(
+      (node) =>
+        node.tabIndex >= 0 &&
+        !node.matches(':disabled') &&
+        node.getClientRects().length &&
+        !node.closest('[inert]'),
+    );
+    const first = controls[0],
+      last = controls.at(-1);
+    if (
+      !container.contains(document.activeElement) ||
+      document.activeElement === (event.shiftKey ? first : last)
+    ) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  }
+
+  function handle(side: 'sidebar' | 'panel') {
+    const left = side === 'sidebar';
+    const size = () => (left ? snapshot.left : snapshot.right);
+    const min = left ? sidebarMin : panelMin;
+    const max = () => (left ? sidebarMax : snapshot.rightMax);
+    const direction = left ? 1 : -1;
+    function setWidth(value: number) {
+      const width = clamp(value, min, max());
+      if (left) sidebarWidth = width;
+      else panelWidth = width;
+      publish();
+    }
+    const save = () =>
+      localStorage.setItem(left ? sidebarWidthKey : panelWidthKey, String(left ? sidebarWidth : panelWidth));
+    return {
+      'aria-valuemin': min,
+      'aria-valuemax': max(),
+      'aria-valuenow': size(),
+      onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+        if (event.button !== 0 || drag) return;
+        event.preventDefault();
+        event.currentTarget.focus();
+        drag = { side, id: event.pointerId, start: event.clientX, width: size() };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        publish();
+      },
+      onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+        if (drag?.side !== side || drag.id !== event.pointerId) return;
+        setWidth(drag.width + direction * (event.clientX - drag.start));
+      },
+      onLostPointerCapture(event: ReactPointerEvent<HTMLDivElement>) {
+        if (drag?.side !== side || drag.id !== event.pointerId) return;
+        drag = undefined;
+        save();
+        publish();
+      },
+      onKeyDown(event: ReactKeyEvent<HTMLDivElement>) {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        setWidth(size() + direction * (event.key === 'ArrowRight' ? 20 : -20));
+        save();
+      },
+    };
+  }
 
   function resize() {
-    const closesNavigation = geometry.mobile !== narrow.matches && drawer;
-    if (closesNavigation) drawer = false;
-    document.documentElement.style.setProperty('--app-height', (viewport?.height ?? innerHeight) + 'px');
-    render();
-    if (closesNavigation) sidebarButton.focus();
+    if (snapshot.mobile !== narrow.matches && drawer) {
+      drawer = false;
+      requestedFocus = 'sidebarOpen';
+    }
+    publish();
   }
   viewport?.addEventListener('resize', resize, { signal });
   window.addEventListener('resize', resize, { signal });
-  resize();
-  signal.addEventListener('abort', () => document.documentElement.style.removeProperty('--app-height'), {
-    once: true,
-  });
   return {
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     closeDrawer,
     panelChanged,
+    toggleSidebar,
+    dismiss,
+    focus,
+    keydown,
+    handle,
   };
 }

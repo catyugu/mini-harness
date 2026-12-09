@@ -57,6 +57,13 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(autoCompact).toBeChecked();
   await expect(threshold).toHaveValue('80');
   await expect(summary).toHaveText('Current model');
+
+  await threshold.fill('95');
+  await dialog.getByRole('button', { name: 'Close settings' }).click();
+  await expect(dialog).toHaveCount(0);
+  await openSettings();
+  await settingsSection(page, 'Context').click();
+  await expect(threshold).toHaveValue('80');
 });
 
 test('primary settings actions preserve their colors on hover in both themes', async ({ page, launch }) => {

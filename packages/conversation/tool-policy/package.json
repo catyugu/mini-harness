@@ -14,6 +14,7 @@
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*"
+    "@mini-harness/ui-components": "workspace:*",
+    "react": "19.3.1"
   }
 }

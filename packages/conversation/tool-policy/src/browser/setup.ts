@@ -1,4 +1,4 @@
-import { registerPermissionsView } from './permissions-view.ts';
+import { registerPermissionsView } from './permissions-view.tsx';
 import type { Context } from 'mini-harness/cordis';
 import type { ConversationPermission, EffectivePermission } from '../shared/permissions.ts';
 import {

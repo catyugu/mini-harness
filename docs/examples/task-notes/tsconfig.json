@@ -1,10 +1,11 @@
 {
   "compilerOptions": {
+    "jsx": "react-jsx",
     "target": "ES2022",
     "module": "NodeNext",
     "strict": true,
     "noEmitOnError": true,
     "rewriteRelativeImportExtensions": true
   },
-  "files": ["plugin.ts", "web.ts"]
+  "files": ["plugin.ts", "web.tsx"]
 }
