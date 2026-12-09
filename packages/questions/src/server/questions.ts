@@ -5,7 +5,14 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import { callKey, type QuestionsSnapshot, toolName } from '../shared/questions.ts';
 import { parameters, readAnswers, validQuestion, type Answer, type Question } from '../shared/schema.ts';
-import { answerNamespace, projectQuestions, questionAnswer, questionRecord, replyOwner, type QuestionAnswer } from './projection.ts';
+import {
+  answerNamespace,
+  projectQuestions,
+  questionAnswer,
+  questionRecord,
+  replyOwner,
+  type QuestionAnswer,
+} from './projection.ts';
 
 const pendingResult = 'Pending. The user may answer later. Continue independent work while waiting.';
 
@@ -45,7 +52,12 @@ export function setupQuestions(ctx: Context) {
   ctx.on('session/changed', ({ id, commit }) => {
     if (!commit || commit.previousLeafId === commit.leafId) return;
     const { entry, previousLeafId } = commit;
-    if (entry.type === 'branch-selection' || entry.parentId !== previousLeafId || questionAnswer(entry) || questionRecord(entry))
+    if (
+      entry.type === 'branch-selection' ||
+      entry.parentId !== previousLeafId ||
+      questionAnswer(entry) ||
+      questionRecord(entry)
+    )
       changed(id);
   });
   const waiting = new Map<string, { id: string; deadline: number; finish(reply?: string): void }>();

@@ -66,7 +66,9 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   assert.deepEqual(last?.content, [{ type: 'text', text: answer }]);
   const log = ctx.harnessSessions.log(id);
   const branch = log.branch();
-  const answerRecords = branch.filter((entry) => entry.type === 'plugin-record' && entry.namespace === 'questions/answer');
+  const answerRecords = branch.filter(
+    (entry) => entry.type === 'plugin-record' && entry.namespace === 'questions/answer',
+  );
   assert.equal(answerRecords.length, 1);
   const committed = expectPresent(answerRecords[0], 'committed question answer');
   assert.ok(committed.type === 'plugin-record');
