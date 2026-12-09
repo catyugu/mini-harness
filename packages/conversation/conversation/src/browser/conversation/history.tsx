@@ -132,7 +132,20 @@ function RecordView({
     () => (renderer ? AbortSignal.any([renderer.signal, visit.signal]) : visit.signal),
     [renderer, visit.signal],
   );
-  const fallback = record.kind === 'event' ? <details className="ui-record ui-disclosure" open><summary><Icon name="chevron" /><span className="ui-record-label">{record.title}</span></summary><div className="ui-record-body"><MessageMarkdown text={String(record.content ?? '')} /></div></details> : <p className="hint">{record.title}</p>;
+  const fallback =
+    record.kind === 'event' ? (
+      <details className="ui-record ui-disclosure" open>
+        <summary>
+          <Icon name="chevron" />
+          <span className="ui-record-label">{record.title}</span>
+        </summary>
+        <div className="ui-record-body">
+          <MessageMarkdown text={String(record.content ?? '')} />
+        </div>
+      </details>
+    ) : (
+      <p className="hint">{record.title}</p>
+    );
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
       {renderer ? (
@@ -168,14 +181,44 @@ function Termination({ run, retry }: { run: RunTermination; retry?: () => void }
 
 type UserMessage = Extract<ViewMessage, { role: 'user' }>;
 
-function StoredFile({ ctx, file, visit, previewAvailable }: { ctx: Context; file: StoredAttachment; visit: Visit; previewAvailable: boolean }) {
+function StoredFile({
+  ctx,
+  file,
+  visit,
+  previewAvailable,
+}: {
+  ctx: Context;
+  file: StoredAttachment;
+  visit: Visit;
+  previewAvailable: boolean;
+}) {
   const { sessionId, workspaceId, signal } = visit;
-  const resource: PreviewResource = { kind: 'attachment', sessionId, id: file.id, name: file.name, mimeType: file.mimeType };
-  const readData = useCallback((own: AbortSignal) => ctx.miniSessions.readAttachment(sessionId, file.id, own), [ctx, sessionId, file.id]);
-  return <FileAttachment file={file} signal={signal} readData={readData}
-    popup={previewTarget(resource, workspaceId).kind === 'tab' ? undefined : 'dialog'}
-    open={previewAvailable ? () => { if (!signal.aborted) ctx.get('miniFilePreview')?.open(resource, workspaceId); } : undefined}
-  />;
+  const resource: PreviewResource = {
+    kind: 'attachment',
+    sessionId,
+    id: file.id,
+    name: file.name,
+    mimeType: file.mimeType,
+  };
+  const readData = useCallback(
+    (own: AbortSignal) => ctx.miniSessions.readAttachment(sessionId, file.id, own),
+    [ctx, sessionId, file.id],
+  );
+  return (
+    <FileAttachment
+      file={file}
+      signal={signal}
+      readData={readData}
+      popup={previewTarget(resource, workspaceId).kind === 'tab' ? undefined : 'dialog'}
+      open={
+        previewAvailable
+          ? () => {
+              if (!signal.aborted) ctx.get('miniFilePreview')?.open(resource, workspaceId);
+            }
+          : undefined
+      }
+    />
+  );
 }
 
 function UserText({ text, open }: { text: string; open(path: string): void }) {
@@ -316,7 +359,13 @@ export function registerHistory(ctx: Context) {
             {attachments.length > 0 && (
               <div className="message-attachments" role="group" aria-label="Attachments">
                 {attachments.map((file) => (
-                  <StoredFile key={file.id} ctx={ctx} file={file} visit={visit} previewAvailable={previewAvailable} />
+                  <StoredFile
+                    key={file.id}
+                    ctx={ctx}
+                    file={file}
+                    visit={visit}
+                    previewAvailable={previewAvailable}
+                  />
                 ))}
               </div>
             )}

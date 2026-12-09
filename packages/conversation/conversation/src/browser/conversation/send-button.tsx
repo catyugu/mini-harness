@@ -22,7 +22,9 @@ export function SendButton({
     draft.awaitingAcceptance ||
     state.status === 'loading' ||
     state.mutating ||
-    Boolean(draft.revision && !state.history?.timeline.some(({ id }) => id === draft.revision?.sourceEntryId));
+    Boolean(
+      draft.revision && !state.history?.timeline.some(({ id }) => id === draft.revision?.sourceEntryId),
+    );
   return (
     <IconButton
       id="send"

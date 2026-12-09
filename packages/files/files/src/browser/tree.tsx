@@ -178,8 +178,7 @@ export function FileTree({
     canPreview: Boolean(preview),
     root: listing.data,
     preview(path) {
-      if (!signal.aborted)
-        ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path });
+      if (!signal.aborted) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path });
     },
   };
   const name = ctx.miniWorkspaces.find(workspaceId)?.name ?? 'Workspace';

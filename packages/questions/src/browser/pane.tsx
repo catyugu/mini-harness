@@ -148,7 +148,8 @@ export function QuestionPane({
     (value) => value === null || Boolean(value && (value.options.length || value.custom?.trim())),
   );
   const label = questions.length + (single ? ' question' : ' questions');
-  const title = label + (state === 'waiting' ? (single ? ' awaiting an answer' : ' awaiting answers') : ' to answer');
+  const title =
+    label + (state === 'waiting' ? (single ? ' awaiting an answer' : ' awaiting answers') : ' to answer');
   function setAnswer(value: Answer | undefined) {
     const next = [...answers];
     next[page] = value;

@@ -27,7 +27,9 @@ function Workbench({
           (entry) =>
             entry.type === 'message' && (
               <p key={entry.id}>
-                {entry.role === 'user' ? entry.text : entry.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ')}
+                {entry.role === 'user'
+                  ? entry.text
+                  : entry.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ')}
               </p>
             ),
         )}

@@ -162,10 +162,7 @@ function TextPreview({
 function Sidebar(props: PreviewProps & { active: boolean }) {
   const { ctx, resource, signal, active } = props;
   const name = nameOf(resource);
-  const fetch = useCallback(
-    (request: AbortSignal) => fetchContent(ctx, resource, request),
-    [ctx, resource],
-  );
+  const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
   const { data, pending, error, refresh } = useFileRead(
     ctx,
     signal,
@@ -249,10 +246,7 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
   const [actual, setActual] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [actionError, setActionError] = useState('');
-  const fetch = useCallback(
-    (request: AbortSignal) => fetchContent(ctx, resource, request),
-    [ctx, resource],
-  );
+  const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
   const { data, error, pending } = useFileRead(ctx, signal, true, fetch);
   const name = nameOf(resource);
   useLayoutEffect(() => {
@@ -342,9 +336,7 @@ function setup(ctx: Context) {
     },
     title: nameOf,
     View({ data: resource, signal, active }) {
-      return (
-        <Sidebar ctx={ctx} resource={resource} signal={signal} active={active} />
-      );
+      return <Sidebar ctx={ctx} resource={resource} signal={signal} active={active} />;
     },
   });
   const events = new EventTarget();
@@ -361,12 +353,26 @@ function setup(ctx: Context) {
   ctx.miniSlots.register('dialog.root', function PreviewDialog() {
     const current = useSyncExternalStore(subscribe, read);
     if (!current) return null;
-    if (current.kind === 'dialog') return (
-      <ModalDialog key={current.id} title={nameOf(current.resource)} className="file-preview-dialog" close={current.close}>
-        <Sidebar ctx={ctx} resource={current.resource} signal={current.signal} active />
-      </ModalDialog>
+    if (current.kind === 'dialog')
+      return (
+        <ModalDialog
+          key={current.id}
+          title={nameOf(current.resource)}
+          className="file-preview-dialog"
+          close={current.close}
+        >
+          <Sidebar ctx={ctx} resource={current.resource} signal={current.signal} active />
+        </ModalDialog>
+      );
+    return (
+      <MediaDialog
+        key={current.id}
+        ctx={ctx}
+        resource={current.resource}
+        signal={current.signal}
+        close={current.close}
+      />
     );
-    return <MediaDialog key={current.id} ctx={ctx} resource={current.resource} signal={current.signal} close={current.close} />;
   });
   function open(resource: PreviewResource, owner?: string) {
     if (lifetime.aborted) return;
@@ -402,7 +408,13 @@ function setup(ctx: Context) {
     modal?.close();
     const controller = new AbortController();
     const own = AbortSignal.any([controller.signal, signal]);
-    const request = { id: nextId++, resource, kind: target.kind, signal: own, close: () => controller.abort() };
+    const request = {
+      id: nextId++,
+      resource,
+      kind: target.kind,
+      signal: own,
+      close: () => controller.abort(),
+    };
     modal = request;
     own.addEventListener(
       'abort',

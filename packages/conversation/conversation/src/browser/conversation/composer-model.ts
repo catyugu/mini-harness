@@ -41,8 +41,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>([['/', completeCommands]]);
   let nextAttachment = 0;
-  const identify = (file: Attachment) =>
-    Object.freeze({ ...file, key: ++nextAttachment });
+  const identify = (file: Attachment) => Object.freeze({ ...file, key: ++nextAttachment });
   const blank = (content: Partial<DraftContent> = {}): Draft => ({
     content: {
       options: Object.freeze({}),
@@ -100,11 +99,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     }
     if (entry() === owner) change();
   }
-  async function submit(
-    input: RunSubmission,
-    options: ModelOptions,
-    revision?: RevisionTarget,
-  ) {
+  async function submit(input: RunSubmission, options: ModelOptions, revision?: RevisionTarget) {
     let id = selection.activeConversation;
     const visit = selection.signal;
     const workspace = selection.selectedWorkspace;

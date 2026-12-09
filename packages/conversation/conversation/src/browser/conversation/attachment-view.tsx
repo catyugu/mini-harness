@@ -19,22 +19,54 @@ function attachmentCardLabel({ name, mimeType, size }: Pick<StoredAttachment, 'n
 
 type AttachmentLabel = Pick<StoredAttachment, 'name' | 'mimeType' | 'size'>;
 
-function AttachmentImage({ file, readData, signal }: { file: AttachmentLabel; readData(signal: AbortSignal): string | Promise<string>; signal: AbortSignal }) {
+function AttachmentImage({
+  file,
+  readData,
+  signal,
+}: {
+  file: AttachmentLabel;
+  readData(signal: AbortSignal): string | Promise<string>;
+  signal: AbortSignal;
+}) {
   const [data, setData] = useState<string>();
   const [error, setError] = useState<string>();
   useEffect(() => {
     const controller = new AbortController();
     const own = AbortSignal.any([signal, controller.signal]);
-    void Promise.resolve().then(() => readData(own)).then(
-      (value) => { if (!own.aborted) setData(value); },
-      (error) => { if (!own.aborted) setError(error instanceof Error ? error.message : String(error)); },
-    );
+    void Promise.resolve()
+      .then(() => readData(own))
+      .then(
+        (value) => {
+          if (!own.aborted) setData(value);
+        },
+        (error) => {
+          if (!own.aborted) setError(error instanceof Error ? error.message : String(error));
+        },
+      );
     return () => controller.abort();
   }, [readData, signal]);
-  return <img alt={error ? 'Could not load ' + file.name : file.name} title={error} src={data ? 'data:' + file.mimeType + ';base64,' + data : undefined} />;
+  return (
+    <img
+      alt={error ? 'Could not load ' + file.name : file.name}
+      title={error}
+      src={data ? 'data:' + file.mimeType + ';base64,' + data : undefined}
+    />
+  );
 }
 
-export function FileAttachment({ file, open, popup, readData, signal }: { file: AttachmentLabel; open?: () => void; popup?: 'dialog'; readData(signal: AbortSignal): string | Promise<string>; signal: AbortSignal }) {
+export function FileAttachment({
+  file,
+  open,
+  popup,
+  readData,
+  signal,
+}: {
+  file: AttachmentLabel;
+  open?: () => void;
+  popup?: 'dialog';
+  readData(signal: AbortSignal): string | Promise<string>;
+  signal: AbortSignal;
+}) {
   const label = 'Preview ' + file.name;
   if (imageMimeType.test(file.mimeType)) {
     const image = <AttachmentImage file={file} readData={readData} signal={signal} />;
