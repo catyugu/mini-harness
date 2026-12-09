@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import type { ProcessCommand } from '@mini-harness/process/api';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { createFixturePaths } from '../../../../test/support/mock-provider.ts';
-import { runShellCommand } from '../src/server/command.ts';
+import { createShellRunner } from '../src/server/command.ts';
+import { decodeOutput } from '../src/server/encoding.ts';
+import { Readable } from 'node:stream';
 import { dangerousCommand } from '../src/server/risk.ts';
 import { TerminalOutput } from '../src/server/terminal-output.ts';
 import { psreadline } from './fixtures/psreadline.ts';
@@ -31,18 +33,18 @@ async function processExecution(t: TestContext) {
 
 test('shell reports cancellation and timeouts', { timeout: 15000 }, async (t) => {
   const execution = await processExecution(t);
+  const runShellCommand = createShellRunner(64000, 'utf-8');
   const long = 'setTimeout(() => {}, 10000)';
   const controller = new AbortController();
   const cancelled = await runShellCommand(
     execution,
     node('console.log("ready"); ' + long),
     60000,
-    64000,
     controller.signal,
     () => controller.abort(),
   );
   assert.equal(cancelled.reason, 'cancelled');
-  assert.equal((await runShellCommand(execution, node(long), 100, 64000)).reason, 'timeout');
+  assert.equal((await runShellCommand(execution, node(long), 100)).reason, 'timeout');
 });
 
 test('each stream preserves Unicode across chunks and spills complete characters independently', async (t) => {
@@ -51,7 +53,8 @@ test('each stream preserves Unicode across chunks and spills complete characters
     'const bytes = Buffer.from("a中😀日本語"); process.stdout.write(bytes.subarray(0, 2)); ' +
     'setTimeout(() => { process.stdout.write(bytes.subarray(2)); process.stderr.write("한글abc"); }, 30);';
   const live = { stdout: '', stderr: '' };
-  const result = await runShellCommand(execution, node(code), 10000, 6, undefined, (text, channel) => {
+  const runShellCommand = createShellRunner(6, 'gbk');
+  const result = await runShellCommand(execution, node(code), 10000, undefined, (text, channel) => {
     live[channel] += text;
   });
   assert.equal(result.code, 0);
@@ -64,11 +67,48 @@ test('each stream preserves Unicode across chunks and spills complete characters
   assert.equal(await readFile(result.stdoutOverflow, 'utf8'), '😀日本語');
   assert.equal(await readFile(result.stderrOverflow, 'utf8'), 'abc');
   assert.deepEqual(live, { stdout: 'a中😀日本語', stderr: '한글abc' });
-  const small = await runShellCommand(execution, node('console.log("中文😀")'), 10000, 64);
+  const small = await createShellRunner(64, 'gbk')(execution, node('console.log("中文😀")'), 10000);
   assert.equal(small.stdout, '中文😀\n');
   assert.equal(small.truncated, false);
   assert.equal(small.stdoutOverflow, undefined);
   assert.equal(small.stderrOverflow, undefined);
+});
+
+test('shell decodes legacy stderr independently of UTF-8 stdout and spills decoded text', async (t) => {
+  const execution = await processExecution(t);
+  // GBK for 系统错误; the first four bytes are also valid UTF-8.
+  const code =
+    'process.stdout.write("中文😀"); process.stderr.write("error: "); ' +
+    'const bytes = Buffer.from("cfb5cdb3b4edcef3", "hex"); process.stderr.write(bytes.subarray(0, 5)); ' +
+    'setTimeout(() => process.stderr.write(bytes.subarray(5)), 30);';
+  const live = { stdout: '', stderr: '' };
+  const runShellCommand = createShellRunner(10, 'gbk');
+  const result = await runShellCommand(execution, node(code), 10000, undefined, (text, channel) => {
+    live[channel] += text;
+  });
+  assert.equal(result.code, 0);
+  assert.equal(result.stdout, '中文😀');
+  assert.equal(result.stderr, 'error: 系');
+  assert.equal(result.stdoutOverflow, undefined);
+  assert.ok(result.stderrOverflow);
+  t.after(() => rm(dirname(result.stderrOverflow!), { recursive: true, force: true }));
+  assert.equal(await readFile(result.stderrOverflow, 'utf8'), '统错误');
+  assert.deepEqual(live, { stdout: '中文😀', stderr: 'error: 系统错误' });
+});
+
+test('encoding selection does not depend on chunk boundaries, including the probe limit', async () => {
+  const cases = [
+    [Buffer.from('prefix: 中' + '😀'.repeat(64) + '\n中文'), 'prefix: 中' + '😀'.repeat(64) + '\n中文'],
+    [Buffer.from('6572726f723a20cfb5cdb3b4edcef30d0a', 'hex'), 'error: 系统错误\r\n'],
+    [Buffer.from('d6d0', 'hex'), '中'],
+  ] as const;
+  for (const [bytes, expected] of cases) {
+    for (const chunks of [[bytes], Array.from(bytes, (byte) => Buffer.from([byte]))]) {
+      let output = '';
+      for await (const text of decodeOutput(Readable.from(chunks), 'gbk')) output += text;
+      assert.equal(output, expected);
+    }
+  }
 });
 
 test('danger detection recognizes literal commands and options rather than text', () => {
