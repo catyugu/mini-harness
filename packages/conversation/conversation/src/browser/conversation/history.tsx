@@ -3,8 +3,8 @@ import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useSyncExterna
 import type { Context } from 'mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
-import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
-import { previewTarget, type PreviewResource } from '@mini-harness/file-preview/browser/api';
+import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/browser/file-navigation';
+import type { PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
 import { Icon } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
@@ -207,7 +207,7 @@ function StoredFile({
       file={file}
       signal={signal}
       readData={readData}
-      popup={previewTarget(resource, workspaceId).kind === 'tab' ? undefined : 'dialog'}
+      popup={ctx.get('miniFilePreview')?.target(resource, workspaceId).kind === 'tab' ? undefined : 'dialog'}
       open={
         previewAvailable
           ? () => {

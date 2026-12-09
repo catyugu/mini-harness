@@ -14,7 +14,7 @@ import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
-import { previewTarget, type PreviewResource } from '@mini-harness/file-preview/browser/api';
+import type { PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
 import type { DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
@@ -58,7 +58,7 @@ function DraftFile({
         file={{ ...file, size }}
         signal={visit}
         readData={readData}
-        popup={previewTarget(resource, owner).kind === 'tab' ? undefined : 'dialog'}
+        popup={ctx.get('miniFilePreview')?.target(resource, owner).kind === 'tab' ? undefined : 'dialog'}
         open={
           previewAvailable
             ? () =>
