@@ -6,14 +6,14 @@ A Profile is a private npm project under `$MINI_HARNESS_HOME/profiles/<name>/` (
 
 The first launch of `web` or `headless` creates a manifest from the shipped template and an empty user patch list.
 
-| Command | Effect |
-| --- | --- |
-| `mini-harness web --no-open` | Start Web without opening a browser |
-| `mini-harness headless --prompt "Summarize this workspace"` | Run one Agent request |
+| Command                                                        | Effect                                                                             |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `mini-harness web --no-open`                                   | Start Web without opening a browser                                                |
+| `mini-harness headless --prompt "Summarize this workspace"`    | Run one Agent request                                                              |
 | `mini-harness rescue --from-default-profile web --dump-config` | Replace the selected Profile with the Web template and print its effective Entries |
-| `mini-harness rescue --patch ./extra.yml` | Apply a temporary patch for this launch |
-| `mini-harness rescue --dump-default-config` | Print bundled Entries without user, home or CLI patches |
-| `mini-harness --dump-config-schema` | Print the patch list schema |
+| `mini-harness rescue --patch ./extra.yml`                      | Apply a temporary patch for this launch                                            |
+| `mini-harness rescue --dump-default-config`                    | Print bundled Entries without user, home or CLI patches                            |
+| `mini-harness --dump-config-schema`                            | Print the patch list schema                                                        |
 
 A custom Profile manifest can declare:
 
@@ -59,20 +59,20 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 
 `insert` appends Entries at the root or inside the group identified by `id`. An override identifies an existing Entry by its unique ID. A supplied `name` asserts the target module identity; a mismatch skips the patch. A supplied `config` replaces the whole previous value, not just its fields. Omit it to inherit, or use `config: {}` for native plugin defaults. Remove the local declaration or override to inherit the lower layer; disable an inherited Entry rather than inventing a removal marker.
 
-| Entry field | Meaning |
-| --- | --- |
-| `id` | Unique Entry identity; specify it explicitly for reliable addressing |
-| `name` | Server Cordis plugin specifier |
-| `group` | Treat `config` as child Entries |
-| `config` | Native Cordis configuration |
-| `disabled` | Keep the declaration without loading the Entry |
-| `inject` | Additional Cordis service dependencies |
-| `isolate` | Mapping of service names to `true` (fresh slot) or a named shared slot |
-| `intercept` | Cordis service interception options |
-| `required` | Require the server Entry to be active |
-| `browser` | Browser module specifier or `false` to suppress publication |
-| `browserFor` | Publish a browser companion under another server Entry ID |
-| `styles` | Ordered browser stylesheet specifiers |
+| Entry field  | Meaning                                                                |
+| ------------ | ---------------------------------------------------------------------- |
+| `id`         | Unique Entry identity; specify it explicitly for reliable addressing   |
+| `name`       | Server Cordis plugin specifier                                         |
+| `group`      | Treat `config` as child Entries                                        |
+| `config`     | Native Cordis configuration                                            |
+| `disabled`   | Keep the declaration without loading the Entry                         |
+| `inject`     | Additional Cordis service dependencies                                 |
+| `isolate`    | Mapping of service names to `true` (fresh slot) or a named shared slot |
+| `intercept`  | Cordis service interception options                                    |
+| `required`   | Require the server Entry to be active                                  |
+| `browser`    | Browser module specifier or `false` to suppress publication            |
+| `browserFor` | Publish a browser companion under another server Entry ID              |
+| `styles`     | Ordered browser stylesheet specifiers                                  |
 
 A group owns the lifetime of its child Entries.
 
