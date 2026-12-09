@@ -21,12 +21,7 @@ function fileActionStatus() {
   return status;
 }
 
-function downloadButton(
-  ctx: Context,
-  resource: PreviewResource,
-  signal: AbortSignal,
-  status: HTMLElement,
-) {
+function downloadButton(ctx: Context, resource: PreviewResource, signal: AbortSignal, status: HTMLElement) {
   const download = iconButton('Download file', 'download');
   download.onclick = async () => {
     download.disabled = true;

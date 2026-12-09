@@ -519,7 +519,9 @@ test('manual compaction preserves message identities and reports usage without m
   assert.match(small.body.error, /Nothing to compact/);
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
-  const { files, original } = prepareInput('', [{ name: 'picture.png', mimeType: image.mimeType, data: image.data }]);
+  const { files, original } = prepareInput('', [
+    { name: 'picture.png', mimeType: image.mimeType, data: image.data },
+  ]);
   app.runtime.ctx.harnessSessions.storeAttachments(session.id, files);
   log.append(
     messageRecord({

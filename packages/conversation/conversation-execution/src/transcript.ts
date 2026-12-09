@@ -93,10 +93,16 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
       (!isTextImageContent(presentation.images) || presentation.images.some((part) => part.type !== 'image')))
   )
     throw new Error('Invalid transcript input presentation');
-  const images = (presentation.images as PreparedMessage['images']) ??
+  const images =
+    (presentation.images as PreparedMessage['images']) ??
     (message as unknown as NativeUserMessage).content.filter((part) => part.type === 'image');
-  const uploads = (presentation.attachments as StoredAttachment[]).filter(({ mimeType }) => imageMimeType.test(mimeType));
-  if (uploads.length !== images.length || uploads.some(({ mimeType }, index) => images[index]?.mimeType !== mimeType))
+  const uploads = (presentation.attachments as StoredAttachment[]).filter(({ mimeType }) =>
+    imageMimeType.test(mimeType),
+  );
+  if (
+    uploads.length !== images.length ||
+    uploads.some(({ mimeType }, index) => images[index]?.mimeType !== mimeType)
+  )
     throw new Error('Original images do not match uploaded attachments');
   if (!isInputOrigin(origin) || (messageId !== undefined && (typeof messageId !== 'string' || !messageId)))
     throw new Error('Invalid transcript input origin');

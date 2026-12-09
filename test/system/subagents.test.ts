@@ -434,7 +434,10 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
   const child = receipt(resultFor(root.id, 'spawn'));
   const leaf = receipt(resultFor(child.sessionId, 'spawn'));
   assert.deepEqual(sessions.descendants([root.id]), [root.id, child.sessionId, leaf.sessionId]);
-  assert.deepEqual(execution.history(leaf.sessionId).selection?.model, { provider: 'local-mock', id: 'mock-model' });
+  assert.deepEqual(execution.history(leaf.sessionId).selection?.model, {
+    provider: 'local-mock',
+    id: 'mock-model',
+  });
   assert.ok(sessionTools(ctx, leaf.sessionId).every(({ name }) => name !== 'spawn' && name !== 'fork'));
   const circular = resultFor(leaf.sessionId, 'subagent_control');
   assert.equal(circular.state, 'error');

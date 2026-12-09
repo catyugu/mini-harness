@@ -182,9 +182,10 @@ export function createMessageView(
     const { workspaceId, sessionId } = current();
     for (const file of attachments) {
       const { id, name, mimeType } = file;
-      const resource = workspaceId && sessionId
-        ? { kind: 'attachment' as const, workspaceId, sessionId, id, name, mimeType }
-        : undefined;
+      const resource =
+        workspaceId && sessionId
+          ? { kind: 'attachment' as const, workspaceId, sessionId, id, name, mimeType }
+          : undefined;
       list.append(attachmentView(ctx, file, resource));
     }
     if (list.childElementCount) bubble.append(list);

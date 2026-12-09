@@ -118,7 +118,14 @@ async function fixture(
       },
     ) {
       const log = sessions.log(record.id);
-      const { files, ...prepared } = prepareInput(text, (options.images ?? []).map(({ mimeType, data }, index) => ({ name: 'image-' + index, mimeType, data })));
+      const { files, ...prepared } = prepareInput(
+        text,
+        (options.images ?? []).map(({ mimeType, data }, index) => ({
+          name: 'image-' + index,
+          mimeType,
+          data,
+        })),
+      );
       sessions.storeAttachments(record.id, files);
       new Inbox(log).enqueue({
         id: randomUUID(),
@@ -813,7 +820,9 @@ test('text models see historical placeholders in the request and audit snapshot,
     },
   });
   const log = sessions.log(record.id);
-  const { files, original } = prepareInput('', [{ name: 'picture.png', mimeType: image.mimeType, data: image.data }]);
+  const { files, original } = prepareInput('', [
+    { name: 'picture.png', mimeType: image.mimeType, data: image.data },
+  ]);
   sessions.storeAttachments(record.id, files);
   log.append(
     messageRecord({

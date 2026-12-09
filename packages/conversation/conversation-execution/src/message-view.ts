@@ -19,7 +19,11 @@ export function displayMessage(
     case 'user': {
       const data = transcriptMessage(entry);
       if (!isUserRecord(data)) throw new Error('Missing user input metadata');
-      const { userText, attachments, images = message.content.filter((part) => part.type === 'image') } = data.presentation;
+      const {
+        userText,
+        attachments,
+        images = message.content.filter((part) => part.type === 'image'),
+      } = data.presentation;
       let imageIndex = 0;
       return {
         ...fields,
