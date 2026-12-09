@@ -67,17 +67,15 @@ export const apply = (ctx) => {
     await sendRun(app.runtime.ctx, id, input);
     return expectPresent(prompts.get(input), 'system message');
   }
-  const configured = await request('/settings', 'PATCH', {
-    plugins: [
-      { id: 'app-prompt', module: '../../plugins/app-prompt/plugin.js', disabled: false },
-      { id: 'more-prompt', module: '../../plugins/more-prompt/plugin.js', disabled: false },
+  const configured = await request('/settings', 'PATCH', [
+      { insert: [{ id: 'app-prompt', name: '../../plugins/app-prompt/plugin.js', disabled: false }] },
+      { insert: [{ id: 'more-prompt', name: '../../plugins/more-prompt/plugin.js', disabled: false }] },
       scopeComposition({
         ['session:' + parent.id]: {
-          entries: [{ id: 'child-prompt', module: '../../plugins/child-prompt/plugin.js', disabled: false }],
+          config: [{ id: 'child-prompt', name: '../../plugins/child-prompt/plugin.js', disabled: false }],
         },
       }),
-    ],
-  });
+    ]);
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   const contributions = (text: string) =>
     text.split('\n').filter((line) => /^\[(Plan|Extra|Child status|App status)\]$/.test(line));
@@ -88,12 +86,10 @@ export const apply = (ctx) => {
   assert.doesNotMatch(siblingPrompt, /You are mini-harness/);
   assert.equal(
     (
-      await request('/settings', 'PATCH', {
-        plugins: [
-          { id: 'more-prompt', module: '../../plugins/more-prompt/plugin.js', disabled: true },
+      await request('/settings', 'PATCH', [
+          { id: 'more-prompt', disabled: true },
           scopeComposition({ ['session:' + parent.id]: null }),
-        ],
-      })
+        ])
     ).status,
     200,
   );
@@ -137,12 +133,10 @@ export const apply = (ctx) => {
   );
   assert.equal(
     (
-      await request('/settings', 'PATCH', {
-        plugins: [
-          { id: 'input-z', module: '../../plugins/input-z/plugin.js', disabled: false },
-          { id: 'input-a', module: '../../plugins/input-a/plugin.js', disabled: false },
-        ],
-      })
+      await request('/settings', 'PATCH', [
+          { insert: [{ id: 'input-z', name: '../../plugins/input-z/plugin.js', disabled: false }] },
+          { insert: [{ id: 'input-a', name: '../../plugins/input-a/plugin.js', disabled: false }] },
+        ])
     ).status,
     200,
   );
@@ -257,12 +251,10 @@ export const apply = (ctx) => {
 `,
   );
   const { harnessModels: models, harnessModelStore: store } = app.runtime.ctx;
-  const configured = await request('/settings', 'PATCH', {
-    plugins: [
-      { id: 'transport', module: '../../plugins/transport/plugin.js', disabled: false },
-      { id: 'pipeline', module: '../../plugins/pipeline/plugin.js', disabled: false },
-    ],
-  });
+  const configured = await request('/settings', 'PATCH', [
+      { insert: [{ id: 'transport', name: '../../plugins/transport/plugin.js', disabled: false }] },
+      { insert: [{ id: 'pipeline', name: '../../plugins/pipeline/plugin.js', disabled: false }] },
+    ]);
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   assert.deepEqual(app.runtime.ctx.harnessModels.list(), models.list());
   assert.equal(app.runtime.ctx.harnessModelStore, store);
@@ -314,12 +306,10 @@ export const apply = (ctx) => {
   assert.ok(execution && accepted);
   assert.equal(accepted.executionId, execution.id);
   assert.ok(JSON.stringify(accepted).length < JSON.stringify(execution).length);
-  const removed = await request('/settings', 'PATCH', {
-    plugins: [
-      { id: 'transport', module: '../../plugins/transport/plugin.js', disabled: true },
-      { id: 'pipeline', module: '../../plugins/pipeline/plugin.js', disabled: true },
-    ],
-  });
+  const removed = await request('/settings', 'PATCH', [
+      { id: 'transport', disabled: true },
+      { id: 'pipeline', disabled: true },
+    ]);
   assert.equal(removed.status, 200);
   assert.equal(await sendRun(app.runtime.ctx, session.id, 'Restore the built-in LLM'), 'Mock response');
 });
@@ -366,7 +356,7 @@ test('foreground tool records preserve replay and detail boundaries when present
     const active = (await request('/sessions/' + id + '/history')).body;
     assert.equal(active.records.length, 1);
     assert.match(JSON.stringify(active.records[0]), /Progress/);
-    await app.runtime.configuration.update({ plugins: [{ id: 'tool-presentation', disabled: true }] });
+    await app.runtime.configuration.update([{ id: 'tool-presentation', disabled: true }]);
     t.after(
       ctx.on('conversation/tool-projection', ({ content }) => {
         Reflect.set(content, 'length', 0);
@@ -418,9 +408,7 @@ export const apply = (ctx) => {
   );
   assert.equal(
     (
-      await request('/settings', 'PATCH', {
-        plugins: [{ id: 'redaction', module: '../../plugins/redaction/plugin.js', disabled: false }],
-      })
+      await request('/settings', 'PATCH', [{ insert: [{ id: 'redaction', name: '../../plugins/redaction/plugin.js', disabled: false }] }])
     ).status,
     200,
   );
@@ -464,11 +452,9 @@ export const apply = (ctx) => {
   );
   assert.equal(
     (
-      await request('/settings', 'PATCH', {
-        plugins: [
-          { id: 'invalid-request', module: '../../plugins/invalid-request/plugin.js', disabled: false },
-        ],
-      })
+      await request('/settings', 'PATCH', [
+          { insert: [{ id: 'invalid-request', name: '../../plugins/invalid-request/plugin.js', disabled: false }] },
+        ])
     ).status,
     200,
   );
@@ -532,11 +518,9 @@ export const apply = (ctx) => {
   );
   assert.equal(
     (
-      await request('/settings', 'PATCH', {
-        plugins: [
-          { id: 'slow-transform', module: '../../plugins/slow-transform/plugin.js', disabled: false },
-        ],
-      })
+      await request('/settings', 'PATCH', [
+          { insert: [{ id: 'slow-transform', name: '../../plugins/slow-transform/plugin.js', disabled: false }] },
+        ])
     ).status,
     200,
   );
@@ -546,9 +530,7 @@ export const apply = (ctx) => {
     /slow-transform could not prepare transformed data/,
   );
   await started;
-  const updating = request('/settings', 'PATCH', {
-    plugins: [{ id: 'slow-transform', module: '../../plugins/slow-transform/plugin.js', disabled: true }],
-  });
+  const updating = request('/settings', 'PATCH', [{ id: 'slow-transform', disabled: true }]);
   try {
     await aborted;
     assert.equal(state.cleaned, false);
@@ -586,13 +568,11 @@ export function apply(ctx) {
 }
 `,
   );
-  const configured = await request('/settings', 'PATCH', {
-    plugins: [
+  const configured = await request('/settings', 'PATCH', [
       { id: 'pi-adapter', disabled: true },
       { id: 'recent-model', disabled: true },
-      { id: 'core:fixture-model', module: '../../plugins/independent-model/plugin.js', disabled: false },
-    ],
-  });
+      { insert: [{ id: 'core:fixture-model', name: '../../plugins/independent-model/plugin.js', disabled: false }] },
+    ]);
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   assert.ok(app.runtime.ctx.get('harnessModelStore'));
   const models = await request('/models');
@@ -602,7 +582,7 @@ export function apply(ctx) {
   assert.deepEqual((await request('/providers')).body, []);
   assert.equal((await request('/providers', 'PUT', {})).status, 503);
   assert.equal(
-    (await request('/settings', 'PATCH', { plugins: [{ id: 'model-store', disabled: true }] })).status,
+    (await request('/settings', 'PATCH', [{ id: 'model-store', disabled: true }])).status,
     200,
   );
   assert.equal(app.runtime.ctx.get('harnessModelStore'), undefined);
@@ -653,9 +633,7 @@ export function apply(ctx) {
   plugin('model-high', 1, ['text', 'image']);
   plugin('model-tie', 1, ['text']);
   const toggle = async (name: string, disabled: boolean) => {
-    const response = await request('/settings', 'PATCH', {
-      plugins: [{ id: name, module: '../../plugins/' + name + '/plugin.js', disabled }],
-    });
+    const response = await request('/settings', 'PATCH', [disabled ? { id: name, disabled } : { insert: [{ id: name, name: '../../plugins/' + name + '/plugin.js' }] }]);
     assert.equal(response.status, 200, JSON.stringify(response.body));
   };
   const list = () =>
@@ -732,11 +710,9 @@ export async function apply(ctx) {
 }
 `,
   );
-  const rejected = await request('/settings', 'PATCH', {
-    plugins: [
-      { id: 'reject-model-update', module: '../../plugins/reject-model-update/plugin.js', disabled: false },
-    ],
-  });
+  const rejected = await request('/settings', 'PATCH', [
+      { insert: [{ id: 'reject-model-update', name: '../../plugins/reject-model-update/plugin.js', disabled: false }] },
+    ]);
   assert.equal(rejected.status, 400);
   assert.match(
     JSON.stringify(rejected.body),

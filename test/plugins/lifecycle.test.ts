@@ -21,18 +21,14 @@ test('server plugin activation does not depend on display metadata', async (t) =
   writeFileSync(join(paths.plugins, 'invalid-metadata', 'plugin.json'), '{');
   const { configuration, loader } = app.runtime;
   await assert.rejects(
-    configuration.update({
-      plugins: [{ id: 'invalid-module', module: '../../plugins/invalid-module/plugin.js' }],
-    }),
+    configuration.update([{ insert: [{ id: 'invalid-module', name: '../../plugins/invalid-module/plugin.js' }] }]),
     /Expected a Cordis plugin/,
   );
   assert.equal(
     storedProfile(paths).plugins.find(({ id }) => id === 'invalid-module'),
     undefined,
   );
-  await configuration.update({
-    plugins: [{ id: 'invalid-metadata', module: '../../plugins/invalid-metadata/plugin.js' }],
-  });
+  await configuration.update([{ insert: [{ id: 'invalid-metadata', name: '../../plugins/invalid-metadata/plugin.js' }] }]);
   assert.equal(loader.get('invalid-metadata')?.active, true);
 });
 
@@ -86,7 +82,7 @@ export const apply = (ctx) => {
     });
     ctx.harnessTools.register({ name: 'schema_value', access: 'normal', description: 'Fixture', parameters: { type: 'object', properties: {} },
       async execute(changesToSave) {
-        if (Object.keys(changesToSave).length) await ctx.harnessProfile.editConfig(['schema'], current => ({ ...current, ...changesToSave }));
+        if (Object.keys(changesToSave).length) await ctx.harnessProfile.editConfig('schema', current => ({ ...current, ...changesToSave }));
         const { count, options } = ctx.fiber.effectiveConfig;
         return { state: 'finished', content: [{ type: 'text', text: count + ':' +
           options.enabled + ':' + changes.join(',') }] };
@@ -96,9 +92,7 @@ export const apply = (ctx) => {
 `,
   );
   await runtime.start();
-  await runtime.configuration.update({
-    plugins: [{ id: 'schema', module: '../../plugins/schema/plugin.js', disabled: false }],
-  });
+  await runtime.configuration.update([{ insert: [{ id: 'schema', name: '../../plugins/schema/plugin.js', disabled: false }] }]);
   const item = await runtime.ctx.harnessSessions.create();
   const tool = expectPresent(
     runtime.ctx.harnessTools
@@ -124,7 +118,7 @@ export const apply = (ctx) => {
   await assert.rejects(runTool(tool, 'invalid-count', { count: 0 }), /Invalid configuration|invalid config/);
   assert.match(JSON.stringify(await runTool(tool, 'committed', {})), /7:false:7/);
   await assert.rejects(
-    runtime.configuration.update({ plugins: [{ id: 'schema', config: { count: 0 } }] }),
+    runtime.configuration.update([{ id: 'schema', config: { count: 0 } }]),
     /Invalid configuration|invalid config/,
   );
   assert.deepEqual(
@@ -175,14 +169,12 @@ export const apply = (ctx, config) => {
     );
   }
   await runtime.start();
-  await runtime.configuration.update({
-    plugins: [
-      { id: 'base', module: '../../plugins/base/plugin.js' },
-      { id: 'dependent', module: '../../plugins/dependent/plugin.js' },
-    ],
-  });
+  await runtime.configuration.update([
+      { insert: [{ id: 'base', name: '../../plugins/base/plugin.js' }] },
+      { insert: [{ id: 'dependent', name: '../../plugins/dependent/plugin.js' }] },
+    ]);
   await assert.rejects(
-    runtime.configuration.update({ plugins: [{ id: 'base', config: { fail: true } }] }),
+    runtime.configuration.update([{ id: 'base', config: { fail: true } }]),
     /Partial setup failed/,
   );
   assert.match(
@@ -196,13 +188,13 @@ export const apply = (ctx, config) => {
       .filter(({ name }) => name === 'base_tool').length,
     1,
   );
-  const configurationFile = join(paths.home, 'profiles', 'web', 'cordis.yml');
+  const configurationFile = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
   const saved = readFileSync(configurationFile, 'utf8');
   rmSync(configurationFile);
   mkdirSync(configurationFile);
   try {
     await assert.rejects(
-      runtime.configuration.update({ plugins: [{ id: 'base', config: { value: 'replacement' } }] }),
+      runtime.configuration.update([{ id: 'base', config: { value: 'replacement' } }]),
       /rename/,
     );
   } finally {
@@ -245,12 +237,10 @@ test('cyclic services stay waiting without activating either plugin', async (t) 
     );
   }
   await runtime.start();
-  await runtime.configuration.update({
-    plugins: [
-      { id: 'first', module: '../../plugins/first/plugin.js' },
-      { id: 'second', module: '../../plugins/second/plugin.js' },
-    ],
-  });
+  await runtime.configuration.update([
+      { insert: [{ id: 'first', name: '../../plugins/first/plugin.js' }] },
+      { insert: [{ id: 'second', name: '../../plugins/second/plugin.js' }] },
+    ]);
   for (const id of ['first', 'second']) {
     assert.equal(runtime.loader.get(id)?.active, false);
     assert.equal(runtime.loader.get(id)?.error, undefined);
@@ -266,28 +256,23 @@ test('disabled optional builtins cannot block boot or reload because their confi
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  writeJson(join(paths.home, 'profiles', 'web', 'cordis.yml'), {
-    include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml'],
-    plugins: [
-      ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.yml'), 'utf8')).plugins,
+  writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), [
+      ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')),
       { id: 'subagents', disabled: true, config: { maxDepth: 100 } },
-    ],
-  });
+  ]);
   const restored = new MiniHarnessRuntime(paths);
   t.after(() => restored.stop());
   await restored.start();
   assert.equal(restored.loader.get('subagents')?.fiber, undefined);
-  await restored.configuration.update({ plugins: [{ id: 'subagents', config: { maxDepth: 101 } }] });
+  await restored.configuration.update([{ id: 'subagents', config: { maxDepth: 101 } }]);
   await assert.rejects(
-    restored.configuration.update({ plugins: [{ id: 'subagents', disabled: false }] }),
+    restored.configuration.update([{ id: 'subagents', disabled: false }]),
     /Invalid configuration|invalid config/,
   );
-  await restored.configuration.update({ plugins: [{ id: 'theme', config: { appearance: 'dark' } }] });
+  await restored.configuration.update([{ id: 'theme', config: { appearance: 'dark' } }]);
   const conversation = await restored.ctx.harnessSessions.create();
   assert.equal(await sendRun(restored.ctx, conversation.id, 'Main agent still works'), 'Mock response');
-  await restored.configuration.update({
-    plugins: [{ id: 'subagents', disabled: false, config: { maxDepth: 2, model: null } }],
-  });
+  await restored.configuration.update([{ id: 'subagents', disabled: false, config: { maxDepth: 2, model: null } }]);
   assert.ok(
     restored.ctx.harnessTools
       .list({
@@ -306,17 +291,10 @@ test('an optional plugin that fails at startup reports its state without blockin
   writeFileSync(join(folder, 'plugin.js'), "export default () => { throw new Error('Startup failed'); };");
   writeFileSync(join(folder, 'web.js'), 'export default () => {};');
   writeFileSync(join(folder, 'plugin.json'), JSON.stringify({}));
-  writeJson(join(paths.home, 'profiles', 'web', 'cordis.yml'), {
-    include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml'],
-    plugins: [
-      ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.yml'), 'utf8')).plugins,
-      {
-        id: 'fails-to-start',
-        module: '../../plugins/fails-to-start/plugin.js',
-        browser: '../../plugins/fails-to-start/web.js',
-      },
-    ],
-  });
+  writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), [
+      ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')),
+      { insert: [{ id: 'fails-to-start', name: '../../plugins/fails-to-start/plugin.js', browser: '../../plugins/fails-to-start/web.js', }] },
+  ]);
   const restarted = new MiniHarnessRuntime(paths);
   t.after(async () => {
     await restarted.stop();
@@ -326,9 +304,9 @@ test('an optional plugin that fails at startup reports its state without blockin
   await restarted.start();
   assert.match(String(restarted.loader.get('fails-to-start')?.error), /Startup failed/);
   assert.ok(!restarted.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'fails-to-start'));
-  await restarted.configuration.update({ plugins: [{ id: 'theme', config: { appearance: 'dark' } }] });
+  await restarted.configuration.update([{ id: 'theme', config: { appearance: 'dark' } }]);
   assert.equal(restarted.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
-  await restarted.configuration.update({ plugins: [{ id: 'fails-to-start', disabled: true }] });
+  await restarted.configuration.update([{ id: 'fails-to-start', disabled: true }]);
   assert.equal(restarted.loader.get('fails-to-start')?.fiber, undefined);
 });
 
@@ -363,7 +341,7 @@ export const apply = (ctx) => {
           finally { mark('body:drained'); }
         });
         yield routes.register('POST', '/api/extensions/drain/disable', async ({ signal }) => {
-          await ctx.harnessProfile.update({ plugins: [{ id: 'drain', disabled: true }] }, signal);
+          await ctx.harnessProfile.update([{ id: 'drain', disabled: true }], signal);
           return { disabled: true };
         });
         yield ctx.harnessUpgrades.register('/api/extensions/drain/socket', async (_request, _socket, _head, signal) => wait('ws', signal));
@@ -389,18 +367,16 @@ export const apply = (ctx) => {
   const session = await app.runtime.ctx.harnessSessions.create();
   const scope = `session:${session.id}` as const;
   const toggle = (active: boolean) =>
-    request('/settings', 'PATCH', {
-      plugins: [
-        { id: 'drain', module: '../../plugins/drain/plugin.js', disabled: !active },
+    request('/settings', 'PATCH', [
+        active ? { insert: [{ id: 'drain', name: '../../plugins/drain/plugin.js' }] } : { id: 'drain', disabled: true },
         scopeComposition({
           [scope]: {
-            entries: [
-              { id: 'scoped-drain', module: '../../plugins/scoped-drain/plugin.js', disabled: !active },
+            config: [
+              { id: 'scoped-drain', name: '../../plugins/scoped-drain/plugin.js', disabled: !active },
             ],
           },
         }),
-      ],
-    });
+      ]);
   assert.equal((await toggle(true)).status, 200);
   await app.runtime.ctx.harnessProfileScopes.resolve(scope);
   const current = request('/extensions/drain/wait');
@@ -483,17 +459,15 @@ test('an update cannot await another Profile transaction from a live callback', 
     export const inject = ['harnessProfile'];
     export function apply(ctx) {
       ctx.on('internal/update', async (next) => {
-        if (next.recursive) await ctx.harnessProfile.update({ plugins: [{ id: 'reentrant', config: { value: 99 } }] });
+        if (next.recursive) await ctx.harnessProfile.update([{ id: 'reentrant', config: { value: 99 } }]);
       });
     }
   `,
   );
   const { configuration, loader } = app.runtime;
-  await configuration.update({
-    plugins: [{ id: 'reentrant', module: '../../plugins/reentrant/plugin.js', config: { value: 1 } }],
-  });
+  await configuration.update([{ insert: [{ id: 'reentrant', name: '../../plugins/reentrant/plugin.js', config: { value: 1 } }] }]);
   await assert.rejects(
-    configuration.update({ plugins: [{ id: 'reentrant', config: { recursive: true } }] }),
+    configuration.update([{ id: 'reentrant', config: { recursive: true } }]),
     /cannot wait for its own Profile update/,
   );
   assert.deepEqual(loader.get('reentrant')?.fiber?.effectiveConfig, { value: 1 });

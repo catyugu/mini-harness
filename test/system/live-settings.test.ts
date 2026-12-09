@@ -38,25 +38,23 @@ test('appearance, parallelism and child defaults update without interrupting a r
   const pending = sendRun(runtime.ctx, item.id, 'Hold');
   await waiting;
   const original = runtime.ctx.harnessSessions.log(item.id);
-  await runtime.configuration.update({
-    plugins: [
+  await runtime.configuration.update([
       { id: 'theme', config: { appearance: 'dark' } },
       { id: 'subagents', config: { maxParallel: 2 } },
-    ],
-  });
+    ]);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
   assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.maxParallel, 2);
   assert.equal(Boolean(runtime.ctx.harnessConversationExecution.currentRun(item.id)), true);
   await assert.rejects(
-    runtime.configuration.editConfig(['subagents'], (current) => ({
+    runtime.configuration.editConfig('subagents', (current) => ({
       ...current,
       model: { provider: 'missing', id: 'unavailable' },
     })),
     /Unknown child model/,
   );
   await assert.rejects(
-    runtime.configuration.editConfig(['subagents'], (current) => ({
+    runtime.configuration.editConfig('subagents', (current) => ({
       ...current,
       model: { provider: 'local-mock', id: 'unavailable' },
     })),
@@ -64,18 +62,16 @@ test('appearance, parallelism and child defaults update without interrupting a r
   );
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.maxParallel, 2);
-  await runtime.configuration.update({ plugins: [{ id: 'files', disabled: true }] });
+  await runtime.configuration.update([{ id: 'files', disabled: true }]);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'files')?.disabled, true);
   assert.equal(Boolean(runtime.ctx.harnessConversationExecution.currentRun(item.id)), true);
   release();
   assert.equal(await pending, 'Done');
   const firstMessage = conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0].id;
-  await runtime.configuration.update({
-    plugins: [
+  await runtime.configuration.update([
       { id: 'files', disabled: true },
       { id: 'session-helper', disabled: true },
-    ],
-  });
+    ]);
   await sendRun(runtime.ctx, item.id, 'After the policy changes');
   assert.equal(conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0].id, firstMessage);
   assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);
@@ -131,23 +127,21 @@ test(
     const target = await runtime.ctx.harnessSessions.create();
     const obsolete = await runtime.ctx.harnessSessions.create();
     const obsoleteScope = `session:${obsolete.id}` as const;
-    const obsoleteConfig = { entries: [] };
-    await runtime.configuration.update({ plugins: [scopeComposition({ [obsoleteScope]: obsoleteConfig })] });
+    const obsoleteConfig = { config: [] };
+    await runtime.configuration.update([scopeComposition({ [obsoleteScope]: obsoleteConfig })]);
     const otherDirectory = join(root, 'other');
     mkdirSync(otherDirectory);
     const otherWorkspace = runtime.ctx.harnessWorkspaces.register(otherDirectory);
     const other = await runtime.ctx.harnessSessions.create({ workspaceId: otherWorkspace.id });
     const workspace = `workspace:${target.workspaceId}` as const;
-    const updating = runtime.configuration.update({
-      plugins: [
+    const updating = runtime.configuration.update([
         scopeComposition({
           [workspace]: {
-            entries: [{ id: 'staged', module: '../../plugins/staged/plugin.js', disabled: false }],
+            config: [{ id: 'staged', name: '../../plugins/staged/plugin.js', disabled: false }],
           },
           [obsoleteScope]: obsoleteConfig,
         }),
-      ],
-    });
+      ]);
     let targetRun: Promise<string>;
     let sibling: Promise<string>;
     let deletion: Promise<string[]>;
@@ -169,7 +163,7 @@ test(
     assert.equal(
       scopeDeclarations(await storedProfile(paths))
         .find(({ id }) => id === workspace)
-        ?.entries?.find(({ id }) => id === 'staged')?.disabled,
+        ?.config?.find(({ id }: { id: string }) => id === 'staged')?.disabled,
       false,
     );
     assert.equal(await sibling, 'Mock response');
