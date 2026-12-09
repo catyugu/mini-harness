@@ -73,7 +73,9 @@ test(
   async (t) => {
     const forkEntered = gate();
     const releaseFork = gate();
+    const releaseSpawn = gate();
     t.after(releaseFork.release);
+    t.after(releaseSpawn.release);
     let inheritedContext: { role: string; content: string }[] = [];
     let emptyContext: typeof inheritedContext = [];
     const { app } = await fixture(
@@ -100,6 +102,7 @@ test(
         }
         if (input?.endsWith('] Start with no context')) {
           emptyContext = messages;
+          await releaseSpawn.promise;
           return 'Spawned answer';
         }
         return last?.role === 'tool' ? 'Batch finished' : 'Notice acknowledged';
@@ -157,6 +160,7 @@ test(
     }
     assert.equal(execution.currentRun(fork.sessionId)?.id, fork.runId);
     releaseFork.release();
+    releaseSpawn.release();
     await waitUntil(
       () => activeRunCount(ctx),
       (count) => count === 0,
