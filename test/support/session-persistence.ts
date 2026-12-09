@@ -3,17 +3,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
-import {
-  sessionCatalogVersion,
-  type SessionCatalog,
-  type SessionIdentity,
-  type SessionPersistence,
-  type SessionRecord,
-  type SessionEntry,
+import type {
+  SessionCatalog,
+  SessionIdentity,
+  SessionPersistence,
+  SessionRecord,
+  SessionEntry,
 } from '@mini-harness/sessions/persistence';
 
 export class MemorySessionPersistence implements SessionPersistence {
-  private catalog: SessionCatalog = { version: sessionCatalogVersion, sessions: [] };
+  private catalog: SessionCatalog = { version: 3, sessions: [] };
   private readonly histories = new Map<string, SessionEntry[]>();
 
   loadCatalog() {
