@@ -244,11 +244,14 @@ test('credential updates serialize across providers and survive adapter replacem
   await replacement.close();
 
   const file = join(paths.home, '.credentials.yaml');
-  writeFileSync(file, `version: 1
+  writeFileSync(
+    file,
+    `version: 1
 records:
   llm-pi-ai/openai: &shared { kind: api-key, key: first-secret }
   llm-pi-ai/anthropic: *shared
-`);
+`,
+  );
   const document = new CredentialDocument(file);
   document.write('llm-pi-ai/openai', { kind: 'api-key', key: 'changed-secret' });
   assert.deepEqual(new CredentialDocument(file).read('llm-pi-ai/anthropic'), {
@@ -256,8 +259,11 @@ records:
     key: 'first-secret',
   });
   writeFileSync(file, 'version: 1\nrecords: [must-not-appear-in-diagnostics\n');
-  assert.throws(() => new CredentialDocument(file), (error: Error) =>
-    /Invalid credential YAML/.test(error.message) && !error.message.includes('must-not-appear-in-diagnostics'),
+  assert.throws(
+    () => new CredentialDocument(file),
+    (error: Error) =>
+      /Invalid credential YAML/.test(error.message) &&
+      !error.message.includes('must-not-appear-in-diagnostics'),
   );
 });
 

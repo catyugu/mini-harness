@@ -35,10 +35,19 @@ function strings(value: unknown): Record<string, string> {
 }
 
 function assertJson(value: unknown, seen = new Set<object>()): void {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean' ||
-      (typeof value === 'number' && Number.isFinite(value))) return;
-  if (value && typeof value === 'object' && !seen.has(value) &&
-      (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype)) {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  )
+    return;
+  if (
+    value &&
+    typeof value === 'object' &&
+    !seen.has(value) &&
+    (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype)
+  ) {
     seen.add(value);
     for (const item of Object.values(value)) assertJson(item, seen);
     seen.delete(value);
@@ -80,8 +89,11 @@ function decode(document: Document) {
     throw new Error('Unsupported credential document version');
   return {
     refs: new Map(Object.entries(strings(fields.refs ?? {}))),
-    records: new Map(Object.entries(mapping(fields.records ?? {})).map(([key, record]) =>
-      [recordKey(key), parseRecord(record)] as const)),
+    records: new Map(
+      Object.entries(mapping(fields.records ?? {})).map(
+        ([key, record]) => [recordKey(key), parseRecord(record)] as const,
+      ),
+    ),
   };
 }
 
@@ -95,8 +107,10 @@ export class CredentialDocument {
 
   private load() {
     const info = lstatSync(this.filename, { throwIfNoEntry: false });
-    if (info && (!info.isFile() || info.nlink !== 1 ||
-        (process.platform !== 'win32' && (info.mode & 0o077) !== 0)))
+    if (
+      info &&
+      (!info.isFile() || info.nlink !== 1 || (process.platform !== 'win32' && (info.mode & 0o077) !== 0))
+    )
       throw new Error('Credential document must be an owner-only regular file: ' + this.filename);
     const document = info
       ? parseDocument(readFileSync(this.filename, 'utf8'), { prettyErrors: false })

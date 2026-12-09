@@ -175,32 +175,33 @@ function identifyEntries(
 ): ProfileEntry[] {
   for (const row of entries) checkEntry(row);
   for (const { id } of flatten(entries)) if (id) used.add(id);
-  const declare = (rows: ProfileEntry[], prefix: NodePath): ProfileEntry[] => rows.map((row, index) => {
-    const address = [...prefix, index];
-    let id = row.id;
-    if (!id) {
-      let salt = 0;
-      do {
-        id = createHash('sha256')
-          .update(JSON.stringify([file, ...address, salt++]))
-          .digest('hex')
-          .slice(0, 8);
-      } while (used.has(id));
-      writableNode(document, [...address, 'id']);
-      document.setIn([...address, 'id'], id);
-      used.add(id);
-    }
-    return {
-      ...row,
-      id,
-      ...(row.name ? { source: file } : {}),
-      ...(row.browser === undefined ? {} : { browserSource: file }),
-      ...(row.styles ? { stylesSource: file } : {}),
-      ...(row.group && Array.isArray(row.config)
-        ? { config: declare(row.config, [...address, 'config']) }
-        : {}),
-    };
-  });
+  const declare = (rows: ProfileEntry[], prefix: NodePath): ProfileEntry[] =>
+    rows.map((row, index) => {
+      const address = [...prefix, index];
+      let id = row.id;
+      if (!id) {
+        let salt = 0;
+        do {
+          id = createHash('sha256')
+            .update(JSON.stringify([file, ...address, salt++]))
+            .digest('hex')
+            .slice(0, 8);
+        } while (used.has(id));
+        writableNode(document, [...address, 'id']);
+        document.setIn([...address, 'id'], id);
+        used.add(id);
+      }
+      return {
+        ...row,
+        id,
+        ...(row.name ? { source: file } : {}),
+        ...(row.browser === undefined ? {} : { browserSource: file }),
+        ...(row.styles ? { stylesSource: file } : {}),
+        ...(row.group && Array.isArray(row.config)
+          ? { config: declare(row.config, [...address, 'config']) }
+          : {}),
+      };
+    });
   return declare(entries, path);
 }
 
