@@ -6,10 +6,10 @@ import type { Attachment, StoredAttachment } from './message.ts';
 
 import { attachmentLimits, imageMimeType } from './shared/attachment.ts';
 
-export function prepareInput(text: unknown, attachments: Attachment[] = []) {
-  if (typeof text !== 'string' || text.length > 200000 || (!text.trim() && !attachments?.length))
+export function prepareInput(text: string, attachments: readonly Attachment[] = []) {
+  if (text.length > 200000 || (!text.trim() && !attachments.length))
     throw new DomainError('invalid_input', 'Invalid message');
-  if (!Array.isArray(attachments) || attachments.length > attachmentLimits.count)
+  if (attachments.length > attachmentLimits.count)
     throw new DomainError('invalid_input', 'Attach at most eight files');
   const userText = text.trim();
   const images: ImagePart[] = [];
@@ -18,13 +18,9 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
   let total = 0;
   for (const file of attachments) {
     if (
-      !file ||
-      typeof file.name !== 'string' ||
-      typeof file.mimeType !== 'string' ||
       file.mimeType.length > 200 ||
       file.name.length > 200 ||
       /[\x00-\x1f]/.test(file.name) ||
-      typeof file.data !== 'string' ||
       file.data.length > (attachmentLimits.fileBytes / 3) * 4 ||
       /[^A-Za-z0-9+/=]/.test(file.data)
     )

@@ -3,21 +3,18 @@ import type { Sessions } from '@mini-harness/sessions/records';
 import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { Attachment } from '@mini-harness/input/message';
 import { prepareInput } from '@mini-harness/input/prepare';
-import { isThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { PreparedSubmission, RetryInput, RevisionInput, RunSubmission } from './api.ts';
 import type { RevisionSubmission } from './execution-input.ts';
-import { messageModes, type MessageMode, type RunInfo } from './shared/stream.ts';
+import type { MessageMode, RunInfo } from './shared/stream.ts';
 import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
 import { failedSubmission, inboxRecord } from './inbox.ts';
 
 export function submissionIdentity(input: RunSubmission) {
   const origin = input.origin ?? { source: 'plugin' };
   if (!isInputOrigin(origin)) throw new DomainError('invalid_input', 'Invalid input origin');
-  if (input.mode !== undefined && !messageModes.includes(input.mode))
-    throw new DomainError('invalid_input', 'Invalid message mode');
   const messageId = input.messageId ?? randomUUID();
-  if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
+  if (!messageId || messageId.length > 200)
     throw new DomainError('invalid_input', 'Invalid message ID');
   return { origin, messageId };
 }
@@ -44,16 +41,11 @@ function prepareSubmission({
   model,
   thinkingLevel,
 }: Pick<RunSubmission, 'message' | 'attachments' | 'model' | 'thinkingLevel'>) {
-  if (thinkingLevel !== undefined && thinkingLevel !== null && !isThinkingLevel(thinkingLevel))
-    throw new DomainError('invalid_input', 'Invalid thinking level');
   if (
     model !== undefined &&
-    (!model ||
-      typeof model !== 'object' ||
-      typeof model.provider !== 'string' ||
-      !model.provider ||
+    (!model.provider ||
       model.provider.length > 160 ||
-      (model.id !== undefined && (typeof model.id !== 'string' || !model.id || model.id.length > 160)))
+      (model.id !== undefined && (!model.id || model.id.length > 160)))
   )
     throw new DomainError('invalid_input', 'Invalid model choice');
   return {
@@ -64,7 +56,7 @@ function prepareSubmission({
 }
 
 function revisionTarget(log: SessionLogReader, sourceEntryId: string) {
-  if (typeof sourceEntryId !== 'string' || !entryIdPattern.test(sourceEntryId))
+  if (!entryIdPattern.test(sourceEntryId))
     throw new DomainError('invalid_input', 'Invalid revision target');
   const source = log.branch().find((entry) => entry.id === sourceEntryId);
   const data = transcriptMessage(source);

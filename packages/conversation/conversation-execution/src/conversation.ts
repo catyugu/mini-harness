@@ -27,8 +27,8 @@ import type {
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
 
-function assertHistoryPointer(value: unknown): asserts value is string | null {
-  if (value !== null && (typeof value !== 'string' || !entryIdPattern.test(value)))
+function assertHistoryPointer(value: string | null) {
+  if (value !== null && !entryIdPattern.test(value))
     throw new DomainError('invalid_input', 'Invalid history position');
 }
 
@@ -332,9 +332,6 @@ export class ConversationExecution implements ConversationExecutionPort {
     const target = input.target;
     if (target !== undefined) {
       if (
-        !target ||
-        typeof target !== 'object' ||
-        Array.isArray(target) ||
         Object.hasOwn(target, 'leafId') === Object.hasOwn(target, 'runId')
       )
         throw new DomainError('invalid_input', 'Invalid input target');
@@ -343,7 +340,7 @@ export class ConversationExecution implements ConversationExecutionPort {
         if (log.leafId !== target.leafId)
           throw new DomainError('conflict', 'Conversation changed; refresh before sending');
       } else {
-        if (typeof target.runId !== 'string' || !target.runId)
+        if (!target.runId)
           throw new DomainError('invalid_input', 'Invalid Run target');
         const run = this.info(id);
         if (!run || !isRunning(run) || run.id !== target.runId)

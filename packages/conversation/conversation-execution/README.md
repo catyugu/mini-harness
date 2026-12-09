@@ -6,6 +6,8 @@ Conversation Execution owns run settlement, replay, input delivery, revisions an
 
 Import [`mini-harness/conversation-execution`](src/api.ts). Inject `harnessConversationExecution` to submit input, run scoped work and observe runs.
 
+Native submissions use the typed SDK contract. The HTTP adapter decodes untrusted JSON into that contract; the execution owner enforces admission, identity, limits, attachment encoding and history invariants rather than re-decoding the same shape.
+
 ```ts
 const messageId = ctx.harnessConversationExecution.send(sessionId, {
   message: 'Summarize the open changes.',
