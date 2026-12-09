@@ -1,8 +1,4 @@
-import {
-  recordIn,
-  type PluginEntry,
-  type SessionEntry,
-} from '@mini-harness/sessions/log-api';
+import { recordIn, type PluginEntry, type SessionEntry } from '@mini-harness/sessions/log-api';
 import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
 import { transcriptMessage } from './transcript.ts';
 import { isRunning, type RunInfo } from './shared/stream.ts';
