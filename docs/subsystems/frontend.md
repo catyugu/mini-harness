@@ -4,11 +4,11 @@ The Web interface is a separate Cordis graph. Server services publish a bootstra
 
 | Layer                                                          | Owner                                                              |
 | -------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Visual tokens and scheme                                       | [UI Theme](../../packages/client/ui-theme/README.md)                   |
-| Shared controls and icons                                      | [UI Components](../../packages/client/ui-components/README.md)         |
-| Markdown and math rendering                                    | [UI Markdown](../../packages/client/ui-markdown/README.md)             |
-| Outlet registry and renderer selection                         | [UI Slots](../../packages/client/ui-slots/README.md)                   |
-| Responsive frame, pages, dialogs and workspace tabs            | [UI Layout](../../packages/client/ui-layout/README.md)                 |
+| Visual tokens and scheme                                       | [UI Theme](../../packages/client/ui-theme/README.md)               |
+| Shared controls and icons                                      | [UI Components](../../packages/client/ui-components/README.md)     |
+| Markdown and math rendering                                    | [UI Markdown](../../packages/client/ui-markdown/README.md)         |
+| Outlet registry and renderer selection                         | [UI Slots](../../packages/client/ui-slots/README.md)               |
+| Responsive frame, pages, dialogs and workspace tabs            | [UI Layout](../../packages/client/ui-layout/README.md)             |
 | Conversation selection, drafts, history and composer contracts | [Conversation](../../packages/conversation/conversation/README.md) |
 | Configuration UI contributions                                 | [Settings](../../packages/settings/README.md)                      |
 
