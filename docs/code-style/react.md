@@ -19,4 +19,4 @@ Do not maintain revision counters or force-update tokens for view invalidation. 
 
 Keep rendering pure and call Hooks unconditionally at the top of components or Hooks. Subscribe to the smallest useful part of a shared snapshot. Keep temporary UI state local. Use memoization only to avoid measured work or preserve an identity required by a consumer. Do not make component correctness depend on a memoization cache. Keep logic readable and use English for names and comments.
 
-See [UI Slots](../../packages/ui/ui-slots/README.md) for contribution lifetime and the [SDK](../plugins.md) for the browser runtime contract.
+See [UI Slots](../../packages/client/ui-slots/README.md) for contribution lifetime and the [SDK](../plugins.md) for the browser runtime contract.
