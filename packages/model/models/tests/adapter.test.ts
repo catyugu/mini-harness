@@ -56,7 +56,7 @@ test('model adapter streams native messages, tool calls and metadata through the
     discovered.map(({ id }) => id),
     ['mock-model', 'discovered-model'],
   );
-  assert.equal(discovered[1].contextWindow, 65536);
+  assert.equal(discovered[1]?.contextWindow, 65536);
   await assert.rejects(
     adapter.discoverModels({ ...connection, baseUrl: mock.url + '/missing' }, t.signal),
     /HTTP 404/,
@@ -316,15 +316,15 @@ test('built-in edits retain native routing and credentials, including after rest
   await store.saveProvider({
     id,
     baseUrl: mock.url,
-    models: [{ ...defaults[0], id: defaults[1].id }],
+    models: [{ ...first, id: second.id }],
   });
-  const original = store.defaultModels(id).find((model) => model.id === defaults[1].id)!;
+  const original = store.defaultModels(id).find((model) => model.id === second.id)!;
   await store.saveProvider({
     id,
     baseUrl: mock.url,
     models: [{ ...original, name: 'Restored then edited' }],
   });
-  assert.equal(store.providers().find((provider) => provider.id === id)?.models[0].templateId, original.id);
+  assert.equal(store.providers().find((provider) => provider.id === id)?.models[0]?.templateId, original.id);
   const restoredChoice = { provider: id, id: original.id };
   const expected = store.requestModel(restoredChoice)?.model;
   assert.ok(expected);

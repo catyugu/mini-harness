@@ -574,7 +574,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
     [parent.id, 'parent process'],
     [child.id, 'scoped process'],
     [sibling.id, 'application process'],
-  ]) {
+  ] as const) {
     await sendRun(app.runtime.ctx, id, 'shell execution');
     assert.deepEqual((await request('/approvals')).body, []);
     assert.equal(lastTool(id).state, 'finished');
@@ -823,7 +823,7 @@ export function apply(ctx) {
   assert.match(JSON.stringify(mock.requests[0]), new RegExp('Run marker ' + first.id));
   assert.match(JSON.stringify(mock.requests[1]), new RegExp('Run marker ' + second.id));
   assert.doesNotMatch(JSON.stringify(mock.requests[1]), new RegExp('Run marker ' + first.id));
-  assert.match(JSON.stringify(mock.requests[0].tools), /run_marker/);
+  assert.match(JSON.stringify(expectPresent(mock.requests[0], 'first model request').tools), /run_marker/);
 });
 
 test('existing sessions inherit workspace contributions after the workspace plugin is reactivated', async (t) => {

@@ -465,7 +465,7 @@ async function checkPackage() {
     assert.doesNotMatch(JSON.stringify(bootstrap), new RegExp(secret));
     assert.equal(bootstrap.errors, undefined);
     const layout = bootstrap.ui.find(({ id }) => id === 'layout');
-    assert.ok(layout?.browser && layout.styles?.length);
+    assert.ok(layout?.browser && layout.styles?.[0]);
     assert.equal((await get(layout.browser)).status, 200);
     assert.equal((await get(layout.styles[0])).status, 200);
     const notes = bootstrap.ui.find(({ id }) => id === 'task-notes');
@@ -566,7 +566,7 @@ async function checkPackage() {
         model: { provider: 'local-mock', id: 'mock-model' },
       });
       const { chromium, expect } = await import('@playwright/test');
-      const browser = await chromium.launch({ executablePath: process.env.MINI_HARNESS_CHROMIUM });
+      const browser = await chromium.launch(process.env.MINI_HARNESS_CHROMIUM ? { executablePath: process.env.MINI_HARNESS_CHROMIUM } : {});
       try {
         const page = await browser.newPage();
         await page.goto(origin + '/#token=' + token);

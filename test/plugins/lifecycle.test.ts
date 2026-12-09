@@ -233,7 +233,7 @@ test('cyclic services stay waiting without activating either plugin', async (t) 
   for (const [id, dependency] of [
     ['first', 'second'],
     ['second', 'first'],
-  ]) {
+  ] as const) {
     const folder = join(paths.plugins, id);
     mkdirSync(folder);
     writeFileSync(join(folder, 'plugin.json'), JSON.stringify({}));
