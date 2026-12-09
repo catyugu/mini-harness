@@ -183,7 +183,9 @@ export class PiLlm implements LlmAdapter {
       },
       {
         signal: request.signal,
-        ...(request.thinkingLevel && request.thinkingLevel !== 'off' ? { reasoning: request.thinkingLevel } : {}),
+        ...(request.thinkingLevel && request.thinkingLevel !== 'off'
+          ? { reasoning: request.thinkingLevel }
+          : {}),
         ...(request.maxTokens === undefined ? {} : { maxTokens: request.maxTokens }),
         maxRetries: 0,
         identity: { userAgent: { custom: 'mini-harness' } },

@@ -220,7 +220,12 @@ export function setup(ctx: Context) {
             message,
             mode,
             messageId: 'agent:' + deliveryId,
-            origin: { source: 'agent', senderSessionId: id, ...(executionId === undefined ? {} : { taskId: executionId }), label: 'Agent message' },
+            origin: {
+              source: 'agent',
+              senderSessionId: id,
+              ...(executionId === undefined ? {} : { taskId: executionId }),
+              label: 'Agent message',
+            },
           });
           return response({ messageId });
         },

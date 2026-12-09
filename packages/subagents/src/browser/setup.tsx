@@ -6,7 +6,11 @@ import { isRunning, type RunSummary } from '@mini-harness/conversation-execution
 import { Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean) {
-  return waitingForUser ? 'Waiting for user' : run ? run.state.charAt(0).toUpperCase() + run.state.slice(1) : 'Idle';
+  return waitingForUser
+    ? 'Waiting for user'
+    : run
+      ? run.state.charAt(0).toUpperCase() + run.state.slice(1)
+      : 'Idle';
 }
 
 function duration(run: RunSummary, now: number) {
