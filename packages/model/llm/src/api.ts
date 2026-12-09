@@ -1,5 +1,13 @@
 import type { ModelChoice, ThinkingLevel, ToolSchema } from './shared/vocabulary.ts';
-import { validateNativeMessage, type InputMeasurement, type InputTokenCounts, type ModelErrorKind, type NativeAssistantMessage, type NativeMessage, type ToolCallPart } from './shared/message.ts';
+import {
+  validateNativeMessage,
+  type InputMeasurement,
+  type InputTokenCounts,
+  type ModelErrorKind,
+  type NativeAssistantMessage,
+  type NativeMessage,
+  type ToolCallPart,
+} from './shared/message.ts';
 
 export * from './shared/message.ts';
 
