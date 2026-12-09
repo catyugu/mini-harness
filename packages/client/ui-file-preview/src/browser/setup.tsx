@@ -342,7 +342,9 @@ function setup(ctx: Context) {
     },
     title: nameOf,
     View({ data: resource, signal, active }) {
-      return <Sidebar projections={projections} ctx={ctx} resource={resource} signal={signal} active={active} />;
+      return (
+        <Sidebar projections={projections} ctx={ctx} resource={resource} signal={signal} active={active} />
+      );
     },
   });
   const events = new EventTarget();
@@ -367,7 +369,13 @@ function setup(ctx: Context) {
           className="file-preview-dialog"
           close={current.close}
         >
-          <Sidebar projections={projections} ctx={ctx} resource={current.resource} signal={current.signal} active />
+          <Sidebar
+            projections={projections}
+            ctx={ctx}
+            resource={current.resource}
+            signal={current.signal}
+            active
+          />
         </ModalDialog>
       );
     return (
