@@ -23,7 +23,7 @@ import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
-import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-harness/models/selection';
+import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-harness/llm/selection';
 
 export async function executeSession(
   sessions: Sessions,

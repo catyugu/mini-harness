@@ -330,9 +330,6 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
-      '@mini-harness/models':
-        specifier: workspace:*
-        version: link:../../model/models
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
@@ -555,9 +552,9 @@ importers:
 
   packages/model/model-selection:
     dependencies:
-      '@mini-harness/models':
+      '@mini-harness/llm':
         specifier: workspace:*
-        version: link:../models
+        version: link:../llm
 
   packages/model/models:
     dependencies:

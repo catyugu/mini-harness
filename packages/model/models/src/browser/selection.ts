@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import { modelCandidates } from '../shared/selection.ts';
+import { modelCandidates } from '@mini-harness/llm/selection';
 
 export function previewModel(ctx: Context, options: ModelOptions) {
   const { history } = ctx.miniRunProjection.get();

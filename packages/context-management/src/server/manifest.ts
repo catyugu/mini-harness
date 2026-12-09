@@ -4,7 +4,7 @@ import { latestRequestSettings } from '@mini-harness/conversation-execution/mode
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { modelRetry, type RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
 import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
-import { prepareModelMessages } from '@mini-harness/models/selection';
+import { prepareModelMessages } from '@mini-harness/llm/selection';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { defineTool } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';

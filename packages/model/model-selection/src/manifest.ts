@@ -1,22 +1,17 @@
 import type { Context } from 'mini-harness/cordis';
-import { resolveThinking } from '@mini-harness/models/selection';
-import type { ModelSelectionPolicy } from '@mini-harness/models/api';
+import { modelCandidates, resolveThinking, type ModelSelectionPolicy } from '@mini-harness/llm/selection';
 
 const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
-  const catalog = ctx.harnessModels;
-  const choice = item.model ?? previous?.model;
-  let binding = choice && catalog.resolve(choice);
-  if (!binding && item.model) {
-    const suffix = item.model.id === undefined ? '' : '/' + item.model.id;
-    return 'Unknown model: ' + item.model.provider + suffix;
+  const choices = modelCandidates(item.model, previous?.model, ctx.get('harnessModelPreference')?.recent() ?? undefined);
+  for (const choice of choices) {
+    const binding = ctx.harnessModels.resolve(choice);
+    if (!binding) continue;
+    const thinking = resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel);
+    return typeof thinking === 'string' ? thinking : { binding, ...thinking };
   }
-  if (!binding) {
-    const recent = ctx.get('harnessModelPreference')?.recent();
-    if (recent) binding = catalog.resolve(recent);
-  }
-  if (!binding) return 'Configure a model before sending a message';
-  const thinking = resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel);
-  return typeof thinking === 'string' ? thinking : { binding, ...thinking };
+  if (!item.model) return 'Configure a model before sending a message';
+  const suffix = item.model.id === undefined ? '' : '/' + item.model.id;
+  return 'Unknown model: ' + item.model.provider + suffix;
 };
 
 export default {

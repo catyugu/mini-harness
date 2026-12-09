@@ -7,9 +7,11 @@
     "./api": "./src/api.ts",
     "./vocabulary": "./src/vocabulary.ts",
     "./request": "./src/request.ts",
+    "./selection": "./src/selection.ts",
     "./plugin/llm": "./src/manifest.ts",
     "./sdk/llm": "./src/api.ts",
     "./sdk/llm/vocabulary": "./src/vocabulary.ts",
+    "./sdk/llm/selection": "./src/selection.ts",
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
