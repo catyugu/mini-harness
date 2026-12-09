@@ -45,7 +45,13 @@ function DraftFile({
   );
   const size = decodedSize(file.data);
   const readData = useCallback(() => file.data, [file.data]);
-  const resource: PreviewResource = { ...file, kind: 'memory', key: 'draft:' + file.key, size, signal: visit };
+  const resource: PreviewResource = {
+    ...file,
+    kind: 'memory',
+    key: 'draft:' + file.key,
+    size,
+    signal: visit,
+  };
   return (
     <div className="attachment">
       <FileAttachment
