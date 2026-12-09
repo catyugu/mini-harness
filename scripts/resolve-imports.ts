@@ -19,14 +19,13 @@ function rewrite(file: string) {
     if (literal.text.startsWith('.') && literal.text.endsWith('.css')) {
       const statement = literal.parent;
       if (
-        declaration ||
         !ts.isImportDeclaration(statement) ||
         statement.importClause ||
         !/[/\\]src[/\\]browser[/\\]/.test(file)
       )
         throw new Error('Expected a browser stylesheet side-effect import: ' + file);
-      const path = relative(resolve(output), resolve(dirname(file), literal.text)).split(sep).join('/');
-      styles.push(path);
+      if (!declaration)
+        styles.push(relative(resolve(output), resolve(dirname(file), literal.text)).split(sep).join('/'));
       edits.push({ from: statement.getFullStart(), to: statement.end, value: '' });
       continue;
     }

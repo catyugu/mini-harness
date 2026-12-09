@@ -14,8 +14,11 @@
       name: mini-harness/plugins/ui-theme
     - id: core:components
       browser: mini-harness/plugins/ui-components
+    - id: core:markdown
       browser: mini-harness/plugins/ui-markdown
+    - id: layout
       browser: mini-harness/plugins/ui-layout
+    - id: workspace-web
       name: mini-harness/plugins/workspaces-web
       browserFor: workspace
     - id: sessions-web
@@ -72,6 +75,7 @@
       name: mini-harness/plugins/git-diff
     - id: conversation
       browser: mini-harness/plugins/conversation
+    - id: sending-mode
       name: mini-harness/plugins/conversation-sending-mode
     - id: session-helper
       browser: mini-harness/plugins/session-helper
