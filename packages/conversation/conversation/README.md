@@ -49,7 +49,7 @@ Tool and record renderers use keyed priority selection. A higher priority wins; 
 
 The default history view collapses an assistant turn’s execution through its last group of consecutive records. Assistant text after that group stays visible, including live text as it streams. Inside the execution disclosure, assistant text separates the existing process groups. Records without a run and Run termination notices remain standalone. Expanding or collapsing a group preserves the mounted views and their disclosure state.
 
-Tool renderers select a placement (`input`, `output`, `summary`, `status` or `action`). Input and output use their default rendering when the renderer is missing, returns `undefined`, or fails. Return `null` to omit that section. Tools explicitly select exposed metadata with `detailKeys`; renderers read those values from `ToolView.details`. The generic history renderer does not interpret tool-specific details. Live output is available through `ToolView.streams`.
+Tool renderers select a placement (`input`, `output`, `summary`, `status` or `action`). Input and output use their default rendering when the renderer is missing, returns `undefined`, or fails. Return `null` to omit that section. Tools supply public `displayDetails` directly; renderers read them from `ToolView.details`. The generic history renderer does not interpret tool-specific details. Live output is available through `ToolView.streams`.
 
 The [Tool Presentation plugin](../conversation-execution/README.md#record-publication) produces foreground tool records. Use `mini-harness/conversation/tool-record` to customize a named tool's card.
 

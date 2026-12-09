@@ -14,7 +14,7 @@ Editing submits a new branch through the normal conversation workflow. It does n
 
 ## Attachment and lifetime behavior
 
-[Composer](../conversation/src/browser/conversation/composer-model.ts) restores images from the message's retained image data and retrieves other original uploads by their stored attachment IDs. If an older text-file attachment lacks a stored ID, the draft explicitly asks the user to reattach it. Network failures propagate through the action workflow instead of silently dropping an available upload.
+[Composer](../conversation/src/browser/conversation/composer-model.ts) restores images from the message's retained image data and retrieves other original uploads by their stored attachment IDs. The revised submission contains the complete edited attachment list. Read failures propagate through the action workflow instead of silently dropping an upload.
 
 The native browser entry injects `miniMessages` and `miniComposer`. Action registration belongs to the plugin's Cordis effects; Composer owns the draft independently of the helper's lifetime. Attachment requests carry the action's cancellation signal, and a cancelled action does not open a late draft.
 
