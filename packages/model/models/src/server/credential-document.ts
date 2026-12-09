@@ -359,7 +359,11 @@ export class CredentialDocument {
 
   write(id: string, credential: Credential | null) {
     const key = parseCredentialKey(prefix + id);
-    const { text } = this.load();
+    const { text, data: previous } = this.load();
+    if (credential === null && !previous.records.has(key)) {
+      this.snapshot = previous;
+      return;
+    }
     const next = renderRecord(text, key, credential === null ? undefined : toRecord(credential));
     const data = parseCredentialsDocument(next, this.filename);
     writeAtomic(this.filename, next);
