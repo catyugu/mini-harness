@@ -651,10 +651,6 @@ export class ConversationExecution implements ConversationExecutionPort {
     return () => {};
   }
 
-  hasInbox(id: string, messageId: string) {
-    return this.registry.inspectLog(id, (log) => inboxProjection(log).seen.has(messageId));
-  }
-
   queue(id: string) {
     return this.registry.inspectLog(id, (log) => inboxProjection(log).queue());
   }

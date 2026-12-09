@@ -112,6 +112,12 @@ export function assistantFailed(message: NativeAssistantMessage) {
 export const toolResultStates = ['finished', 'error', 'skipped', 'denied', 'cancelled'] as const;
 export type ToolResultState = (typeof toolResultStates)[number];
 
+/** Identity of a session event whose outcome is supplied by a tool result. */
+export interface EventIdentity {
+  readonly namespace: string;
+  readonly key: string;
+}
+
 export interface NativeToolMessage {
   readonly role: 'toolResult';
   readonly toolCallId: string;
@@ -121,6 +127,7 @@ export interface NativeToolMessage {
   readonly state: ToolResultState;
   /** Compact, explicitly public presentation metadata. */
   readonly displayDetails?: Readonly<Record<string, unknown>>;
+  readonly acknowledgedEvents?: readonly EventIdentity[];
   readonly elapsedMs?: number;
 }
 export type NativeMessage = NativeUserMessage | NativeAssistantMessage | NativeToolMessage;
@@ -305,7 +312,7 @@ export function validateNativeMessage(message: NativeMessage) {
     message.role === 'toolResult' &&
     (typeof message.toolCallId !== 'string' ||
       typeof message.toolName !== 'string' ||
-      !toolResultStates.includes(message.state))
+      !toolResultStates.includes(message.state) || (message.acknowledgedEvents !== undefined && (!Array.isArray(message.acknowledgedEvents) || message.acknowledgedEvents.some((event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string'))))
   )
     throw new Error('Invalid tool result');
 }

@@ -1,3 +1,4 @@
+import { storedMessage } from './tool-journal.ts';
 import {
   recordIn,
   type SessionEntry,
@@ -62,12 +63,30 @@ export function eventDelivery(entry: SessionEntry | undefined) {
 }
 
 export function pendingEvents(log: SessionLogReader) {
-  const pending = new Set<string>();
+  const pending = new Map<string, string>();
+  const acknowledged = new Set<string>();
+  const delivered = new Set<string>();
   for (const entry of log.branch()) {
-    if (sessionEvent(entry)) pending.add(entry.id);
-    else for (const id of eventDelivery(entry)?.eventIds ?? []) pending.delete(id);
+    const event = sessionEvent(entry);
+    if (event) {
+      const key = eventKey(event);
+      if (!acknowledged.has(key)) pending.set(key, entry.id);
+      continue;
+    }
+    const delivery = eventDelivery(entry);
+    if (delivery) {
+      for (const id of delivery.eventIds) delivered.add(id);
+      continue;
+    }
+    const message = storedMessage(log, entry)?.message;
+    if (message?.role !== 'toolResult' || message.state !== 'finished') continue;
+    for (const event of message.acknowledgedEvents ?? []) {
+      const key = eventKey(event);
+      acknowledged.add(key);
+      pending.delete(key);
+    }
   }
-  return [...pending];
+  return [...pending.values()].filter((id) => !delivered.has(id));
 }
 
 export function deliverEvents(log: SessionLogPort, runId: string, selection: ResolvedModelOptions) {

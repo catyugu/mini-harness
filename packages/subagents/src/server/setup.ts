@@ -270,7 +270,10 @@ export function setup(ctx: Context) {
             if (pending) throw new Error('Agent run settlement could not be saved');
             throw new DomainError('not_found', 'Agent run not found');
           }
-          return response({ ...identity, ...result });
+          return {
+            ...response({ ...identity, ...result }),
+            ...(ownerId === id ? { acknowledgedEvents: [{namespace: 'subagents',key:selected + ':settled'}] } : {}),
+          };
         },
       }),
   });

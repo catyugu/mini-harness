@@ -1,3 +1,4 @@
+import type { EventIdentity } from '@mini-harness/llm/api';
 import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import type { Context } from 'mini-harness/cordis';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
@@ -16,6 +17,7 @@ export interface ToolResult {
   state: ToolResultState;
   /** Compact, explicitly public presentation metadata. */
   displayDetails?: Record<string, unknown>;
+  acknowledgedEvents?: readonly EventIdentity[];
   elapsedMs?: number;
 }
 export type ToolAccess = 'normal' | 'always';

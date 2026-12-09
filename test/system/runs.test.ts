@@ -548,7 +548,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     assert.equal(details.status, 503);
     assert.equal((await details.json()).code, 'unavailable');
     const execution = app.runtime.ctx.harnessConversationExecution;
-    assert.throws(() => execution.hasInbox(session.id, 'unavailable'), /session diagnostics/);
+    assert.throws(() => execution.hasEvent(session.id, {namespace:'test',key:'unavailable'}), /session diagnostics/);
     const status = await (await fetch(base + '/api/status', { headers })).json();
     assert.match((await readSummary()).logError, /Injected/);
     assert.ok(status.sessionDiagnostics.some(({ id }: { id: string }) => id === session.id));
