@@ -51,7 +51,7 @@ export function createMessageView(
       }
       const { workspaceId } = current();
       const preview = ctx.get('miniFilePreview');
-      if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+      if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path });
       else ctx.emit('conversation/feedback', 'Workspace file preview is unavailable.');
     },
     report(message) {
@@ -185,11 +185,9 @@ export function createMessageView(
       list.setAttribute('aria-label', 'Attachments');
       for (const file of attachments) {
         const { id, name, mimeType } = file;
-        const resource = workspaceId
-          ? { kind: 'attachment' as const, workspaceId, sessionId, id, name, mimeType }
-          : undefined;
+        const resource = { kind: 'attachment' as const, sessionId, id, name, mimeType };
         list.append(
-          attachmentView(ctx, file, resource, () =>
+          attachmentView(ctx, file, resource, workspaceId, () =>
             ctx.miniSessions.readAttachment(sessionId, id, lifetime.signal),
           ),
         );
@@ -202,8 +200,7 @@ export function createMessageView(
       else {
         body.className = 'user-text';
         renderReferences(body, text, (path) => {
-          if (workspaceId)
-            ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+          if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path });
         });
       }
       bubble.append(body);
@@ -385,6 +382,7 @@ export function createMessageView(
           if (execution.length) {
             const group = retain('execution:' + row.id, undefined, () => {
               const node = recordRow('Execution details', document.createElement('div'));
+              node.open = true;
               node.classList.add('execution-group');
               return node;
             });

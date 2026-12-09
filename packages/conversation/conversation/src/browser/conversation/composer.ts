@@ -54,8 +54,8 @@ export function createComposer(ctx: Context, root: HTMLElement, editor: PromptEd
   );
   const render = () => {
     const current = model.draft();
-    const scope = ctx.miniSelection.scope();
-    const identity = JSON.stringify(scope);
+    const { selectedWorkspace, activeConversation } = ctx.miniSelection;
+    const identity = JSON.stringify([selectedWorkspace, activeConversation]);
     if (
       previousScope === identity &&
       files.length === current.attachments.length &&
@@ -77,19 +77,10 @@ export function createComposer(ctx: Context, root: HTMLElement, editor: PromptEd
     attachmentList.replaceChildren(
       ...files.map(({ file, controller, key }, index) => {
         const size = decodedSize(file.data);
-        const resource: PreviewResource | undefined = scope
-          ? {
-              kind: 'memory',
-              ...scope,
-              ...file,
-              key,
-              size,
-              signal: controller.signal,
-            }
-          : undefined;
+        const resource: PreviewResource = { kind: 'memory', ...file, key, size, signal: controller.signal };
         const wrapper = document.createElement('div');
         wrapper.className = 'attachment';
-        const card = attachmentView(ctx, { ...file, size }, resource, () => file.data);
+        const card = attachmentView(ctx, { ...file, size }, resource, selectedWorkspace, () => file.data);
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'icon-button';

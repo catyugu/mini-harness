@@ -6,7 +6,7 @@ export type { SessionEntry, SessionRecord };
 
 export type SessionIdentity = Pick<SessionRecord, 'id' | 'workspaceId'>;
 
-export const sessionCatalogVersion = 2;
+export const sessionCatalogVersion = 3;
 
 export interface SessionCatalog {
   readonly version: typeof sessionCatalogVersion;
@@ -44,13 +44,8 @@ export interface SessionPersistence {
   /** Open the sole writer, validating the recovered prefix before accepting any writes. */
   openWriter(session: SessionRecord, validate: ValidateHistory): SessionWriter;
 
-  /** Persist original bytes whose content identity Sessions has verified. */
-  storeAttachments(session: SessionRecord, files: readonly SessionAttachment[]): void;
-  /** Return original bytes for a content identity. Sessions verifies the returned bytes. */
-  readAttachment(session: SessionRecord, id: string): Buffer | undefined;
-
   checkRemoval(session: SessionIdentity): void;
-  /** Remove the history and attachments. Safe to repeat after partial cleanup. */
+  /** Remove the history. Safe to repeat after partial cleanup. */
   remove(session: SessionIdentity): void;
 }
 

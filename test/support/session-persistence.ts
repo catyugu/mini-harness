@@ -1,6 +1,9 @@
 import type { Plugin } from 'mini-harness/cordis';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { TestContext } from 'node:test';
 import type {
-  SessionAttachment,
   SessionCatalog,
   SessionIdentity,
   SessionPersistence,
@@ -9,9 +12,8 @@ import type {
 } from '@mini-harness/sessions/persistence';
 
 export class MemorySessionPersistence implements SessionPersistence {
-  private catalog: SessionCatalog = { version: 2, sessions: [] };
+  private catalog: SessionCatalog = { version: 3, sessions: [] };
   private readonly histories = new Map<string, SessionEntry[]>();
-  private readonly attachments = new Map<string, Map<string, Buffer>>();
 
   loadCatalog() {
     return structuredClone(this.catalog);
@@ -45,23 +47,17 @@ export class MemorySessionPersistence implements SessionPersistence {
     };
   }
 
-  storeAttachments(session: SessionRecord, files: readonly SessionAttachment[]) {
-    const attachments = this.attachments.get(session.id) ?? new Map<string, Buffer>();
-    for (const { id, bytes } of files) attachments.set(id, Buffer.from(bytes));
-    this.attachments.set(session.id, attachments);
-  }
-
-  readAttachment(session: SessionRecord, id: string) {
-    const bytes = this.attachments.get(session.id)?.get(id);
-    return bytes && Buffer.from(bytes);
-  }
-
   checkRemoval() {}
 
   remove({ id }: SessionIdentity) {
     this.histories.delete(id);
-    this.attachments.delete(id);
   }
+}
+
+export function sessionPaths(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), 'mini-harness-test-uploads-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return { home: root, cwd: root };
 }
 
 const plugin: Plugin.Object = {

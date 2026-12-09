@@ -22,7 +22,7 @@ function setupRoutes(ctx: Context) {
         throw new DomainError('not_found', 'Conversation not found');
       await ctx.harnessProfileScopes.resolve(`session:${sessionId}`, signal);
       signal.throwIfAborted();
-      return skills.list(sessions.workspacePath(sessionId));
+      return skills.list(sessions.workingDirectory(sessionId));
     }
     return skills.list(workspaces.resolveRoot(workspace.path, workspace.id));
   });

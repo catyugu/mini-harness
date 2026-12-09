@@ -1,10 +1,10 @@
 import { refreshOnFileChange } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { renderMarkdown } from '@mini-harness/ui-markdown';
-import { button, iconButton, setIconButtonContent } from '@mini-harness/ui-components';
+import { button, dialog as uiDialog, iconButton, setIconButtonContent } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '../shared/content.ts';
-import { type PreviewPlacement, type PreviewResource } from './api.ts';
+import { previewTarget, type PreviewResource } from './api.ts';
 import { copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { mediaDialog, mediaElement } from './media.ts';
 import { bindMarkdownNavigation, workspaceLinkIcon } from './navigation.ts';
@@ -37,7 +37,7 @@ function downloadButton(ctx: Context, resource: PreviewResource, signal: AbortSi
   return download;
 }
 
-function sidebar(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
+function fileContent(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
   const name = nameOf(resource);
   const root = document.createElement('section');
   const toolbar = document.createElement('header');
@@ -68,7 +68,7 @@ function sidebar(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
       const target = path.startsWith('/')
         ? '.' + path
         : resource.path.slice(0, resource.path.lastIndexOf('/') + 1) + path;
-      ctx.miniFilePreview.open({ ...resource, path: target }, 'sidebar');
+      ctx.miniFilePreview.open({ ...resource, path: target });
     },
     report(message) {
       status.textContent = message;
@@ -193,14 +193,14 @@ function setup(ctx: Context) {
           typeof name === 'string' &&
           typeof mimeType === 'string'
         )
-          return { kind, workspaceId, sessionId, id, name, mimeType };
+          return { kind, sessionId, id, name, mimeType };
       },
     },
     title: nameOf,
-    create: (resource, _workspaceId, signal) => sidebar(ctx, resource, signal),
+    create: (resource, _workspaceId, signal) => fileContent(ctx, resource, signal),
   });
-  let active: ReturnType<typeof mediaDialog> | undefined;
-  function open(resource: PreviewResource, placement: PreviewPlacement) {
+  let active: AbortController | undefined;
+  function open(resource: PreviewResource, owner?: string) {
     if (lifetime.aborted) return;
     if (resource.kind === 'workspace') {
       if (resource.path.endsWith('/')) {
@@ -212,10 +212,10 @@ function setup(ctx: Context) {
       }
       resource = { ...resource, path: normalizeWorkspacePath(resource.path) };
     }
-    const workspaceId = resource.workspaceId;
+    const target = previewTarget(resource, owner);
     const signal = resource.kind === 'memory' ? AbortSignal.any([lifetime, resource.signal]) : lifetime;
     if (signal.aborted) return;
-    if (placement === 'sidebar') {
+    if (target.kind === 'tab') {
       const key =
         resource.kind === 'workspace'
           ? resource.path
@@ -223,7 +223,7 @@ function setup(ctx: Context) {
             ? resource.sessionId + ':' + resource.id
             : resource.key;
       tab.open({
-        owner: workspaceId,
+        owner: target.owner,
         key: resource.kind + ':' + key,
         data: resource,
         signal: resource.kind === 'memory' ? signal : undefined,
@@ -231,20 +231,39 @@ function setup(ctx: Context) {
       return;
     }
 
-    active?.close();
-    const dialog = (active = mediaDialog(nameOf(resource), signal));
-    dialog.signal.addEventListener(
+    active?.abort();
+    const controller = (active = new AbortController());
+    const viewSignal = AbortSignal.any([signal, controller.signal]);
+    viewSignal.addEventListener(
       'abort',
       () => {
-        if (active === dialog) active = undefined;
+        if (active === controller) active = undefined;
       },
       { once: true },
     );
-    dialog.signal.addEventListener(
+    viewSignal.addEventListener(
       'abort',
-      ctx.on('layout/tab-scope-changed', () => dialog.close()),
+      ctx.on('layout/tab-scope-changed', () => controller.abort()),
       { once: true },
     );
+    if (target.kind === 'dialog') {
+      const modal = uiDialog(nameOf(resource), fileContent(ctx, resource, viewSignal));
+      modal.classList.add('file-preview-dialog');
+      modal.addEventListener('close', () => controller.abort(), { once: true });
+      viewSignal.addEventListener(
+        'abort',
+        () => {
+          modal.close();
+          modal.remove();
+        },
+        { once: true },
+      );
+      document.body.append(modal);
+      modal.showModal();
+      return;
+    }
+    const dialog = mediaDialog(nameOf(resource), viewSignal);
+    dialog.signal.addEventListener('abort', () => controller.abort(), { once: true });
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     const actionStatus = fileActionStatus();

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stringify } from 'yaml';
-import { writeJson, writeText } from '@mini-harness/platform/json';
+import { writeJson, writeAtomic } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import { exportProfile, readProfile } from '@mini-harness/cordis-include/plugin/profile-include';
 
@@ -31,7 +31,7 @@ function createProfile(name: string, paths: Paths, contents: string) {
     throw new Error('Profile already exists: ' + name);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   writeJson(manifest, { name: 'mini-harness-profile-' + name.toLowerCase(), private: true, type: 'module' });
-  writeText(join(directory, configFile), contents);
+  writeAtomic(join(directory, configFile), contents);
   return directory;
 }
 

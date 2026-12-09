@@ -19,7 +19,6 @@ export function setup(ctx: Context) {
     if (!invocation) return;
     const [first, ...rest] = content;
     const instruction = { type: 'text' as const, text: invocation.instruction };
-    // Keep text attachments appended to the original text during input preparation.
     if (first?.type === 'text' && first.text.startsWith(original.userText)) {
       const text = invocation.task + first.text.slice(original.userText.length);
       return text ? [{ ...first, text }, ...rest, instruction] : [...rest, instruction];
@@ -29,7 +28,7 @@ export function setup(ctx: Context) {
   const skillPrompt: PromptSection = {
     id: 'skills',
     order: 400,
-    render: ({ cwd }) => loader.prompt(typeof cwd === 'string' ? cwd : undefined),
+    render: ({ cwd }) => loader.prompt(cwd),
   };
   ctx.harnessPrompt.register(skillPrompt);
   ctx.harnessTools.register({
@@ -46,7 +45,7 @@ export function setup(ctx: Context) {
         ),
         async execute({ name }, { signal }) {
           signal.throwIfAborted();
-          const skill = await loader.load(sessions.workspacePath(sessionId), name);
+          const skill = await loader.load(sessions.workingDirectory(sessionId), name);
           signal.throwIfAborted();
           return {
             state: 'finished',

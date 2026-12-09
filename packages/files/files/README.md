@@ -4,16 +4,17 @@ Files supplies agent file tools, a browser directory tree and `@` path completio
 
 ## Usage and activation
 
-The shipped Profile enables the `files` entry. Users can disable it in Plugins. When a conversation has a workspace, its model can use the registered tools:
+The shipped Profile enables the `files` entry. Users can disable it in Plugins. All tools work with or without a workspace. Relative paths resolve from the conversation's working directory (the workspace root or the application's startup directory):
 
-| Tool    | Observable behavior                                                                                                                                                        |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read`  | Read UTF-8 text with 1-based line offsets, or a supported image. Directories produce a message directing the caller to `ls`.                                               |
-| `write` | Create or replace a UTF-8 file and create missing parent directories.                                                                                                      |
-| `edit`  | Apply an ordered list of exact replacements. Each `oldText` must occur exactly once in the current intermediate text; all replacements are checked before the final write. |
-| `ls`    | List directory entries.                                                                                                                                                    |
-| `find`  | Find workspace-relative paths by glob.                                                                                                                                     |
-| `grep`  | Search UTF-8 files with a literal or RE2 pattern.                                                                                                                          |
+| Tool         | Observable behavior                                                                                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read`       | Read UTF-8 text by path, with 1-based line offsets. Directories direct the caller to `ls`.                                                                                 |
+| `read_image` | Read a supported image by path.                                                                                                                                            |
+| `write`      | Create or replace a UTF-8 file and create missing parent directories.                                                                                                      |
+| `edit`       | Apply an ordered list of exact replacements. Each `oldText` must occur exactly once in the current intermediate text; all replacements are checked before the final write. |
+| `ls`         | List directory entries.                                                                                                                                                    |
+| `find`       | Find paths relative to the working directory by glob.                                                                                                                      |
+| `grep`       | Search UTF-8 files with a literal or RE2 pattern.                                                                                                                          |
 
 The [tool definitions](src/server/tools.ts) own the argument schemas and limits. For example, `read` accepts `{ "path": "README.md", "offset": 1, "limit": 80 }`, and `edit` accepts `{ "path": "notes.txt", "edits": [{ "oldText": "draft", "newText": "reviewed" }] }`. `write` and `edit` declare `access: 'normal'`; read and search tools are available in both modes.
 
@@ -21,9 +22,9 @@ The browser entry registers a workspace-owned directory tab, composer path compl
 
 ## Policy and extension points
 
-The base plugin requires File Access, application paths, Sessions and Tools. Each tool factory resolves the conversation's workspace and looks up `harnessFileAccess` through the caller's scoped Context. Missing workspaces hide the tools; a missing selected provider produces an unavailable error.
+The base plugin requires File Access, application paths, Sessions and Tools. Each invocation resolves `harnessFileAccess` through the caller's scoped Context, rather than capturing a possibly replaced provider when advertising tools.
 
-Agent `read` and `ls` use the selected provider's native filesystem access. Absolute paths are accepted, and relative paths resolve from the workspace. Writes, edits, search, the browser tree and path completion use a workspace view that excludes the application's private state directory. Search respects `.gitignore`, skips link traversal and uses bounded traversal and output. [File Access](../file-access/README.md) defines link behavior. UTF-8 text validation, supported image detection, truncation and search budgets live in [tools.ts](src/server/tools.ts) and [search.ts](src/server/search.ts).
+Agent `read`, `read_image` and `ls` use the selected provider's native filesystem access. Absolute paths are accepted. Writes, edits and search stay inside the working directory and exclude the application's private state directory. The browser tree and path completion retain their workspace view. Search respects `.gitignore`, skips link traversal and uses bounded traversal and output. [File Access](../file-access/README.md) defines link behavior. UTF-8 text validation, supported image detection, truncation and search budgets live in [tools.ts](src/server/tools.ts) and [search.ts](src/server/search.ts).
 
 The `files-web` adapter consumes the Files service. It serves `/api/workspaces/:id/files/tree` and `/api/workspaces/:id/files/search` and publishes the browser module. The routes use the same prepared workspace/session scope and File Access provider as other workspace views. Successful mutations emit `workspace/files-changed`. The Workspaces Web adapter turns those events into `files` projection revisions.
 

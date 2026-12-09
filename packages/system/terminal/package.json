@@ -14,7 +14,6 @@
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/process": "workspace:*",
-    "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tool-policy": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",

@@ -193,8 +193,7 @@ Below display math`,
     ]);
     const intermediateLink = execution.getByRole('link', { name: 'intermediate file' });
     await expect(executionHeader).toHaveText('Execution details');
-    await expect(intermediateLink).toBeHidden();
-    await executionHeader.click();
+    await expect(intermediateLink).toBeVisible();
     await intermediateLink.click();
     await expect(
       page.getByRole('complementary', { name: 'Workspace panel' }).getByText('Assistant link preview'),
@@ -297,9 +296,8 @@ Below display math`,
   await expect(sampleTab).toHaveAttribute('aria-selected', 'true');
   await page.reload();
   await expect(markdown).toBeVisible();
-  await expect(execution).toHaveJSProperty('open', false);
+  await expect(execution).toHaveJSProperty('open', true);
   await expect(executionHeader).toHaveText('Execution details');
-  await executionHeader.click();
   await expect(execution.getByRole('link', { name: 'intermediate file' })).toBeVisible();
 
   const prompt = page.getByRole('textbox', { name: 'Message' });
@@ -372,7 +370,6 @@ test('keeps process cards open when parallel tools finish out of order', async (
   try {
     await expect(cards.filter({ hasText: 'Running' })).toHaveCount(2);
     await expect(namesInOrder).toHaveText(['first probe', 'second probe']);
-    await execution.locator(':scope > summary').click();
     await first.locator('summary').click();
     writeFileSync(join(root, 'second_probe'), '');
     await expect(namesInOrder).toHaveText(['second probe', 'first probe']);

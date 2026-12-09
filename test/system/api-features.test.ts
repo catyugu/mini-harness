@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { runTool } from '@mini-harness/tools/execution';
 import type { AddressInfo } from 'node:net';
 
 import { fixture } from '../support/api-fixture.ts';
@@ -126,7 +128,8 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   );
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   assert.deepEqual((await request('/models')).body.recent, model);
-  assert.match(JSON.stringify(mock.requests.at(-1)), /ATTACHED CONTENT/);
+  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /ATTACHED CONTENT/);
+  assert.match(JSON.stringify(mock.requests.at(-1)), /note\.md/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /image_url/);
   const history = (await request('/sessions/' + session.id + '/history')).body;
   const user = history.timeline.find((message: { role: string }) => message.role === 'user');
@@ -232,12 +235,23 @@ test('a trusted gateway can forward plugin routes without an additional host all
   assert.equal((await send('/api/shutdown', headers)).status, 403);
 });
 
-test('unbound conversations can run, persist attachments and be deleted without workspace tools', async (t) => {
-  const { request, finish } = await fixture(t);
+test('unbound conversations use the startup directory and read committed uploads', async (t) => {
+  const bytes = Buffer.from('workspace-free attachment');
+  const data = bytes.toString('base64');
+  const attachmentId = createHash('sha256').update(bytes).digest('hex');
+  let path = '';
+  const { request, finish, mock, app, paths } = await fixture(t, ({ messages }) => {
+    if (messages.at(-1)?.role === 'tool') return 'Read complete';
+    const prompt = messages.find(({ role }) => role === 'system')?.content ?? '';
+    const match = /Original uploads are stored in ("(?:[^"\\]|\\.)*")/.exec(prompt);
+    assert.ok(match, 'The model must receive the upload directory');
+    path = join(JSON.parse(match[1]!), attachmentId);
+    return { tool: 'read', args: { path } };
+  });
   const { body: session, status } = await request('/sessions', 'POST', { workspaceId: null });
   assert.equal(status, 201);
   assert.equal(session.workspaceId, null);
-  const data = Buffer.from('workspace-free attachment').toString('base64');
+  writeFileSync(join(paths.cwd, 'AGENTS.md'), 'Startup directory instructions');
   const started = await request('/sessions/' + session.id + '/runs', 'POST', {
     target: { leafId: null },
     message: 'Read attachment',
@@ -246,7 +260,27 @@ test('unbound conversations can run, persist attachments and be deleted without 
   assert.equal(started.status, 202, JSON.stringify(started.body));
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   const { body: history } = await request('/sessions/' + session.id + '/history');
-  const id = history.timeline.find((message: { role: string }) => message.role === 'user').attachments[0].id;
-  assert.deepEqual((await request('/sessions/' + session.id + '/attachments/' + id)).body, { data });
-  assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id] })).status, 200);
+  assert.match(JSON.stringify(mock.requests[0]), /Startup directory instructions/);
+  assert.match(JSON.stringify(mock.requests[0]), new RegExp(attachmentId));
+  assert.doesNotMatch(JSON.stringify(mock.requests[0]), /workspace-free attachment/);
+  assert.match(JSON.stringify(mock.requests.at(-1)), /workspace-free attachment/);
+
+  const { harnessSessions: sessions, harnessTools: tools } = app.runtime.ctx;
+  const write = tools
+    .list({ resourceId: session.id, scope: sessions.runScope(session.id) })
+    .find(({ name }) => name === 'write');
+  assert.ok(write);
+  await runTool(write, 'unbound-write', { path: 'created.txt', content: 'written' });
+  assert.equal(readFileSync(join(paths.cwd, 'created.txt'), 'utf8'), 'written');
+  const fork = await sessions.fork({ sessionId: session.id, entryId: history.leafId });
+  const sourcePath = path;
+  const continued = await request('/sessions/' + fork.id + '/runs', 'POST', {
+    target: { leafId: history.leafId },
+    message: 'Read again',
+  });
+  assert.equal(continued.status, 202);
+  assert.equal((await finish(fork.id)).body.run.state, 'completed');
+  assert.notEqual(path, sourcePath);
+  assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
+  assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id, fork.id] })).status, 200);
 });

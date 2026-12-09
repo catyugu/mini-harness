@@ -2,6 +2,7 @@ import type { Context } from 'mini-harness/cordis';
 
 export interface PromptContext {
   readonly signal: AbortSignal;
+  readonly cwd: string;
   readonly [field: string]: unknown;
 }
 

@@ -7,7 +7,7 @@ Input defines user-message and attachment contracts and validates submitted cont
 The browser-safe `mini-harness/input` export exposes the types in [message.ts](src/message.ts):
 
 - `Attachment`: a name, MIME type and canonical base64 payload submitted by a client.
-- `StoredAttachment`: the original name, MIME type, SHA-256 identity and byte count of a stored upload.
+- `StoredAttachment`: the original name, normalized MIME type, SHA-256 identity and byte count of a stored upload.
 - `PreparedMessage`: original user text and stored upload metadata.
 - `InputSource`: identifies user, agent, plugin and task input for preparation hooks.
 - `AcceptedInput`: the `runs/input-accepted` event carries the durable input identity, source, requested model and effective model.
@@ -26,9 +26,9 @@ Pass this array with the message to the [Conversation Execution API](../conversa
 
 [prepare.ts](src/prepare.ts) validates the entire input and returns model-visible text, image blocks, original presentation metadata and original bytes keyed by a SHA-256 content identity. The function itself does not create files. Sessions persists those validated bytes and returns the model/presentation portion to its caller.
 
-The current contract accepts at most eight attachments, up to 6 MiB each and 12 MiB combined. Text is bounded to 200,000 characters; an empty message requires an attachment. Attachment names, base64 encoding and MIME data are validated, and PNG, JPEG, GIF and WebP images must match their expected file signatures. Validation failures use the shared `invalid_input` operational error.
+The current contract accepts at most eight attachments, up to 6 MiB each and 12 MiB combined. Text is bounded to 200,000 characters; an empty message requires an attachment. Attachment names and base64 encoding are validated. PNG, JPEG, GIF and WebP are recognized from their bytes and use the detected MIME type; an invalid claimed supported image is rejected. Validation failures use the shared `invalid_input` operational error.
 
-Small valid UTF-8 text attachments are included in model text. Supported images become image blocks. For other uploads, model input gives the stored ID and describes access through Shell’s `attachmentIds` argument. The byte and type checks in the source are authoritative; this package does not decode arbitrary documents or execute attachment content.
+Model text includes an ordered index of all attachments. Supported images additionally become image blocks in upload order. Other files are never inlined. Model requests identify the current session's upload directory; each index ID names an actual file in that directory. The byte and type checks in the source are authoritative; this package does not decode documents or execute attachment content.
 
 Preparation preserves the submitted user text for display independently from augmented model input. It does not select a model or decide whether that model accepts images. The execution strategy applies the selected model's capabilities and persists the accepted input through Sessions.
 

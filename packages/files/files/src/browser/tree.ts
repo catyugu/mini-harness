@@ -103,7 +103,7 @@ function fileEntry(ctx: Context, scope: WorkspaceView, path: string, label: stri
   const preview = ctx.get('miniFilePreview');
   row.disabled = !preview;
   row.onclick = () =>
-    ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId: scope.workspaceId, path }, 'sidebar');
+    ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId: scope.workspaceId, path });
   row.append(icon(fileIcon(path)));
   const name = document.createElement('span');
   name.textContent = label;

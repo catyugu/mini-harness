@@ -386,7 +386,7 @@ test('request recovery offloads historical images and preserves pending input an
     t,
     ({ messages }) => {
       assert.ok(!summary(messages.at(-1)?.content), 'Automatic compaction is disabled');
-      const text = messages.at(-1)?.content;
+      const text = messages.at(-1)?.content?.split('\n\nAttachments (upload order):\n')[0];
       if (text === 'Always overflow') return { overflow: 'context' };
       if ((text === 'image' || text === 'context') && !rejectedInputs.has(text)) {
         rejectedInputs.add(text);

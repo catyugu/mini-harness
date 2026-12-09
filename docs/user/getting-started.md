@@ -36,7 +36,7 @@ The workspace panel has separate **Workspace files** and **Git changes** entries
 
 ## Send messages and attachments
 
-A new conversation stays a draft until its first send. Paste images, drop files, choose the attachment button or type `/file` to add uploads. A message accepts up to 8 files, 6 MiB each and 12 MiB total. Image-capable models receive supported images; eligible UTF-8 text files up to 1 MiB are included in model context. [Input](../../packages/conversation/input/README.md) defines the file eligibility rules. Shell commands can request uploads by ID in `attachmentIds` and read the copies from `MINI_HARNESS_ATTACHMENTS`. Uploads belong to the conversation and are deleted with it.
+A new conversation stays a draft until its first send. Paste images, drop files, choose the attachment button or type `/file` to add uploads. A message accepts up to 8 files, 6 MiB each and 12 MiB total. Models receive an ordered attachment index; supported images are also sent in upload order. Other files are read on demand using their actual stored paths, which the model can access through ordinary file and terminal tools. File and terminal tools use the startup directory when a conversation has no workspace. Uploads belong to the conversation and are deleted with it.
 
 Use `@` to reference a workspace file without copying it, and `/` to discover skills and commands. Click an attachment or workspace reference to preview it. Reference text remains in the message; a workspace reference opens the current file rather than a stored snapshot.
 
@@ -74,8 +74,8 @@ Place a skill in a directory containing `SKILL.md`, then use `/skill:name` to at
 
 1. `~/.agents/skills/`
 2. `~/.mini-harness/skills/` or `$MINI_HARNESS_HOME/skills/`
-3. `<workspace>/.agents/skills/`
-4. `<workspace>/.mini-harness/skills/`
+3. `<working-directory>/.agents/skills/`
+4. `<working-directory>/.mini-harness/skills/`
 
 Skill directories and instruction files may be links to locations outside the workspace. The agent can use `read` and `ls` with explicit paths to reach referenced resources. Review their targets and instructions before loading them. Native prompts also read regular, unlinked `AGENTS.md` files in the configuration directory and workspace root. Reads and discovery are bounded; see [Skills](../../packages/skills/README.md) for the file format and limits.
 

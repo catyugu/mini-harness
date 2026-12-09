@@ -161,19 +161,12 @@ test('history and deletion reject symlinks and hardlinks outside managed storage
   assert.ok(existsSync(file + '.old'));
 });
 
-test('missing histories stay absent and attachment cleanup is repeatable', (t) => {
+test('missing histories stay absent and cleanup is repeatable', (t) => {
   const { file, session, persistence } = fixture(t);
   persistence.recoverHistory(session, (entries) => assert.deepEqual(entries, []));
   assert.deepEqual(persistence.readHistory(session), []);
-  assert.equal(existsSync(file), false);
-  const bytes = Buffer.from([0, 1, 2]);
-  const id = createHash('sha256').update(bytes).digest('hex');
-  persistence.storeAttachments(session, [{ id, bytes }]);
-  assert.deepEqual(persistence.readAttachment(session, id), bytes);
-  writeFileSync(join(file.slice(0, -'.jsonl'.length), 'attachments', id), 'corruption');
-  assert.throws(() => persistence.storeAttachments(session, [{ id, bytes }]), /does not match/);
   persistence.checkRemoval(session);
   persistence.remove(session);
   persistence.remove(session);
-  assert.equal(persistence.readAttachment(session, id), undefined);
+  assert.equal(existsSync(file), false);
 });

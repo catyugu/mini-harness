@@ -65,6 +65,7 @@ export interface Sessions {
   runScope(id: string): ScopeKey | undefined;
   list(workspaceId?: string | null): SessionRecord[];
   workspacePath(id: string): string | undefined;
+  workingDirectory(id: string): string;
   /** Immediate owner first, root last. */
   ancestors(id: string): SessionRecord[];
   descendants(ids: string[]): string[];
@@ -94,6 +95,7 @@ export interface Sessions {
   /** Admit new work with assertAvailable. Active work may use its open log while draining. */
   log(id: string): SessionLogPort;
   storeAttachments(id: string, files: readonly SessionAttachment[]): void;
+  attachmentDirectory(id: string): string | undefined;
   /** Reads original bytes referenced by a committed record in this conversation. */
   readAttachment(id: string, attachmentId: string): Buffer | undefined;
 }

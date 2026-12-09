@@ -13,7 +13,7 @@ import {
 } from 'mini-harness/cordis';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
-import { writeText } from '@mini-harness/platform/json';
+import { writeAtomic } from '@mini-harness/platform/json';
 import { resolveModule } from '@mini-harness/platform/modules';
 import {
   inProfileLifecycle,
@@ -334,7 +334,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         const candidate = derive(next);
         await composition.children(ctx, serverEntries(candidate), () => {
           checkRequiredEntries(ctx, candidate);
-          writeText(user.file, stringify(next.layer));
+          writeAtomic(user.file, stringify(next.layer));
           user = next;
           accepted = candidate;
         });

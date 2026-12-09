@@ -8,17 +8,13 @@ function sizeLabel(size: number) {
   return Number(value.toFixed(value < 10 ? 1 : 0)) + ' ' + unit;
 }
 
-export function fileCard(file: Pick<StoredAttachment, 'name' | 'mimeType' | 'size'>, clickable = false) {
+export function fileCard(file: Pick<StoredAttachment, 'name' | 'size'>, clickable = false) {
   const card = document.createElement(clickable ? 'button' : 'div');
   card.className = 'file-card';
   if (card instanceof HTMLButtonElement) card.type = 'button';
   const symbol = document.createElement('span');
   symbol.className = 'file-card-icon';
-  const pdf = file.mimeType === 'application/pdf' || /\.pdf$/i.test(file.name);
-  if (pdf) {
-    symbol.classList.add('pdf');
-    symbol.textContent = 'PDF';
-  } else symbol.append(icon('file'));
+  symbol.append(icon('file'));
   symbol.setAttribute('aria-hidden', 'true');
   const meta = document.createElement('span');
   meta.className = 'file-card-meta';
@@ -27,7 +23,7 @@ export function fileCard(file: Pick<StoredAttachment, 'name' | 'mimeType' | 'siz
   name.title = file.name;
   const detail = document.createElement('small');
   const extension = file.name.match(/\.([a-z0-9]{1,10})$/i)?.[1].toUpperCase();
-  detail.textContent = (pdf ? 'PDF' : (extension ?? 'FILE')) + ' · ' + sizeLabel(file.size);
+  detail.textContent = (extension ?? 'FILE') + ' · ' + sizeLabel(file.size);
   meta.append(name, detail);
   card.append(symbol, meta);
   return card;

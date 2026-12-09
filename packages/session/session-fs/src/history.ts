@@ -14,7 +14,7 @@ import {
 import { dirname } from 'node:path';
 import { logHeader, checkedEntry, digest, sessionLogVersion } from '@mini-harness/sessions/jsonl';
 import type { SessionEntry, SessionRecord, SessionWriter } from '@mini-harness/sessions/persistence';
-import { syncDirectory } from './storage.ts';
+import { syncDirectory } from '@mini-harness/platform/json';
 
 interface RecordAddress {
   offset: number;

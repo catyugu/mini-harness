@@ -4,7 +4,7 @@ import type { Sessions } from '@mini-harness/sessions/records';
 import { resolve } from 'node:path';
 import type { Context } from 'mini-harness/cordis';
 import { fileTools } from './tools.ts';
-import { WorkspaceSearch } from './search.ts';
+import { FileSearch } from './search.ts';
 import { containsPath } from '@mini-harness/platform/paths';
 import { realpathSync } from 'node:fs';
 
@@ -15,21 +15,22 @@ export function setup(ctx: Context) {
   for (const [name, bind] of Object.entries(fileTools)) {
     ctx.harnessTools.register({
       name,
-      visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
       resolve(id, caller) {
-        const root = sessions.workspacePath(id);
-        const workspaceId = sessions.get(id)?.workspaceId;
-        if (!root || !workspaceId) throw new DomainError('not_found', 'Conversation workspace not found');
-        const access = () => {
-          const files = caller.get('harnessFileAccess');
-          if (!files) throw new DomainError('unavailable', 'File access is unavailable');
-          return files;
-        };
+        const cwd = sessions.workingDirectory(id);
         return bind({
-          cwd: root,
-          access: () => rootedFileAccess(access(), root, { exclude: (path) => containsPath(state, path) }),
-          explicit: () => explicitFileReader(access(), root),
-          changed: () => ctx.emit('workspace/files-changed', workspaceId),
+          cwd,
+          access() {
+            const files = caller.get('harnessFileAccess');
+            if (!files) throw new DomainError('unavailable', 'File access is unavailable');
+            return {
+              rooted: rootedFileAccess(files, cwd, { exclude: (path) => containsPath(state, path) }),
+              explicit: explicitFileReader(files, cwd),
+            };
+          },
+          changed: () => {
+            const workspaceId = sessions.get(id)?.workspaceId;
+            if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
+          },
         });
       },
     });
@@ -39,7 +40,7 @@ export function setup(ctx: Context) {
     async tree({ files, root }, path) {
       return (await files.entries(resolve(root, path))).filter(({ name }) => name !== '.git');
     },
-    search: ({ files, root }, query, signal) => new WorkspaceSearch(root, files).searchFiles(query, signal),
+    search: ({ files, root }, query, signal) => new FileSearch(root, files).searchFiles(query, signal),
   });
 }
 
@@ -56,7 +57,7 @@ declare module 'mini-harness/cordis' {
         workspace: WorkspaceFiles,
         query: string,
         signal: AbortSignal,
-      ): ReturnType<WorkspaceSearch['searchFiles']>;
+      ): ReturnType<FileSearch['searchFiles']>;
     };
   }
 }

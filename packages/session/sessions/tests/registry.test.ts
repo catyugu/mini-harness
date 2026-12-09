@@ -1,8 +1,10 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { Context } from 'mini-harness/cordis';
 import assert from 'node:assert/strict';
-import { MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
+import { sessionPaths, MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionChange } from '../src/records.ts';
 import type { SessionCatalog, SessionEntry, SessionIdentity, SessionRecord } from '../src/persistence.ts';
@@ -18,27 +20,35 @@ const record = (workspaceId: string | null, overrides: Partial<SessionRecord> = 
   ...overrides,
 });
 
-test('catalog startup rejects old formats, invalid identity and ownership, and malformed cleanup', () => {
+test('catalog startup rejects old formats, invalid identity and ownership, and malformed cleanup', (t) => {
+  const paths = sessionPaths(t);
   const persistence = new MemorySessionPersistence();
-  const previous = { version: 1, sessions: [record(null)] };
+  const previous = { version: 2, sessions: [record(null)] };
   persistence.commitCatalog(previous as unknown as SessionCatalog);
   assert.throws(
-    () => new SessionRegistry(new Context(), persistence),
+    () => new SessionRegistry(new Context(), persistence, paths),
     /Unsupported conversation catalog version/,
   );
   assert.deepEqual(persistence.loadCatalog(), previous);
-  persistence.commitCatalog({ version: 2, sessions: [record(null), record(null)] });
-  assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid conversation index/);
+  persistence.commitCatalog({ version: 3, sessions: [record(null), record(null)] });
+  assert.throws(() => new SessionRegistry(new Context(), persistence, paths), /Invalid conversation index/);
   persistence.commitCatalog({
-    version: 2,
+    version: 3,
     sessions: [record(null, { ownerId: '22222222-2222-4222-8222-222222222222' })],
   });
-  assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid conversation ancestry/);
-  persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)] });
-  assert.throws(() => new SessionRegistry(new Context(), persistence), /Invalid session cleanup journal/);
+  assert.throws(
+    () => new SessionRegistry(new Context(), persistence, paths),
+    /Invalid conversation ancestry/,
+  );
+  persistence.commitCatalog({ version: 3, sessions: [record(null)], pendingCleanup: [record(null)] });
+  assert.throws(
+    () => new SessionRegistry(new Context(), persistence, paths),
+    /Invalid session cleanup journal/,
+  );
 });
 
 test('journaled subtree deletion resumes after partial cleanup', async (t) => {
+  const paths = sessionPaths(t);
   const unrelated = record(null);
   const ownerId = '33333333-3333-4333-8333-333333333333';
   const child = record(null, { id: '22222222-2222-4222-8222-222222222222', ownerId });
@@ -54,29 +64,31 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
     }
   }
   const persistence = new InterruptedRemoval();
-  persistence.commitCatalog({ version: 2, sessions: [parent, child, unrelated] });
+  persistence.commitCatalog({ version: 3, sessions: [parent, child, unrelated] });
   const bytes = Buffer.from('attachment awaiting cleanup');
   const id = createHash('sha256').update(bytes).digest('hex');
-  persistence.storeAttachments(child, [{ id, bytes }]);
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, persistence);
+  const sessions = new SessionRegistry(ctx, persistence, paths);
+  sessions.storeAttachments(child.id, [{ id, bytes }]);
+  const directory = sessions.attachmentDirectory(child.id)!;
   await assert.rejects(sessions.delete([parent.id]), /Interrupted cleanup/);
   sessions.dispose();
-  assert.deepEqual(persistence.readAttachment(child, id), bytes);
+  assert.deepEqual(readFileSync(join(directory, id)), bytes);
 
   const forgotten: string[] = [];
-  const restored = new SessionRegistry(new Context(), persistence, async (keys) => {
+  const restored = new SessionRegistry(new Context(), persistence, paths, async (keys) => {
     forgotten.push(...keys);
   });
   t.after(() => restored.dispose());
   await restored.recoverCleanup();
   assert.deepEqual(restored.list(), [unrelated]);
   assert.deepEqual(forgotten, ['session:' + parent.id, 'session:' + child.id]);
-  assert.equal(persistence.readAttachment(child, id), undefined);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [unrelated] });
+  assert.equal(existsSync(directory), false);
+  assert.deepEqual(persistence.loadCatalog(), { version: 3, sessions: [unrelated] });
 });
 
 test('an uncertain write suppresses the commit and recovers the persisted leaf on reopen', async (t) => {
+  const paths = sessionPaths(t);
   class UncertainWrite extends MemorySessionPersistence {
     override openWriter(...args: Parameters<MemorySessionPersistence['openWriter']>) {
       const writer = super.openWriter(...args);
@@ -90,7 +102,7 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
     }
   }
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, new UncertainWrite());
+  const sessions = new SessionRegistry(ctx, new UncertainWrite(), paths);
   t.after(() => sessions.dispose());
   const session = await sessions.create();
   assert.equal(sessions.modifiedAt(session), session.createdAt);
@@ -114,6 +126,7 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
 });
 
 test('a lost catalog acknowledgement blocks mutations until the catalog is reloaded', async (t) => {
+  const paths = sessionPaths(t);
   let loseAcknowledgement = false;
   class UncertainCatalog extends MemorySessionPersistence {
     override commitCatalog(catalog: SessionCatalog) {
@@ -126,7 +139,7 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
   }
   const persistence = new UncertainCatalog();
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, persistence);
+  const sessions = new SessionRegistry(ctx, persistence, paths);
   const { id } = await sessions.create({ title: 'Original title' });
   const changes: SessionChange[] = [];
   ctx.on('session/changed', (change) => {
@@ -145,16 +158,17 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
   await assert.rejects(sessions.delete([id]), /Restart the Profile/);
   sessions.dispose();
 
-  const restored = new SessionRegistry(new Context(), persistence);
+  const restored = new SessionRegistry(new Context(), persistence, paths);
   t.after(() => restored.dispose());
   assert.equal(restored.get(id)?.title, 'Persisted title');
   assert.equal(restored.rename(id, 'After reload').title, 'After reload');
 });
 
-test('Sessions verifies attachment identities for every backend', async (t) => {
+test('Sessions verifies original upload identities', async (t) => {
+  const paths = sessionPaths(t);
   const persistence = new MemorySessionPersistence();
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, persistence);
+  const sessions = new SessionRegistry(ctx, persistence, paths);
   t.after(() => sessions.dispose());
   const session = await sessions.create();
   const bytes = Buffer.from('original upload');
@@ -164,7 +178,7 @@ test('Sessions verifies attachment identities for every backend', async (t) => {
     () => sessions.storeAttachments(session.id, [{ id, bytes: wrong }]),
     /Invalid attachment content identity/,
   );
-  assert.equal(persistence.readAttachment(session, id), undefined);
+  assert.equal(sessions.attachmentDirectory(session.id), undefined);
 
   const log = sessions.log(session.id);
   const note = { type: 'plugin-record' as const, namespace: 'notes', data: 'upload' };
@@ -180,15 +194,17 @@ test('Sessions verifies attachment identities for every backend', async (t) => {
   assert.equal(sessions.readAttachment(session.id, id), undefined);
   log.append({ ...note, attachments: [id] });
   assert.deepEqual(sessions.readAttachment(session.id, id), bytes);
-  persistence.storeAttachments(session, [{ id, bytes: wrong }]);
+  const directory = sessions.attachmentDirectory(session.id)!;
+  writeFileSync(join(directory, id), wrong);
   assert.throws(() => sessions.readAttachment(session.id, id), /does not match its identity/);
   assert.throws(() => sessions.export([session.id]), /does not match its identity/);
 });
 
 test('fresh initialization publishes committed records and original uploads together', async (t) => {
+  const paths = sessionPaths(t);
   const persistence = new MemorySessionPersistence();
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, persistence);
+  const sessions = new SessionRegistry(ctx, persistence, paths);
   t.after(() => sessions.dispose());
   const owner = await sessions.create();
   const bytes = Buffer.from('initial upload');
@@ -221,14 +237,14 @@ test('fresh initialization publishes committed records and original uploads toge
     );
 
   await assert.rejects(create(Buffer.from('incorrect upload')), /Invalid attachment content identity/);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 3, sessions: [owner] });
   assert.deepEqual(publications, []);
 
   const child = await create(bytes);
   assert.equal(child.origin, null);
   assert.equal(child.ownerId, owner.id);
   assert.deepEqual(publications, [{ id: child.id, data: 'initial', bytes }]);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner, child] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 3, sessions: [owner, child] });
   assert.deepEqual(
     sessions.inspectLog(child.id, (log) => log.branch()),
     [],
@@ -236,8 +252,9 @@ test('fresh initialization publishes committed records and original uploads toge
 });
 
 test('fork titles inherit the current source title and remain independent', async (t) => {
+  const paths = sessionPaths(t);
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence());
+  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence(), paths);
   t.after(() => sessions.dispose());
   const source = await sessions.create();
   sessions.rename(source.id, 'Original title', 'auto');
@@ -260,19 +277,24 @@ test('fork titles inherit the current source title and remain independent', asyn
 });
 
 test('snapshot initialization failures are cleaned and an uncertain publication is resolved from the catalog', async (t) => {
+  const paths = sessionPaths(t);
   let destination: SessionRecord | undefined;
   class InterruptedSnapshot extends MemorySessionPersistence {
-    failAttachments = false;
+    failWrite = false;
     failPublication = false;
-    override storeAttachments(
+    override openWriter(
       session: SessionRecord,
-      attachments: Parameters<MemorySessionPersistence['storeAttachments']>[1],
+      validate: Parameters<MemorySessionPersistence['openWriter']>[1],
     ) {
-      super.storeAttachments(session, attachments);
-      if (this.failAttachments) {
-        destination = session;
-        throw new Error('Interrupted attachment copy');
-      }
+      const writer = super.openWriter(session, validate);
+      if (!this.failWrite) return writer;
+      destination = session;
+      return {
+        ...writer,
+        append() {
+          throw new Error('Interrupted snapshot write');
+        },
+      };
     }
     override commitCatalog(catalog: SessionCatalog) {
       super.commitCatalog(catalog);
@@ -285,7 +307,7 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   const persistence = new InterruptedSnapshot();
   const forgotten: string[] = [];
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, persistence, async (keys) => {
+  const sessions = new SessionRegistry(ctx, persistence, paths, async (keys) => {
     forgotten.push(...keys);
   });
   t.after(() => sessions.dispose());
@@ -306,23 +328,22 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   });
   const createFork = () => sessions.fork(origin);
 
-  persistence.failAttachments = true;
+  persistence.failWrite = true;
   await assert.rejects(createFork(), /Could not persist the conversation snapshot/);
   assert.ok(destination);
   assert.deepEqual(persistence.readHistory(destination), []);
-  assert.equal(persistence.readAttachment(destination, id), undefined);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [source] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 3, sessions: [source] });
   assert.deepEqual(published, []);
   assert.deepEqual(forgotten, []);
 
-  persistence.failAttachments = false;
+  persistence.failWrite = false;
   persistence.failPublication = true;
   await assert.rejects(createFork(), /Restart the Profile/);
   assert.deepEqual(sessions.list(), [source]);
   assert.deepEqual(published, []);
 
   sessions.dispose();
-  const restored = new SessionRegistry(new Context(), persistence);
+  const restored = new SessionRegistry(new Context(), persistence, paths);
   t.after(() => restored.dispose());
   await restored.recoverCleanup();
   const fork = restored.list().find(({ id }) => id !== source.id)!;
@@ -334,9 +355,10 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   );
 });
 
-test('session removal waits for resource participants even while their Fibers unload', async () => {
+test('session removal waits for resource participants even while their Fibers unload', async (t) => {
+  const paths = sessionPaths(t);
   const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence());
+  const sessions = new SessionRegistry(ctx, new MemorySessionPersistence(), paths);
   const { id } = await sessions.create();
   const hold = Promise.withResolvers<void>();
   const disposed = Promise.withResolvers<void>();

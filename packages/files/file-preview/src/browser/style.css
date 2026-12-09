@@ -83,3 +83,7 @@
 .file-media-viewport > .form-error {
   color: inherit;
 }
+
+.file-preview-dialog {
+  width: min(44rem, calc(100% - 20px));
+}

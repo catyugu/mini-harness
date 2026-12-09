@@ -1,6 +1,7 @@
 import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import { attachmentId, type SessionAttachment } from '@mini-harness/sessions/persistence';
 import { DomainError } from '@mini-harness/platform/errors';
+import { detectImageMimeType } from '@mini-harness/platform/media';
 import type { Attachment, StoredAttachment } from './message.ts';
 
 import { attachmentLimits, imageMimeType } from './shared/attachment.ts';
@@ -11,7 +12,6 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
   if (!Array.isArray(attachments) || attachments.length > attachmentLimits.count)
     throw new DomainError('invalid_input', 'Attach at most eight files');
   const userText = text.trim();
-  let modelText = text;
   const images: ImagePart[] = [];
   const files: SessionAttachment[] = [];
   const metadata: StoredAttachment[] = [];
@@ -21,6 +21,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
       !file ||
       typeof file.name !== 'string' ||
       typeof file.mimeType !== 'string' ||
+      file.mimeType.length > 200 ||
       file.name.length > 200 ||
       /[\x00-\x1f]/.test(file.name) ||
       typeof file.data !== 'string' ||
@@ -34,50 +35,27 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
     total += bytes.length;
     if (total > attachmentLimits.totalBytes || bytes.length > attachmentLimits.fileBytes)
       throw new DomainError('invalid_input', 'Attachments exceed 6 MiB per file or 12 MiB per message');
+    const image = detectImageMimeType(bytes);
+    if (!image && imageMimeType.test(file.mimeType))
+      throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
     const id = attachmentId(bytes);
     files.push({ id, bytes });
-    metadata.push({ name: file.name, mimeType: file.mimeType, id, size: bytes.length });
-    if (imageMimeType.test(file.mimeType)) {
-      const valid =
-        file.mimeType === 'image/png'
-          ? bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
-          : file.mimeType === 'image/jpeg'
-            ? bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
-            : file.mimeType === 'image/gif'
-              ? /^GIF8[79]a/.test(bytes.toString('ascii', 0, 6))
-              : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
-      if (!valid) throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
-      images.push({ type: 'image', mimeType: file.mimeType, data: file.data });
-    } else {
-      let content: string | undefined;
-      if (
-        bytes.length <= 1024 * 1024 &&
-        !bytes.includes(0) &&
-        !/^(?:application\/(?:pdf|zip)|image\/|audio\/|video\/)/.test(file.mimeType)
-      ) {
-        try {
-          content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-        } catch {
-          /* Non-text files are retained as original uploads. */
-        }
-      }
-      if (content !== undefined)
-        modelText += '\n\nAttached file: ' + JSON.stringify(file.name) + '\n' + content;
-      else
-        modelText +=
-          '\n\nUploaded file: ' +
-          JSON.stringify(file.name) +
-          ' (' +
-          bytes.length +
-          ' bytes, stored as ' +
-          id +
-          '). This file is not inlined as text. To use it in Shell, pass this ID in attachmentIds and read the file named by the ID in MINI_HARNESS_ATTACHMENTS.';
-    }
+    metadata.push({ name: file.name, mimeType: image ?? file.mimeType, id, size: bytes.length });
+    if (image) images.push({ type: 'image', mimeType: image, data: file.data });
   }
+  const index = metadata.map(({ name, id }) => '- ' + JSON.stringify(name) + ' — ' + id).join('\n');
   return {
-    text: modelText.trim() || 'See attached images.',
+    text: [userText, index && 'Attachments (upload order):\n' + index].filter(Boolean).join('\n\n'),
     images,
     original: { userText, attachments: metadata },
     files,
   };
+}
+
+export function attachmentLocation(directory: string) {
+  return (
+    'Original uploads are stored in ' +
+    JSON.stringify(directory) +
+    '. Each indexed hash is the filename. Use ordinary filesystem paths. Do not modify original uploads.'
+  );
 }

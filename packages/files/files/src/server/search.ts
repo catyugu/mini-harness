@@ -36,7 +36,7 @@ function samePath(a: string, b: string) {
   return relative(a, b) === '';
 }
 
-export class WorkspaceSearch {
+export class FileSearch {
   constructor(
     private readonly cwd: string,
     private readonly files: RootedFileAccess,

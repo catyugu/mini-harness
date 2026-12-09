@@ -19,7 +19,7 @@ import type { MessageMode } from './shared/stream.ts';
 
 export interface StepContext extends ToolTurn {
   readonly sessionId: string;
-  readonly cwd?: string;
+  readonly cwd: string;
 }
 
 import type { Transform } from './transforms.ts';
@@ -44,7 +44,7 @@ type ModelRetryHandler = (
 
 export interface InputContext {
   readonly sessionId: string;
-  readonly cwd?: string;
+  readonly cwd: string;
   readonly model: Readonly<ModelChoice>;
   readonly source: InputSource;
   readonly original: PreparedMessage;
