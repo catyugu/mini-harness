@@ -16,7 +16,10 @@ test('attachments enforce encoding, format and byte limits without creating file
     { type: 'image', mimeType: 'image/png', data: png },
     { type: 'image', mimeType: 'image/gif', data: gif },
   ]);
-  assert.deepEqual(prepared.original.attachments.map(({ mimeType }) => mimeType), ['image/png', 'text/plain', 'image/gif']);
+  assert.deepEqual(
+    prepared.original.attachments.map(({ mimeType }) => mimeType),
+    ['image/png', 'text/plain', 'image/gif'],
+  );
   assert.doesNotMatch(prepared.text, /An attached note/);
   let previous = -1;
   for (const { name, id } of prepared.original.attachments) {

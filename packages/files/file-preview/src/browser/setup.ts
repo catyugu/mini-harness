@@ -250,10 +250,14 @@ function setup(ctx: Context) {
       const modal = uiDialog(nameOf(resource), fileContent(ctx, resource, viewSignal));
       modal.classList.add('file-preview-dialog');
       modal.addEventListener('close', () => controller.abort(), { once: true });
-      viewSignal.addEventListener('abort', () => {
-        modal.close();
-        modal.remove();
-      }, { once: true });
+      viewSignal.addEventListener(
+        'abort',
+        () => {
+          modal.close();
+          modal.remove();
+        },
+        { once: true },
+      );
       document.body.append(modal);
       modal.showModal();
       return;

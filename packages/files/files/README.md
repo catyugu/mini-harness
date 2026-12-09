@@ -13,7 +13,7 @@ The shipped Profile enables the `files` entry. Users can disable it in Plugins. 
 | `write`      | Create or replace a UTF-8 file and create missing parent directories.                                                                                                      |
 | `edit`       | Apply an ordered list of exact replacements. Each `oldText` must occur exactly once in the current intermediate text; all replacements are checked before the final write. |
 | `ls`         | List directory entries.                                                                                                                                                    |
-| `find`       | Find paths relative to the working directory by glob.                                                                                                                                     |
+| `find`       | Find paths relative to the working directory by glob.                                                                                                                      |
 | `grep`       | Search UTF-8 files with a literal or RE2 pattern.                                                                                                                          |
 
 The [tool definitions](src/server/tools.ts) own the argument schemas and limits. For example, `read` accepts `{ "path": "README.md", "offset": 1, "limit": 80 }`, and `edit` accepts `{ "path": "notes.txt", "edits": [{ "oldText": "draft", "newText": "reviewed" }] }`. `write` and `edit` declare `access: 'normal'`; read and search tools are available in both modes.

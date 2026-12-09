@@ -27,5 +27,5 @@ declare module 'mini-harness/cordis' {
 export function previewTarget(resource: PreviewResource, owner?: string) {
   if (resource.kind === 'workspace') return { kind: 'tab', owner: resource.workspaceId } as const;
   if (mediaType(resource.name, resource.mimeType)) return { kind: 'media' } as const;
-  return owner ? { kind: 'tab', owner } as const : { kind: 'dialog' } as const;
+  return owner ? ({ kind: 'tab', owner } as const) : ({ kind: 'dialog' } as const);
 }
