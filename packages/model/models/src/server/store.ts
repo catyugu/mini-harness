@@ -443,12 +443,15 @@ export class ModelStore implements ModelStorePort {
     const baseUrl = endpoint(values.baseUrl);
     let key = credential(values.key);
     const provider = id ? this.effective.get(id) : undefined;
-    // A draft endpoint only receives credentials typed into the draft.
-    if (!key && provider?.baseUrl === baseUrl && provider.api === api)
-      key =
-        (provider.discoveryKey
-          ? await provider.discoveryKey(await this.credentials.read(provider.id), signal)
-          : await this.apiKey(provider)) ?? '';
+    if (!key && provider) {
+      const stored = await this.credentials.read(provider.id);
+      if (stored?.type === 'api_key' && stored.key) key = stored.key;
+      else if (provider.baseUrl === baseUrl && provider.api === api)
+        key =
+          (provider.discoveryKey
+            ? await provider.discoveryKey(stored, signal)
+            : resolveKey(provider, stored)) ?? '';
+    }
     return discover({ api, baseUrl }, key, signal);
   }
 }

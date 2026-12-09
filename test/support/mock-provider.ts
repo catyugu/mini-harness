@@ -8,6 +8,7 @@ import { writeJson } from '@mini-harness/platform/json';
 export interface MockProvider {
   url: string;
   requests: Record<string, unknown>[];
+  discoveryAuthorizations: (string | undefined)[];
   close(): Promise<void>;
 }
 
@@ -38,8 +39,10 @@ export async function createMockProvider(
   reply?: (request: { messages: { role: string; content: string }[] }) => MockAnswer | Promise<MockAnswer>,
 ): Promise<MockProvider> {
   const requests: Record<string, unknown>[] = [];
+  const discoveryAuthorizations: (string | undefined)[] = [];
   const server: Server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/v1/models') {
+      discoveryAuthorizations.push(req.headers.authorization);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(
         JSON.stringify({
@@ -165,6 +168,7 @@ export async function createMockProvider(
   return {
     url: 'http://127.0.0.1:' + address.port + '/v1',
     requests,
+    discoveryAuthorizations,
     close: () =>
       new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))),
   };
