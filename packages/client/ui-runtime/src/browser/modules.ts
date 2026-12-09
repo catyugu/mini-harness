@@ -1,5 +1,5 @@
 import { EntryTree, pluginModule, type Context, type EntryOptions } from 'mini-harness/cordis';
-import type { BrowserBootstrap, BrowserEntry } from '../shared/bootstrap.ts';
+import type { BrowserBootstrap, BrowserEntry } from '@mini-harness/transport/bootstrap';
 
 function stylesheet(href: string, ctx: Context) {
   const signal = AbortSignal.any([ctx.fiber.signal, AbortSignal.timeout(8000)]);

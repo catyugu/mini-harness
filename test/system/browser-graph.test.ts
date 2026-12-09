@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
-import type { BrowserBootstrap } from '@mini-harness/ui-runtime/bootstrap';
+import type { BrowserBootstrap } from '@mini-harness/transport/bootstrap';
 import { moduleReferences } from '../../scripts/module-references.ts';
 import { fixture } from '../support/api-fixture.ts';
 

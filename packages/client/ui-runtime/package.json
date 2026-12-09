@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./bootstrap": "./src/shared/bootstrap.ts",
     "./graph-api": "./src/browser/graph-api.ts",
     "./http": "./src/browser/http.ts",
     "./projection-api": "./src/browser/projection-api.ts",

@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import { pluginEntryFiber } from '@mini-harness/plugin-api/plugin-configuration';
 import { browserRequest, payload } from './http.ts';
-import type { BrowserProfile } from '../shared/bootstrap.ts';
+import type { BrowserProfile } from '@mini-harness/transport/bootstrap';
 
 export function browserPluginId(ctx: Context) {
   return pluginEntryFiber(ctx).entry!.options.id;

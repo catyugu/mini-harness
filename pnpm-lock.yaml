@@ -87,9 +87,9 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:packages/tools
-      '@mini-harness/ui-runtime':
+      '@mini-harness/transport':
         specifier: workspace:*
-        version: link:packages/client/ui-runtime
+        version: link:packages/transport
       '@playwright/test':
         specifier: 1.56.0
         version: 1.56.0
@@ -587,6 +587,9 @@ importers:
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../../client/ui-components
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../../client/ui-runtime
@@ -906,9 +909,6 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../client/ui-runtime
 
   packages/client/ui-runtime:
     dependencies:

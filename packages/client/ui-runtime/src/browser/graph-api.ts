@@ -1,4 +1,4 @@
-import type { BrowserProfile } from '../shared/bootstrap.ts';
+import type { BrowserProfile } from '@mini-harness/transport/bootstrap';
 
 declare module 'mini-harness/cordis' {
   interface Context {
