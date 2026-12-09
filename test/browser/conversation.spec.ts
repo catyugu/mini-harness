@@ -271,20 +271,20 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
 
   const approvalDisabled = await page.request.patch(host.url + '/api/settings', {
     headers,
-    data: { plugins: [{ id: 'approval', disabled: true }] },
+    data: [{ id: 'approval', disabled: true }],
   });
   expect(approvalDisabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
   const approvalEnabled = await page.request.patch(host.url + '/api/settings', {
     headers,
-    data: { plugins: [{ id: 'approval', disabled: false }] },
+    data: [{ id: 'approval', disabled: false }],
   });
   expect(approvalEnabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
   const disabled = await page.request.patch(host.url + '/api/settings', {
     headers,
-    data: { plugins: [{ id: 'terminal', disabled: true }] },
+    data: [{ id: 'terminal', disabled: true }],
   });
   expect(disabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();

@@ -164,7 +164,7 @@ export function apply(ctx) {
   const retry = await fetch(host.url + '/api/settings', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plugins: [{ id: 'retry-ui', config: { ready: true } }] }),
+    body: JSON.stringify([{ id: 'retry-ui', config: { ready: true } }]),
   });
   expect(retry.status, await retry.text()).toBe(200);
   await page.getByRole('button', { name: 'New conversation' }).click();
@@ -246,12 +246,10 @@ export function apply(ctx) {
   const settings = await fetch(host.url + '/api/settings', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      plugins: [
-        { id: 'replace-new', disabled: true },
-        { id: 'browser-panel', disabled: true },
-      ],
-    }),
+    body: JSON.stringify([
+      { id: 'replace-new', disabled: true },
+      { id: 'browser-panel', disabled: true },
+    ]),
   });
   expect(settings.status).toBe(200);
   await expect(page.getByRole('dialog', { name: 'Example preview' })).toHaveCount(0);
