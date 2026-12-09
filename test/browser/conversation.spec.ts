@@ -230,7 +230,7 @@ export function apply(ctx) {
       );
       addWebProfileEntries(paths, [
         { id: 'conversation', disabled: true },
-        { id: 'simple-conversation', browser: '../../plugins/simple-conversation/web.js' },
+        { insert: [{ id: 'simple-conversation', browser: '../../plugins/simple-conversation/web.js' }] },
       ]);
     },
   });

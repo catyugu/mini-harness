@@ -41,7 +41,7 @@ export function apply(ctx) {
 `,
       );
       addWebProfileEntries(paths, [
-        { id: 'ui-example', browser: '../../plugins/ui-example/web.js' },
+        { insert: [{ id: 'ui-example', browser: '../../plugins/ui-example/web.js' }] },
         { id: 'session-helper', disabled: true },
       ]);
     },
@@ -145,8 +145,8 @@ export function apply(ctx) {
 `,
       );
       addWebProfileEntries(paths, [
-        { id: 'retry-ui', module: '../../plugins/retry-ui/plugin.mjs', disabled: true },
-        { id: 'retry-dependent', browser: '../../plugins/retry-dependent/web.js' },
+        { insert: [{ id: 'retry-ui', name: '../../plugins/retry-ui/plugin.mjs', disabled: true }] },
+        { insert: [{ id: 'retry-dependent', browser: '../../plugins/retry-dependent/web.js' }] },
       ]);
     },
   });
@@ -206,12 +206,12 @@ export function apply(ctx) {
         recursive: true,
       });
       addWebProfileEntries(paths, [
-        { id: 'replace-new', browser: '../../plugins/replace-new/web.js' },
-        {
+        { insert: [{ id: 'replace-new', browser: '../../plugins/replace-new/web.js' }] },
+        { insert: [{
           id: 'browser-panel',
-          module: '../../plugins/browser-panel/plugin.js',
+          name: '../../plugins/browser-panel/plugin.js',
           config: { replaceComposer: true },
-        },
+        }] },
       ]);
     },
   });

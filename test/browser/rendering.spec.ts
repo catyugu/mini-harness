@@ -153,11 +153,11 @@ Below display math`,
     `,
       );
       addWebProfileEntries(paths, [
-        {
+        { insert: [{
           id: 'bad-renderer',
-          module: '../../plugins/bad-renderer/plugin.js',
+          name: '../../plugins/bad-renderer/plugin.js',
           browser: '../../plugins/bad-renderer/web.js',
-        },
+        }] },
       ]);
     },
   });
@@ -356,7 +356,7 @@ test('keeps process cards open when parallel tools finish out of order', async (
         `,
       );
       addWebProfileEntries(paths, [
-        { id: 'parallel-probes', module: '../../plugins/parallel-probes/plugin.js' },
+        { insert: [{ id: 'parallel-probes', name: '../../plugins/parallel-probes/plugin.js' }] },
       ]);
     },
   });
