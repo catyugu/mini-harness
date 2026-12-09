@@ -13,7 +13,7 @@ import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
-import { attachmentPlacement } from '@mini-harness/file-preview/browser/api';
+
 import type { DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
@@ -53,7 +53,6 @@ function DraftFile({
                 ctx.get('miniFilePreview')?.open(
                   {
                     kind: 'memory',
-                    ...scope,
                     ...file,
                     key: 'draft:' + file.key,
                     size,
@@ -63,7 +62,7 @@ function DraftFile({
                       (lifetime.current ??= new AbortController()).signal,
                     ]),
                   },
-                  attachmentPlacement(file.name, file.mimeType),
+                  scope.workspaceId,
                 )
             : undefined
         }
@@ -205,11 +204,9 @@ export function registerComposer(ctx: Context) {
 
       const label =
         revision &&
-        (revision.expectedLeafId !== run.history?.leafId
+        (!run.history?.timeline.some(({ id }) => id === revision.sourceEntryId)
           ? 'History changed. Copy your edits or cancel editing.'
-          : revision.missingAttachments.length
-            ? 'Editing a new branch. Reattach: ' + revision.missingAttachments.join(', ')
-            : 'Editing message · creates a new conversation branch');
+          : 'Editing message · creates a new conversation branch');
       return (
         <form
           id="composer"
