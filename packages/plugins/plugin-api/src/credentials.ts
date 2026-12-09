@@ -324,9 +324,11 @@ export class CredentialDocument {
 
   records(scope: string): ReadonlyMap<string, CredentialRecord> {
     const prefix = scope + '/';
-    return new Map([...this.snapshot.records].flatMap(([key, record]) =>
-      key.startsWith(prefix) ? [[key.slice(prefix.length), structuredClone(record)] as const] : [],
-    ));
+    return new Map(
+      [...this.snapshot.records].flatMap(([key, record]) =>
+        key.startsWith(prefix) ? [[key.slice(prefix.length), structuredClone(record)] as const] : [],
+      ),
+    );
   }
 
   read(key: string): CredentialRecord | undefined {

@@ -41,7 +41,9 @@ export class ModelStore implements ModelStorePort {
   }
 
   private credentialValues() {
-    return Object.fromEntries([...this.credentialDocument.records('llm-pi-ai')].map(([id, record]) => [id, toPiCredential(record)]));
+    return Object.fromEntries(
+      [...this.credentialDocument.records('llm-pi-ai')].map(([id, record]) => [id, toPiCredential(record)]),
+    );
   }
 
   private storedCredential(id: string) {
@@ -483,4 +485,3 @@ function toRecord(credential: Credential): CredentialRecord {
   }
   return { kind: 'grant', payload: JSON.parse(JSON.stringify(credential)) };
 }
-
