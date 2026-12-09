@@ -60,7 +60,7 @@ export async function lockInstance(home: string, control?: InstanceControl): Pro
       if (!request.endsWith('\n')) return;
       socket.removeAllListeners('data');
       const match = /^(status|stop) ([a-f0-9]{64})\n$/.exec(request);
-      if (!match || !timingSafeEqual(Buffer.from(match[2]), Buffer.from(key))) {
+      if (!match?.[2] || !timingSafeEqual(Buffer.from(match[2]), Buffer.from(key))) {
         socket.destroy();
         return;
       }

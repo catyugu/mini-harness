@@ -25,7 +25,7 @@ export class RunHistory {
 
   remember(record: PluginEntry<RunInfo>) {
     this.records.set(record.key ?? record.id, record);
-    this.selected = undefined;
+    delete this.selected;
   }
 
   unfinished() {

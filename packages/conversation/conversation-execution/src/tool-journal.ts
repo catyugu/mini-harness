@@ -50,11 +50,12 @@ export function acceptToolResult(
   validateNativeMessage({ ...result, content });
   if (!log.branch().some(({ id }) => id === executionId))
     throw new Error('Tool acceptance does not belong to the execution branch');
+  const delta = contentDelta(JSON.stringify(result.content), JSON.stringify(content));
   const data: ToolRecord = {
     type: 'accepted',
     executionId,
-    state,
-    delta: contentDelta(JSON.stringify(result.content), JSON.stringify(content)),
+    ...(state ? { state } : {}),
+    ...(delta ? { delta } : {}),
   };
   return log.append({ type: 'plugin-record', namespace, data });
 }

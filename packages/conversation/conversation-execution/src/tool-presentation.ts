@@ -18,7 +18,7 @@ export default {
         name: call.name,
         arguments: call.arguments,
         state: 'running',
-        content: content && projectTool(this, { sessionId, tool: call.name, content }),
+        ...(content ? { content: projectTool(this, { sessionId, tool: call.name, content }) } : {}),
       });
       records.set({ ...record, activity: 'Running ' + record.title + '…' });
     });

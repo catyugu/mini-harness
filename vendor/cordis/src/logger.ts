@@ -42,7 +42,7 @@ export interface Exporter {
 }
 
 /** Built-in placeholder formatters used by `Logger.format()`. */
-export const defaultFormatters: Record<string, Formatter> = {
+export const defaultFormatters: Record<string, Formatter> & { o: Formatter } = {
   s: (value) => String(value),
   d: (value) => Math.trunc(Number(value)),
   i: (value) => Math.trunc(Number(value)),
@@ -76,8 +76,8 @@ function isAggregateError(error: any): error is Error & { errors: Error[] } {
 
 /** Logger facade for one named subsystem. */
 export class Logger {
-  static color(exporter: Exporter, code: number, value: any, decoration = '') {
-    if (!exporter.colors) return '' + value
+  static color(exporter: Exporter, code: number | undefined, value: any, decoration = '') {
+    if (!exporter.colors || code === undefined) return '' + value
     return `\u001b[3${code < 8 ? code : '8;5;' + code}${exporter.colors >= 2 ? decoration : ''}m${value}\u001b[0m`
   }
 
@@ -87,7 +87,8 @@ export class Logger {
       hash = ((hash << 3) - hash) + name.charCodeAt(i) + 13
       hash |= 0
     }
-    const colors = !level ? [] : level >= 2 ? c256 : c16
+    if (!level) return
+    const colors = level >= 2 ? c256 : c16
     return colors[Math.abs(hash) % colors.length]
   }
 
@@ -248,7 +249,7 @@ export class LoggerService {
     name ??= hyphenate(fiber.name)
     return new Logger({
       name,
-      level: config.level,
+      ...(config.level === undefined ? {} : { level: config.level }),
       meta: { fiber: new WeakRef(fiber) },
     }, this)
   }

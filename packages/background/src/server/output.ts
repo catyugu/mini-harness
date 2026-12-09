@@ -2,7 +2,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { OutputChunk, WorkOutput } from '../shared/work.ts';
 
 function boundary(bytes: Buffer, offset: number) {
-  while (offset < bytes.length && (bytes[offset] & 0xc0) === 0x80) offset++;
+  while (offset < bytes.length && (bytes.readUInt8(offset) & 0xc0) === 0x80) offset++;
   return offset;
 }
 
@@ -24,7 +24,7 @@ export class WorkOutputRing {
 
   private trim() {
     const minimum = this.cursor - this.capacity;
-    while (this.chunks.length && (this.chunks[0].end <= minimum || this.chunks.length > 2048))
+    while (this.chunks[0] && (this.chunks[0].end <= minimum || this.chunks.length > 2048))
       this.chunks.shift();
     const first = this.chunks[0];
     if (first && first.start < minimum) {

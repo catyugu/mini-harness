@@ -170,7 +170,8 @@ export function locate(ctx: Context, name: string): { fiber?: Fiber; impl?: Impl
       table = Object.getPrototypeOf(table)
     }
     impl = fiber.committed?.[name]
-    if (impl || name in fiber.inject) return { fiber, impl }
+    if (impl) return { fiber, impl }
+    if (name in fiber.inject) return { fiber }
     if (!fiber.runtime) return
     fiber = fiber.parent.fiber
   }
@@ -300,7 +301,7 @@ export class ReflectService {
    */
   set(name: string, value: any, _error?: Error) {
     const key = this.ctx[symbols.isolate][name]
-    const impl = this.store[key]
+    const impl = key && this.store[key]
     if (!impl) {
       throw new Error(`cannot set property "${name}" without provide`)
     }
@@ -323,19 +324,20 @@ export class ReflectService {
    */
   provide(name: string, value?: any, check?: () => boolean) {
     return this.ctx.fiber.effect(() => {
-      if (!this.props[name]) {
-        this.props[name] ??= { type: 'service' }
-      } else if (this.props[name].type !== 'service') {
-        throw new Error(`property "${name}" is already declared as ${this.props[name].type}`)
+      const declared = this.props[name]
+      if (declared && declared.type !== 'service') {
+        throw new Error(`property "${name}" is already declared as ${declared.type}`)
       }
       this.props[name] = { type: 'service' }
 
       this.ctx[symbols.root][symbols.isolate][name] ??= Symbol(name)
       const key = this.ctx[symbols.isolate][name]
-      const impl: Impl = { uid: ++this._implCounter, name, value, ctx: this.ctx, check, isolate: key, dependents: new Set() }
-      if (this.store[key]) {
-        throw new Error(`service "${name}" has been registered at <${this.store[key].ctx.fiber.name}>`)
+      if (key === undefined) throw new Error(`missing isolation for service "${name}"`)
+      const previous = this.store[key]
+      if (previous) {
+        throw new Error(`service "${name}" has been registered at <${previous.ctx.fiber.name}>`)
       }
+      const impl: Impl = { uid: ++this._implCounter, name, value, ctx: this.ctx, ...(check ? { check } : {}), isolate: key, dependents: new Set() }
       this.store[key] = impl
       this.ctx.fiber.provisions.add(impl)
       if (this.ctx.fiber.state === FiberState.ACTIVE) {
@@ -352,7 +354,7 @@ export class ReflectService {
           impl.release = resolve
           if (!impl.dependents.size) resolve()
         })
-        impl.release = undefined
+        delete impl.release
         // ensure self access before dependencies cleanup
         this.ctx.fiber.provisions.delete(impl)
       }
@@ -395,8 +397,9 @@ export class ReflectService {
    */
   accessor(name: string, options: Omit<Property.Accessor, 'type'>) {
     return this.ctx.fiber.effect(() => {
-      if (name in this.props) {
-        throw new Error(`property "${name}" is already declared as ${this.props[name].type}`)
+      const declared = this.props[name]
+      if (declared) {
+        throw new Error(`property "${name}" is already declared as ${declared.type}`)
       }
       this.props[name] = { type: 'accessor', ...options }
       return () => delete this.props[name]
@@ -415,7 +418,7 @@ export class ReflectService {
   mixin(source: any, mixins: string[] | Dict<string>) {
     const self = this
     return this.ctx.fiber.effect(function* () {
-      const entries = Array.isArray(mixins) ? mixins.map(key => [key, key]) : Object.entries(mixins)
+      const entries = Array.isArray(mixins) ? mixins.map(key => [key, key] as const) : Object.entries(mixins)
       const getTarget = (ctx: Context) => Reflect.get(ctx, source)
       for (const [key, value] of entries) {
         yield self.accessor(value, {

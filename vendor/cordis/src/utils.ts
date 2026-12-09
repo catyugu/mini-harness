@@ -260,12 +260,14 @@ function handleError(info: StackInfo, reason: any, getOuterStack: () => string[]
 
   // long stack trace
   const lines: string[] = reason.stack.split('\n')
-  let index = lines.indexOf(innerLines[2])
+  const frame = innerLines[2]
+  if (frame === undefined) throw reason
+  let index = lines.indexOf(frame)
   if (index === -1) throw reason
 
   index -= info.offset
   while (index > 0) {
-    if (!lines[index - 1].endsWith(' (<anonymous>)')) break
+    if (!lines[index - 1]?.endsWith(' (<anonymous>)')) break
     index -= 1
   }
   lines.splice(index, Infinity, ...getOuterStack())

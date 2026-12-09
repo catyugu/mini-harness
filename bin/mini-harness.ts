@@ -63,8 +63,7 @@ function parse(argv: string[]) {
     if (!next || next.startsWith('--')) throw new Error(option + ' requires a value');
     return next;
   };
-  for (let i = 0; i < argv.length; i++) {
-    const flag = argv[i];
+  for (let i = 0, flag: string | undefined; (flag = argv[i]) !== undefined; i++) {
     if (flag === '--') {
       args.flags.push(...argv.slice(i + 1));
       break;
