@@ -56,7 +56,8 @@ export class PiLlm implements LlmAdapter {
         const protocols = new Set(models.map(({ api }) => api));
         const api =
           (Object.hasOwn(preferredProtocols, provider.id) ? preferredProtocols[provider.id] : undefined) ??
-          (protocols.size === 1 ? protocols.values().next().value : undefined) ?? '';
+          (protocols.size === 1 ? protocols.values().next().value : undefined) ??
+          '';
         return {
           id: provider.id,
           name: provider.name,
@@ -69,7 +70,11 @@ export class PiLlm implements LlmAdapter {
           },
           async discoveryKey(credential, signal) {
             if (credential?.type === 'oauth') return;
-            const result = await provider.auth.apiKey?.resolve({ ctx: authContext, ...(credential ? { credential } : {}), signal });
+            const result = await provider.auth.apiKey?.resolve({
+              ctx: authContext,
+              ...(credential ? { credential } : {}),
+              signal,
+            });
             return result?.auth.apiKey;
           },
         };
@@ -166,7 +171,15 @@ export class PiLlm implements LlmAdapter {
       {
         systemPrompt: request.systemPrompt,
         messages: request.messages.map((message) => toProviderMessage(message, model)),
-        ...(request.tools ? { tools: request.tools.map(({ name, description, parameters }) => ({ name, description, parameters })) } : {}),
+        ...(request.tools
+          ? {
+              tools: request.tools.map(({ name, description, parameters }) => ({
+                name,
+                description,
+                parameters,
+              })),
+            }
+          : {}),
       },
       {
         signal: request.signal,
@@ -245,12 +258,18 @@ function fromProviderMessage(message: AssistantMessage): NativeAssistantMessage 
     model,
     usage: {
       ...usage,
-      ...(usage.cacheWrite > 0 || message.api === 'anthropic-messages' || message.api === 'bedrock-converse-stream' ? { cacheWriteSupported: true } : {}),
+      ...(usage.cacheWrite > 0 ||
+      message.api === 'anthropic-messages' ||
+      message.api === 'bedrock-converse-stream'
+        ? { cacheWriteSupported: true }
+        : {}),
     },
     stopReason: reason,
     ...(stopReason === 'deferred' || stopReason === 'pending'
       ? { errorMessage: 'Nonterminal provider response: ' + stopReason }
-      : (reason === 'error' || reason === 'aborted') && errorMessage !== undefined ? { errorMessage } : {}),
+      : (reason === 'error' || reason === 'aborted') && errorMessage !== undefined
+        ? { errorMessage }
+        : {}),
     providerData,
   };
 }

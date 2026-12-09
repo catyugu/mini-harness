@@ -247,7 +247,12 @@ export class SessionRegistry implements Sessions {
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
       const { title = source && `Branch · ${source.title}`.slice(0, 140) } = input;
       const session = Object.freeze(
-        this.newSession(source ? { ...input, ...(title === undefined ? {} : { title }), workspaceId: source.workspaceId } : input, origin),
+        this.newSession(
+          source
+            ? { ...input, ...(title === undefined ? {} : { title }), workspaceId: source.workspaceId }
+            : input,
+          origin,
+        ),
       );
       const history = new SessionHistory(session.id);
       if (origin !== null) {
