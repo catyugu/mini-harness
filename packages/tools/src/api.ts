@@ -15,10 +15,10 @@ export interface ToolResult {
   /** Compact description for consumers that display or retain the result separately. */
   summary?: string;
   state: ToolResultState;
-  /** Compact, explicitly public presentation metadata. */
-  details?: Record<string, unknown>;
   /** Server-only metadata for domain consumers. */
-  privateDetails?: Record<string, unknown>;
+  details?: Record<string, unknown>;
+  /** Compact, explicitly public presentation metadata. */
+  displayDetails?: Record<string, unknown>;
   elapsedMs?: number;
 }
 export type ToolAccess = 'normal' | 'always';

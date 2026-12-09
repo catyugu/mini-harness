@@ -21,10 +21,10 @@ export function prune({ entries }: SessionContext): ContextReplacement[] {
       if (message.role !== 'toolResult') return [];
       const texts = message.content.filter((part) => part.type === 'text');
       if (texts.reduce((sum, part) => sum + part.text.length, 0) <= toolLimit) return [];
-      const paths = [message.details?.stdoutOverflow, message.details?.stderrOverflow].filter(
+      const paths = [message.displayDetails?.stdoutOverflow, message.displayDetails?.stderrOverflow].filter(
         (value): value is string => typeof value === 'string',
       );
-      const diagnostics = typeof message.privateDetails?.diagnostics === 'string' ? message.privateDetails.diagnostics : '';
+      const diagnostics = typeof message.details?.diagnostics === 'string' ? message.details.diagnostics : '';
       const note =
         '\n' +
         reference(entryId, 'Tool output shortened') +

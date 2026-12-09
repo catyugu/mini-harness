@@ -136,7 +136,7 @@ export function setup(ctx: Context) {
           isConcurrencySafe: () => true,
           async execute(request, context) {
             const receipt = await createChild(ownerId, name, request, context);
-            return { ...response(receipt), details: receipt };
+            return { ...response(receipt), displayDetails: receipt };
           },
         }),
     });
@@ -216,7 +216,7 @@ export function setup(ctx: Context) {
             messageId: 'agent:' + deliveryId,
             origin: { source: 'agent', senderSessionId: id, taskId: executionId, label: 'Agent message' },
           });
-          return { ...response({ messageId }), details: { messageId } };
+          return response({ messageId });
         },
       }),
   });

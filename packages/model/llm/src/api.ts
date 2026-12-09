@@ -119,10 +119,10 @@ export interface NativeToolMessage {
   readonly content: readonly (TextPart | ImagePart)[];
   readonly timestamp: number;
   readonly state: ToolResultState;
-  /** Compact, explicitly public presentation metadata. */
+  /** Server-only metadata for domain consumers. */
   readonly details?: Readonly<Record<string, unknown>>;
-  /** Server-only metadata for domain consumers. Never projected into tool cards. */
-  readonly privateDetails?: Readonly<Record<string, unknown>>;
+  /** Compact, explicitly public presentation metadata. */
+  readonly displayDetails?: Readonly<Record<string, unknown>>;
   readonly elapsedMs?: number;
 }
 export type NativeMessage = NativeUserMessage | NativeAssistantMessage | NativeToolMessage;

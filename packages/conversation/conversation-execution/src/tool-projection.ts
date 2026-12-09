@@ -42,13 +42,13 @@ export function projectToolResult(
   args: unknown,
   projectContent?: ToolContentProjection,
 ) {
-  const { details, toolName, toolCallId, state, content, elapsedMs } = message;
+  const { displayDetails, toolName, toolCallId, state, content, elapsedMs } = message;
   return toolRecord(runId, toolCallId, {
     name: toolName,
     state,
     content: projectContent ? projectContent(toolName, content) : content,
     arguments: args,
     elapsedMs,
-    details,
+    details: displayDetails,
   });
 }

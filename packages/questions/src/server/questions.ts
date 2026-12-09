@@ -14,7 +14,7 @@ const pendingResult = JSON.stringify({
 
 const result = (status: 'pending' | 'answered', text: string): ToolResult => ({
   state: 'finished',
-  privateDetails: { status },
+  details: { status },
   content: [{ type: 'text', text }],
 });
 

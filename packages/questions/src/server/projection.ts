@@ -60,7 +60,7 @@ export function projectQuestions(
       const key = callKey({ runId, callId: message.toolCallId });
       const batch = batches.get(key);
       if (!batch || batch.state === 'answered') continue;
-      const status = message.state === 'finished' ? message.privateDetails?.status : undefined;
+      const status = message.state === 'finished' ? message.details?.status : undefined;
       if (status === 'answered') {
         const reply = message.content[0]?.type === 'text' ? message.content[0].text : '';
         batches.set(key, { ...batch, state: 'answered', reply });

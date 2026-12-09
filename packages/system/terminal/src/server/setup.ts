@@ -111,7 +111,7 @@ export function setup(ctx: Context) {
                     : output.reason || output.code !== 0
                       ? 'error'
                       : 'finished',
-                details: {
+                displayDetails: {
                   exitCode: output.code,
                   timeoutMs,
                   stdoutOverflow: output.stdoutOverflow,

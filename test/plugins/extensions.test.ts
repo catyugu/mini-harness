@@ -350,8 +350,8 @@ test('foreground tool records preserve replay and detail boundaries when present
           return {
             state: 'finished',
             content: [{ type: 'text', text: 'Result' }],
-            details: { count: 1 },
-            privateDetails: { internal: 'private-final' },
+            displayDetails: { count: 1 },
+            details: { internal: 'private-final' },
           };
         },
       }),
