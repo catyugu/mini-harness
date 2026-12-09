@@ -216,7 +216,10 @@ export function createFixturePaths(mockUrl: string) {
       },
     },
   };
-  writeAtomic(join(paths.home, '.credentials.yaml'), 'version: 1\nrefs:\n  LOCAL_MOCK_API_KEY: local-test-only\n');
+  writeAtomic(
+    join(paths.home, '.credentials.yaml'),
+    'version: 1\nrefs:\n  LOCAL_MOCK_API_KEY: local-test-only\n',
+  );
   const profile = join(paths.home, 'profiles', 'web');
   writeJson(join(profile, 'package.json'), {
     name: 'mini-harness-profile-web',

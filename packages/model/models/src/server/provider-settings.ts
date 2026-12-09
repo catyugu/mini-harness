@@ -132,8 +132,11 @@ function parseModels<T extends ModelConfig>(value: unknown, parse: (entry: Recor
 export function parseCustom(id: string, value: unknown): CustomConfig {
   const entry = record(value);
   if (!entry) throw invalid('Invalid provider configuration: ' + id);
-  if (Object.hasOwn(entry, 'apiKey') || (entry.apiKeyEnv !== undefined &&
-      (typeof entry.apiKeyEnv !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(entry.apiKeyEnv))))
+  if (
+    Object.hasOwn(entry, 'apiKey') ||
+    (entry.apiKeyEnv !== undefined &&
+      (typeof entry.apiKeyEnv !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(entry.apiKeyEnv)))
+  )
     throw invalid('Provider API keys must use a credential reference: ' + id);
   const headers = record(entry.headers);
   if (

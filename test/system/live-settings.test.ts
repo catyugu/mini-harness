@@ -50,13 +50,15 @@ test('appearance, parallelism and child defaults update without interrupting a r
   assert.equal(Boolean(runtime.ctx.harnessConversationExecution.currentRun(item.id)), true);
   await assert.rejects(
     runtime.configuration.editConfig(['subagents'], (current) => ({
-      ...current, model: { provider: 'missing', id: 'unavailable' },
+      ...current,
+      model: { provider: 'missing', id: 'unavailable' },
     })),
     /Unknown child model/,
   );
   await assert.rejects(
     runtime.configuration.editConfig(['subagents'], (current) => ({
-      ...current, model: { provider: 'local-mock', id: 'unavailable' },
+      ...current,
+      model: { provider: 'local-mock', id: 'unavailable' },
     })),
     /Unknown child model/,
   );

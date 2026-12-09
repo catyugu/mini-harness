@@ -13,7 +13,11 @@ import test from 'node:test';
 import { Type } from 'typebox';
 import { defineTool } from '@mini-harness/tools/api';
 import { validateRequestSnapshot } from '@mini-harness/llm/api';
-import { checkpointFixture, readModelConfiguration, writeModelConfiguration } from '../support/mock-provider.ts';
+import {
+  checkpointFixture,
+  readModelConfiguration,
+  writeModelConfiguration,
+} from '../support/mock-provider.ts';
 import { fixture } from '../support/api-fixture.ts';
 import { conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';

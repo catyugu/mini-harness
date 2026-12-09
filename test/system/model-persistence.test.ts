@@ -5,7 +5,13 @@ import { runTool } from '@mini-harness/tools/execution';
 import assert from 'node:assert/strict';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { MiniHarnessRuntime } from '../support/profile.ts';
-import { createFixturePaths, createMockProvider, fixtureProfileFile, readModelConfiguration, writeModelConfiguration } from '../support/mock-provider.ts';
+import {
+  createFixturePaths,
+  createMockProvider,
+  fixtureProfileFile,
+  readModelConfiguration,
+  writeModelConfiguration,
+} from '../support/mock-provider.ts';
 
 test('recent main model survives child overrides and a restart through the native agent', async (t) => {
   const mock = await createMockProvider();
@@ -122,13 +128,15 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     );
     assert.equal(execution.info(session.id)?.state, 'completed');
     assert.equal(mock.requests.at(-1)?.model, 'mock-model');
-    await assert.rejects(context.harnessModelStore.saveProvider({
-      id: 'local-mock',
-      name: 'Local mock',
-      api: 'openai-completions',
-      baseUrl: mock.url,
-      models: [models[0]],
-    }));
+    await assert.rejects(
+      context.harnessModelStore.saveProvider({
+        id: 'local-mock',
+        name: 'Local mock',
+        api: 'openai-completions',
+        baseUrl: mock.url,
+        models: [models[0]],
+      }),
+    );
     assert.ok(context.harnessModels.resolve({ provider: 'local-mock', id: 'second-model' }));
   } finally {
     rmSync(config, { recursive: true, force: true });

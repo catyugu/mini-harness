@@ -14,8 +14,10 @@ const Config: StandardSchemaV1<unknown, Config> = {
     vendor: 'mini-harness',
     validate(value) {
       const model = (value as Partial<Config>)?.model ?? null;
-      if (model !== null && (typeof model.provider !== 'string' || !model.provider ||
-          typeof model.id !== 'string' || !model.id))
+      if (
+        model !== null &&
+        (typeof model.provider !== 'string' || !model.provider || typeof model.id !== 'string' || !model.id)
+      )
         return { issues: [{ message: 'Invalid default model selection' }] };
       return { value: { model } };
     },
@@ -39,7 +41,8 @@ export default {
     });
     ctx.on('runs/input-accepted', ({ source, requestedModel, model }: AcceptedInput) => {
       if (source !== 'user' || !requestedModel || !model || !ctx.harnessModels.resolve(model)) return;
-      return ctx.harnessProfile.editConfig(path, (raw) => ({ ...raw, model }))
+      return ctx.harnessProfile
+        .editConfig(path, (raw) => ({ ...raw, model }))
         .catch((error) => ctx.logger.warn('Could not save recent model: %s', String(error)));
     });
     ctx.provide('harnessModelPreference', {

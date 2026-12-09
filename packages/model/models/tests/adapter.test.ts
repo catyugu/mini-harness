@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { PiLlm } from '../src/server/pi-adapter.ts';
 import { ModelStore } from '../src/server/store.ts';
-import { createFixturePaths, createMockProvider, fixtureProfileFile, readModelConfiguration, writeModelConfiguration } from '../../../../test/support/mock-provider.ts';
+import {
+  createFixturePaths,
+  createMockProvider,
+  fixtureProfileFile,
+  readModelConfiguration,
+  writeModelConfiguration,
+} from '../../../../test/support/mock-provider.ts';
 import { parseConfiguration } from '../src/server/provider-settings.ts';
 import type { LlmEvent, NativeMessage } from '@mini-harness/llm/api';
 
@@ -306,9 +312,16 @@ test('built-in edits retain native routing and credentials, including after rest
 
   const partial = { id: original.id, templateId: original.id };
   await assert.rejects(store.saveProvider({ id, models: [partial] }), /Missing model display name/);
-  assert.throws(() => store.configure(parseConfiguration({
-    providers: {}, builtins: { [id]: { models: [partial] } },
-  })), /Missing model display name/);
+  assert.throws(
+    () =>
+      store.configure(
+        parseConfiguration({
+          providers: {},
+          builtins: { [id]: { models: [partial] } },
+        }),
+      ),
+    /Missing model display name/,
+  );
   assert.deepEqual(store.requestModel(restoredChoice)?.model, expected);
   await store.saveProvider({ id, baseUrl: '' });
   const restored = store.providers().find((provider) => provider.id === id);

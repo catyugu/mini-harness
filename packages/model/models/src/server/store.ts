@@ -422,8 +422,10 @@ export class ModelStore implements ModelStorePort {
   }
 
   private resolveKey(provider: CatalogProvider, stored: Credential | undefined) {
-    return (stored?.type === 'api_key' ? stored.key : undefined) ??
-      (provider.apiKeyEnv ? this.credentialDocument.resolve(provider.apiKeyEnv) : undefined);
+    return (
+      (stored?.type === 'api_key' ? stored.key : undefined) ??
+      (provider.apiKeyEnv ? this.credentialDocument.resolve(provider.apiKeyEnv) : undefined)
+    );
   }
 
   async apiKey(provider: CatalogProvider) {

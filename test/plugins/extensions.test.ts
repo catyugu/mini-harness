@@ -738,7 +738,10 @@ export async function apply(ctx) {
     ],
   });
   assert.equal(rejected.status, 400);
-  assert.match(JSON.stringify(rejected.body), /cannot (?:wait for its own Profile update|change the Profile during setup or cleanup)/);
+  assert.match(
+    JSON.stringify(rejected.body),
+    /cannot (?:wait for its own Profile update|change the Profile during setup or cleanup)/,
+  );
   assert.deepEqual(ctx.harnessModels.resolve(model)?.model, model);
 });
 
