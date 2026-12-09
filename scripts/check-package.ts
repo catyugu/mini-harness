@@ -14,7 +14,11 @@ import type { ProfileConfiguration, ProfileEntry } from '@mini-harness/plugin-ap
 import { parseNpmPackResult } from './npm-pack.ts';
 import { workspaceExport, workspacePackages } from './workspace.ts';
 import { toolRecords } from '../test/support/runs.ts';
-import { createFixturePaths, createMockProvider, readModelConfiguration } from '../test/support/mock-provider.ts';
+import {
+  createFixturePaths,
+  createMockProvider,
+  readModelConfiguration,
+} from '../test/support/mock-provider.ts';
 
 const execFile = promisify(exec);
 const mathPrompt = 'Render the installed fraction';
@@ -365,9 +369,12 @@ async function checkPackage() {
     await mkdir(headlessHome, { mode: 0o700 });
     await cp(join(paths.home, '.credentials.yaml'), join(headlessHome, '.credentials.yaml'));
     const headlessPatch = join(headlessHome, 'models.yml');
-    await writeFile(headlessPatch, stringify({
-      plugins: [{ id: 'model-store', config: readModelConfiguration(paths.home) }],
-    }));
+    await writeFile(
+      headlessPatch,
+      stringify({
+        plugins: [{ id: 'model-store', config: readModelConfiguration(paths.home) }],
+      }),
+    );
     const headless = await cliWithHome(
       headlessHome,
       'headless',
@@ -401,7 +408,9 @@ async function checkPackage() {
     assert.ok(profileManifest.dependencies[pluginPack.name]);
     await access(join(profileDirectory, 'node_modules', pluginPack.name, 'plugin.js'));
     const profileFile = join(profileDirectory, 'cordis.yml');
-    const template: { include: string[]; plugins: ProfileEntry[] } = parse(await readFile(profileFile, 'utf8'));
+    const template: { include: string[]; plugins: ProfileEntry[] } = parse(
+      await readFile(profileFile, 'utf8'),
+    );
     await writeFile(
       profileFile,
       stringify({
