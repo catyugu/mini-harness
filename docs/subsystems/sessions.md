@@ -16,4 +16,4 @@ Session deletion marks affected resources unavailable and awaits registered reso
 
 Forks stay readable after deletion of their source. Sessions copies the selected History path, current keyed State and referenced uploads before publication. Execution records stay in the source.
 
-User-facing actions are contributed by [Conversation](../../packages/conversation/conversation/README.md) and [Session Helper](../../packages/client/session-helper/README.md).
+User-facing actions are contributed by [Conversation](../../packages/client/conversation/README.md) and [Session Helper](../../packages/client/session-helper/README.md).

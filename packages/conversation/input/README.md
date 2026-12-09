@@ -20,7 +20,7 @@ import type { Attachment } from 'mini-harness/input';
 const attachments: Attachment[] = [{ name: 'note.txt', mimeType: 'text/plain', data: 'aGVsbG8=' }];
 ```
 
-Pass this array with the message to the [Conversation Execution API](../conversation-execution/README.md). Conversation Execution prepares the input and stores the originals through Sessions. [Conversation](../conversation/README.md) owns draft attachments, the file chooser and the `/file` command. The composer and server preparation share attachment limits.
+Pass this array with the message to the [Conversation Execution API](../conversation-execution/README.md). Conversation Execution prepares the input and stores the originals through Sessions. [Conversation](../../client/conversation/README.md) owns draft attachments, the file chooser and the `/file` command. The composer and server preparation share attachment limits.
 
 ## Preparation behavior
 

@@ -60,7 +60,8 @@ The source tree keeps related private packages together at any workspace depth. 
 
 - [questions](../packages/questions/README.md) provides timed Agent questions and late answers via the Inbox.
 
-- [conversation](../packages/conversation/conversation/README.md): Conversation views, browser projections, composer and navigation.
+- [conversation-controller](../packages/api/conversation-controller/README.md): Host session catalog, history and replay routes and shared wire contracts.
+- [conversation](../packages/client/conversation/README.md): Conversation views, browser projections, composer and navigation.
 - [sending-mode](../packages/conversation/sending-mode/README.md): Default and per-conversation delivery modes.
 - [conversation-title](../packages/conversation/conversation-title/README.md): Independent deterministic and model-generated title plugins.
 - [input](../packages/conversation/input/README.md): Message and attachment preparation.

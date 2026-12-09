@@ -19,3 +19,7 @@ Use explicit `.ts` extensions for TypeScript source references and `import type`
 - Resolve file-system paths with `node:path` and module-relative URLs with `import.meta.url`. Do not mix file paths, browser URLs, and module specifiers.
 
 Remove obsolete exports and dependency entries together with their last consumers. Do not retain compatibility aliases for internal refactoring.
+
+## Host and Client isolation
+
+Host modules and Client (`src/browser`) modules may import their own face and platform-neutral `src/shared` contracts only. Shared modules may import only shared contracts or neutral infrastructure. This rule applies to type imports as well as executable imports. Declare Cordis services and events on their owning face, never in wire DTOs. Remote controllers expose the Host contract; Client projections and requests consume its shared protocol without importing the Host controller. Do not put production files from both faces into one TypeScript program.

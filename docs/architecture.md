@@ -37,13 +37,23 @@ flowchart TD
   Background --> ConversationExecution
   Subagents --> Sessions
   Subagents --> Tasks
-  Conversation --> ConversationExecution
-  Conversation --> Sessions
+  ConversationController --> ConversationExecution
+  ConversationController --> Sessions
+  Conversation --> SharedProtocol
+  ConversationController --> SharedProtocol
   Conversation --> Layout
   Layout --> Slots
 ```
 
 This is a selected capability dependency map, not a complete import graph. Arrows point from consumer to provider. The [package index](packages.md) covers every source package. The framework and platform libraries provide generic mechanisms; the domain layers compose them into execution and persistent conversations; presentation and optional feature plugins consume those contracts.
+
+## Host and Client boundary
+
+The Host runs native plugins and owns execution, configuration and persistent state. The Client runs a distinct Cordis entry tree, owns interaction state and renders remote projections. They communicate through HTTP and event streams, not direct service references. The Host publishes browser entry specifiers and configuration, never imports Client implementations.
+
+The source tree groups Client applications and UI infrastructure in `packages/client/`, and remote controllers in `packages/api/`. A paired capability may have explicit `src/server` and `src/browser` faces in one workspace. Both faces may depend on pure `src/shared` contracts, which never augment either side's service registry. Neither face imports the other, including type-only imports. Cordis and its loader are shared runtime mechanisms, not a shared application context.
+
+The root TypeScript solution has no source files. Shared, Host and Client are independent composite projects; test projects are separate from production. The Host uses Node types and the Client uses browser types. The build stages their outputs into a single npm package. The architecture test enforces these import directions.
 
 ## Application composition
 

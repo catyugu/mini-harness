@@ -1,6 +1,6 @@
 # Workspaces
 
-Workspaces owns registered project roots, stable workspace identities, labels and ordering. It supplies workspace scopes and publishes the `workspaces/changed` event after catalog commits. [Conversation](../conversation/conversation/README.md) owns browser navigation and selected conversations; [Sessions](../session/sessions/README.md) owns conversations attached to a workspace.
+Workspaces owns registered project roots, stable workspace identities, labels and ordering. It supplies workspace scopes and publishes the `workspaces/changed` event after catalog commits. [Conversation](../client/conversation/README.md) owns browser navigation and selected conversations; [Sessions](../session/sessions/README.md) owns conversations attached to a workspace.
 
 ## Public API and usage
 

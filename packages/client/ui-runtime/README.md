@@ -30,4 +30,4 @@ The Web listener serves the runtime's startup assets. UI Gateway supplies the bo
 
 [Browser graph tests](../../../test/system/browser-graph.test.ts) verify published runtime dependencies and exclusion of server code. [Projection tests](tests/projections.test.ts) verify domain routing, failed refresh isolation and disposal. [Plugin browser tests](../../../test/browser/plugins.spec.ts) exercise live graph changes and cleanup.
 
-See [UI Gateway](../ui-gateway/README.md), [Transport](../../transport/README.md), [Plugins](../../plugins/plugins/README.md), and [browser composition](../../../docs/subsystems/frontend.md).
+See [UI Gateway](../../web/ui-gateway/README.md), [Transport](../../transport/README.md), [Plugins](../../plugins/plugins/README.md), and [browser composition](../../../docs/subsystems/frontend.md).

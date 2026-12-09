@@ -82,7 +82,18 @@ test('workspace boundaries include tests and build scripts', () => {
   }
 });
 
-test('workspace dependencies are acyclic and browser imports are browser-safe', () => {
+function face(directory: string, file: string) {
+  const area = relative(directory, file).split(sep)[1];
+  if (area === 'browser') return 'client';
+  if (area === 'shared') return 'shared';
+  return 'host';
+}
+
+function checkFace(from: ReturnType<typeof face>, to: ReturnType<typeof face>, reason: string) {
+  assert.ok(to === 'shared' || from === to, reason + ': ' + from + ' -> ' + to);
+}
+
+test('workspace dependencies are acyclic and Host and Client imports are isolated', () => {
   const browserModules = new Map<string, string[]>();
   const browserFiles = new Set<string>();
   const browserRoots: string[] = [];
@@ -95,6 +106,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
       const imports: string[] = [];
       browserModules.set(file, imports);
       const area = relative(directory, file).split(sep)[1];
+      const sourceFace = face(directory, file);
       const dependencies = manifest.dependencies ?? {};
       if (file.endsWith('.tsx')) {
         assert.equal(area, 'browser', file);
@@ -107,9 +119,11 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
         typeOnly,
       } of references(file)) {
         const reason = file + ' ' + (typeOnly ? 'references ' : 'loads ') + specifier;
+        if (sourceFace !== 'host') assert.ok(!isBuiltin(specifier), reason);
         if (specifier.startsWith('.')) {
           const target = resolve(dirname(file), specifier);
           assert.ok(target.startsWith(directory + sep), reason);
+          checkFace(sourceFace, face(directory, target), reason);
           if (!typeOnly) imports.push(target);
           continue;
         }
@@ -117,7 +131,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
         if (/^react(?:-dom)?(?:\/|$)/.test(specifier)) {
           const dependency = specifier.startsWith('react-dom') ? 'react-dom' : 'react';
           assert.ok(dependencies[dependency], reason + ' without a declared dependency');
-          assert.ok(typeOnly || area === 'browser', reason);
+          assert.equal(area, 'browser', reason);
           if (!typeOnly)
             assert.match(specifier, /^(?:react(?:\/jsx-runtime)?|react-dom(?:\/client)?)$/, reason);
           continue;
@@ -127,6 +141,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
           continue;
         }
         const { owner, target } = workspaceTarget(specifier, file);
+        checkFace(sourceFace, face(join(root, workspace.get(owner)!.directory), target), reason);
         actual.add(owner);
         if (!typeOnly) imports.push(target);
       }
