@@ -247,7 +247,7 @@ export class Fiber {
   private readonly _calls = new Set<Promise<unknown>>()
   private _error: unknown
 
-  get signal() {
+  get signal(): AbortSignal {
     return this._activation.signal
   }
 
