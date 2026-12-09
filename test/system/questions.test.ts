@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { sendRun, toolRecords } from '../support/runs.ts';
+import { storedMessage } from '@mini-harness/conversation-execution/model-context';
 import {
   isUserRecord,
   messageRecord,
@@ -63,12 +64,18 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   const answer = 'Answers to your questions\n\nWhich scope?\n- Current module\n\nWhich outputs?\nSkipped';
   const last = toolRecords(execution.history(id).timeline).at(-1)?.content;
   assert.deepEqual(last?.content, [{ type: 'text', text: answer }]);
-  const branch = ctx.harnessSessions.log(id).branch();
+  const log = ctx.harnessSessions.log(id);
+  const branch = log.branch();
   const answerRecords = branch.filter((entry) => entry.type === 'plugin-record' && entry.namespace === 'questions/answer');
   assert.equal(answerRecords.length, 1);
   const committed = expectPresent(answerRecords[0], 'committed question answer');
+  assert.ok(committed.type === 'plugin-record');
   assert.deepEqual(committed.data, { runId: batch.runId, callId: batch.callId, reply: answer });
-  assert.ok(branch.some((entry) => entry.seq > committed.seq && transcriptMessage(entry)?.message.role === 'toolResult'));
+  const delivered = branch.find((entry) => {
+    const message = storedMessage(log, entry)?.message;
+    return message?.role === 'toolResult' && message.toolCallId === batch.callId;
+  });
+  assert.ok(delivered && delivered.seq > committed.seq);
   assert.deepEqual((await request(path)).body.batches[0], {
     runId: batch.runId,
     callId: batch.callId,
