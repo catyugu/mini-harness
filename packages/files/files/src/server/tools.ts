@@ -1,7 +1,8 @@
 import { dirname, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { Type } from 'typebox';
-import { defineTool, type ToolDefinition, type ToolResult } from '@mini-harness/tools/api';
+import { defineTool, type ToolResult } from '@mini-harness/tools/api';
+import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
 import { FileTypeError, type FileReader, type RootedFileAccess } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { WorkspaceSearch, readLimited } from './search.ts';
@@ -36,6 +37,11 @@ function imageType(prefix: Buffer) {
   return null;
 }
 
+interface ReadBinding {
+  explicit(): FileReader;
+  attachment(id: string): Buffer;
+}
+
 interface FileToolBinding {
   cwd: string;
   access(): RootedFileAccess;
@@ -44,30 +50,39 @@ interface FileToolBinding {
 }
 
 export const fileTools = {
-  read: ({ explicit }: FileToolBinding) =>
+  read: ({ explicit, attachment }: ReadBinding) =>
     defineTool({
       name: 'read',
       access: 'always',
       label: 'Read',
       description:
-        'Read the contents of a UTF-8 file or image. Use ls to list a directory. Text offsets are 1-based line numbers.',
-      metadata: { guidance: ['Read files by absolute or workspace-relative path'] },
+        'Read UTF-8 text or an image. Specify exactly one of path (requires a workspace) or attachmentId (a committed upload in this conversation). Text offsets are 1-based line numbers.',
+      metadata: { guidance: ['Read files by absolute or workspace-relative path, or uploaded attachment ID'] },
       parameters: Type.Object(
-        { path: pathSchema, offset: Type.Optional(Type.Integer({ minimum: 1 })), limit: limitSchema },
+        {
+          path: Type.Optional(pathSchema),
+          attachmentId: Type.Optional(Type.String({ pattern: attachmentIdPattern.source })),
+          offset: Type.Optional(Type.Integer({ minimum: 1 })),
+          limit: limitSchema,
+        },
         { additionalProperties: false },
       ),
-      async execute({ path, offset = 1, limit = 2000 }, { signal }) {
-        const files = explicit();
+      async execute({ path, attachmentId, offset = 1, limit = 2000 }, { signal }) {
         signal.throwIfAborted();
-        const bytes = await readLimited(files, path, undefined, signal).catch((error: unknown) => {
-          if (error instanceof FileTypeError && error.kind === 'directory')
-            throw new DomainError(
-              'invalid_input',
-              `Cannot read "${path}": the path is a directory. Use ls to list its contents.`,
-              { cause: error },
-            );
-          throw error;
-        });
+        let bytes: Buffer;
+        if (path !== undefined && attachmentId === undefined) {
+          bytes = await readLimited(explicit(), path, undefined, signal).catch((error: unknown) => {
+            if (error instanceof FileTypeError && error.kind === 'directory')
+              throw new DomainError(
+                'invalid_input',
+                `Cannot read "${path}": the path is a directory. Use ls to list its contents.`,
+                { cause: error },
+              );
+            throw error;
+          });
+        } else if (attachmentId !== undefined && path === undefined) {
+          bytes = attachment(attachmentId);
+        } else throw new DomainError('invalid_input', 'Specify exactly one of path or attachmentId');
         const mimeType = imageType(bytes.subarray(0, 12));
         signal.throwIfAborted();
         if (mimeType) {
@@ -230,4 +245,4 @@ export const fileTools = {
         );
       },
     }),
-} satisfies Record<string, (binding: FileToolBinding) => ToolDefinition>;
+};

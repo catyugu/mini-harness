@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { runTool } from '@mini-harness/tools/execution';
 import type { AddressInfo } from 'node:net';
 
 import { fixture } from '../support/api-fixture.ts';
@@ -126,7 +128,8 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   );
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   assert.deepEqual((await request('/models')).body.recent, model);
-  assert.match(JSON.stringify(mock.requests.at(-1)), /ATTACHED CONTENT/);
+  assert.doesNotMatch(JSON.stringify(mock.requests.at(-1)), /ATTACHED CONTENT/);
+  assert.match(JSON.stringify(mock.requests.at(-1)), /note\.md/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /image_url/);
   const history = (await request('/sessions/' + session.id + '/history')).body;
   const user = history.timeline.find((message: { role: string }) => message.role === 'user');
@@ -232,12 +235,16 @@ test('a trusted gateway can forward plugin routes without an additional host all
   assert.equal((await send('/api/shutdown', headers)).status, 403);
 });
 
-test('unbound conversations can run, persist attachments and be deleted without workspace tools', async (t) => {
-  const { request, finish } = await fixture(t);
+test('unbound conversations can read committed attachments without workspace tools', async (t) => {
+  const bytes = Buffer.from('workspace-free attachment');
+  const data = bytes.toString('base64');
+  const attachmentId = createHash('sha256').update(bytes).digest('hex');
+  const { request, finish, mock, app } = await fixture(t, ({ messages }) =>
+    messages.at(-1)?.role === 'tool' ? 'Read complete' : { tool: 'read', args: { attachmentId } },
+  );
   const { body: session, status } = await request('/sessions', 'POST', { workspaceId: null });
   assert.equal(status, 201);
   assert.equal(session.workspaceId, null);
-  const data = Buffer.from('workspace-free attachment').toString('base64');
   const started = await request('/sessions/' + session.id + '/runs', 'POST', {
     target: { leafId: null },
     message: 'Read attachment',
@@ -247,6 +254,25 @@ test('unbound conversations can run, persist attachments and be deleted without 
   assert.equal((await finish(session.id)).body.run.state, 'completed');
   const { body: history } = await request('/sessions/' + session.id + '/history');
   const id = history.timeline.find((message: { role: string }) => message.role === 'user').attachments[0].id;
+  assert.equal(id, attachmentId);
   assert.deepEqual((await request('/sessions/' + session.id + '/attachments/' + id)).body, { data });
-  assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id] })).status, 200);
+  assert.match(JSON.stringify(mock.requests[0]), new RegExp(attachmentId));
+  assert.doesNotMatch(JSON.stringify(mock.requests[0]), /workspace-free attachment/);
+  assert.match(JSON.stringify(mock.requests.at(-1)), /workspace-free attachment/);
+
+  const { harnessSessions: sessions, harnessTools: tools } = app.runtime.ctx;
+  const list = (id: string) => tools.list({ resourceId: id, scope: sessions.runScope(id) });
+  const read = list(session.id).find(({ name }) => name === 'read');
+  assert.ok(read);
+  assert.ok(!list(session.id).some(({ name }) => ['write', 'edit', 'ls', 'find', 'grep', 'shell'].includes(name)));
+  await assert.rejects(runTool(read, 'path', { path: 'note.txt' }), /Conversation workspace not found/);
+  await assert.rejects(
+    runTool(read, 'ambiguous', { path: 'note.txt', attachmentId }),
+    /Specify exactly one/,
+  );
+  const { body: sibling } = await request('/sessions', 'POST', { workspaceId: null });
+  const siblingRead = list(sibling.id).find(({ name }) => name === 'read');
+  assert.ok(siblingRead);
+  await assert.rejects(runTool(siblingRead, 'foreign-upload', { attachmentId }), /Missing uploaded attachment/);
+  assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id, sibling.id] })).status, 200);
 });

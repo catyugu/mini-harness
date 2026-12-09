@@ -11,7 +11,6 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
   if (!Array.isArray(attachments) || attachments.length > attachmentLimits.count)
     throw new DomainError('invalid_input', 'Attach at most eight files');
   const userText = text.trim();
-  let modelText = text;
   const images: ImagePart[] = [];
   const files: SessionAttachment[] = [];
   const metadata: StoredAttachment[] = [];
@@ -21,6 +20,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
       !file ||
       typeof file.name !== 'string' ||
       typeof file.mimeType !== 'string' ||
+      file.mimeType.length > 200 ||
       file.name.length > 200 ||
       /[\x00-\x1f]/.test(file.name) ||
       typeof file.data !== 'string' ||
@@ -48,34 +48,11 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
               : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
       if (!valid) throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
       images.push({ type: 'image', mimeType: file.mimeType, data: file.data });
-    } else {
-      let content: string | undefined;
-      if (
-        bytes.length <= 1024 * 1024 &&
-        !bytes.includes(0) &&
-        !/^(?:application\/(?:pdf|zip)|image\/|audio\/|video\/)/.test(file.mimeType)
-      ) {
-        try {
-          content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-        } catch {
-          /* Non-text files are retained as original uploads. */
-        }
-      }
-      if (content !== undefined)
-        modelText += '\n\nAttached file: ' + JSON.stringify(file.name) + '\n' + content;
-      else
-        modelText +=
-          '\n\nUploaded file: ' +
-          JSON.stringify(file.name) +
-          ' (' +
-          bytes.length +
-          ' bytes, stored as ' +
-          id +
-          '). This file is not inlined as text. To use it in Shell, pass this ID in attachmentIds and read the file named by the ID in MINI_HARNESS_ATTACHMENTS.';
     }
   }
+  const index = metadata.map((file) => JSON.stringify(file)).join('\n');
   return {
-    text: modelText.trim() || 'See attached images.',
+    text: [userText, index && 'Attachments (upload order):\n' + index].filter(Boolean).join('\n\n'),
     images,
     original: { userText, attachments: metadata },
     files,

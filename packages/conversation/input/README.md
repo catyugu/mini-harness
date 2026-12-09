@@ -28,7 +28,7 @@ Pass this array with the message to the [Conversation Execution API](../conversa
 
 The current contract accepts at most eight attachments, up to 6 MiB each and 12 MiB combined. Text is bounded to 200,000 characters; an empty message requires an attachment. Attachment names, base64 encoding and MIME data are validated, and PNG, JPEG, GIF and WebP images must match their expected file signatures. Validation failures use the shared `invalid_input` operational error.
 
-Small valid UTF-8 text attachments are included in model text. Supported images become image blocks. For other uploads, model input gives the stored ID and describes access through Shell’s `attachmentIds` argument. The byte and type checks in the source are authoritative; this package does not decode arbitrary documents or execute attachment content.
+Model text includes an ordered index of all attachments. Supported images additionally become image blocks in upload order. Other files are never inlined. The byte and type checks in the source are authoritative; this package does not decode documents or execute attachment content.
 
 Preparation preserves the submitted user text for display independently from augmented model input. It does not select a model or decide whether that model accepts images. The execution strategy applies the selected model's capabilities and persists the accepted input through Sessions.
 

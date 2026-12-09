@@ -30,6 +30,9 @@ test('explicit reads use native paths while searches and writes use the workspac
     cwd,
     access: () => workspace,
     explicit: () => explicitFileReader(access, cwd),
+    attachment() {
+      throw new Error('No uploaded attachments in this fixture');
+    },
     changed() {},
   };
   const execute = (name: keyof typeof fileTools, value: object, assertAllowed = () => {}) => {
