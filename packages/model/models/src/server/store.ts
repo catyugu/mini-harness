@@ -448,8 +448,9 @@ export class ModelStore implements ModelStorePort {
       if (stored?.type === 'api_key') key = stored.key;
       else if (provider.baseUrl === baseUrl && provider.api === api)
         key =
-          (provider.discoveryKey ? await provider.discoveryKey(stored, signal) : resolveKey(provider, stored)) ??
-          '';
+          (provider.discoveryKey
+            ? await provider.discoveryKey(stored, signal)
+            : resolveKey(provider, stored)) ?? '';
     }
     return discover({ api, baseUrl }, key, signal);
   }
