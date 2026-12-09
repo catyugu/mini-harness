@@ -51,7 +51,7 @@ export class TaskRuntime implements TaskPort {
     if (this.entries.has(id)) throw new Error('Task ID is already in use: ' + id);
     const snapshot: TaskSnapshot = {
       owner,
-      lane,
+      ...(lane === undefined ? {} : { lane }),
       id,
       state: 'queued',
       createdAt: new Date().toISOString(),
@@ -106,7 +106,7 @@ export class TaskRuntime implements TaskPort {
             cancellation ? AbortSignal.any([signal, cancellation]) : signal,
           );
         } finally {
-          entry.waitingFor = undefined;
+          delete entry.waitingFor;
           signal.throwIfAborted();
           if (terminal(snapshot.state)) throw new Error('Task ended with an unawaited wait');
           transition({ state: 'queued' });
@@ -178,7 +178,7 @@ export class TaskRuntime implements TaskPort {
     const entry: Entry = {
       snapshot,
       handle,
-      onEvent,
+      ...(onEvent ? { onEvent } : {}),
     };
     this.entries.set(handle.id, entry);
     void result.catch(() => {});

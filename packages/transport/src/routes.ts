@@ -26,19 +26,27 @@ export class HttpReply {
   ) {}
 }
 
-export interface RouteRequest {
+type ParameterNames<Path extends string> = Path extends `${infer Segment}/${infer Rest}`
+  ? ParameterNames<Segment> | ParameterNames<Rest>
+  : Path extends `:${infer Name}`
+    ? Name
+    : never;
+
+export interface RouteRequest<Path extends string = string> {
   readonly url: URL;
-  readonly params: Readonly<Record<string, string>>;
+  readonly params: Readonly<Record<string extends Path ? string : ParameterNames<Path>, string>>;
   readonly request: IncomingMessage;
   readonly response: ServerResponse;
   readonly signal: AbortSignal;
   body(max?: number): Promise<any>;
 }
-export type RouteHandler = (request: RouteRequest) => unknown | Promise<unknown>;
+export type RouteHandler<Path extends string = string> = (
+  request: RouteRequest<Path>,
+) => unknown | Promise<unknown>;
 
 export interface RoutePort {
   /** Owned by the calling Fiber; disposal withdraws admission and drains requests. */
-  register(method: string, path: string, handler: RouteHandler): () => Promise<void>;
+  register<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>): () => Promise<void>;
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | undefined;
 }
 declare module 'mini-harness/cordis' {

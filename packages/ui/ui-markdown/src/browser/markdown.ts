@@ -37,7 +37,8 @@ export function renderMarkdown(target: HTMLElement, text: string, linkIcon?: Lin
         },
         tokenizer(src) {
           const match = blockMath.exec(src);
-          if (match) return { type: 'blockMath', raw: match[0], text: (match[1] ?? match[2]).trim() };
+          const text = match?.[1] ?? match?.[2];
+          if (match && text !== undefined) return { type: 'blockMath', raw: match[0], text: text.trim() };
         },
         renderer: (token) => placeholder(token.text, true),
       },
@@ -118,9 +119,9 @@ export function createStreamingMarkdown(target: HTMLElement, linkIcon?: LinkIcon
       tail += added;
       const tokens = gfm.lexer(tail, { ...gfm.defaults });
       let keepFrom = tokens.length;
-      for (let remaining = mutableBlocks; keepFrom > 0 && remaining > 0; ) {
+      for (let remaining = mutableBlocks, token; remaining > 0 && (token = tokens[keepFrom - 1]); ) {
         keepFrom--;
-        if (isContent(tokens[keepFrom])) remaining--;
+        if (isContent(token)) remaining--;
       }
 
       const next: RenderedBlock[] = [];

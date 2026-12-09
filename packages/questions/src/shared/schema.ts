@@ -68,9 +68,9 @@ export function readAnswers(questions: Question[], input: unknown) {
     const custom = answer.custom?.trim() || undefined;
     const count = options.length + Number(custom !== undefined);
     const question = questions[index];
-    if (!count || (question.selection === 'single' && count !== 1)) return;
+    if (!question || !count || (question.selection === 'single' && count !== 1)) return;
     if (options.some((index) => index >= question.options.length)) return;
-    normalized.push({ options, custom });
+    normalized.push(custom === undefined ? { options } : { options, custom });
   }
   return normalized;
 }

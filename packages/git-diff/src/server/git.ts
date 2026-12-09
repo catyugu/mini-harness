@@ -81,8 +81,7 @@ export class GitInspection {
       const records = content.split('\0');
       records.pop();
       const files: { path: string; status: string }[] = [];
-      for (let index = 0; index < records.length; index++) {
-        const entry = records[index];
+      for (let index = 0, entry; (entry = records[index]) !== undefined; index++) {
         const status = entry.slice(0, 2);
         if (/[RC]/.test(status) && ++index >= records.length) break;
         files.push({ status, path: entry.slice(3) });

@@ -13,9 +13,10 @@ export function parseNpmPackResult(output: string): PackedArtifact {
     : keyed
       ? Object.entries(decoded)
       : [];
-  if (entries.length !== 1 || !entries[0][1] || typeof entries[0][1] !== 'object')
+  const [entry] = entries;
+  if (entries.length !== 1 || !entry?.[1] || typeof entry[1] !== 'object')
     throw new Error('Unexpected npm pack output: expected one artifact');
-  const [packageName, value] = entries[0];
+  const [packageName, value] = entry;
   const artifact = value as Partial<PackedArtifact>;
   const name = artifact.name ?? packageName;
   if (

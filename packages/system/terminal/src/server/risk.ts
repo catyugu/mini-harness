@@ -2,7 +2,8 @@ import type { ShellDialect } from '../shared/dialects.ts';
 
 // Recognize simple literal commands for accident prevention, not containment.
 // Unsupported shell grammar is deliberately left to the shell.
-function* simpleCommands(source: string, dialect: ShellDialect): Generator<string[]> {
+type Command = [string, ...string[]];
+function* simpleCommands(source: string, dialect: ShellDialect): Generator<Command> {
   const cmd = dialect === 'cmd';
   const powershell = dialect === 'pwsh' || dialect === 'powershell';
   let words: string[] = [];
@@ -16,7 +17,7 @@ function* simpleCommands(source: string, dialect: ShellDialect): Generator<strin
     word = undefined;
   };
   for (let i = 0; i < source.length; i++) {
-    const c = source[i];
+    const c = source.charAt(i);
     const next = source[i + 1];
     if (!cmd && quote !== "'" && ((c === '`' && !powershell) || (c === '$' && next === '('))) return;
     const escaped = cmd ? !quote && c === '^' : quote !== "'" && c === (powershell ? '`' : '\\');
@@ -45,11 +46,11 @@ function* simpleCommands(source: string, dialect: ShellDialect): Generator<strin
     } else if (c === '<' || c === '>') {
       // Do not mistake a redirection target for a command argument.
       flush();
-      if (words.length) yield words;
+      if (words[0] !== undefined) yield [words[0], ...words.slice(1)];
       return;
     } else if (c === '\n' || c === '|' || c === '&' || (!cmd && c === ';')) {
       flush();
-      if (words.length) yield words;
+      if (words[0] !== undefined) yield [words[0], ...words.slice(1)];
       words = [];
     } else if (/\s/.test(c)) {
       flush();
@@ -59,7 +60,7 @@ function* simpleCommands(source: string, dialect: ShellDialect): Generator<strin
   }
   if (quote) return;
   flush();
-  if (words.length) yield words;
+  if (words[0] !== undefined) yield [words[0], ...words.slice(1)];
 }
 
 function commandName(word: string, windows: boolean) {
@@ -87,17 +88,16 @@ function shortOption(args: string[], name: string, flags: string) {
 
 function options(args: string[], valueOptions: string[] = []) {
   const result: string[] = [];
-  for (let i = 0; i < args.length && args[i] !== '--'; i++) {
-    if (valueOptions.includes(args[i])) i++;
-    else result.push(args[i]);
+  for (let i = 0, arg; (arg = args[i]) !== undefined && arg !== '--'; i++) {
+    if (valueOptions.includes(arg)) i++;
+    else result.push(arg);
   }
   return result;
 }
 
 function detectGit(args: string[]) {
   let i = 0;
-  while (i < args.length) {
-    const arg = args[i];
+  for (let arg; (arg = args[i]) !== undefined; ) {
     if (['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env'].includes(arg)) i += 2;
     else if (
       /^--(?:git-dir|work-tree|namespace|config-env)=/.test(arg) ||
@@ -152,13 +152,13 @@ function detectPowerShell(args: string[]) {
   )
     return;
   const source = args[index + 1];
-  if (/[;&|<>()`$]/.test(source)) return;
+  if (source === undefined || /[;&|<>()`$]/.test(source)) return;
   for (const [name, ...parameters] of simpleCommands(source, 'pwsh'))
     if (/^(?:remove-item|ri|rm|del|erase)$/i.test(name) && parameters.some((arg) => /^-recurse$/i.test(arg)))
       return 'recursive removal';
 }
 
-function detect([word, ...args]: string[], dialect: ShellDialect) {
+function detect([word, ...args]: Command, dialect: ShellDialect) {
   const powershell = dialect === 'pwsh' || dialect === 'powershell';
   const windows = dialect === 'cmd' || process.platform === 'win32';
   if (
