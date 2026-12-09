@@ -1,8 +1,8 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
 import {
@@ -25,7 +25,7 @@ import {
   type ProfileConfiguration,
   type ProfileEntry,
 } from './profile.ts';
-import { applyPatches, type PatchOptions } from './patch.ts';
+import { applyPatches, type EntryOwner, type PatchOptions } from './patch.ts';
 import { entryDocument, stringifyEntryYaml } from './yaml.ts';
 
 export { applyPatches as applyEntryPatches, type PatchOptions } from './patch.ts';
@@ -233,15 +233,7 @@ function readLayers(file: string, overlays: readonly string[], defaults = false)
 function declare(entries: ProfileEntry[], file: string): ProfileEntry[] {
   return entries.map((row) => ({
     ...row,
-    ...(row.name
-      ? {
-          name:
-            isAbsolute(row.name) || row.name.startsWith('./') || row.name.startsWith('../')
-              ? pathToFileURL(resolve(dirname(file), row.name)).href
-              : row.name,
-          source: file,
-        }
-      : {}),
+    ...(row.name ? { source: file } : {}),
     ...(row.browser === undefined ? {} : { browserSource: file }),
     ...(row.styles ? { stylesSource: file } : {}),
     ...(row.group && Array.isArray(row.config) ? { config: declare(row.config, file) } : {}),
@@ -267,12 +259,12 @@ function compose(
   manifest: ProfileManifest,
   layers: readonly Layer[],
   warn: (message: string, ...args: any[]) => void = console.warn,
-): ProfileConfiguration {
+) {
   const origins = layers.flatMap((layer) =>
     declared(layer).map((patch, position) => ({ layer, patch, position })),
   );
   const used = new Set<string>();
-  const { data: plugins } = applyPatches(
+  const { data: plugins, index } = applyPatches(
     [],
     origins.map(({ patch }) => patch),
     warn,
@@ -308,7 +300,8 @@ function compose(
       targets.add(target.id);
     }
   }
-  return { detached: manifest.detached, plugins };
+  const settings: ProfileConfiguration = { detached: manifest.detached, plugins };
+  return { settings, index, origins };
 }
 
 function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
@@ -347,12 +340,13 @@ function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration) {
 }
 
 function exportEntry(entry: ProfileEntry): Record<string, unknown> {
-  const { source, browserSource, stylesSource, id, config, ...rest } = entry;
+  const { source, browserSource, stylesSource, id, name, config, ...rest } = entry;
   const printable = (name: string, from?: string) =>
     name.startsWith('./') || name.startsWith('../') ? fileURLToPath(resolveModule(name, from)) : name;
   return {
     id,
     ...rest,
+    ...(name ? { name: printable(name, source) } : {}),
     ...(rest.browser ? { browser: printable(rest.browser, browserSource) } : {}),
     ...(rest.styles ? { styles: rest.styles.map((name) => printable(name, stylesSource)) } : {}),
     ...(config === undefined ? {} : { config: rest.group ? config.map(exportEntry) : config }),
@@ -361,7 +355,7 @@ function exportEntry(entry: ProfileEntry): Record<string, unknown> {
 
 export function readProfile(file: string, patches: readonly string[] = [], defaults = false) {
   const { manifest, bundles, user, higher } = readLayers(file, patches, defaults);
-  return compose(manifest, [...bundles, ...(user ? [user] : []), ...higher]);
+  return compose(manifest, [...bundles, ...(user ? [user] : []), ...higher]).settings;
 }
 
 export function exportProfile(configuration: ProfileConfiguration) {
@@ -379,46 +373,113 @@ function deleteItem(document: Document, items: YAMLSeq, index: number) {
   else document.comment = document.comment ? comment + '\n' + document.comment : comment;
 }
 
-function editRow(document: Document, patch: PatchOptions) {
+type Layers = ReturnType<typeof readLayers>;
+type Composition = ReturnType<typeof compose>;
+type NodePath = (string | number)[];
+
+function originOf(composition: Composition, owner: EntryOwner) {
+  if (owner.type === 'file') throw new Error('Profile entry has no patch owner');
+  return composition.origins[owner.index];
+}
+
+function embeddedPath(document: Document, path: NodePath, id: string): NodePath | undefined {
+  const items = document.getIn(path, true);
+  if (!isSeq(items)) return;
+  for (const [position, row] of items.items.entries()) {
+    if (!isMap(row)) continue;
+    const address = [...path, position];
+    if (row.get('id') === id) return address;
+    if (row.get('group') === true) {
+      const child = embeddedPath(document, [...address, 'config'], id);
+      if (child) return child;
+    }
+  }
+}
+
+function writeValue(document: Document, path: NodePath, previous: unknown, value: unknown) {
+  if (isDeepStrictEqual(previous, value)) return;
+  const node = document.getIn(path, true);
+  if (isMap(node) && mapping(previous) && mapping(value)) {
+    for (const key of Object.keys(previous)) {
+      if (!Object.hasOwn(value, key)) document.deleteIn([...path, key]);
+    }
+    for (const [key, item] of Object.entries(value)) {
+      writeValue(document, [...path, key], previous[key], item);
+    }
+    return;
+  }
+  const replacement = document.createNode(value);
+  if (isNode(node)) {
+    replacement.comment = node.comment;
+    replacement.commentBefore = node.commentBefore;
+    replacement.spaceBefore = node.spaceBefore;
+  }
+  document.setIn(path, replacement);
+}
+
+function editRow(layers: Layers, patch: PatchOptions) {
+  const user = layers.user!;
+  const { document } = user;
   const items = document.contents;
   if (!isSeq(items)) throw invalid('Profile patch must be a YAML sequence');
-  if (patch.insert || Array.isArray(patch.config)) {
+  // Insertions and changes to the child list retain their ordered patch semantics.
+  if (patch.insert || 'group' in patch || Array.isArray(patch.config)) {
     items.add(document.createNode(patch));
     return;
   }
-  const index =
-    items.items
-      .map((_, i) => i)
-      .reverse()
-      .find((i) => {
-        const item = items.items[i];
-        return (
-          isMap(item) &&
-          item.get('id') === patch.id &&
-          !item.has('insert') &&
-          (!item.has('name') || item.get('name') === patch.name)
-        );
-      }) ?? -1;
-  if (index < 0) items.add(document.createNode(patch));
-  else
-    for (const [key, value] of Object.entries(patch)) {
-      if (key !== 'id') document.setIn([index, key], document.createNode(value));
+
+  user.patches = checkPatches(document.toJS());
+  const current = compose(layers.manifest, [...layers.bundles, user, ...layers.higher], () => {});
+  const target = flatten(current.settings.plugins).find(({ id }) => id === patch.id);
+  if (!target || (patch.name && patch.name !== target.name) || (target.group && 'config' in patch)) {
+    items.add(document.createNode(patch));
+    return;
+  }
+
+  const { id, name, ...changes } = patch;
+  const overrides: PatchOptions = {};
+  for (const [key, value] of Object.entries(changes)) {
+    const previous = Reflect.get(target, key);
+    if (isDeepStrictEqual(previous, value)) continue;
+    const owner = current.index.key(target.id, key);
+    const origin = originOf(current, owner);
+    if (layers.higher.includes(origin.layer))
+      throw new DomainError('conflict', 'Higher patch overrides plugin: ' + target.id);
+    if (origin.layer !== user) {
+      overrides[key] = value;
+      continue;
     }
+    const path =
+      owner.type === 'embedded'
+        ? embeddedPath(document, [origin.position, owner.key], target.id)
+        : [origin.position];
+    if (!path) throw new Error('Profile patch owner not found: ' + target.id);
+    writeValue(document, [...path, key], previous, value);
+  }
+  if (Object.keys(overrides).length)
+    items.add(document.createNode({ id, ...(name === undefined ? {} : { name }), ...overrides }));
 }
 
-function removeConfigOverrides(document: Document, id: string) {
+function removeConfigOverrides(document: Document, target: ProfileEntry, after: number) {
   const items = document.contents;
   if (!isSeq(items)) throw invalid('Profile patch must be a YAML sequence');
-  for (let index = items.items.length - 1; index >= 0; index--) {
+  for (let index = items.items.length - 1; index > after; index--) {
     const item = items.items[index];
-    if (!isMap(item) || item.get('id') !== id || item.has('insert')) continue;
+    if (
+      !isMap(item) ||
+      item.get('id') !== target.id ||
+      item.has('insert') ||
+      !item.has('config') ||
+      (item.has('name') && item.get('name') !== target.name)
+    )
+      continue;
     item.delete('config');
     if (item.items.length === Number(item.has('id')) + Number(item.has('name')))
       deleteItem(document, items, index);
   }
 }
 
-function removeRows(document: Document, ids: ReadonlySet<string>) {
+function removeRows(document: Document, ids: ReadonlySet<string>, groups: ReadonlySet<string>) {
   const items = document.contents;
   if (!isSeq(items)) throw invalid('Profile patch must be a YAML sequence');
   function remove(list: YAMLSeq) {
@@ -431,7 +492,10 @@ function removeRows(document: Document, ids: ReadonlySet<string>) {
       }
       for (const key of ['insert', 'config']) {
         const children = row.get(key);
-        if ((key === 'insert' || row.get('group') === true) && isSeq(children)) {
+        if (
+          (key === 'insert' || row.get('group') === true || groups.has(row.get('id') as string)) &&
+          isSeq(children)
+        ) {
           remove(children);
           if (key === 'insert' && !children.items.length) deleteItem(document, list, index);
         }
@@ -447,7 +511,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     initial.manifest,
     [...initial.bundles, initial.user!, ...initial.higher],
     (...args) => ctx.logger.warn(...args),
-  );
+  ).settings;
   let closing = false;
 
   function assertWritable() {
@@ -456,9 +520,8 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     if (closing) throw new DomainError('unavailable', 'Profile is closing');
   }
 
-  type Layers = ReturnType<typeof readLayers>;
   function change(
-    edit: (document: Document, current: ProfileConfiguration, layers: Layers) => void,
+    edit: (document: Document, current: Composition, layers: Layers) => void,
     signal?: AbortSignal,
   ) {
     assertWritable();
@@ -477,19 +540,20 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         user.patches = checkPatches(user.document.toJS());
         const lower = compose(layers.manifest, [...layers.bundles, user], (...args) =>
           ctx.logger.warn(...args),
-        );
+        ).settings;
         const candidate = compose(layers.manifest, [...layers.bundles, user, ...layers.higher], (...args) =>
           ctx.logger.warn(...args),
-        );
+        ).settings;
         const lowerRows = new Map(flatten(lower.plugins).map((row) => [row.id, row]));
         const candidateRows = new Map(flatten(candidate.plugins).map((row) => [row.id, row]));
+        const originalDocument = entryDocument(before);
         const originalUser = {
           ...user,
-          document: entryDocument(before),
-          patches: checkPatches(entryDocument(before).toJS()),
+          document: originalDocument,
+          patches: checkPatches(originalDocument.toJS()),
         };
         const priorLower = new Map(
-          flatten(compose(layers.manifest, [...layers.bundles, originalUser]).plugins).map((row) => [
+          flatten(compose(layers.manifest, [...layers.bundles, originalUser]).settings.plugins).map((row) => [
             row.id,
             row,
           ]),
@@ -499,23 +563,24 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
           const next = lowerRows.get(id);
           const effective = candidateRows.get(id);
           if (isDeepStrictEqual(prior, next)) continue;
-          if (!next || !prior) {
-            if (!!next !== !!effective)
+          if (!next || !effective) {
+            if (next !== effective)
               throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
             continue;
           }
-          for (const key of new Set([...Object.keys(prior), ...Object.keys(next)])) {
+          const keys = new Set([...Object.keys(prior ?? effective), ...Object.keys(next)]);
+          for (const key of keys) {
             if (key === 'source' || key === 'browserSource' || key === 'stylesSource') continue;
             // Child edits are checked on their own rows; a group only owns its child list.
             const valueOf = (row: ProfileEntry, field: string) =>
               field === 'config' && row.group && Array.isArray(row.config)
                 ? row.config.map(({ id }: ProfileEntry) => id)
                 : Reflect.get(row, field);
-            const oldValue = valueOf(prior, key);
+            const oldValue = prior && valueOf(prior, key);
             const value = valueOf(next, key);
             if (
-              !isDeepStrictEqual(oldValue, value) &&
-              (!effective || !isDeepStrictEqual(valueOf(effective, key), value))
+              (!prior || !isDeepStrictEqual(oldValue, value)) &&
+              !isDeepStrictEqual(valueOf(effective, key), value)
             )
               throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
           }
@@ -559,37 +624,66 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     async update(input, signal) {
       signal = callerSignal(this, signal);
       const edits = checkPatches(structuredClone(input));
-      await change((document) => {
-        for (const patch of edits) editRow(document, patch);
+      await change((_, __, layers) => {
+        for (const patch of edits) editRow(layers, patch);
       }, signal);
     },
     async editConfig(id, edit, signal) {
       signal = callerSignal(this, signal);
       await change((document, current, layers) => {
-        const target = flatten(current.plugins).find((row) => row.id === id);
+        const target = flatten(current.settings.plugins).find((row) => row.id === id);
         if (!target || target.group)
           throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
         const previous = target.config ?? {};
         const config = edit(structuredClone(previous));
         if (isDeepStrictEqual(config, previous)) return;
-        const inheritedDocument = document.clone();
-        removeConfigOverrides(inheritedDocument, id);
-        const inherited = compose(layers.manifest, [
-          ...layers.bundles,
-          {
-            ...layers.user!,
-            document: inheritedDocument,
-            patches: checkPatches(inheritedDocument.toJS()),
-          },
-        ]);
-        const base = flatten(inherited.plugins).find((row) => row.id === id)?.config ?? {};
-        if (isDeepStrictEqual(config, base)) removeConfigOverrides(document, id);
-        else editRow(document, { id, name: target.name, config });
+        const owner = current.index.key(id, 'config');
+        const origin = originOf(current, owner);
+        if (layers.higher.includes(origin.layer))
+          throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
+        if (owner.type === 'patch' && origin.layer === layers.user) {
+          const declaration = originOf(current, current.index.entry(id));
+          const after = declaration.layer === layers.user ? declaration.position : -1;
+          const inheritedDocument = document.clone();
+          removeConfigOverrides(inheritedDocument, target, after);
+          const inherited = compose(layers.manifest, [
+            ...layers.bundles,
+            {
+              ...layers.user!,
+              document: inheritedDocument,
+              patches: checkPatches(inheritedDocument.toJS()),
+            },
+          ]).settings;
+          const base = flatten(inherited.plugins).find((row) => row.id === id)?.config ?? {};
+          if (isDeepStrictEqual(config, base)) {
+            removeConfigOverrides(document, target, after);
+            return;
+          }
+        }
+        editRow(layers, { id, name: target.name, config });
       }, signal);
     },
     async remove(ids, signal) {
       signal = callerSignal(this, signal);
-      await change((document) => removeRows(document, new Set(ids)), signal);
+      await change((document, current, layers) => {
+        const rows = flatten(current.settings.plugins);
+        const targets = rows.filter(({ id }) => ids.includes(id));
+        for (const target of targets) {
+          const origin = originOf(current, current.index.entry(target.id));
+          if (layers.higher.includes(origin.layer))
+            throw new DomainError('conflict', 'Higher patch overrides plugin: ' + target.id);
+        }
+        const removed = new Set([...ids, ...flatten(targets).map(({ id }) => id)]);
+        const groups = new Set(rows.filter(({ group }) => group).map(({ id }) => id));
+        removeRows(document, removed, groups);
+        const user = layers.user!;
+        user.patches = checkPatches(document.toJS());
+        const inherited = compose(layers.manifest, [...layers.bundles, user]).settings;
+        const inheritedIds = new Set(flatten(inherited.plugins).map(({ id }) => id));
+        for (const id of ids) {
+          if (inheritedIds.has(id)) editRow(layers, { id, disabled: true });
+        }
+      }, signal);
     },
   });
   ctx.on('harness/drain', () => {

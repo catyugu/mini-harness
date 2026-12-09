@@ -141,6 +141,10 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       profile.update([{ id: 'provider', config: { value: 'ignored' } }]),
       /Higher patch overrides plugin/,
     );
+    await assert.rejects(
+      profile.update([{ id: 'provider', config: { value: 'user' } }]),
+      /Higher patch overrides plugin/,
+    );
     await profile.update([{ id: 'consumer', config: { suffix: '?' } }]);
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     await profile.update([{ id: 'group-provider', config: { value: 'changed' } }]);
@@ -215,6 +219,10 @@ test('native patches replace group children, preserve expressions and serialize 
       config:
         value: !!js "'initial'"
 - id: child
+  name: ./fixture.mjs
+  config:
+    value: !!js "'asserted'" # Keep the expression
+- id: child
   name: wrong-module
   config: { value: ignored }
 `,
@@ -223,7 +231,7 @@ test('native patches replace group children, preserve expressions and serialize 
   try {
     const { harnessProfile: profile, harnessLoader: loader } = app.ctx;
     const value = () => loader.get('group')?.fiber?.ctx.get('patchValue');
-    assert.equal(value(), 'initial');
+    assert.equal(value(), 'asserted');
     const anonymous = profile.settings.plugins.find((row) => row.id !== 'group')?.id;
     assert.ok(anonymous);
     assert.equal(loader.get(anonymous)?.fiber, undefined);
@@ -234,9 +242,10 @@ test('native patches replace group children, preserve expressions and serialize 
     const saved = readFileSync(file, 'utf8');
     assert.match(saved, /# User patch/);
     assert.match(saved, /!!js/);
+    assert.match(saved, /# Keep the expression/);
     assert.match(saved, /first: 1/);
     assert.match(saved, /second: 2/);
-    assert.equal(value(), 'initial');
+    assert.equal(value(), 'asserted');
     await profile.update([
       {
         id: 'group',
@@ -247,6 +256,14 @@ test('native patches replace group children, preserve expressions and serialize 
     assert.equal(value(), 'replacement');
     await profile.update([{ id: 'replacement', config: { value: 'updated' } }]);
     assert.equal(value(), 'updated');
+    await profile.update([
+      { id: 'group', config: [{ id: 'child', name: './fixture.mjs', config: { value: 'reintroduced' } }] },
+    ]);
+    await profile.update([{ id: 'child', name: './fixture.mjs', config: { value: 'edited' } }]);
+    assert.equal(value(), 'edited');
+    await profile.remove(['child']);
+    assert.equal(loader.get('group/child'), undefined);
+    assert.equal(value(), undefined);
     assert.ok(profile.settings.plugins.some(({ id }) => id === anonymous));
   } finally {
     await app.close();

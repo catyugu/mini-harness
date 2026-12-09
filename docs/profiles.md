@@ -57,7 +57,7 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
     prefix: Welcome
 ```
 
-`insert` appends Entries at the root or inside the group identified by `id`. An override identifies an existing Entry by its unique ID. A supplied `name` asserts the target module identity; a mismatch skips the patch. A supplied `config` replaces the whole previous value, not just its fields. Omit it to inherit, or use `config: {}` for native plugin defaults. Remove the local declaration or override to inherit the lower layer; disable an inherited Entry rather than inventing a removal marker.
+`insert` appends Entries at the root or inside the group identified by `id`. An override identifies an existing Entry by its unique ID. A supplied `name` must match the target's declared module specifier; a mismatch skips the patch. A supplied `config` replaces the whole previous value, not just its fields. Omit it to inherit, or use `config: {}` for native plugin defaults. Remove the local declaration or override to inherit the lower layer; disable an inherited Entry rather than inventing a removal marker.
 
 | Entry field  | Meaning                                                                |
 | ------------ | ---------------------------------------------------------------------- |
@@ -113,6 +113,6 @@ The package command accepts update, remove, local directories, tarballs and stan
 
 ## Live configuration
 
-The Profile reconciles candidate patches before atomically writing its user patch document. It preserves unrelated declarations and comments. A failed candidate retains the prior runtime and file. Home and CLI layers are never written by a Profile edit; a conflicting higher-priority override rejects the edit. Manual file changes take effect on the next launch.
+The Profile reconciles candidate patches before atomically writing its user patch document. It edits the effective key's owning user declaration, or adds an override for an inherited declaration. Unrelated declarations, comments and expressions are preserved. A failed candidate retains the prior runtime and file. Home and CLI layers are never written by a Profile edit; a conflicting higher-priority override rejects the edit. Manual file changes take effect on the next launch.
 
 Native `internal/update` handlers can apply or reject a candidate. Otherwise Cordis restarts the affected activation and manages its dependent consumers.
