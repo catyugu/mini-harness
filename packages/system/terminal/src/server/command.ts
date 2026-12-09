@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
 import type { ProcessCommand, ProcessPort } from '@mini-harness/process/api';
+import { decodeOutput } from './encoding.ts';
 
 async function capture(
   stream: Readable,
   limit: number,
+  legacyEncoding: string,
   spill: () => Promise<string>,
   write?: (text: string) => void,
 ) {
@@ -15,8 +17,7 @@ async function capture(
   let overflow: string | undefined;
   let file: FileHandle | undefined;
   try {
-    for await (const chunk of stream.setEncoding('utf8')) {
-      let text = String(chunk);
+    for await (let text of decodeOutput(stream, legacyEncoding)) {
       write?.(text);
       if (!file) {
         const size = Buffer.byteLength(text);
@@ -48,8 +49,11 @@ async function capture(
 export async function runShellCommand(
   execution: ProcessPort,
   command: ProcessCommand,
-  timeoutMs: number,
-  maxOutputBytes: number,
+  {
+    timeoutMs,
+    maxOutputBytes,
+    legacyEncoding,
+  }: { timeoutMs: number; maxOutputBytes: number; legacyEncoding: string },
   signal?: AbortSignal,
   write?: (text: string, channel: 'stdout' | 'stderr') => void,
 ) {
@@ -74,6 +78,7 @@ export async function runShellCommand(
     capture(
       child[channel],
       maxOutputBytes,
+      legacyEncoding,
       () => spill(channel),
       (text) => write?.(text, channel),
     );

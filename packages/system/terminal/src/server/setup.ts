@@ -2,6 +2,7 @@ import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import type { Context } from 'mini-harness/cordis';
 import { Type } from 'typebox';
 import { runShellCommand } from './command.ts';
+import { systemAnsiEncoding } from './encoding.ts';
 import type {} from '@mini-harness/approval/api';
 import { dangerousCommand } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
@@ -19,6 +20,7 @@ export function setup(ctx: Context) {
   const shells = discoverShells(options.shell, options.executables);
   ctx.provide('harnessTerminal', { dialects: shells.info });
   if (!shells.available.length) return;
+  const legacyEncoding = systemAnsiEncoding();
   registerTerminalTools(ctx, shells, options.maxOutputBytes);
   const tool = (sessionId: string, caller: Context) =>
     defineTool({
@@ -69,8 +71,7 @@ export function setup(ctx: Context) {
             const output = await runShellCommand(
               execution,
               command,
-              timeoutMs,
-              options.maxOutputBytes,
+              { timeoutMs, maxOutputBytes: options.maxOutputBytes, legacyEncoding },
               signal,
               write,
             );
