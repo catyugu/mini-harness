@@ -71,7 +71,7 @@ export function invokeTool(
     });
 }
 
-export function runTool(
+export async function runTool(
   tool: ResolvedTool,
   callId: string,
   args: Record<string, unknown>,
