@@ -1,5 +1,4 @@
 import {
-  isTextImageContent,
   validateNativeMessage,
   type NativeAssistantMessage,
   type NativeMessage,
@@ -87,9 +86,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
         typeof item.size !== 'number' ||
         !Number.isSafeInteger(item.size) ||
         item.size < 0,
-    ) ||
-    (presentation.images !== undefined &&
-      (!isTextImageContent(presentation.images) || presentation.images.some((part) => part.type !== 'image')))
+    )
   )
     throw new Error('Invalid transcript input presentation');
   if (!isInputOrigin(origin) || (messageId !== undefined && (typeof messageId !== 'string' || !messageId)))

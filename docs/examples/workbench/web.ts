@@ -35,9 +35,10 @@ export function apply(ctx: Context) {
       ...timeline.flatMap((entry) => {
         if (entry.type !== 'message') return [];
         const line = document.createElement('p');
-        line.textContent = entry.content
-          .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-          .join(' ');
+        line.textContent =
+          entry.role === 'user'
+            ? entry.text
+            : entry.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ');
         return [line];
       }),
     );

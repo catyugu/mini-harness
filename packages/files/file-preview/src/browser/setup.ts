@@ -1,4 +1,4 @@
-import { refreshOnFileChange, type WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
+import { refreshOnFileChange } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { renderMarkdown } from '@mini-harness/ui-markdown';
 import { button, iconButton, setIconButtonContent } from '@mini-harness/ui-components';
@@ -21,19 +21,13 @@ function fileActionStatus() {
   return status;
 }
 
-function downloadButton(
-  ctx: Context,
-  resource: PreviewResource,
-  scope: WorkspaceView,
-  signal: AbortSignal,
-  status: HTMLElement,
-) {
+function downloadButton(ctx: Context, resource: PreviewResource, signal: AbortSignal, status: HTMLElement) {
   const download = iconButton('Download file', 'download');
   download.onclick = async () => {
     download.disabled = true;
     status.textContent = '';
     try {
-      await downloadFile(ctx, resource, scope, signal);
+      await downloadFile(ctx, resource, signal);
     } catch (error) {
       if (!signal.aborted) status.textContent = errorText(error);
     } finally {
@@ -43,7 +37,7 @@ function downloadButton(
   return download;
 }
 
-function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, signal: AbortSignal) {
+function sidebar(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
   const name = nameOf(resource);
   const root = document.createElement('section');
   const toolbar = document.createElement('header');
@@ -58,7 +52,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
   status.className = 'hint';
   status.setAttribute('role', 'status');
   const actionStatus = fileActionStatus();
-  const download = downloadButton(ctx, resource, scope, signal, actionStatus);
+  const download = downloadButton(ctx, resource, signal, actionStatus);
   download.hidden = true;
   const copy = iconButton('Copy file', 'copy');
   copy.hidden = true;
@@ -90,7 +84,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
     copy.disabled = true;
     actionStatus.textContent = '';
     try {
-      await copyFileText(ctx, resource, scope, signal);
+      await copyFileText(ctx, resource, signal);
       if (signal.aborted) return;
       setIconButtonContent(copy, 'Copied', 'check');
       copyFeedback = setTimeout(() => setIconButtonContent(copy, 'Copy file', 'copy'), 1500);
@@ -107,7 +101,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
     const lifetime = AbortSignal.any([signal, request.signal]);
     status.textContent = 'Loading file…';
     try {
-      const preview = await fetchContent(ctx, resource, scope, lifetime);
+      const preview = await fetchContent(ctx, resource, lifetime);
       if (lifetime.aborted) return;
       status.textContent = '';
       content.replaceChildren();
@@ -118,7 +112,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
         const files = ctx.get('miniFileTree');
         if (resource.kind === 'workspace' && files) {
           const browse = button('Browse directory', 'quiet');
-          browse.onclick = () => files.open(resource.path, scope);
+          browse.onclick = () => files.open(resource.path, resource);
           content.append(browse);
         } else status.textContent = 'Workspace file browsing is unavailable.';
       } else if (preview.kind === 'bytes') {
@@ -169,7 +163,7 @@ function sidebar(ctx: Context, resource: PreviewResource, scope: WorkspaceView, 
     }
   }
   refresh.onclick = () => void load();
-  if (resource.kind === 'workspace') refreshOnFileChange(ctx, scope, root, signal, load);
+  if (resource.kind === 'workspace') refreshOnFileChange(ctx, resource, root, signal, load);
   else if (resource.kind === 'attachment') root.addEventListener('tab-activate', load, { signal });
   void load();
   return root;
@@ -203,7 +197,7 @@ function setup(ctx: Context) {
       },
     },
     title: nameOf,
-    create: (resource, workspaceId, signal) => sidebar(ctx, resource, { workspaceId }, signal),
+    create: (resource, _workspaceId, signal) => sidebar(ctx, resource, signal),
   });
   let active: ReturnType<typeof mediaDialog> | undefined;
   function open(resource: PreviewResource, placement: PreviewPlacement) {
@@ -219,8 +213,6 @@ function setup(ctx: Context) {
       resource = { ...resource, path: normalizeWorkspacePath(resource.path) };
     }
     const workspaceId = resource.workspaceId;
-    const sessionId = resource.kind === 'workspace' ? undefined : resource.sessionId;
-    const scope = { workspaceId, sessionId };
     const signal = resource.kind === 'memory' ? AbortSignal.any([lifetime, resource.signal]) : lifetime;
     if (signal.aborted) return;
     if (placement === 'sidebar') {
@@ -257,12 +249,12 @@ function setup(ctx: Context) {
     status.setAttribute('role', 'status');
     const actionStatus = fileActionStatus();
     dialog.content.before(actionStatus);
-    dialog.controls.prepend(downloadButton(ctx, resource, scope, dialog.signal, actionStatus));
+    dialog.controls.prepend(downloadButton(ctx, resource, dialog.signal, actionStatus));
     const failure = (message: string) => {
       status.textContent = message;
       dialog.content.replaceChildren(status);
     };
-    void fetchContent(ctx, resource, scope, dialog.signal)
+    void fetchContent(ctx, resource, dialog.signal)
       .then((preview) => {
         if (dialog.signal.aborted) return;
         if (preview.kind !== 'bytes') {

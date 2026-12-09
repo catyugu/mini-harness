@@ -1,16 +1,29 @@
 import { attachmentPlacement, type PreviewResource } from '@mini-harness/file-preview/browser/api';
-import type { ViewAttachment } from '@mini-harness/conversation-execution/message';
+import type { StoredAttachment } from '@mini-harness/input/message';
 import type { Context } from 'mini-harness/cordis';
 import { fileCard } from './attachment-card.ts';
 import { imageMimeType } from '@mini-harness/input/attachment';
 
-export function attachmentView(ctx: Context, file: ViewAttachment, resource?: PreviewResource) {
+export function attachmentView(
+  ctx: Context,
+  file: Pick<StoredAttachment, 'name' | 'mimeType' | 'size'>,
+  resource: PreviewResource | undefined,
+  readData: () => string | Promise<string>,
+) {
   const preview = resource && ctx.get('miniFilePreview');
   let node: HTMLElement;
-  if (file.data && imageMimeType.test(file.mimeType)) {
+  if (imageMimeType.test(file.mimeType)) {
     const image = document.createElement('img');
     image.alt = file.name;
-    image.src = 'data:' + file.mimeType + ';base64,' + file.data;
+    void Promise.resolve(readData()).then(
+      (data) => {
+        image.src = 'data:' + file.mimeType + ';base64,' + data;
+      },
+      (error) => {
+        image.alt = 'Could not load ' + file.name;
+        image.title = error instanceof Error ? error.message : String(error);
+      },
+    );
     if (!preview) return image;
     const button = document.createElement('button');
     button.type = 'button';

@@ -1,16 +1,8 @@
 import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
-import type { MessageOrigin } from '@mini-harness/input/message';
-import type { NativeAssistantMessage, NativeContent, TextPart } from '@mini-harness/llm/api';
+import type { MessageOrigin, StoredAttachment } from '@mini-harness/input/message';
+import type { NativeAssistantMessage, NativeContent } from '@mini-harness/llm/api';
 
 export type MessageContent = readonly NativeContent[];
-
-export interface ViewAttachment {
-  readonly name: string;
-  readonly mimeType: string;
-  readonly id?: string;
-  readonly size?: number;
-  readonly data?: string;
-}
 
 interface MessageFields {
   type: 'message';
@@ -21,8 +13,8 @@ interface MessageFields {
 
 interface UserViewMessage extends MessageFields {
   role: 'user';
-  content: TextPart[];
-  attachments: ViewAttachment[];
+  text: string;
+  attachments: readonly StoredAttachment[];
   messageId?: string;
   origin: MessageOrigin;
 }

@@ -171,10 +171,10 @@ export const apply = (ctx) => {
   );
   const messages = conversationHistory(app.runtime.ctx, session.id)
     .timeline.filter(isViewMessage)
-    .filter(({ role }) => role === 'user');
+    .filter((message) => message.role === 'user');
   assert.deepEqual(
-    messages.map(({ content }) => content),
-    ['Recovered', 'Manual'].map((text) => [{ type: 'text', text }]),
+    messages.map(({ text }) => text),
+    ['Recovered', 'Manual'],
   );
 
   const edit = await ctx.harnessConversationExecution.reviseAndStart(session.id, {
@@ -343,15 +343,13 @@ test('foreground tool records preserve replay and detail boundaries when present
         async execute(_args, { update }) {
           update({
             content: [{ type: 'text', text: 'Progress' }],
-            details: { internal: 'private-progress' },
           });
           await hold;
           update({ content: [{ type: 'text', text: 'Progress after unload' }] });
           return {
             state: 'finished',
             content: [{ type: 'text', text: 'Result' }],
-            details: { count: 1, internal: 'private-final' },
-            detailKeys: ['count'],
+            displayDetails: { count: 1 },
           };
         },
       }),
@@ -368,7 +366,6 @@ test('foreground tool records preserve replay and detail boundaries when present
     const active = (await request('/sessions/' + id + '/history')).body;
     assert.equal(active.records.length, 1);
     assert.match(JSON.stringify(active.records[0]), /Progress/);
-    assert.doesNotMatch(JSON.stringify(active), /private-progress/);
     await app.runtime.configuration.update({ plugins: [{ id: 'tool-presentation', disabled: true }] });
     t.after(
       ctx.on('conversation/tool-projection', ({ content }) => {
@@ -390,7 +387,7 @@ test('foreground tool records preserve replay and detail boundaries when present
       [result],
     );
     assert.deepEqual(saved.records, []);
-    assert.doesNotMatch(JSON.stringify(events), /private-(?:progress|final)|Progress after unload/);
+    assert.doesNotMatch(JSON.stringify(events), /Progress after unload/);
   } finally {
     finish();
     await work.catch(() => {});

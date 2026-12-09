@@ -69,13 +69,13 @@ The event stream has one append sequence and a selected leaf. A branch is the pa
 
 Session metadata belongs to the catalog rather than the log. Record categories express ownership and inheritance, not their physical storage format.
 
-Only history nodes can serve as anchors. Selection checks the expected leaf and writes a durable event when the selected position changes. Replay restores that selection in sequence order. A revision atomically appends the edited user message at the original message's parent. Both operations require an idle session, the expected leaf and an empty pending Inbox. A revision checks the Inbox again before committing its prepared input. Each path remains available through the same conversation log.
+Only history nodes can serve as anchors. Selection checks the expected leaf and writes a durable event when the selected position changes. Replay restores that selection in sequence order. A revision atomically appends the complete edited user message and its attachments at the original message's parent. Both operations require an idle session, the expected leaf and an empty pending Inbox. A revision checks the Inbox again before committing its prepared input. Each path remains available through the same conversation log.
 
 The read projection exposes:
 
 - `timeline`: the selected branch's visible messages and display records, plus applicable run terminations, with stable identities and presentation metadata.
 - `entries`: effective model messages paired with their source entry IDs after applying branch replacements. A checkpoint uses its replacement record's ID.
-- `model`, `thinkingLevel` and `leafId`: the selected branch's settings and identity.
+- `selection` and `leafId`: the selected branch's resolved model settings and identity.
 - `run`: the current Task state or the latest settlement on the selected path. A settled attempt with no accepted input is visible only at the history node referenced by its settlement.
 
 Conversation Execution exposes pending and failed deliveries through `harnessConversationExecution.queue()`.
@@ -86,8 +86,7 @@ Model requests may record measured input counts, the input budget and the uncali
 
 Each user message retains its original input presentation and origin alongside the accepted model input. The message ID identifies the accepted input independently of the execution that queued it. An input origin can include a plugin and record key to correlate the queued and admitted input with a prior interaction. Model selection is optional. Assistant messages and tool results carry no user input metadata. Transcript validates writes and checks loaded entries on first interpretation. Preparation can
 change the model-visible content while the interface keeps the submitted text and
-attachment labels. When preparation changes images, the presentation retains the
-original images for display and editing. Accepted skill instructions are stored with
+attachment labels. Original bytes for display and editing come from Sessions by content identity, independently of model-visible images. Accepted skill instructions are stored with
 the model-visible input, so changing a skill file leaves prior turns intact. Assistant reasoning signatures, tool call
 signatures, usage and opaque provider continuation metadata survive round trips
 through the log.

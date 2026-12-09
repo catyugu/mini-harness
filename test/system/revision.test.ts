@@ -24,14 +24,9 @@ test('conversation edits branch the native session instead of appending and enfo
   await send('Original first');
   await send('Original second');
   const before = (await request('/sessions/' + session.id + '/history')).body;
-  const textOf = (message: any) =>
-    message.content
-      .filter((block: any) => block.type === 'text')
-      .map((block: any) => block.text)
-      .join('\n');
   const first = before.timeline.find(
-    (message: { role: string; content: unknown; id?: string }) =>
-      message.role === 'user' && textOf(message) === 'Original first',
+    (message: { role: string; text: string; id?: string }) =>
+      message.role === 'user' && message.text === 'Original first',
   );
   assert.ok(first?.id, 'Session Log identity must be present on persisted user messages');
   assert.ok(before.leafId, 'API must expose current branch leaf');
@@ -65,8 +60,7 @@ test('conversation edits branch the native session instead of appending and enfo
       beforeProjection.timeline,
     );
     if (result.status === 200) assert.equal(unchanged.timeline.at(-1)?.type, 'termination');
-    assert.deepEqual(unchanged.model, beforeProjection.model);
-    assert.equal(unchanged.thinkingLevel, beforeProjection.thinkingLevel);
+    assert.deepEqual(unchanged.selection, beforeProjection.selection);
   }
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   const priorRun = before.run;
@@ -98,21 +92,21 @@ test('conversation edits branch the native session instead of appending and enfo
   const after = (await request('/sessions/' + session.id + '/history')).body;
   assert.ok(
     after.timeline.some(
-      (message: { role: string; content: unknown }) =>
-        message.role === 'user' && textOf(message) === 'Revised first',
+      (message: { role: string; text: string }) =>
+        message.role === 'user' && message.text === 'Revised first',
     ),
   );
   assert.equal(
     after.timeline.some(
-      (message: { role: string; content: unknown }) =>
-        message.role === 'user' && textOf(message) === 'Original first',
+      (message: { role: string; text: string }) =>
+        message.role === 'user' && message.text === 'Original first',
     ),
     false,
   );
   assert.equal(
     after.timeline.some(
-      (message: { role: string; content: unknown }) =>
-        message.role === 'user' && textOf(message) === 'Original second',
+      (message: { role: string; text: string }) =>
+        message.role === 'user' && message.text === 'Original second',
     ),
     false,
   );

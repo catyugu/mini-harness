@@ -42,8 +42,8 @@ function status(visit: Visit | undefined, state: ProjectionContent): RunProjecti
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function snapshotState({ timeline, leafId, model, thinkingLevel, partial, records }: ReplaySnapshot) {
-  return { history: { timeline, leafId, model, thinkingLevel }, ...resetPartial(partial), records };
+function snapshotState({ timeline, leafId, selection, partial, records }: ReplaySnapshot) {
+  return { history: { timeline, leafId, selection }, ...resetPartial(partial), records };
 }
 
 export function createRunProjection(ctx: Context): RunProjection {
@@ -102,7 +102,7 @@ export function createRunProjection(ctx: Context): RunProjection {
         }
         const activity = applyActivity(state, event);
         update({
-          history: { ...(event.selection ?? history), timeline, leafId: event.leafId },
+          history: { timeline, leafId: event.leafId, selection: event.selection ?? history.selection },
           ...activity,
           partialId: state.partial && activity.partial === '' ? Symbol() : state.partialId,
         });

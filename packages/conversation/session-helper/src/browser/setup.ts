@@ -26,7 +26,7 @@ const setup = (ctx: Context) => {
       async run({ target, sessionId, leafId, signal }) {
         if (target.type !== 'user-message' || leafId === undefined) return;
         return ctx.miniComposer.beginEdit(
-          { sessionId, message: target.message, text: target.rawText, expectedLeafId: leafId },
+          { sessionId, message: target.message, expectedLeafId: leafId },
           signal,
         );
       },

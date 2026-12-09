@@ -119,9 +119,8 @@ export interface NativeToolMessage {
   readonly content: readonly (TextPart | ImagePart)[];
   readonly timestamp: number;
   readonly state: ToolResultState;
-  readonly details?: Readonly<Record<string, unknown>>;
-  /** Fields of details selected by the producing tool for its consumers' presentation. */
-  readonly detailKeys?: readonly string[];
+  /** Compact, explicitly public presentation metadata. */
+  readonly displayDetails?: Readonly<Record<string, unknown>>;
   readonly elapsedMs?: number;
 }
 export type NativeMessage = NativeUserMessage | NativeAssistantMessage | NativeToolMessage;
@@ -306,9 +305,7 @@ export function validateNativeMessage(message: NativeMessage) {
     message.role === 'toolResult' &&
     (typeof message.toolCallId !== 'string' ||
       typeof message.toolName !== 'string' ||
-      !toolResultStates.includes(message.state) ||
-      (message.detailKeys !== undefined &&
-        (!Array.isArray(message.detailKeys) || !message.detailKeys.every((key) => typeof key === 'string'))))
+      !toolResultStates.includes(message.state))
   )
     throw new Error('Invalid tool result');
 }

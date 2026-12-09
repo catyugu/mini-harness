@@ -1,3 +1,4 @@
+import { prepareInput } from '@mini-harness/input/prepare';
 import { messageRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 import {
   contextSplice,
@@ -250,6 +251,7 @@ test('context overflow repairs the current request and leaves raw tool results r
     if (calls === 2 && !overflowed) {
       overflowed = true;
       assert.match(last?.content ?? '', /Tool output shortened/);
+      assert.doesNotMatch(last?.content ?? '', /display metadata marker/);
       return { overflow: 'context' };
     }
     if (last?.content === 'Read back the full diagnostic') {
@@ -268,7 +270,11 @@ test('context overflow repairs the current request and leaves raw tool results r
         parameters: Type.Object({}),
         async execute() {
           calls++;
-          return { state: 'finished', content: [{ type: 'text', text: payload }] };
+          return {
+            state: 'finished',
+            content: [{ type: 'text', text: payload }],
+            displayDetails: { stdoutOverflow: 'display metadata marker' },
+          };
         },
       }),
     ),
@@ -518,11 +524,15 @@ test('manual compaction preserves message identities and reports usage without m
   assert.match(small.body.error, /Nothing to compact/);
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
+  const { files, original } = prepareInput('', [
+    { name: 'picture.png', mimeType: image.mimeType, data: image.data },
+  ]);
+  app.runtime.ctx.harnessSessions.storeAttachments(session.id, files);
   log.append(
     messageRecord({
       runId: 'historical-run',
       message: { role: 'user', content: [image], timestamp: 1 },
-      presentation: { userText: '', attachments: [] },
+      presentation: original,
       origin: { source: 'user' },
     }),
   );

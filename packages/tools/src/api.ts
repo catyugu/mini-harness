@@ -2,21 +2,20 @@ import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import type { Context } from 'mini-harness/cordis';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { Static, TSchema } from 'typebox';
-import type { TextPart, NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
+import type { TextPart, ToolResultState } from '@mini-harness/llm/api';
 
 import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 
 export interface ToolUpdate {
   content?: (TextPart | ImagePart)[];
-  details?: Record<string, unknown>;
 }
 export interface ToolResult {
   content: (TextPart | ImagePart)[];
   /** Compact description for consumers that display or retain the result separately. */
   summary?: string;
-  detailKeys?: NativeToolMessage['detailKeys'];
   state: ToolResultState;
-  details?: Record<string, unknown>;
+  /** Compact, explicitly public presentation metadata. */
+  displayDetails?: Record<string, unknown>;
   elapsedMs?: number;
 }
 export type ToolAccess = 'normal' | 'always';

@@ -24,7 +24,7 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 
 `prepare(input)` prepares an ordinary Inbox enqueue record and its uploads without starting a Run. A caller can pass them to `Sessions.createInitialized` or supply them as `initial` when forking, then call `wake(sessionId)` after publication. `wake` uses normal Inbox admission and returns the live Task when work is admitted. All queued inputs have the same lifecycle.
 
-`stop(id, runId)` persists a pause before cancelling the matching live Run. A stale Run ID leaves the current Run and Inbox untouched. Subsequent explicit user input resumes delivery. Notifications accumulate in the Session Log through a pause. `cancelQueue` discards specified pending messages. `reviseAndStart` handles an explicit branch revision, which supplies its own leaf identity.
+`stop(id, runId)` persists a pause before cancelling the matching live Run. A stale Run ID leaves the current Run and Inbox untouched. Subsequent explicit user input resumes delivery. Notifications accumulate in the Session Log through a pause. `cancelQueue` discards specified pending messages. `reviseAndStart` handles a branch revision with the complete new message and attachments plus its expected leaf identity.
 
 `history` reads the selected or supplied branch. `info` and `snapshot` show the live Run or the matching saved settlement. `currentRun` exposes the Task handle after launch. Use `watch` for incremental replay once the Task exists and `queue` for pending deliveries and their failures. History and Inbox reads propagate log errors.
 
@@ -96,7 +96,7 @@ Conversation Execution stores acceptance, pause, cancellation and failed deliver
 
 [Model request records](src/model-requests.ts) retain request settings, purpose, shared tool schemas and attempt metrics as execution records. The default strategy and Context Management use the same recording lifecycle. Each attempt points to its request version, which records the owning `taskId` and, for ordinary requests, the model step. Unchanged retries share that request ID. Recovery records a new request for the same step. The optional [Model Audit plugin](../model-audit/src/index.ts) records exact request replay data and diagnostics in its own namespace.
 
-The model context projects transcript messages, context splices and accepted tool results from the active branch. Context reads share immutable messages. The tool journal retains completed executions and acceptance references on the same history path, with a reversible content delta. The model projection completes missing results without writing history. These records use the same storage interface as other plugin records. The display projection can also show inline images that have no stored upload identity.
+The model context projects transcript messages, context splices and accepted tool results from the active branch. Context reads share immutable messages. The tool journal retains completed executions and acceptance references on the same history path, with a reversible content delta. The model projection completes missing results without writing history. These records use the same storage interface as other plugin records. The display projection keeps user text and original uploads separate from model-facing content. History contains only attachment metadata; original bytes are read from Sessions by content identity.
 
 ## Input restrictions
 

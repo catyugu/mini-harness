@@ -1,12 +1,23 @@
 import { isUserRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
-import type { SessionEntry } from '@mini-harness/sessions/log-api';
+import { recordIn, type SessionEntry } from '@mini-harness/sessions/log-api';
 import type { RunInfo, QueueEntry } from '@mini-harness/conversation-execution/api';
 import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
 import { callKey, type QuestionBatch, toolName } from '../shared/questions.ts';
 import { readQuestions } from '../shared/schema.ts';
 
 export const replyOwner = 'questions';
+export const answerNamespace = 'questions/answer';
+
+export interface QuestionAnswer {
+  runId: string;
+  callId: string;
+  reply: string;
+}
+
+export function questionAnswer(entry: SessionEntry) {
+  return recordIn<QuestionAnswer>(entry, answerNamespace)?.data;
+}
 
 function isQuestionCall(part: NativeAssistantMessage['content'][number]): part is ToolCallPart {
   return part.type === 'toolCall' && part.name === toolName && !part.argumentsError;
@@ -19,7 +30,7 @@ export function questionRecord(entry: SessionEntry): ReturnType<typeof transcrip
     return input.message.content.some(isQuestionCall) ? input : undefined;
   if (input?.message.role === 'toolResult') return input.message.toolName === toolName ? input : undefined;
 
-  // The execution already carries the raw outcome. Acceptance only changes the model-visible result.
+  // Use the tool's execution state, independent of model-visible result transformations.
   const journal = toolRecord(entry);
   if (journal?.type === 'execution' && journal.result.toolName === toolName)
     return { runId: journal.runId, message: journal.result };
@@ -35,6 +46,13 @@ export function projectQuestions(
   const batches = new Map<string, QuestionBatch>();
   const settlements = new Map(runs.map(({ id, state }) => [id, state]));
   for (const entry of branch) {
+    const answer = questionAnswer(entry);
+    if (answer) {
+      const key = callKey(answer);
+      const batch = batches.get(key);
+      if (batch) batches.set(key, { ...batch, state: 'answered', reply: answer.reply });
+      continue;
+    }
     const record = questionRecord(entry);
     if (!record) continue;
     const { message, runId } = record;
@@ -60,14 +78,8 @@ export function projectQuestions(
       const key = callKey({ runId, callId: message.toolCallId });
       const batch = batches.get(key);
       if (!batch || batch.state === 'answered') continue;
-      const status = message.state === 'finished' ? message.details?.status : undefined;
-      if (status === 'answered') {
-        const reply = message.content[0]?.type === 'text' ? message.content[0].text : '';
-        batches.set(key, { ...batch, state: 'answered', reply });
-      } else {
-        const pending = status === 'pending' && (settlements.has(runId) || activeRun === runId);
-        batches.set(key, { ...batch, state: pending ? 'pending' : 'closed' });
-      }
+      const pending = message.state === 'finished' && (settlements.has(runId) || activeRun === runId);
+      batches.set(key, { ...batch, state: pending ? 'pending' : 'closed' });
     }
   }
 

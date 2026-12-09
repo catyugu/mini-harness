@@ -43,7 +43,8 @@ function receipt(result: Pick<ToolDisplay, 'state' | 'content' | 'details'>) {
 }
 
 async function spawn(ctx: Context, ownerId: string, task: string) {
-  return receipt(await runTool(agentTool(ctx, ownerId, 'spawn'), task, { task, provider: 'local-mock' }));
+  const result = await runTool(agentTool(ctx, ownerId, 'spawn'), task, { task, provider: 'local-mock' });
+  return receipt({ ...result, details: result.displayDetails });
 }
 
 function inputs(ctx: Context, id: string) {
@@ -129,7 +130,7 @@ test(
       ),
     );
     const boundary = expectPresent(
-      inputs(ctx, root.id).find(({ content }) => content[0]?.text === 'Open both kinds of child'),
+      inputs(ctx, root.id).find(({ text }) => text === 'Open both kinds of child'),
       'fork boundary',
     );
     assert.deepEqual(sessions.get(fork.sessionId)?.origin, { sessionId: root.id, entryId: boundary.id });
@@ -283,7 +284,7 @@ test('reopening a log after a failed settlement does not replay accepted input',
     assert.equal(await sendRun(ctx, child.sessionId, 'Only this input runs now'), 'Done');
     assert.equal(execution.result(child.sessionId, child.runId)?.run.state, 'interrupted');
     assert.deepEqual(
-      inputs(ctx, child.sessionId).map(({ content }) => content[0].text),
+      inputs(ctx, child.sessionId).map(({ text }) => text),
       ['Run exactly once', 'Only this input runs now'],
     );
     assert.equal(mock.requests.length, 2);
@@ -433,7 +434,10 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
   const child = receipt(resultFor(root.id, 'spawn'));
   const leaf = receipt(resultFor(child.sessionId, 'spawn'));
   assert.deepEqual(sessions.descendants([root.id]), [root.id, child.sessionId, leaf.sessionId]);
-  assert.deepEqual(execution.history(leaf.sessionId).model, { provider: 'local-mock', id: 'mock-model' });
+  assert.deepEqual(execution.history(leaf.sessionId).selection?.model, {
+    provider: 'local-mock',
+    id: 'mock-model',
+  });
   assert.ok(sessionTools(ctx, leaf.sessionId).every(({ name }) => name !== 'spawn' && name !== 'fork'));
   const circular = resultFor(leaf.sessionId, 'subagent_control');
   assert.equal(circular.state, 'error');
@@ -619,7 +623,7 @@ test(
     await receiverRun.result;
     const [initial, steering] = inputs(ctx, receiver.sessionId);
     assert.equal(initial?.origin.senderSessionId, parent.id);
-    assert.deepEqual(steering?.content, [{ type: 'text', text: 'Additional instruction' }]);
+    assert.equal(steering?.text, 'Additional instruction');
     assert.equal(steering?.origin.senderSessionId, sender.sessionId);
     assert.equal(steering?.origin.taskId, sender.runId);
     assert.equal(execution.result(receiver.sessionId, receiver.runId)?.run.inputEntryId, steering?.id);
@@ -700,7 +704,7 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
     ),
   );
   assert.deepEqual(
-    parentInputs.map(({ content }) => content[0]?.text),
+    parentInputs.map(({ text }) => text),
     ['Work started', 'Child run completed: Child done'],
   );
 });
@@ -747,7 +751,7 @@ test(
     );
     assert.equal(notice.origin.senderSessionId, child.sessionId);
     assert.equal(notice.origin.taskId, child.runId);
-    assert.match(notice.content[0].text, /^Child run completed/);
+    assert.match(notice.text, /^Child run completed/);
     await sendRun(ctx, child.sessionId, 'Follow-up after enabling');
     await waitUntil(
       () => activeRunCount(ctx),

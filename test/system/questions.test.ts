@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { sendRun, toolRecords } from '../support/runs.ts';
+import { storedMessage } from '@mini-harness/conversation-execution/model-context';
 import {
   isUserRecord,
   messageRecord,
@@ -60,9 +61,30 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   const submitted = await Promise.all([request(path, 'POST', valid), request(path, 'POST', valid)]);
   assert.deepEqual(submitted.map(({ status }) => status).sort(), [200, 409]);
   await run.result;
+  const answer = 'Answers to your questions\n\nWhich scope?\n- Current module\n\nWhich outputs?\nSkipped';
   const last = toolRecords(execution.history(id).timeline).at(-1)?.content;
-  assert.match(JSON.stringify(last?.content), /Current module.*Skipped/);
-  assert.equal((await request(path)).body.batches[0].state, 'answered');
+  assert.deepEqual(last?.content, [{ type: 'text', text: answer }]);
+  const log = ctx.harnessSessions.log(id);
+  const branch = log.branch();
+  const answerRecords = branch.filter(
+    (entry) => entry.type === 'plugin-record' && entry.namespace === 'questions/answer',
+  );
+  assert.equal(answerRecords.length, 1);
+  const committed = expectPresent(answerRecords[0], 'committed question answer');
+  assert.ok(committed.type === 'plugin-record');
+  assert.deepEqual(committed.data, { runId: batch.runId, callId: batch.callId, reply: answer });
+  const delivered = branch.find((entry) => {
+    const message = storedMessage(log, entry)?.message;
+    return message?.role === 'toolResult' && message.toolCallId === batch.callId;
+  });
+  assert.ok(delivered && delivered.seq > committed.seq);
+  assert.deepEqual((await request(path)).body.batches[0], {
+    runId: batch.runId,
+    callId: batch.callId,
+    questions,
+    state: 'answered',
+    reply: answer,
+  });
   const followUps = () =>
     ctx.harnessSessions.inspectLog(id, (log) =>
       log.branch().flatMap((entry) => {
@@ -124,6 +146,9 @@ test(
       },
     } = await request(path);
     assert.equal(pending.state, 'pending');
+    assert.deepEqual(toolRecords(execution.history(id).timeline).at(-1)?.content.content, [
+      { type: 'text', text: 'Pending. The user may answer later. Continue independent work while waiting.' },
+    ]);
     const { runId, callId } = pending;
     const valid = {
       runId,
@@ -189,7 +214,7 @@ test(
   },
 );
 
-test('an unsettled Run can recover a recorded question whose outcome was interrupted', async (t) => {
+test('an unsettled Run recovers unanswered calls and answers committed before tool delivery', async (t) => {
   const { app, request } = await fixture(t);
   const { harnessSessions: sessions } = app.runtime.ctx;
   const { id } = await sessions.create();
@@ -214,13 +239,24 @@ test('an unsettled Run can recover a recorded question whose outcome was interru
       runId,
       message: {
         role: 'assistant',
-        content: [{ type: 'toolCall', id: 'recorded-call', name: tool, arguments: { questions } }],
+        content: [
+          { type: 'toolCall', id: 'recorded-call', name: tool, arguments: { questions } },
+          { type: 'toolCall', id: 'answered-call', name: tool, arguments: { questions } },
+        ],
         stopReason: 'toolUse',
         timestamp: Date.now(),
       },
     }),
   );
+  log.append({
+    type: 'plugin-record',
+    namespace: 'questions/answer',
+    data: { runId, callId: 'answered-call', reply: 'Committed before delivery' },
+  });
   app.runtime.ctx.emit('harness/start');
   const { body } = await request('/sessions/' + id + '/questions');
-  assert.equal(body.batches[0].state, 'pending');
+  assert.deepEqual(body.batches, [
+    { runId, callId: 'recorded-call', questions, state: 'pending' },
+    { runId, callId: 'answered-call', questions, state: 'answered', reply: 'Committed before delivery' },
+  ]);
 });

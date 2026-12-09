@@ -1,7 +1,7 @@
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 import type { Attachment } from '@mini-harness/input/message';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { MessageMode, RunSubmission } from '@mini-harness/conversation-execution/api';
+import type { MessageMode, RevisionTarget, RunSubmission } from '@mini-harness/conversation-execution/api';
 
 export interface ComposerCommand {
   name: string;
@@ -33,7 +33,6 @@ export type Completer = (request: Completion) => void | Promise<void>;
 export interface EditInput {
   sessionId: string;
   message: Extract<ViewMessage, { role: 'user' }>;
-  text: string;
   expectedLeafId: string | null;
 }
 
@@ -41,10 +40,7 @@ export interface ComposerDraft {
   readonly text: string;
   readonly attachments: readonly Readonly<Attachment>[];
   readonly options: Readonly<ModelOptions>;
-  readonly revision?: {
-    readonly expectedLeafId: string | null;
-    readonly missingAttachments: readonly string[];
-  };
+  readonly revision?: Readonly<RevisionTarget>;
   readonly loading: boolean;
   readonly awaitingAcceptance: boolean;
   readonly attachmentError?: string;

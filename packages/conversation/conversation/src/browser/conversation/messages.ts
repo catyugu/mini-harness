@@ -8,7 +8,7 @@ import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-pr
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
 import type { MessageContributions } from '../history-api.ts';
-import { groupHistory, splitTurn, textOf } from './timeline.ts';
+import { groupHistory, splitTurn } from './timeline.ts';
 import { notificationLabel } from './notification.ts';
 
 export function createMessageView(
@@ -157,13 +157,12 @@ export function createMessageView(
       renderMessageFooter(wrapper);
   }
 
-  function renderUser(message: Extract<ViewMessage, { role: 'user' }>) {
+  function renderUser(message: Extract<ViewMessage, { role: 'user' }>, sessionId: string) {
     const origin = message.origin;
     const notification = notificationLabel(origin);
     const entry = document.createElement(notification ? 'details' : 'div');
     entry.className = notification ? 'async-message ui-record ui-disclosure' : 'message-row user';
-    const text = textOf(message.content);
-    const attachments = message.attachments;
+    const { text, attachments } = message;
     const bubble = document.createElement('article');
     bubble.className = notification ? 'async-message-body' : 'message user';
     if (notification) {
@@ -176,29 +175,27 @@ export function createMessageView(
       summary.append(icon('chevron'), label);
       entry.append(summary);
     }
-    const list = document.createElement('div');
-    list.className = 'message-attachments';
-    list.setAttribute('role', 'group');
-    list.setAttribute('aria-label', 'Attachments');
-    const { workspaceId, sessionId } = current();
-    for (const [index, file] of attachments.entries()) {
-      const { id, data, name, mimeType } = file;
-      const resource = !workspaceId
-        ? undefined
-        : id && sessionId
+    const { workspaceId } = current();
+    if (attachments.length) {
+      const lifetime = new AbortController();
+      resources.set(entry, lifetime);
+      const list = document.createElement('div');
+      list.className = 'message-attachments';
+      list.setAttribute('role', 'group');
+      list.setAttribute('aria-label', 'Attachments');
+      for (const file of attachments) {
+        const { id, name, mimeType } = file;
+        const resource = workspaceId
           ? { kind: 'attachment' as const, workspaceId, sessionId, id, name, mimeType }
-          : data && {
-              kind: 'memory' as const,
-              workspaceId,
-              key: message.id + ':' + index,
-              data,
-              name,
-              mimeType,
-              signal,
-            };
-      list.append(attachmentView(ctx, file, resource || undefined));
+          : undefined;
+        list.append(
+          attachmentView(ctx, file, resource, () =>
+            ctx.miniSessions.readAttachment(sessionId, id, lifetime.signal),
+          ),
+        );
+      }
+      bubble.append(list);
     }
-    if (list.childElementCount) bubble.append(list);
     if (text) {
       const body = document.createElement('div');
       if (notification) renderMarkdown(body, text);
@@ -304,7 +301,7 @@ export function createMessageView(
       renderedSessionId = sessionId;
     }
     const { history, run, partial, records } = ctx.miniRunProjection.get();
-    if (!history) {
+    if (!history || !sessionId) {
       reset();
       return;
     }
@@ -318,7 +315,7 @@ export function createMessageView(
       return node;
     }
 
-    function record(entry: LiveRecord) {
+    const record = (entry: LiveRecord) => {
       const render = extensions.recordRenderer(entry.plugin, entry.kind);
       const node = retain('record:' + entry.id, render, (previous) => {
         if (previous) remove(previous);
@@ -328,7 +325,7 @@ export function createMessageView(
         node.dataset.conversationRecord = entry.id;
         resources.set(node, lifetime);
         const shown = extensions.renderRecord(render, entry, {
-          sessionId: sessionId!,
+          sessionId,
           signal: lifetime.signal,
         });
         if (shown) {
@@ -347,7 +344,7 @@ export function createMessageView(
       });
       recordUpdates.get(node)!(entry);
       return node;
-    }
+    };
 
     function renderPart(
       part: Extract<ReturnType<typeof groupHistory>[number], { type: 'turn' }>['parts'][number],
@@ -376,7 +373,7 @@ export function createMessageView(
           return retain('run:' + row.id, retry, () => terminalNode(row, retry));
         }
         case 'message':
-          return retain('user:' + row.id, undefined, () => renderUser(row));
+          return retain('user:' + row.id, undefined, () => renderUser(row, sessionId));
         case 'turn': {
           const wrapper = retain('turn:' + row.id, undefined, () => {
             const node = document.createElement('div');

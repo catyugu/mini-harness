@@ -54,6 +54,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   await expect(failed.locator('svg path')).toHaveAttribute('d', originalIcon);
   await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, 'writeText'));
 
+  await expect(thumbnail.locator('img')).toHaveJSProperty('naturalWidth', 192);
   await thumbnail.click();
   const preview = page.getByRole('dialog', { name: 'icon-192.png' });
   await expect(preview.getByRole('img', { name: 'icon-192.png' })).toHaveJSProperty('naturalWidth', 192);
@@ -74,7 +75,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   await prompt.fill('Revised prompt');
   await send.click();
   await expect(assistant).toHaveText('Response: Revised prompt');
-  await expect(thumbnail).toBeVisible();
+  await expect(thumbnail.locator('img')).toHaveJSProperty('naturalWidth', 192);
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
 
   await expect(user.getByRole('button', { name: 'Fork conversation here' })).toHaveCount(0);
@@ -84,7 +85,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   expect(fork.ownerId).toBeNull();
   await expect(page.locator('#session-' + fork.id)).toHaveAttribute('aria-current', 'page');
   await expect(assistant).toHaveText('Response: Revised prompt');
-  await expect(thumbnail).toBeVisible();
+  await expect(thumbnail.locator('img')).toHaveJSProperty('naturalWidth', 192);
 
   await edit.click();
   await remove.click();

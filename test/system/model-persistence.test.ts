@@ -34,7 +34,7 @@ test('recent main model survives child overrides and a restart through the nativ
   });
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   assert.deepEqual(conversationHistory(runtime.ctx, old.id).timeline, original.timeline);
-  assert.deepEqual(conversationHistory(runtime.ctx, old.id).model, original.model);
+  assert.deepEqual(conversationHistory(runtime.ctx, old.id).selection, original.selection);
   await sendRun(runtime.ctx, old.id, 'Retain the branch model');
   assert.equal(mock.requests.at(-1)?.model, 'mock-model');
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
@@ -54,9 +54,10 @@ test('recent main model survives child overrides and a restart through the nativ
     ['Override the configured child model', 'second-model', 'second-model'],
   ] as const) {
     const child = await runTool(spawn, task, { task, ...(model && { provider: 'local-mock', model }) });
-    const sessionId = String(child.details?.sessionId);
+    const sessionId = child.displayDetails?.sessionId;
+    assert.ok(typeof sessionId === 'string');
     await runtime.ctx.harnessConversationExecution.currentRun(sessionId)?.result;
-    assert.deepEqual(conversationHistory(runtime.ctx, sessionId).model, {
+    assert.deepEqual(conversationHistory(runtime.ctx, sessionId).selection?.model, {
       provider: 'local-mock',
       id: expected,
     });

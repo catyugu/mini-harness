@@ -1,4 +1,3 @@
-import { originalAttachments } from './original-attachments.ts';
 import type { NativeMessage } from '@mini-harness/llm/api';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import type { ViewMessage } from './shared/message.ts';
@@ -19,11 +18,12 @@ export function displayMessage(
     case 'user': {
       const data = transcriptMessage(entry);
       if (!isUserRecord(data)) throw new Error('Missing user input metadata');
+      const { userText, attachments } = data.presentation;
       return {
         ...fields,
         role: 'user',
-        content: [{ type: 'text', text: data.presentation.userText }],
-        attachments: originalAttachments(message.content, data.presentation),
+        text: userText,
+        attachments,
         messageId: data.messageId,
         origin: data.origin,
       };

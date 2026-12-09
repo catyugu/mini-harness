@@ -52,7 +52,7 @@ function mountModelControls(ctx: Context, signal: AbortSignal) {
   function render() {
     const options = model.draft().options;
     const selected = previewModel(ctx, options);
-    const thinking = thinkingPreference(options.thinkingLevel, runs.get().history?.thinkingLevel);
+    const thinking = thinkingPreference(options.thinkingLevel, runs.get().history?.selection?.thinkingLevel);
     if (previousModel === selected && previousThinking === thinking) return;
     previousModel = selected;
     previousThinking = thinking;

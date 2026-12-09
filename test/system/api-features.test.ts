@@ -129,10 +129,8 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.match(JSON.stringify(mock.requests.at(-1)), /ATTACHED CONTENT/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /image_url/);
   const history = (await request('/sessions/' + session.id + '/history')).body;
-  const user = history.timeline.find(
-    (message: { role: string; content: unknown }) => message.role === 'user',
-  );
-  assert.equal(user.attachments[0].data, png);
+  const user = history.timeline.find((message: { role: string }) => message.role === 'user');
+  assert.doesNotMatch(JSON.stringify(user), new RegExp(png.slice(0, 32)));
   assert.deepEqual(
     user.attachments.map(({ name, mimeType }: { name: string; mimeType: string }) => ({ name, mimeType })),
     [
@@ -150,7 +148,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     (await request('/sessions/' + sibling.id + '/attachments/' + user.attachments[0].id)).status,
     404,
   );
-  assert.deepEqual(user.content, [{ type: 'text', text: 'Read the image and text' }]);
+  assert.equal(user.text, 'Read the image and text');
   assert.doesNotMatch(JSON.stringify(user), /ATTACHED CONTENT/);
   assert.equal((await request('/sessions/' + session.id)).body.title, 'Read the image and text');
   assert.equal(

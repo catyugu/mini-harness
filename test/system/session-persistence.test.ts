@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { runTool } from '@mini-harness/tools/execution';
 import { fixture } from '../support/api-fixture.ts';
+import { toolJson } from '../support/runs.ts';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
   const { app, paths, request, finish } = await fixture(t, undefined, (paths) => {
@@ -58,7 +59,7 @@ test('the web Profile runs end to end with a replacement session backend', async
     "node -e \"const f=require('node:fs'),p=require('node:path'),d=process.env.MINI_HARNESS_ATTACHMENTS;const names=f.readdirSync(d),file=p.join(d,names[0]);console.log(JSON.stringify([d,names,f.readFileSync(file).toString('base64')]));f.writeFileSync(file,'local edit')\"";
   const result = await runTool(tool, 'attachment-copy', { command, attachmentIds: [attachment] });
   assert.equal(result.state, 'finished');
-  const [directory, contents, originalBytes] = JSON.parse(String(result.details?.stdout));
+  const [directory, contents, originalBytes] = JSON.parse(toolJson(result).stdout);
   assert.deepEqual(contents, [attachment]);
   assert.equal(originalBytes, bytes.toString('base64'));
   assert.equal(existsSync(directory), false);
@@ -100,7 +101,7 @@ test('the web Profile runs end to end with a replacement session backend', async
     command: 'node -e "console.log(Boolean(process.env.MINI_HARNESS_ATTACHMENTS))"',
   });
   assert.equal(plain.state, 'finished');
-  assert.equal(String(plain.details?.stdout).trim(), 'false');
+  assert.equal(toolJson(plain).stdout.trim(), 'false');
   const selected = await runTool(tool, 'available-upload', { command, attachmentIds: [attachment] });
   assert.equal(selected.state, 'finished');
   await assert.rejects(
