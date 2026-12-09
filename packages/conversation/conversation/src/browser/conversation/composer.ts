@@ -67,6 +67,7 @@ export function createComposer(
     const match = /(?:^|\s)([^\s\p{L}\p{N}])([^\s]*)$/u.exec(value.slice(0, cursor));
     if (!match) return;
     const [, marker, query] = match;
+    if (marker === undefined || query === undefined) return;
     if (marker === '@' && query.startsWith('"')) return;
     const tail = /^\S*/.exec(value.slice(cursor))?.[0] ?? '';
     if (marker === '/' && !/^[\w:-]*$/.test(query + tail)) return;
@@ -188,6 +189,7 @@ export function createComposer(
       event.keyCode === 229
     )
       return;
+    const selectedEntry = entries[selected];
     if (event.key === 'Escape' && (entries.length || emptyText)) {
       event.preventDefault();
       event.stopPropagation();
@@ -199,11 +201,11 @@ export function createComposer(
       suggestions.children.item(index)?.scrollIntoView({ block: 'nearest' });
     } else if (
       !event.shiftKey &&
-      entries.length &&
+      selectedEntry &&
       (event.key === 'Tab' || (event.key === 'Enter' && !model.isCommand()))
     ) {
       event.preventDefault();
-      entries[selected].run(event.key === 'Tab');
+      selectedEntry.run(event.key === 'Tab');
     } else if (!event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
       form.requestSubmit();

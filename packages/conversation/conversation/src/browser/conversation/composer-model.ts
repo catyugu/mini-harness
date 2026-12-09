@@ -71,8 +71,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
       ...current.content,
       loading: current.content.loading > 0,
       awaitingAcceptance: Boolean(entry().submitting),
-      attachmentError: current.attachmentError,
-      submissionError: current.submissionError,
+      ...(current.attachmentError === undefined ? {} : { attachmentError: current.attachmentError }),
+      ...(current.submissionError === undefined ? {} : { submissionError: current.submissionError }),
     });
   }
   let snapshot = readDraft();
@@ -108,7 +108,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
       throw new Error('History changed; copy your edits or cancel editing.');
     if (id && !history) throw new Error('Conversation history is unavailable.');
     const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
-    input = { ...input, ...options, mode: ctx.bail('composer/delivery') ?? input.mode };
+    const mode = ctx.bail('composer/delivery') ?? input.mode;
+    input = { ...input, ...options, ...(mode === undefined ? {} : { mode }) };
     const reason = ctx.bail('composer/before-send', input);
     if (reason !== undefined) throw new Error(reason);
     if (!id) {
@@ -258,7 +259,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
             if (file.size > attachmentLimits.fileBytes) throw new Error('Files: up to 6 MiB each');
             const data = await new Promise<string>((resolve, reject) => {
               const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result).split(',')[1]);
+              reader.onload = () => {
+                const result = reader.result;
+                if (typeof result !== 'string') reject(new Error('Could not read ' + file.name));
+                else resolve(result.slice(result.indexOf(',') + 1));
+              };
               reader.onerror = () => reject(new Error('Could not read ' + file.name));
               reader.readAsDataURL(file);
             });
@@ -390,8 +395,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
                 text: submission.message,
                 attachments: Object.freeze(submission.attachments.map(identify)),
                 options: Object.freeze({
-                  model: submission.model,
-                  thinkingLevel: submission.thinkingLevel,
+                  ...(submission.model === undefined ? {} : { model: submission.model }),
+                  ...(submission.thinkingLevel === undefined ? {} : { thinkingLevel: submission.thinkingLevel }),
                   ...submitted.options,
                 }),
               },

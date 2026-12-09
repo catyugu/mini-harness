@@ -62,8 +62,8 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
         invoke = (signal) =>
           invokeTool(prepared, call.id, {
             signal,
-            executionId: execution.executionId,
-            waitFor: execution.waitFor,
+            ...(execution.executionId === undefined ? {} : { executionId: execution.executionId }),
+            ...(execution.waitFor === undefined ? {} : { waitFor: execution.waitFor }),
             update: (update) => execution.update?.(call, update),
             write: (text, channel = 'output') => execution.write?.(call, text, channel),
           });

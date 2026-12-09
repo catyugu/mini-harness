@@ -23,7 +23,7 @@ import { observeRun } from '../run-client.ts';
 type ProjectionContent = Omit<RunProjectionState, 'status' | 'mutating'>;
 
 const resetPartial = (partial = '') => ({ partial, partialId: Symbol() });
-const emptyProjection = (): ProjectionContent => ({ ...resetPartial(), records: [], queue: [] });
+const emptyProjection = (): ProjectionContent => ({ ...resetPartial(), records: [], queue: [], history: undefined, run: undefined, loadError: undefined, connectionError: undefined });
 
 interface Visit {
   id: string;
@@ -44,7 +44,7 @@ function status(visit: Visit | undefined, state: ProjectionContent): RunProjecti
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function snapshotState({ timeline, leafId, selection, partial, records }: ReplaySnapshot) {
-  return { history: { timeline, leafId, selection }, ...resetPartial(partial), records };
+  return { history: { timeline, leafId, ...(selection === undefined ? {} : { selection }) }, ...resetPartial(partial), records };
 }
 
 export function createRunProjection(ctx: Context): RunProjection {
@@ -102,8 +102,9 @@ export function createRunProjection(ctx: Context): RunProjection {
           timeline.splice(index < 0 ? timeline.length : index, index < 0 ? 0 : 1, entry);
         }
         const activity = applyActivity(state, event);
+        const selection = event.selection ?? history.selection;
         update({
-          history: { timeline, leafId: event.leafId, selection: event.selection ?? history.selection },
+          history: { timeline, leafId: event.leafId, ...(selection === undefined ? {} : { selection }) },
           ...activity,
           partialId: state.partial && activity.partial === '' ? Symbol() : state.partialId,
         });
@@ -141,14 +142,14 @@ export function createRunProjection(ctx: Context): RunProjection {
       );
     } catch (error) {
       current.observing = false;
-      current.cancelling = undefined;
+      delete current.cancelling;
       if (!signal.aborted) update({ connectionError: errorMessage(error) });
       return;
     }
     current.observing = false;
     if (signal.aborted) return;
     if (!(await refresh()) && !signal.aborted) {
-      current.cancelling = undefined;
+      delete current.cancelling;
       update({ ...resetPartial(), records: [], run: terminal, connectionError: undefined });
     }
   }
@@ -165,7 +166,7 @@ export function createRunProjection(ctx: Context): RunProjection {
         // Active replay covers changes after the snapshot's cursor. Settled history cannot catch up that way.
         if (!active && current.reloadRequested) continue;
         const sameRun = active && active.id === state.run?.id;
-        if (!sameRun) current.cancelling = undefined;
+        if (!sameRun) delete current.cancelling;
         current.observing = !!active;
         update({
           ...snapshotState(item),
@@ -189,7 +190,7 @@ export function createRunProjection(ctx: Context): RunProjection {
     if (current.observing) return Promise.resolve(true);
     current.reloadRequested = true;
     return (current.pending ??= load(current).finally(() => {
-      current.pending = undefined;
+      delete current.pending;
     }));
   }
 
@@ -276,7 +277,7 @@ export function createRunProjection(ctx: Context): RunProjection {
       const request = Symbol();
       const currentRequest = () => !current.signal.aborted && current.cancelling === request;
       const clear = () => {
-        current.cancelling = undefined;
+        delete current.cancelling;
         replace(state);
       };
       current.cancelling = request;
