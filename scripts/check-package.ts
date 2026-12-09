@@ -88,6 +88,9 @@ async function checkPackage() {
       'profiles/headless.patch.yml',
       'profiles/defaults/web.yml',
       'profiles/defaults/headless.yml',
+      'vendor/react/react.LICENSE',
+      'vendor/react/react-dom.LICENSE',
+      'vendor/react/scheduler.LICENSE',
       'vendor/cordis/LICENSE',
       'vendor/cordis-loader/LICENSE',
       'vendor/cordis-include/LICENSE',
@@ -128,7 +131,7 @@ async function checkPackage() {
       files.every(
         ({ path }: { path: string }) =>
           !/^((?:dist|scripts|test)\/|docs\/.*\.js$)/.test(path) &&
-          !/^(?:packages|vendor)\/.+\/package\.json$/.test(path) &&
+          !/^(?:packages|vendor)\/.+\/(?:package\.json|[^/]+\.tsx)$/.test(path) &&
           !/\/tests\//.test(path) &&
           !/\.(?:test|spec)\.js$/.test(path),
       ),
@@ -206,7 +209,8 @@ async function checkPackage() {
       import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
       import type { InputContext } from 'mini-harness/conversation-execution/events';
       import type { ModelSelectionPolicy } from 'mini-harness/models';
-      import type { SlotRenderer } from 'mini-harness/ui-slots';
+      import type { ComponentType } from 'react';
+      import type { SlotViewProps } from 'mini-harness/ui-slots';
       import type { ComposerModel } from 'mini-harness/conversation/composer';
       import type { RightTabsPort } from 'mini-harness/ui-layout';
 
@@ -217,7 +221,7 @@ async function checkPackage() {
         interface SlotMap { 'example.panel': { kind: 'single' } }
       }
       declare const ctx: Context;
-      declare const render: SlotRenderer;
+      declare const View: ComponentType<SlotViewProps>;
 
       const plugin: Plugin = {
         apply(ctx) { ctx.provide('example', { greet: (name: string) => name.toUpperCase() }); }
@@ -267,11 +271,11 @@ async function checkPackage() {
       };
       ctx.harnessUpgrades.register('/api/example/updates', upgrade);
 
-      ctx.miniSlots.register('example.panel', render, { key: 'example' });
-      // @ts-expect-error The contribution must be an element or a renderer.
+      ctx.miniSlots.register('example.panel', View, { key: 'example' });
+      // @ts-expect-error The contribution must be a React component.
       ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' });
       const tabs: RightTabsPort = ctx.miniTabs;
-      ctx.on('layout/tab-scope-changed', () => tabs.inspect('Preview', document.createElement('div'), ctx.fiber.signal));
+      ctx.on('layout/tab-scope-changed', () => tabs.inspect('Preview', () => null, ctx.fiber.signal));
       const composer: ComposerModel = ctx.miniComposer;
       // @ts-expect-error The draft snapshot cannot be edited directly.
       composer.draft().text = 'Replace this';
@@ -319,13 +323,14 @@ async function checkPackage() {
       join(examples, 'tsconfig.json'),
       JSON.stringify({
         compilerOptions: {
+          jsx: 'react-jsx',
           target: 'ES2022',
           module: 'NodeNext',
           strict: true,
           noEmitOnError: true,
           rewriteRelativeImportExtensions: true,
         },
-        include: ['**/*.ts'],
+        include: ['**/*.ts', '**/*.tsx'],
       }),
     );
     await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: examples });
