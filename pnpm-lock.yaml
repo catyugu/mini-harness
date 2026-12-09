@@ -971,9 +971,6 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../workspaces
 
   packages/subagents:
     dependencies:
