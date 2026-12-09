@@ -4,8 +4,10 @@ export type ConversationPermission = 'normal' | 'readOnly';
 export type EffectivePermission = ConversationPermission | 'inheritedReadOnly';
 
 export interface ConversationPermissions {
+  /** Local persisted preference, independent of ancestor restrictions. */
   get(sessionId: string): ConversationPermission;
   effective(sessionId: string): EffectivePermission;
+  /** Set the local preference; this cannot override an ancestor's restriction. */
   set(sessionId: string, permission: ConversationPermission): void;
 }
 
