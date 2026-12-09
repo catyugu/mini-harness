@@ -18,7 +18,8 @@ type Request = Awaited<ReturnType<typeof fixture>>['request'];
 function sessionTools(ctx: Context, id: string) {
   return ctx.harnessProfileScopes
     .context(`session:${id}`)
-    .get('harnessTools')!.list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) });
+    .get('harnessTools')!
+    .list({ resourceId: id, scope: ctx.harnessSessions.runScope(id) });
 }
 
 function tool(ctx: Context, id: string, name: string) {

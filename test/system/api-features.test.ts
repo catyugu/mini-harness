@@ -296,5 +296,8 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal((await finish(fork.id)).body.run.state, 'completed');
   assert.notEqual(path, sourcePath);
   assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
-  assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id, sibling.id, fork.id] })).status, 200);
+  assert.equal(
+    (await request('/sessions/delete', 'POST', { ids: [session.id, sibling.id, fork.id] })).status,
+    200,
+  );
 });
