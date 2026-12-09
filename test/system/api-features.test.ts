@@ -266,7 +266,8 @@ test('unbound conversations use the startup directory and read committed uploads
   const read = list(session.id).find(({ name }) => name === 'read');
   assert.ok(read);
   const names = list(session.id).map(({ name }) => name);
-  for (const name of ['read_image', 'write', 'edit', 'ls', 'find', 'grep', 'shell']) assert.ok(names.includes(name));
+  for (const name of ['read_image', 'write', 'edit', 'ls', 'find', 'grep', 'shell'])
+    assert.ok(names.includes(name));
   writeFileSync(join(paths.cwd, 'local.txt'), 'local text');
   assert.deepEqual((await runTool(read, 'local', { path: 'local.txt' })).content, [
     { type: 'text', text: 'local text' },
@@ -278,9 +279,6 @@ test('unbound conversations use the startup directory and read committed uploads
   const { body: sibling } = await request('/sessions', 'POST', { workspaceId: null });
   const siblingRead = list(sibling.id).find(({ name }) => name === 'read');
   assert.ok(siblingRead);
-  await assert.rejects(
-    runTool(siblingRead, 'foreign-upload', { path }),
-    /Missing uploaded attachment/,
-  );
+  await assert.rejects(runTool(siblingRead, 'foreign-upload', { path }), /Missing uploaded attachment/);
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id, sibling.id] })).status, 200);
 });

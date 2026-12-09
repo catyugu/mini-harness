@@ -21,7 +21,11 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   const { host, mock } = await launch({
     prepare: addVisionModel,
     reply: ({ messages }) =>
-      'Response: ' + messages.filter(({ role }) => role === 'user').at(-1)?.content.split('\n\n')[0],
+      'Response: ' +
+      messages
+        .filter(({ role }) => role === 'user')
+        .at(-1)
+        ?.content.split('\n\n')[0],
   });
   await page.goto(host.url + '/#token=' + host.token);
   await chooseModel(page, 'vision-model');

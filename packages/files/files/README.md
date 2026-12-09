@@ -6,15 +6,15 @@ Files supplies agent file tools, a browser directory tree and `@` path completio
 
 The shipped Profile enables the `files` entry. Users can disable it in Plugins. All tools work with or without a workspace. Relative paths resolve from the conversation's working directory (the workspace root or the application's startup directory):
 
-| Tool    | Observable behavior                                                                                                                                                        |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read` | Read UTF-8 text by path or attachment reference, with 1-based line offsets. Directories direct the caller to `ls`. |
-| `read_image` | Read a supported image by path or attachment reference. |
-| `write` | Create or replace a UTF-8 file and create missing parent directories.                                                                                                      |
-| `edit`  | Apply an ordered list of exact replacements. Each `oldText` must occur exactly once in the current intermediate text; all replacements are checked before the final write. |
-| `ls`    | List directory entries.                                                                                                                                                    |
-| `find`  | Find workspace-relative paths by glob.                                                                                                                                     |
-| `grep`  | Search UTF-8 files with a literal or RE2 pattern.                                                                                                                          |
+| Tool         | Observable behavior                                                                                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read`       | Read UTF-8 text by path or attachment reference, with 1-based line offsets. Directories direct the caller to `ls`.                                                         |
+| `read_image` | Read a supported image by path or attachment reference.                                                                                                                    |
+| `write`      | Create or replace a UTF-8 file and create missing parent directories.                                                                                                      |
+| `edit`       | Apply an ordered list of exact replacements. Each `oldText` must occur exactly once in the current intermediate text; all replacements are checked before the final write. |
+| `ls`         | List directory entries.                                                                                                                                                    |
+| `find`       | Find workspace-relative paths by glob.                                                                                                                                     |
+| `grep`       | Search UTF-8 files with a literal or RE2 pattern.                                                                                                                          |
 
 The [tool definitions](src/server/tools.ts) own the argument schemas and limits. For example, `read` accepts `{ "path": "README.md", "offset": 1, "limit": 80 }` or `{ "path": "attachment:<upload ID>" }`, and `edit` accepts `{ "path": "notes.txt", "edits": [{ "oldText": "draft", "newText": "reviewed" }] }`. `write` and `edit` declare `access: 'normal'`; read and search tools are available in both modes.
 
