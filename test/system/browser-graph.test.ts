@@ -1,3 +1,4 @@
+import { parse } from 'yaml';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -179,6 +180,7 @@ test('browser publication is independent of server activation and limits externa
       JSON.stringify({
         include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml', './browser.yml'],
         plugins: [
+          ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.yml'), 'utf8')).plugins,
           { id: 'paired', module: './asset-fixture/paired.mjs' },
           { id: 'invalid-assets', module: './asset-fixture/server.mjs' },
           { id: 'metadata-free', module: './metadata-free.mjs' },

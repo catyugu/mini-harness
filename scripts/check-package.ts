@@ -10,11 +10,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
-import type { ProfileConfiguration } from '@mini-harness/plugin-api/configuration';
+import type { ProfileConfiguration, ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import { parseNpmPackResult } from './npm-pack.ts';
 import { workspaceExport, workspacePackages } from './workspace.ts';
 import { toolRecords } from '../test/support/runs.ts';
-import { createFixturePaths, createMockProvider } from '../test/support/mock-provider.ts';
+import { createFixturePaths, createMockProvider, readModelConfiguration } from '../test/support/mock-provider.ts';
 
 const execFile = promisify(exec);
 const mathPrompt = 'Render the installed fraction';
@@ -363,10 +363,16 @@ async function checkPackage() {
     assert.ok(headlessDump.plugins.every(({ browser, id }) => !browser && id !== 'core:web-server'));
     const headlessHome = join(work, 'headless-home');
     await mkdir(headlessHome, { mode: 0o700 });
-    await cp(join(paths.home, 'models.json'), join(headlessHome, 'models.json'));
+    await cp(join(paths.home, '.credentials.yaml'), join(headlessHome, '.credentials.yaml'));
+    const headlessPatch = join(headlessHome, 'models.yml');
+    await writeFile(headlessPatch, stringify({
+      plugins: [{ id: 'model-store', config: readModelConfiguration(paths.home) }],
+    }));
     const headless = await cliWithHome(
       headlessHome,
       'headless',
+      '--patch',
+      headlessPatch,
       '--cwd',
       paths.cwd,
       '--model',
@@ -395,13 +401,13 @@ async function checkPackage() {
     assert.ok(profileManifest.dependencies[pluginPack.name]);
     await access(join(profileDirectory, 'node_modules', pluginPack.name, 'plugin.js'));
     const profileFile = join(profileDirectory, 'cordis.yml');
-    const template: { include: string[] } = parse(await readFile(profileFile, 'utf8'));
+    const template: { include: string[]; plugins: ProfileEntry[] } = parse(await readFile(profileFile, 'utf8'));
     await writeFile(
       profileFile,
       stringify({
         include: template.include,
         plugins: [
-          { id: 'conversation-title', disabled: true },
+          ...template.plugins,
           { id: 'session-fs', disabled: true },
           { id: persistence, module: './' + persistence + '.js' },
           { id: 'task-notes', module: pluginPack.name, browser: pluginPack.name + '/browser' },

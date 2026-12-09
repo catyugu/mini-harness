@@ -1,3 +1,4 @@
+import { parse } from 'yaml';
 import { scopeComposition } from '../support/profile.ts';
 import { sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
@@ -268,7 +269,7 @@ test('disabled optional builtins cannot block boot or reload because their confi
   writeJson(join(paths.home, 'profiles', 'web', 'cordis.yml'), {
     include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml'],
     plugins: [
-      { id: 'conversation-title', disabled: true },
+          ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.yml'), 'utf8')).plugins,
       { id: 'subagents', disabled: true, config: { maxDepth: 100 } },
     ],
   });
@@ -308,6 +309,7 @@ test('an optional plugin that fails at startup reports its state without blockin
   writeJson(join(paths.home, 'profiles', 'web', 'cordis.yml'), {
     include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml'],
     plugins: [
+          ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.yml'), 'utf8')).plugins,
       {
         id: 'fails-to-start',
         module: '../../plugins/fails-to-start/plugin.js',
