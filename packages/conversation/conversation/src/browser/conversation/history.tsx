@@ -1,11 +1,12 @@
 import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import type { ViewAttachment, ViewMessage } from '@mini-harness/conversation-execution/message';
+import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
-import { attachmentPlacement, type PreviewResource } from '@mini-harness/file-preview/browser/api';
+import { previewTarget, type PreviewResource } from '@mini-harness/file-preview/browser/api';
 import { Icon } from '@mini-harness/ui-components';
+import type { StoredAttachment } from '@mini-harness/input/message';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
 import type {
   MessageContributions,
@@ -17,7 +18,7 @@ import type { RunProjection } from '../run-projection-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
-import { groupHistory, textOf, type TurnPart } from './timeline.ts';
+import { groupHistory, type TurnPart } from './timeline.ts';
 
 interface Visit {
   workspaceId?: string;
@@ -131,7 +132,7 @@ function RecordView({
     () => (renderer ? AbortSignal.any([renderer.signal, visit.signal]) : visit.signal),
     [renderer, visit.signal],
   );
-  const fallback = <p className="hint">{record.title}</p>;
+  const fallback = record.kind === 'event' ? <details className="ui-record ui-disclosure" open><summary><Icon name="chevron" /><span className="ui-record-label">{record.title}</span></summary><div className="ui-record-body"><MessageMarkdown text={String(record.content ?? '')} /></div></details> : <p className="hint">{record.title}</p>;
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
       {renderer ? (
@@ -166,6 +167,16 @@ function Termination({ run, retry }: { run: RunTermination; retry?: () => void }
 }
 
 type UserMessage = Extract<ViewMessage, { role: 'user' }>;
+
+function StoredFile({ ctx, file, visit, previewAvailable }: { ctx: Context; file: StoredAttachment; visit: Visit; previewAvailable: boolean }) {
+  const { sessionId, workspaceId, signal } = visit;
+  const resource: PreviewResource = { kind: 'attachment', sessionId, id: file.id, name: file.name, mimeType: file.mimeType };
+  const readData = useCallback((own: AbortSignal) => ctx.miniSessions.readAttachment(sessionId, file.id, own), [ctx, sessionId, file.id]);
+  return <FileAttachment file={file} signal={signal} readData={readData}
+    popup={previewTarget(resource, workspaceId).kind === 'tab' ? undefined : 'dialog'}
+    open={previewAvailable ? () => { if (!signal.aborted) ctx.get('miniFilePreview')?.open(resource, workspaceId); } : undefined}
+  />;
+}
 
 function UserText({ text, open }: { text: string; open(path: string): void }) {
   let offset = 0;
@@ -215,7 +226,7 @@ export function registerHistory(ctx: Context) {
     });
   const openPath = (path: string) => {
     const workspaceId = selection.selectedWorkspace;
-    if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+    if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path });
   };
 
   ctx.miniSlots.register(
@@ -296,43 +307,16 @@ export function registerHistory(ctx: Context) {
             }
           : undefined;
 
-      function openAttachment(message: UserMessage, file: ViewAttachment, index: number, visit: Visit) {
-        const workspaceId = visit.workspaceId;
-        if (!workspaceId || !previewAvailable) return;
-        const { id, data, name, mimeType } = file;
-        const resource: PreviewResource | undefined = id
-          ? { kind: 'attachment', workspaceId, sessionId: visit.sessionId, id, name, mimeType }
-          : data
-            ? {
-                kind: 'memory',
-                workspaceId,
-                key: message.id + ':' + index,
-                data,
-                name,
-                mimeType,
-                signal: visit.signal,
-              }
-            : undefined;
-        if (!resource) return;
-        return () => {
-          if (!visit.signal.aborted)
-            ctx.get('miniFilePreview')?.open(resource, attachmentPlacement(name, mimeType));
-        };
-      }
       function userMessage(message: UserMessage, visit: Visit) {
-        const text = textOf(message.content);
+        const text = message.text;
         const notification = notificationLabel(message.origin);
         const attachments = message.attachments;
         const body = (
           <article className={notification ? 'async-message-body' : 'message user'}>
             {attachments.length > 0 && (
               <div className="message-attachments" role="group" aria-label="Attachments">
-                {attachments.map((file, index) => (
-                  <FileAttachment
-                    key={file.id ?? index}
-                    file={file}
-                    open={openAttachment(message, file, index, visit)}
-                  />
+                {attachments.map((file) => (
+                  <StoredFile key={file.id} ctx={ctx} file={file} visit={visit} previewAvailable={previewAvailable} />
                 ))}
               </div>
             )}
@@ -404,7 +388,7 @@ export function registerHistory(ctx: Context) {
               return (
                 <div key={key} className="message-row assistant assistant-turn">
                   {execution.length > 0 && (
-                    <details className="ui-record ui-disclosure execution-group">
+                    <details className="ui-record ui-disclosure execution-group" open>
                       <summary>
                         <Icon name="chevron" />
                         <span className="ui-record-label">Execution details</span>

@@ -1,6 +1,7 @@
 import { SendButton } from './send-button.tsx';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import {
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -43,12 +44,16 @@ function DraftFile({
     [visit, signal],
   );
   const size = decodedSize(file.data);
+  const readData = useCallback(() => file.data, [file.data]);
   return (
     <div className="attachment">
       <FileAttachment
         file={{ ...file, size }}
+        signal={visit}
+        readData={readData}
+        popup={undefined}
         open={
-          previewAvailable && scope
+          previewAvailable
             ? () =>
                 ctx.get('miniFilePreview')?.open(
                   {
@@ -62,7 +67,7 @@ function DraftFile({
                       (lifetime.current ??= new AbortController()).signal,
                     ]),
                   },
-                  scope.workspaceId,
+                  scope?.workspaceId,
                 )
             : undefined
         }
