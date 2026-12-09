@@ -169,7 +169,9 @@ test('unbound draft and stored attachments open the same preview dialog', async 
   const { id } = await created.json();
   await page.goto(host.url + '/#token=' + host.token);
   await expect(page.locator('#session-' + id)).toHaveAttribute('aria-current', 'page');
-  await page.locator('#composer input[type=file]').setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Preview this note') });
+  await page
+    .locator('#composer input[type=file]')
+    .setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Preview this note') });
   const preview = page.getByRole('dialog', { name: 'note.txt' });
   await page.getByRole('button', { name: 'Preview note.txt' }).click();
   await expect(preview.getByText('Preview this note')).toBeVisible();

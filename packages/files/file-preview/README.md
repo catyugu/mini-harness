@@ -8,11 +8,11 @@ The [web Profile](../../../profiles/web.yml) enables `mini-harness/plugins/file-
 
 Browser plugins import [`mini-harness/file-preview`](src/browser/api.ts) and inject `miniFilePreview`. `open(resource, placement, owner?)` takes a typed resource, `sidebar` or `dialog`, and an optional sidebar owner:
 
-| Resource     | Identity and content owner                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `workspace`  | Workspace ID and relative path, read through the selected File Access provider.                                     |
-| `attachment` | Session ID and attachment ID, original name and MIME type. |
-| `memory` | Stable key, base64 data, name, MIME type and caller-owned abort signal. |
+| Resource     | Identity and content owner                                                      |
+| ------------ | ------------------------------------------------------------------------------- |
+| `workspace`  | Workspace ID and relative path, read through the selected File Access provider. |
+| `attachment` | Session ID and attachment ID, original name and MIME type.                      |
+| `memory`     | Stable key, base64 data, name, MIME type and caller-owned abort signal.         |
 
 Inside a browser plugin with a workspace ID, a text file can be opened with:
 
