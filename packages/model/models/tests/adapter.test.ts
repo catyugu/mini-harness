@@ -140,6 +140,43 @@ test('model adapter streams native messages, tool calls and metadata through the
   assert.equal(selected?.baseUrl, mock.url + '/new');
 });
 
+test('model discovery prefers the draft key and reuses the saved key for a changed connection', async (t) => {
+  const mock = await createMockProvider();
+  const draft = await createMockProvider();
+  const { root, paths } = createFixturePaths(mock.url);
+  const store = new ModelStore(paths.home);
+  t.after(async () => {
+    await store.close();
+    await mock.close();
+    await draft.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  await store.refresh();
+  const provider = store.providers().find(({ id }) => id === 'local-mock');
+  assert.ok(provider);
+  const connection = { id: provider.id, api: provider.api, baseUrl: provider.baseUrl, key: '' };
+  const changed = { ...connection, api: 'openai-responses', baseUrl: draft.url };
+  await store.discoverModels(connection, t.signal);
+  await store.discoverModels(changed, t.signal);
+
+  const settings = { name: provider.name, models: provider.models };
+  await store.saveProvider({ ...connection, ...settings, key: 'saved-key' });
+  const configFile = join(paths.home, 'models.json');
+  const authFile = join(paths.home, 'auth.json');
+  const config = readFileSync(configFile, 'utf8');
+  const auth = readFileSync(authFile, 'utf8');
+  await store.discoverModels(connection, t.signal);
+  await store.discoverModels(changed, t.signal);
+  await store.discoverModels({ ...changed, key: 'draft-key' }, t.signal);
+  assert.deepEqual(mock.discoveryAuthorizations, ['Bearer local-test-only', 'Bearer saved-key']);
+  assert.deepEqual(draft.discoveryAuthorizations, [undefined, 'Bearer saved-key', 'Bearer draft-key']);
+  assert.equal(readFileSync(configFile, 'utf8'), config);
+  assert.equal(readFileSync(authFile, 'utf8'), auth);
+
+  await store.saveProvider({ ...changed, ...settings });
+  assert.equal(readFileSync(authFile, 'utf8'), auth);
+});
+
 test('credential updates serialize across providers and survive adapter replacement without leaking keys', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
