@@ -297,7 +297,18 @@ function compose(
 }
 
 function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
-  const { id: localId, name, config, required: _required, browser: _browser, browserFor: _browserFor, browserSource: _browserSource, styles: _styles, stylesSource: _stylesSource, ...options } = entry;
+  const {
+    id: localId,
+    name,
+    config,
+    required: _required,
+    browser: _browser,
+    browserFor: _browserFor,
+    browserSource: _browserSource,
+    styles: _styles,
+    stylesSource: _stylesSource,
+    ...options
+  } = entry;
   const id = prefix + localId;
   if (!name) throw invalid('Server entry requires a name: ' + id);
   return {
