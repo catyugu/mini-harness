@@ -16,11 +16,13 @@ function providerStatus(provider: ProviderInfo) {
 }
 
 export function ProviderManager({
-  ctx,
+  confirm,
+  refreshModels,
   snapshot: { providers, protocols },
   signal,
 }: {
-  ctx: Context;
+  confirm: Context['miniDialogs']['confirm'];
+  refreshModels(): Promise<void>;
   snapshot: { providers: ProviderInfo[]; protocols: ProtocolInfo[] };
   signal: AbortSignal;
 }) {
@@ -49,7 +51,7 @@ export function ProviderManager({
   async function refresh(message: string) {
     setStatus(message);
     try {
-      await ctx.miniModels.refresh();
+      await refreshModels();
     } catch (error) {
       if (!signal.aborted)
         setStatus(
@@ -60,7 +62,7 @@ export function ProviderManager({
 
   async function remove(provider: ProviderInfo) {
     if (
-      !(await ctx.miniDialogs.confirm(
+      !(await confirm(
         provider.custom
           ? 'Remove ' + provider.name + ' and its model catalog?'
           : 'Clear saved settings and credentials for ' + provider.name + '?',
@@ -83,7 +85,7 @@ export function ProviderManager({
   function editor(provider?: ProviderInfo) {
     return (
       <ProviderEditor
-        ctx={ctx}
+        confirm={confirm}
         provider={provider}
         available={providers.filter((item) => !listed(item))}
         protocols={protocols}

@@ -165,7 +165,7 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
   const name = nameOf(resource);
   const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
   const { data, pending, error, refresh } = useFileRead(
-    ctx,
+    ctx.miniProjections,
     signal,
     active,
     fetch,
@@ -244,7 +244,7 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
   const [mediaError, setMediaError] = useState(false);
   const [actionError, setActionError] = useState('');
   const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
-  const { data, error, pending } = useFileRead(ctx, signal, true, fetch);
+  const { data, error, pending } = useFileRead(ctx.miniProjections, signal, true, fetch);
   const name = nameOf(resource);
   useLayoutEffect(() => {
     const dialog = ref.current!;

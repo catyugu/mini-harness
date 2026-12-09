@@ -22,7 +22,7 @@ interface Diff {
 }
 
 function Inspection<T>({
-  ctx,
+  projections,
   workspace,
   signal,
   active,
@@ -30,7 +30,7 @@ function Inspection<T>({
   fetch,
   children,
 }: {
-  ctx: Context;
+  projections: Context['miniProjections'];
   workspace: string;
   signal: AbortSignal;
   active: boolean;
@@ -38,7 +38,7 @@ function Inspection<T>({
   fetch(signal: AbortSignal): Promise<T>;
   children(data: T): ReactNode;
 }) {
-  const result = useFileRead(ctx, signal, active, fetch, workspace);
+  const result = useFileRead(projections, signal, active, fetch, workspace);
   return (
     <section>
       <header className="git-inspection-header">
@@ -80,7 +80,7 @@ function setup(ctx: Context) {
       );
       return (
         <Inspection
-          ctx={ctx}
+          projections={ctx.miniProjections}
           workspace={workspaceId}
           signal={signal}
           active={active}
@@ -106,7 +106,7 @@ function setup(ctx: Context) {
       );
       return (
         <Inspection
-          ctx={ctx}
+          projections={ctx.miniProjections}
           workspace={workspaceId}
           signal={signal}
           active={active}

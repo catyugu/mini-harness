@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { browserRequest, data, payload } from '@mini-harness/ui-runtime/http';
+import { data, payload } from '@mini-harness/ui-runtime/http';
 import { Button, Icon } from '@mini-harness/ui-components';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
 
 interface EditorProps {
-  ctx: Context;
+  confirm: Context['miniDialogs']['confirm'];
   provider: ProviderInfo | undefined;
   protocols: readonly ProtocolInfo[];
   signal: AbortSignal;
@@ -72,7 +72,7 @@ export function ProviderEditor({
 }
 
 function EditorForm({
-  ctx,
+  confirm,
   provider,
   selected,
   custom,
@@ -167,7 +167,7 @@ function EditorForm({
         )
       ) {
         if (
-          !(await ctx.miniDialogs.confirm(
+          !(await confirm(
             'Changing API protocol clears model compatibility and thinking-level settings. Other model settings are kept.',
             { title: 'Change API protocol', confirmLabel: 'Save changes', signal: own },
           ))
@@ -196,7 +196,7 @@ function EditorForm({
     if (!input.reportValidity()) return;
     const key = value(new FormData(form.current!), 'key');
     void run('discover', async (own) => {
-      const result = await browserRequest<ProviderModelDefinition[]>(ctx, '/providers/discovery', {
+      const result = await data<ProviderModelDefinition[]>('/providers/discovery', {
         ...payload('POST', { ...connection, id: selected?.id, key }),
         signal: own,
       });
@@ -256,8 +256,7 @@ function EditorForm({
                 variant="quiet"
                 onClick={() =>
                   void run('restore', async (own) => {
-                    const defaults = await browserRequest<ProviderModelDefinition[]>(
-                      ctx,
+                    const defaults = await data<ProviderModelDefinition[]>(
                       '/providers/' + encodeURIComponent(selected.id) + '/default-models',
                       { signal: own },
                     );

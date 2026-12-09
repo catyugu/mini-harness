@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { workspaceRoute } from './route.ts';
-import type { Context } from 'mini-harness/cordis';
+import type { BrowserProjectionPort } from '@mini-harness/ui-runtime/projection-api';
 
 export interface WorkspaceView {
   workspaceId: string;
@@ -14,7 +14,7 @@ export function fileRoute(scope: WorkspaceView, route: string, query: Record<str
 }
 
 export function useFileRead<T>(
-  ctx: Context,
+  projections: BrowserProjectionPort,
   signal: AbortSignal,
   active: boolean,
   fetch: (signal: AbortSignal) => Promise<T>,
@@ -44,7 +44,7 @@ export function useFileRead<T>(
     const own = AbortSignal.any([signal, lifetime.signal]);
     const release =
       workspace &&
-      ctx.miniProjections.register('files', {
+      projections.register('files', {
         sync(_revision, reconnect, id) {
           if (reconnect || !id || id === workspace) refresh();
         },
@@ -56,7 +56,7 @@ export function useFileRead<T>(
       current.current?.abort();
       if (release) release();
     };
-  }, [ctx, signal, active, workspace, refresh]);
+  }, [projections, signal, active, workspace, refresh]);
   return { ...snapshot, refresh };
 }
 

@@ -3,6 +3,7 @@ import { fileRoute, useFileRead, type WorkspaceView } from '@mini-harness/worksp
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
+import type { BrowserProjectionPort } from '@mini-harness/ui-runtime/projection-api';
 
 interface FileEntry {
   name: string;
@@ -66,8 +67,7 @@ type Tree = {
   expanded: Set<string>;
   signal: AbortSignal;
   read(path: string, signal: AbortSignal): Promise<Entry[]>;
-  preview(path: string): void;
-  canPreview: boolean;
+  preview?: (path: string) => void;
   root: readonly Entry[];
 };
 
@@ -83,8 +83,8 @@ function TreeRows({ entries, tree }: { entries: readonly Entry[]; tree: Tree }) 
             type="button"
             className="file-entry"
             title={entry.path}
-            disabled={!tree.canPreview}
-            onClick={() => tree.preview(entry.path)}
+            disabled={!tree.preview}
+            onClick={() => tree.preview?.(entry.path)}
           >
             <Icon name={fileIcon(entry.path)} />
             <span>{entry.name}</span>
@@ -147,7 +147,10 @@ function Directory({ entry, tree }: { entry: Entry; tree: Tree }) {
 }
 
 export function FileTree({
-  ctx,
+  projections,
+  read,
+  preview,
+  name,
   workspaceId,
   path,
   signal,
@@ -155,7 +158,10 @@ export function FileTree({
   active,
   open,
 }: {
-  ctx: Context;
+  projections: BrowserProjectionPort;
+  read(path: string, signal: AbortSignal): Promise<Entry[]>;
+  preview: ((path: string) => void) | undefined;
+  name: string;
   workspaceId: string;
   path: string;
   signal: AbortSignal;
@@ -163,24 +169,15 @@ export function FileTree({
   active: boolean;
   open(path: string): void;
 }) {
-  const read = useCallback(
-    (path: string, signal: AbortSignal) => readDirectory(ctx, { workspaceId }, path, signal),
-    [ctx, workspaceId],
-  );
   const fetch = useCallback((signal: AbortSignal) => read(path, signal), [read, path]);
-  const listing = useFileRead(ctx, signal, active, fetch, workspaceId);
-  const preview = ctx.get('miniFilePreview');
+  const listing = useFileRead(projections, signal, active, fetch, workspaceId);
   const tree: Tree | undefined = listing.data && {
     expanded,
     signal,
     read,
-    canPreview: Boolean(preview),
     root: listing.data,
-    preview(path) {
-      if (!signal.aborted) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path });
-    },
+    ...(preview ? { preview } : {}),
   };
-  const name = ctx.miniWorkspaces.find(workspaceId)?.name ?? 'Workspace';
   const crumbs = path === '.' ? [] : path.split('/');
   return (
     <section>
