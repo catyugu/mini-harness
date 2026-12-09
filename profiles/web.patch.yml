@@ -15,26 +15,26 @@
     - id: core:components
       browser: mini-harness/plugins/ui-components
       styles:
-        - ../packages/ui/ui-components/src/browser/button.css
-        - ../packages/ui/ui-components/src/browser/field.css
-        - ../packages/ui/ui-components/src/browser/dialog.css
-        - ../packages/ui/ui-components/src/browser/feedback.css
-        - ../packages/ui/ui-components/src/browser/selection.css
-        - ../packages/ui/ui-components/src/browser/popover.css
-        - ../packages/ui/ui-components/src/browser/disclosure.css
-        - ../packages/ui/ui-components/src/browser/actions.css
-        - ../packages/ui/ui-components/src/browser/code.css
+        - ../packages/client/ui-components/src/browser/button.css
+        - ../packages/client/ui-components/src/browser/field.css
+        - ../packages/client/ui-components/src/browser/dialog.css
+        - ../packages/client/ui-components/src/browser/feedback.css
+        - ../packages/client/ui-components/src/browser/selection.css
+        - ../packages/client/ui-components/src/browser/popover.css
+        - ../packages/client/ui-components/src/browser/disclosure.css
+        - ../packages/client/ui-components/src/browser/actions.css
+        - ../packages/client/ui-components/src/browser/code.css
     - id: core:markdown
       browser: mini-harness/plugins/ui-markdown
       styles:
-        - ../packages/ui/ui-markdown/src/browser/style.css
-        - ../packages/ui/ui-markdown/src/browser/vendor/katex.min.css
+        - ../packages/client/ui-markdown/src/browser/style.css
+        - ../packages/client/ui-markdown/src/browser/vendor/katex.min.css
     - id: layout
       browser: mini-harness/plugins/ui-layout
       styles:
-        - ../packages/ui/ui-layout/src/browser/frame.css
-        - ../packages/ui/ui-layout/src/browser/responsive.css
-        - ../packages/ui/ui-layout/src/browser/panels.css
+        - ../packages/client/ui-layout/src/browser/frame.css
+        - ../packages/client/ui-layout/src/browser/responsive.css
+        - ../packages/client/ui-layout/src/browser/panels.css
     - id: workspace-web
       name: mini-harness/plugins/workspaces-web
       browserFor: workspace
