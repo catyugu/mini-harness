@@ -2,27 +2,27 @@ import { isTextImageContent, toolResultStates } from '@mini-harness/llm/api';
 import { Check } from 'typebox/value';
 import { ToolDenied, type ResolvedTool, type ToolInvocation, type ToolResult } from './api.ts';
 
-export function toolAvailable(tool: ResolvedTool) {
-  return tool.binding.available();
+export interface PreparedTool {
+  tool: ResolvedTool;
+  args: Record<string, unknown>;
 }
 
-export function prepareTool(tool: ResolvedTool, args: Record<string, unknown>) {
-  if (!toolAvailable(tool)) throw new Error('Tool is no longer available: ' + tool.name);
-  if (!Check(tool.parameters, args))
-    throw new Error('Invalid arguments for ' + tool.name + ': Schema mismatch');
+export function prepareTool(tool: ResolvedTool, args: Record<string, unknown>): PreparedTool | string {
+  if (!tool.binding.available()) return 'Tool is no longer available: ' + tool.name;
+  if (!Check(tool.parameters, args)) return 'Invalid arguments for ' + tool.name + ': Schema mismatch';
   return { tool, args };
 }
 
 /** Execute validated work in an already admitted provider Fiber. */
 export async function executePreparedTool(
-  { tool, args }: ReturnType<typeof prepareTool>,
+  { tool, args }: PreparedTool,
   callId: string,
   options: ToolInvocation & { signal: AbortSignal },
 ): Promise<ToolResult> {
   const { signal, update, write, waitFor, ...metadata } = options;
   const assertAllowed = () => {
     signal.throwIfAborted();
-    if (!toolAvailable(tool)) throw new Error('Tool is no longer available: ' + tool.name);
+    if (!tool.binding.available()) throw new Error('Tool is no longer available: ' + tool.name);
     if (!tool.binding.allowed()) throw new ToolDenied('Tool denied by conversation policy: ' + tool.name);
   };
   let result: ToolResult;
@@ -52,7 +52,7 @@ export async function executePreparedTool(
 }
 
 export function invokeTool(
-  prepared: ReturnType<typeof prepareTool>,
+  prepared: PreparedTool,
   callId: string,
   options: ToolInvocation = {},
 ): Promise<ToolResult> {
@@ -77,5 +77,7 @@ export async function runTool(
   args: Record<string, unknown>,
   options: ToolInvocation = {},
 ) {
-  return invokeTool(prepareTool(tool, args), callId, options);
+  const prepared = prepareTool(tool, args);
+  if (typeof prepared === 'string') throw new Error(prepared);
+  return invokeTool(prepared, callId, options);
 }

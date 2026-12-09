@@ -68,6 +68,7 @@ export class Background {
       throw new Error('Tool does not support background execution: ' + name);
     const argumentsSnapshot = structuredClone(args);
     const prepared = prepareTool(tool, argumentsSnapshot);
+    if (typeof prepared === 'string') throw new Error(prepared);
     const log = sessions.log(sessionId);
     const output = new WorkOutputRing();
     let reports = 0;

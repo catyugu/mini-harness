@@ -1,8 +1,8 @@
 import type { Context } from 'mini-harness/cordis';
-import { type ResolvedTool, type ToolInvocation, type ToolResult, type ToolUpdate } from './api.ts';
+import { type ResolvedTool, type ToolInvocation, type ToolUpdate } from './api.ts';
 import { runBatch } from './batch.ts';
-import { invokeTool, prepareTool } from './invocation.ts';
-export { runTool, toolAvailable } from './invocation.ts';
+import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
+export { runTool } from './invocation.ts';
 import type {
   LlmRequest,
   NativeAssistantMessage,
@@ -51,34 +51,25 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
   function* jobs() {
     for (const call of calls) {
       const tool = tools.get(call.name);
-      let invoke: (signal: AbortSignal) => Promise<ToolResult>;
+      let prepared: PreparedTool | string;
       let parallel = false;
       try {
-        if (call.argumentsError)
-          throw new Error('Invalid arguments for ' + call.name + ': ' + call.argumentsError);
-        if (!tool) throw new Error('Tool is no longer available: ' + call.name);
-        const prepared = prepareTool(tool, call.arguments);
-        parallel = tool.isConcurrencySafe?.(prepared.args) ?? false;
-        invoke = (signal) =>
-          invokeTool(prepared, call.id, {
-            signal,
-            ...(execution.executionId === undefined ? {} : { executionId: execution.executionId }),
-            ...(execution.waitFor === undefined ? {} : { waitFor: execution.waitFor }),
-            update: (update) => execution.update?.(call, update),
-            write: (text, channel = 'output') => execution.write?.(call, text, channel),
-          });
+        if (call.argumentsError) prepared = 'Invalid arguments for ' + call.name + ': ' + call.argumentsError;
+        else if (!tool) prepared = 'Tool is no longer available: ' + call.name;
+        else {
+          prepared = prepareTool(tool, call.arguments);
+          if (typeof prepared !== 'string') parallel = tool.isConcurrencySafe?.(prepared.args) ?? false;
+        }
       } catch (error) {
-        invoke = async () => {
-          throw error;
-        };
+        prepared = error instanceof Error ? error.message : String(error);
       }
       yield {
         parallel,
         async run(batchSignal: AbortSignal) {
-          const rejection = execution.start?.(call);
-          const result = rejection
-            ? toolFailure(call, rejection.reason, rejection.state)
-            : await executeTool(call, invoke, batchSignal);
+          const skipped = execution.start?.(call);
+          const result = skipped
+            ? toolFailure(call, skipped.reason, skipped.state)
+            : await executeTool(call, prepared, execution, batchSignal);
           await execution.deliver(result, batchSignal);
         },
       };
@@ -102,7 +93,8 @@ export const toolFailure = (
 
 async function executeTool(
   call: ToolCallPart,
-  invoke: (signal: AbortSignal) => Promise<ToolResult>,
+  prepared: PreparedTool | string,
+  execution: ToolExecution,
   signal: AbortSignal,
 ): Promise<NativeToolMessage> {
   if (signal.aborted)
@@ -112,8 +104,16 @@ async function executeTool(
       'skipped',
     );
   const start = performance.now();
+  if (typeof prepared === 'string')
+    return { ...toolFailure(call, prepared), elapsedMs: performance.now() - start };
   try {
-    const result = await invoke(signal);
+    const result = await invokeTool(prepared, call.id, {
+      signal,
+      ...(execution.executionId === undefined ? {} : { executionId: execution.executionId }),
+      ...(execution.waitFor === undefined ? {} : { waitFor: execution.waitFor }),
+      update: (update) => execution.update?.(call, update),
+      write: (text, channel = 'output') => execution.write?.(call, text, channel),
+    });
     return {
       ...result,
       role: 'toolResult',

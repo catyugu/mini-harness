@@ -93,7 +93,7 @@ export function setup(ctx: Context) {
     );
     const prepared = execution.prepare({
       message: request.task,
-      ...(model === undefined ? {} : { model }),
+      model,
       mode: 'queue',
       origin: {
         source: 'agent',

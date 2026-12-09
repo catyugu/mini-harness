@@ -1,4 +1,4 @@
-import { runTool, toolAvailable } from '../src/execution.ts';
+import { runTool } from '../src/execution.ts';
 import { Context } from 'mini-harness/cordis';
 import toolsPlugin from '../src/manifest.ts';
 import { createScopeKey, tagScope } from '@mini-harness/plugin-api/scopes';
@@ -32,7 +32,7 @@ test('standalone tools support scoped replacement and restore inheritance on wit
   assert.deepEqual((await runTool(original, 'base', {})).content, [{ type: 'text', text: 'application' }]);
   const remove = scoped.register(make('scoped'));
   assert.throws(() => scoped.register(make('duplicate')), /Duplicate entry in scope/);
-  assert.equal(toolAvailable(original), false);
+  assert.equal(original.binding.available(), false);
   await assert.rejects(runTool(original, 'old', {}), /no longer available/);
   const replacement = registry.list({ scope: child })[0];
   assert.ok(replacement);
@@ -77,7 +77,7 @@ test('unregister cancels immediately and provider disposal drains before resourc
       unregister();
       await cancelled.promise;
       assert.equal(released, false);
-      assert.equal(toolAvailable(tool), false);
+      assert.equal(tool.binding.available(), false);
       assert.deepEqual(ctx.harnessTools.list(), []);
     } finally {
       const unload = provider.dispose();
@@ -146,10 +146,10 @@ test('a contribution to another Fiber is withdrawn when either owner ends', asyn
       const dispose = target.ctx.harnessTools.register(make('Temporary'), provider.ctx);
       const selected = ctx.harnessTools.list()[0];
       assert.ok(selected);
-      assert.equal(toolAvailable(selected), true);
+      assert.equal(selected.binding.available(), true);
       await (unloadProvider ? provider : target).dispose();
       assert.deepEqual(ctx.harnessTools.list(), []);
-      assert.equal(toolAvailable(selected), false);
+      assert.equal(selected.binding.available(), false);
       dispose();
       await (unloadProvider ? target : provider).dispose();
     }
