@@ -691,7 +691,8 @@ test('a settlement write failure closes replay and reports a Session Log diagnos
   const stream = await fetch(base + '/api/sessions/' + id + '/events?run=' + run.id, { headers });
   const write = fs.writeSync;
   const fault = t.mock.method(fs, 'writeSync', ((...args: Parameters<typeof write>) => {
-    if (String(args[1]).includes('"key":"settled:' + run.id + '"'))
+    const line = String(args[1]);
+    if (line.includes('"namespace":"runs/history"') && line.includes('"key":"' + run.id + '"') && line.includes('"state":"completed"'))
       throw new Error('Injected settlement failure');
     return Reflect.apply(write, fs, args);
   }) as typeof write);
