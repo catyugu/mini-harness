@@ -1,3 +1,4 @@
+import './style.css';
 import { useCallback } from 'react';
 import { fileRoute, useFileRead } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';

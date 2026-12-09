@@ -3,7 +3,6 @@ import type { RoutePort } from '@mini-harness/transport/routes';
 
 export const metadata = {
   browser: 'packages/context-management/src/browser/setup.js',
-  browserStyles: ['packages/context-management/src/browser/style.css'],
 };
 
 export default {

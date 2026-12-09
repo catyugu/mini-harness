@@ -14,7 +14,22 @@ function rewrite(file: string) {
   const output = declaration ? 'dist/types' : 'dist';
   const ast = ts.createSourceFile(file, original, ts.ScriptTarget.Latest, true);
   const edits: { from: number; to: number; value: string }[] = [];
+  const styles: string[] = [];
   for (const { literal } of moduleReferences(ast)) {
+    if (literal.text.startsWith('.') && literal.text.endsWith('.css')) {
+      const statement = literal.parent;
+      if (
+        declaration ||
+        !ts.isImportDeclaration(statement) ||
+        statement.importClause ||
+        !/[/\\]src[/\\]browser[/\\]/.test(file)
+      )
+        throw new Error('Expected a browser stylesheet side-effect import: ' + file);
+      const path = relative(resolve(output), resolve(dirname(file), literal.text)).split(sep).join('/');
+      styles.push(path);
+      edits.push({ from: statement.getFullStart(), to: statement.end, value: '' });
+      continue;
+    }
     if (literal.text.startsWith('.') && /\.tsx?$/.test(literal.text)) {
       edits.push({
         from: literal.getStart(ast),
@@ -42,6 +57,7 @@ function rewrite(file: string) {
   for (const { from, to, value } of edits.reverse())
     content = content.slice(0, from) + value + content.slice(to);
   if (edits.length) writeFileSync(file, content);
+  if (styles.length) writeFileSync(file + '.styles.json', JSON.stringify(styles));
 }
 
 function emit(directory: string) {

@@ -47,8 +47,6 @@ export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'resources' | 'plac
   browser?: string | false;
   browserFor?: string;
   browserSource?: string;
-  styles?: string[];
-  stylesSource?: string;
 };
 
 export interface ProfileConfiguration {

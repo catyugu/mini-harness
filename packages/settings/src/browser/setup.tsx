@@ -1,3 +1,4 @@
+import './style.css';
 import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
