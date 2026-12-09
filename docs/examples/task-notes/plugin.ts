@@ -113,7 +113,7 @@ export function apply(ctx: Context) {
     const context = await ctx.harnessProfileScopes.resolve(scope, signal);
     const models: ModelCatalogPort | undefined = context.get('harnessModels');
     if (!models) throw new Error('Model catalog is unavailable');
-    const model = execution.history(parentId)?.model;
+    const model = execution.history(parentId).selection?.model;
     if (!model || !models.resolve(model))
       throw new HttpError('invalid_input', 'Send a message to the parent conversation first');
     const child = await sessions.create({ ownerId: parentId, title: 'Task follow-up' });
