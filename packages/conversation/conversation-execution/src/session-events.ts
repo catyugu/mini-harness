@@ -28,7 +28,7 @@ export function hasEvent(log: SessionLogReader, event: Pick<SessionEvent, 'names
 }
 
 export function postEvent(log: SessionLogPort, event: SessionEvent) {
-  if (hasEvent(log, event)) return;
+  if (log.branch().some((entry) => { const existing = sessionEvent(entry); return existing && eventKey(existing) === eventKey(event); })) return;
   log.append({
     type: 'plugin-record',
     namespace,

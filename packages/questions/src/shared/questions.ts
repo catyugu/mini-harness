@@ -14,7 +14,7 @@ export type QuestionBatch = QuestionCall & {
 } & (
     | { state: 'waiting'; deadline: number }
     | { state: 'answered'; reply: string }
-    | { state: 'pending' | 'queued' | 'closed' }
+    | { state: 'pending' | 'closed' }
   );
 
 export interface QuestionsSnapshot {

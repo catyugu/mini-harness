@@ -751,13 +751,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
     .filter((message) => message.role === 'user')
     .find(({ id }) => id === execution.info(session.id)?.inputEntryId);
   assert.equal(delivered?.messageId, 'recover-this');
-  assert.deepEqual(execution.retryInput(session.id, failedId), {
-    message: 'fail this queued input',
-    attachments: [],
-    missing: [],
-    model: { provider: 'local-mock', id: 'mock-model' },
-    thinkingLevel: undefined,
-  });
+  assert.equal(execution.retryInput(session.id, failedId), undefined);
   const failedLeaf = log.leafId;
   assert.throws(
     () => execution.selectBranch(session.id, { leafId: beforeFailure, expectedLeafId: null }),
@@ -793,9 +787,13 @@ test('retry looks up the failed delivery by its native entry identity', async (t
       .find(({ id }) => id === execution.info(session.id)?.inputEntryId)?.messageId,
     accepted,
   );
-  assert.deepEqual(execution.retryInput(session.id, acceptedId)?.missing, []);
-  assert.deepEqual(execution.retryInput(session.id, acceptedId)?.attachments, [attachment]);
+  assert.equal(execution.retryInput(session.id, acceptedId), undefined);
   assert.throws(() => execution.retryInput(session.id, failedId), /no longer the failed conversation run/);
+  const beforeRetry = execution.history(session.id).timeline.filter(isViewMessage).filter((message) => message.role === 'user');
+  execution.retry(session.id, acceptedId, log.leafId);
+  await expectPresent(execution.currentRun(session.id), 'continuation run').result;
+  assert.deepEqual(execution.history(session.id).timeline.filter(isViewMessage).filter((message) => message.role === 'user'),beforeRetry);
+  assert.equal(execution.info(session.id)?.state,'completed');
 });
 
 test(

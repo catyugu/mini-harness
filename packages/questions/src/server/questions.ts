@@ -137,12 +137,14 @@ export function setupQuestions(ctx: Context) {
       throw new DomainError('conflict', 'This question is no longer available to answer');
     const selections = readAnswers(batch.questions, answers);
     if (!selections) throw new DomainError('invalid_input', 'Provide one valid answer or skip each question');
-    const reply = formatReply(batch.questions, selections);
+    const closed = selections.every((answer) => !answer);
+    const title = closed ? 'Question closed' : 'Question answered';
+    const reply = (closed ? 'Questions closed without an answer.\n\n' : '') + formatReply(batch.questions, selections);
     if (batch.state === 'waiting') {
       const current = waiting.get(key)!;
       if (Date.now() >= current.deadline) {
         current.finish();
-        execution.postEvent(id, { namespace: 'questions', key, title: 'Question answered', text: reply });
+        execution.postEvent(id, { namespace: 'questions', key, title, text: reply });
         return;
       }
       const data: QuestionAnswer = { runId, callId, reply };
@@ -150,7 +152,7 @@ export function setupQuestions(ctx: Context) {
       current.finish(reply);
       return;
     }
-    execution.postEvent(id, { namespace: 'questions', key, title: 'Question answered', text: reply });
+    execution.postEvent(id, { namespace: 'questions', key, title, text: reply });
   }
 
   routes.register('GET', '/api/sessions/:id/questions', ({ params: { id } }): QuestionsSnapshot => {

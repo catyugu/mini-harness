@@ -1,3 +1,4 @@
+import { sessionEvent } from '@mini-harness/conversation-execution/api';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs, { rmSync } from 'node:fs';
@@ -54,7 +55,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
       },
     });
   }
-  execution.send(id, { message: 'Original delivery', messageId: 'already-delivered:settled' });
+  execution.postEvent(id, { namespace: 'background', key: 'already-delivered:settled', title: 'Background task finished', text: 'Original delivery' });
 
   for (let restart = 0; restart < 2; restart++) {
     await app.close();
@@ -93,8 +94,9 @@ test('Background recovers unfinished work and delivers only missed durable repor
         syncBuiltinESMExports();
       }
     }
+    assert.deepEqual(harnessConversationExecution.queue(id), []);
     assert.deepEqual(
-      harnessConversationExecution.queue(id).map(({ id }) => id),
+      harnessSessions.inspectLog(id, (log) => log.branch().flatMap((entry) => sessionEvent(entry)?.key ?? [])),
       ['already-delivered:settled', 'lost:settled'],
     );
     const records = harnessSessions.pluginRecords<{ id: string; state: string }>(id, 'background/work');
@@ -165,5 +167,5 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     JSON.parse(result.content[0].type === 'text' ? result.content[0].text : '').state,
     'cancelled',
   );
-  assert.equal(ctx.harnessConversationExecution.hasInbox(id, workId + ':settled'), true);
+  assert.equal(ctx.harnessConversationExecution.hasEvent(id, {namespace:'background',key:workId + ':settled'}), true);
 });

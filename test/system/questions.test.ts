@@ -177,17 +177,17 @@ test(
         ),
     );
     assert.equal((await request(path, 'POST', valid)).status, 200);
-    assert.equal((await request(path)).body.batches[0].state, 'queued');
+    assert.equal((await request(path)).body.batches[0].state, 'answered');
     assert.equal((await request(path, 'POST', valid)).status, 409);
-    execution.cancelQueue(id, execution.queue(id)[0].id);
-    assert.equal((await request(path)).body.batches[0].state, 'pending');
+    assert.deepEqual(execution.queue(id), []);
     execution.stop(id, stopped.id);
     await assert.rejects(stopped.result);
     assert.deepEqual(
       (await request(path)).body.batches.map(({ state }: { state: string }) => state),
-      ['pending', 'closed'],
+      ['answered', 'closed'],
     );
-    const unansweredLeaf = expectPresent(sessions.historyPosition(id)?.leafId, 'unanswered branch');
+    execution.selectBranch(id, {leafId,expectedLeafId:expectPresent(sessions.historyPosition(id)?.leafId,'closed branch')});
+    const unansweredLeaf = leafId;
 
     await app.runtime.stop();
     await app.runtime.start();
