@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -189,12 +188,8 @@ function unknownType(node: ts.TypeNode): boolean {
   );
 }
 
-test('Core Guidelines reject new nested conditionals and direct assertions to unknown', () => {
-  const baseline: string[] = JSON.parse(
-    readFileSync(join(root, 'test/system/core-guidelines.baseline.json'), 'utf8'),
-  );
-  const remaining = [...baseline];
-  const unexpected: string[] = [];
+test('Core Guidelines reject nested conditionals and direct assertions to unknown', () => {
+  const violations: string[] = [];
   for (const file of [
     ...['packages', 'bin', 'scripts', 'test', 'docs/examples'].flatMap((directory) =>
       sources(join(root, directory)),
@@ -214,34 +209,12 @@ test('Core Guidelines reject new nested conditionals and direct assertions to un
       if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && unknownType(node.type))
         rule = 'unknown-cast';
       if (rule) {
-        const tokens: (number | string)[] = [];
-        const collect = (child: ts.Node) => {
-          if (ts.isJSDoc(child)) return;
-          if (ts.isToken(child)) {
-            tokens.push(child.kind);
-            if (rule === 'unknown-cast') tokens.push(child.getText(source));
-          } else child.getChildren(source).forEach(collect);
-        };
-        collect(node);
-        const fingerprint = createHash('sha256').update(JSON.stringify(tokens)).digest('hex');
-        const key = relative(root, file).split(sep).join('/') + ':' + rule + ':' + fingerprint;
-        const index = remaining.indexOf(key);
-        if (index < 0) {
-          const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-          unexpected.push(key + ' (line ' + line + ')');
-        } else remaining.splice(index, 1);
+        const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+        violations.push(relative(root, file) + ':' + line + ': ' + rule);
       }
       ts.forEachChild(node, visit);
     }
     visit(source);
   }
-  assert.ok(
-    !unexpected.length && !remaining.length,
-    [
-      'New violations (fix the code):',
-      ...unexpected,
-      'Stale allowances (delete the entries):',
-      ...remaining,
-    ].join('\n'),
-  );
+  assert.deepEqual(violations, [], 'Core Guidelines violations:\n' + violations.join('\n'));
 });

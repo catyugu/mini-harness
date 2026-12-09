@@ -9,6 +9,12 @@ const removable = (provider: ProviderInfo) =>
   provider.custom || provider.storedCredential || provider.endpointCustomized || provider.modelsCustomized;
 const listed = (provider: ProviderInfo) => provider.configured || removable(provider);
 
+function providerStatus(provider: ProviderInfo) {
+  if (provider.configured)
+    return provider.models.length + (provider.models.length === 1 ? ' model' : ' models');
+  return provider.canSetKey ? 'API key needed' : 'Authentication required';
+}
+
 export function ProviderManager({
   ctx,
   snapshot: { providers, protocols },
@@ -100,11 +106,7 @@ export function ProviderManager({
               <div>
                 <strong>{provider.name}</strong>
                 <small className="provider-state">
-                  {provider.configured
-                    ? provider.models.length + (provider.models.length === 1 ? ' model' : ' models')
-                    : provider.canSetKey
-                      ? 'API key needed'
-                      : 'Authentication required'}
+                  {providerStatus(provider)}
                 </small>
               </div>
               <div className="ui-actions">

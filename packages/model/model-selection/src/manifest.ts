@@ -8,13 +8,12 @@ const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
     previous?.model,
     ctx.get('harnessModelPreference')?.recent() ?? undefined,
   );
-  const binding = selectModel(
-    ctx.harnessModels,
-    choices,
-    item.model
-      ? 'Unknown model: ' + item.model.provider + (item.model.id === undefined ? '' : '/' + item.model.id)
-      : undefined,
-  );
+  let unavailable: string | undefined;
+  if (item.model) {
+    unavailable = 'Unknown model: ' + item.model.provider;
+    if (item.model.id !== undefined) unavailable += '/' + item.model.id;
+  }
+  const binding = selectModel(ctx.harnessModels, choices, unavailable);
   const thinkingLevel = resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel);
   return { binding, ...(thinkingLevel === undefined ? {} : { thinkingLevel }) };
 };

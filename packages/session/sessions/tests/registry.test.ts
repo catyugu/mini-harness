@@ -24,7 +24,7 @@ test('catalog startup rejects old formats, invalid identity and ownership, and m
   const paths = sessionPaths(t);
   const persistence = new MemorySessionPersistence();
   const previous = { version: 2, sessions: [record(null)] };
-  persistence.commitCatalog(previous as unknown as SessionCatalog);
+  persistence.commitCatalog(previous as SessionCatalog);
   assert.throws(
     () => new SessionRegistry(new Context(), persistence, paths),
     /Unsupported conversation catalog version/,

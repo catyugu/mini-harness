@@ -132,6 +132,9 @@ const setup = (ctx: Context) => {
       const children = selected ? entries.filter(({ ownerId }) => ownerId === selected) : [];
       const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
       const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
+      let tone = 'neutral';
+      if (waiting) tone = 'warning';
+      else if (running) tone = 'info';
       const { trigger, panel, hide } = usePopover(signal, placement);
       const [open, setOpen] = useState(false);
       const [now, setNow] = useState(Date.now);
@@ -151,7 +154,7 @@ const setup = (ctx: Context) => {
             aria-expanded={false}
             aria-controls="subagentTasks"
             popoverTarget="subagentTasks"
-            data-tone={waiting ? 'warning' : running ? 'info' : 'neutral'}
+            data-tone={tone}
             title={
               running +
               ' running · ' +

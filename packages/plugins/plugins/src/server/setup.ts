@@ -83,21 +83,20 @@ export function setup(ctx: Context) {
       const disabled = entry ? entry.disabled : declaration.disabled === true;
       const error = entry?.error !== undefined ? String(entry.error) : errors?.[id];
       const { title, description, icon, metadataError } = presentation(declaration);
+      const diagnostic = error ?? metadataError;
+      let state: PluginMetadata['state'] = 'inactive';
+      if (disabled) state = 'disabled';
+      else if (error) state = 'failed';
+      else if (entry?.active || published.has(id)) state = 'ready';
       return {
         id,
         title,
         description,
         ...(icon === undefined ? {} : { icon }),
         ...(module === undefined ? {} : { module }),
-        ...(error !== undefined || metadataError !== undefined ? { error: error ?? metadataError! } : {}),
+        ...(diagnostic === undefined ? {} : { error: diagnostic }),
         external: !(module || browser || '').startsWith('mini-harness/plugins/'),
-        state: disabled
-          ? 'disabled'
-          : error
-            ? 'failed'
-            : entry?.active || published.has(id)
-              ? 'ready'
-              : 'inactive',
+        state,
       };
     });
   });

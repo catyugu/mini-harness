@@ -131,7 +131,7 @@ Review: flag a function-typed parameter, or a function-typed field of an options
 
 ### Reason
 
-Reviewers forget rules, so the same violation comes back. A gate rejects new violations automatically. It records existing violations in a list, so the rule takes effect now and the existing code can be fixed later.
+Reviewers forget rules, so the same violation comes back. A gate rejects violations automatically. Fix existing violations when introducing the rule instead of maintaining exemptions.
 
 ### Example, bad
 
@@ -148,7 +148,7 @@ A script can find every direct assertion to `unknown`, yet this rule relies on e
 ```md
 ### Enforcement
 
-`verify-no-unknown-casts` rejects a direct assertion to `unknown` that `scripts/no-unknown-casts.baseline.json` does not record.
+The Core Guidelines architecture check rejects direct assertions to `unknown`.
 ```
 
 ### Note
@@ -157,18 +157,16 @@ A script can check a rule when it finds violations without human judgment, such 
 
 In the same change as the rule:
 
-- Add the gate. It fails on any violation that its list does not record.
-- Write the list of existing violations. No command generates it.
+- Add the gate. It fails on every violation.
+- Fix existing violations in the same change. Do not maintain an allowlist.
 - Register the gate in the existing `pnpm run check` verification path; reuse the existing CI jobs.
 - Name the gate in the rule's `Enforcement` section.
 
-The gate also fails when a list entry no longer matches any code. Reviewers reject changes that add entries to the list, so the list only shrinks.
-
-For a TypeScript or JavaScript syntax form, prefer an existing type-aware lint rule or the TypeScript syntax tree used by the architecture checks. If a baseline is necessary, identify each existing violation by file and syntax fingerprint; remove stale entries.
+For a TypeScript or JavaScript syntax form, prefer an existing type-aware lint rule or the TypeScript syntax tree used by the architecture checks.
 
 ### Enforcement
 
-Review: flag a new rule that a script can check but that has no gate. Flag a change that adds an entry to a gate's list.
+Review: flag a new rule that a script can check but that has no gate. Flag exemptions introduced to avoid fixing violations.
 
 <a id="g4"></a>
 
@@ -323,7 +321,7 @@ An operand past these forms is a judgment about reading: review decides whether 
 
 ### Enforcement
 
-The existing verification path must reject newly introduced nested conditional expressions; see G.3 for baseline policy. Review: flag an operand past the forms the Note allows.
+The Core Guidelines architecture check rejects nested conditional expressions. Review: flag an operand past the forms the Note allows.
 
 <a id="g6"></a>
 

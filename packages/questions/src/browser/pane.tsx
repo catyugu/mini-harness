@@ -49,11 +49,12 @@ function QuestionPage({
   const custom = answer?.custom;
   const customOpen = custom !== undefined;
   const input = useRef<HTMLInputElement>(null);
+  const instruction = single ? 'Select one answer' : 'Select one or more';
   return (
     <fieldset className="question-page ui-stack">
       <legend>{text}</legend>
       <span className="ui-meta">
-        {answer === null ? 'Skipped' : single ? 'Select one answer' : 'Select one or more'}
+        {answer === null ? 'Skipped' : instruction}
       </span>
       {answer !== null && (
         <>
@@ -148,8 +149,8 @@ export function QuestionPane({
     (value) => value === null || Boolean(value && (value.options.length || value.custom?.trim())),
   );
   const label = questions.length + (single ? ' question' : ' questions');
-  const title =
-    label + (state === 'waiting' ? (single ? ' awaiting an answer' : ' awaiting answers') : ' to answer');
+  const waitingLabel = single ? ' awaiting an answer' : ' awaiting answers';
+  const title = label + (state === 'waiting' ? waitingLabel : ' to answer');
   function setAnswer(value: Answer | undefined) {
     const next = [...answers];
     next[page] = value;

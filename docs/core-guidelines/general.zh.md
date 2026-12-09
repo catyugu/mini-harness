@@ -131,7 +131,7 @@ export declare function upload(data: Uint8Array): AsyncIterable<UploadEvent>;
 
 ### 原因
 
-审查者会忘记规则，同样的违规就会再次出现。门禁自动拦住增量违规。存量违规记在一份列表里，所以规则立即生效，存量代码可以以后再改。
+审查者会忘记规则，同样的违规就会再次出现。门禁自动拦住违规。引入规则时一并修复存量违规，不维护豁免列表。
 
 ### 反例
 
@@ -148,7 +148,7 @@ Review: flag a direct assertion to `unknown`.
 ```md
 ### Enforcement
 
-`verify-no-unknown-casts` rejects a direct assertion to `unknown` that `scripts/no-unknown-casts.baseline.json` does not record.
+The Core Guidelines architecture check rejects direct assertions to `unknown`.
 ```
 
 ### 注解
@@ -157,18 +157,16 @@ Review: flag a direct assertion to `unknown`.
 
 在新增规则的同一变更中：
 
-- 加上门禁。列表没有记录的违规都会让门禁失败。
-- 写出存量违规列表。没有命令能生成它。
+- 加上门禁。任何违规都会让门禁失败。
+- 在同一变更中修复存量违规，不维护豁免列表。
 - 在现有 `pnpm run check` 验证路径中注册门禁，复用现有 CI 任务。
 - 在规则的 `检查方式` 中写明门禁名称。
 
-列表中的条目不再匹配任何代码时，门禁也会失败。审查会拒绝向列表添加条目的变更，所以列表只减不增。
-
-对 TypeScript 或 JavaScript 语法形式，优先使用现有类型感知 lint 规则或架构检查使用的 TypeScript 语法树。如需基线，按文件和语法指纹标识既有违规，并删除失效条目。
+对 TypeScript 或 JavaScript 语法形式，优先使用现有类型感知 lint 规则或架构检查使用的 TypeScript 语法树。
 
 ### 检查方式
 
-审查：标记能用脚本检查却没有门禁的新增规则。标记向门禁列表添加条目的变更。
+审查：标记能用脚本检查却没有门禁的新增规则。标记为规避修复而添加豁免的变更。
 
 <a id="g4"></a>
 
@@ -323,7 +321,7 @@ export function statusLabel(status: Status): string {
 
 ### 检查方式
 
-现有验证路径必须拒绝新增嵌套条件表达式；基线策略见 G.3。审查：标记超出注解所列形式的操作数。
+核心规范的架构检查拒绝嵌套条件表达式。审查：标记超出注解所列形式的操作数。
 
 <a id="g6"></a>
 

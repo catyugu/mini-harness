@@ -204,11 +204,8 @@ export class SessionRegistry implements Sessions {
     const owner = ownerId === null ? undefined : this.assertAvailable(ownerId);
     if (owner && workspaceId !== undefined && workspaceId !== owner.workspaceId)
       throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
-    const targetWorkspace = owner
-      ? owner.workspaceId
-      : workspaceId === undefined
-        ? (this.workspaceService()?.defaultId ?? null)
-        : workspaceId;
+    const requestedWorkspace = workspaceId === undefined ? (this.workspaceService()?.defaultId ?? null) : workspaceId;
+    const targetWorkspace = owner ? owner.workspaceId : requestedWorkspace;
     if (targetWorkspace !== null) {
       const workspaces = this.workspaceService();
       if (!workspaces) throw new DomainError('unavailable', 'Workspace service unavailable');
