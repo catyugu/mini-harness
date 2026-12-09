@@ -9,7 +9,10 @@ import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/ui-workspaces/browser/file-preview';
 import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview/content';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
-import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/ui-workspaces/browser/file-navigation';
+import {
+  bindMarkdownNavigation,
+  workspaceLinkIcon,
+} from '@mini-harness/ui-workspaces/browser/file-navigation';
 import { Source } from './source.tsx';
 
 function errorText(error: unknown) {

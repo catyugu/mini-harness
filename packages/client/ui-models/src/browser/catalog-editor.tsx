@@ -1,6 +1,10 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Button, Icon, IconButton, ModalDialog } from '@mini-harness/ui-components';
-import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '@mini-harness/models/pi-provider';
+import {
+  maxModelTokens,
+  modelDefaults,
+  type ProviderModelDefinition,
+} from '@mini-harness/models/pi-provider';
 
 interface Row {
   key: number;
