@@ -30,8 +30,7 @@ export interface RunTermination {
 
 export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'createdAt' | 'finishedAt' | 'error'>;
 
-export const isRunning = (run?: Pick<RunInfo, 'state'>) =>
-  run !== undefined && !terminal(run.state);
+export const isRunning = (run?: Pick<RunInfo, 'state'>) => run !== undefined && !terminal(run.state);
 
 export type RunHistoryEntry = HistoryEntry | RunTermination;
 
