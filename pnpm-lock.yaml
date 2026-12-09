@@ -893,9 +893,6 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
 
   packages/questions:
     dependencies:

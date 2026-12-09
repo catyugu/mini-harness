@@ -1,6 +1,6 @@
 # Frontend composition
 
-The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/client/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do. The [Web Profile](../../profiles/web.yml) mounts the Agent browser view on the Agent entry. The same configuration owner serves the Web and Headless Profiles.
+The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/client/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features are independent workspaces under `packages/client/` and declare their dependencies just as server features do. The [Web Profile](../../profiles/web.patch.yml) mounts the Agent browser view on the Agent entry. The same configuration owner serves the Web and Headless Profiles.
 
 | Layer                                                          | Owner                                                          |
 | -------------------------------------------------------------- | -------------------------------------------------------------- |
