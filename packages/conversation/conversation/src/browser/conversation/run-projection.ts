@@ -23,7 +23,15 @@ import { observeRun } from '../run-client.ts';
 type ProjectionContent = Omit<RunProjectionState, 'status' | 'mutating'>;
 
 const resetPartial = (partial = '') => ({ partial, partialId: Symbol() });
-const emptyProjection = (): ProjectionContent => ({ ...resetPartial(), records: [], queue: [], history: undefined, run: undefined, loadError: undefined, connectionError: undefined });
+const emptyProjection = (): ProjectionContent => ({
+  ...resetPartial(),
+  records: [],
+  queue: [],
+  history: undefined,
+  run: undefined,
+  loadError: undefined,
+  connectionError: undefined,
+});
 
 interface Visit {
   id: string;
@@ -44,7 +52,11 @@ function status(visit: Visit | undefined, state: ProjectionContent): RunProjecti
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function snapshotState({ timeline, leafId, selection, partial, records }: ReplaySnapshot) {
-  return { history: { timeline, leafId, ...(selection === undefined ? {} : { selection }) }, ...resetPartial(partial), records };
+  return {
+    history: { timeline, leafId, ...(selection === undefined ? {} : { selection }) },
+    ...resetPartial(partial),
+    records,
+  };
 }
 
 export function createRunProjection(ctx: Context): RunProjection {

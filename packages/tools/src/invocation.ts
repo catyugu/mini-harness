@@ -33,7 +33,12 @@ export async function executePreparedTool(
       ...metadata,
       signal,
       assertAllowed,
-      ...(waitFor ? { waitFor: (id: string, cancellation?: AbortSignal) => waitFor(id, cancellation ? AbortSignal.any([signal, cancellation]) : signal) } : {}),
+      ...(waitFor
+        ? {
+            waitFor: (id: string, cancellation?: AbortSignal) =>
+              waitFor(id, cancellation ? AbortSignal.any([signal, cancellation]) : signal),
+          }
+        : {}),
       update: update ?? (() => {}),
       write: write ?? (() => {}),
     });
