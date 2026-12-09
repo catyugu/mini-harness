@@ -51,7 +51,7 @@ export function createMessageView(
       }
       const { workspaceId } = current();
       const preview = ctx.get('miniFilePreview');
-      if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+      if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path });
       else ctx.emit('conversation/feedback', 'Workspace file preview is unavailable.');
     },
     report(message) {
@@ -201,7 +201,7 @@ export function createMessageView(
         body.className = 'user-text';
         renderReferences(body, text, (path) => {
           if (workspaceId)
-            ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
+            ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path });
         });
       }
       bubble.append(body);

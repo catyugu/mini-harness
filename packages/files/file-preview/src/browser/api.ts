@@ -16,16 +16,16 @@ export type PreviewResource =
       signal: AbortSignal;
     } & FileLabel);
 
-export type PreviewPlacement = 'sidebar' | 'dialog';
-
 declare module 'mini-harness/cordis' {
   interface Context {
     miniFilePreview: {
-      open(resource: PreviewResource, placement: PreviewPlacement, owner?: string): void;
+      open(resource: PreviewResource, owner?: string): void;
     };
   }
 }
 
-export function attachmentPlacement(name: string, mimeType: string): PreviewPlacement {
-  return mediaType(name, mimeType) ? 'dialog' : 'sidebar';
+export function previewTarget(resource: PreviewResource, owner?: string) {
+  if (resource.kind === 'workspace') return { kind: 'tab', owner: resource.workspaceId } as const;
+  if (mediaType(resource.name, resource.mimeType)) return { kind: 'media' } as const;
+  return owner ? { kind: 'tab', owner } as const : { kind: 'dialog' } as const;
 }

@@ -1,4 +1,4 @@
-import { attachmentPlacement, type PreviewResource } from '@mini-harness/file-preview/browser/api';
+import { previewTarget, type PreviewResource } from '@mini-harness/file-preview/browser/api';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { Context } from 'mini-harness/cordis';
 import { fileCard } from './attachment-card.ts';
@@ -35,10 +35,9 @@ export function attachmentView(
   } else node = fileCard(file, Boolean(preview));
 
   if (node instanceof HTMLButtonElement && preview) {
-    const placement = attachmentPlacement(file.name, file.mimeType);
     node.setAttribute('aria-label', 'Preview ' + file.name);
-    if (placement === 'dialog' || !owner) node.setAttribute('aria-haspopup', 'dialog');
-    node.onclick = () => ctx.get('miniFilePreview')?.open(resource, placement, owner);
+    if (previewTarget(resource, owner).kind !== 'tab') node.setAttribute('aria-haspopup', 'dialog');
+    node.onclick = () => ctx.get('miniFilePreview')?.open(resource, owner);
   }
   return node;
 }
