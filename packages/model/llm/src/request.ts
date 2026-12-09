@@ -38,9 +38,7 @@ function failedMessage(
     model: model.id,
     stopReason: signal.aborted ? 'aborted' : 'error',
     errorMessage: error instanceof Error ? error.message : String(error),
-    ...(!signal.aborted && error instanceof ModelStreamError && error.kind
-      ? { errorKind: error.kind }
-      : {}),
+    ...(!signal.aborted && error instanceof ModelStreamError && error.kind ? { errorKind: error.kind } : {}),
     ...(usage === undefined ? {} : { usage }),
   };
 }

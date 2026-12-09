@@ -155,12 +155,13 @@ test('only adapter failures become failed assistant messages', async () => {
         },
       },
       input,
-      { delta() { throw defect; } },
+      {
+        delta() {
+          throw defect;
+        },
+      },
     ),
     (error: unknown) => error === defect,
   );
-  await assert.rejects(
-    requestModel({ async stream() {} }, input, {}),
-    /ended without a final message/,
-  );
+  await assert.rejects(requestModel({ async stream() {} }, input, {}), /ended without a final message/);
 });
