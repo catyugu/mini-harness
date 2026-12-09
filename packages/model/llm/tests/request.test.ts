@@ -111,13 +111,17 @@ test('recovery opens a separate request version that owns its retries', async ()
 test('transient failures retry the original request up to five attempts', async () => {
   const original = request(new AbortController().signal);
   let attempts = 0;
-  const result = await requestModel({
-    async stream(input, emit) {
-      assert.deepEqual(input, original);
-      attempts++;
-      emit({ type: 'done', message: { ...answer, stopReason: 'error', errorKind: 'transient' } });
+  const result = await requestModel(
+    {
+      async stream(input, emit) {
+        assert.deepEqual(input, original);
+        attempts++;
+        emit({ type: 'done', message: { ...answer, stopReason: 'error', errorKind: 'transient' } });
+      },
     },
-  }, original, { retry: () => 0 });
+    original,
+    { retry: () => 0 },
+  );
   assert.equal(attempts, 5);
   assert.equal(result.stopReason, 'error');
 });
