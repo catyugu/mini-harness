@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     "./plugin/questions": "./src/manifest.ts",
-    "./plugin/questions-web": "./src/browser/setup.ts",
+    "./plugin/questions-web": "./src/browser/setup.tsx",
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
@@ -19,6 +19,7 @@
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*"
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1"
   }
 }

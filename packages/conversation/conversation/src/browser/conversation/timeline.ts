@@ -1,6 +1,5 @@
 import type { LiveRecord, RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
-import type { MessageFooterTarget } from '../history-api.ts';
 
 export const textOf = (content: MessageContent = []) =>
   content
@@ -14,20 +13,22 @@ export function hasContent(entry: RunHistoryEntry) {
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 
-type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
+export type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
 
 interface Turn {
   type: 'turn';
   id: string;
   runId?: string;
-  parts: TurnPart[];
-  target?: Extract<MessageFooterTarget, { type: 'assistant-turn' }>;
+  execution: TurnPart[];
+  reply: TurnPart[];
+  messages?: [AssistantMessage, ...AssistantMessage[]];
 }
 
-export function splitTurn(parts: TurnPart[]) {
-  let boundary = parts.length;
-  while (boundary && parts[boundary - 1].type !== 'record') boundary--;
-  return { execution: parts.slice(0, boundary), reply: parts.slice(boundary) };
+type AssistantMessage = Extract<ViewMessage, { role: 'assistant' }>;
+
+function appendRecord(turn: Turn, record: LiveRecord) {
+  turn.execution.push(...turn.reply, record);
+  turn.reply = [];
 }
 
 type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' }> | Turn;
@@ -41,32 +42,25 @@ export function groupHistory(
   const rows: HistoryRow[] = [];
   let boundary: string | undefined;
   let turn: Turn | undefined;
-  let assistant: ViewMessage[] = [];
-
   function finish() {
-    if (turn?.parts.length) {
-      if (assistant.length) {
-        turn.target = {
-          type: 'assistant-turn',
-          id: assistant[0].id,
-          messages: assistant,
-          rawText: turn.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n\n'),
-        };
-      }
-      rows.push(turn);
-    }
+    if (turn && (turn.execution.length || turn.reply.length)) rows.push(turn);
     turn = undefined;
-    assistant = [];
   }
 
   function response(runId?: string) {
     if (turn?.runId !== runId) finish();
-    return (turn ??= { type: 'turn', id: JSON.stringify([boundary, runId]), runId, parts: [] });
+    return (turn ??= {
+      type: 'turn',
+      id: JSON.stringify([boundary, runId]),
+      runId,
+      execution: [],
+      reply: [],
+    });
   }
 
   for (const entry of entries) {
     if (entry.type === 'record' && entry.runId) {
-      response(entry.runId).parts.push(entry);
+      appendRecord(response(entry.runId), entry);
       continue;
     }
     if (entry.type !== 'message' || entry.role === 'user') {
@@ -75,8 +69,10 @@ export function groupHistory(
       if (hasContent(entry)) rows.push(entry);
       continue;
     }
-    const { parts } = response(entry.runId);
-    assistant.push(entry);
+    const current = response(entry.runId);
+    if (current.messages) current.messages.push(entry);
+    else current.messages = [entry];
+    const parts = current.reply;
     const blocks = entry.content;
     let adjacent = true;
     for (const [index, block] of blocks.entries()) {
@@ -91,8 +87,8 @@ export function groupHistory(
       }
     }
   }
-  for (const entry of records) response(runId).parts.push(entry);
-  if (hasPartial) response(runId).parts.push({ type: 'partial' });
+  for (const entry of records) appendRecord(response(runId), entry);
+  if (hasPartial) response(runId).reply.push({ type: 'partial' });
   finish();
   return rows;
 }

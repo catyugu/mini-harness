@@ -5,16 +5,25 @@ import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
 import { readFailedInput } from '../execution-client.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
-import type { Completer, ComposerCommand, ComposerDraft, ComposerModel } from '../composer-api.ts';
+import type {
+  Completer,
+  ComposerCommand,
+  ComposerDraft,
+  ComposerModel,
+  DraftAttachment,
+} from '../composer-api.ts';
+
+interface DraftContent {
+  text: string;
+  attachments: readonly DraftAttachment[];
+  options: Readonly<ModelOptions>;
+  revision?: Readonly<RevisionTarget>;
+  loading: number;
+}
 
 interface Draft {
-  text: string;
-  attachments: Attachment[];
-  options: ModelOptions;
-  revision?: Readonly<RevisionTarget>;
+  content: Readonly<DraftContent>;
   cursor?: { start: number; end: number };
-  version: number;
-  loading: number;
   failedRun?: string;
   attachmentError?: string;
   submissionError?: string;
@@ -30,8 +39,18 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
   const { miniSelection: selection, miniRunProjection: runs, miniSessions: sessions } = ctx;
   const commands = new Map<string, ComposerCommand>(),
-    completions = new Map<string, Completer>();
-  const blank = (): Draft => ({ options: {}, text: '', attachments: [], version: 0, loading: 0 });
+    completions = new Map<string, Completer>([['/', completeCommands]]);
+  let nextAttachment = 0;
+  const identify = (file: Attachment) => Object.freeze({ ...file, key: ++nextAttachment });
+  const blank = (content: Partial<DraftContent> = {}): Draft => ({
+    content: {
+      options: Object.freeze({}),
+      text: '',
+      attachments: Object.freeze([]),
+      loading: 0,
+      ...content,
+    },
+  });
   const drafts = new Map<string, Drafts>();
   const key = () => selection.activeConversation ?? 'workspace:' + selection.selectedWorkspace;
   function entryFor(key: string) {
@@ -46,19 +65,26 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const draft = () => entry().edit ?? entry().input;
   const busy = () => runs.get().status === 'loading' || runs.get().mutating || entry().submitting;
   let pendingEdit: AbortController | undefined;
-  let snapshot: { owner: Draft; value: ComposerDraft } | undefined;
+  function readDraft(): ComposerDraft {
+    const current = draft();
+    return Object.freeze({
+      ...current.content,
+      loading: current.content.loading > 0,
+      awaitingAcceptance: Boolean(entry().submitting),
+      attachmentError: current.attachmentError,
+      submissionError: current.submissionError,
+    });
+  }
+  let snapshot = readDraft();
   function change(focus = false) {
-    snapshot = undefined;
+    snapshot = readDraft();
     void ctx.parallel('composer/changed', focus).catch((error) => ctx.logger.error(error));
   }
-  function changed(current: Draft, focus = false) {
-    current.version++;
-    if (current === draft()) change(focus);
-  }
-  function edited(current: Draft, focus = false) {
+  function edit(current: Draft, patch: Partial<DraftContent>, focus = false) {
+    current.content = { ...current.content, ...patch };
     delete current.failedRun;
     delete current.submissionError;
-    changed(current, focus);
+    if (current === draft()) change(focus);
   }
   ctx.on('selection/changed', () => change());
   sessions.subscribe(() => {
@@ -66,8 +92,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (!id.startsWith('workspace:') && !sessions.find(id)) drafts.delete(id);
     }
   }, signal);
-  function clearAccepted(owner: Drafts, current: Draft, version: number) {
-    if (current.version === version) {
+  function clearAccepted(owner: Drafts, current: Draft, submitted: Readonly<DraftContent>) {
+    if (current.content === submitted) {
       if (owner.edit === current) delete owner.edit;
       else if (owner.input === current) owner.input = blank();
     }
@@ -106,14 +132,14 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
 
   async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
-    const version = current.version;
+    const submitted = current.content;
     delete current.submissionError;
     owner.submitting = true;
     change();
     try {
       await work();
     } catch (error) {
-      if (version === current.version && !(error instanceof DOMException && error.name === 'AbortError'))
+      if (submitted === current.content && !(error instanceof DOMException && error.name === 'AbortError'))
         current.submissionError = error instanceof Error ? error.message : String(error);
     } finally {
       delete owner.submitting;
@@ -121,79 +147,111 @@ export function createComposerModel(ctx: Context): ComposerModel {
     }
   }
 
+  const names = (command: ComposerCommand) => [command.name, ...(command.aliases ?? [])];
+  function exactCommand() {
+    const name = /^\/([\w:-]+)$/.exec(draft().content.text.trim())?.[1];
+    if (!name) return;
+    return [...commands.values()].find((command) =>
+      command.run
+        ? names(command).some((key) => key.toLowerCase() === name.toLowerCase())
+        : command.name === name,
+    );
+  }
+
+  async function execute(run: NonNullable<ComposerCommand['run']>) {
+    try {
+      await run();
+    } catch (error) {
+      ctx.emit('conversation/feedback', error);
+    }
+  }
+
+  function completeCommands({ query, signal, show, replace }: Parameters<Completer>[0]) {
+    const prefix = query.toLowerCase();
+    show(
+      [...commands.values()]
+        .filter((command) => names(command).some((key) => key.toLowerCase().startsWith(prefix)))
+        .map((command) => ({
+          label: '/' + command.name,
+          group: command.group ?? 'Plugin',
+          description: command.description,
+          run(complete) {
+            if (signal.aborted) return;
+            if (command.run && !complete) {
+              replace('');
+              void execute(command.run);
+            } else {
+              replace('/' + command.name, complete ? 'complete' : undefined);
+            }
+          },
+        })),
+    );
+  }
+
   async function send() {
     const owner = entry();
     const current = owner.edit ?? owner.input;
-    if (busy() || current.loading) return;
+    const command = exactCommand();
+    if (command?.run) {
+      current.cursor = { start: 0, end: 0 };
+      edit(current, { text: '' }, true);
+      return execute(command.run);
+    }
+    const submitted = current.content;
+    if (busy() || submitted.loading) return;
     pendingEdit?.abort();
-    const { revision, version, text, attachments } = current;
+    const { revision, text } = submitted;
+    const attachments = submitted.attachments.map(({ name, mimeType, data }) => ({ name, mimeType, data }));
     if (!text.trim() && !attachments.length) return;
     const input = { message: text, attachments };
     await withSubmission(owner, current, async () => {
-      const run = await submit(input, current.options, revision);
-      if (!run || run.inputEntryId !== null) clearAccepted(owner, current, version);
-      else if (version === current.version && run.state === 'failed') current.failedRun = run.id;
+      const run = await submit(input, submitted.options, revision);
+      if (!run || run.inputEntryId !== null) clearAccepted(owner, current, submitted);
+      else if (submitted === current.content && run.state === 'failed') current.failedRun = run.id;
     });
   }
 
   return {
-    draft(): ComposerDraft {
-      const current = draft();
-      if (snapshot?.owner === current) return snapshot.value;
-      const value = Object.freeze({
-        text: current.text,
-        revision: current.revision,
-        loading: current.loading > 0,
-        awaitingAcceptance: Boolean(entry().submitting),
-        attachmentError: current.attachmentError,
-        submissionError: current.submissionError,
-        options: Object.freeze({ ...current.options }),
-        attachments: Object.freeze(
-          current.attachments.map(({ name, mimeType, data }) => Object.freeze({ name, mimeType, data })),
-        ),
-      });
-      snapshot = { owner: current, value };
-      return value;
-    },
+    draft: () => snapshot,
+    subscribe: (listener) => ctx.on('composer/changed', listener),
     setOptions(options) {
       const current = draft();
-      current.options = structuredClone(options);
+      current.content = { ...current.content, options: Object.freeze(structuredClone(options)) };
       delete current.submissionError;
-      changed(current);
+      change();
     },
     setText(text, start = text.length, end = start) {
       const current = draft();
       current.cursor = { start, end };
-      if (current.text !== text) {
-        current.text = text;
-        edited(current);
-      }
+      if (current.content.text !== text) edit(current, { text });
     },
     insert(text) {
-      const current = draft(),
-        position = current.cursor ?? { start: current.text.length, end: current.text.length };
-      const before = current.text.slice(0, position.start);
+      const current = draft();
+      const value = current.content.text;
+      const position = current.cursor ?? { start: value.length, end: value.length };
+      const before = value.slice(0, position.start);
       if (text.startsWith('/') && /\S$/.test(before)) text = ' ' + text;
-      current.text = before + text + current.text.slice(position.end);
       const cursor = before.length + text.length;
       current.cursor = { start: cursor, end: cursor };
-      edited(current, true);
+      edit(current, { text: before + text + value.slice(position.end) }, true);
     },
     cursor() {
       const current = draft();
-      return current.cursor?.start ?? current.text.length;
+      return current.cursor?.start ?? current.content.text.length;
     },
     async addFiles(incoming) {
       if (!incoming.length) return;
       const current = draft();
-      if (current.attachments.length + current.loading + incoming.length > attachmentLimits.count) {
+      if (
+        current.content.attachments.length + current.content.loading + incoming.length >
+        attachmentLimits.count
+      ) {
         current.attachmentError = 'Attach at most eight files';
         change();
         return;
       }
       delete current.attachmentError;
-      current.loading += incoming.length;
-      edited(current);
+      edit(current, { loading: current.content.loading + incoming.length });
       try {
         const added = await Promise.all(
           incoming.map(async (file) => {
@@ -205,30 +263,29 @@ export function createComposerModel(ctx: Context): ComposerModel {
               reader.readAsDataURL(file);
             });
             signal.throwIfAborted();
-            return { name: file.name, mimeType: file.type || 'application/octet-stream', data };
+            return identify({ name: file.name, mimeType: file.type || 'application/octet-stream', data });
           }),
         );
+        const attachments = [...current.content.attachments, ...added];
         if (
-          [...current.attachments, ...added].reduce((total, file) => total + decodedSize(file.data), 0) >
-          attachmentLimits.totalBytes
+          attachments.reduce((total, file) => total + decodedSize(file.data), 0) > attachmentLimits.totalBytes
         )
           throw new Error('Attachments exceed 12 MiB per message');
-        current.attachments = [...current.attachments, ...added];
+        current.content = { ...current.content, attachments: Object.freeze(attachments) };
         delete current.submissionError;
-        current.version++;
       } catch (error) {
         current.attachmentError = error instanceof Error ? error.message : String(error);
       } finally {
-        current.loading -= incoming.length;
+        current.content = { ...current.content, loading: current.content.loading - incoming.length };
         if (!signal.aborted && current === draft()) change();
       }
     },
     removeAttachment(index) {
       const current = draft();
-      if (Number.isInteger(index) && index >= 0 && index < current.attachments.length) {
-        current.attachments = current.attachments.filter((_, i) => i !== index);
+      const { attachments } = current.content;
+      if (Number.isInteger(index) && index >= 0 && index < attachments.length) {
         delete current.attachmentError;
-        edited(current);
+        edit(current, { attachments: Object.freeze(attachments.filter((_, i) => i !== index)) });
       }
     },
     cancelEdit() {
@@ -258,12 +315,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
         );
         if (request.aborted) return;
         assertEditable();
-        entry().edit = {
-          ...blank(),
+        entry().edit = blank({
           text: message.text,
-          attachments,
+          attachments: Object.freeze(attachments.map(identify)),
           revision: Object.freeze({ sourceEntryId: message.id, expectedLeafId }),
-        };
+        });
         change(true);
       } catch (error) {
         if (!request.aborted) throw error;
@@ -271,12 +327,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (pendingEdit === controller) pendingEdit = undefined;
       }
     },
-    matchCommands(query) {
-      const prefix = query.toLowerCase();
-      return [...commands.values()].filter(({ name, aliases = [] }) =>
-        [name, ...aliases].some((key) => key.toLowerCase().startsWith(prefix)),
-      );
-    },
+    isCommand: () => exactCommand() !== undefined,
     completer: (trigger) => completions.get(trigger),
     command(command) {
       return Service.caller(this).effect(() => {
@@ -284,22 +335,22 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (!/^[a-z0-9][\w:-]*$/i.test(name) || commands.has(name))
           throw new Error('Invalid or duplicate slash command: ' + name);
         commands.set(name, command);
-        change();
+        ctx.emit('composer/completions-changed');
         return () => {
           commands.delete(name);
-          change();
+          ctx.emit('composer/completions-changed');
         };
       });
     },
     completion(trigger, complete) {
       return Service.caller(this).effect(() => {
-        if (trigger === '/' || !/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
+        if (!/^[!#$%&*?@^~]$/.test(trigger) || completions.has(trigger))
           throw new Error('Invalid or duplicate completion trigger: ' + trigger);
         completions.set(trigger, complete);
-        change();
+        ctx.emit('composer/completions-changed');
         return () => {
           completions.delete(trigger);
-          change();
+          ctx.emit('composer/completions-changed');
         };
       });
     },
@@ -313,7 +364,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (current.failedRun === run.id) return send();
       if (!run.retryable) return;
       const visit = selection.signal;
-      const version = current.version;
+      const submitted = current.content;
       await withSubmission(owner, current, async () => {
         if (run.inputEntryId !== null) {
           await runs.retry(id, run.id, history.leafId);
@@ -326,21 +377,31 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (!input) throw new Error('This run did not accept a message. Check the draft and send it again.');
         const { missing, ...submission } = input;
         if (missing.length) {
-          if (version !== current.version) return;
-          if (current === draft() && !current.text && !current.attachments.length && !current.revision) {
-            current.text = submission.message;
-            current.attachments = submission.attachments;
-            current.options = {
-              model: submission.model,
-              thinkingLevel: submission.thinkingLevel,
-              ...current.options,
-            };
-            edited(current, true);
+          if (submitted !== current.content) return;
+          if (
+            current === draft() &&
+            !submitted.text &&
+            !submitted.attachments.length &&
+            !submitted.revision
+          ) {
+            edit(
+              current,
+              {
+                text: submission.message,
+                attachments: Object.freeze(submission.attachments.map(identify)),
+                options: Object.freeze({
+                  model: submission.model,
+                  thinkingLevel: submission.thinkingLevel,
+                  ...submitted.options,
+                }),
+              },
+              true,
+            );
           }
           current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';
           return;
         }
-        await submit(submission, current.options);
+        await submit(submission, current.content.options);
       });
     },
   };

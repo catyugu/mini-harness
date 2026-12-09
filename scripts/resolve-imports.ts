@@ -15,11 +15,11 @@ function rewrite(file: string) {
   const ast = ts.createSourceFile(file, original, ts.ScriptTarget.Latest, true);
   const edits: { from: number; to: number; value: string }[] = [];
   for (const { literal } of moduleReferences(ast)) {
-    if (literal.text.startsWith('.') && /\.ts$/.test(literal.text)) {
+    if (literal.text.startsWith('.') && /\.tsx?$/.test(literal.text)) {
       edits.push({
         from: literal.getStart(ast),
         to: literal.end,
-        value: JSON.stringify(literal.text.replace(/\.ts$/, '.js')),
+        value: JSON.stringify(literal.text.replace(/\.tsx?$/, '.js')),
       });
       continue;
     }
@@ -28,7 +28,7 @@ function rewrite(file: string) {
       workspace,
       literal.text === cordis ? '@mini-harness/cordis-runtime' : literal.text,
     );
-    const target = resolve(output, source.replace(/\.ts$/, '.js'));
+    const target = resolve(output, source.replace(/\.tsx?$/, '.js'));
     const emitted = declaration ? target.replace(/\.js$/, '.d.ts') : target;
     if (!existsSync(emitted)) throw new Error('Missing build output ' + emitted);
     const path = relative(dirname(file), target).split(sep).join('/');

@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     "./plugin/subagents": "./src/manifest.ts",
-    "./plugin/subagents-browser": "./src/browser/setup.ts",
+    "./plugin/subagents-browser": "./src/browser/setup.tsx",
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
@@ -19,6 +19,7 @@
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/models": "workspace:*"
+    "@mini-harness/models": "workspace:*",
+    "react": "19.3.1"
   }
 }

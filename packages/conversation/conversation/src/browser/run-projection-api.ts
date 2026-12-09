@@ -26,7 +26,11 @@ export interface RunProjectionState extends RunActivity {
 export interface RunProjection {
   get(): Readonly<RunProjectionState>;
   running(): boolean;
-  subscribe(parts: readonly (keyof RunProjectionState)[], listener: () => void, signal: AbortSignal): void;
+  subscribe(
+    parts: readonly (keyof RunProjectionState)[],
+    listener: () => void,
+    signal?: AbortSignal,
+  ): () => void;
   refresh(): Promise<boolean>;
   submit(id: string, input: RunSubmission & { target: NonNullable<RunSubmission['target']> }): Promise<void>;
   revise(id: string, input: RevisionInput): Promise<RunInfo>;

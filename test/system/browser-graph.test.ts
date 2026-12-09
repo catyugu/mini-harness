@@ -51,7 +51,12 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const html = await (await fetch(base)).text();
   const boot = html.match(/<script type="module" src="([^"]+)"><\/script>/)?.[1];
   assert.ok(boot);
-  const pending = [boot];
+  const importMap = html.match(/<script type="importmap" nonce="[^"]+">(.*?)<\/script>/)?.[1];
+  assert.ok(importMap);
+  const { imports }: { imports: Record<string, string> } = JSON.parse(importMap);
+  const runtime = ['react', 'react/jsx-runtime', 'react-dom/client'];
+  for (const name of runtime) assert.match(imports[name], /^\/vendor\/react\//);
+  const pending = [boot, ...runtime.map((name) => imports[name])];
   for (const { browser } of snapshot.ui) pending.push(browser);
   const seenModules = new Set<string>();
   for (const path of pending) {
@@ -68,11 +73,12 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     );
     for (const { literal, typeOnly } of moduleReferences(source)) {
       if (typeOnly) continue;
+      const specifier = Object.hasOwn(imports, literal.text) ? imports[literal.text] : literal.text;
       assert.ok(
-        literal.text.startsWith('.') || literal.text.startsWith('/'),
+        specifier.startsWith('.') || specifier.startsWith('/'),
         'Unbundled browser import in ' + path + ': ' + literal.text,
       );
-      const target = new URL(literal.text, response.url);
+      const target = new URL(specifier, response.url);
       assert.equal(target.origin, base, 'Browser module has an off-origin import: ' + path);
       pending.push(target.pathname);
     }

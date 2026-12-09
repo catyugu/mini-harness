@@ -41,22 +41,20 @@ test('live Markdown survives reconnection and history remounting, then finalizes
       writeFileSync(
         join(folder, 'web.js'),
         `
+import { useSyncExternalStore } from 'react';
+import { jsx } from 'react/jsx-runtime';
 export const inject = ['miniRunProjection', 'miniSlots'];
 export function apply(ctx) {
-  const remove = ctx.miniSlots.register('conversation.history', signal => {
-    const node = document.createElement('div');
-    node.setAttribute('aria-label', 'Replacement history');
-    const render = () => { node.textContent = ctx.miniRunProjection.get().partial; };
-    ctx.miniRunProjection.subscribe(['partial', 'history'], render, signal);
-    render();
-    return node;
+  const runs = ctx.miniRunProjection;
+  const subscribe = (listener) => runs.subscribe(['partial'], listener);
+  const partial = () => runs.get().partial;
+  const remove = ctx.miniSlots.register('conversation.history', function History() {
+    return jsx('div', { 'aria-label': 'Replacement history', children: useSyncExternalStore(subscribe, partial) });
   }, { key: 'history', priority: 1 });
   window.addEventListener('restore-history', remove, { once: true, signal: ctx.fiber.signal });
   window.addEventListener('replace-composer', () => {
-    const restore = ctx.miniSlots.register('conversation.composer-view', () => {
-      const node = document.createElement('div');
-      node.textContent = 'Replacement composer';
-      return node;
+    const restore = ctx.miniSlots.register('conversation.composer-view', function Composer() {
+      return jsx('div', { children: 'Replacement composer' });
     }, { key: 'composer', priority: 1 });
     window.addEventListener('restore-composer', restore, { once: true, signal: ctx.fiber.signal });
   }, { signal: ctx.fiber.signal });
