@@ -22,7 +22,7 @@ export function createSendButton(ctx: Context, signal: AbortSignal, label = () =
       draft.awaitingAcceptance ||
       state.status === 'loading' ||
       state.mutating ||
-      (!!draft.revision && draft.revision.expectedLeafId !== state.history?.leafId);
+      (!!draft.revision && !state.history?.timeline.some(({ id }) => id === draft.revision?.sourceEntryId));
     node.title = label();
     node.setAttribute('aria-label', node.title);
   };

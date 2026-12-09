@@ -18,7 +18,7 @@ export interface InboxItem extends PreparedInput {
 
 type InboxEvent =
   | { type: 'enqueue'; item: InboxItem }
-  | { type: 'pause' }
+  | { type: 'pause' | 'resume' }
   | { type: 'cancel'; ids: string[] }
   | { type: 'fail'; id: string; runId: string; reason: string };
 
@@ -88,7 +88,8 @@ class InboxProjection {
           break;
         }
         case 'pause':
-          this.paused = true;
+        case 'resume':
+          this.paused = event.type === 'pause';
           break;
         case 'cancel':
           for (const id of event.ids) this.pending.delete(id);
@@ -154,6 +155,10 @@ export class Inbox {
 
   pause() {
     if (!this.paused) this.append({ type: 'pause' });
+  }
+
+  resume() {
+    if (this.paused) this.append({ type: 'resume' });
   }
 
   admit(origin: MessageOrigin, requested?: MessageMode): MessageMode {

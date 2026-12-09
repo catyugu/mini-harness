@@ -102,7 +102,7 @@ export async function requestModel(
       signal.aborted
     )
       return message;
-    if (attempt >= 3) return message;
+    if (attempt >= 5) return message;
     const failure: ModelFailure = {
       model,
       attempt,
@@ -121,7 +121,11 @@ export async function requestModel(
     }
     try {
       const custom = await options.retry?.(failure);
-      const delay = custom ?? (message.errorKind === 'transient' ? 250 * 2 ** (attempt - 1) : undefined);
+      const delay =
+        custom ??
+        (message.errorKind === 'transient'
+          ? 1000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 250)
+          : undefined);
       if (delay === undefined) return message;
       if (!Number.isSafeInteger(delay) || delay < 0 || delay > 2_147_483_647)
         throw new Error('Invalid model retry delay');

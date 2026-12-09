@@ -1,3 +1,4 @@
+import { modelMessages } from '@mini-harness/conversation-execution/model-context';
 import { messageRecord } from '@mini-harness/conversation-execution/transcript';
 import { toolRecords, conversationHistory, sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation-execution/message';
@@ -548,7 +549,10 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     assert.equal(details.status, 503);
     assert.equal((await details.json()).code, 'unavailable');
     const execution = app.runtime.ctx.harnessConversationExecution;
-    assert.throws(() => execution.hasInbox(session.id, 'unavailable'), /session diagnostics/);
+    assert.throws(
+      () => execution.hasEvent(session.id, { namespace: 'test', key: 'unavailable' }),
+      /session diagnostics/,
+    );
     const status = await (await fetch(base + '/api/status', { headers })).json();
     assert.match((await readSummary()).logError, /Injected/);
     assert.ok(status.sessionDiagnostics.some(({ id }: { id: string }) => id === session.id));
@@ -710,7 +714,7 @@ test('a settlement write failure closes replay and reports a Session Log diagnos
   assert.match(summary.logError, /Injected settlement failure/);
 });
 
-test('retry looks up the failed delivery by its native entry identity', async (t) => {
+test('retry continues an accepted failure without duplicating its user input', async (t) => {
   const mock = await createMockProvider(({ messages }) => {
     if (messages.at(-1)?.content.includes('fail this')) throw new Error('Provider rejected this request');
     return 'Earlier response';
@@ -751,13 +755,7 @@ test('retry looks up the failed delivery by its native entry identity', async (t
     .filter((message) => message.role === 'user')
     .find(({ id }) => id === execution.info(session.id)?.inputEntryId);
   assert.equal(delivered?.messageId, 'recover-this');
-  assert.deepEqual(execution.retryInput(session.id, failedId), {
-    message: 'fail this queued input',
-    attachments: [],
-    missing: [],
-    model: { provider: 'local-mock', id: 'mock-model' },
-    thinkingLevel: undefined,
-  });
+  assert.equal(execution.retryInput(session.id, failedId), undefined);
   const failedLeaf = log.leafId;
   assert.throws(
     () => execution.selectBranch(session.id, { leafId: beforeFailure, expectedLeafId: null }),
@@ -793,9 +791,28 @@ test('retry looks up the failed delivery by its native entry identity', async (t
       .find(({ id }) => id === execution.info(session.id)?.inputEntryId)?.messageId,
     accepted,
   );
-  assert.deepEqual(execution.retryInput(session.id, acceptedId)?.missing, []);
-  assert.deepEqual(execution.retryInput(session.id, acceptedId)?.attachments, [attachment]);
+  assert.equal(execution.retryInput(session.id, acceptedId), undefined);
   assert.throws(() => execution.retryInput(session.id, failedId), /no longer the failed conversation run/);
+  const beforeRetry = execution
+    .history(session.id)
+    .timeline.filter(isViewMessage)
+    .filter((message) => message.role === 'user');
+  execution.retry(session.id, acceptedId, log.leafId);
+  await expectPresent(execution.currentRun(session.id), 'continuation run').result;
+  assert.deepEqual(
+    execution
+      .history(session.id)
+      .timeline.filter(isViewMessage)
+      .filter((message) => message.role === 'user'),
+    beforeRetry,
+  );
+  assert.equal(execution.info(session.id)?.state, 'completed');
+  assert.deepEqual(
+    modelMessages(log)
+      .filter((message) => message.role === 'user')
+      .at(-1)?.content,
+    [{ type: 'text', text: 'Continue.' }],
+  );
 });
 
 test(
@@ -1090,5 +1107,53 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
       .timeline.filter(isViewMessage)
       .flatMap((entry) => (entry.role === 'user' && entry.origin?.taskId ? [entry.origin.taskId] : [])),
     ['task-123'],
+  );
+});
+
+test('plugin events are visible before delivery and continue the same Run at a turn boundary', async (t) => {
+  const entered = gate();
+  const held = gate();
+  t.after(held.release);
+  const { app } = await fixture(t, async ({ messages }) => {
+    if (messages.at(-1)?.content === 'Start') {
+      entered.release();
+      await held.promise;
+      return 'First answer';
+    }
+    return 'Event acknowledged';
+  });
+  const ctx = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { id } = await sessions.create();
+  execution.send(id, { message: 'Start', origin: { source: 'user' } });
+  await entered.promise;
+  const active = expectPresent(execution.currentRun(id), 'active run');
+  const event = { namespace: 'fixture', key: 'done', title: 'Fixture completed', text: 'Fixture result' };
+  execution.postEvent(id, event);
+  execution.postEvent(id, event);
+  assert.deepEqual(execution.queue(id), []);
+  assert.equal(
+    execution.history(id).timeline.filter((entry) => entry.type === 'record' && entry.title === event.title)
+      .length,
+    1,
+  );
+  assert.equal(active.signal.aborted, false);
+  held.release();
+  await active.result;
+  assert.equal(execution.info(id)?.id, active.id);
+  assert.equal(execution.result(id, active.id)?.answer, 'Event acknowledged');
+  assert.deepEqual(
+    execution
+      .history(id)
+      .timeline.filter(isViewMessage)
+      .filter((message) => message.role === 'user')
+      .map(({ text }) => text),
+    ['Start'],
+  );
+  assert.deepEqual(
+    modelMessages(sessions.log(id))
+      .filter((message) => message.role === 'user')
+      .at(-1)?.content,
+    [{ type: 'text', text: 'Fixture result' }],
   );
 });

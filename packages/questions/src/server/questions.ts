@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type {} from '@mini-harness/conversation-execution/api';
+import { sessionEvent } from '@mini-harness/conversation-execution/api';
 import type {} from '@mini-harness/transport/routes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
@@ -10,7 +10,6 @@ import {
   projectQuestions,
   questionAnswer,
   questionRecord,
-  replyOwner,
   type QuestionAnswer,
 } from './projection.ts';
 
@@ -56,6 +55,7 @@ export function setupQuestions(ctx: Context) {
       entry.type === 'branch-selection' ||
       entry.parentId !== previousLeafId ||
       questionAnswer(entry) ||
+      sessionEvent(entry)?.namespace === 'questions' ||
       questionRecord(entry)
     )
       changed(id);
@@ -65,7 +65,6 @@ export function setupQuestions(ctx: Context) {
     'conversation/waiting-for-user',
     (id) => [...waiting.values()].some((wait) => wait.id === id) || undefined,
   );
-  ctx.on('conversation/inbox-changed', changed);
 
   function wait(id: string, key: string, signal: AbortSignal): Promise<ToolResult> {
     signal.throwIfAborted();
@@ -118,7 +117,6 @@ export function setupQuestions(ctx: Context) {
     return sessions.inspectLog(id, (log) =>
       projectQuestions(
         log.branch(),
-        execution.queue(id),
         execution.settlements(id),
         execution.currentRun(id)?.id,
         (key) => waiting.get(key)?.deadline,
@@ -139,24 +137,23 @@ export function setupQuestions(ctx: Context) {
       throw new DomainError('conflict', 'This question is no longer available to answer');
     const selections = readAnswers(batch.questions, answers);
     if (!selections) throw new DomainError('invalid_input', 'Provide one valid answer or skip each question');
-    const reply = formatReply(batch.questions, selections);
+    const closed = selections.every((answer) => !answer);
+    const title = closed ? 'Question closed' : 'Question answered';
+    const reply =
+      (closed ? 'Questions closed without an answer.\n\n' : '') + formatReply(batch.questions, selections);
     if (batch.state === 'waiting') {
       const current = waiting.get(key)!;
       if (Date.now() >= current.deadline) {
         current.finish();
-        throw new DomainError('conflict', 'The wait ended. Submit again to send your answer to the Inbox.');
+        execution.postEvent(id, { namespace: 'questions', key, title, text: reply });
+        return;
       }
       const data: QuestionAnswer = { runId, callId, reply };
       sessions.log(id).append({ type: 'plugin-record', namespace: answerNamespace, data });
       current.finish(reply);
       return;
     }
-    // The Inbox append is synchronous. It reserves the reply before another submission can run.
-    execution.send(id, {
-      message: reply,
-      mode: 'steer',
-      origin: { source: 'user', contribution: { plugin: replyOwner, key } },
-    });
+    execution.postEvent(id, { namespace: 'questions', key, title, text: reply });
   }
 
   routes.register('GET', '/api/sessions/:id/questions', ({ params: { id } }): QuestionsSnapshot => {

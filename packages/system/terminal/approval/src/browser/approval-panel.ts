@@ -8,7 +8,7 @@ import { isRunning } from '@mini-harness/conversation-execution/stream';
 const choiceLabels = {
   deny: 'Deny',
   once: 'Allow once',
-  session: 'Allow for session and forks',
+  session: 'Allow for this session',
 };
 
 export function mountApprovals(ctx: Context, signal: AbortSignal) {

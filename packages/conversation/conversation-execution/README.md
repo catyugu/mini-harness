@@ -24,13 +24,15 @@ const messageId = ctx.harnessConversationExecution.send(sessionId, {
 
 `prepare(input)` prepares an ordinary Inbox enqueue record and its uploads without starting a Run. A caller can pass them to `Sessions.createInitialized` or supply them as `initial` when forking, then call `wake(sessionId)` after publication. `wake` uses normal Inbox admission and returns the live Task when work is admitted. All queued inputs have the same lifecycle.
 
-`stop(id, runId)` persists a pause before cancelling the matching live Run. A stale Run ID leaves the current Run and Inbox untouched. Subsequent explicit user input resumes delivery. Notifications accumulate in the Session Log through a pause. `cancelQueue` discards specified pending messages. `reviseAndStart` handles a branch revision with the complete new message and attachments plus its expected leaf identity.
+`stop(id, runId)` persists a pause before cancelling the matching live Run. A stale Run ID leaves the current Run and Inbox untouched. Subsequent explicit user input, revision or retry resumes delivery. `cancelQueue` discards specified pending messages. `reviseAndStart` validates the source on the selected branch, cancels and settles any active Run, then starts the revision. It permits history growth on the same branch, but rejects pending Inbox inputs.
 
 `history` reads the selected or supplied branch. `info` and `snapshot` show the live Run or the matching saved settlement. `currentRun` exposes the Task handle after launch. Use `watch` for incremental replay once the Task exists and `queue` for pending deliveries and their failures. History and Inbox reads propagate log errors.
 
 HTTP `POST /api/sessions/:id/runs` requires `target: { leafId }` for displayed history or `target: { runId }` for a live Run. An expired target is rejected before input is admitted. Native plugin deliveries may omit the target.
 
-`retryInput` recovers the latest failed Run's accepted transcript input or its failed Inbox submission. The Run projection marks this capability with `retryable`. Callers can change model options when explicitly resubmitting the recovered input.
+`postEvent(id, { namespace, key, title, text })` records a plugin-owned timeline event immediately, outside the Inbox. The default strategy delivers pending events at model-turn boundaries; idle sessions wake automatically unless paused or restricted. A finished tool result can acknowledge event identities through `acknowledgedEvents`, avoiding redundant model delivery while preserving the timeline record. Recovery can query `hasEvent` by stable identity.
+
+`retry(id, runId, expectedLeafId)` continues an accepted failed Run on its existing history by adding only `Continue.` to model context. `retryInput` recovers only a submission that failed before admission, for explicit resubmission. The Run projection marks either capability with `retryable`.
 
 `runTask` admits independent plugin work in the same exclusive lane and agent scope. Tasks settlement releases the lane and wakes pending inputs. Interrupt only cancels conversation Runs.
 
@@ -77,7 +79,7 @@ See [execution](../../../docs/subsystems/execution.md) and [the Session Log form
 
 ## Branch and fork
 
-`selectBranch(id, { leafId, expectedLeafId })` updates the active history position and leaves the session idle. Branch selection and revision share admission checks for the execution lane, pending input and expected history position. Sessions owns `fork(origin, input?)`, which copies History and State without admitting a Run.
+`selectBranch(id, { leafId, expectedLeafId })` updates the active history position and leaves the session idle. Branch selection requires an idle lane; revisions can interrupt the active Run. Both reject pending Inbox input and conflicting branch changes. Sessions owns `fork(origin, input?)`, which copies History and State without admitting a Run.
 
 `toolCallParent(id, runId, callId)` reads the committed parent position of the assistant message containing the specified tool call. It looks only at the active Run on the selected branch. A missing call raises `not_found`. Use the returned position as the fork origin's `entryId` to exclude the whole tool-call batch. A null position denotes empty history.
 

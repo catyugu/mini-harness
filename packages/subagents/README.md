@@ -14,7 +14,7 @@ Both creation tools return the same receipt with `sessionId` and `runId` once th
 
 Pass `sessionId` to identify the target of a control action and an optional `runId` to select a specific Run. If you omit `runId`, the tool uses the live Run or the latest settlement on the selected branch. When the Session has no Run, status can still return its identity and title. Status and wait include the selected Run's outcome and saved answer when available.
 
-Wait returns immediately for a settled Run. Waiting for a live Run requires the caller's cooperative wait capability, which yields pool capacity while retaining its exclusive Session lane. Wait captures the target Run ID before suspending, so a follow-up Run cannot replace the result. Cancelling the wait leaves the target Run active.
+Wait returns immediately for a settled Run. Waiting for a live Run requires the caller's cooperative wait capability, which yields pool capacity while retaining its exclusive Session lane. Wait captures the target Run ID before suspending, so a follow-up Run cannot replace the result. A wait expires after 60 seconds and returns the current status instead of cancelling the target Run. Cancellation also leaves the target Run active.
 
 ## Configuration
 
@@ -24,9 +24,9 @@ Both creation tools accept optional `provider` and `model` overrides. An explici
 
 ## Completion and recovery
 
-Subagents initializes the child with an ordinary queued input and its managed-session marker. Sessions publishes both together. Conversation Execution admits the input through the normal Inbox path. After Conversation Execution commits the child's first Run settlement, Subagents queues one completion notice in the direct parent's Inbox. Automatic notices cover only the initial Run. Follow-up Runs can report results through `send_message`.
+Subagents initializes the child with an ordinary queued input and its managed-session marker. Sessions publishes both together. Conversation Execution admits the input through the normal Inbox path. After Conversation Execution commits the child's first Run settlement, Subagents posts one completion event to the direct parent's timeline, outside the Inbox. A tool result that already supplied the settlement acknowledges the event without repeating its model-visible content. Automatic notices cover only the initial Run. Follow-up Runs can report results through `send_message`.
 
-At startup and when the plugin is re-enabled, Subagents uses the managed-session marker and first saved settlement to retry delivery. The notice has a stable message ID, so recovery can deduplicate it even after the parent has consumed it.
+At startup and when the plugin is re-enabled, Subagents uses the managed-session marker and first saved settlement to retry delivery. The event has a stable identity, so recovery can deduplicate it even after the parent has consumed it.
 
 ## Web views
 

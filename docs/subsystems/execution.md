@@ -12,6 +12,6 @@ Background submits eligible tools to Tasks under the tool provider's Fiber and o
 
 Interrupt durably accepts input, requests cancellation of the current Run and starts its replacement after settlement. Stop pauses automatic admission before cancelling the identified Run. Queue waits for the current Run to end, and Steer uses model and tool boundaries. See [Conversation Execution](../../packages/conversation/conversation-execution/README.md) for the API and delivery modes.
 
-Branch selection uses the existing conversation lane and requires an idle session with no pending Inbox deliveries. An independent fork may read any committed history position while the source continues running.
+Branch selection uses the existing conversation lane and requires an idle session with no pending Inbox deliveries. Revision drafts remain editable during execution; submitting a revision settles the existing Run before branching. An independent fork may read any committed history position while the source continues running.
 
-On restart, Conversation Execution and Background mark their unfinished executions interrupted. Pending Inbox messages can start fresh Runs. Both reporting plugins use stable Inbox IDs to deduplicate completion delivery. Conversation deletion drains resources for the whole requested subtree before removing its logs.
+On restart, Conversation Execution and Background mark their unfinished executions interrupted. Pending Inbox messages and session events can start fresh Runs unless the session is paused. Reporting plugins use stable event identities to deduplicate completion delivery. Conversation deletion drains resources for the whole requested subtree before removing its logs.

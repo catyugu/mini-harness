@@ -328,6 +328,11 @@ export function createMessageView(
         if (shown) {
           node.append(shown.node);
           recordUpdates.set(node, shown.update);
+        } else if (entry.kind === 'event') {
+          const body = document.createElement('div');
+          renderMarkdown(body, String(entry.content ?? ''));
+          node.append(recordRow(entry.title, body));
+          recordUpdates.set(node, (next) => renderMarkdown(body, String(next.content ?? '')));
         } else {
           const label = document.createElement('p');
           label.className = 'hint';

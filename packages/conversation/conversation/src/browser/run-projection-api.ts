@@ -30,6 +30,7 @@ export interface RunProjection {
   refresh(): Promise<boolean>;
   submit(id: string, input: RunSubmission & { target: NonNullable<RunSubmission['target']> }): Promise<void>;
   revise(id: string, input: RevisionInput): Promise<RunInfo>;
+  retry(id: string, runId: string, expectedLeafId: string | null): Promise<void>;
   selectBranch(id: string, input: BranchSelectionInput): Promise<void>;
   cancel(): Promise<void>;
   cancelQueue(id?: string): Promise<void> | undefined;

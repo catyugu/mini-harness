@@ -1,3 +1,6 @@
+import type { SessionEvent } from './session-events.ts';
+export { sessionEvent } from './session-events.ts';
+export type { SessionEvent } from './session-events.ts';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
@@ -76,6 +79,9 @@ export interface ConversationExecutionPort {
   inputRestriction(id: string): string | undefined;
   /** Accept an input and return its stable message ID, including on an idempotent retry. */
   send(id: string, input: RunSubmission): string;
+  /** Publish an asynchronous, idempotent plugin event independently of the Inbox. */
+  postEvent(id: string, event: SessionEvent): void;
+  hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>): boolean;
   /** Prepare an ordinary Inbox record for atomic session initialization. */
   prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): PreparedSubmission;
   /** Dispatch pending input when unrestricted and return the live Run. */
@@ -83,7 +89,9 @@ export interface ConversationExecutionPort {
   /** Pause the Inbox and cancel only the matching live Run. */
   stop(id: string, runId: string): boolean;
   reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;
-  /** Recover the current failed Run's effective submission for explicit resubmission. */
+  /** Continue an accepted Run on its existing history without resubmitting user input. */
+  retry(id: string, runId: string, expectedLeafId: string | null): void;
+  /** Recover an input that failed before admission, for explicit resubmission. */
   retryInput(id: string, runId: string): RetryInput | undefined;
   selectBranch(id: string, input: BranchSelectionInput): void;
   /** Read the history position immediately before the Assistant message that issued a tool call. */
@@ -99,7 +107,6 @@ export interface ConversationExecutionPort {
     emit: (event: RunEvent) => void,
     end?: () => void,
   ): () => void;
-  hasInbox(id: string, messageId: string): boolean;
   queue(id: string): QueueEntry[];
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal): QueueEntry[];
 }

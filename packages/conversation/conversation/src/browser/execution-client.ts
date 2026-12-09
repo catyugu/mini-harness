@@ -25,6 +25,12 @@ export const readFailedInput = (ctx: Context, id: string, runId: string, signal:
     signal,
   });
 
+export const retryRun = (id: string, runId: string, expectedLeafId: string | null) =>
+  data<{ ok: true }>(
+    path(id) + '/runs/' + encodeURIComponent(runId) + '/retry',
+    payload('POST', { expectedLeafId }),
+  );
+
 export const stopRun = (id: string, runId: string) =>
   data<{ cancelled: boolean }>(path(id) + '/runs/' + encodeURIComponent(runId) + '/cancel', {
     method: 'POST',

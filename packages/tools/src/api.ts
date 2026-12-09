@@ -1,3 +1,4 @@
+import type { EventIdentity } from '@mini-harness/llm/api';
 import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import type { Context } from 'mini-harness/cordis';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
@@ -16,6 +17,7 @@ export interface ToolResult {
   state: ToolResultState;
   /** Compact, explicitly public presentation metadata. */
   displayDetails?: Record<string, unknown>;
+  acknowledgedEvents?: readonly EventIdentity[];
   elapsedMs?: number;
 }
 export type ToolAccess = 'normal' | 'always';
@@ -64,7 +66,7 @@ export interface ToolContext {
   write(text: string, channel?: string): void;
   report?(message: string): void;
   /** For a serial tool, wait on behalf of the enclosing execution. */
-  waitFor?(id: string): Promise<void>;
+  waitFor?(id: string, cancellation?: AbortSignal): Promise<void>;
 }
 
 /** A policy or explicit approval refusal, not an execution failure. */

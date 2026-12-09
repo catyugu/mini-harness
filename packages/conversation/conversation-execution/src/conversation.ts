@@ -1,3 +1,4 @@
+import { eventDelivery, hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
@@ -126,7 +127,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       recordRun(this.registry, interrupted);
       this.runEnded(interrupted);
     }
-    const pending = new Set(new Inbox(log).pending().map(({ id }) => id));
+    const pending = new Set([...new Inbox(log).pending().map(({ id }) => id), ...pendingEvents(log)]);
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: ActiveRun;
     const task = this.startTask(
@@ -278,6 +279,8 @@ export class ConversationExecution implements ConversationExecutionPort {
             run.answerEntryId = entry.id;
           }
         }
+        if (eventDelivery(entry)?.runId === run.handle.id && run.inputEntryId === null)
+          run.inputEntryId = entry.id;
         const commit = projectEntry(this.registry.log(id), entry, this.toolContent(id));
         run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
       } catch (error) {
@@ -382,6 +385,17 @@ export class ConversationExecution implements ConversationExecutionPort {
     return messageId;
   }
 
+  postEvent(id: string, event: SessionEvent) {
+    this.assertOpen();
+    this.registry.assertAvailable(id);
+    postEvent(this.registry.log(id), event);
+    this.wake(id);
+  }
+
+  hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>) {
+    return this.registry.inspectLog(id, (log) => hasEvent(log, event));
+  }
+
   stop(id: string, runId: string) {
     const current = this.currentRun(id);
     if (current?.id !== runId || current.signal.aborted || terminal(current.snapshot().state)) return false;
@@ -407,9 +421,10 @@ export class ConversationExecution implements ConversationExecutionPort {
           run.handle.cancel(interruptReason);
         return run.handle;
       }
-      if (inbox.paused || !pending.length) return;
-      // Retry only when the previous executor advanced the inbox or new work arrived.
-      if (previous && pending.length === previous.size && pending.every(({ id }) => previous.has(id))) return;
+      const work = [...pending.map(({ id }) => id), ...pendingEvents(log)];
+      if (inbox.paused || !work.length) return;
+      // Retry only when the previous executor advanced pending work or new work arrived.
+      if (previous && work.length === previous.size && work.every((id) => previous.has(id))) return;
       return this.launch(id);
     } catch (error) {
       if (error instanceof DomainError && ['not_found', 'conflict', 'unavailable'].includes(error.code))
@@ -431,7 +446,10 @@ export class ConversationExecution implements ConversationExecutionPort {
           const unfinished = runs?.unfinished();
           const inbox = inboxProjection(log);
           const interrupted = unfinished && this.interruptedRun(log, unfinished);
-          return { interrupted, wake: !inbox.paused && inbox.pending.size > 0 };
+          return {
+            interrupted,
+            wake: !inbox.paused && (inbox.pending.size > 0 || pendingEvents(log).length > 0),
+          };
         });
         if (interrupted) {
           recordRun(this.registry, interrupted);
@@ -450,7 +468,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       .reverse()
       .find((entry) => {
         const message = transcriptMessage(entry);
-        return isUserRecord(message) && message.runId === run.id;
+        return (isUserRecord(message) && message.runId === run.id) || eventDelivery(entry)?.runId === run.id;
       });
     return {
       ...run,
@@ -462,19 +480,43 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   async reviseAndStart(id: string, input: RevisionInput) {
-    const revision = this.withHistoryChange(id, input.expectedLeafId, (log) => {
-      this.assertInputAllowed(id);
-      return prepareRevision(this.registry, log, input);
-    });
-    return new Promise<RunInfo>((resolve, reject) => {
-      const task = this.launch(id, { revision, accepted: resolve });
+    this.assertOpen();
+    this.registry.assertAvailable(id);
+    this.assertInputAllowed(id);
+    const log = this.registry.log(id);
+    assertHistoryPointer(input.expectedLeafId);
+    assertNoPendingInput(log);
+    if (!log.branch().some(({ id }) => id === input.expectedLeafId))
+      throw new DomainError('conflict', 'Conversation branch changed; refresh before editing');
+    const active = this.currentRun(id);
+    if (!active) this.assertIdle(id);
+    if (this.waking.has(id)) throw new DomainError('conflict', 'Conversation operation is in progress');
+    const revision = prepareRevision(this.registry, log, input);
+    this.waking.add(id);
+    try {
+      if (active) {
+        active.cancel(interruptReason);
+        try {
+          await active.result;
+        } catch (error) {
+          if (error !== active.signal.reason) throw error;
+        }
+      }
+      this.assertIdle(id);
+      assertNoPendingInput(log);
+      const result = Promise.withResolvers<RunInfo>();
+      const task = this.launch(id, { revision, accepted: result.resolve });
       const settle = () => {
         const info = this.settlement(id, task.id);
         if (!info) throw new Error('Revision settlement could not be saved');
-        resolve(info);
+        result.resolve(info);
       };
-      void task.result.then(settle, settle).catch(reject);
-    });
+      void task.result.then(settle, settle).catch(result.reject);
+      return result.promise;
+    } finally {
+      this.waking.delete(id);
+      if (!this.currentRun(id)) this.wake(id);
+    }
   }
 
   private withHistoryChange<T>(
@@ -517,6 +559,24 @@ export class ConversationExecution implements ConversationExecutionPort {
         entryId = entry.parentId;
       }
       throw new DomainError('not_found', 'Tool call not found in active conversation history');
+    });
+  }
+
+  retry(id: string, runId: string, expectedLeafId: string | null) {
+    this.assertIdle(id);
+    this.assertInputAllowed(id);
+    const log = this.registry.log(id);
+    if (log.leafId !== expectedLeafId)
+      throw new DomainError('conflict', 'Conversation changed; refresh before retrying');
+    const run = this.info(id);
+    if (run?.id !== runId || run.state !== 'failed' || run.inputEntryId === null)
+      throw new DomainError('conflict', 'No accepted failed Run to continue');
+    new Inbox(log).resume();
+    this.postEvent(id, {
+      namespace: 'conversation',
+      key: 'retry:' + runId,
+      title: 'Retry',
+      text: 'Continue.',
     });
   }
 
@@ -589,10 +649,6 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (isRunning(run)) throw new DomainError('unavailable', 'Run replay is unavailable before task launch');
     snapshot();
     return () => {};
-  }
-
-  hasInbox(id: string, messageId: string) {
-    return this.registry.inspectLog(id, (log) => inboxProjection(log).seen.has(messageId));
   }
 
   queue(id: string) {

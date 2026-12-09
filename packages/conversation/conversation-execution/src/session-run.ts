@@ -1,3 +1,4 @@
+import { deliverEvents, pendingEvents } from './session-events.ts';
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { recordToolExecution } from './tool-journal.ts';
 import { FiberState, type Context, type Plugin } from 'mini-harness/cordis';
@@ -107,11 +108,19 @@ async function runAgent(
   const first = await options.deliver({
     prepare: (item) => prepare(item, selection(item, revisionParentId)),
   });
-  if (!first) return;
+  if (!first && !pendingEvents(log).length) return;
   if (revisionParentId === undefined)
     while (await options.deliver({ mode: 'interrupt', prepare: prepareInput })) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
+  const deliverPendingEvents = () => {
+    if (!pendingEvents(log).length) return false;
+    signal.throwIfAborted();
+    const previous = transcriptSelection(log);
+    const { binding, thinkingLevel } = ctx.harnessModelSelection(ctx, {}, previous);
+    return deliverEvents(log, runId, { model: binding.model, thinkingLevel });
+  };
+  deliverPendingEvents();
   const audit = ctx.get('harnessModelAudit');
   const publisher = ctx.harnessRunRecords;
   const target = scopeTarget(ctx);
@@ -262,7 +271,11 @@ async function runAgent(
       if (diagnostic) audit?.diagnostic(log, diagnostic);
       options.assistant(result, displays.length ? displays : undefined);
     },
-    afterTurn: async () => (await options.deliver({ mode: 'steer', prepare: prepareInput })) !== undefined,
+    afterTurn: async () => {
+      const input = await options.deliver({ mode: 'steer', prepare: prepareInput });
+      const events = deliverPendingEvents();
+      return input !== undefined || events;
+    },
     prepare: prepareTurn,
   });
 }

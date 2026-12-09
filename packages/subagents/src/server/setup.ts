@@ -228,7 +228,7 @@ export function setup(ctx: Context) {
         access: 'normal',
         label: 'Subagent',
         description:
-          'Inspect or wait for a run in your ownership tree. Stop only an active run of a direct child. By default selects the current run or the latest settlement on the selected branch.',
+          'Inspect or wait up to 60 seconds for a run in your ownership tree. Stop only an active run of a direct child. By default selects the current run or the latest settlement on the selected branch.',
         parameters: Type.Object({
           action: Type.Union([Type.Literal('status'), Type.Literal('wait'), Type.Literal('stop')]),
           sessionId: Type.String({ minLength: 1, maxLength: 128 }),
@@ -255,7 +255,14 @@ export function setup(ctx: Context) {
               throw new DomainError('unavailable', 'The agent run has not launched');
             if (!waitFor)
               throw new DomainError('unavailable', 'This execution does not support cooperative waiting');
-            await waitFor(selected);
+            const deadline = AbortSignal.timeout(60_000);
+            try {
+              await waitFor(selected, deadline);
+            } catch (error) {
+              signal.throwIfAborted();
+              if (error !== deadline.reason) throw error;
+              return response({ ...identity, run: execution.info(sessionId) });
+            }
             signal.throwIfAborted();
           }
           const result = execution.result(sessionId, selected);
@@ -263,7 +270,12 @@ export function setup(ctx: Context) {
             if (pending) throw new Error('Agent run settlement could not be saved');
             throw new DomainError('not_found', 'Agent run not found');
           }
-          return response({ ...identity, ...result });
+          return {
+            ...response({ ...identity, ...result }),
+            ...(ownerId === id
+              ? { acknowledgedEvents: [{ namespace: 'subagents', key: selected + ':settled' }] }
+              : {}),
+          };
         },
       }),
   });
@@ -277,16 +289,23 @@ export function setup(ctx: Context) {
       const runId = execution.settlements(sessionId)[0]?.id;
       if (!runId || (settledRunId !== undefined && runId !== settledRunId)) return;
       const messageId = runId + ':settled';
-      if (execution.hasInbox(ownerId, messageId)) return;
+      if (execution.hasEvent(ownerId, { namespace: 'subagents', key: messageId })) return;
       const result = execution.result(sessionId, runId);
       if (!result) return;
       const { run, answer } = result;
       const outcome = run.error ?? answer;
-      execution.send(ownerId, {
-        message: 'Child run ' + run.state + (outcome ? ': ' + outcome.slice(0, 4000) : '.'),
-        messageId,
-        mode: 'queue',
-        origin: { source: 'agent', senderSessionId: sessionId, taskId: runId, label: 'Subagent finished' },
+      execution.postEvent(ownerId, {
+        namespace: 'subagents',
+        key: messageId,
+        title: 'Subagent finished',
+        text:
+          'Child run ' +
+          run.state +
+          (outcome ? ': ' + outcome.slice(0, 4000) : '.') +
+          '\nSession: ' +
+          sessionId +
+          '\nRun: ' +
+          runId,
       });
     } catch (error) {
       if (!(error instanceof DomainError && ['conflict', 'not_found', 'unavailable'].includes(error.code)))

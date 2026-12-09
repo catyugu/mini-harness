@@ -13,7 +13,6 @@ import type { Answer } from '../shared/schema.ts';
 export const questionStatus: Record<QuestionBatch['state'], string> = {
   waiting: 'Awaiting an answer',
   pending: 'Pending',
-  queued: 'Answer queued',
   answered: 'Answered',
   closed: 'Closed',
 };
@@ -182,17 +181,11 @@ export function createPane(batch: QuestionBatch, draft: Draft, submit: (answers:
       blocked = restricted;
       const single = questions.length === 1;
       const label = questions.length + (single ? ' question' : ' questions');
-      const queued = next.state === 'queued';
-      heading.textContent = queued
-        ? single
-          ? 'Answer queued'
-          : 'Answers queued'
-        : label +
-          (next.state === 'waiting' ? (single ? ' awaiting an answer' : ' awaiting answers') : ' to answer');
-      status.textContent =
-        !queued && blocked ? 'Finish the approval or stop the response to submit an answer.' : '';
+      heading.textContent =
+        label +
+        (next.state === 'waiting' ? (single ? ' awaiting an answer' : ' awaiting answers') : ' to answer');
+      status.textContent = blocked ? 'Finish the approval or stop the response to submit an answer.' : '';
       status.hidden = !status.textContent;
-      page.hidden = footer.hidden = queued;
       renderActions();
     },
   };

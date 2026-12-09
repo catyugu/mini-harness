@@ -1,12 +1,11 @@
-import { isUserRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
+import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
 import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
 import { recordIn, type SessionEntry } from '@mini-harness/sessions/log-api';
-import type { RunInfo, QueueEntry } from '@mini-harness/conversation-execution/api';
+import { sessionEvent, type RunInfo } from '@mini-harness/conversation-execution/api';
 import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
 import { callKey, type QuestionBatch, toolName } from '../shared/questions.ts';
 import { readQuestions } from '../shared/schema.ts';
 
-export const replyOwner = 'questions';
 export const answerNamespace = 'questions/answer';
 
 export interface QuestionAnswer {
@@ -25,7 +24,6 @@ function isQuestionCall(part: NativeAssistantMessage['content'][number]): part i
 
 export function questionRecord(entry: SessionEntry): ReturnType<typeof transcriptMessage> {
   const input = transcriptMessage(entry);
-  if (isUserRecord(input)) return input.origin.contribution?.plugin === replyOwner ? input : undefined;
   if (input?.message.role === 'assistant')
     return input.message.content.some(isQuestionCall) ? input : undefined;
   if (input?.message.role === 'toolResult') return input.message.toolName === toolName ? input : undefined;
@@ -38,7 +36,6 @@ export function questionRecord(entry: SessionEntry): ReturnType<typeof transcrip
 
 export function projectQuestions(
   branch: readonly SessionEntry[],
-  queue: readonly QueueEntry[],
   runs: readonly RunInfo[],
   activeRun: string | undefined,
   deadlineFor: (key: string) => number | undefined,
@@ -46,6 +43,12 @@ export function projectQuestions(
   const batches = new Map<string, QuestionBatch>();
   const settlements = new Map(runs.map(({ id, state }) => [id, state]));
   for (const entry of branch) {
+    const event = sessionEvent(entry);
+    if (event?.namespace === 'questions') {
+      const batch = batches.get(event.key);
+      if (batch) batches.set(event.key, { ...batch, state: 'answered', reply: event.text });
+      continue;
+    }
     const answer = questionAnswer(entry);
     if (answer) {
       const key = callKey(answer);
@@ -70,10 +73,6 @@ export function projectQuestions(
           deadline === undefined ? { ...call, state } : { ...call, state: 'waiting', deadline },
         );
       }
-    } else if (isUserRecord(record)) {
-      const { key } = record.origin.contribution!;
-      const batch = batches.get(key);
-      if (batch) batches.set(key, { ...batch, state: 'answered', reply: record.presentation.userText });
     } else if (message.role === 'toolResult') {
       const key = callKey({ runId, callId: message.toolCallId });
       const batch = batches.get(key);
@@ -83,11 +82,5 @@ export function projectQuestions(
     }
   }
 
-  for (const { state, origin } of queue) {
-    const { contribution } = origin;
-    if (state !== 'pending' || contribution?.plugin !== replyOwner) continue;
-    const batch = batches.get(contribution.key);
-    if (batch?.state === 'pending') batches.set(contribution.key, { ...batch, state: 'queued' });
-  }
   return [...batches.values()];
 }
