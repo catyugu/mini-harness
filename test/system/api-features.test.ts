@@ -14,7 +14,9 @@ import { parse } from 'yaml';
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish } = await fixture(t);
   const scope = '/workspaces/' + app.runtime.ctx.harnessWorkspaces.defaultId;
-  const invalidChildModel = await request('/settings', 'PATCH', [{ id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } }]);
+  const invalidChildModel = await request('/settings', 'PATCH', [
+    { id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } },
+  ]);
   assert.equal(invalidChildModel.status, 400, JSON.stringify(invalidChildModel.body));
   assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
   writeFileSync(join(paths.cwd, 'note.md'), 'workspace note');
@@ -42,9 +44,9 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(
     (
       await request('/settings', 'PATCH', [
-          { id: 'files', disabled: true },
-          { id: 'skills', disabled: true },
-        ])
+        { id: 'files', disabled: true },
+        { id: 'skills', disabled: true },
+      ])
     ).status,
     200,
   );

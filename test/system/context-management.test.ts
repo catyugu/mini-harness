@@ -506,9 +506,9 @@ test('manual compaction preserves message identities and reports usage without m
     },
   );
   await app.runtime.configuration.update([
-      { id: 'context-management', config: { autoCompact: false, summaryModel } },
-      { id: 'model-audit', disabled: true },
-    ]);
+    { id: 'context-management', config: { autoCompact: false, summaryModel } },
+    { id: 'model-audit', disabled: true },
+  ]);
   const { body: session } = await request('/sessions', 'POST', {});
   const compact = () => request('/sessions/' + session.id + '/compact', 'POST');
   const small = await compact();

@@ -44,7 +44,9 @@ test('recent main model survives child overrides and a restart through the nativ
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   await sendRun(runtime.ctx, (await runtime.ctx.harnessSessions.create()).id, 'Use the application model');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
-  await runtime.configuration.update([{ id: 'subagents', config: { model: { provider: 'local-mock', id: 'mock-model' } } }]);
+  await runtime.configuration.update([
+    { id: 'subagents', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
+  ]);
   const spawn = expectPresent(
     runtime.ctx.harnessTools
       .list({ resourceId: old.id, scope: runtime.ctx.harnessSessions.runScope(old.id) })

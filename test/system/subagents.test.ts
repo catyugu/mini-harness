@@ -410,11 +410,11 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
     return last?.role === 'tool' ? 'Leaf finished' : 'Notice acknowledged';
   });
   await app.runtime.configuration.update([
-      {
-        id: 'subagents',
-        config: { maxDepth: 2, maxParallel: 1, model: { provider: 'local-mock', id: 'mock-model' } },
-      },
-    ]);
+    {
+      id: 'subagents',
+      config: { maxDepth: 2, maxParallel: 1, model: { provider: 'local-mock', id: 'mock-model' } },
+    },
+  ]);
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   const root = await sessions.create();
