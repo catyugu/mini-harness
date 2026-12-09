@@ -102,34 +102,33 @@ function SuggestionList({
       {entries.map((entry, index) => {
         const action = entry.expanded ? ', collapse folder' : ', expand folder';
         return (
-        <button
-          type="button"
-          tabIndex={-1}
-          key={index}
-          id={'input-option-' + index}
-          className={entry.icon ? 'ui-option reference-option' : 'ui-option'}
-          role="option"
-          aria-selected={index === selected}
-          aria-label={
-            entry.expanded === undefined
-              ? undefined
-              : entry.label + action
-          }
-          style={
-            entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
-          }
-          onMouseDown={(event) => event.preventDefault()}
-          onPointerMove={() => highlight(index)}
-          onClick={() => entry.run()}
-        >
-          {entry.expanded !== undefined && (
-            <Icon name="chevron" className={entry.expanded ? 'folder-chevron expanded' : 'folder-chevron'} />
-          )}
-          {entry.icon && <Icon name={entry.icon} />}
-          <strong>{entry.label}</strong>
-          {entry.group && <small className="suggestion-group">{entry.group}</small>}
-          {entry.description && <small className="suggestion-description">{entry.description}</small>}
-        </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            key={index}
+            id={'input-option-' + index}
+            className={entry.icon ? 'ui-option reference-option' : 'ui-option'}
+            role="option"
+            aria-selected={index === selected}
+            aria-label={entry.expanded === undefined ? undefined : entry.label + action}
+            style={
+              entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
+            }
+            onMouseDown={(event) => event.preventDefault()}
+            onPointerMove={() => highlight(index)}
+            onClick={() => entry.run()}
+          >
+            {entry.expanded !== undefined && (
+              <Icon
+                name="chevron"
+                className={entry.expanded ? 'folder-chevron expanded' : 'folder-chevron'}
+              />
+            )}
+            {entry.icon && <Icon name={entry.icon} />}
+            <strong>{entry.label}</strong>
+            {entry.group && <small className="suggestion-group">{entry.group}</small>}
+            {entry.description && <small className="suggestion-description">{entry.description}</small>}
+          </button>
         );
       })}
       {!entries.length && emptyText && (

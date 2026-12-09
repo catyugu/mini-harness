@@ -385,9 +385,15 @@ function setup(ctx: Context) {
     if (target.kind === 'tab') {
       let key: string;
       switch (resource.kind) {
-        case 'workspace': key = resource.path; break;
-        case 'attachment': key = resource.sessionId + ':' + resource.id; break;
-        case 'memory': key = resource.key; break;
+        case 'workspace':
+          key = resource.path;
+          break;
+        case 'attachment':
+          key = resource.sessionId + ':' + resource.id;
+          break;
+        case 'memory':
+          key = resource.key;
+          break;
       }
       tab.open({
         owner: target.owner,

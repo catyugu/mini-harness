@@ -267,9 +267,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
               } as CSSProperties
             }
           />
-          <span>
-            {ratio === undefined ? '—' : 'Last ' + estimate + percent(ratio)}
-          </span>
+          <span>{ratio === undefined ? '—' : 'Last ' + estimate + percent(ratio)}</span>
         </>
       );
       return (

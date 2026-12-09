@@ -163,7 +163,8 @@ function Termination({ run, retry }: { run: RunTermination; retry: (() => void) 
   const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.createdAt)) / 1000;
   let title = 'Run cancelled' + (seconds >= 1 ? ' after ' + Math.round(seconds) + ' s' : '');
   if (run.state === 'failed') title = 'Run failed' + (run.error ? ': ' + run.error : '');
-  else if (run.state === 'interrupted' || run.error === 'Interrupted by a new message') title = 'Run interrupted';
+  else if (run.state === 'interrupted' || run.error === 'Interrupted by a new message')
+    title = 'Run interrupted';
   return (
     <div className="run-termination" data-state={run.state}>
       <div className={run.state === 'failed' ? 'message error' : 'hint'}>{title}</div>

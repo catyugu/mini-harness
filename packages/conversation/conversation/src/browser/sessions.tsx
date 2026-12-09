@@ -45,7 +45,8 @@ export function SessionTree({
         const titleMatch = hit?.field === 'title' && hit.snippet === item.title;
         let title: string | ReturnType<typeof highlight> = item.title;
         if (titleMatch) title = highlight(item.title, ...hit.match);
-        else if (options.query && start >= 0) title = highlight(item.title, start, start + options.query.length);
+        else if (options.query && start >= 0)
+          title = highlight(item.title, start, start + options.query.length);
         const status = item.waitingForUser ? 'waiting-for-user' : item.run?.state;
         const waiting = status === 'waiting-for-user';
         const current = active ? 'page' : undefined;
