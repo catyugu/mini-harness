@@ -1,10 +1,9 @@
 import type { Plugin } from 'mini-harness/cordis';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import type {
-  SessionAttachment,
   SessionCatalog,
   SessionIdentity,
   SessionPersistence,
@@ -15,7 +14,6 @@ import type {
 export class MemorySessionPersistence implements SessionPersistence {
   private catalog: SessionCatalog = { version: 2, sessions: [] };
   private readonly histories = new Map<string, SessionEntry[]>();
-  constructor(private readonly root: string) {}
 
   loadCatalog() {
     return structuredClone(this.catalog);
@@ -49,44 +47,23 @@ export class MemorySessionPersistence implements SessionPersistence {
     };
   }
 
-  storeAttachments(session: SessionRecord, files: readonly SessionAttachment[]) {
-    const directory = join(this.root, session.id);
-    mkdirSync(directory, { recursive: true });
-    for (const { id, bytes } of files) writeFileSync(join(directory, id), bytes);
-  }
-
-  attachmentDirectory(session: SessionRecord) {
-    const directory = join(this.root, session.id);
-    if (existsSync(directory)) return directory;
-  }
-
-  readAttachment(session: SessionRecord, id: string) {
-    const file = join(this.root, session.id, id);
-    if (existsSync(file)) return readFileSync(file);
-  }
-
   checkRemoval() {}
 
   remove({ id }: SessionIdentity) {
     this.histories.delete(id);
-    rmSync(join(this.root, id), { recursive: true, force: true });
   }
 }
 
-export function attachmentRoot(t: TestContext) {
+export function sessionPaths(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-test-uploads-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  return root;
+  return { home: root, cwd: root };
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessState'],
   provide: ['harnessSessionPersistence'],
   apply(ctx) {
-    ctx.provide(
-      'harnessSessionPersistence',
-      new MemorySessionPersistence(join(ctx.harnessState.paths.home, 'test-uploads')),
-    );
+    ctx.provide('harnessSessionPersistence', new MemorySessionPersistence());
   },
 };
 

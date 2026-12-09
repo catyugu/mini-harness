@@ -1,25 +1,16 @@
 import { constants, unlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { readJson, writeJson } from '@mini-harness/platform/json';
+import { readJson, writeJson, syncDirectory } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import {
   sessionCatalogVersion,
-  type SessionAttachment,
   type SessionCatalog,
   type SessionIdentity,
   type SessionPersistence,
   type SessionRecord,
 } from '@mini-harness/sessions/persistence';
 import { HistoryFile, readRecordAt, readHistory, type FileIndex } from './history.ts';
-import {
-  attachmentDirectory,
-  deleteAttachments,
-  missing,
-  nativeFile,
-  readAttachmentFile,
-  storeAttachments,
-  syncDirectory,
-} from './storage.ts';
+import { missing, nativeFile } from './storage.ts';
 
 export class SessionFS implements SessionPersistence {
   private readonly histories = new Map<string, FileIndex>();
@@ -72,30 +63,9 @@ export class SessionFS implements SessionPersistence {
     return log;
   }
 
-  storeAttachments(session: SessionRecord, files: readonly SessionAttachment[]) {
-    const directory = attachmentDirectory(nativeFile(this.paths, session), true)!;
-    storeAttachments(directory, files);
-    syncDirectory(directory);
-    syncDirectory(dirname(directory));
-    syncDirectory(dirname(dirname(directory)));
-  }
-
-  attachmentDirectory(session: SessionRecord) {
-    try {
-      return attachmentDirectory(nativeFile(this.paths, session, false));
-    } catch (error) {
-      if (!missing(error)) throw error;
-    }
-  }
-
-  readAttachment(session: SessionRecord, id: string) {
-    const directory = this.attachmentDirectory(session);
-    return directory ? readAttachmentFile(directory, id) : undefined;
-  }
-
   checkRemoval(session: SessionIdentity) {
     try {
-      attachmentDirectory(nativeFile(this.paths, session, false));
+      nativeFile(this.paths, session, false);
     } catch (error) {
       if (!missing(error)) throw error;
     }
@@ -104,7 +74,6 @@ export class SessionFS implements SessionPersistence {
   remove(session: SessionIdentity) {
     try {
       const file = nativeFile(this.paths, session, false);
-      deleteAttachments(file);
       try {
         unlinkSync(file);
       } catch (error) {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   closeSync,
+  constants,
   existsSync,
   fsyncSync,
   mkdirSync,
@@ -42,5 +43,15 @@ export function writeText(file: string, value: string) {
     renameSync(temp, file);
   } finally {
     rmSync(temp, { force: true });
+  }
+}
+
+export function syncDirectory(path: string) {
+  if (process.platform === 'win32') return;
+  const handle = openSync(path, constants.O_RDONLY);
+  try {
+    fsyncSync(handle);
+  } finally {
+    closeSync(handle);
   }
 }

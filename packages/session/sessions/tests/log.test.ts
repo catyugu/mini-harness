@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context } from 'mini-harness/cordis';
-import { attachmentRoot, MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
+import { sessionPaths, MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { displayRecords } from '../src/projection.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionLogReader } from '../src/log-api.ts';
 
 async function fixture(t: test.TestContext) {
-  const persistence = new MemorySessionPersistence(attachmentRoot(t));
-  const sessions = new SessionRegistry(new Context(), persistence);
+  const paths = sessionPaths(t);
+  const persistence = new MemorySessionPersistence();
+  const sessions = new SessionRegistry(new Context(), persistence, paths);
   const { id } = await sessions.create();
   const reopen = () => {
     sessions.dispose();
-    const restored = new SessionRegistry(new Context(), persistence);
+    const restored = new SessionRegistry(new Context(), persistence, paths);
     t.after(() => restored.dispose());
     return restored;
   };

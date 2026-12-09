@@ -8,6 +8,7 @@ export function setup(ctx: Context) {
   const registry = new SessionRegistry(
     ctx,
     ctx.harnessSessionPersistence,
+    ctx.harnessState.paths,
     (keys) => ctx.harnessProfileScopes.forget(keys, lifetime),
     () => ctx.harnessProfile.assertWritable(),
   );

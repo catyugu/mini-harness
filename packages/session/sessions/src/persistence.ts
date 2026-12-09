@@ -44,15 +44,8 @@ export interface SessionPersistence {
   /** Open the sole writer, validating the recovered prefix before accepting any writes. */
   openWriter(session: SessionRecord, validate: ValidateHistory): SessionWriter;
 
-  /** Persist original bytes whose content identity Sessions has verified. */
-  storeAttachments(session: SessionRecord, files: readonly SessionAttachment[]): void;
-  /** Absolute directory of original uploads, named by content identity; absent before storage exists. */
-  attachmentDirectory(session: SessionRecord): string | undefined;
-  /** Return original bytes for a content identity. Sessions verifies the returned bytes. */
-  readAttachment(session: SessionRecord, id: string): Buffer | undefined;
-
   checkRemoval(session: SessionIdentity): void;
-  /** Remove the history and attachments. Safe to repeat after partial cleanup. */
+  /** Remove the history. Safe to repeat after partial cleanup. */
   remove(session: SessionIdentity): void;
 }
 
