@@ -1,6 +1,6 @@
 # Documentation rules
 
-Documentation is part of the implementation. Maintain English Markdown in the repository; do not maintain a parallel generated manual, translation tree, or archive.
+Documentation is part of the implementation. Maintain English Markdown in the repository; do not maintain a parallel generated manual, translation tree, or archive. The bilingual Core Guidelines are the explicit exception; update both versions together.
 
 ## One home per fact
 
@@ -14,7 +14,8 @@ Documentation is part of the implementation. Maintain English Markdown in the re
 | End-user workflows                                             | User guide                              |
 | Step-by-step extension development                             | Cookbook and linked runnable examples   |
 | Build, tests and distribution                                  | Development guide                       |
-| Code style and implementation rules                            | `docs/code-style/`                      |
+| Repository-wide coding rules                                   | `docs/core-guidelines/`                 |
+| Project-specific implementation rules                          | `docs/code-style/`                      |
 
 Other documents should link to the owner rather than duplicate its reference material. A short contextual sentence or quick-start example is useful; a second API catalog or full description is not.
 
