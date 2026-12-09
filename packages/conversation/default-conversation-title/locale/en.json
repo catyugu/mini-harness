@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "mini-harness/plugins/default-conversation-title": {
-      "title": "Conversation Titles",
-      "description": "Name conversations after their first user input."
-    }
-  }
-}

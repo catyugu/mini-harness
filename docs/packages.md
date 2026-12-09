@@ -62,8 +62,7 @@ The source tree keeps related private packages together at any workspace depth. 
 
 - [conversation](../packages/conversation/conversation/README.md): Conversation views, browser projections, composer and navigation.
 - [sending-mode](../packages/conversation/sending-mode/README.md): Default and per-conversation delivery modes.
-- [default-conversation-title](../packages/conversation/default-conversation-title/README.md): Deterministic first-input titles.
-- [conversation-title](../packages/conversation/conversation-title/README.md): Optional model-generated titles.
+- [conversation-title](../packages/conversation/conversation-title/README.md): Independent deterministic and model-generated title plugins.
 - [input](../packages/conversation/input/README.md): Message and attachment preparation.
 - [file-preview](../packages/files/file-preview/README.md): Typed resource preview and downloads.
 - [git-diff](../packages/git-diff/README.md): Workspace Git status and diffs.
