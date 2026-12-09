@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "dist/.tsbuildinfo/shared.tsbuildinfo",
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ]
+  },
+  "include": [
+    "vendor/cordis/src/**/*.ts",
+    "vendor/cordis-loader/src/**/*.ts",
+    "vendor/cordis-runtime/src/**/*.ts",
+    "vendor/cosmokit/src/**/*.ts",
+    "packages/**/src/shared/**/*.ts"
+  ]
+}

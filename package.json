@@ -10,10 +10,10 @@
   },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
-    "build": "pnpm run clean && tsc -p tsconfig.host.json --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.json && node --experimental-strip-types scripts/resolve-imports.ts && node dist/scripts/copy-assets.js && node dist/scripts/stage-package.js && node dist/scripts/prune-sdk.js && tsc -p dist/docs/examples/tsconfig.json",
+    "build": "pnpm run clean && tsc -b tsconfig.json && node --experimental-strip-types scripts/resolve-imports.ts && node dist/scripts/copy-assets.js && node dist/scripts/stage-package.js && node dist/scripts/prune-sdk.js && tsc -p dist/docs/examples/tsconfig.json",
     "start": "pnpm run build && node dist/bin/mini-harness.js",
     "test": "pnpm run build && pnpm run test:node",
-    "typecheck": "tsc -p tsconfig.host.json --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -b tsconfig.json",
     "check": "pnpm run format:check && pnpm run test",
     "pack:check": "pnpm run build && pnpm run pack:verify",
     "test:browser": "pnpm run build && pnpm run test:playwright",

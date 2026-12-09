@@ -1,5 +1,5 @@
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
-import type { Attachment } from '@mini-harness/input/message';
+import type { Attachment } from '@mini-harness/input/message-types';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { MessageMode, RevisionTarget, RunSubmission } from '@mini-harness/conversation-execution/stream';
 

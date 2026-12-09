@@ -1,12 +1,20 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": []
+    "tsBuildInfoFile": "dist/.tsbuildinfo/client.tsbuildinfo",
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ]
   },
   "include": [
-    "vendor/cordis-runtime/src/index.ts",
     "packages/**/src/browser/**/*.ts",
     "packages/**/src/browser/**/*.tsx"
+  ],
+  "references": [
+    {
+      "path": "./tsconfig.shared.json"
+    }
   ]
 }

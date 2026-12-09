@@ -1,40 +1,18 @@
 {
-  "compilerOptions": {
-    "jsx": "react-jsx",
-    "target": "ES2022",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "rootDir": ".",
-    "outDir": "dist",
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true,
-    "noImplicitAny": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noEmitOnError": true,
-    "skipLibCheck": true,
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["node"],
-    "declaration": true,
-    "declarationDir": "dist/types",
-    "rewriteRelativeImportExtensions": true,
-    "paths": {
-      "mini-harness/cordis": ["./vendor/cordis-runtime/src/index.ts"]
+  "extends": "./tsconfig.base.json",
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.host.json"
+    },
+    {
+      "path": "./tsconfig.client.json"
+    },
+    {
+      "path": "./tsconfig.client-tests.json"
+    },
+    {
+      "path": "./tsconfig.e2e.json"
     }
-  },
-  "include": [
-    "vendor/**/*.ts",
-    "bin/**/*.ts",
-    "packages/**/*.ts",
-    "packages/**/*.tsx",
-    "test/**/*.ts",
-    "test/**/*.tsx",
-    "scripts/**/*.ts"
-  ],
-  "exclude": ["dist", "node_modules"]
+  ]
 }

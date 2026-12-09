@@ -1,7 +1,7 @@
 import { Service, type Context } from 'mini-harness/cordis';
 import { attachmentLimits, decodedSize } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { Attachment } from '@mini-harness/input/message';
+import type { Attachment } from '@mini-harness/input/message-types';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/stream';
 import { readFailedInput } from '../execution-client.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';

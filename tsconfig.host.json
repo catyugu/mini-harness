@@ -1,9 +1,31 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2024"],
-    "types": ["node"]
+    "tsBuildInfoFile": "dist/.tsbuildinfo/host.tsbuildinfo",
+    "types": [
+      "node"
+    ]
   },
-  "include": ["vendor/**/*.ts", "bin/**/*.ts", "packages/**/src/**/*.ts"],
-  "exclude": ["dist", "node_modules", "packages/**/src/browser/**"]
+  "include": [
+    "vendor/cordis-include/**/*.ts",
+    "bin/**/*.ts",
+    "packages/**/src/**/*.ts",
+    "packages/**/tests/**/*.ts",
+    "test/**/*.ts",
+    "scripts/**/*.ts"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules",
+    "packages/**/src/browser/**",
+    "packages/**/src/shared/**",
+    "packages/client/**/tests/**",
+    "test/browser/**",
+    "test/support/browser.ts"
+  ],
+  "references": [
+    {
+      "path": "./tsconfig.shared.json"
+    }
+  ]
 }

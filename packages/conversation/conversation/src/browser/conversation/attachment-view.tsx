@@ -1,4 +1,4 @@
-import type { StoredAttachment } from '@mini-harness/input/message';
+import type { StoredAttachment } from '@mini-harness/input/message-types';
 import { useEffect, useState } from 'react';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { Icon } from '@mini-harness/ui-components';

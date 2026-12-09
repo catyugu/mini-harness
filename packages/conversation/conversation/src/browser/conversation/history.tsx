@@ -6,7 +6,7 @@ import type { LiveRecord, RunTermination } from '@mini-harness/conversation-exec
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/browser/file-navigation';
 import type { FilePreviewPort, PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
 import { Icon } from '@mini-harness/ui-components';
-import type { StoredAttachment } from '@mini-harness/input/message';
+import type { StoredAttachment } from '@mini-harness/input/message-types';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
 import type {
   MessageContributions,

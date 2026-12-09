@@ -4,6 +4,14 @@ import { Context, Service } from 'mini-harness/cordis';
 import type { SlotOutlet } from '../src/browser/api.ts';
 import { SlotRegistry } from '../src/browser/registry.ts';
 
+declare module '../src/browser/api.ts' {
+  interface SlotMap {
+    'test.actions': { kind: 'list' };
+    'test.body': { kind: 'single' };
+    'test.primary': { kind: 'list' };
+  }
+}
+
 function ViewA() {
   return null;
 }
@@ -25,14 +33,14 @@ function setup() {
 test('slot contributions survive replacement of their outlet owner and follow their caller Fiber', async () => {
   const ctx = setup();
   const contributor = ctx.inject(['miniSlots'], (caller) => {
-    caller.miniSlots.register('sidebar.actions', ViewA, { order: 20 });
+    caller.miniSlots.register('test.actions', ViewA, { order: 20 });
   });
   await contributor;
-  const remove = ctx.miniSlots.register('sidebar.actions', ViewB, { order: 5 });
+  const remove = ctx.miniSlots.register('test.actions', ViewB, { order: 5 });
 
   let outlet!: SlotOutlet;
   const owner = ctx.inject(['miniSlots'], (caller) => {
-    outlet = caller.miniSlots.declare('sidebar.actions', 'list');
+    outlet = caller.miniSlots.declare('test.actions', 'list');
   });
   await owner;
   const selected = outlet.getSnapshot();
@@ -44,7 +52,7 @@ test('slot contributions survive replacement of their outlet owner and follow th
   assert.deepEqual(outlet.getSnapshot(), []);
   assert.ok(selected.every(({ signal }) => signal.aborted));
 
-  const replacement = ctx.miniSlots.declare('sidebar.actions', 'list');
+  const replacement = ctx.miniSlots.declare('test.actions', 'list');
   assert.deepEqual(
     replacement.getSnapshot().map(({ View }) => View),
     [ViewB, ViewA],
@@ -64,18 +72,18 @@ test('slot contributions survive replacement of their outlet owner and follow th
 test('single outlet rejects conflicting owners and contributions at the registration boundary', async () => {
   const ctx = setup();
   const slots = ctx.miniSlots;
-  slots.register('app.body', ViewA);
-  const remove = slots.register('app.body', ViewB);
-  assert.throws(() => slots.declare('app.body', 'single'), /Multiple entries/);
+  slots.register('test.body', ViewA);
+  const remove = slots.register('test.body', ViewB);
+  assert.throws(() => slots.declare('test.body', 'single'), /Multiple entries/);
   remove();
-  const outlet = slots.declare('app.body', 'single');
+  const outlet = slots.declare('test.body', 'single');
   const first = outlet.getSnapshot();
   const [selected] = first;
   assert.ok(selected);
   assert.equal(selected.View, ViewA);
-  assert.throws(() => slots.declare('app.body', 'single'), /Duplicate slot owner/);
-  assert.throws(() => slots.register('app.body', ViewC), /Multiple entries/);
-  assert.throws(() => slots.register('app.body', ViewA), /Conflicting contribution priority/);
+  assert.throws(() => slots.declare('test.body', 'single'), /Duplicate slot owner/);
+  assert.throws(() => slots.register('test.body', ViewC), /Multiple entries/);
+  assert.throws(() => slots.register('test.body', ViewA), /Conflicting contribution priority/);
   assert.equal(outlet.getSnapshot(), first);
   assert.equal(selected.signal.aborted, false);
   await ctx.fiber.dispose();
@@ -84,20 +92,20 @@ test('single outlet rejects conflicting owners and contributions at the registra
 test('priority changes reset only the replaced instance and publish after revocation', async () => {
   const ctx = setup();
   const slots = ctx.miniSlots;
-  const outlet = slots.declare('sidebar.primary', 'list');
-  const removeA = slots.register('sidebar.primary', ViewA, { key: 'action', order: 5 });
-  const removeB = slots.register('sidebar.primary', ViewB, { order: 10 });
+  const outlet = slots.declare('test.primary', 'list');
+  const removeA = slots.register('test.primary', ViewA, { key: 'action', order: 5 });
+  const removeB = slots.register('test.primary', ViewB, { order: 10 });
   const initial = outlet.getSnapshot();
   const [original, other] = initial;
   assert.ok(original && other);
   const notifications: boolean[] = [];
   const unsubscribe = outlet.subscribe(() => notifications.push(original.signal.aborted));
 
-  const removeIgnored = slots.register('sidebar.primary', ViewC, { key: 'action', priority: -1 });
+  const removeIgnored = slots.register('test.primary', ViewC, { key: 'action', priority: -1 });
   assert.equal(outlet.getSnapshot(), initial);
   removeIgnored();
   assert.equal(outlet.getSnapshot(), initial);
-  const removeReplacement = slots.register('sidebar.primary', ViewC, {
+  const removeReplacement = slots.register('test.primary', ViewC, {
     key: 'action',
     order: 20,
     priority: 1,
