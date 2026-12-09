@@ -15,13 +15,23 @@ function setup(ctx: Context) {
     },
     title: ({ path }) => (path === '.' ? 'Files' : (path.split('/').at(-1) ?? path)),
     View({ data: { path, expanded }, scope, signal, active }) {
-      const read = useCallback((path: string, signal: AbortSignal) => readDirectory(ctx, { workspaceId: scope }, path, signal), [scope]);
+      const read = useCallback(
+        (path: string, signal: AbortSignal) => readDirectory(ctx, { workspaceId: scope }, path, signal),
+        [scope],
+      );
       const preview = ctx.get('miniFilePreview');
       return (
         <FileTree
           projections={ctx.miniProjections}
           read={read}
-          preview={preview ? (path) => { if (!signal.aborted) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId: scope, path }); } : undefined}
+          preview={
+            preview
+              ? (path) => {
+                  if (!signal.aborted)
+                    ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId: scope, path });
+                }
+              : undefined
+          }
           name={ctx.miniWorkspaces.find(scope)?.name ?? 'Workspace'}
           workspaceId={scope}
           path={path}
