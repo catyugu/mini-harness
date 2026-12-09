@@ -2,20 +2,10 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "dist/.tsbuildinfo/host-tests.tsbuildinfo",
-    "lib": [
-      "ES2024",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "types": [
-      "node"
-    ]
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"]
   },
-  "include": [
-    "packages/**/tests/**/*.ts",
-    "test/**/*.ts",
-    "scripts/check-package.ts"
-  ],
+  "include": ["packages/**/tests/**/*.ts", "test/**/*.ts", "scripts/check-package.ts"],
   "exclude": [
     "dist",
     "node_modules",
