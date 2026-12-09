@@ -1,21 +1,22 @@
 import type { Context } from 'mini-harness/cordis';
-import { modelCandidates, resolveThinking, selectModel } from '@mini-harness/models/selection';
+import { resolveThinking } from '@mini-harness/models/selection';
 import type { ModelSelectionPolicy } from '@mini-harness/models/api';
 
 const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
-  const choices = modelCandidates(
-    item.model,
-    previous?.model,
-    ctx.get('harnessModelPreference')?.recent() ?? undefined,
-  );
-  let unavailable: string | undefined;
-  if (item.model) {
-    unavailable = 'Unknown model: ' + item.model.provider;
-    if (item.model.id !== undefined) unavailable += '/' + item.model.id;
+  const catalog = ctx.harnessModels;
+  const choice = item.model ?? previous?.model;
+  let binding = choice && catalog.resolve(choice);
+  if (!binding && item.model) {
+    const suffix = item.model.id === undefined ? '' : '/' + item.model.id;
+    return 'Unknown model: ' + item.model.provider + suffix;
   }
-  const binding = selectModel(ctx.harnessModels, choices, unavailable);
-  const thinkingLevel = resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel);
-  return { binding, ...(thinkingLevel === undefined ? {} : { thinkingLevel }) };
+  if (!binding) {
+    const recent = ctx.get('harnessModelPreference')?.recent();
+    if (recent) binding = catalog.resolve(recent);
+  }
+  if (!binding) return 'Configure a model before sending a message';
+  const thinking = resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel);
+  return typeof thinking === 'string' ? thinking : { binding, ...thinking };
 };
 
 export default {

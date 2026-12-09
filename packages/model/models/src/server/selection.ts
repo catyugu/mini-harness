@@ -1,7 +1,5 @@
 import { thinkingPreference } from '../shared/selection.ts';
-import { isThinkingLevel, type ThinkingLevel, type ModelSelection } from '@mini-harness/llm/vocabulary';
-import { DomainError } from '@mini-harness/platform/errors';
-import type { ModelCatalogPort } from './api.ts';
+import { isThinkingLevel, type ThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { NativeMessage } from '@mini-harness/llm/api';
 
 import type { ProviderModel } from '../shared/catalog.ts';
@@ -19,31 +17,17 @@ export function resolveThinking(
   capabilities: ProviderModel,
   explicit?: ThinkingLevel | null,
   inherited?: ThinkingLevel,
-) {
+): Pick<ResolvedModelOptions, 'thinkingLevel'> | string {
   const level = thinkingPreference(explicit, inherited);
-  if (level === undefined || supportsThinking(level, capabilities)) return level;
-  if (explicit !== undefined)
-    throw new DomainError('invalid_input', 'The selected model does not support thinking level: ' + explicit);
+  if (level === undefined) return {};
+  if (supportsThinking(level, capabilities)) return { thinkingLevel: level };
+  if (explicit !== undefined) return 'The selected model does not support thinking level: ' + explicit;
+  return {};
 }
 
-export function selectModel(
-  catalog: ModelCatalogPort,
-  choices: readonly ModelSelection[],
-  unavailable = 'Configure a model before sending a message',
-) {
-  for (const choice of choices) {
-    const resolved = catalog.resolve(choice);
-    if (resolved) return resolved;
-  }
-  throw new DomainError('invalid_input', unavailable);
-}
-
-export function assertImageInput(capabilities: ProviderModel, count: number) {
+export function imageInputError(capabilities: ProviderModel, count: number): string | undefined {
   if (count && !capabilities.input.includes('image'))
-    throw new DomainError(
-      'invalid_input',
-      'The selected model does not support image input. Choose an image-capable model and retry.',
-    );
+    return 'The selected model does not support image input. Choose an image-capable model and retry.';
 }
 
 export function prepareModelMessages(
@@ -61,5 +45,3 @@ export function prepareModelMessages(
     };
   });
 }
-
-export { modelCandidates } from '../shared/selection.ts';

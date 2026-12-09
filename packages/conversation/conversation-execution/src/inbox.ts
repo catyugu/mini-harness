@@ -185,24 +185,16 @@ export class Inbox {
     );
   }
 
-  fail(item: InboxItem, runId: string, error: unknown) {
+  fail(item: InboxItem, runId: string, reason: string) {
     if (this.state.pending.has(item.id))
-      this.append({
-        type: 'fail',
-        id: item.id,
-        runId,
-        reason: error instanceof Error ? error.message : String(error),
-      });
+      this.append({ type: 'fail', id: item.id, runId, reason });
   }
 
-  findValidSteering(runId: string, validate: (item: PreparedInput) => unknown) {
+  findValidSteering(runId: string, check: (item: PreparedInput) => string | undefined) {
     for (let item = this.next('steer'); item; item = this.next('steer')) {
-      try {
-        validate(item);
-        return true;
-      } catch (error) {
-        this.fail(item, runId, error);
-      }
+      const reason = check(item);
+      if (reason === undefined) return true;
+      this.fail(item, runId, reason);
     }
     return false;
   }
