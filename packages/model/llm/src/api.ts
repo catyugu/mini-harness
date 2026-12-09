@@ -312,7 +312,12 @@ export function validateNativeMessage(message: NativeMessage) {
     message.role === 'toolResult' &&
     (typeof message.toolCallId !== 'string' ||
       typeof message.toolName !== 'string' ||
-      !toolResultStates.includes(message.state) || (message.acknowledgedEvents !== undefined && (!Array.isArray(message.acknowledgedEvents) || message.acknowledgedEvents.some((event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string'))))
+      !toolResultStates.includes(message.state) ||
+      (message.acknowledgedEvents !== undefined &&
+        (!Array.isArray(message.acknowledgedEvents) ||
+          message.acknowledgedEvents.some(
+            (event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string',
+          ))))
   )
     throw new Error('Invalid tool result');
 }

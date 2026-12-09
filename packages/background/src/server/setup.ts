@@ -61,10 +61,11 @@ export function setup(ctx: Context) {
           if (action === 'list') return json(work.list(id).map(({ result: _, ...item }) => item));
           if (!workId) throw new DomainError('invalid_input', 'A background work ID is required');
           if (action === 'output') return json(work.output(id, workId, cursor));
-          if (action === 'wait') return {
-            ...json(await work.wait(id, workId, context)),
-            acknowledgedEvents: [{namespace:'background',key:workId + ':settled'}],
-          };
+          if (action === 'wait')
+            return {
+              ...json(await work.wait(id, workId, context)),
+              acknowledgedEvents: [{ namespace: 'background', key: workId + ':settled' }],
+            };
           if (action === 'cancel') work.cancel(id, workId);
           return json(work.status(id, workId));
         },

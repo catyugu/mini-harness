@@ -272,7 +272,9 @@ export function setup(ctx: Context) {
           }
           return {
             ...response({ ...identity, ...result }),
-            ...(ownerId === id ? { acknowledgedEvents: [{namespace: 'subagents',key:selected + ':settled'}] } : {}),
+            ...(ownerId === id
+              ? { acknowledgedEvents: [{ namespace: 'subagents', key: selected + ':settled' }] }
+              : {}),
           };
         },
       }),
