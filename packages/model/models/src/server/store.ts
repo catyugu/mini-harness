@@ -47,8 +47,8 @@ export class ModelStore implements ModelStorePort {
   }
 
   private storedCredential(id: string) {
-    const values = this.credentialValues();
-    return Object.hasOwn(values, id) ? structuredClone(values[id]) : undefined;
+    const record = this.credentialDocument.read(prefix + id);
+    return record === undefined ? undefined : toPiCredential(record);
   }
 
   private writeCredential(id: string, credential: Credential | null) {
@@ -323,6 +323,7 @@ export class ModelStore implements ModelStorePort {
 
   providers(): ProviderInfo[] {
     const defaults = this.defaultProviders();
+    const credentials = this.credentialValues();
     return [...this.effective.values()].map(({ id, name, canSetKey, models, baseUrl, api }) => {
       const builtin = defaults.get(id);
       const override =
@@ -333,7 +334,7 @@ export class ModelStore implements ModelStorePort {
         id,
         name,
         configured: this.status.get(id) ?? false,
-        storedCredential: Object.hasOwn(this.credentialValues(), id),
+        storedCredential: Object.hasOwn(credentials, id),
         canSetKey,
         custom: !builtin,
         baseUrl,
