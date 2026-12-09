@@ -2,11 +2,21 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "dist/.tsbuildinfo/e2e.tsbuildinfo",
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node"]
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "vendor/cordis-runtime/src/index.ts",
+    "vendor/cordis-include/**/*.ts",
+    "bin/**/*.ts",
+    "packages/**/src/**/*.ts",
+    "scripts/**/*.ts",
     "test/browser/**/*.ts",
     "test/support/browser.ts",
     "playwright.config.ts"
@@ -21,5 +31,11 @@
     {
       "path": "./tsconfig.host-tests.json"
     }
+  ],
+  "exclude": [
+    "dist",
+    "node_modules",
+    "packages/**/src/browser/**",
+    "packages/**/src/shared/**"
   ]
 }

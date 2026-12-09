@@ -2,11 +2,21 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "dist/.tsbuildinfo/host-tests.tsbuildinfo",
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node"]
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "vendor/cordis-runtime/src/index.ts",
+    "vendor/cordis-include/**/*.ts",
+    "bin/**/*.ts",
+    "packages/**/src/**/*.ts",
+    "scripts/**/*.ts",
     "packages/**/tests/**/*.ts",
     "test/**/*.ts",
     "scripts/check-package.ts"
@@ -16,7 +26,9 @@
     "node_modules",
     "packages/client/**/tests/**",
     "test/browser/**",
-    "test/support/browser.ts"
+    "test/support/browser.ts",
+    "packages/**/src/browser/**",
+    "packages/**/src/shared/**"
   ],
   "references": [
     {
