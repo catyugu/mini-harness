@@ -2,14 +2,8 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "dist/.tsbuildinfo/host-tests.tsbuildinfo",
-    "lib": [
-      "ES2024",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "types": [
-      "node"
-    ]
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"]
   },
   "include": [
     "vendor/cordis-runtime/src/index.ts",
