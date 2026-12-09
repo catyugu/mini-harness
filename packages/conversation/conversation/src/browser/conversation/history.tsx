@@ -134,7 +134,7 @@ function RecordView({
   );
   const fallback =
     record.kind === 'event' ? (
-      <details className="ui-record ui-disclosure" open>
+      <details className="ui-record ui-disclosure">
         <summary>
           <Icon name="chevron" />
           <span className="ui-record-label">{record.title}</span>
@@ -358,9 +358,9 @@ export function registerHistory(ctx: Context) {
           <article className={notification ? 'async-message-body' : 'message user'}>
             {attachments.length > 0 && (
               <div className="message-attachments" role="group" aria-label="Attachments">
-                {attachments.map((file) => (
+                {attachments.map((file, index) => (
                   <StoredFile
-                    key={file.id}
+                    key={file.id + ':' + index}
                     ctx={ctx}
                     file={file}
                     visit={visit}

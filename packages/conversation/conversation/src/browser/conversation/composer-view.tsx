@@ -14,7 +14,7 @@ import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
-
+import { previewTarget, type PreviewResource } from '@mini-harness/file-preview/browser/api';
 import type { DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
@@ -34,7 +34,7 @@ function DraftFile({
   previewAvailable: boolean;
 }) {
   const { miniComposer: model, miniSelection: selection } = ctx;
-  const scope = selection.scope();
+  const owner = selection.selectedWorkspace;
   const lifetime = useRef<AbortController>(null);
   useLayoutEffect(
     () => () => {
@@ -45,29 +45,27 @@ function DraftFile({
   );
   const size = decodedSize(file.data);
   const readData = useCallback(() => file.data, [file.data]);
+  const resource: PreviewResource = { ...file, kind: 'memory', key: 'draft:' + file.key, size, signal: visit };
   return (
     <div className="attachment">
       <FileAttachment
         file={{ ...file, size }}
         signal={visit}
         readData={readData}
-        popup={undefined}
+        popup={previewTarget(resource, owner).kind === 'tab' ? undefined : 'dialog'}
         open={
           previewAvailable
             ? () =>
                 ctx.get('miniFilePreview')?.open(
                   {
-                    kind: 'memory',
-                    ...file,
-                    key: 'draft:' + file.key,
-                    size,
+                    ...resource,
                     signal: AbortSignal.any([
                       signal,
                       visit,
                       (lifetime.current ??= new AbortController()).signal,
                     ]),
                   },
-                  scope?.workspaceId,
+                  owner,
                 )
             : undefined
         }

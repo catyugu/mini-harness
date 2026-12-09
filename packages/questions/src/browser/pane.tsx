@@ -36,13 +36,11 @@ function QuestionPage({
   index,
   answer,
   setAnswer,
-  hidden,
 }: {
   batch: QuestionBatch;
   index: number;
   answer: Answer | undefined;
   setAnswer(value: Answer | undefined): void;
-  hidden: boolean;
 }) {
   const { text, selection, options, recommended } = batch.questions[index];
   const single = selection === 'single';
@@ -50,7 +48,7 @@ function QuestionPage({
   const customOpen = custom !== undefined;
   const input = useRef<HTMLInputElement>(null);
   return (
-    <fieldset className="question-page ui-stack" hidden={hidden}>
+    <fieldset className="question-page ui-stack">
       <legend>{text}</legend>
       <span className="ui-meta">
         {answer === null ? 'Skipped' : single ? 'Select one answer' : 'Select one or more'}
@@ -193,12 +191,11 @@ export function QuestionPane({
           index={page}
           answer={current}
           setAnswer={setAnswer}
-          hidden={false}
         />
         <p className="hint" role="alert">
           {error}
         </p>
-        <footer className="question-footer ui-row ui-wrap" hidden={false}>
+        <footer className="question-footer ui-row ui-wrap">
           <div className="ui-row ui-wrap">
             <div className="question-navigation ui-row" hidden={single}>
               <IconButton
