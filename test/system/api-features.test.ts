@@ -104,7 +104,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   );
   const bootstrap = await request('/bootstrap');
   assert.equal(JSON.stringify(bootstrap.body).includes('gui-private-key'), false);
-  assert.ok(readFileSync(join(paths.home, 'auth.json'), 'utf8').includes('gui-private-key'));
+  assert.ok(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8').includes('gui-private-key'));
   const { body: session } = await request('/sessions', 'POST', {});
   const png =
     'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPUCIhigAEmBiSAmwMAKdYA2gR3lpgAAAAASUVORK5CYII=';
@@ -183,7 +183,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),
     false,
   );
-  assert.equal(readFileSync(join(paths.home, 'auth.json'), 'utf8').includes('gui-private-key'), false);
+  assert.equal(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8').includes('gui-private-key'), false);
   const afterHistory = await request('/sessions/' + session.id + '/history');
   assert.equal(afterHistory.status, 200);
   assert.deepEqual(afterHistory.body.timeline, history.timeline);

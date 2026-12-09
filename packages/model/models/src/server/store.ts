@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { getSupportedThinkingLevels, type Credential, type CredentialStore } from '@earendil-works/pi-ai';
 import { DomainError } from '@mini-harness/platform/errors';
 import { readJson, writeJson } from '@mini-harness/platform/json';
+import { CredentialDocument } from './credential-document.ts';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
 import {
@@ -23,8 +24,7 @@ import type { CatalogModel, CatalogProvider, ModelStorePort } from './store-api.
 
 export class ModelStore implements ModelStorePort {
   private readonly file: string;
-  private readonly authFile: string;
-  private storedCredentials?: Record<string, Credential>;
+  private readonly credentialDocument: CredentialDocument;
   private defaults = new Set<readonly CatalogProvider[]>();
   private configuration: ProviderConfiguration = { providers: {}, builtins: {} };
   private readonly status = new Map<string, boolean>();
@@ -39,17 +39,11 @@ export class ModelStore implements ModelStorePort {
     private readonly report: (error: unknown) => void = console.warn,
   ) {
     this.file = join(home, 'models.json');
-    this.authFile = join(home, 'auth.json');
+    this.credentialDocument = new CredentialDocument(join(home, '.credentials.yaml'));
   }
 
   private credentialValues() {
-    if (!this.storedCredentials) {
-      const values = readJson<Record<string, Credential>>(this.authFile, {});
-      if (!values || Array.isArray(values) || typeof values !== 'object')
-        throw new Error('Invalid credential store');
-      this.storedCredentials = values;
-    }
-    return this.storedCredentials;
+    return this.credentialDocument.values();
   }
 
   private storedCredential(id: string) {
@@ -58,11 +52,7 @@ export class ModelStore implements ModelStorePort {
   }
 
   private writeCredential(id: string, credential: Credential | null) {
-    const values = { ...this.credentialValues() };
-    if (credential === null) delete values[id];
-    else values[id] = credential;
-    writeJson(this.authFile, values);
-    this.storedCredentials = values;
+    this.credentialDocument.write(id, credential);
   }
 
   readonly credentials: CredentialStore = {
@@ -118,7 +108,7 @@ export class ModelStore implements ModelStorePort {
     return this.enqueue(() => {
       const configuration = parseConfiguration(readJson(this.file, { providers: {} }));
       const providers = this.buildCatalog(configuration);
-      this.storedCredentials = undefined;
+      this.credentialDocument.reload();
       this.publishCatalog(configuration, undefined, providers);
     });
   }
@@ -333,7 +323,7 @@ export class ModelStore implements ModelStorePort {
         id,
         name,
         configured: this.status.get(id) ?? false,
-        storedCredential: Object.hasOwn(this.storedCredentials ?? {}, id),
+        storedCredential: Object.hasOwn(this.credentialValues(), id),
         canSetKey,
         custom: !builtin,
         baseUrl,

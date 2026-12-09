@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parse } from 'yaml';
 import { PiLlm } from '../src/server/pi-adapter.ts';
 import { ModelStore } from '../src/server/store.ts';
 import { createFixturePaths, createMockProvider } from '../../../../test/support/mock-provider.ts';
@@ -162,7 +163,7 @@ test('model discovery prefers the draft key and reuses the saved key for a chang
   const settings = { name: provider.name, models: provider.models };
   await store.saveProvider({ ...connection, ...settings, key: 'saved-key' });
   const configFile = join(paths.home, 'models.json');
-  const authFile = join(paths.home, 'auth.json');
+  const authFile = join(paths.home, '.credentials.yaml');
   const config = readFileSync(configFile, 'utf8');
   const auth = readFileSync(authFile, 'utf8');
   await store.discoverModels(connection, t.signal);
@@ -192,10 +193,10 @@ test('credential updates serialize across providers and survive adapter replacem
     adapter.saveProvider({ id: 'openai', key: 'first-secret' }),
     adapter.saveProvider({ id: 'anthropic', key: 'second-secret' }),
   ]);
-  const saved = JSON.parse(readFileSync(join(paths.home, 'auth.json'), 'utf8'));
-  assert.equal(saved.openai.key, 'first-secret');
-  assert.equal(saved.anthropic.key, 'second-secret');
-  if (process.platform !== 'win32') assert.equal(statSync(join(paths.home, 'auth.json')).mode & 0o777, 0o600);
+  const saved = parse(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8'));
+  assert.equal(saved.records['llm-pi-ai/openai'].key, 'first-secret');
+  assert.equal(saved.records['llm-pi-ai/anthropic'].key, 'second-secret');
+  if (process.platform !== 'win32') assert.equal(statSync(join(paths.home, '.credentials.yaml')).mode & 0o777, 0o600);
   assert.doesNotMatch(JSON.stringify(adapter.providers()), /first-secret|second-secret/);
   const replacement = new ModelStore(paths.home);
   await replacement.refresh();
@@ -204,9 +205,9 @@ test('credential updates serialize across providers and survive adapter replacem
   const openai = replacement.providers().find(({ id }) => id === 'openai');
   assert.ok(openai?.configured && openai.storedCredential);
   await replacement.removeProvider({ id: 'openai' });
-  assert.equal(JSON.parse(readFileSync(join(paths.home, 'auth.json'), 'utf8')).openai, undefined);
+  assert.equal(parse(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8')).records['llm-pi-ai/openai'], undefined);
   assert.equal(
-    JSON.parse(readFileSync(join(paths.home, 'auth.json'), 'utf8')).anthropic.key,
+    parse(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8')).records['llm-pi-ai/anthropic'].key,
     'second-secret',
   );
   await replacement.close();
