@@ -31,7 +31,8 @@ export async function withExecutionInput(
 ): Promise<void> {
   const submissions = new AbortController();
   const signal = AbortSignal.any([submissions.signal, task.signal]);
-  const assertActive = () => signal.throwIfAborted();
+  // Cancellation stops input delivery, not the strategy's final settlement writes.
+  const assertActive = () => submissions.signal.throwIfAborted();
   let pendingRevision = revision;
   const inbox = new Inbox(log);
 
@@ -104,8 +105,7 @@ export async function withExecutionInput(
         const outcome = await atDelivery(async () => {
           if (item && inbox.next(mode)?.id !== item.id) return;
           try {
-            const value = await prepare(input, item?.mode);
-            return value;
+            return await prepare(input, item?.mode);
           } catch (error) {
             signal.throwIfAborted();
             return error instanceof Error ? error : new Error(String(error));

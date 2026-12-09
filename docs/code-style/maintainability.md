@@ -47,6 +47,10 @@ function selectedCount(selectedIds: readonly string[]) {
 
 ## Errors and asynchronous work
 
+- Normalize failures at the owning boundary. Expected domain failures have a stable public code or a typed outcome where the caller must distinguish alternatives. Do not use exception text to decide ordinary control flow.
+- Do not translate programmer errors, consumer callback failures or protocol invariant violations into an unrelated provider failure. Preserve cancellation and the original cause.
+- Cancellation of work and disposal of its owner are distinct: cancellation stops new work, but settlement and cleanup may still require the owner's resources. Dispose only after the required work has settled.
+
 | Rule                                        | Avoid                                                      | Prefer                                                            |
 | ------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
 | Handle errors only with a defined policy.   | `catch {}` or a catch-all fallback                         | Recover a known condition; propagate unexpected errors            |

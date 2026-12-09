@@ -1,5 +1,5 @@
 import type { HistoryEntry } from './message.ts';
-import type { TaskState } from '@mini-harness/tasks/api';
+import { terminal, type TaskState } from '@mini-harness/tasks/state';
 import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
@@ -31,7 +31,7 @@ export interface RunTermination {
 export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'createdAt' | 'finishedAt' | 'error'>;
 
 export const isRunning = (run?: Pick<RunInfo, 'state'>) =>
-  run?.state === 'queued' || run?.state === 'running' || run?.state === 'waiting';
+  run !== undefined && !terminal(run.state);
 
 export type RunHistoryEntry = HistoryEntry | RunTermination;
 

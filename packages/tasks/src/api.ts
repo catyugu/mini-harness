@@ -2,17 +2,8 @@ import type { Context } from 'mini-harness/cordis';
 import type { TaskPool } from './pool.ts';
 export { TaskPool } from './pool.ts';
 
-export type TaskState =
-  | 'queued'
-  | 'running'
-  | 'waiting'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'interrupted';
-
-export const terminal = (state: TaskState) =>
-  state !== 'queued' && state !== 'running' && state !== 'waiting';
+import type { TaskState } from './shared/state.ts';
+export { terminal, type TaskState } from './shared/state.ts';
 
 export interface TaskOptions {
   /** Preallocated ID. Defaults to a generated UUID and must be unique among tasks retained by the runtime. */
