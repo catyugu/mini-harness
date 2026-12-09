@@ -687,7 +687,8 @@ export function apply(ctx) {
   const second = ctx.harnessModels.registerOverride(adapter);
   try {
     assert.equal(ctx.harnessModels.resolve(model), undefined);
-    assert.deepEqual(ctx.harnessModelPreference.recent(), null);
+    assert.deepEqual(ctx.harnessModelPreference.recent(), model);
+    assert.equal((await request('/models')).body.recent, null);
   } finally {
     second();
     first();

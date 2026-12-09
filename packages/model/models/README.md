@@ -4,7 +4,7 @@ Models owns model discovery, the default provider and credential store, and the 
 
 ## Model contributions
 
-[`mini-harness/llm`](../llm/src/api.ts) exposes `ModelSource` and `ModelCatalogPort`. A source lists discoverable models and resolves a choice together with its capabilities; optional `available()` can wait for asynchronous availability information. [`mini-harness/models/catalog`](src/shared/catalog.ts) defines catalog and capability records.
+[`mini-harness/llm`](../llm/src/api.ts) exposes `ModelSource` and `ModelCatalogPort`. A source lists discoverable models and resolves a choice together with its capabilities; optional `available()` can wait for asynchronous availability information. [`mini-harness/llm/vocabulary`](../llm/src/vocabulary.ts) defines model choices and capability records.
 
 Inject `harnessModels` and register a source with its matching [LLM adapter](../llm/README.md):
 
@@ -42,7 +42,7 @@ Saved keys belong to the DSH-style `.credentials.yaml` credential document (`ver
 
 The `model-selection` entry provides `harnessModelSelection` through `ModelSelectionPolicy` from `mini-harness/llm/selection`. Selection prefers explicit options, then the selected branch's model, then the application preference. The policy returns the resolved model binding and thinking level, or a reason why the selection is unavailable. Conversation Execution consumes this policy rather than owning it.
 
-The optional `harnessModelPreference` tracks the recent application choice. It observes `runs/input-accepted` and remembers the effective model only for an explicit user selection; inherited choices and programmatic inputs do not overwrite it. The browser reads the current preference, which the plugin persists as its native Config. The catalog publishes source and adapter changes directly. The preference is available only while its selected model resolves in the application catalog; transient catalog changes do not erase a user choice. Observation failures are logged without failing the committed operation. A rejected preference update leaves the previous accepted choice and does not fail an accepted run.
+The optional `harnessModelPreference` tracks the recent application choice. It observes `runs/input-accepted` and remembers the effective model only for an explicit user selection; inherited choices and programmatic inputs do not overwrite it. The browser reads the current preference, which the plugin persists as its native Config. The catalog publishes source and adapter changes directly. The preference service returns the persisted choice independently of catalog availability. Selection resolves it in the caller's scope, and the model directory presents it only while the choice is visible. Transient catalog changes do not erase a user choice. Observation failures are logged without failing the committed operation. A rejected preference update leaves the previous accepted choice and does not fail an accepted run.
 
 ## Verification
 

@@ -30,14 +30,13 @@ export interface ProviderAdministrationPort {
   discoverModels(input: unknown, signal: AbortSignal): Promise<ProviderModelDefinition[]>;
 }
 
-export interface ModelStorePort extends ModelSource, ProviderAdministrationPort {
-  available(): Promise<ModelSummary[]>;
+export type ModelStorePort = ModelSource & ProviderAdministrationPort & {
   requestModel(choice: ModelChoice): { provider: CatalogProvider; model: CatalogModel } | undefined;
   readonly credentials: CredentialStore;
   resolveReference(ref: string): string | undefined;
   apiKey(provider: CatalogProvider): Promise<string | undefined>;
   registerDefaults(providers: readonly CatalogProvider[]): Promise<() => Promise<void>>;
-}
+};
 
 declare module 'mini-harness/cordis' {
   interface Context {
