@@ -564,8 +564,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
           const effective = candidateRows.get(id);
           if (isDeepStrictEqual(prior, next)) continue;
           if (!next || !effective) {
-            if (next !== effective)
-              throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
+            if (next !== effective) throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
             continue;
           }
           const keys = new Set([...Object.keys(prior ?? effective), ...Object.keys(next)]);
