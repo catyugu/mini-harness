@@ -1,3 +1,4 @@
+import type { Context } from 'mini-harness/cordis';
 import type { ModelChoice, ThinkingLevel, ToolSchema } from './shared/vocabulary.ts';
 import {
   validateNativeMessage,
@@ -119,7 +120,7 @@ export interface LlmAdapter {
   classifyError?(error: unknown): ModelErrorKind | undefined;
 }
 
-import type { ModelSelection, ModelSummary, ProviderModel } from './shared/vocabulary.ts';
+import type { ModelOptions, ModelSelection, ModelSummary, ProviderModel, ResolvedModelOptions } from './shared/vocabulary.ts';
 
 export interface ResolvedModel {
   model: ModelChoice;
@@ -154,11 +155,25 @@ export interface ModelCatalogPort {
   ): () => void;
 }
 
+/** Return the selected binding and effective options, or a reason why selection is unavailable. */
+export type ModelSelectionPolicy = (
+  scope: Context,
+  requested: ModelOptions,
+  previous: ResolvedModelOptions | undefined,
+) => { binding: ModelBinding; thinkingLevel?: ThinkingLevel } | string;
+
+export interface ModelPreference {
+  recent(): ModelChoice | null;
+}
+
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessModels: ModelCatalogPort;
+    harnessModelPreference: ModelPreference;
+    harnessModelSelection: ModelSelectionPolicy;
   }
   interface Events {
+    'models/recent-changed'(): void;
     'models/source-changed'(kind: 'catalog' | 'auth'): void | Promise<void>;
     'models/catalog-changed'(): void | Promise<void>;
     'models/auth-changed'(): void | Promise<void>;

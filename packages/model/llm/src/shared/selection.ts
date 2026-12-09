@@ -1,25 +1,12 @@
-import type { Context } from 'mini-harness/cordis';
-import type { ModelBinding, NativeMessage } from '../api.ts';
+import type { NativeMessage } from './message.ts';
 import {
   isThinkingLevel,
   type ModelChoice,
-  type ModelOptions,
   type ModelSelection,
   type ProviderModel,
   type ResolvedModelOptions,
   type ThinkingLevel,
 } from './vocabulary.ts';
-
-/** Return the selected binding and effective options, or a reason why selection is unavailable. */
-export type ModelSelectionPolicy = (
-  scope: Context,
-  requested: ModelOptions,
-  previous: ResolvedModelOptions | undefined,
-) => { binding: ModelBinding; thinkingLevel?: ThinkingLevel } | string;
-
-export interface ModelPreference {
-  recent(): ModelChoice | null;
-}
 
 export function modelCandidates(
   requested: ModelSelection | undefined,
@@ -81,14 +68,4 @@ export function prepareModelMessages(
       ),
     };
   });
-}
-
-declare module 'mini-harness/cordis' {
-  interface Context {
-    harnessModelPreference: ModelPreference;
-    harnessModelSelection: ModelSelectionPolicy;
-  }
-  interface Events {
-    'models/recent-changed'(): void;
-  }
 }

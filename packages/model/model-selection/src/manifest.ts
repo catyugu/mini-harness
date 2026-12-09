@@ -1,5 +1,6 @@
+import type { ModelSelectionPolicy } from '@mini-harness/llm/api';
 import type { Context } from 'mini-harness/cordis';
-import { modelCandidates, resolveThinking, type ModelSelectionPolicy } from '@mini-harness/llm/selection';
+import { modelCandidates, resolveThinking } from '@mini-harness/llm/selection';
 
 const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
   const choices = modelCandidates(
