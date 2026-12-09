@@ -8,7 +8,7 @@ open or write session files.
 
 [Session FS](../packages/session/session-fs/README.md) is the default persistence provider. [Sessions](../packages/session/sessions/README.md) owns conversation and record semantics across providers.
 
-`~/.mini-harness/sessions.json` is the version 2 conversation catalog. Each record
+`~/.mini-harness/sessions.json` is the version 3 conversation catalog. Each record
 contains `id`, `workspaceId`, `ownerId`, `origin`, `title`, `titleSource` and `createdAt`.
 `ownerId` identifies the owning conversation in the same workspace. It controls scope inheritance and recursive deletion.
 `origin` is immutable provenance for a fork and holds the source `sessionId` and `entryId`. A null entry ID denotes empty history. The source may be deleted after creation.
@@ -20,7 +20,7 @@ inside managed storage; symlinked directories, symlinked files, aliased hardlink
 and files replaced while open are rejected. New directories use mode `0700` and
 new log files use `0600` where supported.
 
-Sessions stores original uploads under `<application-home>/attachments/<conversation-id>/<sha256>`, independently of the history provider. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
+Sessions stores original uploads under `<application-home>/attachments/<conversation-id>/<sha256>`, independently of the history provider. Catalog version 3 requires this layout; version 2 is rejected without modifying the old catalog or files. No migration is provided. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
 
 Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 3 `session` header specifies the JSONL format. Every later line contains a
 native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a

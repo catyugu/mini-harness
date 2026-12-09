@@ -28,8 +28,7 @@ test('explicit reads use native paths while searches and writes use the workspac
   });
   const binding = {
     cwd,
-    access: () => workspace,
-    explicit: () => explicitFileReader(access, cwd),
+    access: () => ({ rooted: workspace, explicit: explicitFileReader(access, cwd) }),
     changed() {},
   };
   const execute = (name: keyof typeof fileTools, value: object, assertAllowed = () => {}) => {

@@ -23,24 +23,24 @@ const record = (workspaceId: string | null, overrides: Partial<SessionRecord> = 
 test('catalog startup rejects old formats, invalid identity and ownership, and malformed cleanup', (t) => {
   const paths = sessionPaths(t);
   const persistence = new MemorySessionPersistence();
-  const previous = { version: 1, sessions: [record(null)] };
+  const previous = { version: 2, sessions: [record(null)] };
   persistence.commitCatalog(previous as unknown as SessionCatalog);
   assert.throws(
     () => new SessionRegistry(new Context(), persistence, paths),
     /Unsupported conversation catalog version/,
   );
   assert.deepEqual(persistence.loadCatalog(), previous);
-  persistence.commitCatalog({ version: 2, sessions: [record(null), record(null)] });
+  persistence.commitCatalog({ version: 3, sessions: [record(null), record(null)] });
   assert.throws(() => new SessionRegistry(new Context(), persistence, paths), /Invalid conversation index/);
   persistence.commitCatalog({
-    version: 2,
+    version: 3,
     sessions: [record(null, { ownerId: '22222222-2222-4222-8222-222222222222' })],
   });
   assert.throws(
     () => new SessionRegistry(new Context(), persistence, paths),
     /Invalid conversation ancestry/,
   );
-  persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)] });
+  persistence.commitCatalog({ version: 3, sessions: [record(null)], pendingCleanup: [record(null)] });
   assert.throws(
     () => new SessionRegistry(new Context(), persistence, paths),
     /Invalid session cleanup journal/,
@@ -64,7 +64,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
     }
   }
   const persistence = new InterruptedRemoval();
-  persistence.commitCatalog({ version: 2, sessions: [parent, child, unrelated] });
+  persistence.commitCatalog({ version: 3, sessions: [parent, child, unrelated] });
   const bytes = Buffer.from('attachment awaiting cleanup');
   const id = createHash('sha256').update(bytes).digest('hex');
   const ctx = new Context();
@@ -84,7 +84,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   assert.deepEqual(restored.list(), [unrelated]);
   assert.deepEqual(forgotten, ['session:' + parent.id, 'session:' + child.id]);
   assert.equal(existsSync(directory), false);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [unrelated] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 3, sessions: [unrelated] });
 });
 
 test('an uncertain write suppresses the commit and recovers the persisted leaf on reopen', async (t) => {
@@ -237,14 +237,14 @@ test('fresh initialization publishes committed records and original uploads toge
     );
 
   await assert.rejects(create(Buffer.from('incorrect upload')), /Invalid attachment content identity/);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 3, sessions: [owner] });
   assert.deepEqual(publications, []);
 
   const child = await create(bytes);
   assert.equal(child.origin, null);
   assert.equal(child.ownerId, owner.id);
   assert.deepEqual(publications, [{ id: child.id, data: 'initial', bytes }]);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [owner, child] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 3, sessions: [owner, child] });
   assert.deepEqual(
     sessions.inspectLog(child.id, (log) => log.branch()),
     [],
@@ -332,7 +332,7 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   await assert.rejects(createFork(), /Could not persist the conversation snapshot/);
   assert.ok(destination);
   assert.deepEqual(persistence.readHistory(destination), []);
-  assert.deepEqual(persistence.loadCatalog(), { version: 2, sessions: [source] });
+  assert.deepEqual(persistence.loadCatalog(), { version: 3, sessions: [source] });
   assert.deepEqual(published, []);
   assert.deepEqual(forgotten, []);
 

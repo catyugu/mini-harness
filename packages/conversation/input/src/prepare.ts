@@ -35,14 +35,13 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
     total += bytes.length;
     if (total > attachmentLimits.totalBytes || bytes.length > attachmentLimits.fileBytes)
       throw new DomainError('invalid_input', 'Attachments exceed 6 MiB per file or 12 MiB per message');
+    const image = detectImageMimeType(bytes);
+    if (!image && imageMimeType.test(file.mimeType))
+      throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
     const id = attachmentId(bytes);
     files.push({ id, bytes });
-    metadata.push({ name: file.name, mimeType: file.mimeType, id, size: bytes.length });
-    if (imageMimeType.test(file.mimeType)) {
-      if (detectImageMimeType(bytes) !== file.mimeType)
-        throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
-      images.push({ type: 'image', mimeType: file.mimeType, data: file.data });
-    }
+    metadata.push({ name: file.name, mimeType: image ?? file.mimeType, id, size: bytes.length });
+    if (image) images.push({ type: 'image', mimeType: image, data: file.data });
   }
   const index = metadata.map(({ name, id }) => '- ' + JSON.stringify(name) + ' — ' + id).join('\n');
   return {

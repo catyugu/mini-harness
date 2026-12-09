@@ -6,7 +6,7 @@ export type { SessionEntry, SessionRecord };
 
 export type SessionIdentity = Pick<SessionRecord, 'id' | 'workspaceId'>;
 
-export const sessionCatalogVersion = 2;
+export const sessionCatalogVersion = 3;
 
 export interface SessionCatalog {
   readonly version: typeof sessionCatalogVersion;

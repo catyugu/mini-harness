@@ -30,8 +30,7 @@ function textFile(bytes: Buffer) {
 
 interface FileToolBinding {
   cwd: string;
-  access(): RootedFileAccess;
-  explicit(): FileReader;
+  access(): { rooted: RootedFileAccess; explicit: FileReader };
   changed(): void;
 }
 
@@ -49,7 +48,7 @@ async function readSource(files: FileReader, path: string, signal: AbortSignal) 
 }
 
 export const fileTools = {
-  read: ({ explicit }: FileToolBinding) =>
+  read: ({ access }: FileToolBinding) =>
     defineTool({
       name: 'read',
       access: 'always',
@@ -60,7 +59,7 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute({ path, offset = 1, limit = 2000 }, { signal }) {
-        const bytes = await readSource(explicit(), path, signal);
+        const bytes = await readSource(access().explicit, path, signal);
         signal.throwIfAborted();
         const lines = textFile(bytes).split('\n');
         if (offset > lines.length) throw new Error('Offset exceeds file length (' + lines.length + ' lines)');
@@ -74,7 +73,7 @@ export const fileTools = {
         );
       },
     }),
-  read_image: ({ explicit }: FileToolBinding) =>
+  read_image: ({ access }: FileToolBinding) =>
     defineTool({
       name: 'read_image',
       access: 'always',
@@ -82,7 +81,7 @@ export const fileTools = {
       description: 'Read a PNG, JPEG, GIF or WebP image file.',
       parameters: Type.Object({ path: pathSchema }, { additionalProperties: false }),
       async execute({ path }, { signal }) {
-        const bytes = await readSource(explicit(), path, signal);
+        const bytes = await readSource(access().explicit, path, signal);
         signal.throwIfAborted();
         const mimeType = detectImageMimeType(bytes);
         if (!mimeType) throw new DomainError('invalid_input', 'Unsupported image format');
@@ -105,7 +104,7 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute({ path, content }, { signal, assertAllowed }) {
-        const files = access();
+        const files = access().rooted;
         assertAllowed();
         try {
           await files.mkdir(dirname(resolve(cwd, path)));
@@ -142,7 +141,7 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute({ path, edits }, { signal, assertAllowed }) {
-        const files = access();
+        const files = access().rooted;
         signal.throwIfAborted();
         let text = textFile(await readLimited(files, path, undefined, signal));
         for (const { oldText, newText } of edits) {
@@ -158,7 +157,7 @@ export const fileTools = {
         return textResult(`Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} to ${path}`);
       },
     }),
-  ls: ({ explicit }: FileToolBinding) =>
+  ls: ({ access }: FileToolBinding) =>
     defineTool({
       name: 'ls',
       access: 'always',
@@ -169,7 +168,7 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute({ path = '.', limit = 2000 }, { signal }) {
-        const files = explicit();
+        const files = access().explicit;
         signal.throwIfAborted();
         const entries = await files.entries(path, signal);
         signal.throwIfAborted();
@@ -198,7 +197,7 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute({ pattern, path = '.', limit = 1000 }, { signal }) {
-        const files = access();
+        const files = access().rooted;
         signal.throwIfAborted();
         const matches = await new FileSearch(cwd, files).find(pattern, path, limit, signal);
         signal.throwIfAborted();
@@ -226,7 +225,7 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute(input, { signal }) {
-        const files = access();
+        const files = access().rooted;
         signal.throwIfAborted();
         const { matches, limited } = await new FileSearch(cwd, files).grep(input, signal);
         return textResult(

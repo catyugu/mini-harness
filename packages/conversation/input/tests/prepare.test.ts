@@ -7,15 +7,16 @@ test('attachments enforce encoding, format and byte limits without creating file
     'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPUCIhigAEmBiSAmwMAKdYA2gR3lpgAAAAASUVORK5CYII=';
   const gif = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   const prepared = prepareInput('', [
-    { name: 'one.png', mimeType: 'image/png', data: png },
+    { name: 'one.png', mimeType: 'application/octet-stream', data: png },
     { name: 'notes.md', mimeType: 'text/plain', data: Buffer.from('An attached note').toString('base64') },
-    { name: 'two.gif', mimeType: 'image/gif', data: gif },
+    { name: 'two.gif', mimeType: 'image/png', data: gif },
   ]);
   assert.equal(prepared.original.userText, '');
   assert.deepEqual(prepared.images, [
     { type: 'image', mimeType: 'image/png', data: png },
     { type: 'image', mimeType: 'image/gif', data: gif },
   ]);
+  assert.deepEqual(prepared.original.attachments.map(({ mimeType }) => mimeType), ['image/png', 'text/plain', 'image/gif']);
   assert.doesNotMatch(prepared.text, /An attached note/);
   let previous = -1;
   for (const { name, id } of prepared.original.attachments) {

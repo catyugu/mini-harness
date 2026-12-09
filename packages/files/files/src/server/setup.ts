@@ -17,15 +17,16 @@ export function setup(ctx: Context) {
       name,
       resolve(id, caller) {
         const cwd = sessions.workingDirectory(id);
-        const access = () => {
-          const files = caller.get('harnessFileAccess');
-          if (!files) throw new DomainError('unavailable', 'File access is unavailable');
-          return files;
-        };
         return bind({
           cwd,
-          access: () => rootedFileAccess(access(), cwd, { exclude: (path) => containsPath(state, path) }),
-          explicit: () => explicitFileReader(access(), cwd),
+          access() {
+            const files = caller.get('harnessFileAccess');
+            if (!files) throw new DomainError('unavailable', 'File access is unavailable');
+            return {
+              rooted: rootedFileAccess(files, cwd, { exclude: (path) => containsPath(state, path) }),
+              explicit: explicitFileReader(files, cwd),
+            };
+          },
           changed: () => {
             const workspaceId = sessions.get(id)?.workspaceId;
             if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
