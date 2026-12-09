@@ -75,7 +75,7 @@ export function recoverInput(registry: Sessions, run: RunInfo): RetryInput | und
     message: original.userText,
     attachments,
     missing,
-    model,
-    thinkingLevel,
+    ...(model === undefined ? {} : { model }),
+    ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
   };
 }

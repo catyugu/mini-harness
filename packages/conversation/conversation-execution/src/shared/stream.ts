@@ -103,15 +103,15 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
       streams ? { ...event.record, streams } : event.record,
     );
   } else {
-    if (index < 0) throw new Error('Record has not been opened: ' + id);
     const record = next[index];
+    if (!record) throw new Error('Record has not been opened: ' + id);
     const streams = record.streams ?? {};
     next[index] = {
       ...record,
       streams: {
         ...streams,
         [event.channel]: (
-          (Object.hasOwn(streams, event.channel) ? streams[event.channel] : '') + event.text
+          (Object.hasOwn(streams, event.channel) ? streams[event.channel] ?? '' : '') + event.text
         ).slice(-1048576),
       },
     };

@@ -174,11 +174,11 @@ export class ConversationExecution implements ConversationExecutionPort {
       sessionId: id,
       state,
       createdAt,
-      startedAt,
-      finishedAt,
-      error,
+      ...(startedAt === undefined ? {} : { startedAt }),
+      ...(finishedAt === undefined ? {} : { finishedAt }),
+      ...(error === undefined ? {} : { error }),
       inputEntryId: run.inputEntryId,
-      answerEntryId: run.answerEntryId,
+      ...(run.answerEntryId === undefined ? {} : { answerEntryId: run.answerEntryId }),
       sequence: run.sequence,
     };
   }
@@ -613,11 +613,8 @@ export class ConversationExecution implements ConversationExecutionPort {
   snapshot(id: string) {
     const active = this.activeRuns.get(id);
     const history = this.projectHistory(id);
-    return {
-      ...history,
-      ...(active?.activity() ?? { partial: '', records: [] }),
-      run: this.info(id),
-    };
+    const run = this.info(id);
+    return { ...history, ...(active?.activity() ?? { partial: '', records: [] }), ...(run ? { run } : {}) };
   }
 
   private settlement(id: string, runId: string) {
@@ -628,7 +625,8 @@ export class ConversationExecution implements ConversationExecutionPort {
   result(id: string, runId: string) {
     const run = this.settlement(id, runId);
     if (!run) return;
-    return { run, answer: runAnswer(this.registry, run) };
+    const answer = runAnswer(this.registry, run);
+    return answer === undefined ? { run } : { run, answer };
   }
 
   watch(id: string, runId: string, after: number, emit: (event: RunEvent) => void, end?: () => void) {
