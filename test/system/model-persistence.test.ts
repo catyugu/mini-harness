@@ -178,11 +178,20 @@ test('provider administration preserves expressions through edits, model reorder
   writeModelConfiguration(paths.home, config);
   const file = fixtureProfileFile(paths.home);
   const source = readFileSync(file, 'utf8')
-    .replace('baseUrl: ' + mock.url, 'baseUrl: !!js ' + JSON.stringify(JSON.stringify(mock.url)) + ' # Keep endpoint')
+    .replace(
+      'baseUrl: ' + mock.url,
+      'baseUrl: !!js ' + JSON.stringify(JSON.stringify(mock.url)) + ' # Keep endpoint',
+    )
     .replace('name: Mock Model', 'name: !!js ' + JSON.stringify(JSON.stringify('Mock Model')))
-    .replace(/^( +)apiKeyEnv: LOCAL_MOCK_API_KEY$/m, (_, indent: string) =>
-      indent + 'apiKeyEnv: !!js ' + JSON.stringify(JSON.stringify('LOCAL_MOCK_API_KEY')) +
-      '\n' + indent + 'headers: !!js \'({ "X-Test": harnessCredentials.resolve("LOCAL_MOCK_API_KEY") })\'',
+    .replace(
+      /^( +)apiKeyEnv: LOCAL_MOCK_API_KEY$/m,
+      (_, indent: string) =>
+        indent +
+        'apiKeyEnv: !!js ' +
+        JSON.stringify(JSON.stringify('LOCAL_MOCK_API_KEY')) +
+        '\n' +
+        indent +
+        'headers: !!js \'({ "X-Test": harnessCredentials.resolve("LOCAL_MOCK_API_KEY") })\'',
     );
   assert.equal((source.match(/!!js/g) ?? []).length, 4);
   writeAtomic(file, source);
@@ -194,7 +203,10 @@ test('provider administration preserves expressions through edits, model reorder
   });
   await runtime.start();
   const store = runtime.ctx.harnessModelStore;
-  const provider = expectPresent(store.providers().find(({ id }) => id === 'local-mock'), 'local mock');
+  const provider = expectPresent(
+    store.providers().find(({ id }) => id === 'local-mock'),
+    'local mock',
+  );
   await Promise.all([
     store.saveProvider({
       id: provider.id,
@@ -217,9 +229,15 @@ test('provider administration preserves expressions through edits, model reorder
     'reopened local mock',
   );
   assert.equal(reopened.name, 'Renamed provider');
-  assert.deepEqual(reopened.models.map(({ id, name }) => [id, name]), [
-    ['second-model', 'Second Model'],
-    ['mock-model', 'Mock Model'],
-  ]);
-  assert.equal(await sendRun(runtime.ctx, (await runtime.ctx.harnessSessions.create()).id, 'After provider edit'), 'Mock response');
+  assert.deepEqual(
+    reopened.models.map(({ id, name }) => [id, name]),
+    [
+      ['second-model', 'Second Model'],
+      ['mock-model', 'Mock Model'],
+    ],
+  );
+  assert.equal(
+    await sendRun(runtime.ctx, (await runtime.ctx.harnessSessions.create()).id, 'After provider edit'),
+    'Mock response',
+  );
 });

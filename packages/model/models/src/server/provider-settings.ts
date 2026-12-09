@@ -165,10 +165,13 @@ export function parseOverride(value: unknown): ProviderOverride {
     ...(entry.models === undefined
       ? {}
       : {
-          models: parseModels(entry.models, ({ templateId, ...model }): ProviderModelDefinition => ({
-            ...parseModel(model),
-            ...(templateId === undefined ? {} : { templateId: modelId(templateId) }),
-          })),
+          models: parseModels(
+            entry.models,
+            ({ templateId, ...model }): ProviderModelDefinition => ({
+              ...parseModel(model),
+              ...(templateId === undefined ? {} : { templateId: modelId(templateId) }),
+            }),
+          ),
         }),
   };
 }
