@@ -270,6 +270,68 @@ test('native patches replace group children, preserve expressions and serialize 
   }
 });
 
+test('YAML aliases are independent declarations when edited or removed', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mini-harness-alias-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
+  ensurePaths(paths);
+  const directory = initializeProfile('alias', paths);
+  const file = join(directory, 'cordis.patch.yml');
+  writeAtomic(join(directory, 'fixture.mjs'), 'export default () => {};');
+  writeAtomic(file, `- insert:
+    - id: original
+      name: ./fixture.mjs
+      config: &shared
+        value: !!js "'initial'"
+        untouched: 1
+    - id: consumer
+      name: ./fixture.mjs
+      config: *shared
+    - id: another
+      name: ./fixture.mjs
+      config: *shared
+    - id: group
+      name: cordis:group
+      group: true
+      config: &children
+        - id: child
+          name: ./fixture.mjs
+          config: *shared
+- id: group
+  config: *children
+`);
+  const app = await bootProfile('alias', paths, launch);
+  try {
+    const { harnessProfile: profile, harnessLoader: loader } = app.ctx;
+    const config = (id: string) => loader.get(id)?.fiber?.effectiveConfig;
+    await profile.editConfig('consumer', (raw) => ({ ...raw, untouched: 2 }));
+    assert.deepEqual(config('consumer'), { value: 'initial', untouched: 2 });
+    assert.deepEqual(config('original'), { value: 'initial', untouched: 1 });
+    assert.match(readFileSync(file, 'utf8'), /config: \\*shared/);
+    await profile.editConfig('original', (raw) => ({ ...raw, untouched: 3 }));
+    assert.deepEqual(config('original'), { value: 'initial', untouched: 3 });
+    assert.deepEqual(config('another'), { value: 'initial', untouched: 1 });
+    await profile.editConfig('child', (raw) => ({ ...raw, untouched: 4 }));
+    assert.deepEqual(config('group/child'), { value: 'initial', untouched: 4 });
+    await profile.remove(['original', 'child']);
+    assert.equal(loader.get('original'), undefined);
+    assert.equal(loader.get('group/child'), undefined);
+    assert.deepEqual(config('another'), { value: 'initial', untouched: 1 });
+    assert.match(readFileSync(file, 'utf8'), /!!js/);
+  } finally {
+    await app.close();
+  }
+  const reopened = await bootProfile('alias', paths, launch);
+  try {
+    assert.equal(reopened.ctx.harnessLoader.get('group/child'), undefined);
+    assert.deepEqual(reopened.ctx.harnessLoader.get('another')?.fiber?.effectiveConfig, {
+      value: 'initial', untouched: 1,
+    });
+  } finally {
+    await reopened.close();
+  }
+});
+
 test('a third-party plugin uses tools, models and subprocesses from a Profile without Pi or Sessions', async (t) => {
   const mock = await createMockProvider();
   const { paths, root } = createFixturePaths(mock.url);

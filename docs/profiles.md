@@ -113,6 +113,6 @@ The package command accepts update, remove, local directories, tarballs and stan
 
 ## Live configuration
 
-The Profile reconciles candidate patches before atomically writing its user patch document. It edits the effective key's owning user declaration, or adds an override for an inherited declaration. Unrelated declarations, comments and expressions are preserved. A failed candidate retains the prior runtime and file. Home and CLI layers are never written by a Profile edit; a conflicting higher-priority override rejects the edit. Manual file changes take effect on the next launch.
+The Profile reconciles candidate patches before atomically writing its user patch document. It edits the effective key's owning user declaration, or adds an override for an inherited declaration. Unrelated declarations, comments and expressions are preserved. YAML aliases are read as values: editing one declaration detaches it from shared anchors, without modifying other declarations. A failed candidate retains the prior runtime and file. Home and CLI layers are never written by a Profile edit; a conflicting higher-priority override rejects the edit. Manual file changes take effect on the next launch.
 
 Native `internal/update` handlers can apply or reject a candidate. Otherwise Cordis restarts the affected activation and manages its dependent consumers.
