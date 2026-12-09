@@ -29,12 +29,13 @@ test('attachments enforce encoding, format and byte limits without creating file
     { type: 'image', mimeType: 'image/gif', data: gif },
   ]);
   assert.doesNotMatch(prepared.text, /An attached note/);
-  const [header, ...index] = prepared.text.split('\n');
-  assert.equal(header, 'Attachments (upload order):');
-  assert.deepEqual(
-    index.map((line) => JSON.parse(line)),
-    prepared.original.attachments,
-  );
+  let previous = -1;
+  for (const { name, id } of prepared.original.attachments) {
+    const position = prepared.text.indexOf(name);
+    assert.ok(position > previous);
+    assert.ok(prepared.text.indexOf(id, position) > position);
+    previous = position;
+  }
   assert.throws(
     () => prepareInput('a', [{ name: 'fake.png', mimeType: 'image/png', data: 'eA==' }]),
     /Invalid image/,
@@ -47,7 +48,7 @@ test('attachments enforce encoding, format and byte limits without creating file
     { name: 'b.pdf', mimeType: 'application/pdf', data: Buffer.from([0, 1, 2]).toString('base64') },
   ]);
   assert.equal(binary.original.userText, 'a');
-  assert.match(binary.text, /"name":"b.pdf"/);
+  assert.match(binary.text, /b\.pdf/);
   assert.deepEqual(binary.files[0].bytes, Buffer.from([0, 1, 2]));
   assert.throws(() => prepareInput('a', new Array(9).fill({})), /eight/);
 });

@@ -4,7 +4,8 @@ import { Type } from 'typebox';
 import { defineTool, type ToolDefinition, type ToolResult } from '@mini-harness/tools/api';
 import { FileTypeError, type FileReader, type RootedFileAccess } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
-import { WorkspaceSearch, readLimited } from './search.ts';
+import { detectImageMimeType } from '@mini-harness/platform/media';
+import { FileSearch, readLimited } from './search.ts';
 
 const outputLimit = 48 * 1024;
 const pathSchema = Type.String({ minLength: 1, maxLength: 4096 });
@@ -25,15 +26,6 @@ function textFile(bytes: Buffer) {
   } catch {
     throw new Error('Only UTF-8 text files can be read or edited as text');
   }
-}
-
-function imageType(prefix: Buffer) {
-  if (prefix.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) return 'image/png';
-  if (prefix.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))) return 'image/jpeg';
-  if (/^GIF8[79]a/.test(prefix.toString('ascii', 0, 6))) return 'image/gif';
-  if (prefix.toString('ascii', 0, 4) === 'RIFF' && prefix.toString('ascii', 8, 12) === 'WEBP')
-    return 'image/webp';
-  return null;
 }
 
 interface FileToolBinding {
@@ -92,7 +84,7 @@ export const fileTools = {
       async execute({ path }, { signal }) {
         const bytes = await readSource(explicit(), path, signal);
         signal.throwIfAborted();
-        const mimeType = imageType(bytes);
+        const mimeType = detectImageMimeType(bytes);
         if (!mimeType) throw new DomainError('invalid_input', 'Unsupported image format');
         if (bytes.length > 6 * 1024 * 1024) throw new Error('Image exceeds the 6 MiB input limit');
         return {
@@ -208,7 +200,7 @@ export const fileTools = {
       async execute({ pattern, path = '.', limit = 1000 }, { signal }) {
         const files = access();
         signal.throwIfAborted();
-        const matches = await new WorkspaceSearch(cwd, files).find(pattern, path, limit, signal);
+        const matches = await new FileSearch(cwd, files).find(pattern, path, limit, signal);
         signal.throwIfAborted();
         return textResult(matches.join('\n') || 'No matches found');
       },
@@ -236,7 +228,7 @@ export const fileTools = {
       async execute(input, { signal }) {
         const files = access();
         signal.throwIfAborted();
-        const { matches, limited } = await new WorkspaceSearch(cwd, files).grep(input, signal);
+        const { matches, limited } = await new FileSearch(cwd, files).grep(input, signal);
         return textResult(
           (matches.join('\n') || 'No matches found') + (limited ? '\n[Results limited]' : ''),
         );

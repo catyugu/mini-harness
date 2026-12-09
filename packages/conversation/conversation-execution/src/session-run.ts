@@ -83,7 +83,7 @@ async function runAgent(
       source: origin.source,
       signal,
       original: item.original,
-      cwd: sessions.workspacePath(id),
+      cwd: sessions.workingDirectory(id),
     };
     const sender = origin.senderSessionId ? ' from session ' + origin.senderSessionId : '';
     const taskRef = origin.taskId ? ' (task ' + origin.taskId + ')' : '';
@@ -120,7 +120,7 @@ async function runAgent(
     const current = transcriptSelection(log);
     if (!current) throw new Error('Configure a model before sending a message');
     const { model, thinkingLevel } = current;
-    const cwd = sessions.workspacePath(id);
+    const cwd = sessions.workingDirectory(id);
     const step: StepContext = { sessionId: id, turn, cwd, model, signal };
     const binding = models.resolve(model);
     if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
@@ -141,17 +141,7 @@ async function runAgent(
       label,
       metadata,
     }));
-    const prompt = await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal });
-    const directory = sessions.attachmentDirectory(id);
-    const systemPrompt = [
-      prompt,
-      directory &&
-        'Original uploads are stored in ' +
-          JSON.stringify(directory) +
-          '. Each attachment index ID is its filename in this directory. Use ordinary filesystem paths. Do not modify the original uploads.',
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+    const systemPrompt = (await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
     const messages = await projectMessages(modelMessages(log), signal);
     const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));

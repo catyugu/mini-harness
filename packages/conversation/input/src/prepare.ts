@@ -1,6 +1,7 @@
 import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import { attachmentId, type SessionAttachment } from '@mini-harness/sessions/persistence';
 import { DomainError } from '@mini-harness/platform/errors';
+import { detectImageMimeType } from '@mini-harness/platform/media';
 import type { Attachment, StoredAttachment } from './message.ts';
 
 import { attachmentLimits, imageMimeType } from './shared/attachment.ts';
@@ -38,23 +39,19 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
     files.push({ id, bytes });
     metadata.push({ name: file.name, mimeType: file.mimeType, id, size: bytes.length });
     if (imageMimeType.test(file.mimeType)) {
-      const valid =
-        file.mimeType === 'image/png'
-          ? bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
-          : file.mimeType === 'image/jpeg'
-            ? bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
-            : file.mimeType === 'image/gif'
-              ? /^GIF8[79]a/.test(bytes.toString('ascii', 0, 6))
-              : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
-      if (!valid) throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
+      if (detectImageMimeType(bytes) !== file.mimeType) throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
       images.push({ type: 'image', mimeType: file.mimeType, data: file.data });
     }
   }
-  const index = metadata.map((file) => JSON.stringify(file)).join('\n');
+  const index = metadata.map(({ name, id }) => '- ' + JSON.stringify(name) + ' — ' + id).join('\n');
   return {
     text: [userText, index && 'Attachments (upload order):\n' + index].filter(Boolean).join('\n\n'),
     images,
     original: { userText, attachments: metadata },
     files,
   };
+}
+
+export function attachmentLocation(directory: string) {
+  return 'Original uploads are stored in ' + JSON.stringify(directory) + '. Each indexed hash is the filename. Use ordinary filesystem paths. Do not modify original uploads.';
 }

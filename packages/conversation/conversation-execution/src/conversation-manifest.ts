@@ -1,6 +1,7 @@
 import type { Plugin } from 'mini-harness/cordis';
 import { ConversationExecution } from './conversation.ts';
 import { transcriptNamespace } from './transcript.ts';
+import { attachmentLocation } from '@mini-harness/input/prepare';
 
 const plugin: Plugin.Object = {
   inject: ['harnessProfileScopes', 'harnessSessions', 'harnessTasks'],
@@ -10,6 +11,11 @@ const plugin: Plugin.Object = {
     const execution = new ConversationExecution(ctx, catalog);
     ctx.provide('harnessConversationExecution', execution);
     ctx.on('harness/start', () => execution.recover());
+    ctx.on('runs/prepare-request', (request, { sessionId }) => {
+      const directory = catalog.attachmentDirectory(sessionId);
+      if (!directory) return;
+      return { ...request, systemPrompt: [request.systemPrompt, attachmentLocation(directory)].filter(Boolean).join('\n\n') };
+    }, { prepend: true });
     ctx.on('conversation/input-restriction-changed', (id) => queueMicrotask(() => execution.wake(id)));
     ctx.on('session/display-group', (id, record) => {
       if (record.type === 'plugin-record' && record.namespace !== transcriptNamespace)
