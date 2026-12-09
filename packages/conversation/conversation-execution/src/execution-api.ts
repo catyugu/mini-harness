@@ -21,10 +21,7 @@ export interface PreparedDelivery {
 }
 
 /** Return prepared content or a reason the input cannot be delivered. */
-export type PrepareDelivery = (
-  item: PreparedInput,
-  mode?: MessageMode,
-) => Promise<PreparedDelivery | string>;
+export type PrepareDelivery = (item: PreparedInput, mode?: MessageMode) => Promise<PreparedDelivery | string>;
 
 export interface RunExecutionInput {
   task: TaskContext;

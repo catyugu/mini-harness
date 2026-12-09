@@ -186,8 +186,7 @@ export class Inbox {
   }
 
   fail(item: InboxItem, runId: string, reason: string) {
-    if (this.state.pending.has(item.id))
-      this.append({ type: 'fail', id: item.id, runId, reason });
+    if (this.state.pending.has(item.id)) this.append({ type: 'fail', id: item.id, runId, reason });
   }
 
   findValidSteering(runId: string, check: (item: PreparedInput) => string | undefined) {

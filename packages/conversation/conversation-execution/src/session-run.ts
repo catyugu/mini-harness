@@ -76,7 +76,10 @@ async function runAgent(
   const prepare = async (item: PreparedInput, leafId = log.leafId) => {
     const selected = selection(item, leafId);
     if (typeof selected === 'string') return selected;
-    const { binding: { model, capabilities }, ...settings } = selected;
+    const {
+      binding: { model, capabilities },
+      ...settings
+    } = selected;
     const { origin } = item;
     const context: InputContext = {
       sessionId: id,
@@ -206,10 +209,12 @@ async function runAgent(
         },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
-          if (options.checkSteering((item) => {
-            const selected = selection(item);
-            if (typeof selected === 'string') return selected;
-          }))
+          if (
+            options.checkSteering((item) => {
+              const selected = selection(item);
+              if (typeof selected === 'string') return selected;
+            })
+          )
             return { state: 'skipped', reason: 'Skipped because a steering message arrived.' };
           publishTool({ type: 'progress', call });
           return undefined;

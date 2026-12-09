@@ -8,13 +8,7 @@ import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@m
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import { submissionIdentity, prepareInboxSubmission, prepareRevision, recoverInput } from './inputs.ts';
-import {
-  assertNoPendingInput,
-  failedSubmission,
-  Inbox,
-  inboxNamespace,
-  inboxProjection,
-} from './inbox.ts';
+import { assertNoPendingInput, failedSubmission, Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
 import { isRunning, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
