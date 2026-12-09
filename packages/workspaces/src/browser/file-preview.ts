@@ -24,4 +24,3 @@ declare module 'mini-harness/cordis' {
     };
   }
 }
-
