@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./api": "./src/api.ts",
+    "./result": "./src/shared/result.ts",
     "./execution": "./src/execution.ts",
     "./invocation": "./src/invocation.ts",
     "./plugin/tool-executor": "./src/execution.ts",

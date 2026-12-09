@@ -1,6 +1,6 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { HttpError, jsonObject, type RoutePort } from '@mini-harness/transport/routes';
-import type { ConversationPermissions } from './shared/permissions.ts';
+import type { ConversationPermissions } from './api.ts';
 
 export const metadata = {
   browser: 'packages/conversation/tool-policy/src/browser/setup.js',

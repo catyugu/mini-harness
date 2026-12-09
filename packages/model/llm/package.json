@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./api": "./src/api.ts",
+    "./message": "./src/shared/message.ts",
     "./vocabulary": "./src/shared/vocabulary.ts",
     "./request": "./src/request.ts",
     "./selection": "./src/shared/selection.ts",

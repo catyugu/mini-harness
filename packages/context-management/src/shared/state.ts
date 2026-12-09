@@ -1,4 +1,4 @@
-import type { InputMeasurement } from '@mini-harness/llm/api';
+import type { InputMeasurement } from '@mini-harness/llm/message';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 
 export interface ContextSettings {

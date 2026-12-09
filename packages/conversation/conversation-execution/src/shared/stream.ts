@@ -1,6 +1,6 @@
 import type { HistoryEntry } from './message.ts';
 import { terminal, type TaskState } from '@mini-harness/tasks/state';
-import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
+import type { Attachment, MessageOrigin } from '@mini-harness/input/message-types';
 import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 

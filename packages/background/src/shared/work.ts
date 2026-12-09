@@ -1,4 +1,4 @@
-import type { ToolResult, ToolUpdate } from '@mini-harness/tools/api';
+import type { ToolResult, ToolUpdate } from '@mini-harness/tools/result';
 
 export interface Work {
   id: string;

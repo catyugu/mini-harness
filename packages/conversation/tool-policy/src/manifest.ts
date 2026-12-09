@@ -1,3 +1,4 @@
+import type {} from './api.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Plugin } from 'mini-harness/cordis';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';

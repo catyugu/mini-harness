@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./message": "./src/message.ts",
+    "./message-types": "./src/shared/message.ts",
     "./prepare": "./src/prepare.ts",
     "./attachment": "./src/shared/attachment.ts",
     "./sdk/input": "./src/message.ts"
