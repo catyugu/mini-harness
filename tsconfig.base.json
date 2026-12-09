@@ -18,22 +18,15 @@
     "skipLibCheck": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
-    "lib": [
-      "ES2024"
-    ],
+    "lib": ["ES2024"],
     "types": [],
     "declaration": true,
     "declarationDir": "dist/types",
     "rewriteRelativeImportExtensions": true,
     "paths": {
-      "mini-harness/cordis": [
-        "./vendor/cordis-runtime/src/index.ts"
-      ]
+      "mini-harness/cordis": ["./vendor/cordis-runtime/src/index.ts"]
     },
     "composite": true
   },
-  "exclude": [
-    "dist",
-    "node_modules"
-  ]
+  "exclude": ["dist", "node_modules"]
 }

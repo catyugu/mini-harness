@@ -2,16 +2,9 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "dist/.tsbuildinfo/client.tsbuildinfo",
-    "lib": [
-      "ES2024",
-      "DOM",
-      "DOM.Iterable"
-    ]
+    "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
-  "include": [
-    "packages/**/src/browser/**/*.ts",
-    "packages/**/src/browser/**/*.tsx"
-  ],
+  "include": ["packages/**/src/browser/**/*.ts", "packages/**/src/browser/**/*.tsx"],
   "references": [
     {
       "path": "./tsconfig.shared.json"

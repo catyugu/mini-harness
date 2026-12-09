@@ -2,20 +2,10 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "dist/.tsbuildinfo/e2e.tsbuildinfo",
-    "lib": [
-      "ES2024",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "types": [
-      "node"
-    ]
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"]
   },
-  "include": [
-    "test/browser/**/*.ts",
-    "test/support/browser.ts",
-    "playwright.config.ts"
-  ],
+  "include": ["test/browser/**/*.ts", "test/support/browser.ts", "playwright.config.ts"],
   "references": [
     {
       "path": "./tsconfig.shared.json"

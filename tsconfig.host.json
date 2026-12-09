@@ -2,9 +2,7 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "dist/.tsbuildinfo/host.tsbuildinfo",
-    "types": [
-      "node"
-    ]
+    "types": ["node"]
   },
   "include": [
     "vendor/cordis-include/**/*.ts",
