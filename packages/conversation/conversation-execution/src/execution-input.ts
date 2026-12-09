@@ -1,10 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
+import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks/api';
-import type { PrepareDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
+import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { assertNoPendingInput, Inbox } from './inbox.ts';
 import type { RunStreamEvent } from './shared/stream.ts';
 import { acceptToolResult } from './tool-journal.ts';
@@ -53,7 +54,7 @@ export async function withExecutionInput(
 
   function commit(
     { origin, original, model: requestedModel }: PreparedInput,
-    { content, selection }: Awaited<ReturnType<PrepareDelivery>>,
+    { content, selection }: PreparedDelivery,
     messageId?: string,
     edit?: RevisionSubmission['revision'],
   ) {
@@ -62,8 +63,8 @@ export async function withExecutionInput(
       message,
       runId: task.id,
       presentation: original,
-      selection,
-      messageId,
+      ...(selection ? { selection } : {}),
+      ...(messageId === undefined ? {} : { messageId }),
       origin,
     });
     if (edit && !log.branch().some(({ id }) => id === edit.expectedLeafId))
@@ -75,8 +76,8 @@ export async function withExecutionInput(
         sessionId: log.sessionId,
         inputEntryId: entry.id,
         source: origin.source,
-        requestedModel,
-        model: selection?.model,
+        ...(requestedModel ? { requestedModel } : {}),
+        ...(selection ? { model: selection.model } : {}),
       })
       .catch((error) =>
         ctx.logger.warn(
@@ -86,10 +87,10 @@ export async function withExecutionInput(
   }
   const input: RunExecutionInput = {
     task,
-    revisionParentId: revision?.revision.parentId,
-    checkSteering(validate) {
+    ...(revision ? { revisionParentId: revision.revision.parentId } : {}),
+    checkSteering(check) {
       signal.throwIfAborted();
-      return !inputRestriction() && inbox.findValidSteering(task.id, validate);
+      return !inputRestriction() && inbox.findValidSteering(task.id, check);
     },
     async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();
@@ -103,7 +104,10 @@ export async function withExecutionInput(
         const outcome = await atDelivery(async () => {
           if (item && inbox.next(mode)?.id !== item.id) return;
           try {
-            return { kind: 'prepared', value: await prepare(input, item?.mode) } as const;
+            const value = await prepare(input, item?.mode);
+            if (typeof value === 'string')
+              return { kind: 'failed', error: new DomainError('invalid_input', value) } as const;
+            return { kind: 'prepared', value } as const;
           } catch (error) {
             return { kind: 'failed', error } as const;
           }
@@ -113,7 +117,7 @@ export async function withExecutionInput(
           if (outcome.kind === 'failed') {
             if (!item) throw outcome.error;
             failure = outcome.error instanceof Error ? outcome.error : new Error(String(outcome.error));
-            inbox.fail(item, task.id, failure);
+            inbox.fail(item, task.id, failure.message);
             return;
           }
           if (revision) {
@@ -130,7 +134,7 @@ export async function withExecutionInput(
     },
     assistant(message, displays) {
       assertActive();
-      log.append({ ...messageRecord({ message, runId: task.id }), displays });
+      log.append({ ...messageRecord({ message, runId: task.id }), ...(displays ? { displays } : {}) });
     },
     toolResult(result) {
       assertActive();

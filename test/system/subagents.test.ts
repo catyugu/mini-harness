@@ -45,7 +45,10 @@ function receipt(result: Pick<ToolDisplay, 'state' | 'content' | 'details'>) {
 
 async function spawn(ctx: Context, ownerId: string, task: string) {
   const result = await runTool(agentTool(ctx, ownerId, 'spawn'), task, { task, provider: 'local-mock' });
-  return receipt({ ...result, details: result.displayDetails });
+  return receipt({
+    ...result,
+    ...(result.displayDetails === undefined ? {} : { details: result.displayDetails }),
+  });
 }
 
 function notices(ctx: Context, id: string) {
@@ -277,7 +280,13 @@ test('reopening a log after a failed settlement does not replay accepted input',
         if (
           entry.type === 'plugin-record' &&
           entry.namespace === 'runs/history' &&
-          entry.key?.startsWith('settled:')
+          typeof entry.data === 'object' &&
+          entry.data !== null &&
+          'state' in entry.data &&
+          (entry.data.state === 'completed' ||
+            entry.data.state === 'failed' ||
+            entry.data.state === 'cancelled' ||
+            entry.data.state === 'interrupted')
         )
           throw new Error('Could not save settlement');
         writer.append(entry);
@@ -343,6 +352,7 @@ test('startup delivers an initial Inbox input after uncertain session publicatio
       (runs) => runs.length === 1,
     );
     const [run] = execution.settlements(child.id);
+    assert.ok(run);
     assert.equal(run.state, 'completed');
     assert.deepEqual(execution.queue(child.id), []);
     assert.equal(inputs(runtime.ctx, child.id).length, 1);
@@ -350,7 +360,7 @@ test('startup delivers an initial Inbox input after uncertain session publicatio
       () => notices(runtime.ctx, parent.id),
       (items) => items.length === 1,
     );
-    assert.equal(events[0].key, run.id + ':settled');
+    assert.equal(events[0]?.key, run.id + ':settled');
     assert.deepEqual(execution.queue(parent.id), []);
   }
   assert.equal(mock.requests.length, 1);
@@ -710,6 +720,7 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
     () => notices(ctx, parentId),
     (events) => events.length === 1,
   );
+  assert.ok(notice);
   assert.equal(notice.key, child.runId + ':settled');
   assert.match(notice.text, /^Child run completed: Child done/);
   assert.ok(notice.text.includes(child.sessionId));
@@ -760,6 +771,7 @@ test(
       () => notices(ctx, parent.id),
       (events) => events.length === 1,
     );
+    assert.ok(notice);
     assert.ok(notice.text.includes(child.sessionId));
     assert.equal(notice.key, child.runId + ':settled');
     assert.match(notice.text, /^Child run completed/);
@@ -866,9 +878,11 @@ test(
     assert.equal(restored.result(child.sessionId, child.runId)?.run.state, 'interrupted');
     const events = notices(runtime.ctx, parent.id);
     assert.equal(events.length, 1);
-    assert.ok(events[0].text.includes(child.sessionId));
-    assert.equal(events[0].key, child.runId + ':settled');
-    assert.match(events[0].text, /^Child run interrupted/);
+    const [event] = events;
+    assert.ok(event);
+    assert.ok(event.text.includes(child.sessionId));
+    assert.equal(event.key, child.runId + ':settled');
+    assert.match(event.text, /^Child run interrupted/);
     assert.deepEqual(restored.queue(parent.id), []);
   },
 );

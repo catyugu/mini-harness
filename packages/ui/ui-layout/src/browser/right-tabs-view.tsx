@@ -52,17 +52,23 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
           if (!(event.target instanceof HTMLButtonElement) || event.target.role !== 'tab') return;
           const target = event.target;
           const index = state.tabs.findIndex(({ id }) => target.id === id + '-select');
-          const next =
-            event.key === 'Home'
-              ? 0
-              : event.key === 'End'
-                ? state.tabs.length - 1
-                : event.key === 'ArrowLeft'
-                  ? (index + state.tabs.length - 1) % state.tabs.length
-                  : event.key === 'ArrowRight'
-                    ? (index + 1) % state.tabs.length
-                    : undefined;
-          if (next === undefined) return;
+          let next: number;
+          switch (event.key) {
+            case 'Home':
+              next = 0;
+              break;
+            case 'End':
+              next = state.tabs.length - 1;
+              break;
+            case 'ArrowLeft':
+              next = (index + state.tabs.length - 1) % state.tabs.length;
+              break;
+            case 'ArrowRight':
+              next = (index + 1) % state.tabs.length;
+              break;
+            default:
+              return;
+          }
           event.preventDefault();
           tabs.select(state.tabs[next]?.id);
         }}

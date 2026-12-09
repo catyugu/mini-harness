@@ -3,8 +3,8 @@ import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useSyncExterna
 import type { Context } from 'mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
-import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-preview/browser/navigation';
-import { previewTarget, type PreviewResource } from '@mini-harness/file-preview/browser/api';
+import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/browser/file-navigation';
+import type { PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
 import { Icon } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
@@ -21,7 +21,7 @@ import { notificationLabel } from './notification.ts';
 import { groupHistory, type TurnPart } from './timeline.ts';
 
 interface Visit {
-  workspaceId?: string;
+  workspaceId: string | undefined;
   sessionId: string;
   leafId: string | null;
   signal: AbortSignal;
@@ -159,14 +159,12 @@ function RecordView({
   );
 }
 
-function Termination({ run, retry }: { run: RunTermination; retry?: () => void }) {
+function Termination({ run, retry }: { run: RunTermination; retry: (() => void) | undefined }) {
   const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.createdAt)) / 1000;
-  const title =
-    run.state === 'failed'
-      ? 'Run failed' + (run.error ? ': ' + run.error : '')
-      : run.state === 'interrupted' || run.error === 'Interrupted by a new message'
-        ? 'Run interrupted'
-        : 'Run cancelled' + (seconds >= 1 ? ' after ' + Math.round(seconds) + ' s' : '');
+  let title = 'Run cancelled' + (seconds >= 1 ? ' after ' + Math.round(seconds) + ' s' : '');
+  if (run.state === 'failed') title = 'Run failed' + (run.error ? ': ' + run.error : '');
+  else if (run.state === 'interrupted' || run.error === 'Interrupted by a new message')
+    title = 'Run interrupted';
   return (
     <div className="run-termination" data-state={run.state}>
       <div className={run.state === 'failed' ? 'message error' : 'hint'}>{title}</div>
@@ -209,7 +207,7 @@ function StoredFile({
       file={file}
       signal={signal}
       readData={readData}
-      popup={previewTarget(resource, workspaceId).kind === 'tab' ? undefined : 'dialog'}
+      popup={ctx.get('miniFilePreview')?.target(resource, workspaceId).kind === 'tab' ? undefined : 'dialog'}
       open={
         previewAvailable
           ? () => {

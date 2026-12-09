@@ -35,6 +35,9 @@ export function createLayout(
     const rightMax = Math.round(Math.max(panelMin, Math.min(innerWidth * 0.48, space)));
     const floating = mobile || space < panelMin;
     const panelOpen = tabs.panelOpen();
+    let modal: 'inspector' | 'sidebar' | undefined;
+    if (floating && panelOpen) modal = 'inspector';
+    else if (mobile && drawer) modal = 'sidebar';
     return {
       mobile,
       drawer,
@@ -45,7 +48,7 @@ export function createLayout(
       panelOpen,
       leftWidth: desktopSidebar ? left : collapsedWidth,
       right: clamp(panelWidth, panelMin, rightMax),
-      modal: floating && panelOpen ? 'inspector' : mobile && drawer ? 'sidebar' : undefined,
+      modal,
       height: viewport?.height ?? innerHeight,
       resizing: drag !== undefined,
     };

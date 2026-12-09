@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { ChoicePicker } from '@mini-harness/ui-components';
-import { thinkingPreference } from '../shared/selection.ts';
+import { thinkingPreference } from '@mini-harness/llm/selection';
 import { ModelPicker, type ModelPickerHandle } from './model-picker-view.tsx';
 import { previewModel } from './selection.ts';
 

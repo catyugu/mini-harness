@@ -12,6 +12,7 @@
 - [Architecture](architecture.md): start here.
 - [Package index](packages.md): locate the owning service or feature.
 - [Engineering conventions](conventions.md)
+- [Core Guidelines](core-guidelines/README.md): mandatory, numbered coding rules.
 - [Code style](code-style/README.md)
 - [Development workflow](development.md)
 - [Cordis in mini-harness](cordis.md)

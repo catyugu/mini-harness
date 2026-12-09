@@ -6,18 +6,10 @@ import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harn
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
-import { randomUUID } from 'node:crypto';
-import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
-import { prepareRevision, prepareSubmission, recoverInput } from './inputs.ts';
-import {
-  assertNoPendingInput,
-  failedSubmission,
-  Inbox,
-  inboxNamespace,
-  inboxProjection,
-  inboxRecord,
-} from './inbox.ts';
-import { isRunning, messageModes, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
+import { isUserRecord, transcriptMessage } from './transcript.ts';
+import { submissionIdentity, prepareInboxSubmission, prepareRevision, recoverInput } from './inputs.ts';
+import { assertNoPendingInput, failedSubmission, Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
+import { isRunning, recordPublisher, type RunEvent, type RunInfo } from './shared/stream.ts';
 import { ActiveRun } from './events.ts';
 import { projectEntry, projectTimeline } from './history.ts';
 import { projectTool, type ToolContentProjection } from './tool-projection.ts';
@@ -174,11 +166,11 @@ export class ConversationExecution implements ConversationExecutionPort {
       sessionId: id,
       state,
       createdAt,
-      startedAt,
-      finishedAt,
-      error,
+      ...(startedAt === undefined ? {} : { startedAt }),
+      ...(finishedAt === undefined ? {} : { finishedAt }),
+      ...(error === undefined ? {} : { error }),
       inputEntryId: run.inputEntryId,
-      answerEntryId: run.answerEntryId,
+      ...(run.answerEntryId === undefined ? {} : { answerEntryId: run.answerEntryId }),
       sequence: run.sequence,
     };
   }
@@ -310,20 +302,9 @@ export class ConversationExecution implements ConversationExecutionPort {
     input: Omit<RunSubmission, 'target'> & { mode: NonNullable<RunSubmission['mode']> },
   ): PreparedSubmission {
     this.assertOpen();
-    const { mode, origin = { source: 'plugin' }, messageId = randomUUID() } = input;
-    if (!isInputOrigin(origin)) throw new DomainError('invalid_input', 'Invalid input origin');
-    if (!messageModes.includes(mode)) throw new DomainError('invalid_input', 'Invalid message mode');
-    if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
-      throw new DomainError('invalid_input', 'Invalid message ID');
-    const { files, ...prepared } = prepareSubmission(input);
-    return {
-      messageId,
-      record: inboxRecord({
-        type: 'enqueue',
-        item: { ...prepared, id: messageId, mode, origin },
-      }),
-      attachments: files,
-    };
+    const identity = submissionIdentity(input);
+    if (input.mode === undefined) throw new DomainError('invalid_input', 'Invalid message mode');
+    return prepareInboxSubmission(input, input.mode, identity);
   }
 
   inputRestriction(id: string) {
@@ -342,14 +323,10 @@ export class ConversationExecution implements ConversationExecutionPort {
   send(id: string, input: RunSubmission) {
     this.assertOpen();
     this.registry.assertAvailable(id);
-    const origin = input.origin ?? { source: 'plugin' };
-    if (input.mode !== undefined && !messageModes.includes(input.mode))
-      throw new DomainError('invalid_input', 'Invalid message mode');
+    const identity = submissionIdentity(input);
+    const { origin, messageId } = identity;
     const log = this.registry.log(id);
     const inbox = new Inbox(log);
-    const messageId = input.messageId ?? randomUUID();
-    if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
-      throw new DomainError('invalid_input', 'Invalid message ID');
     if (inbox.has(messageId)) return messageId;
     if (origin.source === 'user') this.assertInputAllowed(id);
     const target = input.target;
@@ -378,7 +355,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       input.mode ??
       (origin.source === 'user' ? this.ctx.bail(scope, 'runs/default-message-mode') : undefined);
     const mode = inbox.admit(origin, preferredMode);
-    const prepared = this.prepare({ ...input, origin, mode, messageId });
+    const prepared = prepareInboxSubmission(input, mode, identity);
     this.registry.storeAttachments(id, prepared.attachments);
     log.append(prepared.record);
     this.wake(id);
@@ -613,11 +590,8 @@ export class ConversationExecution implements ConversationExecutionPort {
   snapshot(id: string) {
     const active = this.activeRuns.get(id);
     const history = this.projectHistory(id);
-    return {
-      ...history,
-      ...(active?.activity() ?? { partial: '', records: [] }),
-      run: this.info(id),
-    };
+    const run = this.info(id);
+    return { ...history, ...(active?.activity() ?? { partial: '', records: [] }), ...(run ? { run } : {}) };
   }
 
   private settlement(id: string, runId: string) {
@@ -628,7 +602,8 @@ export class ConversationExecution implements ConversationExecutionPort {
   result(id: string, runId: string) {
     const run = this.settlement(id, runId);
     if (!run) return;
-    return { run, answer: runAnswer(this.registry, run) };
+    const answer = runAnswer(this.registry, run);
+    return answer === undefined ? { run } : { run, answer };
   }
 
   watch(id: string, runId: string, after: number, emit: (event: RunEvent) => void, end?: () => void) {

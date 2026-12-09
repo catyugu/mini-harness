@@ -13,7 +13,7 @@ function highlight(text: string, start: number, end: number) {
 }
 
 export interface SessionTreeOptions {
-  active?: string;
+  active: string | undefined;
   expanded: ReadonlySet<string>;
   selected: ReadonlySet<string>;
   selecting: boolean;
@@ -42,14 +42,14 @@ export function SessionTree({
         const open = options.expanded.has(item.id) || Boolean(options.query);
         const hit = options.matches.get(item.id);
         const start = item.title.toLowerCase().indexOf(options.query);
-        const title =
-          hit?.field === 'title' && hit.snippet === item.title
-            ? highlight(item.title, ...hit.match)
-            : options.query && start >= 0
-              ? highlight(item.title, start, start + options.query.length)
-              : item.title;
+        const titleMatch = hit?.field === 'title' && hit.snippet === item.title;
+        let title: string | ReturnType<typeof highlight> = item.title;
+        if (titleMatch) title = highlight(item.title, ...hit.match);
+        else if (options.query && start >= 0)
+          title = highlight(item.title, start, start + options.query.length);
         const status = item.waitingForUser ? 'waiting-for-user' : item.run?.state;
         const waiting = status === 'waiting-for-user';
+        const current = active ? 'page' : undefined;
         return (
           <li key={item.id}>
             <div className={'session-row ui-list-row' + (active ? ' active' : '')}>
@@ -82,7 +82,7 @@ export function SessionTree({
                     variant="quiet"
                     className="session-name ui-fill ui-truncate"
                     title={item.title}
-                    aria-current={active ? 'page' : undefined}
+                    aria-current={current}
                     onClick={() => options.activate(item.id)}
                   >
                     {title}

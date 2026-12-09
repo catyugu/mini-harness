@@ -97,7 +97,8 @@ export function discoverShells(
     const override = configured[id];
     return { id, ...launcher, file: findExecutable(override ? [override] : candidates) };
   });
-  const defaultId = setting === defaultShell ? (windows ? 'cmd' : 'sh') : setting;
+  const native = windows ? 'cmd' : 'sh';
+  const defaultId = setting === defaultShell ? native : setting;
   return {
     defaultTitle: launchers[defaultId].title,
     available: catalog.filter(({ file }) => file).map(({ id }) => id),

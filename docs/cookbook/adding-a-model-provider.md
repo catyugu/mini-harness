@@ -4,9 +4,9 @@ A provider pairs model discovery with a streaming adapter. The complete [local e
 
 ## 1. Define discovery and capabilities
 
-Implement `ModelSource` from `mini-harness/models`. The example lists `example/echo` and resolves that choice to its text-only capabilities. Use the optional `available` method when model discovery is asynchronous.
+Implement `ModelSource` from `mini-harness/llm`. The example lists `example/echo` and resolves that choice to its text-only capabilities. Use the optional `available` method when model discovery is asynchronous.
 
-Use the catalog to publish choices and capabilities. Keep connection details and credentials in the provider implementation. [Models](../../packages/model/models/README.md) owns catalog selection and the relationship between model sources and adapters.
+Use the catalog to publish choices and capabilities. Keep connection details and credentials in the provider implementation. [LLM](../../packages/model/llm/README.md) owns catalog selection and the relationship between model sources and adapters.
 
 ## 2. Translate the native stream
 
@@ -20,7 +20,7 @@ The example injects `harnessModels` and binds the pair to one activation:
 
 ```ts
 import type { Context } from 'mini-harness/cordis';
-import type { ModelSource } from 'mini-harness/models';
+import type { ModelSource } from 'mini-harness/llm';
 import type { LlmAdapter } from 'mini-harness/llm';
 
 export function registerProvider(ctx: Context, source: ModelSource, adapter: LlmAdapter) {

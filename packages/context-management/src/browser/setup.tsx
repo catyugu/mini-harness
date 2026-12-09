@@ -90,16 +90,15 @@ function Statistic({
 }
 
 function usageRows(usage?: TokenTotals): [string, string | undefined][] {
-  return usage
-    ? [
-        ['Total usage', tokens(totalInput(usage) + usage.output)],
-        ['Uncached input', tokens(usage.input)],
-        ['Cache read', tokens(usage.cacheRead)],
-        ['Cache write', usage.cacheWrite === undefined ? undefined : tokens(usage.cacheWrite)],
-        ['Output', tokens(usage.output)],
-        ['Input cache hit rate', cache(usage)],
-      ]
-    : [['Usage', 'Unavailable']];
+  if (!usage) return [['Usage', 'Unavailable']];
+  return [
+    ['Total usage', tokens(totalInput(usage) + usage.output)],
+    ['Uncached input', tokens(usage.input)],
+    ['Cache read', tokens(usage.cacheRead)],
+    ['Cache write', usage.cacheWrite === undefined ? undefined : tokens(usage.cacheWrite)],
+    ['Output', tokens(usage.output)],
+    ['Input cache hit rate', cache(usage)],
+  ];
 }
 
 function ContextOccupancy({ value }: { value: ContextState['occupancy'] }) {
@@ -256,6 +255,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       const usage = totals
         ? short.format(totalInput(totals) + totals.output) + ' tok · Cache ' + cache(totals)
         : '— tok';
+      const estimate = occupancy?.estimated ? '~' : '';
       const window = (
         <>
           <span
@@ -267,9 +267,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
               } as CSSProperties
             }
           />
-          <span>
-            {ratio === undefined ? '—' : 'Last ' + (occupancy?.estimated ? '~' : '') + percent(ratio)}
-          </span>
+          <span>{ratio === undefined ? '—' : 'Last ' + estimate + percent(ratio)}</span>
         </>
       );
       return (

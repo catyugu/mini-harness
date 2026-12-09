@@ -151,7 +151,7 @@ export class ModelStore implements ModelStorePort {
       ...provider,
       baseUrl,
       models: override.baseUrl ? models.map((model) => ({ ...model, baseUrl })) : models,
-      endpointOverride: override.baseUrl,
+      ...(override.baseUrl === undefined ? {} : { endpointOverride: override.baseUrl }),
     };
   }
 
@@ -164,8 +164,8 @@ export class ModelStore implements ModelStorePort {
       ...connection,
       name,
       canSetKey: true,
-      headers,
-      apiKeyEnv,
+      ...(headers === undefined ? {} : { headers }),
+      ...(apiKeyEnv === undefined ? {} : { apiKeyEnv }),
       models: models.map((model) => resolveModel(model, connection)),
     };
   }
@@ -330,6 +330,11 @@ export class ModelStore implements ModelStorePort {
         builtin && Object.hasOwn(this.configuration.builtins, id)
           ? this.configuration.builtins[id]
           : undefined;
+      const custom = this.configuration.providers[id];
+      const providerModels = builtin
+        ? (override?.models ?? models.map((model) => ({ ...definition(model), templateId: model.id })))
+        : custom?.models;
+      if (!providerModels) throw new Error('Missing provider configuration: ' + id);
       return {
         id,
         name,
@@ -339,11 +344,7 @@ export class ModelStore implements ModelStorePort {
         custom: !builtin,
         baseUrl,
         api,
-        models: structuredClone(
-          builtin
-            ? (override?.models ?? models.map((model) => ({ ...definition(model), templateId: model.id })))
-            : this.configuration.providers[id].models,
-        ),
+        models: structuredClone(providerModels),
         defaultBaseUrl: builtin?.baseUrl ?? '',
         endpointCustomized: override?.baseUrl !== undefined,
         modelsCustomized: override?.models !== undefined,

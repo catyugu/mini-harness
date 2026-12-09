@@ -80,6 +80,6 @@ Do not use `undefined` interchangeably for cancellation, failed execution, missi
 
 ## Compiler checks
 
-Keep `strict` enabled. The recommended target also includes `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`; actual options live in [tsconfig.json](../../tsconfig.json). Address diagnostics with better contracts, narrowing, iteration, or tuples rather than scattered fallbacks and assertions.
+Keep `strict` enabled. `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess` are mandatory; actual options live in [tsconfig.json](../../tsconfig.json). Address diagnostics with better contracts, narrowing, iteration, or tuples rather than scattered fallbacks and assertions.
 
 Repeated downstream null checks are a reason to reconsider the producer and its contract, not to propagate optionality further.

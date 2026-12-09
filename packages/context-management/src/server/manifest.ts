@@ -4,7 +4,7 @@ import { latestRequestSettings } from '@mini-harness/conversation-execution/mode
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { modelRetry, type RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
 import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
-import { prepareModelMessages } from '@mini-harness/models/selection';
+import { prepareModelMessages } from '@mini-harness/llm/selection';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { defineTool } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -175,13 +175,11 @@ function setup(ctx: Context) {
             return { state: 'finished', content: [part] };
           }
           const text = parts
-            .flatMap((part, index) =>
-              part.type === 'text'
-                ? [part.text]
-                : part.type === 'image'
-                  ? ['[Image ' + (index + 1) + ']']
-                  : [],
-            )
+            .flatMap((part, index) => {
+              if (part.type === 'text') return [part.text];
+              if (part.type === 'image') return ['[Image ' + (index + 1) + ']'];
+              return [];
+            })
             .join('\n');
           const end = Math.min(offset + limit, text.length);
           return {

@@ -63,7 +63,7 @@ export class TerminalOutput {
     const bytes = Buffer.from(output, 'utf8');
     // The tail is the newest text, so keep its last complete characters.
     let start = bytes.length - this.limit;
-    while (start < bytes.length && (bytes[start] & 0xc0) === 0x80) start++;
+    while (start < bytes.length && (bytes.readUInt8(start) & 0xc0) === 0x80) start++;
     return { revision: this.parsed, output: bytes.subarray(start).toString('utf8'), truncated: true };
   }
 

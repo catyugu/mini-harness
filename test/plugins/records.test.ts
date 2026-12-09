@@ -67,7 +67,9 @@ export const apply = (ctx) => {
     [{ id: added.body, data: value }],
   );
   assert.equal(activeRunCount(app.runtime.ctx), 0);
-  const saved = app.runtime.ctx.harnessSessions.export([session.id])[0].log;
+  const [exported] = app.runtime.ctx.harnessSessions.export([session.id]);
+  assert.ok(exported);
+  const saved = exported.log;
   assert.ok(
     saved
       .split('\n')

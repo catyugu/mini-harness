@@ -1,5 +1,5 @@
 import type { Api, Model } from '@earendil-works/pi-ai';
-import type { ProviderModel } from './catalog.ts';
+import type { ModelChoice, ModelSummary, ProviderModel } from '@mini-harness/llm/vocabulary';
 
 export const providerIdPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
@@ -32,4 +32,12 @@ export interface ProviderInfo {
   defaultBaseUrl: string;
   endpointCustomized: boolean;
   modelsCustomized: boolean;
+}
+
+export interface ModelDirectory {
+  models: ModelSummary[];
+  providers: ProviderInfo[];
+  recent: ModelChoice | null;
+  protocols: ProtocolInfo[];
+  canManageProviders: boolean;
 }

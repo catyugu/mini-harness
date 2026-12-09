@@ -327,7 +327,7 @@ export const apply = (ctx) => {
     200,
   );
   await ctx.harnessProfileScopes.resolve(`session:${child.id}`);
-  assert.throws(() => runTool(original, 'old', { path: 'README.md' }), /no longer available/);
+  await assert.rejects(runTool(original, 'old', { path: 'README.md' }), /no longer available/);
   await sendRun(app.runtime.ctx, child.id, 'Continue');
   const sent = expectPresent(mock.requests.at(-1), 'request with tools');
   assert.equal(JSON.stringify(sent.tools).includes('"name":"read"'), true);
@@ -445,7 +445,7 @@ export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
   const scope = (answer: string) => ({
     config: [
       {
-        id: 'scoped-llm-' + answer.split(' ')[0].toLowerCase(),
+        id: 'scoped-llm-' + answer.split(' ', 1).join('').toLowerCase(),
         name: '../../plugins/scoped-llm/plugin.js',
         disabled: false,
         config: { answer },
@@ -470,7 +470,7 @@ export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
     (
       await request('/settings', 'PATCH', [
         scopeComposition({
-          ['session:' + parent.id]: scopes['session:' + parent.id],
+          ['session:' + parent.id]: expectPresent(scopes['session:' + parent.id], 'parent scope'),
           ['session:' + child.id]: null,
         }),
       ])
@@ -485,11 +485,9 @@ test('native file and shell tools use scoped file and process services without c
   const { app, paths, request } = await fixture(t, ({ messages }) => {
     const last = expectPresent(messages.at(-1), 'model input');
     if (last.content.startsWith('[agent ')) return 'Observed child update';
-    return last.role === 'tool'
-      ? 'Completed'
-      : last.content.startsWith('read')
-        ? { tool: 'read', args: { path: 'note.txt' } }
-        : { tool: 'shell', args: { command: 'requested command' } };
+    if (last.role === 'tool') return 'Completed';
+    if (last.content.startsWith('read')) return { tool: 'read', args: { path: 'note.txt' } };
+    return { tool: 'shell', args: { command: 'requested command' } };
   });
   writeFileSync(join(paths.cwd, 'note.txt'), 'application file');
   writeFileSync(join(paths.home, 'scoped.txt'), 'scoped file');
@@ -574,7 +572,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
     [parent.id, 'parent process'],
     [child.id, 'scoped process'],
     [sibling.id, 'application process'],
-  ]) {
+  ] as const) {
     await sendRun(app.runtime.ctx, id, 'shell execution');
     assert.deepEqual((await request('/approvals')).body, []);
     assert.equal(lastTool(id).state, 'finished');
@@ -589,7 +587,7 @@ test('scoped model catalogs govern explicit runs and inherited or model-selected
     'scoped-models',
     {},
     `
-import { resolveThinking, selectModel } from 'mini-harness/models/selection';
+import { resolveThinking } from 'mini-harness/llm/selection';
 export const inject = ["harnessModels"];
 export const provide = ["harnessModelSelection"];
 export const apply = (ctx) => {
@@ -631,13 +629,13 @@ export const apply = (ctx) => {
       };
       ctx.harnessModels.register(source, adapter);
       ctx.provide('harnessModelSelection', (scope, requested, previous) => {
-        const binding = selectModel(scope.harnessModels, [
+        const binding = scope.harnessModels.resolve(
           requested.model ?? previous?.model ?? { provider, id: 'child-model' },
-        ]);
-        return {
-          binding,
-          thinkingLevel: resolveThinking(binding.capabilities, requested.thinkingLevel, previous?.thinkingLevel),
-        };
+        );
+        if (!binding) return 'Model unavailable';
+        const thinking = resolveThinking(binding.capabilities, requested.thinkingLevel, previous?.thinkingLevel);
+        if (typeof thinking === 'string') return thinking;
+        return { binding, ...thinking };
       });
     };
 `,
@@ -823,7 +821,7 @@ export function apply(ctx) {
   assert.match(JSON.stringify(mock.requests[0]), new RegExp('Run marker ' + first.id));
   assert.match(JSON.stringify(mock.requests[1]), new RegExp('Run marker ' + second.id));
   assert.doesNotMatch(JSON.stringify(mock.requests[1]), new RegExp('Run marker ' + first.id));
-  assert.match(JSON.stringify(mock.requests[0].tools), /run_marker/);
+  assert.match(JSON.stringify(expectPresent(mock.requests[0], 'first model request').tools), /run_marker/);
 });
 
 test('existing sessions inherit workspace contributions after the workspace plugin is reactivated', async (t) => {

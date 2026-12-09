@@ -10,9 +10,11 @@ interface FileEntry {
 }
 
 export async function readDirectory(ctx: Context, scope: WorkspaceView, path: string, signal?: AbortSignal) {
-  const entries = await browserRequest<FileEntry[]>(ctx, fileRoute(scope, '/files/tree', { path }), {
-    signal,
-  });
+  const entries = await browserRequest<FileEntry[]>(
+    ctx,
+    fileRoute(scope, '/files/tree', { path }),
+    signal === undefined ? {} : { signal },
+  );
   return entries
     .sort((a, b) => Number(b.directory) - Number(a.directory))
     .map(({ name, directory }) => ({
@@ -53,13 +55,10 @@ const documents = new Set(['md', 'markdown', 'txt', 'rst', 'log']);
 
 function fileIcon(path: string) {
   const ext = extension(path);
-  return images.has(ext)
-    ? 'file-image'
-    : code.has(ext)
-      ? 'file-code'
-      : documents.has(ext)
-        ? 'file-text'
-        : 'file';
+  if (images.has(ext)) return 'file-image';
+  if (code.has(ext)) return 'file-code';
+  if (documents.has(ext)) return 'file-text';
+  return 'file';
 }
 
 type Entry = Awaited<ReturnType<typeof readDirectory>>[number];

@@ -59,11 +59,14 @@ export class WorkspaceCatalog {
         !table ||
         Array.isArray(table) ||
         new Set(ids).size !== Object.keys(table).length ||
-        ids.length !== Object.keys(table).length ||
-        ids.some((id) => !Object.hasOwn(table, id))
+        ids.length !== Object.keys(table).length
       )
         throw new Error('Invalid workspace storage unit');
-      this.records = ids.map((id) => ({ ...table[id], id }));
+      this.records = ids.map((id) => {
+        const record = table[id];
+        if (!Object.hasOwn(table, id) || !record) throw new Error('Invalid workspace storage unit');
+        return { ...record, id };
+      });
     }
   }
 

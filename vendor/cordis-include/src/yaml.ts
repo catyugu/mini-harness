@@ -10,7 +10,8 @@ const JsExpr: ScalarTag = {
   // quoted like any other string
   stringify: (item, ctx, onComment, onChompKeep) => {
     const scalar = new Scalar((item.value as any).__jsExpr);
-    return stringifyString(Object.assign(scalar, { type: item.type }), ctx, onComment, onChompKeep);
+    if (item.type !== undefined) scalar.type = item.type;
+    return stringifyString(scalar, ctx, onComment, onChompKeep);
   },
 };
 

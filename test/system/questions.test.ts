@@ -96,6 +96,7 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
     );
   const [steer, queue] = await waitUntil(followUps, (inputs) => inputs.length === 2);
   assert.deepEqual(steer, { text: 'steer follow-up', runId: run.id });
+  assert.ok(queue);
   assert.equal(queue.text, 'queue follow-up');
   assert.notEqual(queue.runId, run.id);
   await execution.currentRun(id)?.result;
@@ -227,7 +228,7 @@ test('an unsettled Run recovers unanswered calls and answers committed before to
     type: 'plugin-record',
     category: 'execution',
     namespace: 'runs/history',
-    key: 'active:' + runId,
+    key: runId,
     data: {
       id: runId,
       sessionId: id,

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '../src/shared/path.ts';
 
 test('workspace path identity is lexical and retains unresolved parent components', () => {
-  const cases = [
+  const cases: [string, string][] = [
     ['src//./main.ts', 'src/main.ts'],
     ['./src/../src/main.ts', 'src/main.ts'],
     ['docs/../', '.'],

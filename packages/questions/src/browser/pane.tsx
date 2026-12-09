@@ -42,17 +42,18 @@ function QuestionPage({
   answer: Answer | undefined;
   setAnswer(value: Answer | undefined): void;
 }) {
-  const { text, selection, options, recommended } = batch.questions[index];
+  const question = batch.questions[index];
+  if (!question) throw new Error('Invalid question page');
+  const { text, selection, options, recommended } = question;
   const single = selection === 'single';
   const custom = answer?.custom;
   const customOpen = custom !== undefined;
   const input = useRef<HTMLInputElement>(null);
+  const instruction = single ? 'Select one answer' : 'Select one or more';
   return (
     <fieldset className="question-page ui-stack">
       <legend>{text}</legend>
-      <span className="ui-meta">
-        {answer === null ? 'Skipped' : single ? 'Select one answer' : 'Select one or more'}
-      </span>
+      <span className="ui-meta">{answer === null ? 'Skipped' : instruction}</span>
       {answer !== null && (
         <>
           <div className="question-options ui-stack">
@@ -68,9 +69,9 @@ function QuestionPage({
                     const selected = single ? [] : (answer?.options ?? []).filter((value) => value !== index);
                     if (currentTarget.checked) selected.push(index);
                     const text = single && customOpen ? '' : custom;
-                    setAnswer(
-                      selected.length || customOpen ? { options: selected, custom: text } : undefined,
-                    );
+                    if (selected.length || customOpen)
+                      setAnswer({ options: selected, ...(text === undefined ? {} : { custom: text }) });
+                    else setAnswer(undefined);
                   }}
                 />
                 <span className="ui-fill">
@@ -146,8 +147,8 @@ export function QuestionPane({
     (value) => value === null || Boolean(value && (value.options.length || value.custom?.trim())),
   );
   const label = questions.length + (single ? ' question' : ' questions');
-  const title =
-    label + (state === 'waiting' ? (single ? ' awaiting an answer' : ' awaiting answers') : ' to answer');
+  const waitingLabel = single ? ' awaiting an answer' : ' awaiting answers';
+  const title = label + (state === 'waiting' ? waitingLabel : ' to answer');
   function setAnswer(value: Answer | undefined) {
     const next = [...answers];
     next[page] = value;

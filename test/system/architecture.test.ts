@@ -19,13 +19,8 @@ function sources(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const { name } = entry;
     const path = join(directory, name);
-    return entry.isDirectory()
-      ? name === 'node_modules'
-        ? []
-        : sources(path)
-      : /\.tsx?$/.test(name)
-        ? [path]
-        : [];
+    if (entry.isDirectory()) return name === 'node_modules' ? [] : sources(path);
+    return /\.tsx?$/.test(name) ? [path] : [];
   });
 }
 
@@ -60,8 +55,8 @@ function workspaceTarget(specifier: string, file: string) {
 test('workspace boundaries include tests and build scripts', () => {
   const support = join(root, 'test', 'support') + sep;
   for (const [directory, owner] of [
-    ...features.map(({ name, directory }) => [join(root, directory), name]),
-    ...['test', 'scripts', 'bin'].map((name) => [join(root, name), '']),
+    ...features.map(({ name, directory }) => [join(root, directory), name] as const),
+    ...['test', 'scripts', 'bin'].map((name) => [join(root, name), ''] as const),
   ]) {
     for (const file of sources(directory)) {
       for (const {
@@ -120,7 +115,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
         }
         if (specifier === 'mini-harness/cordis' || specifier.startsWith('@codemirror/')) continue;
         if (/^react(?:-dom)?(?:\/|$)/.test(specifier)) {
-          const dependency = specifier.split('/')[0];
+          const dependency = specifier.startsWith('react-dom') ? 'react-dom' : 'react';
           assert.ok(dependencies[dependency], reason + ' without a declared dependency');
           assert.ok(typeOnly || area === 'browser', reason);
           if (!typeOnly)
@@ -172,4 +167,54 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
       (name) => !name.startsWith(prefix),
     ),
   );
+});
+
+function nestedConditional(node: ts.Node): boolean {
+  if (ts.isConditionalExpression(node)) return true;
+  return (
+    ts.forEachChild(node, (child) => {
+      if (ts.isFunctionLike(node) && 'body' in node && child === node.body) return;
+      if (ts.isPropertyDeclaration(node) && child === node.initializer) return;
+      if (ts.isClassStaticBlockDeclaration(node)) return;
+      return nestedConditional(child);
+    }) ?? false
+  );
+}
+
+function unknownType(node: ts.TypeNode): boolean {
+  if (ts.isParenthesizedTypeNode(node)) return unknownType(node.type);
+  return (
+    node.kind === ts.SyntaxKind.UnknownKeyword || (ts.isUnionTypeNode(node) && node.types.some(unknownType))
+  );
+}
+
+test('Core Guidelines reject nested conditionals and direct assertions to unknown', () => {
+  const violations: string[] = [];
+  for (const file of [
+    ...['packages', 'bin', 'scripts', 'test', 'docs/examples'].flatMap((directory) =>
+      sources(join(root, directory)),
+    ),
+    ...readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
+      .map(({ name }) => join(root, name)),
+  ]) {
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    function visit(node: ts.Node) {
+      let rule: 'G.5' | 'unknown-cast' | undefined;
+      if (
+        ts.isConditionalExpression(node) &&
+        [node.condition, node.whenTrue, node.whenFalse].some(nestedConditional)
+      )
+        rule = 'G.5';
+      if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && unknownType(node.type))
+        rule = 'unknown-cast';
+      if (rule) {
+        const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+        violations.push(relative(root, file) + ':' + line + ': ' + rule);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+  assert.deepEqual(violations, [], 'Core Guidelines violations:\n' + violations.join('\n'));
 });

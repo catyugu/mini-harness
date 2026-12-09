@@ -3,6 +3,10 @@
     "mini-harness/plugins/conversation-title": {
       "title": "AI Conversation Titles",
       "description": "Generate a short title from the first user message using the conversation model."
+    },
+    "mini-harness/plugins/default-conversation-title": {
+      "title": "Conversation Titles",
+      "description": "Name conversations after their first user input."
     }
   }
 }

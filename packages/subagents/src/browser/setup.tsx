@@ -6,7 +6,9 @@ import { isRunning, type RunSummary } from '@mini-harness/conversation-execution
 import { Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean) {
-  return waitingForUser ? 'Waiting for user' : run ? run.state[0].toUpperCase() + run.state.slice(1) : 'Idle';
+  if (waitingForUser) return 'Waiting for user';
+  if (run) return run.state.charAt(0).toUpperCase() + run.state.slice(1);
+  return 'Idle';
 }
 
 function duration(run: RunSummary, now: number) {
@@ -130,6 +132,9 @@ const setup = (ctx: Context) => {
       const children = selected ? entries.filter(({ ownerId }) => ownerId === selected) : [];
       const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
       const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
+      let summaryTone = 'neutral';
+      if (waiting) summaryTone = 'warning';
+      else if (running) summaryTone = 'info';
       const { trigger, panel, hide } = usePopover(signal, placement);
       const [open, setOpen] = useState(false);
       const [now, setNow] = useState(Date.now);
@@ -149,7 +154,7 @@ const setup = (ctx: Context) => {
             aria-expanded={false}
             aria-controls="subagentTasks"
             popoverTarget="subagentTasks"
-            data-tone={waiting ? 'warning' : running ? 'info' : 'neutral'}
+            data-tone={summaryTone}
             title={
               running +
               ' running · ' +

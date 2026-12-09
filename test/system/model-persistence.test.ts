@@ -88,7 +88,8 @@ test('recent main model survives child overrides and a restart through the nativ
   await sendRun(runtime.ctx, old.id, 'After restart');
   assert.equal(mock.requests.at(-1)?.model, 'mock-model');
   await runtime.configuration.update([{ id: 'pi-adapter', disabled: true }]);
-  assert.deepEqual(runtime.ctx.harnessModelPreference.recent(), null);
+  assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
+  assert.equal(runtime.ctx.harnessModels.resolve({ provider: 'local-mock', id: 'second-model' }), undefined);
 });
 
 test('a failed recent-model write does not delay accepted input or terminate execution', async (t) => {

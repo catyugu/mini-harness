@@ -1,6 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { modelCandidates, resolveThinking, selectModel } from '@mini-harness/models/selection';
-import type { ModelSelectionPolicy } from '@mini-harness/models/api';
+import { modelCandidates, resolveThinking, type ModelSelectionPolicy } from '@mini-harness/llm/selection';
 
 const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
   const choices = modelCandidates(
@@ -8,17 +7,15 @@ const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
     previous?.model,
     ctx.get('harnessModelPreference')?.recent() ?? undefined,
   );
-  const binding = selectModel(
-    ctx.harnessModels,
-    choices,
-    item.model
-      ? 'Unknown model: ' + item.model.provider + (item.model.id === undefined ? '' : '/' + item.model.id)
-      : undefined,
-  );
-  return {
-    binding,
-    thinkingLevel: resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel),
-  };
+  for (const choice of choices) {
+    const binding = ctx.harnessModels.resolve(choice);
+    if (!binding) continue;
+    const thinking = resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel);
+    return typeof thinking === 'string' ? thinking : { binding, ...thinking };
+  }
+  if (!item.model) return 'Configure a model before sending a message';
+  const suffix = item.model.id === undefined ? '' : '/' + item.model.id;
+  return 'Unknown model: ' + item.model.provider + suffix;
 };
 
 export default {

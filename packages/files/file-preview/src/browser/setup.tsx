@@ -4,10 +4,11 @@ import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/
 import { renderMarkdown } from '@mini-harness/ui-markdown';
 import { actionFeedbackMs, Button, IconButton, ModalDialog } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import { codeExtensions, extension, imageMime, type PreviewContent } from '../shared/content.ts';
-import { previewTarget, type PreviewResource } from './api.ts';
+import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
+import type { PreviewResource, PreviewTarget } from '@mini-harness/workspaces/browser/file-preview';
+import { imageMime, mediaType, type PreviewContent } from '../shared/content.ts';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
-import { bindMarkdownNavigation, workspaceLinkIcon } from './navigation.ts';
+import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/browser/file-navigation';
 import { Source } from './source.tsx';
 
 function errorText(error: unknown) {
@@ -178,17 +179,13 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
   const ext = extension(name);
   const markdown = data?.kind === 'text' && (ext === 'md' || ext === 'markdown');
   const files = ctx.get('miniFileTree');
-  const status = pending
-    ? 'Loading file…'
-    : (error ??
-      (reported && reported.data === data ? reported.message : undefined) ??
-      (data?.kind === 'binary'
-        ? 'Preview unavailable for this file.'
-        : data?.kind === 'text' && data.truncated
-          ? 'Preview shows the first 512 KiB.'
-          : data?.kind === 'directory' && !files
-            ? 'Workspace file browsing is unavailable.'
-            : ''));
+  let status = '';
+  if (pending) status = 'Loading file…';
+  else if (error !== undefined) status = error;
+  else if (reported && reported.data === data) status = reported.message;
+  else if (data?.kind === 'binary') status = 'Preview unavailable for this file.';
+  else if (data?.kind === 'text' && data.truncated) status = 'Preview shows the first 512 KiB.';
+  else if (data?.kind === 'directory' && !files) status = 'Workspace file browsing is unavailable.';
   return (
     <section>
       <header className="file-preview-header">
@@ -259,14 +256,11 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
       if (restore instanceof HTMLElement && restore.isConnected) restore.focus();
     };
   }, []);
-  const status = pending
-    ? 'Loading preview…'
-    : (error ??
-      (data?.kind !== 'bytes'
-        ? 'This file has no media preview.'
-        : mediaError
-          ? 'This media could not be played.'
-          : ''));
+  let status = '';
+  if (pending) status = 'Loading preview…';
+  else if (error !== undefined) status = error;
+  else if (data?.kind !== 'bytes') status = 'This file has no media preview.';
+  else if (mediaError) status = 'This media could not be played.';
   return (
     <dialog
       ref={ref}
@@ -305,6 +299,12 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
       </div>
     </dialog>
   );
+}
+
+function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget {
+  if (resource.kind === 'workspace') return { kind: 'tab', owner: resource.workspaceId } as const;
+  if (mediaType(resource.name, resource.mimeType)) return { kind: 'media' } as const;
+  return owner ? ({ kind: 'tab', owner } as const) : ({ kind: 'dialog' } as const);
 }
 
 function setup(ctx: Context) {
@@ -390,17 +390,23 @@ function setup(ctx: Context) {
     const signal = resource.kind === 'memory' ? AbortSignal.any([lifetime, resource.signal]) : lifetime;
     if (signal.aborted) return;
     if (target.kind === 'tab') {
-      const key =
-        resource.kind === 'workspace'
-          ? resource.path
-          : resource.kind === 'attachment'
-            ? resource.sessionId + ':' + resource.id
-            : resource.key;
+      let key: string;
+      switch (resource.kind) {
+        case 'workspace':
+          key = resource.path;
+          break;
+        case 'attachment':
+          key = resource.sessionId + ':' + resource.id;
+          break;
+        case 'memory':
+          key = resource.key;
+          break;
+      }
       tab.open({
         owner: target.owner,
         key: resource.kind + ':' + key,
         data: resource,
-        signal: resource.kind === 'memory' ? signal : undefined,
+        ...(resource.kind === 'memory' ? { signal } : {}),
       });
       return;
     }
@@ -427,7 +433,7 @@ function setup(ctx: Context) {
     );
     events.dispatchEvent(new Event('change'));
   }
-  ctx.provide('miniFilePreview', { open });
+  ctx.provide('miniFilePreview', { target: previewTarget, open });
 }
 
 export default {

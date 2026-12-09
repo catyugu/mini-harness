@@ -120,7 +120,7 @@ function setup(ctx: Context) {
                 const summary =
                   status === '??'
                     ? 'Untracked'
-                    : `Staged: ${status[0].trim() || '–'}, working tree: ${status[1].trim() || '–'}`;
+                    : `Staged: ${status.charAt(0).trim() || '–'}, working tree: ${status.charAt(1).trim() || '–'}`;
                 return (
                   <Button
                     key={path}

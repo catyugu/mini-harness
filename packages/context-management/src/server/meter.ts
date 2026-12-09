@@ -12,7 +12,8 @@ import { DomainError } from '@mini-harness/platform/errors';
 
 function units(character: string) {
   const point = character.codePointAt(0)!;
-  return point > 0x2e7f ? 4 : point > 0x7f || /[\p{P}\p{S}]/u.test(character) ? 2 : 1;
+  if (point > 0x2e7f) return 4;
+  return point > 0x7f || /[\p{P}\p{S}]/u.test(character) ? 2 : 1;
 }
 
 export function textTokens(text: string) {
@@ -130,7 +131,7 @@ export async function measure(
       window,
       budget,
       estimated: !exact,
-      uncalibratedTokens: exact ? undefined : totalTokens(raw),
+      ...(!exact && { uncalibratedTokens: totalTokens(raw) }),
     },
   };
 }

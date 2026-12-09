@@ -15,7 +15,11 @@
     "./plugin/workspaces-web": "./src/server/web.ts",
     "./sdk/workspaces": "./src/server/api.ts",
     "./sdk/workspaces/browser": "./src/browser/api.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./browser/file-preview": "./src/browser/file-preview.ts",
+    "./browser/file-navigation": "./src/browser/file-navigation.ts",
+    "./file-type": "./src/shared/file-type.ts",
+    "./sdk/file-preview": "./src/browser/file-preview.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

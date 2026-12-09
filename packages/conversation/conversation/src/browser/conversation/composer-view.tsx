@@ -14,7 +14,7 @@ import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
-import { previewTarget, type PreviewResource } from '@mini-harness/file-preview/browser/api';
+import type { PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
 import type { DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
@@ -58,7 +58,7 @@ function DraftFile({
         file={{ ...file, size }}
         signal={visit}
         readData={readData}
-        popup={previewTarget(resource, owner).kind === 'tab' ? undefined : 'dialog'}
+        popup={ctx.get('miniFilePreview')?.target(resource, owner).kind === 'tab' ? undefined : 'dialog'}
         open={
           previewAvailable
             ? () =>
@@ -99,36 +99,38 @@ function SuggestionList({
       ref={host}
       hidden={!entries.length && !emptyText}
     >
-      {entries.map((entry, index) => (
-        <button
-          type="button"
-          tabIndex={-1}
-          key={index}
-          id={'input-option-' + index}
-          className={entry.icon ? 'ui-option reference-option' : 'ui-option'}
-          role="option"
-          aria-selected={index === selected}
-          aria-label={
-            entry.expanded === undefined
-              ? undefined
-              : entry.label + (entry.expanded ? ', collapse folder' : ', expand folder')
-          }
-          style={
-            entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
-          }
-          onMouseDown={(event) => event.preventDefault()}
-          onPointerMove={() => highlight(index)}
-          onClick={() => entry.run()}
-        >
-          {entry.expanded !== undefined && (
-            <Icon name="chevron" className={entry.expanded ? 'folder-chevron expanded' : 'folder-chevron'} />
-          )}
-          {entry.icon && <Icon name={entry.icon} />}
-          <strong>{entry.label}</strong>
-          {entry.group && <small className="suggestion-group">{entry.group}</small>}
-          {entry.description && <small className="suggestion-description">{entry.description}</small>}
-        </button>
-      ))}
+      {entries.map((entry, index) => {
+        const action = entry.expanded ? ', collapse folder' : ', expand folder';
+        return (
+          <button
+            type="button"
+            tabIndex={-1}
+            key={index}
+            id={'input-option-' + index}
+            className={entry.icon ? 'ui-option reference-option' : 'ui-option'}
+            role="option"
+            aria-selected={index === selected}
+            aria-label={entry.expanded === undefined ? undefined : entry.label + action}
+            style={
+              entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
+            }
+            onMouseDown={(event) => event.preventDefault()}
+            onPointerMove={() => highlight(index)}
+            onClick={() => entry.run()}
+          >
+            {entry.expanded !== undefined && (
+              <Icon
+                name="chevron"
+                className={entry.expanded ? 'folder-chevron expanded' : 'folder-chevron'}
+              />
+            )}
+            {entry.icon && <Icon name={entry.icon} />}
+            <strong>{entry.label}</strong>
+            {entry.group && <small className="suggestion-group">{entry.group}</small>}
+            {entry.description && <small className="suggestion-description">{entry.description}</small>}
+          </button>
+        );
+      })}
       {!entries.length && emptyText && (
         <p className="suggestions-empty hint" role="status">
           {emptyText}

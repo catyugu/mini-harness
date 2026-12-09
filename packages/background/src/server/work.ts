@@ -68,6 +68,7 @@ export class Background {
       throw new Error('Tool does not support background execution: ' + name);
     const argumentsSnapshot = structuredClone(args);
     const prepared = prepareTool(tool, argumentsSnapshot);
+    if (typeof prepared === 'string') throw new Error(prepared);
     const log = sessions.log(sessionId);
     const output = new WorkOutputRing();
     let reports = 0;
@@ -109,7 +110,12 @@ export class Background {
     const saveWork = (work: Work) => save(log, namespace, input.id, work);
     const snapshot = (): Work => {
       const { id: _, owner: _owner, lane: _lane, ...state } = handle.snapshot();
-      return { ...input, ...state, outputCursor: output.cursor, progress };
+      return {
+        ...input,
+        ...state,
+        outputCursor: output.cursor,
+        ...(progress === undefined ? {} : { progress }),
+      };
     };
     const settle = (result?: ToolResult) => {
       const { progress: _, ...work } = snapshot();
@@ -238,7 +244,7 @@ function projectResult({ content, summary, state, displayDetails }: ToolResult) 
         ? [summary.slice(0, 4000)]
         : content.flatMap((part) => (part.type === 'text' ? [part.text.slice(0, 4000)] : [])),
     toolState: state,
-    details: displayDetails,
+    ...(displayDetails === undefined ? {} : { details: displayDetails }),
   };
 }
 

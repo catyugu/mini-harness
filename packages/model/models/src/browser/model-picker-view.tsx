@@ -79,12 +79,9 @@ export function ModelPicker({
   const showEmpty = clear && terms.every((term) => matches(emptyLabel.toLowerCase(), term));
   const keys = filtered.map(key);
   if (showEmpty) keys.unshift('');
-  const highlighted =
-    cursor !== undefined && keys.includes(cursor)
-      ? cursor
-      : !query.trim() && keys.includes(chosen)
-        ? chosen
-        : keys[0];
+  let highlighted = keys[0];
+  if (cursor !== undefined && keys.includes(cursor)) highlighted = cursor;
+  else if (!query.trim() && keys.includes(chosen)) highlighted = chosen;
   const optionId = (key: string) => listId + '-' + encodeURIComponent(key);
   const groups = new Map<string, typeof filtered>();
   for (const model of filtered) {
@@ -137,7 +134,7 @@ export function ModelPicker({
   return (
     <div className="model-picker-control">
       <Button
-        variant={variant}
+        {...(variant === undefined ? {} : { variant })}
         ref={trigger}
         className="model-select"
         aria-haspopup="listbox"
@@ -177,7 +174,8 @@ export function ModelPicker({
               const index = highlighted === undefined ? 0 : keys.indexOf(highlighted);
               const next = keys[(index + (event.key === 'ArrowDown' ? 1 : -1) + keys.length) % keys.length];
               setCursor(next);
-              document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' });
+              if (next !== undefined)
+                document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' });
             }
           }}
         />

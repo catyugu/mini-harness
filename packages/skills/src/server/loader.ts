@@ -144,7 +144,7 @@ export class SkillLoader {
   }
   async invocation(cwd: string, text: string) {
     const match = /(?<!\S)\/skill:([a-z0-9-]+)(?=\s|$)/.exec(text);
-    if (!match) return;
+    if (!match?.[1]) return;
     const skill = await this.load(cwd, match[1]);
     const before = text.slice(0, match.index).trimEnd();
     const after = text.slice(match.index + match[0].length).trimStart();
@@ -162,16 +162,20 @@ export function parseSkill(
 ): Pick<Skill, 'name' | 'description' | 'content'> | undefined {
   const match = source.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/);
   if (!match) return;
+  const [, frontmatter, content] = match;
+  if (frontmatter === undefined || content === undefined) return;
   const fields: Record<string, string> = {};
-  const lines = match[1].split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const field = lines[i].match(/^(name|description):\s*(.*?)\s*$/);
+  const lines = frontmatter.split(/\r?\n/);
+  for (let i = 0, line; (line = lines[i]) !== undefined; i++) {
+    const field = /^(name|description):\s*(.*?)\s*$/.exec(line);
     if (!field) continue;
-    let value = field[2];
+    const [, key, initial] = field;
+    if (key === undefined || initial === undefined) continue;
+    let value = initial;
     if (/^[>|][-+]?$/.test(value)) {
       const parts: string[] = [];
-      while (i + 1 < lines.length && (/^\s+\S/.test(lines[i + 1]) || !lines[i + 1].trim()))
-        parts.push(lines[++i].trim());
+      for (let next; (next = lines[i + 1]) !== undefined && (/^\s+\S/.test(next) || !next.trim()); i++)
+        parts.push(next.trim());
       value = parts.join(value.startsWith('>') ? ' ' : '\n').trim();
     } else if (value.startsWith('"') && value.endsWith('"')) {
       try {
@@ -181,7 +185,7 @@ export function parseSkill(
       }
     } else if (value.startsWith("'") && value.endsWith("'")) value = value.slice(1, -1).replaceAll("''", "'");
     else value = value.replace(/\s+#.*$/, '').trim();
-    fields[field[1]] = value;
+    fields[key] = value;
   }
   const name = fields.name || fallback;
   if (
@@ -191,5 +195,5 @@ export function parseSkill(
     fields.description.length > 2048
   )
     return;
-  return { name, description: fields.description, content: match[2].trim() };
+  return { name, description: fields.description, content: content.trim() };
 }

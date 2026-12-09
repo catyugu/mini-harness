@@ -82,7 +82,7 @@ export class Entry implements FiberEntry {
     ctx.effect(() => async () => {
       await this._compositionTask
       this.children.clear()
-      this.composer = undefined
+      delete this.composer
       this.compositionFailure = undefined
     })
     return this.module?.prepare?.(ctx)
@@ -107,7 +107,7 @@ export class Entry implements FiberEntry {
         ctx.logger.error(this.compositionFailure)
       }
     }).finally(() => {
-      this._compositionTask = undefined
+      delete this._compositionTask
     })
     return this._compositionTask = task
   }
@@ -127,7 +127,7 @@ export class Entry implements FiberEntry {
     try {
       await (this._initTask ??= this._init(resolve))
     } finally {
-      this._initTask = undefined
+      delete this._initTask
     }
   }
 

@@ -249,7 +249,8 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
       reject('400 Bad Request');
       return;
     }
-    if (!upgrades.dispatch((request.url ?? '').split('?')[0], request, socket, head)) reject('404 Not Found');
+    if (!upgrades.dispatch((request.url ?? '').replace(/\?.*$/, ''), request, socket, head))
+      reject('404 Not Found');
   });
   let closing: Promise<void>;
   return {

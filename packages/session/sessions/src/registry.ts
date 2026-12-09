@@ -36,13 +36,8 @@ import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';
 import { validateCatalog } from './catalog.ts';
 import { exportHistory } from './jsonl.ts';
-import {
-  attachmentId,
-  type SessionAttachment,
-  type SessionCatalog,
-  type SessionIdentity,
-  type SessionPersistence,
-} from './persistence.ts';
+import { sha256, type HashedBytes } from '@mini-harness/platform/content-address';
+import type { SessionCatalog, SessionIdentity, SessionPersistence } from './persistence.ts';
 
 const emptyInitialization: SessionInitialization = { records: [], attachments: [] };
 
@@ -112,7 +107,9 @@ export class SessionRegistry implements Sessions {
   }
 
   private notify(id: string, commit?: SessionCommit) {
-    void this.ctx.parallel('session/changed', { id, commit }).catch((error) => this.ctx.logger.error(error));
+    void this.ctx
+      .parallel('session/changed', { id, ...(commit === undefined ? {} : { commit }) })
+      .catch((error) => this.ctx.logger.error(error));
   }
 
   list(workspaceId?: string | null) {
@@ -137,7 +134,11 @@ export class SessionRegistry implements Sessions {
 
   scopeDescriptor(id: string) {
     const record = this.get(id);
-    if (record) return { key: this.scope(id)!, parent: this.parent(record) };
+    const key = this.scope(id);
+    if (record && key) {
+      const parent = this.parent(record);
+      return parent === undefined ? { key } : { key, parent };
+    }
   }
 
   runScope(id: string): ScopeKey | undefined {
@@ -198,11 +199,9 @@ export class SessionRegistry implements Sessions {
     const owner = ownerId === null ? undefined : this.assertAvailable(ownerId);
     if (owner && workspaceId !== undefined && workspaceId !== owner.workspaceId)
       throw new DomainError('invalid_input', 'Conversation workspace does not match its owner');
-    const targetWorkspace = owner
-      ? owner.workspaceId
-      : workspaceId === undefined
-        ? (this.workspaceService()?.defaultId ?? null)
-        : workspaceId;
+    const requestedWorkspace = owner ? owner.workspaceId : workspaceId;
+    const targetWorkspace =
+      requestedWorkspace === undefined ? (this.workspaceService()?.defaultId ?? null) : requestedWorkspace;
     if (targetWorkspace !== null) {
       const workspaces = this.workspaceService();
       if (!workspaces) throw new DomainError('unavailable', 'Workspace service unavailable');
@@ -241,10 +240,12 @@ export class SessionRegistry implements Sessions {
     return this.transactResources(async () => {
       await this.cleanResources();
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
-      const { title = source && `Branch · ${source.title}`.slice(0, 140) } = input;
-      const session = Object.freeze(
-        this.newSession(source ? { ...input, title, workspaceId: source.workspaceId } : input, origin),
-      );
+      let creation = input;
+      if (source) {
+        const { title = `Branch · ${source.title}`.slice(0, 140) } = input;
+        creation = { ...input, title, workspaceId: source.workspaceId };
+      }
+      const session = Object.freeze(this.newSession(creation, origin));
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {
@@ -276,7 +277,7 @@ export class SessionRegistry implements Sessions {
           throw new DomainError('invalid_input', 'Snapshot initialization requires a session record');
         history.loadEntries([history.prepare(event, history.leafId)]);
       }
-      const uploads = new Map<string, SessionAttachment>();
+      const uploads = new Map<string, HashedBytes>();
       for (const file of initial.attachments) {
         this.assertAttachmentIdentity(file);
         uploads.set(file.id, file);
@@ -302,7 +303,7 @@ export class SessionRegistry implements Sessions {
     });
   }
 
-  private writeSnapshot(session: SessionRecord, history: SessionHistory, attachments: SessionAttachment[]) {
+  private writeSnapshot(session: SessionRecord, history: SessionHistory, attachments: HashedBytes[]) {
     const writer = this.persistence.openWriter(session, (entries) => {
       if (entries.length) throw new Error('Snapshot destination already has history');
     });
@@ -346,7 +347,7 @@ export class SessionRegistry implements Sessions {
     });
   }
 
-  storeAttachments(id: string, files: readonly SessionAttachment[]) {
+  storeAttachments(id: string, files: readonly HashedBytes[]) {
     const record = this.assertAvailable(id);
     for (const file of files) this.assertAttachmentIdentity(file);
     if (files.length) storeAttachments(this.paths.home, record.id, files);
@@ -357,15 +358,14 @@ export class SessionRegistry implements Sessions {
     return attachmentDirectory(this.paths.home, id);
   }
 
-  private assertAttachmentIdentity({ id, bytes }: SessionAttachment) {
-    if (attachmentId(bytes) !== id)
-      throw new DomainError('invalid_input', 'Invalid attachment content identity');
+  private assertAttachmentIdentity({ id, bytes }: HashedBytes) {
+    if (sha256(bytes) !== id) throw new DomainError('invalid_input', 'Invalid attachment content identity');
   }
 
   private attachmentBytes(record: SessionRecord, id: string) {
     const directory = attachmentDirectory(this.paths.home, record.id);
     const bytes = directory ? readAttachmentFile(directory, id) : undefined;
-    if (bytes && attachmentId(bytes) !== id)
+    if (bytes && sha256(bytes) !== id)
       throw new DomainError('unavailable', 'Stored attachment content does not match its identity: ' + id);
     return bytes;
   }
@@ -521,7 +521,7 @@ export class SessionRegistry implements Sessions {
           type: 'plugin-record',
           namespace,
           data,
-          displays: display && [{ ...display, owner }],
+          ...(display ? { displays: [{ ...display, owner }] } : {}),
         }).id;
       },
     };

@@ -6,7 +6,7 @@ Previews and downloads workspace files and conversation attachments. It owns pre
 
 The [web Profile](../../../profiles/web.yml) enables `mini-harness/plugins/file-preview` as `file-preview`. It has no configuration. The server injects Routes, Workspaces, Profile Scopes and File Access; the browser injects `miniTabs`, `miniSlots` and `miniProjections`, with file-tree navigation used when available. When the Prompt service is active, File Preview contributes guidance for linking to workspace files in assistant replies.
 
-Browser plugins import [`mini-harness/file-preview`](src/browser/api.ts) and inject `miniFilePreview`. `open(resource, owner?)` takes a typed resource and an optional workspace for its tab:
+Browser plugins import [`mini-harness/file-preview`](../../workspaces/src/browser/file-preview.ts) and inject `miniFilePreview`. `open(resource, owner?)` takes a typed resource and an optional workspace for its tab:
 
 | Resource     | Identity and content owner                                                      |
 | ------------ | ------------------------------------------------------------------------------- |
@@ -20,7 +20,7 @@ Inside a browser plugin with a workspace ID, a text file can be opened with:
 ctx.miniFilePreview.open({ kind: 'workspace', workspaceId, path: 'README.md' });
 ```
 
-File Preview selects the presentation: workspace files open in tabs, media attachments in the media viewer, and other attachments in the selected workspace's tab or a standard dialog when no workspace is selected. `previewTarget` describes that decision for accessible controls.
+File Preview selects the presentation: workspace files open in tabs, media attachments in the media viewer, and other attachments in the selected workspace's tab or a standard dialog when no workspace is selected. The service's `target(resource, owner?)` describes that decision for accessible controls; consumers do not import the preview implementation.
 
 ## Reads and presentation
 

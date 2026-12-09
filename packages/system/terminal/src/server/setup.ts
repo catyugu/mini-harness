@@ -61,22 +61,22 @@ export function setup(ctx: Context) {
             args: dialect.command(args.command, env),
             cwd,
             env,
-            windowsVerbatimArguments: dialect.windowsVerbatimArguments,
+            ...(dialect.windowsVerbatimArguments === undefined
+              ? {}
+              : { windowsVerbatimArguments: dialect.windowsVerbatimArguments }),
           };
           const timeoutMs = args.timeoutMs ?? options.timeoutMs;
           assertAllowed();
           const startedAt = performance.now();
           try {
             const output = await runShellCommand(execution, command, timeoutMs, signal, write);
+            let state: ToolResult['state'] = 'finished';
+            if (output.reason === 'cancelled') state = 'cancelled';
+            else if (output.reason || output.code !== 0) state = 'error';
             return {
               content: [{ type: 'text', text: JSON.stringify(output) }],
               summary: output.reason ?? 'Exit ' + output.code,
-              state:
-                output.reason === 'cancelled'
-                  ? 'cancelled'
-                  : output.reason || output.code !== 0
-                    ? 'error'
-                    : 'finished',
+              state,
               displayDetails: {
                 exitCode: output.code,
                 timeoutMs,

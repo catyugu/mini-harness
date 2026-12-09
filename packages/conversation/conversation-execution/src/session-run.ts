@@ -23,7 +23,7 @@ import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { recordModelRequests } from './model-requests.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
-import { prepareModelMessages, resolveThinking, assertImageInput } from '@mini-harness/models/selection';
+import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-harness/llm/selection';
 
 export async function executeSession(
   sessions: Sessions,
@@ -69,14 +69,17 @@ async function runAgent(
   const log = sessions.log(id);
   const selection = (item: PreparedInput, leafId = log.leafId) => {
     const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
-    assertImageInput(selected.binding.capabilities, item.images.length);
-    return selected;
+    if (typeof selected === 'string') return selected;
+    return imageInputError(selected.binding.capabilities, item.images.length) ?? selected;
   };
 
-  const prepare = async (
-    item: PreparedInput,
-    { binding: { model, capabilities }, thinkingLevel }: ReturnType<typeof selection>,
-  ) => {
+  const prepare = async (item: PreparedInput, leafId = log.leafId) => {
+    const selected = selection(item, leafId);
+    if (typeof selected === 'string') return selected;
+    const {
+      binding: { model, capabilities },
+      ...settings
+    } = selected;
     const { origin } = item;
     const context: InputContext = {
       sessionId: id,
@@ -91,22 +94,21 @@ async function runAgent(
     const text =
       origin.source === 'user' ? item.text : '[' + origin.source + sender + taskRef + '] ' + item.text;
     const initial: NativeUserMessage['content'] = [{ type: 'text', text }, ...item.images];
-    const content = await applyTransforms(
-      ctx.events.listeners('runs/prepare-input', scopeTarget(ctx)),
-      initial,
-      context,
-    );
+    const hooks = ctx.events.listeners('runs/prepare-input', scopeTarget(ctx));
+    const content = await applyTransforms(hooks, initial, context);
     validateNativeMessage({ role: 'user', content, timestamp: 0 });
-    const preparedImages = content.filter((part) => part.type === 'image');
-    assertImageInput(capabilities, preparedImages.length);
+    if (hooks.length) {
+      const reason = imageInputError(capabilities, content.filter((part) => part.type === 'image').length);
+      if (reason !== undefined) return reason;
+    }
     signal.throwIfAborted();
     sessions.assertAvailable(id);
-    return { selection: { model, thinkingLevel }, content };
+    return { selection: { model, ...settings }, content };
   };
 
-  const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
+  const prepareInput = (item: PreparedInput) => prepare(item);
   const first = await options.deliver({
-    prepare: (item) => prepare(item, selection(item, revisionParentId)),
+    prepare: (item) => prepare(item, revisionParentId),
   });
   if (!first && !pendingEvents(log).length) return;
   if (revisionParentId === undefined)
@@ -117,8 +119,10 @@ async function runAgent(
     if (!pendingEvents(log).length) return false;
     signal.throwIfAborted();
     const previous = transcriptSelection(log);
-    const { binding, thinkingLevel } = ctx.harnessModelSelection(ctx, {}, previous);
-    return deliverEvents(log, runId, { model: binding.model, thinkingLevel });
+    const selected = ctx.harnessModelSelection(ctx, {}, previous);
+    if (typeof selected === 'string') throw new DomainError('invalid_input', selected);
+    const { binding, ...settings } = selected;
+    return deliverEvents(log, runId, { model: binding.model, ...settings });
   };
   deliverPendingEvents();
   const audit = ctx.get('harnessModelAudit');
@@ -147,8 +151,8 @@ async function runAgent(
       name,
       description,
       parameters,
-      label,
-      metadata,
+      ...(label === undefined ? {} : { label }),
+      ...(metadata === undefined ? {} : { metadata }),
     }));
     const systemPrompt =
       (await ctx.get('harnessPrompt')?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
@@ -168,11 +172,12 @@ async function runAgent(
         ...(protocol ? protocol.present(systemPrompt, schemas, step) : { systemPrompt, tools: schemas }),
         model,
         messages,
-        thinkingLevel,
+        ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
       },
       preparation,
     );
-    resolveThinking(capabilities, request.thinkingLevel);
+    const thinking = resolveThinking(capabilities, request.thinkingLevel);
+    if (typeof thinking === 'string') throw new DomainError('invalid_input', thinking);
     const observers = ctx.events.listeners('runs/tool-activity', target);
     const source = Object.freeze({ sessionId: id, runId });
     const publishTool = (activity: ToolActivity) => {
@@ -195,7 +200,7 @@ async function runAgent(
           failure,
         }),
       executeTools,
-      protocol,
+      ...(protocol ? { protocol } : {}),
       tools: advertisedTools,
       execution: {
         executionId: runId,
@@ -204,13 +209,19 @@ async function runAgent(
         },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
-          if (options.checkSteering((item) => selection(item)))
+          if (
+            options.checkSteering((item) => {
+              const selected = selection(item);
+              if (typeof selected === 'string') return selected;
+            })
+          )
             return { state: 'skipped', reason: 'Skipped because a steering message arrived.' };
           publishTool({ type: 'progress', call });
           return undefined;
         },
         update: (call, update) => {
-          if (!toolTransforms().length) publishTool({ type: 'progress', call, content: update.content });
+          if (!toolTransforms().length)
+            publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });
         },
         write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
         async deliver(output, toolSignal) {

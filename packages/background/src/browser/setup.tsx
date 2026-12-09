@@ -21,7 +21,7 @@ const failedTool = ({ result }: Work) =>
 function status(task: Work) {
   if (task.cancellationRequested && live(task)) return 'Cancelling';
   if (task.state === 'completed' && failedTool(task)) return 'Failed';
-  return task.state[0].toUpperCase() + task.state.slice(1);
+  return task.state.charAt(0).toUpperCase() + task.state.slice(1);
 }
 
 function toolView(work: Work): ToolView {
@@ -29,7 +29,7 @@ function toolView(work: Work): ToolView {
     name: work.tool,
     arguments: work.arguments,
     state: work.result?.toolState ?? 'running',
-    details: work.result?.details,
+    ...(work.result?.details === undefined ? {} : { details: work.result.details }),
   };
 }
 
@@ -54,8 +54,13 @@ function setup(ctx: Context) {
   const signal = ctx.fiber.signal;
   const events = new EventTarget();
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/background';
-  type Snapshot = { active?: string; tasks: readonly Work[]; notice: string; request?: { id: string } };
-  let snapshot: Snapshot = { tasks: [], notice: '' };
+  type Snapshot = {
+    active: string | undefined;
+    tasks: readonly Work[];
+    notice: string;
+    request?: { id: string };
+  };
+  let snapshot: Snapshot = { active: undefined, tasks: [], notice: '' };
   let refreshRequest: AbortController | undefined;
   const read = () => snapshot;
   const publish = (next: Snapshot) => {
@@ -215,12 +220,9 @@ function setup(ctx: Context) {
     const [cancelling, setCancelling] = useState(false);
     const title = label(task);
     const name = title + ' · ' + statusLabel(task);
-    const tone =
-      task.cancellationRequested && live(task)
-        ? 'warning'
-        : task.state === 'completed' && failedTool(task)
-          ? 'danger'
-          : statusTone[task.state];
+    let tone = statusTone[task.state];
+    if (task.cancellationRequested && live(task)) tone = 'warning';
+    else if (task.state === 'completed' && failedTool(task)) tone = 'danger';
     return (
       <div className="task-item">
         <div className="task-line ui-list-row">

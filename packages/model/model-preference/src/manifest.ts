@@ -48,7 +48,7 @@ export default {
     ctx.provide('harnessModelPreference', {
       recent: () => {
         const model = current();
-        return model && ctx.harnessModels.resolve(model) ? { ...model } : null;
+        return model ? { ...model } : null;
       },
     });
   },

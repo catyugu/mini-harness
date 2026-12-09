@@ -8,9 +8,9 @@ function anchored(node: unknown): node is Node {
 
 function independent(document: Document, alias: Alias) {
   const node = document.createNode(alias.toJS(document), { aliasDuplicateObjects: false });
-  node.comment = alias.comment;
-  node.commentBefore = alias.commentBefore;
-  node.spaceBefore = alias.spaceBefore;
+  if (alias.comment !== undefined) node.comment = alias.comment;
+  if (alias.commentBefore !== undefined) node.commentBefore = alias.commentBefore;
+  if (alias.spaceBefore !== undefined) node.spaceBefore = alias.spaceBefore;
   return node;
 }
 

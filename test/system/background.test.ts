@@ -37,7 +37,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
   for (const [workId, state] of [
     ['already-delivered', 'completed'],
     ['lost', 'queued'],
-  ]) {
+  ] as const) {
     sessions.log(id).append({
       type: 'plugin-record',
       namespace: 'background/work',
@@ -170,10 +170,9 @@ test('Background can wait and cancel independently with Subagents disabled', asy
   const waiting = runTool(control, 'wait', { action: 'wait', workId });
   assert.deepEqual((await request(route + '/' + workId, 'DELETE')).body, { cancelled: true });
   const result = await waiting;
-  assert.equal(
-    JSON.parse(result.content[0].type === 'text' ? result.content[0].text : '').state,
-    'cancelled',
-  );
+  const [part] = result.content;
+  assert.ok(part?.type === 'text');
+  assert.equal(JSON.parse(part.text).state, 'cancelled');
   assert.equal(
     ctx.harnessConversationExecution.hasEvent(id, { namespace: 'background', key: workId + ':settled' }),
     true,

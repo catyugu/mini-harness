@@ -43,7 +43,11 @@ export function recordModelRequests(
       const data: ModelRecord = { type: 'tool-schema', tools };
       log.append({ type: 'plugin-record', namespace, category: 'execution', key: toolSchema, data }, leaf);
     }
-    const data: ModelRecord = { type: 'model-request', ...origin, request: { ...metadata, toolSchema } };
+    const data: ModelRecord = {
+      type: 'model-request',
+      ...origin,
+      request: { ...metadata, ...(toolSchema ? { toolSchema } : {}) },
+    };
     const entry = log.append({ type: 'plugin-record', namespace, category: 'execution', data }, leaf);
     audit?.(log, entry, snapshot);
     return (metrics) => {

@@ -48,7 +48,7 @@ export function projectToolResult(
     state,
     content: projectContent ? projectContent(toolName, content) : content,
     arguments: args,
-    elapsedMs,
-    details: displayDetails,
+    ...(elapsedMs === undefined ? {} : { elapsedMs }),
+    ...(displayDetails === undefined ? {} : { details: displayDetails }),
   });
 }

@@ -1,4 +1,4 @@
-import type { ImagePart, ModelChoice, ThinkingLevel, ToolSchema } from './vocabulary.ts';
+import type { ImagePart, ModelChoice, ThinkingLevel, ToolSchema } from './shared/vocabulary.ts';
 
 /** Harness-owned transcript. Provider details stay opaque outside the adapter. */
 export interface TextPart {
@@ -230,7 +230,7 @@ export interface LlmAdapter {
   classifyError?(error: unknown): ModelErrorKind | undefined;
 }
 
-import type { ModelSelection, ModelSummary, ProviderModel } from './vocabulary.ts';
+import type { ModelSelection, ModelSummary, ProviderModel } from './shared/vocabulary.ts';
 
 export interface ResolvedModel {
   model: ModelChoice;
@@ -264,7 +264,8 @@ export interface ModelCatalogPort {
   ): () => void;
 }
 
-export function validateNativeMessage(message: NativeMessage) {
+export function validateNativeMessage(value: unknown) {
+  const message = value as NativeMessage;
   if (
     !message ||
     !['user', 'assistant', 'toolResult'].includes(message.role) ||

@@ -56,7 +56,8 @@ export class PiLlm implements LlmAdapter {
         const protocols = new Set(models.map(({ api }) => api));
         const api =
           (Object.hasOwn(preferredProtocols, provider.id) ? preferredProtocols[provider.id] : undefined) ??
-          (protocols.size === 1 ? [...protocols][0] : '');
+          (protocols.size === 1 ? protocols.values().next().value : undefined) ??
+          '';
         return {
           id: provider.id,
           name: provider.name,
@@ -69,7 +70,11 @@ export class PiLlm implements LlmAdapter {
           },
           async discoveryKey(credential, signal) {
             if (credential?.type === 'oauth') return;
-            const result = await provider.auth.apiKey?.resolve({ ctx: authContext, credential, signal });
+            const result = await provider.auth.apiKey?.resolve({
+              ctx: authContext,
+              ...(credential ? { credential } : {}),
+              signal,
+            });
             return result?.auth.apiKey;
           },
         };
@@ -139,7 +144,7 @@ export class PiLlm implements LlmAdapter {
           id: provider.id,
           name: provider.name,
           baseUrl: model.baseUrl,
-          headers: provider.headers,
+          ...(provider.headers ? { headers: provider.headers } : {}),
           models: [model],
           api: lazyApi(load),
           auth: {
@@ -166,13 +171,22 @@ export class PiLlm implements LlmAdapter {
       {
         systemPrompt: request.systemPrompt,
         messages: request.messages.map((message) => toProviderMessage(message, model)),
-        tools: request.tools?.map(({ name, description, parameters }) => ({ name, description, parameters })),
+        ...(request.tools
+          ? {
+              tools: request.tools.map(({ name, description, parameters }) => ({
+                name,
+                description,
+                parameters,
+              })),
+            }
+          : {}),
       },
       {
         signal: request.signal,
-        reasoning:
-          request.thinkingLevel && request.thinkingLevel !== 'off' ? request.thinkingLevel : undefined,
-        maxTokens: request.maxTokens,
+        ...(request.thinkingLevel && request.thinkingLevel !== 'off'
+          ? { reasoning: request.thinkingLevel }
+          : {}),
+        ...(request.maxTokens === undefined ? {} : { maxTokens: request.maxTokens }),
         maxRetries: 0,
         identity: { userAgent: { custom: 'mini-harness' } },
       },
@@ -187,12 +201,11 @@ export class PiLlm implements LlmAdapter {
         finished = true;
         const result = event.type === 'done' ? event.message : event.error;
         const message = fromProviderMessage(result);
-        const errorKind =
-          message.stopReason === 'error'
-            ? isContextOverflow(result, model.contextWindow)
-              ? 'context-overflow'
-              : this.classifyError(result.errorMessage)
-            : undefined;
+        let errorKind;
+        if (message.stopReason === 'error')
+          errorKind = isContextOverflow(result, model.contextWindow)
+            ? 'context-overflow'
+            : this.classifyError(result.errorMessage);
         yield { type: 'done', message: errorKind ? { ...message, errorKind } : message };
       }
     }
@@ -236,7 +249,11 @@ function toProviderMessage(message: NativeMessage, selected: Model<Api>): Messag
 function fromProviderMessage(message: AssistantMessage): NativeAssistantMessage {
   const { role, content, timestamp, provider, model, usage, stopReason, errorMessage, ...providerData } =
     structuredClone(message);
-  const reason = stopReason === 'deferred' || stopReason === 'pending' ? 'error' : stopReason;
+  const nonterminal = stopReason === 'deferred' || stopReason === 'pending';
+  const reason = nonterminal ? 'error' : stopReason;
+  let failure: string | undefined;
+  if (nonterminal) failure = 'Nonterminal provider response: ' + stopReason;
+  else if (reason === 'error' || reason === 'aborted') failure = errorMessage;
   return {
     role,
     content,
@@ -245,20 +262,14 @@ function fromProviderMessage(message: AssistantMessage): NativeAssistantMessage 
     model,
     usage: {
       ...usage,
-      cacheWriteSupported:
-        usage.cacheWrite > 0 ||
-        message.api === 'anthropic-messages' ||
-        message.api === 'bedrock-converse-stream'
-          ? true
-          : undefined,
+      ...(usage.cacheWrite > 0 ||
+      message.api === 'anthropic-messages' ||
+      message.api === 'bedrock-converse-stream'
+        ? { cacheWriteSupported: true }
+        : {}),
     },
     stopReason: reason,
-    errorMessage:
-      stopReason === 'deferred' || stopReason === 'pending'
-        ? 'Nonterminal provider response: ' + stopReason
-        : reason === 'error' || reason === 'aborted'
-          ? errorMessage
-          : undefined,
+    ...(failure === undefined ? {} : { errorMessage: failure }),
     providerData,
   };
 }

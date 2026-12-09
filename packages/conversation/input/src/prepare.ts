@@ -1,5 +1,5 @@
 import type { ImagePart } from '@mini-harness/llm/vocabulary';
-import { attachmentId, type SessionAttachment } from '@mini-harness/sessions/persistence';
+import { sha256, type HashedBytes } from '@mini-harness/platform/content-address';
 import { DomainError } from '@mini-harness/platform/errors';
 import { detectImageMimeType } from '@mini-harness/platform/media';
 import type { Attachment, StoredAttachment } from './message.ts';
@@ -13,7 +13,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
     throw new DomainError('invalid_input', 'Attach at most eight files');
   const userText = text.trim();
   const images: ImagePart[] = [];
-  const files: SessionAttachment[] = [];
+  const files: HashedBytes[] = [];
   const metadata: StoredAttachment[] = [];
   let total = 0;
   for (const file of attachments) {
@@ -38,7 +38,7 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
     const image = detectImageMimeType(bytes);
     if (!image && imageMimeType.test(file.mimeType))
       throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
-    const id = attachmentId(bytes);
+    const id = sha256(bytes);
     files.push({ id, bytes });
     metadata.push({ name: file.name, mimeType: image ?? file.mimeType, id, size: bytes.length });
     if (image) images.push({ type: 'image', mimeType: image, data: file.data });

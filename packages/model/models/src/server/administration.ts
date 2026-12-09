@@ -2,6 +2,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
 import { providerId } from './provider-settings.ts';
 import { assertData } from '@mini-harness/plugin-api/configuration';
+import type { ModelDirectory } from '../shared/pi-provider.ts';
 
 export function setupAdministration(ctx: Context) {
   const changes = ctx.harnessChanges;
@@ -11,7 +12,6 @@ export function setupAdministration(ctx: Context) {
   ctx.on('models/auth-changed', invalidate);
   ctx.on('models/recent-changed', invalidate);
 
-  const recent = () => ctx.get('harnessModelPreference')?.recent() ?? null;
   const catalog = ctx.harnessModels;
   const providerAdministration = () => ctx.get('harnessProviderAdministration');
   const admin = () => {
@@ -41,13 +41,17 @@ export function setupAdministration(ctx: Context) {
       return { id };
     });
   }
-  ctx.harnessRoutes.register('GET', '/api/models', async () => {
+  ctx.harnessRoutes.register('GET', '/api/models', async (): Promise<ModelDirectory> => {
     const models = await catalog.available();
+    const preference = ctx.get('harnessModelPreference')?.recent();
+    const recent =
+      preference &&
+      models.some(({ provider, id }) => provider === preference.provider && id === preference.id);
     const providerAdmin = providerAdministration();
     return {
       models,
       providers: providerAdmin?.providers() ?? [],
-      recent: recent(),
+      recent: recent ? preference : null,
       canManageProviders: Boolean(providerAdmin),
       protocols: providerAdmin?.protocols() ?? [],
     };

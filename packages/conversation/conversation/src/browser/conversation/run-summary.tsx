@@ -11,7 +11,7 @@ const states = {
   interrupted: 'Interrupted. You can continue this conversation. Unconfirmed tools will not rerun.',
 };
 
-export function RunSummary({ run, waitingForUser }: { run?: RunInfo; waitingForUser: boolean }) {
+export function RunSummary({ run, waitingForUser }: { run: RunInfo | undefined; waitingForUser: boolean }) {
   const running = isRunning(run);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

@@ -12,7 +12,7 @@ function sizeLabel(size: number) {
 
 function attachmentCardLabel({ name, mimeType, size }: Pick<StoredAttachment, 'name' | 'mimeType' | 'size'>) {
   const pdf = mimeType === 'application/pdf' || /\.pdf$/i.test(name);
-  const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1].toUpperCase();
+  const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase();
   const detail = (pdf ? 'PDF' : (extension ?? 'FILE')) + ' · ' + sizeLabel(size);
   return { pdf, detail };
 }
@@ -62,8 +62,8 @@ export function FileAttachment({
   signal,
 }: {
   file: AttachmentLabel;
-  open?: () => void;
-  popup?: 'dialog';
+  open: (() => void) | undefined;
+  popup: 'dialog' | undefined;
   readData(signal: AbortSignal): string | Promise<string>;
   signal: AbortSignal;
 }) {

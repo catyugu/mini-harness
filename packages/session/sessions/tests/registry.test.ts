@@ -24,7 +24,7 @@ test('catalog startup rejects old formats, invalid identity and ownership, and m
   const paths = sessionPaths(t);
   const persistence = new MemorySessionPersistence();
   const previous = { version: 2, sessions: [record(null)] };
-  persistence.commitCatalog(previous as unknown as SessionCatalog);
+  persistence.commitCatalog(previous as SessionCatalog);
   assert.throws(
     () => new SessionRegistry(new Context(), persistence, paths),
     /Unsupported conversation catalog version/,
@@ -120,6 +120,7 @@ test('an uncertain write suppresses the commit and recovers the persisted leaf o
   assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
   assert.throws(() => sessions.inspectLog(session.id, () => {}), /unavailable/);
   const [recovered] = sessions.log(session.id).branch();
+  assert.ok(recovered);
   assert.equal(recovered.seq, 1);
   assert.equal(sessions.modifiedAt(session), recovered.timestamp);
   assert.deepEqual(commits, []);

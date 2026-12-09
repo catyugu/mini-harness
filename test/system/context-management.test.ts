@@ -229,7 +229,9 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
     (entry) => entry.type === 'model-request' && entry.purpose === 'step',
   );
   assert.equal(normal.length, 2);
-  const prepared = requestSnapshot(log, normal[1].id);
+  const entry = normal[1];
+  assert.ok(entry);
+  const prepared = requestSnapshot(log, entry.id);
   assert.deepEqual(prepared.messages.at(-1), submitted.message);
   assert.ok(submitted.message.content.some((part) => part.type === 'image'));
   const counts = prepared.inputMeasurement;
@@ -423,8 +425,10 @@ test('request recovery offloads historical images and preserves pending input an
     const log = ctx.harnessSessions.log(session.id);
     const requests = modelAuditEntries(log).filter(({ type }) => type === 'model-request');
     assert.equal(requests.length, 4, overflow);
-    const rejected = requestSnapshot(log, requests[2].id);
-    const repaired = requestSnapshot(log, requests[3].id);
+    const [, , rejectedEntry, repairedEntry] = requests;
+    assert.ok(rejectedEntry && repairedEntry);
+    const rejected = requestSnapshot(log, rejectedEntry.id);
+    const repaired = requestSnapshot(log, repairedEntry.id);
     assert.equal(images(rejected.messages).length, 3, overflow);
     assert.equal(images(repaired.messages).length, 1, overflow);
     assert.equal(images(modelMessages(log)).length, 1, overflow);
@@ -574,9 +578,8 @@ test('manual compaction preserves message identities and reports usage without m
       entry.type === 'record' && entry.plugin === 'context-management' && entry.kind === 'checkpoint',
   );
   assert.equal(checkpoints.length, 1);
-  assert.equal(checkpoints[0].type === 'record' && checkpoints[0].runId, undefined);
-  assert.equal(
-    checkpoints[0].type === 'record' && checkpoints[0].content,
-    'Summary of earlier conversation:\n' + checkpointFixture,
-  );
+  const [checkpoint] = checkpoints;
+  assert.ok(checkpoint?.type === 'record');
+  assert.equal(checkpoint.runId, undefined);
+  assert.equal(checkpoint.content, 'Summary of earlier conversation:\n' + checkpointFixture);
 });

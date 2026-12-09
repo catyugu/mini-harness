@@ -24,7 +24,7 @@ export class AgentLoop implements AgentPort {
           },
           delta: (text) => input.onEvent?.({ type: 'delta', text }),
           thinking: (text) => input.onEvent?.({ type: 'thinking', text }),
-          retry: input.retry,
+          ...(input.retry ? { retry: input.retry } : {}),
           async recover(request, failure) {
             const next = await step.recover?.(request, failure);
             if (!next) return;
@@ -57,7 +57,7 @@ export class AgentLoop implements AgentPort {
         knownCalls.add(id);
       }
       validateNativeMessage(result);
-      input.onEvent?.({ type: 'assistant', message: result, diagnostic });
+      input.onEvent?.({ type: 'assistant', message: result, ...(diagnostic ? { diagnostic } : {}) });
       if (assistantFailed(result)) {
         signal.throwIfAborted();
         throw new Error(result.errorMessage || 'Model request failed');

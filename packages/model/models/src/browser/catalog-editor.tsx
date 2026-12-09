@@ -83,8 +83,10 @@ export function CatalogEditor({
 
   function move(event: PointerEvent) {
     const item = dragged(event);
-    if (item?.handle.hasPointerCapture(event.pointerId))
-      setDrag({ key: item.key, drop: target(event, item.key) });
+    if (item?.handle.hasPointerCapture(event.pointerId)) {
+      const drop = target(event, item.key);
+      setDrag({ key: item.key, ...(drop ? { drop } : {}) });
+    }
   }
 
   function end(event: PointerEvent) {
@@ -141,7 +143,7 @@ export function CatalogEditor({
         ref={add}
         onClick={() => {
           const added = newRows([{ id: '', name: '', ...modelDefaults, input: ['text'], reasoning: false }]);
-          focus.current = added[0].key;
+          focus.current = added[0]?.key ?? 'add';
           update([...rows, ...added]);
         }}
       >
@@ -158,7 +160,7 @@ function ModelRow({
   remove,
 }: {
   row: Row;
-  drag?: Drag;
+  drag: Drag | undefined;
   change(patch: Partial<ProviderModelDefinition>): void;
   remove(): void;
 }) {

@@ -52,7 +52,7 @@ an unacknowledged partial write. Writable recovery truncates it after the comple
 been verified; read-only inspection validates and ignores the incomplete tail without modifying the file. Invalid complete lines, invalid checksums, unknown events and
 invalid ancestry stop loading without rewriting the history.
 
-Conversation Execution uses `runs/history` to track admission and settlement. All inputs, including a new conversation's initial input, enter the same durable Inbox. Startup settles interrupted Runs and admits remaining unpaused pending input. Plugins recover their own execution records. A model projection supplies a cancelled result for any tool call whose result is absent at the selected history position. It does not mutate the branch or retry an unknown outcome.
+Conversation Execution uses `runs/history` to track admission and settlement, with the Run ID as the record key and the latest record as its current state. All inputs, including a new conversation's initial input, enter the same durable Inbox. Startup settles interrupted Runs and admits remaining unpaused pending input. Plugins recover their own execution records. A model projection supplies a cancelled result for any tool call whose result is absent at the selected history position. It does not mutate the branch or retry an unknown outcome.
 
 ## Conversation branches and projections
 

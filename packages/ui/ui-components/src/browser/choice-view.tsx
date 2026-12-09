@@ -78,19 +78,23 @@ export function ChoicePicker<T extends string | null>({
           if (!choices.length) return;
           const current = buttons.current.findIndex((button) => button === document.activeElement);
           const last = choices.length - 1;
-          const next =
-            event.key === 'ArrowDown'
-              ? (current + 1) % choices.length
-              : event.key === 'ArrowUp'
-                ? current <= 0
-                  ? last
-                  : current - 1
-                : event.key === 'Home'
-                  ? 0
-                  : event.key === 'End'
-                    ? last
-                    : undefined;
-          if (next === undefined) return;
+          let next: number;
+          switch (event.key) {
+            case 'ArrowDown':
+              next = (current + 1) % choices.length;
+              break;
+            case 'ArrowUp':
+              next = current <= 0 ? last : current - 1;
+              break;
+            case 'Home':
+              next = 0;
+              break;
+            case 'End':
+              next = last;
+              break;
+            default:
+              return;
+          }
           event.preventDefault();
           buttons.current[next]?.focus();
         }}

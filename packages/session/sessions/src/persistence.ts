@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { SessionEntry } from './log-api.ts';
 import type { SessionRecord } from './shared/identity.ts';
 
@@ -12,15 +11,6 @@ export interface SessionCatalog {
   readonly version: typeof sessionCatalogVersion;
   readonly sessions: readonly SessionRecord[];
   readonly pendingCleanup?: readonly SessionIdentity[];
-}
-
-export const attachmentIdPattern = /^[a-f0-9]{64}$/;
-export const attachmentId = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
-
-export interface SessionAttachment {
-  /** Lowercase SHA-256 digest of bytes. */
-  id: string;
-  bytes: Buffer;
 }
 
 export interface SessionWriter {

@@ -46,10 +46,11 @@ function anthropicListing(baseUrl: string, key: string): ListingRequest {
     url,
     headers,
     cursor: 'after_id',
-    read: (body) =>
-      Array.isArray(body?.data)
-        ? { rows: body.data, next: body.has_more ? label(body.last_id) : undefined }
-        : undefined,
+    read: (body) => {
+      if (!Array.isArray(body?.data)) return;
+      const next = body.has_more ? label(body.last_id) : undefined;
+      return next ? { rows: body.data, next } : { rows: body.data };
+    },
   };
 }
 
@@ -62,8 +63,11 @@ function geminiListing(baseUrl: string, key: string): ListingRequest {
     url,
     headers,
     cursor: 'pageToken',
-    read: (body) =>
-      Array.isArray(body?.models) ? { rows: body.models, next: label(body.nextPageToken) } : undefined,
+    read: (body) => {
+      if (!Array.isArray(body?.models)) return;
+      const next = label(body.nextPageToken);
+      return next ? { rows: body.models, next } : { rows: body.models };
+    },
   };
 }
 

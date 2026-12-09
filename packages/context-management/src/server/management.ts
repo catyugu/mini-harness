@@ -7,7 +7,7 @@ import {
   type LlmRequest,
   type NativeMessage,
 } from '@mini-harness/llm/api';
-import type { ModelCatalogPort } from '@mini-harness/models/api';
+import type { ModelCatalogPort } from '@mini-harness/llm/api';
 import type { RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
 import { requestModel, type ModelFailure } from '@mini-harness/llm/request';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -63,11 +63,8 @@ export class ContextManagement {
     messages: NativeMessage[],
     projectMessages: ProjectMessages,
   ) {
-    return this.measure(log, {
-      ...request,
-      messages: await projectMessages(messages, request.signal),
-      inputMeasurement: undefined,
-    });
+    const { inputMeasurement: _, ...settings } = request;
+    return this.measure(log, { ...settings, messages: await projectMessages(messages, request.signal) });
   }
 
   private async replace(

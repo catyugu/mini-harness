@@ -28,7 +28,7 @@ export function useFileRead<T>(
     const request = new AbortController();
     current.current = request;
     const lifetime = AbortSignal.any([signal, request.signal]);
-    setSnapshot((previous) => ({ ...previous, error: undefined, pending: true }));
+    setSnapshot(({ error: _error, ...previous }) => ({ ...previous, pending: true }));
     void fetch(lifetime)
       .then((data) => {
         if (!lifetime.aborted) setSnapshot({ data, pending: false });

@@ -184,11 +184,10 @@ async function setup(ctx: Context) {
     signal: AbortSignal;
   }) {
     const batch = useSyncExternalStore(store.subscribe, () => readBatch(id, sessionId));
-    const text = batch
-      ? batch.state === 'answered'
-        ? batch.reply
-        : batch.questions.map(({ text }) => text).join('\n\n')
-      : tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
+    let text: string | undefined;
+    if (batch?.state === 'answered') text = batch.reply;
+    else if (batch) text = batch.questions.map(({ text }) => text).join('\n\n');
+    else text = tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
     return (
       <div>
         <div className="question-reply" hidden={!text}>

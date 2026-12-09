@@ -52,7 +52,8 @@ export interface ToolFactory {
 }
 
 export interface ToolSelection {
-  scope?: ScopeKey;
+  /** An omitted scope inherits the caller scope; explicit undefined selects the global scope. */
+  scope?: ScopeKey | undefined;
   resourceId?: string;
 }
 

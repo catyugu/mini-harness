@@ -1,5 +1,3 @@
-import { mediaType } from '../shared/content.ts';
-
 interface FileLabel {
   name: string;
   mimeType: string;
@@ -16,16 +14,13 @@ export type PreviewResource =
       signal: AbortSignal;
     } & FileLabel);
 
+export type PreviewTarget = { kind: 'tab'; owner: string } | { kind: 'media' | 'dialog' };
+
 declare module 'mini-harness/cordis' {
   interface Context {
     miniFilePreview: {
+      target(resource: PreviewResource, owner?: string): PreviewTarget;
       open(resource: PreviewResource, owner?: string): void;
     };
   }
-}
-
-export function previewTarget(resource: PreviewResource, owner?: string) {
-  if (resource.kind === 'workspace') return { kind: 'tab', owner: resource.workspaceId } as const;
-  if (mediaType(resource.name, resource.mimeType)) return { kind: 'media' } as const;
-  return owner ? ({ kind: 'tab', owner } as const) : ({ kind: 'dialog' } as const);
 }

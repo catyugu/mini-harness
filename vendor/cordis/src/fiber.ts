@@ -25,7 +25,7 @@ const kValidationError = Symbol.for('ValidationError')
 
 /** Error raised when plugin configuration fails standard-schema validation. */
 export class ValidationError extends TypeError {
-  name = 'ValidationError'
+  override name = 'ValidationError'
 
   /**
    * Build the aggregated message from schema issues.
@@ -655,7 +655,7 @@ export class Fiber {
     if (oldState !== FiberState.ACTIVE && this.state !== FiberState.ACTIVE) return
     for (const key of Reflect.ownKeys(this.ctx.reflect.store)) {
       const impl = this.ctx.reflect.store[key as symbol]
-      if (impl.ctx.fiber !== this) continue
+      if (impl?.ctx.fiber !== this) continue
       this.ctx.isolate(impl.name, impl.isolate).reflect.notify([impl.name])
     }
   }

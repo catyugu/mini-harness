@@ -25,19 +25,19 @@ type InboxEvent =
 export const inboxNamespace = 'runs/inbox';
 
 export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
-  return {
+  const record: PluginRecord<InboxEvent> = {
     type: 'plugin-record',
     namespace: inboxNamespace,
     category: 'execution',
-    key:
-      event.type === 'enqueue'
-        ? 'input:' + event.item.id
-        : event.type === 'fail'
-          ? 'failure:' + event.runId
-          : undefined,
     data: event,
-    attachments: event.type === 'enqueue' ? event.item.original.attachments.map(({ id }) => id) : undefined,
   };
+  if (event.type === 'enqueue') {
+    record.key = 'input:' + event.item.id;
+    record.attachments = event.item.original.attachments.map(({ id }) => id);
+  } else if (event.type === 'fail') {
+    record.key = 'failure:' + event.runId;
+  }
+  return record;
 }
 
 export function failedSubmission(log: SessionLogReader, runId: string) {
@@ -185,24 +185,15 @@ export class Inbox {
     );
   }
 
-  fail(item: InboxItem, runId: string, error: unknown) {
-    if (this.state.pending.has(item.id))
-      this.append({
-        type: 'fail',
-        id: item.id,
-        runId,
-        reason: error instanceof Error ? error.message : String(error),
-      });
+  fail(item: InboxItem, runId: string, reason: string) {
+    if (this.state.pending.has(item.id)) this.append({ type: 'fail', id: item.id, runId, reason });
   }
 
-  findValidSteering(runId: string, validate: (item: PreparedInput) => unknown) {
+  findValidSteering(runId: string, check: (item: PreparedInput) => string | undefined) {
     for (let item = this.next('steer'); item; item = this.next('steer')) {
-      try {
-        validate(item);
-        return true;
-      } catch (error) {
-        this.fail(item, runId, error);
-      }
+      const reason = check(item);
+      if (reason === undefined) return true;
+      this.fail(item, runId, reason);
     }
     return false;
   }

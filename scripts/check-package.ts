@@ -208,7 +208,7 @@ async function checkPackage() {
       import type { ProcessPort } from 'mini-harness/process';
       import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
       import type { InputContext } from 'mini-harness/conversation-execution/events';
-      import type { ModelSelectionPolicy } from 'mini-harness/models';
+      import type { ModelSelectionPolicy } from 'mini-harness/llm/selection';
       import type { ComponentType } from 'react';
       import type { SlotViewProps } from 'mini-harness/ui-slots';
       import type { ComposerModel } from 'mini-harness/conversation/composer';
@@ -257,9 +257,9 @@ async function checkPackage() {
       });
       ctx.on('runs/ended', (run) => { void run.id; });
       const select: ModelSelectionPolicy = (scope, requested) => {
-        if (!requested.model) throw new Error('Choose a model');
+        if (!requested.model) return 'Choose a model';
         const binding = scope.harnessModels.resolve(requested.model);
-        if (!binding) throw new Error('Model unavailable');
+        if (!binding) return 'Model unavailable';
         return { binding };
       };
       ctx.provide('harnessModelSelection', select);
@@ -337,20 +337,17 @@ async function checkPackage() {
     const additional = [];
     for (const id of runtimeExamples) {
       const directory = join(examples, id);
+      let exports: string | Record<string, string> = './plugin.js';
+      if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
+      else if (id === 'browser-panel') exports = { '.': './plugin.js', './browser': './web.js' };
+      else if (id === 'workbench') exports = { './browser': './web.js' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
           name: 'mini-harness-sdk-' + id,
           version: '1.0.0',
           type: 'module',
-          exports:
-            id === 'model-provider'
-              ? { '.': './plugin.js', './transport': './transport.js' }
-              : id === 'browser-panel'
-                ? { '.': './plugin.js', './browser': './web.js' }
-                : id === 'workbench'
-                  ? { './browser': './web.js' }
-                  : './plugin.js',
+          exports,
           peerDependencies: { 'mini-harness': '^0.4.0' },
         }),
       );
@@ -465,7 +462,7 @@ async function checkPackage() {
     assert.doesNotMatch(JSON.stringify(bootstrap), new RegExp(secret));
     assert.equal(bootstrap.errors, undefined);
     const layout = bootstrap.ui.find(({ id }) => id === 'layout');
-    assert.ok(layout?.browser && layout.styles?.length);
+    assert.ok(layout?.browser && layout.styles?.[0]);
     assert.equal((await get(layout.browser)).status, 200);
     assert.equal((await get(layout.styles[0])).status, 200);
     const notes = bootstrap.ui.find(({ id }) => id === 'task-notes');
@@ -566,7 +563,9 @@ async function checkPackage() {
         model: { provider: 'local-mock', id: 'mock-model' },
       });
       const { chromium, expect } = await import('@playwright/test');
-      const browser = await chromium.launch({ executablePath: process.env.MINI_HARNESS_CHROMIUM });
+      const browser = await chromium.launch(
+        process.env.MINI_HARNESS_CHROMIUM ? { executablePath: process.env.MINI_HARNESS_CHROMIUM } : {},
+      );
       try {
         const page = await browser.newPage();
         await page.goto(origin + '/#token=' + token);

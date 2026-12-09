@@ -31,10 +31,17 @@ export function projectTimeline(
   let selection: ResolvedModelOptions | undefined;
   let index = 0;
   function advance(before: number) {
-    for (; settlements[index] && settlements[index].seq < before; index++) {
-      const { id, state, error, createdAt, finishedAt } = settlements[index].data;
+    for (let settlement; (settlement = settlements[index]) && settlement.seq < before; index++) {
+      const { id, state, error, createdAt, finishedAt } = settlement.data;
       if (state === 'failed' || state === 'cancelled' || state === 'interrupted')
-        timeline.push({ type: 'termination', id, state, error, createdAt, finishedAt });
+        timeline.push({
+          type: 'termination',
+          id,
+          state,
+          createdAt,
+          ...(error === undefined ? {} : { error }),
+          ...(finishedAt === undefined ? {} : { finishedAt }),
+        });
     }
   }
   for (const entry of branch) {
@@ -49,7 +56,7 @@ export function projectTimeline(
     }
   }
   advance(Infinity);
-  return { timeline, leafId, selection };
+  return { timeline, leafId, ...(selection ? { selection } : {}) };
 }
 
 /** Project the same committed entry for history and incremental replay. */
@@ -87,5 +94,6 @@ export function projectEntry(
         runId,
       });
   }
-  return { entries, selection: data?.selection ?? eventDelivery(entry)?.selection };
+  const selection = data?.selection ?? eventDelivery(entry)?.selection;
+  return { entries, ...(selection ? { selection } : {}) };
 }

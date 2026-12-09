@@ -244,7 +244,10 @@ test(
         event.type === 'branch' &&
         event.entries.some((entry) => entry.type === 'message' && entry.role === 'user')
       ) {
-        inputIdentities.push({ leafId: event.leafId, inputEntryId: execution.info(id)?.inputEntryId });
+        inputIdentities.push({
+          leafId: event.leafId,
+          inputEntryId: expectPresent(execution.info(id), 'running execution').inputEntryId,
+        });
       }
       events.push(event);
     });
@@ -252,7 +255,9 @@ test(
     detach();
     assert.equal(executions, 0);
     assert.equal(inputIdentities.length, 1);
-    assert.equal(inputIdentities[0].inputEntryId, inputIdentities[0].leafId);
+    const [input] = inputIdentities;
+    assert.ok(input);
+    assert.equal(input.inputEntryId, input.leafId);
     const entries = events.flatMap((event) => (event.type === 'branch' ? event.entries : []));
     assert.deepEqual(
       entries.map((entry) => (entry.type === 'record' ? entry.kind : entry.role)),
@@ -401,7 +406,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     type: 'plugin-record',
     namespace: 'runs/history',
     category: 'execution',
-    key: 'active:fixture-run',
+    key: 'fixture-run',
     data: {
       id: 'fixture-run',
       inputEntryId: null,
@@ -686,7 +691,12 @@ test('a settlement write failure closes replay and reports a Session Log diagnos
   const stream = await fetch(base + '/api/sessions/' + id + '/events?run=' + run.id, { headers });
   const write = fs.writeSync;
   const fault = t.mock.method(fs, 'writeSync', ((...args: Parameters<typeof write>) => {
-    if (String(args[1]).includes('"key":"settled:' + run.id + '"'))
+    const line = String(args[1]);
+    if (
+      line.includes('"namespace":"runs/history"') &&
+      line.includes('"key":"' + run.id + '"') &&
+      line.includes('"state":"completed"')
+    )
       throw new Error('Injected settlement failure');
     return Reflect.apply(write, fs, args);
   }) as typeof write);

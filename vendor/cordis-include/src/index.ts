@@ -258,7 +258,9 @@ function compose(
     origins.map(({ patch }) => patch),
     warn,
     (entries, index, key) => {
-      const { layer, position } = origins[index];
+      const origin = origins[index];
+      if (!origin) throw new Error('Missing patch origin');
+      const { layer, position } = origin;
       return identifyEntries(entries, [position, key], layer, used);
     },
   );
@@ -289,24 +291,31 @@ function compose(
       targets.add(target.id);
     }
   }
-  const settings: ProfileConfiguration = { detached: manifest.detached, plugins };
+  const { detached } = manifest;
+  const settings: ProfileConfiguration = { plugins, ...(detached === undefined ? {} : { detached }) };
   return { settings, index, origins };
 }
 
 function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
-  const { id: localId, name, source, disabled, inject, config, isolate, intercept, group } = entry;
+  const {
+    id: localId,
+    name,
+    config,
+    required: _required,
+    browser: _browser,
+    browserFor: _browserFor,
+    browserSource: _browserSource,
+    styles: _styles,
+    stylesSource: _stylesSource,
+    ...options
+  } = entry;
   const id = prefix + localId;
   if (!name) throw invalid('Server entry requires a name: ' + id);
   return {
+    ...options,
     id,
     name,
-    source,
-    disabled,
-    inject,
-    isolate,
-    intercept,
-    group,
-    config: group ? config.map((child: ProfileEntry) => serverEntry(child, id + '/')) : config,
+    config: entry.group ? config.map((child: ProfileEntry) => serverEntry(child, id + '/')) : config,
   };
 }
 
@@ -369,7 +378,9 @@ type Layers = ReturnType<typeof readLayers>;
 type Composition = ReturnType<typeof compose>;
 
 function originOf(composition: Composition, owner: EntryOwner) {
-  return composition.origins[owner.index];
+  const origin = composition.origins[owner.index];
+  if (!origin) throw new Error('Missing patch origin');
+  return origin;
 }
 
 function writeValue(document: Document, path: NodePath, previous: unknown, value: unknown) {
@@ -390,9 +401,9 @@ function writeValue(document: Document, path: NodePath, previous: unknown, value
   const original = writableNode(document, path);
   const replacement = document.createNode(value, { aliasDuplicateObjects: false });
   if (isNode(original)) {
-    replacement.comment = original.comment;
-    replacement.commentBefore = original.commentBefore;
-    replacement.spaceBefore = original.spaceBefore;
+    if (original.comment !== undefined) replacement.comment = original.comment;
+    if (original.commentBefore !== undefined) replacement.commentBefore = original.commentBefore;
+    if (original.spaceBefore !== undefined) replacement.spaceBefore = original.spaceBefore;
   }
   document.setIn(path, replacement);
 }
@@ -435,8 +446,8 @@ function editRow(layers: Layers, current: Composition, patch: PatchOptions) {
 
 function removeConfigOverrides(document: Document, target: ProfileEntry, after: number) {
   const patches = checkPatches(document.toJS());
-  for (let index = patches.length - 1; index > after; index--) {
-    const row = patches[index];
+  for (const [index, row] of [...patches.entries()].reverse()) {
+    if (index <= after) break;
     if (row.id !== target.id || row.insert || !('config' in row) || (row.name && row.name !== target.name))
       continue;
     if (Object.keys(row).every((key) => ['id', 'name', 'config'].includes(key))) {
@@ -450,8 +461,7 @@ function removeConfigOverrides(document: Document, target: ProfileEntry, after: 
 
 function removeRows(document: Document, ids: ReadonlySet<string>, groups: ReadonlySet<string>) {
   function remove(rows: PatchOptions[], path: NodePath) {
-    for (let index = rows.length - 1; index >= 0; index--) {
-      const row = rows[index];
+    for (const [index, row] of [...rows.entries()].reverse()) {
       const address = [...path, index];
       if (ids.has(row.id ?? '')) {
         deleteItem(document, address);
@@ -617,7 +627,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
             return;
           }
         }
-        editRow(layers, current, { id, name: target.name, config });
+        editRow(layers, current, { id, ...(target.name === undefined ? {} : { name: target.name }), config });
       }, signal);
     },
     async remove(ids, signal) {

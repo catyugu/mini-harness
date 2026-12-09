@@ -114,7 +114,9 @@ test('export rejects a replaced JSONL file while a writer is open', async (t) =>
   const log = sessions.log(id);
   log.append({ type: 'plugin-record', namespace: 'test', data: 'original' });
   const [original] = sessions.export([id]);
+  assert.ok(original);
   const [header, line] = original.log.split('\n');
+  assert.ok(header && line);
   const entry = JSON.parse(line);
   delete entry.checksum;
   entry.data = 'modified';

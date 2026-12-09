@@ -117,12 +117,9 @@ function renderOutput(tool: ToolView, format: (result: Record<string, unknown>) 
 
 function renderTerminalOutput(tool: ToolView) {
   return renderOutput(tool, ({ status, truncated, output }) => {
-    const heading =
-      status === 'exited'
-        ? 'Terminal exited'
-        : status === 'timeout'
-          ? 'No output before the wait ended'
-          : 'Terminal output';
+    let heading = 'Terminal output';
+    if (status === 'exited') heading = 'Terminal exited';
+    else if (status === 'timeout') heading = 'No output before the wait ended';
     return [heading, truncated ? '[Earlier output truncated]' : '', output].filter(Boolean).join('\n');
   });
 }

@@ -1,14 +1,13 @@
 import {
   validateNativeMessage,
   type NativeAssistantMessage,
-  type NativeMessage,
   type NativeToolMessage,
   type NativeUserMessage,
 } from '@mini-harness/llm/api';
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import { recordIn, type SessionEntry, type StoredData } from '@mini-harness/sessions/log-api';
-import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
+import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions/records';
 
 export const transcriptNamespace = 'conversation/message';
@@ -61,7 +60,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
   if (!object(data) || !object(data.message)) throw new Error('Invalid transcript message');
   const { message, presentation, origin, messageId, selection, runId } = data;
   if (typeof runId !== 'string' || !runId) throw new Error('Invalid transcript run ID');
-  validateNativeMessage(message as unknown as NativeMessage);
+  validateNativeMessage(message);
   if (message.role !== 'user') {
     if (
       presentation !== undefined ||
@@ -82,7 +81,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
         typeof item.name !== 'string' ||
         typeof item.mimeType !== 'string' ||
         typeof item.id !== 'string' ||
-        !attachmentIdPattern.test(item.id) ||
+        !sha256Pattern.test(item.id) ||
         typeof item.size !== 'number' ||
         !Number.isSafeInteger(item.size) ||
         item.size < 0,
@@ -132,6 +131,6 @@ export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord>
     type: 'plugin-record',
     namespace: transcriptNamespace,
     data: input,
-    attachments: input.presentation?.attachments.map(({ id }) => id),
+    ...(input.presentation ? { attachments: input.presentation.attachments.map(({ id }) => id) } : {}),
   };
 }

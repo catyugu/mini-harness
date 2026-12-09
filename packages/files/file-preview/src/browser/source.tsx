@@ -8,7 +8,10 @@ function highlightLine(text: string) {
   const parts: ReactNode[] = [];
   let offset = 0;
   for (const match of text.matchAll(tokens)) {
-    const kind = match[1] ? 'string' : match[2] ? 'comment' : match[3] ? 'keyword' : 'number';
+    let kind = 'number';
+    if (match[1]) kind = 'string';
+    else if (match[2]) kind = 'comment';
+    else if (match[3]) kind = 'keyword';
     parts.push(
       text.slice(offset, match.index),
       <span key={match.index} className={'syntax-' + kind}>
@@ -37,12 +40,11 @@ export const Source = memo(function Source({ content, highlight }: { content: st
       {truncated && notice}
     </pre>
   );
-  return highlight ? (
+  if (!highlight) return code;
+  return (
     <div>
       {code}
       <pre className="file-accessible-source">{truncated ? shown.join('\n') + '\n' + notice : content}</pre>
     </div>
-  ) : (
-    code
   );
 });

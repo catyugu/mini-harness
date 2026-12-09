@@ -72,7 +72,7 @@ function auditRequest(
   snapshot: ModelRequestSnapshot,
 ) {
   const messagesPatch = messagePatch(modelMessages(log, parentId), snapshot.messages);
-  const data: AuditedRequest = { type: 'request-replay', messagesPatch };
+  const data: AuditedRequest = { type: 'request-replay', ...(messagesPatch ? { messagesPatch } : {}) };
   log.append({ type: 'plugin-record', namespace, category: 'execution', key: id, data });
 }
 

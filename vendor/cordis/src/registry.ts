@@ -298,7 +298,7 @@ export class RegistryService {
    * @returns the fiber; awaiting it settles once loading finished.
    */
   inject(inject: Inject, callback: Plugin.Function<void>) {
-    return this.plugin({ inject, apply: callback, name: callback.name })
+    return this.plugin({ inject, apply: callback, ...(callback.name === undefined ? {} : { name: callback.name }) })
   }
 
   /**
@@ -323,7 +323,7 @@ export class RegistryService {
     if (!runtime) {
       let name = plugin.name
       if (name === 'apply') name = undefined
-      runtime = { name, callback, fibers: new DisposableList(), Config: plugin.Config }
+      runtime = { callback, fibers: new DisposableList(), ...(name === undefined ? {} : { name }), ...(plugin.Config ? { Config: plugin.Config } : {}) }
       this._internal.set(callback, runtime)
     }
 
