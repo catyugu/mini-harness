@@ -46,7 +46,7 @@ export interface ResolvedTool extends ToolDefinition {
 export interface ToolFactory {
   name: string;
   resolve(resourceId: string, caller: Context): ToolDefinition;
-  visible?(resourceId: string): boolean;
+  visible?(resourceId: string, caller: Context): boolean;
 }
 
 export interface ToolSelection {

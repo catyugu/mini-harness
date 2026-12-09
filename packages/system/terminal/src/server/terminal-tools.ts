@@ -26,8 +26,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
   const sessions = ctx.harnessSessions;
   const terminals = manageTerminals(ctx, maxOutputBytes);
 
-  const canOpen = (id: string) =>
-    Boolean(ctx.harnessProfileScopes.context(`session:${id}`).get('harnessProcess')?.startTerminal);
+  const canOpen = (_id: string, caller: Context) => Boolean(caller.get('harnessProcess')?.startTerminal);
 
   function register<Schema extends TSchema>({
     visible,
@@ -38,18 +37,18 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     description: string;
     access: ToolAccess;
     parameters: Schema;
-    visible(id: string): boolean;
-    execute(args: Static<Schema>, context: ToolContext, id: string): unknown;
+    visible(id: string, caller: Context): boolean;
+    execute(args: Static<Schema>, context: ToolContext, id: string, caller: Context): unknown;
   }) {
     ctx.harnessTools.register({
       name: definition.name,
       visible,
-      resolve: (id) =>
+      resolve: (id, caller) =>
         defineTool({
           ...definition,
           async execute(args, invocation) {
             sessions.assertAvailable(id);
-            const result = await execute(args, invocation, id);
+            const result = await execute(args, invocation, id, caller);
             return { state: 'finished', content: [{ type: 'text', text: JSON.stringify(result) }] };
           },
         }),
@@ -62,11 +61,11 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     description: 'Open a persistent interactive terminal in this conversation.',
     parameters: Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
     visible: canOpen,
-    async execute(args, invocation, id) {
+    async execute(args, invocation, id, caller) {
       const cwd = sessions.workingDirectory(id);
       const dialect = shells.select(args.shell);
       const command = { file: dialect.file, cwd, env: shellEnvironment(), args: dialect.terminal };
-      const provider = ctx.harnessProfileScopes.context(`session:${id}`).get('harnessProcess');
+      const provider = caller.get('harnessProcess');
       if (!provider?.startTerminal)
         throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
       const start = provider.startTerminal.bind(provider);
@@ -118,7 +117,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     access: 'always',
     description: 'List the open and exited terminals owned by this conversation.',
     parameters: Type.Object({}, { additionalProperties: false }),
-    visible: (id) => canOpen(id) || terminals.has(id),
+    visible: (id, caller) => canOpen(id, caller) || terminals.has(id),
     execute: (_args, _context, id) => terminals.list(id),
   });
   register({

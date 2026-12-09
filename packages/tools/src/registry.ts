@@ -42,14 +42,14 @@ export class ToolRegistry implements ToolPort {
     return target.effect(() => (target.fiber === owner.fiber ? install() : owner.effect(install)));
   }
 
-  private selected(name: string, { scope, resourceId }: ToolSelection) {
+  private selected(name: string, { scope, resourceId }: ToolSelection, caller: Context) {
     for (const layer of this.tools.chain(scope)) {
       const candidate = layer.get(name);
       if (!candidate || candidate.signal.aborted) continue;
       const { definition } = candidate;
       if (
         !('resolve' in definition) ||
-        (resourceId !== undefined && (definition.visible?.(resourceId) ?? true))
+        (resourceId !== undefined && (definition.visible?.(resourceId, caller) ?? true))
       )
         return candidate;
     }
@@ -66,7 +66,7 @@ export class ToolRegistry implements ToolPort {
     );
     const available: ResolvedTool[] = [];
     for (const name of names) {
-      const selected = this.selected(name, selection);
+      const selected = this.selected(name, selection, caller);
       if (!selected) continue;
       const { definition, owner, signal } = selected;
       const tool = 'resolve' in definition ? definition.resolve(selection.resourceId!, caller) : definition;
@@ -81,7 +81,7 @@ export class ToolRegistry implements ToolPort {
           binding: {
             provider: owner,
             signal,
-            available: () => this.selected(name, selection) === selected,
+            available: () => this.selected(name, selection, caller) === selected,
             allowed,
           },
         });

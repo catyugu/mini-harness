@@ -370,7 +370,6 @@ test('keeps process cards open when parallel tools finish out of order', async (
   try {
     await expect(cards.filter({ hasText: 'Running' })).toHaveCount(2);
     await expect(namesInOrder).toHaveText(['first probe', 'second probe']);
-    await execution.locator(':scope > summary').click();
     await first.locator('summary').click();
     writeFileSync(join(root, 'second_probe'), '');
     await expect(namesInOrder).toHaveText(['second probe', 'first probe']);

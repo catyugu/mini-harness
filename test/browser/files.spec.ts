@@ -220,7 +220,6 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await send('Fail to edit');
   const failed = card('edit', 'Failed');
   const openTool = async (item: Locator) => {
-    await page.locator('.execution-group').filter({ has: item }).locator(':scope > summary').click();
     await item.locator('summary').click();
   };
   await openTool(failed);

@@ -106,8 +106,6 @@ test('forked history shows past child receipts without navigation to a sibling',
   const receipt = (operation: string) => history.locator('.tool-card').filter({ has: toolName(operation) });
   const openReceipt = async (operation: string) => {
     const card = receipt(operation);
-    const execution = history.locator('.execution-group').filter({ has: toolName(operation) });
-    await execution.locator(':scope > summary').click();
     const summary = card.locator(':scope > summary');
     await expect(summary).toHaveText(new RegExp(operation + '.*Accepted'));
     await summary.click();
