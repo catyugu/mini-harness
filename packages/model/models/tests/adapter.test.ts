@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { PiLlm } from '../src/server/pi-adapter.ts';
 import { ModelStore } from '../src/server/store.ts';
+import { CredentialDocument } from '@mini-harness/plugin-api/credentials';
 import {
   createFixturePaths,
   createMockProvider,
@@ -21,7 +22,7 @@ function fixtureStore(
   report?: (error: unknown) => void,
 ) {
   const store = new ModelStore(
-    home,
+    new CredentialDocument(join(home, '.credentials.yaml')),
     parseConfiguration(readModelConfiguration(home)),
     async (edit) => {
       const current = parseConfiguration(readModelConfiguration(home));

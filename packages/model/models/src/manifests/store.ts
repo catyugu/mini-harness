@@ -24,12 +24,12 @@ const Config: StandardSchemaV1<unknown, ProviderConfiguration> = {
 
 const plugin: Plugin.Object<ProviderConfiguration> = {
   Config,
-  inject: ['harnessState', 'harnessProfile'],
+  inject: ['harnessCredentials', 'harnessProfile'],
   provide: ['harnessModelStore'],
   apply(ctx, config) {
     const { path } = entryAddress(ctx.fiber);
     const store = new ModelStore(
-      ctx.harnessState.paths.home,
+      ctx.harnessCredentials,
       config,
       (edit) =>
         ctx.harnessProfile.editConfig(path.at(-1)!, (raw) => {

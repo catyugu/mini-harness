@@ -1,3 +1,5 @@
+import type { CredentialDocument } from './credentials.ts';
+
 export interface PluginData {
   read<T>(name: string, fallback: T): T;
   write(name: string, value: unknown): void;
@@ -12,6 +14,7 @@ export interface PluginSecrets {
 
 declare module 'mini-harness/cordis' {
   interface Context {
+    harnessCredentials: CredentialDocument;
     harnessPluginData: PluginData;
     harnessPluginSecrets: PluginSecrets;
   }

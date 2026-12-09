@@ -1,8 +1,7 @@
-import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { getSupportedThinkingLevels, type Credential, type CredentialStore } from '@earendil-works/pi-ai';
 import { DomainError } from '@mini-harness/platform/errors';
-import { CredentialDocument } from './credential-document.ts';
+import type { CredentialDocument, CredentialRecord } from '@mini-harness/plugin-api/credentials';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
 import {
@@ -21,7 +20,6 @@ import { discover, protocolOptions } from './protocols.ts';
 import type { CatalogModel, CatalogProvider, ModelStorePort } from './store-api.ts';
 
 export class ModelStore implements ModelStorePort {
-  private readonly credentialDocument: CredentialDocument;
   private defaults = new Set<readonly CatalogProvider[]>();
   private configuration: ProviderConfiguration = { providers: {}, builtins: {} };
   private readonly status = new Map<string, boolean>();
@@ -31,7 +29,7 @@ export class ModelStore implements ModelStorePort {
   private writes: Promise<unknown> = Promise.resolve();
 
   constructor(
-    home: string,
+    private readonly credentialDocument: CredentialDocument,
     configuration: ProviderConfiguration,
     private readonly editConfiguration: (
       edit: (current: ProviderConfiguration) => ProviderConfiguration,
@@ -39,12 +37,11 @@ export class ModelStore implements ModelStorePort {
     private readonly changed: (kind: 'catalog' | 'auth') => void = () => {},
     private readonly report: (error: unknown) => void = console.warn,
   ) {
-    this.credentialDocument = new CredentialDocument(join(home, '.credentials.yaml'));
     this.configure(configuration);
   }
 
   private credentialValues() {
-    return this.credentialDocument.values();
+    return Object.fromEntries([...this.credentialDocument.records('llm-pi-ai')].map(([id, record]) => [id, toPiCredential(record)]));
   }
 
   private storedCredential(id: string) {
@@ -53,7 +50,7 @@ export class ModelStore implements ModelStorePort {
   }
 
   private writeCredential(id: string, credential: Credential | null) {
-    this.credentialDocument.write(id, credential);
+    this.credentialDocument.write(prefix + id, credential === null ? undefined : toRecord(credential));
   }
 
   readonly credentials: CredentialStore = {
@@ -421,6 +418,10 @@ export class ModelStore implements ModelStorePort {
     await Promise.all([...this.checks.values()].map(({ work }) => work));
   }
 
+  resolveReference(ref: string) {
+    return this.credentialDocument.resolve(ref);
+  }
+
   private resolveKey(provider: CatalogProvider, stored: Credential | undefined) {
     return (
       (stored?.type === 'api_key' ? stored.key : undefined) ??
@@ -460,3 +461,26 @@ function definition({ id, name, input, contextWindow, maxTokens, reasoning }: Ca
 function capabilities(model: CatalogModel) {
   return { ...definition(model), thinkingLevels: getSupportedThinkingLevels(model) };
 }
+
+const prefix = 'llm-pi-ai/';
+
+function toPiCredential(record: CredentialRecord): Credential {
+  if (record.kind === 'grant') return record.payload as Credential;
+  return {
+    type: 'api_key',
+    ...(record.key === undefined ? {} : { key: record.key }),
+    ...(record.env === undefined ? {} : { env: { ...record.env } }),
+  };
+}
+
+function toRecord(credential: Credential): CredentialRecord {
+  if (credential.type === 'api_key') {
+    return {
+      kind: 'api-key',
+      ...(credential.key === undefined ? {} : { key: credential.key }),
+      ...(credential.env === undefined ? {} : { env: { ...credential.env } }),
+    };
+  }
+  return { kind: 'grant', payload: JSON.parse(JSON.stringify(credential)) };
+}
+

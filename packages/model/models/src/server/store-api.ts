@@ -34,6 +34,7 @@ export interface ModelStorePort extends ModelSource, ProviderAdministrationPort 
   available(): Promise<ModelSummary[]>;
   requestModel(choice: ModelChoice): { provider: CatalogProvider; model: CatalogModel } | undefined;
   readonly credentials: CredentialStore;
+  resolveReference(ref: string): string | undefined;
   apiKey(provider: CatalogProvider): Promise<string | undefined>;
   registerDefaults(providers: readonly CatalogProvider[]): Promise<() => Promise<void>>;
 }

@@ -1,14 +1,13 @@
 // Document format and YAML AST editing adapted from deepseek-harness
 // da0d9842537f4ce472691d53ad9467eaa5a0b0a8, packages/credentials/credentials-local/src/index.ts.
-// See LICENSE.dsh in this directory.
+// See THIRD_PARTY_NOTICES.md.
 import { readFileSync, lstatSync } from 'node:fs';
 import { Document, isMap, isScalar, parseDocument, type YAMLError } from 'yaml';
 import { writeAtomic } from '@mini-harness/platform/json';
-import type { Credential } from '@earendil-works/pi-ai';
 
 type CredentialRef = string;
 type CredentialKey = string;
-type CredentialRecord =
+export type CredentialRecord =
   | { kind: 'api-key'; key?: string; env?: Record<string, string> }
   | { kind: 'grant'; payload: unknown };
 
@@ -302,28 +301,6 @@ function deleteSectionEntry(document: Document, section: 'refs' | 'records', key
   document.deleteIn([section, key]);
 }
 
-const prefix = 'llm-pi-ai/';
-
-function toPiCredential(record: CredentialRecord): Credential {
-  if (record.kind === 'grant') return record.payload as Credential;
-  return {
-    type: 'api_key',
-    ...(record.key === undefined ? {} : { key: record.key }),
-    ...(record.env === undefined ? {} : { env: { ...record.env } }),
-  };
-}
-
-function toRecord(credential: Credential): CredentialRecord {
-  if (credential.type === 'api_key') {
-    return {
-      kind: 'api-key',
-      ...(credential.key === undefined ? {} : { key: credential.key }),
-      ...(credential.env === undefined ? {} : { env: { ...credential.env } }),
-    };
-  }
-  return { kind: 'grant', payload: JSON.parse(JSON.stringify(credential)) };
-}
-
 /** The credential document is separate from the declarative Profile. */
 export class CredentialDocument {
   private snapshot: CredentialsDocument;
@@ -341,26 +318,25 @@ export class CredentialDocument {
     return { text, data: parseCredentialsDocument(text, this.filename) };
   }
 
-  reload() {
-    this.snapshot = this.load().data;
-  }
-
   resolve(ref: string) {
     return this.snapshot.refs.get(ref) ?? process.env[ref];
   }
 
-  values(): Record<string, Credential> {
-    return Object.fromEntries(
-      [...this.snapshot.records].flatMap(([key, record]) =>
-        key.startsWith(prefix) ? [[key.slice(prefix.length), toPiCredential(record)]] : [],
-      ),
-    );
+  records(scope: string): ReadonlyMap<string, CredentialRecord> {
+    const prefix = scope + '/';
+    return new Map([...this.snapshot.records].flatMap(([key, record]) =>
+      key.startsWith(prefix) ? [[key.slice(prefix.length), structuredClone(record)] as const] : [],
+    ));
   }
 
-  write(id: string, credential: Credential | null) {
-    const key = parseCredentialKey(prefix + id);
+  read(key: string): CredentialRecord | undefined {
+    return structuredClone(this.snapshot.records.get(parseCredentialKey(key)));
+  }
+
+  write(key: string, record: CredentialRecord | undefined) {
+    parseCredentialKey(key);
     const { text, data: previous } = this.load();
-    if (credential === null && !previous.records.has(key)) {
+    if (record === undefined && !previous.records.has(key)) {
       this.snapshot = previous;
       return;
     }
