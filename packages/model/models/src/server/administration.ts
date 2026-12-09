@@ -44,7 +44,9 @@ export function setupAdministration(ctx: Context) {
   ctx.harnessRoutes.register('GET', '/api/models', async (): Promise<ModelDirectory> => {
     const models = await catalog.available();
     const preference = ctx.get('harnessModelPreference')?.recent();
-    const recent = preference && models.some(({ provider, id }) => provider === preference.provider && id === preference.id);
+    const recent =
+      preference &&
+      models.some(({ provider, id }) => provider === preference.provider && id === preference.id);
     const providerAdmin = providerAdministration();
     return {
       models,

@@ -20,7 +20,10 @@ const setup = async (ctx: Context) => {
       if (composer.miniRunProjection.running()) return;
       const selected = previewModel(composer, model === undefined ? {} : { model });
       if (!selected) return 'Choose a configured model before sending.';
-      return imageInputError(selected, attachments?.filter(({ mimeType }) => mimeType.startsWith('image/')).length ?? 0);
+      return imageInputError(
+        selected,
+        attachments?.filter(({ mimeType }) => mimeType.startsWith('image/')).length ?? 0,
+      );
     });
   });
 };
