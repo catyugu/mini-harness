@@ -331,17 +331,14 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (origin.source === 'user') this.assertInputAllowed(id);
     const target = input.target;
     if (target !== undefined) {
-      if (
-        Object.hasOwn(target, 'leafId') === Object.hasOwn(target, 'runId')
-      )
+      if (Object.hasOwn(target, 'leafId') === Object.hasOwn(target, 'runId'))
         throw new DomainError('invalid_input', 'Invalid input target');
       if ('leafId' in target) {
         assertHistoryPointer(target.leafId);
         if (log.leafId !== target.leafId)
           throw new DomainError('conflict', 'Conversation changed; refresh before sending');
       } else {
-        if (!target.runId)
-          throw new DomainError('invalid_input', 'Invalid Run target');
+        if (!target.runId) throw new DomainError('invalid_input', 'Invalid Run target');
         const run = this.info(id);
         if (!run || !isRunning(run) || run.id !== target.runId)
           throw new DomainError('conflict', 'Conversation Run changed; refresh before sending');

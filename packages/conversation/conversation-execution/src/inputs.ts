@@ -14,8 +14,7 @@ export function submissionIdentity(input: RunSubmission) {
   const origin = input.origin ?? { source: 'plugin' };
   if (!isInputOrigin(origin)) throw new DomainError('invalid_input', 'Invalid input origin');
   const messageId = input.messageId ?? randomUUID();
-  if (!messageId || messageId.length > 200)
-    throw new DomainError('invalid_input', 'Invalid message ID');
+  if (!messageId || messageId.length > 200) throw new DomainError('invalid_input', 'Invalid message ID');
   return { origin, messageId };
 }
 
@@ -56,8 +55,7 @@ function prepareSubmission({
 }
 
 function revisionTarget(log: SessionLogReader, sourceEntryId: string) {
-  if (!entryIdPattern.test(sourceEntryId))
-    throw new DomainError('invalid_input', 'Invalid revision target');
+  if (!entryIdPattern.test(sourceEntryId)) throw new DomainError('invalid_input', 'Invalid revision target');
   const source = log.branch().find((entry) => entry.id === sourceEntryId);
   const data = transcriptMessage(source);
   if (!source || !isUserRecord(data))
