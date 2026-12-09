@@ -20,7 +20,8 @@ function* simpleCommands(source: string, dialect: ShellDialect): Generator<Comma
     const c = source.charAt(i);
     const next = source[i + 1];
     if (!cmd && quote !== "'" && ((c === '`' && !powershell) || (c === '$' && next === '('))) return;
-    const escaped = cmd ? !quote && c === '^' : quote !== "'" && c === (powershell ? '`' : '\\');
+    const escape = powershell ? '`' : '\\';
+    const escaped = cmd ? !quote && c === '^' : quote !== "'" && c === escape;
     if (escaped) {
       if (!next) return;
       if (!powershell && !cmd && quote === '"' && !['$', '"', '\\', '\n', '`'].includes(next)) {
@@ -108,14 +109,10 @@ function detectGit(args: string[]) {
   }
   const subcommand = args[i];
   const rest = args.slice(i + 1);
-  const flags = options(
-    rest,
-    subcommand === 'clean'
-      ? ['-e', '--exclude']
-      : subcommand === 'push'
-        ? ['-o', '--push-option', '--receive-pack', '--exec', '--repo']
-        : ['--pathspec-from-file'],
-  );
+  let valueOptions = ['--pathspec-from-file'];
+  if (subcommand === 'clean') valueOptions = ['-e', '--exclude'];
+  else if (subcommand === 'push') valueOptions = ['-o', '--push-option', '--receive-pack', '--exec', '--repo'];
+  const flags = options(rest, valueOptions);
   if (flags.includes('--help') || flags.includes('-h')) return;
   if (subcommand === 'reset' && flags.includes('--hard')) return 'hard reset';
   if (

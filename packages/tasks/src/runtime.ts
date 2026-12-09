@@ -130,11 +130,8 @@ export class TaskRuntime implements TaskPort {
         (error === signal.reason ||
           (error instanceof Error && (error.name === 'AbortError' || error.cause === signal.reason)));
       const reason = aborted ? signal.reason : error;
-      const failureState = aborted
-        ? reason instanceof TaskInterrupted
-          ? 'interrupted'
-          : 'cancelled'
-        : 'failed';
+      let failureState: 'interrupted' | 'cancelled' | 'failed' = 'failed';
+      if (aborted) failureState = reason instanceof TaskInterrupted ? 'interrupted' : 'cancelled';
       transition(
         'error' in outcome
           ? { state: failureState, error: describe(reason), finishedAt }

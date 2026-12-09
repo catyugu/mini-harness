@@ -1,7 +1,6 @@
 import {
   validateNativeMessage,
   type NativeAssistantMessage,
-  type NativeMessage,
   type NativeToolMessage,
   type NativeUserMessage,
 } from '@mini-harness/llm/api';

@@ -64,10 +64,20 @@ export function iconGeometry(spec: PluginIcon) {
     name === 'ellipsis' ||
     name === 'new-chat' ||
     name === 'triangle';
+  let viewBox = '0 0 24 24';
+  let width = 1.7;
+  if (dsh) {
+    viewBox = '0 0 16 16';
+    width = 1;
+  }
+  if (name === 'settings') {
+    viewBox = '.5 .5 15 15';
+    if (dsh) width = 1.3;
+  }
   return {
     path: iconPath,
-    viewBox: custom?.viewBox ?? (name === 'settings' ? '.5 .5 15 15' : dsh ? '0 0 16 16' : '0 0 24 24'),
-    width: dsh ? (name === 'settings' ? 1.3 : 1) : 1.7,
+    viewBox: custom?.viewBox ?? viewBox,
+    width,
     cap: dsh ? ('butt' as const) : ('round' as const),
     join: dsh ? ('miter' as const) : ('round' as const),
     fixedStroke: dsh,
