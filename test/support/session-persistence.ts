@@ -83,7 +83,10 @@ const plugin: Plugin.Object = {
   inject: ['harnessState'],
   provide: ['harnessSessionPersistence'],
   apply(ctx) {
-    ctx.provide('harnessSessionPersistence', new MemorySessionPersistence(join(ctx.harnessState.paths.home, 'test-uploads')));
+    ctx.provide(
+      'harnessSessionPersistence',
+      new MemorySessionPersistence(join(ctx.harnessState.paths.home, 'test-uploads')),
+    );
   },
 };
 

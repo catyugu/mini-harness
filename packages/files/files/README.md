@@ -8,8 +8,8 @@ The shipped Profile enables the `files` entry. Users can disable it in Plugins. 
 
 | Tool         | Observable behavior                                                                                                                                                        |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read`       | Read UTF-8 text by path, with 1-based line offsets. Directories direct the caller to `ls`.                                                         |
-| `read_image` | Read a supported image by path.                                                                                                                    |
+| `read`       | Read UTF-8 text by path, with 1-based line offsets. Directories direct the caller to `ls`.                                                                                 |
+| `read_image` | Read a supported image by path.                                                                                                                                            |
 | `write`      | Create or replace a UTF-8 file and create missing parent directories.                                                                                                      |
 | `edit`       | Apply an ordered list of exact replacements. Each `oldText` must occur exactly once in the current intermediate text; all replacements are checked before the final write. |
 | `ls`         | List directory entries.                                                                                                                                                    |

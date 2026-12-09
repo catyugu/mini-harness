@@ -259,7 +259,9 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal(id, attachmentId);
   assert.deepEqual((await request('/sessions/' + session.id + '/attachments/' + id)).body, { data });
   const first = mock.requests[0]?.messages as { role: string; content: unknown }[];
-  assert.ok(String(first.find(({ role }) => role === 'system')?.content).includes(JSON.stringify(join(path, '..'))));
+  assert.ok(
+    String(first.find(({ role }) => role === 'system')?.content).includes(JSON.stringify(join(path, '..'))),
+  );
   assert.match(JSON.stringify(mock.requests[0]), new RegExp(attachmentId));
   assert.doesNotMatch(JSON.stringify(mock.requests[0]), /workspace-free attachment/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /workspace-free attachment/);
