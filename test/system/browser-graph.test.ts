@@ -15,6 +15,19 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(mounted.size, snapshot.ui.length);
   assert.ok(snapshot.ui.length);
   assert.equal(snapshot.errors, undefined);
+  const layout = mounted.get('layout');
+  assert.ok(layout);
+  assert.deepEqual(
+    layout.styles,
+    ['frame.css', 'responsive.css', 'panels.css'].map(
+      (file) => '/packages/client/ui-layout/src/browser/' + file,
+    ),
+  );
+  for (const style of layout.styles ?? []) {
+    const response = await fetch(base + style);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type') ?? '', /^text\/css/);
+  }
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
   const agent = mounted.get('agent');
