@@ -10,7 +10,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
     launchOptions: {
-      executablePath: process.env.MINI_HARNESS_CHROMIUM,
+      ...(process.env.MINI_HARNESS_CHROMIUM
+        ? { executablePath: process.env.MINI_HARNESS_CHROMIUM }
+        : {}),
     },
   },
   reporter: 'list',
