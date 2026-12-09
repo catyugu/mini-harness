@@ -153,7 +153,8 @@ test('Entry children follow dependency-driven activation and reactivation withou
       {
         id: 'parent',
         name: 'parent',
-        group: true, config: [{ id: 'parent/child', name: 'child' }],
+        group: true,
+        config: [{ id: 'parent/child', name: 'child' }],
       },
     ]);
     const parent = tree.get('parent')!.fiber!;
