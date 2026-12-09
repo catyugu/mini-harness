@@ -326,9 +326,13 @@ export function sessionNavigation(ctx: Context) {
         if (moved.every((id, index) => id === siblings[index])) return;
         const siblingSet = new Set(siblings);
         let next = 0;
-        void workspaceStore
-          .reorder(workspaces.map(({ id }) => (siblingSet.has(id) ? moved[next++] : id)))
-          .catch(report);
+        const order = workspaces.map(({ id }) => {
+          if (!siblingSet.has(id)) return id;
+          const replacement = moved[next++];
+          if (replacement === undefined) throw new Error('Invalid workspace permutation');
+          return replacement;
+        });
+        void workspaceStore.reorder(order).catch(report);
       }
       function workspaceList(branches: WorkspaceBranch[]) {
         return branches.map(({ record, conversations, children }) => {

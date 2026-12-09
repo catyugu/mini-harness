@@ -400,7 +400,7 @@ function setup(ctx: Context) {
         owner: target.owner,
         key: resource.kind + ':' + key,
         data: resource,
-        signal: resource.kind === 'memory' ? signal : undefined,
+        ...(resource.kind === 'memory' ? { signal } : {}),
       });
       return;
     }

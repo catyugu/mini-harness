@@ -10,9 +10,7 @@ interface FileEntry {
 }
 
 export async function readDirectory(ctx: Context, scope: WorkspaceView, path: string, signal?: AbortSignal) {
-  const entries = await browserRequest<FileEntry[]>(ctx, fileRoute(scope, '/files/tree', { path }), {
-    signal,
-  });
+  const entries = await browserRequest<FileEntry[]>(ctx, fileRoute(scope, '/files/tree', { path }), signal === undefined ? {} : { signal });
   return entries
     .sort((a, b) => Number(b.directory) - Number(a.directory))
     .map(({ name, directory }) => ({

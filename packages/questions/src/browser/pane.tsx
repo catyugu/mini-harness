@@ -42,7 +42,9 @@ function QuestionPage({
   answer: Answer | undefined;
   setAnswer(value: Answer | undefined): void;
 }) {
-  const { text, selection, options, recommended } = batch.questions[index];
+  const question = batch.questions[index];
+  if (!question) throw new Error('Invalid question page');
+  const { text, selection, options, recommended } = question;
   const single = selection === 'single';
   const custom = answer?.custom;
   const customOpen = custom !== undefined;
@@ -69,7 +71,7 @@ function QuestionPage({
                     if (currentTarget.checked) selected.push(index);
                     const text = single && customOpen ? '' : custom;
                     setAnswer(
-                      selected.length || customOpen ? { options: selected, custom: text } : undefined,
+                      selected.length || customOpen ? { options: selected, ...(text === undefined ? {} : { custom: text }) } : undefined,
                     );
                   }}
                 />

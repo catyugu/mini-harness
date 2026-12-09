@@ -38,8 +38,8 @@ function failedMessage(
     model: model.id,
     stopReason: signal.aborted ? 'aborted' : 'error',
     errorMessage: error instanceof Error ? error.message : String(error),
-    errorKind: !signal.aborted && error instanceof ModelStreamError ? error.kind : undefined,
-    usage,
+    ...(!signal.aborted && error instanceof ModelStreamError ? { errorKind: error.kind } : {}),
+    ...(usage === undefined ? {} : { usage }),
   };
 }
 
@@ -94,7 +94,7 @@ export async function requestModel(
       if (partial) content.push({ type: 'text', text: partial });
       message = failedMessage(request, error, content, message?.usage);
     }
-    recordAttempt?.({ elapsedMs: performance.now() - started, firstTokenMs, usage: message.usage });
+    recordAttempt?.({ elapsedMs: performance.now() - started, ...(firstTokenMs === undefined ? {} : { firstTokenMs }), ...(message.usage === undefined ? {} : { usage: message.usage }) });
     if (
       message.stopReason !== 'error' ||
       firstTokenMs !== undefined ||

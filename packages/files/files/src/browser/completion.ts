@@ -7,8 +7,10 @@ import { readDirectory } from './tree.tsx';
 export function fileCompletion(ctx: Context) {
   const selection = ctx.miniSelection;
   return ctx.miniComposer.completion('@', async ({ query, signal, show, replace }) => {
-    const scope = selection.scope();
-    if (!scope) return;
+    const selected = selection.scope();
+    if (!selected) return;
+    const { workspaceId, sessionId } = selected;
+    const scope = { workspaceId, ...(sessionId === undefined ? {} : { sessionId }) };
     if (query.startsWith('"')) return;
     const reference = (path: string) => replace('@' + JSON.stringify(path));
     if (query) {

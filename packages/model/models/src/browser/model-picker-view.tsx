@@ -137,7 +137,7 @@ export function ModelPicker({
   return (
     <div className="model-picker-control">
       <Button
-        variant={variant}
+        {...(variant === undefined ? {} : { variant })}
         ref={trigger}
         className="model-select"
         aria-haspopup="listbox"
@@ -177,7 +177,7 @@ export function ModelPicker({
               const index = highlighted === undefined ? 0 : keys.indexOf(highlighted);
               const next = keys[(index + (event.key === 'ArrowDown' ? 1 : -1) + keys.length) % keys.length];
               setCursor(next);
-              document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' });
+              if (next !== undefined) document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' });
             }
           }}
         />

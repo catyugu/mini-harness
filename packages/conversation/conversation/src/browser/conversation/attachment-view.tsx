@@ -62,8 +62,8 @@ export function FileAttachment({
   signal,
 }: {
   file: AttachmentLabel;
-  open?: () => void;
-  popup?: 'dialog';
+  open: (() => void) | undefined;
+  popup: 'dialog' | undefined;
   readData(signal: AbortSignal): string | Promise<string>;
   signal: AbortSignal;
 }) {

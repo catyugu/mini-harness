@@ -13,7 +13,7 @@ function highlight(text: string, start: number, end: number) {
 }
 
 export interface SessionTreeOptions {
-  active?: string;
+  active: string | undefined;
   expanded: ReadonlySet<string>;
   selected: ReadonlySet<string>;
   selecting: boolean;

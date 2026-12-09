@@ -153,7 +153,7 @@ async function runAgent(
     const systemPrompt =
       (await ctx
         .get('harnessPrompt')
-        ?.build({ sessionId: id, ...(cwd === undefined ? {} : { cwd }), tools: metadata, signal })) ?? '';
+        ?.build({ sessionId: id, cwd, tools: metadata, signal })) ?? '';
     const messages = await projectMessages(modelMessages(log), signal);
     const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));
