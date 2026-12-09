@@ -895,7 +895,7 @@ export function apply(ctx) {
   const disabled = await toggle(true);
   assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
   assert.equal(ctx.get('harnessWorkspaces'), undefined);
-  assert.ok(!tools().some(({ name }) => name === 'workspace_contribution'));
+  assert.throws(() => ctx.harnessSessions.workingDirectory(child.id), /workspace is unavailable/);
   const enabled = await toggle(false);
   assert.equal(enabled.status, 200, JSON.stringify(enabled.body));
   assert.equal(ctx.harnessWorkspaces.scope(parent.workspaceId!), workspaceKey);

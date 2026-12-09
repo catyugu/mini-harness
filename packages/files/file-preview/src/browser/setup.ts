@@ -193,14 +193,14 @@ function setup(ctx: Context) {
           typeof name === 'string' &&
           typeof mimeType === 'string'
         )
-          return { kind, workspaceId, sessionId, id, name, mimeType };
+          return { kind, sessionId, id, name, mimeType };
       },
     },
     title: nameOf,
     create: (resource, _workspaceId, signal) => sidebar(ctx, resource, signal),
   });
   let active: ReturnType<typeof mediaDialog> | undefined;
-  function open(resource: PreviewResource, placement: PreviewPlacement) {
+  function open(resource: PreviewResource, placement: PreviewPlacement, owner?: string) {
     if (lifetime.aborted) return;
     if (resource.kind === 'workspace') {
       if (resource.path.endsWith('/')) {
@@ -212,10 +212,10 @@ function setup(ctx: Context) {
       }
       resource = { ...resource, path: normalizeWorkspacePath(resource.path) };
     }
-    const workspaceId = resource.workspaceId;
+    if (resource.kind === 'workspace') owner = resource.workspaceId;
     const signal = resource.kind === 'memory' ? AbortSignal.any([lifetime, resource.signal]) : lifetime;
     if (signal.aborted) return;
-    if (placement === 'sidebar') {
+    if (placement === 'sidebar' && owner) {
       const key =
         resource.kind === 'workspace'
           ? resource.path
@@ -223,7 +223,7 @@ function setup(ctx: Context) {
             ? resource.sessionId + ':' + resource.id
             : resource.key;
       tab.open({
-        owner: workspaceId,
+        owner,
         key: resource.kind + ':' + key,
         data: resource,
         signal: resource.kind === 'memory' ? signal : undefined,
@@ -245,6 +245,10 @@ function setup(ctx: Context) {
       ctx.on('layout/tab-scope-changed', () => dialog.close()),
       { once: true },
     );
+    if (placement === 'sidebar') {
+      dialog.content.replaceChildren(sidebar(ctx, resource, dialog.signal));
+      return;
+    }
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     const actionStatus = fileActionStatus();

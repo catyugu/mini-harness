@@ -7,10 +7,11 @@ import { imageMimeType } from '@mini-harness/input/attachment';
 export function attachmentView(
   ctx: Context,
   file: Pick<StoredAttachment, 'name' | 'mimeType' | 'size'>,
-  resource: PreviewResource | undefined,
+  resource: PreviewResource,
+  owner: string | undefined,
   readData: () => string | Promise<string>,
 ) {
-  const preview = resource && ctx.get('miniFilePreview');
+  const preview = ctx.get('miniFilePreview');
   let node: HTMLElement;
   if (imageMimeType.test(file.mimeType)) {
     const image = document.createElement('img');
@@ -33,11 +34,11 @@ export function attachmentView(
     node = button;
   } else node = fileCard(file, Boolean(preview));
 
-  if (node instanceof HTMLButtonElement && preview && resource) {
+  if (node instanceof HTMLButtonElement && preview) {
     const placement = attachmentPlacement(file.name, file.mimeType);
     node.setAttribute('aria-label', 'Preview ' + file.name);
-    if (placement === 'dialog') node.setAttribute('aria-haspopup', 'dialog');
-    node.onclick = () => ctx.get('miniFilePreview')?.open(resource, placement);
+    if (placement === 'dialog' || !owner) node.setAttribute('aria-haspopup', 'dialog');
+    node.onclick = () => ctx.get('miniFilePreview')?.open(resource, placement, owner);
   }
   return node;
 }

@@ -8,11 +8,9 @@ interface FileLabel {
 
 export type PreviewResource =
   | { kind: 'workspace'; workspaceId: string; path: string }
-  | ({ kind: 'attachment'; workspaceId: string; sessionId: string; id: string } & FileLabel)
+  | ({ kind: 'attachment'; sessionId: string; id: string } & FileLabel)
   | ({
       kind: 'memory';
-      workspaceId: string;
-      sessionId?: string;
       key: string;
       data: string;
       signal: AbortSignal;
@@ -23,7 +21,7 @@ export type PreviewPlacement = 'sidebar' | 'dialog';
 declare module 'mini-harness/cordis' {
   interface Context {
     miniFilePreview: {
-      open(resource: PreviewResource, placement: PreviewPlacement): void;
+      open(resource: PreviewResource, placement: PreviewPlacement, owner?: string): void;
     };
   }
 }

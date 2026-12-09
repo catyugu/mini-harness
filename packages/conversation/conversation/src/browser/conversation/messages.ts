@@ -185,11 +185,9 @@ export function createMessageView(
       list.setAttribute('aria-label', 'Attachments');
       for (const file of attachments) {
         const { id, name, mimeType } = file;
-        const resource = workspaceId
-          ? { kind: 'attachment' as const, workspaceId, sessionId, id, name, mimeType }
-          : undefined;
+        const resource = { kind: 'attachment' as const, sessionId, id, name, mimeType };
         list.append(
-          attachmentView(ctx, file, resource, () =>
+          attachmentView(ctx, file, resource, workspaceId, () =>
             ctx.miniSessions.readAttachment(sessionId, id, lifetime.signal),
           ),
         );

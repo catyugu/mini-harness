@@ -240,13 +240,18 @@ test('unbound conversations use the startup directory and read committed uploads
   const data = bytes.toString('base64');
   const attachmentId = createHash('sha256').update(bytes).digest('hex');
   let path = '';
-  const { request, finish, mock, app, paths } = await fixture(t, ({ messages }) =>
-    messages.at(-1)?.role === 'tool' ? 'Read complete' : { tool: 'read', args: { path } },
-  );
+  const { request, finish, mock, app, paths } = await fixture(t, ({ messages }) => {
+    if (messages.at(-1)?.role === 'tool') return 'Read complete';
+    const prompt = messages.find(({ role }) => role === 'system')?.content ?? '';
+    const match = /Original uploads are stored in ("(?:[^"\\]|\\.)*")/.exec(prompt);
+    assert.ok(match, 'The model must receive the upload directory');
+    path = join(JSON.parse(match[1]), attachmentId);
+    return { tool: 'read', args: { path } };
+  });
   const { body: session, status } = await request('/sessions', 'POST', { workspaceId: null });
   assert.equal(status, 201);
   assert.equal(session.workspaceId, null);
-  path = join(paths.home, 'sessions', 'unbound', session.id, 'attachments', attachmentId);
+  writeFileSync(join(paths.cwd, 'AGENTS.md'), 'Startup directory instructions');
   const started = await request('/sessions/' + session.id + '/runs', 'POST', {
     target: { leafId: null },
     message: 'Read attachment',
@@ -258,15 +263,13 @@ test('unbound conversations use the startup directory and read committed uploads
   const id = history.timeline.find((message: { role: string }) => message.role === 'user').attachments[0].id;
   assert.equal(id, attachmentId);
   assert.deepEqual((await request('/sessions/' + session.id + '/attachments/' + id)).body, { data });
-  const first = mock.requests[0]?.messages as { role: string; content: unknown }[];
-  assert.ok(
-    String(first.find(({ role }) => role === 'system')?.content).includes(JSON.stringify(join(path, '..'))),
-  );
+  assert.match(JSON.stringify(mock.requests[0]), /Startup directory instructions/);
   assert.match(JSON.stringify(mock.requests[0]), new RegExp(attachmentId));
   assert.doesNotMatch(JSON.stringify(mock.requests[0]), /workspace-free attachment/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /workspace-free attachment/);
 
   const { harnessSessions: sessions, harnessTools: tools } = app.runtime.ctx;
+  assert.equal(path, join(sessions.attachmentDirectory(session.id)!, id));
   const list = (id: string) => tools.list({ resourceId: id, scope: sessions.runScope(id) });
   const read = list(session.id).find(({ name }) => name === 'read');
   assert.ok(read);
@@ -283,6 +286,15 @@ test('unbound conversations use the startup directory and read committed uploads
   assert.equal(readFileSync(join(paths.cwd, 'created.txt'), 'utf8'), 'written');
   const { body: sibling } = await request('/sessions', 'POST', { workspaceId: null });
   assert.equal((await request('/sessions/' + sibling.id + '/attachments/' + id)).status, 404);
+  const fork = await sessions.fork({ sessionId: session.id, entryId: history.leafId });
+  const sourcePath = path;
+  const continued = await request('/sessions/' + fork.id + '/runs', 'POST', {
+    target: { leafId: history.leafId },
+    message: 'Read again',
+  });
+  assert.equal(continued.status, 202);
+  assert.equal((await finish(fork.id)).body.run.state, 'completed');
+  assert.notEqual(path, sourcePath);
   assert.equal(readFileSync(path, 'utf8'), 'workspace-free attachment');
-  assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id, sibling.id] })).status, 200);
+  assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id, sibling.id, fork.id] })).status, 200);
 });

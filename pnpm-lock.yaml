@@ -721,9 +721,6 @@ importers:
       '@mini-harness/process':
         specifier: workspace:*
         version: link:../process
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
       '@mini-harness/tool-policy':
         specifier: workspace:*
         version: link:../../conversation/tool-policy

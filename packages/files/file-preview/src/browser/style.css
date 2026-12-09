@@ -83,3 +83,10 @@
 .file-media-viewport > .form-error {
   color: inherit;
 }
+
+.file-media-content > section {
+  width: min(44rem, calc(100vw - 1rem));
+  padding: 2.5rem 1rem 1rem;
+  background: var(--surface);
+  color: var(--text);
+}
