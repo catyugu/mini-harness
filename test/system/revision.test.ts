@@ -135,7 +135,10 @@ test('conversation edits branch the native session instead of appending and enfo
   }
   assert.equal(execution.history(session.id).leafId, after.leafId);
   assert.deepEqual(execution.queue(session.id), []);
-  const exportFile = expectPresent(app.runtime.ctx.harnessSessions.export([session.id])[0], 'exported session').log;
+  const exportFile = expectPresent(
+    app.runtime.ctx.harnessSessions.export([session.id])[0],
+    'exported session',
+  ).log;
   for (const message of ['Original first', 'Original second', 'Revised first'])
     assert.ok(exportFile.includes(message));
   assert.equal(

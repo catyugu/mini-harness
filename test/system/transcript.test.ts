@@ -218,7 +218,10 @@ test('tool execution stays auditable while accepted content is stored as a compa
   assert.throws(() => acceptToolResult(log, 'other-run', raw.id, []), /does not belong to this run/);
   const accepted = acceptToolResult(log, 'tool-run', raw.id, [{ type: 'text', text: content + ' redacted' }]);
   assert.equal(storedMessage(log, accepted)?.runId, 'tool-run');
-  assert.ok(expectPresent(sessions.export([id])[0], 'exported session').log.length < 9000, 'Original content should not be duplicated');
+  assert.ok(
+    expectPresent(sessions.export([id])[0], 'exported session').log.length < 9000,
+    'Original content should not be duplicated',
+  );
   assert.equal(modelContext(log).leafId, accepted.id);
   const before = expectPresent(modelMessages(log)[0], 'tool result');
   assert.equal(before.role, 'toolResult');

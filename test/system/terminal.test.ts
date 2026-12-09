@@ -494,7 +494,11 @@ test(
       ({ sessionId, message }) => sessionId === session.id && message !== command,
     );
     assert.equal(parentTerminals.length, 2);
-    await decideApproval(request, expectPresent(parentTerminals[0], 'parent terminal approval').id, 'session');
+    await decideApproval(
+      request,
+      expectPresent(parentTerminals[0], 'parent terminal approval').id,
+      'session',
+    );
     const stillPending = approvals.filter((approval) => !parentTerminals.includes(approval));
     assert.deepEqual((await request('/approvals')).body, stillPending);
     for (const { id } of stillPending) await decideApproval(request, id, 'deny');
