@@ -161,17 +161,15 @@ export function parseOverride(value: unknown): ProviderOverride {
   const entry = record(value);
   if (!entry) throw invalid('Invalid built-in provider override');
   return {
-    baseUrl: entry.baseUrl === undefined || entry.baseUrl === '' ? undefined : endpoint(entry.baseUrl),
-    models:
-      entry.models === undefined
-        ? undefined
-        : parseModels(
-            entry.models,
-            ({ templateId, ...model }): ProviderModelDefinition => ({
-              ...parseModel(model),
-              ...(templateId === undefined ? {} : { templateId: modelId(templateId) }),
-            }),
-          ),
+    ...(entry.baseUrl === undefined || entry.baseUrl === '' ? {} : { baseUrl: endpoint(entry.baseUrl) }),
+    ...(entry.models === undefined
+      ? {}
+      : {
+          models: parseModels(entry.models, ({ templateId, ...model }): ProviderModelDefinition => ({
+            ...parseModel(model),
+            ...(templateId === undefined ? {} : { templateId: modelId(templateId) }),
+          })),
+        }),
   };
 }
 

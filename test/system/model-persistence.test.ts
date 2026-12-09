@@ -3,7 +3,8 @@ import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import { runTool } from '@mini-harness/tools/execution';
 import assert from 'node:assert/strict';
-import { mkdirSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { writeAtomic } from '@mini-harness/platform/json';
 import { MiniHarnessRuntime } from '../support/profile.ts';
 import {
   createFixturePaths,
@@ -166,4 +167,59 @@ test('explicit and stored models work without the recent-model plugin', async (t
   const model = { provider: 'local-mock', id: 'mock-model' };
   assert.equal(await sendRun(ctx, session.id, 'Explicit', undefined, { model }), 'Mock response');
   assert.equal(await sendRun(ctx, session.id, 'Stored'), 'Mock response');
+});
+
+test('provider administration preserves expressions through edits, model reordering and restart', async (t) => {
+  const mock = await createMockProvider();
+  const { root, paths } = createFixturePaths(mock.url);
+  const config = readModelConfiguration(paths.home);
+  const models = config.providers['local-mock'].models;
+  models.push({ ...models[0], id: 'second-model', name: 'Second Model' });
+  writeModelConfiguration(paths.home, config);
+  const file = fixtureProfileFile(paths.home);
+  const source = readFileSync(file, 'utf8')
+    .replace('baseUrl: ' + mock.url, 'baseUrl: !!js ' + JSON.stringify(JSON.stringify(mock.url)) + ' # Keep endpoint')
+    .replace('name: Mock Model', 'name: !!js ' + JSON.stringify(JSON.stringify('Mock Model')))
+    .replace(/^( +)apiKeyEnv: LOCAL_MOCK_API_KEY$/m, (_, indent: string) =>
+      indent + 'apiKeyEnv: !!js ' + JSON.stringify(JSON.stringify('LOCAL_MOCK_API_KEY')) +
+      '\n' + indent + 'headers: !!js \'({ "X-Test": harnessCredentials.resolve("LOCAL_MOCK_API_KEY") })\'',
+    );
+  assert.equal((source.match(/!!js/g) ?? []).length, 4);
+  writeAtomic(file, source);
+  let runtime = new MiniHarnessRuntime(paths);
+  t.after(async () => {
+    await runtime.stop();
+    await mock.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  await runtime.start();
+  const store = runtime.ctx.harnessModelStore;
+  const provider = expectPresent(store.providers().find(({ id }) => id === 'local-mock'), 'local mock');
+  await Promise.all([
+    store.saveProvider({
+      id: provider.id,
+      name: 'Renamed provider',
+      api: provider.api,
+      baseUrl: provider.baseUrl,
+      models: [...provider.models].reverse(),
+    }),
+    store.saveProvider({ id: 'openai', key: 'test-credential' }),
+  ]);
+  const saved = readFileSync(file, 'utf8');
+  assert.equal((saved.match(/!!js/g) ?? []).length, 4);
+  assert.match(saved, /# Keep endpoint/);
+  assert.doesNotMatch(saved, /local-test-only|test-credential/);
+  await runtime.stop();
+  runtime = new MiniHarnessRuntime(paths);
+  await runtime.start();
+  const reopened = expectPresent(
+    runtime.ctx.harnessModelStore.providers().find(({ id }) => id === provider.id),
+    'reopened local mock',
+  );
+  assert.equal(reopened.name, 'Renamed provider');
+  assert.deepEqual(reopened.models.map(({ id, name }) => [id, name]), [
+    ['second-model', 'Second Model'],
+    ['mock-model', 'Mock Model'],
+  ]);
+  assert.equal(await sendRun(runtime.ctx, (await runtime.ctx.harnessSessions.create()).id, 'After provider edit'), 'Mock response');
 });
