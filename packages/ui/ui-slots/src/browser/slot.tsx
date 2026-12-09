@@ -5,13 +5,13 @@ export class ViewBoundary extends Component<
   { children: ReactNode; fallback?: ReactNode },
   { failed: boolean }
 > {
-  state = { failed: false };
+  override state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
-  render() {
+  override render() {
     if (this.state.failed) return this.props.fallback ?? null;
     return this.props.children;
   }

@@ -13,7 +13,7 @@ interface TabDescriptor extends TabIdentity {
 
 interface Tab extends TabIdentity {
   id: string;
-  descriptor?: JsonValue;
+  descriptor: JsonValue | undefined;
   resource?: TabResource;
 }
 
@@ -22,13 +22,13 @@ interface TabItem {
   title: string;
   View: ComponentType<RightTabViewProps<unknown>>;
   data: unknown;
-  signal?: AbortSignal;
+  signal: AbortSignal | undefined;
 }
 
 interface PanelView {
-  scope?: string;
+  scope: string | undefined;
   tabs: readonly TabItem[];
-  active?: string;
+  active: string | undefined;
   entries: readonly [id: string, entry: RightPanelEntry][];
   open: boolean;
   focus: number;
@@ -43,7 +43,7 @@ interface TabResource {
 interface PanelTabs {
   open: boolean;
   tabs: Tab[];
-  active?: Tab;
+  active: Tab | undefined;
 }
 
 const prefix = 'mini-harness-panel-tabs:';
@@ -86,7 +86,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   let emptyOpen = false;
   let nextId = 0;
   const listeners = new Set<() => void>();
-  let snapshot: PanelView = { tabs: [], entries: [], open: false, focus: 0 };
+  let snapshot: PanelView = { scope: undefined, tabs: [], active: undefined, entries: [], open: false, focus: 0 };
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -94,7 +94,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   const getSnapshot = () => snapshot;
   const nextTabId = () => 'right-tab-' + ++nextId;
 
-  function state(ownerId: string, initiallyOpen = false) {
+  function state(ownerId: string, initiallyOpen = false): PanelTabs {
     let panel = states.get(ownerId);
     if (!panel) {
       const saved = readPanel(ownerId);
