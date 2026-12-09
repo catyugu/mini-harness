@@ -1,3 +1,6 @@
+import type { SessionEvent } from './session-events.ts';
+export { sessionEvent } from './session-events.ts';
+export type { SessionEvent } from './session-events.ts';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
@@ -76,6 +79,9 @@ export interface ConversationExecutionPort {
   inputRestriction(id: string): string | undefined;
   /** Accept an input and return its stable message ID, including on an idempotent retry. */
   send(id: string, input: RunSubmission): string;
+  /** Publish an asynchronous, idempotent plugin event independently of the Inbox. */
+  postEvent(id: string, event: SessionEvent): void;
+  hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>): boolean;
   /** Prepare an ordinary Inbox record for atomic session initialization. */
   prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): PreparedSubmission;
   /** Dispatch pending input when unrestricted and return the live Run. */

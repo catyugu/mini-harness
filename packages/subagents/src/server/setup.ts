@@ -284,16 +284,16 @@ export function setup(ctx: Context) {
       const runId = execution.settlements(sessionId)[0]?.id;
       if (!runId || (settledRunId !== undefined && runId !== settledRunId)) return;
       const messageId = runId + ':settled';
-      if (execution.hasInbox(ownerId, messageId)) return;
+      if (execution.hasEvent(ownerId, { namespace: 'subagents', key: messageId })) return;
       const result = execution.result(sessionId, runId);
       if (!result) return;
       const { run, answer } = result;
       const outcome = run.error ?? answer;
-      execution.send(ownerId, {
-        message: 'Child run ' + run.state + (outcome ? ': ' + outcome.slice(0, 4000) : '.'),
-        messageId,
-        mode: 'queue',
-        origin: { source: 'agent', senderSessionId: sessionId, taskId: runId, label: 'Subagent finished' },
+      execution.postEvent(ownerId, {
+        namespace: 'subagents',
+        key: messageId,
+        title: 'Subagent finished',
+        text: 'Child session ' + sessionId + ' run ' + runId + ' ' + run.state + (outcome ? ': ' + outcome.slice(0, 4000) : '.'),
       });
     } catch (error) {
       if (!(error instanceof DomainError && ['conflict', 'not_found', 'unavailable'].includes(error.code)))

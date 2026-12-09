@@ -1,3 +1,4 @@
+import { eventDelivery, eventMessage } from './session-events.ts';
 import { transcriptMessage } from './transcript.ts';
 import { toolFailure } from '@mini-harness/tools/execution';
 import { freezeJson } from '@mini-harness/platform/json';
@@ -154,7 +155,7 @@ export function modelContext(log: SessionLogReader, leafId = log.leafId): Sessio
       entries = completeEntries(entries);
       applyReplacements(entries, splice.replacements, entry.id);
     } else {
-      const message = storedMessage(log, entry)?.message;
+      const message = storedMessage(log, entry)?.message ?? eventMessage(log, entry);
       if (message) entries.push(Object.freeze({ entryId: entry.id, message }));
     }
   }
@@ -176,7 +177,7 @@ export function transcriptSelection(
     entry;
     entry = entry.parentId === null ? undefined : log.entry(entry.parentId)
   ) {
-    const selection = transcriptMessage(entry)?.selection;
+    const selection = transcriptMessage(entry)?.selection ?? eventDelivery(entry)?.selection;
     if (selection) return selection;
   }
 }

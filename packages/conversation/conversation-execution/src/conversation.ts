@@ -1,3 +1,4 @@
+import { eventDelivery, hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
@@ -126,7 +127,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       recordRun(this.registry, interrupted);
       this.runEnded(interrupted);
     }
-    const pending = new Set(new Inbox(log).pending().map(({ id }) => id));
+    const pending = new Set([...new Inbox(log).pending().map(({ id }) => id), ...pendingEvents(log)]);
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: ActiveRun;
     const task = this.startTask(
@@ -278,6 +279,8 @@ export class ConversationExecution implements ConversationExecutionPort {
             run.answerEntryId = entry.id;
           }
         }
+        if (eventDelivery(entry)?.runId === run.handle.id && run.inputEntryId === null)
+          run.inputEntryId = entry.id;
         const commit = projectEntry(this.registry.log(id), entry, this.toolContent(id));
         run.publish({ type: 'branch', leafId, ...commit, forked: entry.parentId !== previousLeafId });
       } catch (error) {
@@ -382,6 +385,17 @@ export class ConversationExecution implements ConversationExecutionPort {
     return messageId;
   }
 
+  postEvent(id: string, event: SessionEvent) {
+    this.assertOpen();
+    this.registry.assertAvailable(id);
+    postEvent(this.registry.log(id), event);
+    this.wake(id);
+  }
+
+  hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>) {
+    return this.registry.inspectLog(id, (log) => hasEvent(log, event));
+  }
+
   stop(id: string, runId: string) {
     const current = this.currentRun(id);
     if (current?.id !== runId || current.signal.aborted || terminal(current.snapshot().state)) return false;
@@ -407,9 +421,10 @@ export class ConversationExecution implements ConversationExecutionPort {
           run.handle.cancel(interruptReason);
         return run.handle;
       }
-      if (inbox.paused || !pending.length) return;
-      // Retry only when the previous executor advanced the inbox or new work arrived.
-      if (previous && pending.length === previous.size && pending.every(({ id }) => previous.has(id))) return;
+      const work = [...pending.map(({ id }) => id), ...pendingEvents(log)];
+      if (inbox.paused || !work.length) return;
+      // Retry only when the previous executor advanced pending work or new work arrived.
+      if (previous && work.length === previous.size && work.every((id) => previous.has(id))) return;
       return this.launch(id);
     } catch (error) {
       if (error instanceof DomainError && ['not_found', 'conflict', 'unavailable'].includes(error.code))
@@ -431,7 +446,7 @@ export class ConversationExecution implements ConversationExecutionPort {
           const unfinished = runs?.unfinished();
           const inbox = inboxProjection(log);
           const interrupted = unfinished && this.interruptedRun(log, unfinished);
-          return { interrupted, wake: !inbox.paused && inbox.pending.size > 0 };
+          return { interrupted, wake: !inbox.paused && (inbox.pending.size > 0 || pendingEvents(log).length > 0) };
         });
         if (interrupted) {
           recordRun(this.registry, interrupted);
@@ -450,7 +465,7 @@ export class ConversationExecution implements ConversationExecutionPort {
       .reverse()
       .find((entry) => {
         const message = transcriptMessage(entry);
-        return isUserRecord(message) && message.runId === run.id;
+        return (isUserRecord(message) && message.runId === run.id) || eventDelivery(entry)?.runId === run.id;
       });
     return {
       ...run,

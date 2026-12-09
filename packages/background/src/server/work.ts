@@ -40,15 +40,11 @@ export class Background {
   private notice(sessionId: string, id: string, name: string, message: string, key: string) {
     if (this.ctx.fiber.signal.aborted || this.ctx.harnessTasks.sealed) return;
     try {
-      this.ctx.harnessConversationExecution.send(sessionId, {
-        message: name + ': ' + message,
-        messageId: id + ':' + key,
-        mode: 'queue',
-        origin: {
-          source: 'task',
-          taskId: id,
-          label: key === 'settled' ? 'Background task finished' : 'Background task report',
-        },
+      this.ctx.harnessConversationExecution.postEvent(sessionId, {
+        namespace: 'background',
+        key: id + ':' + key,
+        title: key === 'settled' ? 'Background task finished' : 'Background task report',
+        text: name + ' (' + id + '): ' + message,
       });
     } catch (error) {
       if (!(error instanceof DomainError && ['not_found', 'conflict', 'unavailable'].includes(error.code)))
@@ -223,7 +219,7 @@ export class Background {
           };
           save(sessions.log(id), namespace, work.id, work);
         }
-        if (!this.ctx.harnessConversationExecution.hasInbox(id, work.id + ':settled')) this.notify(id, work);
+        if (!this.ctx.harnessConversationExecution.hasEvent(id, { namespace: 'background', key: work.id + ':settled' })) this.notify(id, work);
       }
     }
   }
