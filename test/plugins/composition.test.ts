@@ -445,7 +445,7 @@ export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
   const scope = (answer: string) => ({
     config: [
       {
-        id: 'scoped-llm-' + answer.split(' ')[0].toLowerCase(),
+        id: 'scoped-llm-' + answer.split(' ', 1).join('').toLowerCase(),
         name: '../../plugins/scoped-llm/plugin.js',
         disabled: false,
         config: { answer },
@@ -470,7 +470,7 @@ export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
     (
       await request('/settings', 'PATCH', [
         scopeComposition({
-          ['session:' + parent.id]: scopes['session:' + parent.id],
+          ['session:' + parent.id]: expectPresent(scopes['session:' + parent.id], 'parent scope'),
           ['session:' + child.id]: null,
         }),
       ])

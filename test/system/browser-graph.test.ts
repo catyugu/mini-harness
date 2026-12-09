@@ -55,8 +55,13 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(importMap);
   const { imports }: { imports: Record<string, string> } = JSON.parse(importMap);
   const runtime = ['react', 'react/jsx-runtime', 'react-dom/client'];
-  for (const name of runtime) assert.match(imports[name], /^\/vendor\/react\//);
-  const pending = [boot, ...runtime.map((name) => imports[name])];
+  const pending = [boot];
+  for (const name of runtime) {
+    const path = imports[name];
+    assert.ok(path, name);
+    assert.match(path, /^\/vendor\/react\//);
+    pending.push(path);
+  }
   for (const { browser } of snapshot.ui) pending.push(browser);
   const seenModules = new Set<string>();
   for (const path of pending) {
