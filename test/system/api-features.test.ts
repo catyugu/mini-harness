@@ -8,7 +8,8 @@ import { runTool } from '@mini-harness/tools/execution';
 import type { AddressInfo } from 'node:net';
 
 import { fixture } from '../support/api-fixture.ts';
-import { recentModelFile } from '../support/mock-provider.ts';
+import { fixtureProfileFile } from '../support/mock-provider.ts';
+import { parse } from 'yaml';
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish } = await fixture(t);
@@ -178,7 +179,12 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     failObserver();
   }
   assert.deepEqual((await request('/models')).body.recent, null);
-  assert.deepEqual(JSON.parse(readFileSync(recentModelFile(paths.home), 'utf8')), model);
+  assert.deepEqual(
+    parse(readFileSync(fixtureProfileFile(paths.home), 'utf8')).plugins.find(
+      (row: { id: string }) => row.id === 'recent-model',
+    ).config.model,
+    model,
+  );
   assert.equal(
     (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),
     false,

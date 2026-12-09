@@ -719,8 +719,7 @@ export function apply(ctx) {
   dispose();
   assert.equal(catalogChanges, before + 2);
 
-  // A source edit is committed while a candidate Profile graph is being activated.
-  // The rejected Profile change must not discard the independent source notification.
+  // A plugin cannot edit its owning Profile during candidate activation.
   writePlugin(
     paths.plugins,
     'reject-model-update',
@@ -739,9 +738,8 @@ export async function apply(ctx) {
     ],
   });
   assert.equal(rejected.status, 400);
-  assert.match(JSON.stringify(rejected.body), /Rejected graph/);
-  assert.equal(ctx.harnessModels.resolve(model), undefined);
-  assert.deepEqual(ctx.harnessModelPreference.recent(), null);
+  assert.match(JSON.stringify(rejected.body), /cannot (?:wait for its own Profile update|change the Profile during setup or cleanup)/);
+  assert.deepEqual(ctx.harnessModels.resolve(model)?.model, model);
 });
 
 test(

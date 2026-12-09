@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readJson, writeJson } from '@mini-harness/platform/json';
+import { readModelConfiguration, writeModelConfiguration } from '../support/mock-provider.ts';
 import {
   addWebProfileEntries,
   browserTest as test,
@@ -101,7 +101,7 @@ test('the model picker filters providers and restores an accepted choice after r
 }) => {
   const { host, mock } = await launch({
     prepare(paths) {
-      const models = readJson<any>(join(paths.home, 'models.json'), {});
+      const models = readModelConfiguration(paths.home);
       const first = models.providers['local-mock'].models[0];
       models.providers['local-mock'].models.push({
         ...first,
@@ -114,7 +114,7 @@ test('the model picker filters providers and restores an accepted choice after r
         api: 'openai-completions',
         models: [{ ...first, id: 'private-only', name: 'Private Only' }],
       };
-      writeJson(join(paths.home, 'models.json'), models);
+      writeModelConfiguration(paths.home, models);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);

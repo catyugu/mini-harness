@@ -10,12 +10,10 @@ import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/ap
 import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Type } from 'typebox';
 import { defineTool } from '@mini-harness/tools/api';
 import { validateRequestSnapshot } from '@mini-harness/llm/api';
-import { checkpointFixture } from '../support/mock-provider.ts';
+import { checkpointFixture, readModelConfiguration, writeModelConfiguration } from '../support/mock-provider.ts';
 import { fixture } from '../support/api-fixture.ts';
 import { conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
@@ -191,10 +189,9 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
       return 'Done';
     },
     (paths) => {
-      const file = join(paths.home, 'models.json');
-      const models = JSON.parse(readFileSync(file, 'utf8'));
+      const models = readModelConfiguration(paths.home);
       models.providers['local-mock'].models[0].input.push('image');
-      writeFileSync(file, JSON.stringify(models));
+      writeModelConfiguration(paths.home, models);
     },
   );
   const ctx = app.runtime.ctx;
@@ -353,14 +350,13 @@ test('switching to a smaller window uses the configured summary model and segmen
     t,
     ({ messages }) => (summary(messages.at(-1)?.content) ? checkpointFixture : 'Done'),
     (paths) => {
-      const file = join(paths.home, 'models.json');
-      const models = JSON.parse(readFileSync(file, 'utf8'));
+      const models = readModelConfiguration(paths.home);
       const catalog = models.providers['local-mock'].models;
       catalog.push(
         { ...catalog[0], id: 'smaller', name: 'Smaller model', contextWindow: 9000 },
         { ...catalog[0], id: 'summary', name: 'Summary model', contextWindow: 5500, maxTokens: 512 },
       );
-      writeFileSync(file, JSON.stringify(models));
+      writeModelConfiguration(paths.home, models);
     },
   );
   const ctx = app.runtime.ctx;
@@ -395,10 +391,9 @@ test('request recovery offloads historical images and preserves pending input an
       return 'Done';
     },
     (paths) => {
-      const file = join(paths.home, 'models.json');
-      const models = JSON.parse(readFileSync(file, 'utf8'));
+      const models = readModelConfiguration(paths.home);
       models.providers['local-mock'].models[0].input.push('image');
-      writeFileSync(file, JSON.stringify(models));
+      writeModelConfiguration(paths.home, models);
     },
   );
   const ctx = app.runtime.ctx;
@@ -504,11 +499,10 @@ test('manual compaction preserves message identities and reports usage without m
     ({ messages }) =>
       summary(messages.at(-1)?.content) ? withUsage(checkpointFixture, 800) : withUsage('Done', 1600),
     (paths) => {
-      const file = join(paths.home, 'models.json');
-      const models = JSON.parse(readFileSync(file, 'utf8'));
+      const models = readModelConfiguration(paths.home);
       const catalog = models.providers[summaryModel.provider].models;
       catalog.push({ ...catalog[0], id: summaryModel.id, name: 'Summary' });
-      writeFileSync(file, JSON.stringify(models));
+      writeModelConfiguration(paths.home, models);
     },
   );
   await app.runtime.configuration.update({

@@ -85,7 +85,7 @@ export const apply = (ctx) => {
     });
     ctx.harnessTools.register({ name: 'schema_value', access: 'normal', description: 'Fixture', parameters: { type: 'object', properties: {} },
       async execute(changesToSave) {
-        if (Object.keys(changesToSave).length) await ctx.harnessProfile.patchConfig(['schema'], changesToSave);
+        if (Object.keys(changesToSave).length) await ctx.harnessProfile.editConfig(['schema'], current => ({ ...current, ...changesToSave }));
         const { count, options } = ctx.fiber.effectiveConfig;
         return { state: 'finished', content: [{ type: 'text', text: count + ':' +
           options.enabled + ':' + changes.join(',') }] };

@@ -49,13 +49,15 @@ test('appearance, parallelism and child defaults update without interrupting a r
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.maxParallel, 2);
   assert.equal(Boolean(runtime.ctx.harnessConversationExecution.currentRun(item.id)), true);
   await assert.rejects(
-    runtime.configuration.patchConfig(['subagents'], { model: { provider: 'missing', id: 'unavailable' } }),
+    runtime.configuration.editConfig(['subagents'], (current) => ({
+      ...current, model: { provider: 'missing', id: 'unavailable' },
+    })),
     /Unknown child model/,
   );
   await assert.rejects(
-    runtime.configuration.patchConfig(['subagents'], {
-      model: { provider: 'local-mock', id: 'unavailable' },
-    }),
+    runtime.configuration.editConfig(['subagents'], (current) => ({
+      ...current, model: { provider: 'local-mock', id: 'unavailable' },
+    })),
     /Unknown child model/,
   );
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);

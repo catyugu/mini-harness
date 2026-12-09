@@ -1,26 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { PiLlm } from '../src/server/pi-adapter.ts';
 import { ModelStore } from '../src/server/store.ts';
-import { createFixturePaths, createMockProvider } from '../../../../test/support/mock-provider.ts';
-import { readJson, writeJson } from '@mini-harness/platform/json';
+import { createFixturePaths, createMockProvider, fixtureProfileFile, readModelConfiguration, writeModelConfiguration } from '../../../../test/support/mock-provider.ts';
+import { parseConfiguration } from '../src/server/provider-settings.ts';
 import type { LlmEvent, NativeMessage } from '@mini-harness/llm/api';
+
+function fixtureStore(
+  home: string,
+  changed?: (kind: 'catalog' | 'auth') => void,
+  report?: (error: unknown) => void,
+) {
+  const store = new ModelStore(
+    home,
+    parseConfiguration(readModelConfiguration(home)),
+    async (edit) => {
+      const current = parseConfiguration(readModelConfiguration(home));
+      const next = edit(current);
+      writeModelConfiguration(home, next);
+      store.configure(next);
+    },
+    changed,
+    report,
+  );
+  return store;
+}
 
 test('model adapter streams native messages, tool calls and metadata through the HTTP provider', async (t) => {
   const mock = await createMockProvider(({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Tool complete' : { tool: 'inspect', args: { path: 'note.txt' } },
   );
   const { root, paths } = createFixturePaths(mock.url);
-  const adapter = new ModelStore(paths.home);
+  const adapter = fixtureStore(paths.home);
   t.after(async () => {
     await adapter.close();
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  await adapter.refresh();
+
   await new PiLlm(adapter).registerModels();
   const choice = { provider: 'local-mock', id: 'mock-model' };
   const connection = { api: 'openai-completions', baseUrl: mock.url, key: 'test-only-key' };
@@ -124,7 +144,7 @@ test('model adapter streams native messages, tool calls and metadata through the
     ...edit,
     models: [{ ...advanced, compat: { supportsDeveloperRole: false } }],
   });
-  await adapter.refresh();
+
   const restored = adapter.providers().find(({ id }) => id === choice.provider)!.models[0];
   assert.deepEqual(restored.thinkingLevelMap, advanced.thinkingLevelMap);
   assert.deepEqual(restored.cost, advanced.cost);
@@ -145,14 +165,14 @@ test('model discovery prefers the draft key and reuses the saved key for a chang
   const mock = await createMockProvider();
   const draft = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
-  const store = new ModelStore(paths.home);
+  const store = fixtureStore(paths.home);
   t.after(async () => {
     await store.close();
     await mock.close();
     await draft.close();
     rmSync(root, { recursive: true, force: true });
   });
-  await store.refresh();
+
   const provider = store.providers().find(({ id }) => id === 'local-mock');
   assert.ok(provider);
   const connection = { id: provider.id, api: provider.api, baseUrl: provider.baseUrl, key: '' };
@@ -162,7 +182,7 @@ test('model discovery prefers the draft key and reuses the saved key for a chang
 
   const settings = { name: provider.name, models: provider.models };
   await store.saveProvider({ ...connection, ...settings, key: 'saved-key' });
-  const configFile = join(paths.home, 'models.json');
+  const configFile = fixtureProfileFile(paths.home);
   const authFile = join(paths.home, '.credentials.yaml');
   const config = readFileSync(configFile, 'utf8');
   const auth = readFileSync(authFile, 'utf8');
@@ -181,13 +201,13 @@ test('model discovery prefers the draft key and reuses the saved key for a chang
 test('credential updates serialize across providers and survive adapter replacement without leaking keys', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
-  const adapter = new ModelStore(paths.home);
+  const adapter = fixtureStore(paths.home);
   t.after(async () => {
     await adapter.close();
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  await adapter.refresh();
+
   await new PiLlm(adapter).registerModels();
   await Promise.all([
     adapter.saveProvider({ id: 'openai', key: 'first-secret' }),
@@ -199,8 +219,8 @@ test('credential updates serialize across providers and survive adapter replacem
   if (process.platform !== 'win32')
     assert.equal(statSync(join(paths.home, '.credentials.yaml')).mode & 0o777, 0o600);
   assert.doesNotMatch(JSON.stringify(adapter.providers()), /first-secret|second-secret/);
-  const replacement = new ModelStore(paths.home);
-  await replacement.refresh();
+  const replacement = fixtureStore(paths.home);
+
   await new PiLlm(replacement).registerModels();
   await replacement.available();
   const openai = replacement.providers().find(({ id }) => id === 'openai');
@@ -220,13 +240,13 @@ test('credential updates serialize across providers and survive adapter replacem
 test('built-in edits retain native routing and credentials, including after restoring the catalog', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
-  const store = new ModelStore(paths.home);
+  const store = fixtureStore(paths.home);
   t.after(async () => {
     await store.close();
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  await store.refresh();
+
   const adapter = new PiLlm(store);
   await adapter.registerModels();
   const id = 'groq';
@@ -242,7 +262,7 @@ test('built-in edits retain native routing and credentials, including after rest
     baseUrl: mock.url,
     models: [{ ...defaults[0], id: model.id, contextWindow: 32768, maxTokens: 1024 }],
   });
-  await store.refresh();
+
   assert.deepEqual(store.resolve(model)?.model, model);
   assert.equal(store.resolve(model)?.capabilities.name, defaults[0].name);
   assert.equal(store.resolve({ ...model, id: 'unregistered-model' }), undefined);
@@ -280,18 +300,16 @@ test('built-in edits retain native routing and credentials, including after rest
   assert.ok(expected);
   assert.equal(expected.provider, id);
   assert.equal('models' in expected || 'authStatus' in expected || 'key' in expected, false);
-  await store.refresh();
+
   assert.deepEqual(store.requestModel(restoredChoice)?.model, expected);
   assert.equal(expected?.contextWindow, original.contextWindow);
 
-  const file = join(paths.home, 'models.json');
-  const saved = readFileSync(file, 'utf8');
   const partial = { id: original.id, templateId: original.id };
   await assert.rejects(store.saveProvider({ id, models: [partial] }), /Missing model display name/);
-  writeJson(file, { providers: {}, builtins: { [id]: { models: [partial] } } });
-  await assert.rejects(store.refresh(), /Missing model display name/);
+  assert.throws(() => store.configure(parseConfiguration({
+    providers: {}, builtins: { [id]: { models: [partial] } },
+  })), /Missing model display name/);
   assert.deepEqual(store.requestModel(restoredChoice)?.model, expected);
-  writeFileSync(file, saved);
   await store.saveProvider({ id, baseUrl: '' });
   const restored = store.providers().find((provider) => provider.id === id);
   assert.ok(restored && restored.storedCredential && !restored.custom);
@@ -303,19 +321,18 @@ test('built-in edits retain native routing and credentials, including after rest
 test('invalid provider refresh leaves the working catalog intact and unsupported images never issue a request', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
-  const adapter = new ModelStore(paths.home);
+  const adapter = fixtureStore(paths.home);
   t.after(async () => {
     await adapter.close();
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  await adapter.refresh();
+
   await new PiLlm(adapter).registerModels();
   const model = { provider: 'local-mock', id: 'mock-model' };
-  const config = readJson<any>(join(paths.home, 'models.json'), {});
-  config.providers['local-mock'].apiKey = '!run-a-command';
-  writeJson(join(paths.home, 'models.json'), config);
-  await assert.rejects(adapter.refresh(), /literal values/);
+  const config = readModelConfiguration(paths.home);
+  config.providers['local-mock'].apiKeyEnv = '!run-a-command';
+  assert.throws(() => adapter.configure(parseConfiguration(config)), /credential reference/);
   assert.deepEqual(adapter.resolve(model)?.model, model);
   await assert.rejects(async () => {
     for await (const _ of new PiLlm(adapter).stream({
@@ -350,14 +367,14 @@ test('abort reaches the model transport and yields a native terminal message wit
     return 'Late response';
   });
   const { root, paths } = createFixturePaths(mock.url);
-  const adapter = new ModelStore(paths.home);
+  const adapter = fixtureStore(paths.home);
   t.after(async () => {
     release();
     await adapter.close();
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  await adapter.refresh();
+
   await new PiLlm(adapter).registerModels();
   const controller = new AbortController();
   const pending = (async () => {
@@ -392,7 +409,7 @@ test(
     });
     const changes: string[] = [];
     const errors: unknown[] = [];
-    const store = new ModelStore(
+    const store = fixtureStore(
       paths.home,
       (kind) => changes.push(kind),
       (error) => errors.push(error),
@@ -403,7 +420,7 @@ test(
       await mock.close();
       rmSync(root, { recursive: true, force: true });
     });
-    await store.refresh();
+
     assert.equal(store.list().find(({ provider }) => provider === 'local-mock')?.configured, true);
     const model = {
       ...store.requestModel({ provider: 'local-mock', id: 'mock-model' })!.model,

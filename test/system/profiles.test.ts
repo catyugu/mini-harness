@@ -189,7 +189,7 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
     assert.equal(nested(), 'changed.');
     await profile.update({ plugins: [{ id: 'group', entries: [{ id: 'provider', config: {} }] }] });
     assert.equal(nested(), 'default.');
-    await profile.patchConfig(['group', 'provider'], { note: 'edited' });
+    await profile.editConfig(['group', 'provider'], (current) => ({ ...current, note: 'edited' }));
     assert.deepEqual(groupConfig(), { note: 'edited' });
     assert.equal(nested(), 'default.');
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
