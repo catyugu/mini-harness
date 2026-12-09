@@ -40,7 +40,7 @@ const setup = async (ctx: Context) => {
       const profile = await browserRequest<BrowserProfile>(
         ctx,
         '/settings',
-        payload('PATCH', { plugins: [{ id, disabled: !enabled }] }),
+        payload('PATCH', [{ id, disabled: !enabled }]),
       );
       try {
         const [failures] = await Promise.all([browserProfile.apply(profile), plugins.refresh()]);

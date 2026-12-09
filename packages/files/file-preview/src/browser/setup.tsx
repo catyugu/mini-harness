@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useFileRead, type WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
+import { useFileRead } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { renderMarkdown } from '@mini-harness/ui-markdown';
-import { actionFeedbackMs, Button, IconButton } from '@mini-harness/ui-components';
+import { actionFeedbackMs, Button, IconButton, ModalDialog } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension, imageMime, type PreviewContent } from '../shared/content.ts';
-import type { PreviewPlacement, PreviewResource } from './api.ts';
+import { previewTarget, type PreviewResource } from './api.ts';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkIcon } from './navigation.ts';
 import { Source } from './source.tsx';
@@ -17,16 +17,12 @@ function errorText(error: unknown) {
 interface PreviewProps {
   ctx: Context;
   resource: PreviewResource;
-  workspaceId: string;
   signal: AbortSignal;
-  sessionId?: string;
 }
 
 function FileActions({
   ctx,
   resource,
-  workspaceId,
-  sessionId,
   signal,
   copy,
   report,
@@ -49,7 +45,7 @@ function FileActions({
           setDownloading(true);
           report('');
           try {
-            await downloadFile(ctx, resource, { workspaceId, sessionId }, signal);
+            await downloadFile(ctx, resource, signal);
           } catch (error) {
             if (!signal.aborted) report(errorText(error));
           } finally {
@@ -68,7 +64,7 @@ function FileActions({
             setCopyState('pending');
             report('');
             try {
-              await copyFileText(ctx, resource, { workspaceId, sessionId }, signal);
+              await copyFileText(ctx, resource, signal);
               if (signal.aborted) return;
               setCopyState('copied');
               timer.current = setTimeout(() => setCopyState('idle'), actionFeedbackMs);
@@ -120,7 +116,6 @@ function Media({
 function TextPreview({
   ctx,
   resource,
-  workspaceId,
   signal,
   text,
   showSource,
@@ -148,12 +143,12 @@ function TextPreview({
         const target = path.startsWith('/')
           ? '.' + path
           : resource.path.slice(0, resource.path.lastIndexOf('/') + 1) + path;
-        ctx.miniFilePreview.open({ kind: 'workspace', workspaceId, path: target }, 'sidebar');
+        ctx.miniFilePreview.open({ ...resource, path: target });
       },
       report,
     });
     return () => own.abort();
-  }, [ctx, markdown, report, resource, signal, text, workspaceId]);
+  }, [ctx, markdown, report, resource, signal, text]);
   return (
     <>
       <div hidden={markdown && !showSource}>
@@ -165,18 +160,18 @@ function TextPreview({
 }
 
 function Sidebar(props: PreviewProps & { active: boolean }) {
-  const { ctx, resource, workspaceId, signal, active } = props;
+  const { ctx, resource, signal, active } = props;
   const name = nameOf(resource);
   const fetch = useCallback(
-    (request: AbortSignal) => fetchContent(ctx, resource, { workspaceId }, request),
-    [ctx, resource, workspaceId],
+    (request: AbortSignal) => fetchContent(ctx, resource, request),
+    [ctx, resource],
   );
   const { data, pending, error, refresh } = useFileRead(
     ctx,
     signal,
     active,
     fetch,
-    resource.kind === 'workspace' ? workspaceId : undefined,
+    resource.kind === 'workspace' ? resource.workspaceId : undefined,
   );
   const [showSource, setShowSource] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -225,7 +220,7 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
         <Button
           variant="quiet"
           onClick={() => {
-            if (!signal.aborted) files.open(path, { workspaceId });
+            if (!signal.aborted) files.open(path, resource);
           }}
         >
           Browse directory
@@ -248,15 +243,15 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
 }
 
 function MediaDialog(props: PreviewProps & { close(): void }) {
-  const { ctx, resource, workspaceId, sessionId, signal, close } = props;
+  const { ctx, resource, signal, close } = props;
   const ref = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const [actual, setActual] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [actionError, setActionError] = useState('');
   const fetch = useCallback(
-    (request: AbortSignal) => fetchContent(ctx, resource, { workspaceId, sessionId }, request),
-    [ctx, resource, workspaceId, sessionId],
+    (request: AbortSignal) => fetchContent(ctx, resource, request),
+    [ctx, resource],
   );
   const { data, error, pending } = useFileRead(ctx, signal, true, fetch);
   const name = nameOf(resource);
@@ -342,13 +337,13 @@ function setup(ctx: Context) {
           typeof name === 'string' &&
           typeof mimeType === 'string'
         )
-          return { kind, workspaceId, sessionId, id, name, mimeType };
+          return { kind, sessionId, id, name, mimeType };
       },
     },
     title: nameOf,
-    View({ data: resource, scope: workspaceId, signal, active }) {
+    View({ data: resource, signal, active }) {
       return (
-        <Sidebar ctx={ctx} resource={resource} workspaceId={workspaceId} signal={signal} active={active} />
+        <Sidebar ctx={ctx} resource={resource} signal={signal} active={active} />
       );
     },
   });
@@ -359,24 +354,21 @@ function setup(ctx: Context) {
   };
   let nextId = 0;
   let modal:
-    | { id: number; resource: PreviewResource; scope: WorkspaceView; signal: AbortSignal; close(): void }
+    | { id: number; resource: PreviewResource; kind: 'media' | 'dialog'; signal: AbortSignal; close(): void }
     | undefined;
   const read = () => modal;
   ctx.on('layout/tab-scope-changed', () => modal?.close());
   ctx.miniSlots.register('dialog.root', function PreviewDialog() {
     const current = useSyncExternalStore(subscribe, read);
-    return current ? (
-      <MediaDialog
-        key={current.id}
-        ctx={ctx}
-        resource={current.resource}
-        {...current.scope}
-        signal={current.signal}
-        close={current.close}
-      />
-    ) : null;
+    if (!current) return null;
+    if (current.kind === 'dialog') return (
+      <ModalDialog key={current.id} title={nameOf(current.resource)} className="file-preview-dialog" close={current.close}>
+        <Sidebar ctx={ctx} resource={current.resource} signal={current.signal} active />
+      </ModalDialog>
+    );
+    return <MediaDialog key={current.id} ctx={ctx} resource={current.resource} signal={current.signal} close={current.close} />;
   });
-  function open(resource: PreviewResource, placement: PreviewPlacement) {
+  function open(resource: PreviewResource, owner?: string) {
     if (lifetime.aborted) return;
     if (resource.kind === 'workspace') {
       if (resource.path.endsWith('/')) {
@@ -388,12 +380,10 @@ function setup(ctx: Context) {
       }
       resource = { ...resource, path: normalizeWorkspacePath(resource.path) };
     }
-    const workspaceId = resource.workspaceId;
-    const sessionId = resource.kind === 'workspace' ? undefined : resource.sessionId;
-    const scope = { workspaceId, sessionId };
+    const target = previewTarget(resource, owner);
     const signal = resource.kind === 'memory' ? AbortSignal.any([lifetime, resource.signal]) : lifetime;
     if (signal.aborted) return;
-    if (placement === 'sidebar') {
+    if (target.kind === 'tab') {
       const key =
         resource.kind === 'workspace'
           ? resource.path
@@ -401,7 +391,7 @@ function setup(ctx: Context) {
             ? resource.sessionId + ':' + resource.id
             : resource.key;
       tab.open({
-        owner: workspaceId,
+        owner: target.owner,
         key: resource.kind + ':' + key,
         data: resource,
         signal: resource.kind === 'memory' ? signal : undefined,
@@ -412,7 +402,7 @@ function setup(ctx: Context) {
     modal?.close();
     const controller = new AbortController();
     const own = AbortSignal.any([controller.signal, signal]);
-    const request = { id: nextId++, resource, scope, signal: own, close: () => controller.abort() };
+    const request = { id: nextId++, resource, kind: target.kind, signal: own, close: () => controller.abort() };
     modal = request;
     own.addEventListener(
       'abort',

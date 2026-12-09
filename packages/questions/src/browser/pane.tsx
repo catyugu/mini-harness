@@ -6,7 +6,6 @@ import type { Answer } from '../shared/schema.ts';
 export const questionStatus: Record<QuestionBatch['state'], string> = {
   waiting: 'Awaiting an answer',
   pending: 'Pending',
-  queued: 'Answer queued',
   answered: 'Answered',
   closed: 'Closed',
 };
@@ -144,17 +143,12 @@ export function QuestionPane({
   const { page, answers, open } = draft;
   const current = answers[page];
   const single = questions.length === 1;
-  const queued = state === 'queued';
   const disabled = sending || blocked;
   const complete = answers.every(
     (value) => value === null || Boolean(value && (value.options.length || value.custom?.trim())),
   );
   const label = questions.length + (single ? ' question' : ' questions');
-  const title = queued
-    ? single
-      ? 'Answer queued'
-      : 'Answers queued'
-    : label + (state === 'waiting' ? (single ? ' awaiting an answer' : ' awaiting answers') : ' to answer');
+  const title = label + (state === 'waiting' ? (single ? ' awaiting an answer' : ' awaiting answers') : ' to answer');
   function setAnswer(value: Answer | undefined) {
     const next = [...answers];
     next[page] = value;
@@ -189,7 +183,7 @@ export function QuestionPane({
         </span>
       </summary>
       <div className="ui-stack">
-        <span className="ui-meta" role="status" hidden={queued || !blocked}>
+        <span className="ui-meta" role="status" hidden={!blocked}>
           Finish the approval or stop the response to submit an answer.
         </span>
         <QuestionPage
@@ -198,12 +192,12 @@ export function QuestionPane({
           index={page}
           answer={current}
           setAnswer={setAnswer}
-          hidden={queued}
+          hidden={false}
         />
         <p className="hint" role="alert">
           {error}
         </p>
-        <footer className="question-footer ui-row ui-wrap" hidden={queued}>
+        <footer className="question-footer ui-row ui-wrap" hidden={false}>
           <div className="ui-row ui-wrap">
             <div className="question-navigation ui-row" hidden={single}>
               <IconButton
