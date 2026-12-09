@@ -5,6 +5,7 @@ import { useFileRead } from '@mini-harness/ui-workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { Button, DiffBlock, IconButton, type DiffPart } from '@mini-harness/ui-components';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
+import type { BrowserProjectionPort } from '@mini-harness/ui-runtime/projection-api';
 import type { Context } from 'mini-harness/cordis';
 import type { ReactNode } from 'react';
 
@@ -32,7 +33,7 @@ function Inspection<T>({
   fetch,
   children,
 }: {
-  projections: Context['miniProjections'];
+  projections: BrowserProjectionPort;
   workspace: string;
   signal: AbortSignal;
   active: boolean;
@@ -68,6 +69,7 @@ function GitDiff({ content, truncated }: Diff) {
 
 function setup(ctx: Context) {
   const tabs = ctx.miniTabs;
+  const projections = ctx.miniProjections;
   const diff = tabs.register<string>('git-diff.diff', {
     persistence: {
       save: (path) => path,
@@ -82,7 +84,7 @@ function setup(ctx: Context) {
       );
       return (
         <Inspection
-          projections={ctx.miniProjections}
+          projections={projections}
           workspace={workspaceId}
           signal={signal}
           active={active}
@@ -108,7 +110,7 @@ function setup(ctx: Context) {
       );
       return (
         <Inspection
-          projections={ctx.miniProjections}
+          projections={projections}
           workspace={workspaceId}
           signal={signal}
           active={active}

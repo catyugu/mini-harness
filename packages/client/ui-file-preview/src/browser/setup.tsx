@@ -5,6 +5,7 @@ import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/
 import { renderMarkdown } from '@mini-harness/ui-markdown';
 import { actionFeedbackMs, Button, IconButton, ModalDialog } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
+import type { BrowserProjectionPort } from '@mini-harness/ui-runtime/projection-api';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/ui-workspaces/browser/file-preview';
 import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview/content';
@@ -164,12 +165,12 @@ function TextPreview({
   );
 }
 
-function Sidebar(props: PreviewProps & { active: boolean }) {
-  const { ctx, resource, signal, active } = props;
+function Sidebar(props: PreviewProps & { active: boolean; projections: BrowserProjectionPort }) {
+  const { ctx, resource, signal, active, projections } = props;
   const name = nameOf(resource);
   const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
   const { data, pending, error, refresh } = useFileRead(
-    ctx.miniProjections,
+    projections,
     signal,
     active,
     fetch,
@@ -240,15 +241,15 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
   );
 }
 
-function MediaDialog(props: PreviewProps & { close(): void }) {
-  const { ctx, resource, signal, close } = props;
+function MediaDialog(props: PreviewProps & { close(): void; projections: BrowserProjectionPort }) {
+  const { ctx, resource, signal, close, projections } = props;
   const ref = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const [actual, setActual] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [actionError, setActionError] = useState('');
   const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
-  const { data, error, pending } = useFileRead(ctx.miniProjections, signal, true, fetch);
+  const { data, error, pending } = useFileRead(projections, signal, true, fetch);
   const name = nameOf(resource);
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -313,6 +314,7 @@ function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget
 
 function setup(ctx: Context) {
   const lifetime = ctx.fiber.signal;
+  const projections = ctx.miniProjections;
   const tab = ctx.miniTabs.register<PreviewResource>('file-preview.resource', {
     persistence: {
       save(resource) {
@@ -340,7 +342,7 @@ function setup(ctx: Context) {
     },
     title: nameOf,
     View({ data: resource, signal, active }) {
-      return <Sidebar ctx={ctx} resource={resource} signal={signal} active={active} />;
+      return <Sidebar projections={projections} ctx={ctx} resource={resource} signal={signal} active={active} />;
     },
   });
   const events = new EventTarget();
@@ -365,13 +367,14 @@ function setup(ctx: Context) {
           className="file-preview-dialog"
           close={current.close}
         >
-          <Sidebar ctx={ctx} resource={current.resource} signal={current.signal} active />
+          <Sidebar projections={projections} ctx={ctx} resource={current.resource} signal={current.signal} active />
         </ModalDialog>
       );
     return (
       <MediaDialog
         key={current.id}
         ctx={ctx}
+        projections={projections}
         resource={current.resource}
         signal={current.signal}
         close={current.close}

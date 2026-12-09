@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WorkspaceView } from './route.ts';
 import type { BrowserProjectionPort } from '@mini-harness/ui-runtime/projection-api';
 
+/** Pass the projection capability captured by the owning plugin activation. */
 export function useFileRead<T>(
   projections: BrowserProjectionPort,
   signal: AbortSignal,

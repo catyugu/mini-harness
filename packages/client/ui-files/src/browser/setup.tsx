@@ -9,6 +9,7 @@ import { readDirectory } from './directory.ts';
 import { registerMutationRecords } from './mutation-records.tsx';
 
 function setup(ctx: Context) {
+  const projections = ctx.miniProjections;
   type Directory = { path: string; expanded: Set<string> };
   const tab = ctx.miniTabs.register<Directory>('files.directory', {
     persistence: {
@@ -24,7 +25,7 @@ function setup(ctx: Context) {
       const preview = ctx.get('miniFilePreview');
       return (
         <FileTree
-          projections={ctx.miniProjections}
+          projections={projections}
           read={read}
           preview={
             preview
