@@ -4,19 +4,14 @@ import type {} from '@mini-harness/transport/routes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import { callKey, type QuestionsSnapshot, toolName } from '../shared/questions.ts';
-import {
-  parameters,
-  readAnswers,
-  validQuestion,
-  type Answer,
-  type Question,
-  type QuestionOutcome,
-} from '../shared/schema.ts';
-import { projectQuestions, questionRecord, replyOwner } from './projection.ts';
+import { parameters, readAnswers, validQuestion, type Answer, type Question } from '../shared/schema.ts';
+import { answerNamespace, projectQuestions, questionAnswer, questionRecord, replyOwner, type QuestionAnswer } from './projection.ts';
 
-const result = (outcome: QuestionOutcome): ToolResult => ({
+const pendingResult = 'Pending. The user may answer later. Continue independent work while waiting.';
+
+const result = (text: string): ToolResult => ({
   state: 'finished',
-  content: [{ type: 'text', text: JSON.stringify(outcome) }],
+  content: [{ type: 'text', text }],
 });
 
 function formatReply(questions: Question[], answers: Answer[]) {
@@ -50,7 +45,7 @@ export function setupQuestions(ctx: Context) {
   ctx.on('session/changed', ({ id, commit }) => {
     if (!commit || commit.previousLeafId === commit.leafId) return;
     const { entry, previousLeafId } = commit;
-    if (entry.type === 'branch-selection' || entry.parentId !== previousLeafId || questionRecord(entry))
+    if (entry.type === 'branch-selection' || entry.parentId !== previousLeafId || questionAnswer(entry) || questionRecord(entry))
       changed(id);
   });
   const waiting = new Map<string, { id: string; deadline: number; finish(reply?: string): void }>();
@@ -75,7 +70,7 @@ export function setupQuestions(ctx: Context) {
         clearTimeout(timer);
         signal.removeEventListener('abort', abort);
         if (signal.aborted) reject(signal.reason);
-        else resolve(result(reply === undefined ? { status: 'pending' } : { status: 'answered', reply }));
+        else resolve(result(reply ?? pendingResult));
         notify();
       };
       const abort = () => finish();
@@ -139,6 +134,8 @@ export function setupQuestions(ctx: Context) {
         current.finish();
         throw new DomainError('conflict', 'The wait ended. Submit again to send your answer to the Inbox.');
       }
+      const data: QuestionAnswer = { runId, callId, reply };
+      sessions.log(id).append({ type: 'plugin-record', namespace: answerNamespace, data });
       current.finish(reply);
       return;
     }
