@@ -278,7 +278,9 @@ test('YAML aliases are independent declarations when edited or removed', async (
   const directory = initializeProfile('alias', paths);
   const file = join(directory, 'cordis.patch.yml');
   writeAtomic(join(directory, 'fixture.mjs'), 'export default () => {};');
-  writeAtomic(file, `- insert:
+  writeAtomic(
+    file,
+    `- insert:
     - id: original
       name: ./fixture.mjs
       config: &shared
@@ -299,7 +301,8 @@ test('YAML aliases are independent declarations when edited or removed', async (
           config: *shared
 - id: group
   config: *children
-`);
+`,
+  );
   const app = await bootProfile('alias', paths, launch);
   try {
     const { harnessProfile: profile, harnessLoader: loader } = app.ctx;
@@ -325,7 +328,8 @@ test('YAML aliases are independent declarations when edited or removed', async (
   try {
     assert.equal(reopened.ctx.harnessLoader.get('group/child'), undefined);
     assert.deepEqual(reopened.ctx.harnessLoader.get('another')?.fiber?.effectiveConfig, {
-      value: 'initial', untouched: 1,
+      value: 'initial',
+      untouched: 1,
     });
   } finally {
     await reopened.close();

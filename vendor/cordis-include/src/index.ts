@@ -439,11 +439,7 @@ function editRow(layers: Layers, current: Composition, patch: PatchOptions) {
     }
     const path =
       owner.type === 'embedded'
-        ? embeddedPath(
-            document.toJS()[origin.position][owner.key],
-            [origin.position, owner.key],
-            target.id,
-          )
+        ? embeddedPath(document.toJS()[origin.position][owner.key], [origin.position, owner.key], target.id)
         : [origin.position];
     if (!path) throw new Error('Profile patch owner not found: ' + target.id);
     writeValue(document, [...path, key], previous, value);
@@ -488,12 +484,18 @@ function removeRows(document: Document, ids: ReadonlySet<string>, groups: Readon
   remove(checkPatches(document.toJS()), []);
 }
 
-function assertVisible(before: ProfileConfiguration, after: ProfileConfiguration, effective: ProfileConfiguration) {
+function assertVisible(
+  before: ProfileConfiguration,
+  after: ProfileConfiguration,
+  effective: ProfileConfiguration,
+) {
   const entries = ({ plugins }: ProfileConfiguration) =>
-    new Map(flatten(plugins).map(({ config, ...row }) => [
-      row.id,
-      { ...row, config: row.group ? config.map(({ id }: ProfileEntry) => id) : config },
-    ]));
+    new Map(
+      flatten(plugins).map(({ config, ...row }) => [
+        row.id,
+        { ...row, config: row.group ? config.map(({ id }: ProfileEntry) => id) : config },
+      ]),
+    );
   const previous = entries(before);
   const intended = entries(after);
   const actual = entries(effective);
@@ -504,9 +506,14 @@ function assertVisible(before: ProfileConfiguration, after: ProfileConfiguration
     if (isDeepStrictEqual(old, next)) continue;
     if (next && result) {
       const fields = new Set([...Object.keys(old ?? {}), ...Object.keys(next)]);
-      if ([...fields].every((key) =>
-        isDeepStrictEqual(Reflect.get(old ?? {}, key), Reflect.get(next, key)) ||
-        isDeepStrictEqual(Reflect.get(next, key), Reflect.get(result, key)))) continue;
+      if (
+        [...fields].every(
+          (key) =>
+            isDeepStrictEqual(Reflect.get(old ?? {}, key), Reflect.get(next, key)) ||
+            isDeepStrictEqual(Reflect.get(next, key), Reflect.get(result, key)),
+        )
+      )
+        continue;
     } else if (next === result) continue;
     throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
   }
@@ -514,10 +521,8 @@ function assertVisible(before: ProfileConfiguration, after: ProfileConfiguration
 
 function profileStore(file: string, ctx: Context, patches: readonly string[]) {
   const initial = readLayers(file, patches);
-  let accepted = compose(
-    initial.manifest,
-    [...initial.bundles, initial.user, ...initial.higher],
-    (...args) => ctx.logger.warn(...args),
+  let accepted = compose(initial.manifest, [...initial.bundles, initial.user, ...initial.higher], (...args) =>
+    ctx.logger.warn(...args),
   ).settings;
   let closing = false;
 
@@ -590,7 +595,8 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
       const edits = checkPatches(structuredClone(input));
       await change((_, current, layers) => {
         for (const [index, patch] of edits.entries()) {
-          if (index) current = compose(layers.manifest, [...layers.bundles, layers.user, ...layers.higher], () => {});
+          if (index)
+            current = compose(layers.manifest, [...layers.bundles, layers.user, ...layers.higher], () => {});
           editRow(layers, current, patch);
         }
       }, signal);
