@@ -41,7 +41,7 @@ export class PiLlm implements LlmAdapter {
   }
 
   private authContext() {
-    return { ...defaultProviderAuthContext(), env: (name: string) => this.store.resolveReference(name) };
+    return { ...defaultProviderAuthContext(), env: async (name: string) => this.store.resolveReference(name) };
   }
 
   registerModels() {

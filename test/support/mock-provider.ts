@@ -220,22 +220,25 @@ export function createFixturePaths(mockUrl: string) {
     join(paths.home, '.credentials.yaml'),
     'version: 1\nrefs:\n  LOCAL_MOCK_API_KEY: local-test-only\n',
   );
-  const profile = join(paths.home, 'profiles', 'web');
-  writeJson(join(profile, 'package.json'), {
-    name: 'mini-harness-profile-web',
-    private: true,
-    type: 'module',
-    miniHarness: {
-      profile: {
-        bundles: ['mini-harness/profiles/base.patch.yml', 'mini-harness/profiles/web.patch.yml'],
-        detached: true,
-      },
-    },
-  });
-  writeJson(join(profile, 'cordis.patch.yml'), [
+  const shared = [
     { id: 'conversation-title', disabled: true },
     { id: 'model-store', config: configuration },
     { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
-  ]);
+  ];
+  for (const name of ['web', 'headless']) {
+    const profile = join(paths.home, 'profiles', name);
+    writeJson(join(profile, 'package.json'), {
+      name: 'mini-harness-profile-' + name,
+      private: true,
+      type: 'module',
+      miniHarness: {
+        profile: {
+          bundles: ['mini-harness/profiles/base.patch.yml', 'mini-harness/profiles/' + name + '.patch.yml'],
+          detached: name === 'web',
+        },
+      },
+    });
+    writeJson(join(profile, 'cordis.patch.yml'), shared);
+  }
   return { root, paths };
 }

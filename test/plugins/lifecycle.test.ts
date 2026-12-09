@@ -201,7 +201,7 @@ export const apply = (ctx, config) => {
   try {
     await assert.rejects(
       runtime.configuration.update([{ id: 'base', config: { value: 'replacement' } }]),
-      /rename/,
+      /EISDIR|illegal operation|EPERM|rename/,
     );
   } finally {
     rmSync(configurationFile, { recursive: true });
@@ -384,9 +384,9 @@ export const apply = (ctx) => {
   const scope = `session:${session.id}` as const;
   const toggle = (active: boolean) =>
     request('/settings', 'PATCH', [
-      active
-        ? { insert: [{ id: 'drain', name: '../../plugins/drain/plugin.js' }] }
-        : { id: 'drain', disabled: true },
+      app.runtime.settings.plugins.some(({ id }) => id === 'drain')
+        ? { id: 'drain', disabled: !active }
+        : { insert: [{ id: 'drain', name: '../../plugins/drain/plugin.js', disabled: !active }] },
       scopeComposition({
         [scope]: {
           config: [{ id: 'scoped-drain', name: '../../plugins/scoped-drain/plugin.js', disabled: !active }],

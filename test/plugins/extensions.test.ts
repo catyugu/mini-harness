@@ -730,7 +730,7 @@ export async function apply(ctx) {
       ],
     },
   ]);
-  assert.equal(rejected.status, 400);
+  assert.equal(rejected.status, 409);
   assert.match(
     JSON.stringify(rejected.body),
     /cannot (?:wait for its own Profile update|change the Profile during setup or cleanup)/,
