@@ -30,7 +30,7 @@ export function setup(ctx: Context) {
       name: 'shell',
       label: 'Shell',
       description:
-        'Run a one-shot command in the workspace. Configured default: ' +
+        'Run a one-shot command in the working directory. Configured default: ' +
         shells.defaultTitle +
         '. For long builds or tests, use start_background and set timeoutMs as needed.',
       parameters: Type.Object(
@@ -59,8 +59,7 @@ export function setup(ctx: Context) {
       async execute(args, invocation) {
         const { signal, write, assertAllowed } = invocation;
         sessions.assertAvailable(sessionId);
-        const cwd = sessions.workspacePath(sessionId);
-        if (!cwd) throw new DomainError('unavailable', 'Shell requires a workspace');
+        const cwd = sessions.workingDirectory(sessionId);
         const dialect = shells.select(args.shell);
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
@@ -145,7 +144,6 @@ export function setup(ctx: Context) {
   ctx.harnessTools.register({
     name: 'shell',
     resolve: tool,
-    visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
   });
 }
 

@@ -235,12 +235,13 @@ test('a trusted gateway can forward plugin routes without an additional host all
   assert.equal((await send('/api/shutdown', headers)).status, 403);
 });
 
-test('unbound conversations can read committed attachments without workspace tools', async (t) => {
+test('unbound conversations use the startup directory and read committed uploads', async (t) => {
   const bytes = Buffer.from('workspace-free attachment');
   const data = bytes.toString('base64');
   const attachmentId = createHash('sha256').update(bytes).digest('hex');
-  const { request, finish, mock, app } = await fixture(t, ({ messages }) =>
-    messages.at(-1)?.role === 'tool' ? 'Read complete' : { tool: 'read', args: { attachmentId } },
+  const path = 'attachment:' + attachmentId;
+  const { request, finish, mock, app, paths } = await fixture(t, ({ messages }) =>
+    messages.at(-1)?.role === 'tool' ? 'Read complete' : { tool: 'read', args: { path } },
   );
   const { body: session, status } = await request('/sessions', 'POST', { workspaceId: null });
   assert.equal(status, 201);
@@ -264,16 +265,21 @@ test('unbound conversations can read committed attachments without workspace too
   const list = (id: string) => tools.list({ resourceId: id, scope: sessions.runScope(id) });
   const read = list(session.id).find(({ name }) => name === 'read');
   assert.ok(read);
-  assert.ok(
-    !list(session.id).some(({ name }) => ['write', 'edit', 'ls', 'find', 'grep', 'shell'].includes(name)),
-  );
-  await assert.rejects(runTool(read, 'path', { path: 'note.txt' }), /Conversation workspace not found/);
-  await assert.rejects(runTool(read, 'ambiguous', { path: 'note.txt', attachmentId }), /Specify exactly one/);
+  const names = list(session.id).map(({ name }) => name);
+  for (const name of ['read_image', 'write', 'edit', 'ls', 'find', 'grep', 'shell']) assert.ok(names.includes(name));
+  writeFileSync(join(paths.cwd, 'local.txt'), 'local text');
+  assert.deepEqual((await runTool(read, 'local', { path: 'local.txt' })).content, [
+    { type: 'text', text: 'local text' },
+  ]);
+  const write = list(session.id).find(({ name }) => name === 'write');
+  assert.ok(write);
+  await runTool(write, 'unbound-write', { path: 'created.txt', content: 'written' });
+  assert.equal(readFileSync(join(paths.cwd, 'created.txt'), 'utf8'), 'written');
   const { body: sibling } = await request('/sessions', 'POST', { workspaceId: null });
   const siblingRead = list(sibling.id).find(({ name }) => name === 'read');
   assert.ok(siblingRead);
   await assert.rejects(
-    runTool(siblingRead, 'foreign-upload', { attachmentId }),
+    runTool(siblingRead, 'foreign-upload', { path }),
     /Missing uploaded attachment/,
   );
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id, sibling.id] })).status, 200);

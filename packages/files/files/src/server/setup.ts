@@ -12,43 +12,29 @@ export function setup(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
   const state = realpathSync.native(ctx.harnessState.paths.home);
 
-  const workspace = (id: string) => {
-    const root = sessions.workspacePath(id);
-    const workspaceId = sessions.get(id)?.workspaceId;
-    if (!root || !workspaceId) throw new DomainError('not_found', 'Conversation workspace not found');
-    return { root, workspaceId };
-  };
-  const access = (caller: Context) => {
-    const files = caller.get('harnessFileAccess');
-    if (!files) throw new DomainError('unavailable', 'File access is unavailable');
-    return files;
-  };
-  const { read, ...workspaceTools } = fileTools;
-  ctx.harnessTools.register({
-    name: 'read',
-    resolve(id, caller) {
-      return read({
-        explicit: () => explicitFileReader(access(caller), workspace(id).root),
-        attachment: (attachmentId) => {
-          const bytes = sessions.readAttachment(id, attachmentId);
-          if (!bytes) throw new DomainError('not_found', 'Missing uploaded attachment: ' + attachmentId);
-          return bytes;
-        },
-      });
-    },
-  });
-  for (const [name, bind] of Object.entries(workspaceTools)) {
+  for (const [name, bind] of Object.entries(fileTools)) {
     ctx.harnessTools.register({
       name,
-      visible: (id) => Boolean(ctx.get('harnessWorkspaces') && sessions.get(id)?.workspaceId),
       resolve(id, caller) {
-        const { root, workspaceId } = workspace(id);
+        const cwd = sessions.workingDirectory(id);
+        const access = () => {
+          const files = caller.get('harnessFileAccess');
+          if (!files) throw new DomainError('unavailable', 'File access is unavailable');
+          return files;
+        };
         return bind({
-          cwd: root,
-          access: () =>
-            rootedFileAccess(access(caller), root, { exclude: (path) => containsPath(state, path) }),
-          explicit: () => explicitFileReader(access(caller), root),
-          changed: () => ctx.emit('workspace/files-changed', workspaceId),
+          cwd,
+          access: () => rootedFileAccess(access(), cwd, { exclude: (path) => containsPath(state, path) }),
+          explicit: () => explicitFileReader(access(), cwd),
+          attachment: (attachmentId) => {
+            const bytes = sessions.readAttachment(id, attachmentId);
+            if (!bytes) throw new DomainError('not_found', 'Missing uploaded attachment: ' + attachmentId);
+            return bytes;
+          },
+          changed: () => {
+            const workspaceId = sessions.get(id)?.workspaceId;
+            if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
+          },
         });
       },
     });

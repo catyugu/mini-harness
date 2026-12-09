@@ -27,11 +27,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
   const terminals = manageTerminals(ctx, maxOutputBytes);
 
   const canOpen = (id: string) =>
-    Boolean(
-      ctx.get('harnessWorkspaces') &&
-        sessions.get(id)?.workspaceId &&
-        ctx.harnessProfileScopes.context(`session:${id}`).get('harnessProcess')?.startTerminal,
-    );
+    Boolean(ctx.harnessProfileScopes.context(`session:${id}`).get('harnessProcess')?.startTerminal);
 
   function register<Schema extends TSchema>({
     visible,
@@ -67,8 +63,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
     parameters: Type.Object({ shell: shellArgument(shells.available) }, { additionalProperties: false }),
     visible: canOpen,
     async execute(args, invocation, id) {
-      const cwd = sessions.workspacePath(id);
-      if (!cwd) throw new DomainError('unavailable', 'Terminal requires a workspace');
+      const cwd = sessions.workingDirectory(id);
       const dialect = shells.select(args.shell);
       const command = { file: dialect.file, cwd, env: shellEnvironment(), args: dialect.terminal };
       const provider = ctx.harnessProfileScopes.context(`session:${id}`).get('harnessProcess');

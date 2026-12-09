@@ -1,7 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { Type } from 'typebox';
-import { defineTool, type ToolResult } from '@mini-harness/tools/api';
+import { defineTool, type ToolDefinition, type ToolResult } from '@mini-harness/tools/api';
 import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
 import { FileTypeError, type FileReader, type RootedFileAccess } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -37,63 +37,47 @@ function imageType(prefix: Buffer) {
   return null;
 }
 
-interface ReadBinding {
-  explicit(): FileReader;
-  attachment(id: string): Buffer;
-}
-
 interface FileToolBinding {
   cwd: string;
   access(): RootedFileAccess;
   explicit(): FileReader;
+  attachment(id: string): Buffer;
   changed(): void;
 }
 
+async function readSource({ explicit, attachment }: FileToolBinding, path: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (path.startsWith('attachment:')) {
+    const id = path.slice('attachment:'.length);
+    if (!attachmentIdPattern.test(id)) throw new DomainError('invalid_input', 'Invalid attachment ID');
+    return attachment(id);
+  }
+  return readLimited(explicit(), path, undefined, signal).catch((error: unknown) => {
+    if (error instanceof FileTypeError && error.kind === 'directory')
+      throw new DomainError(
+        'invalid_input',
+        `Cannot read "${path}": the path is a directory. Use ls to list its contents.`,
+        { cause: error },
+      );
+    throw error;
+  });
+}
+
 export const fileTools = {
-  read: ({ explicit, attachment }: ReadBinding) =>
+  read: (binding: FileToolBinding) =>
     defineTool({
       name: 'read',
       access: 'always',
       label: 'Read',
       description:
-        'Read UTF-8 text or an image. Specify exactly one of path (requires a workspace) or attachmentId (a committed upload in this conversation). Text offsets are 1-based line numbers.',
-      metadata: {
-        guidance: ['Read files by absolute or workspace-relative path, or uploaded attachment ID'],
-      },
+        'Read UTF-8 text from a file path or attachment:<upload ID>. Text offsets are 1-based line numbers.',
       parameters: Type.Object(
-        {
-          path: Type.Optional(pathSchema),
-          attachmentId: Type.Optional(Type.String({ pattern: attachmentIdPattern.source })),
-          offset: Type.Optional(Type.Integer({ minimum: 1 })),
-          limit: limitSchema,
-        },
+        { path: pathSchema, offset: Type.Optional(Type.Integer({ minimum: 1 })), limit: limitSchema },
         { additionalProperties: false },
       ),
-      async execute({ path, attachmentId, offset = 1, limit = 2000 }, { signal }) {
+      async execute({ path, offset = 1, limit = 2000 }, { signal }) {
+        const bytes = await readSource(binding, path, signal);
         signal.throwIfAborted();
-        let bytes: Buffer;
-        if (path !== undefined && attachmentId === undefined) {
-          bytes = await readLimited(explicit(), path, undefined, signal).catch((error: unknown) => {
-            if (error instanceof FileTypeError && error.kind === 'directory')
-              throw new DomainError(
-                'invalid_input',
-                `Cannot read "${path}": the path is a directory. Use ls to list its contents.`,
-                { cause: error },
-              );
-            throw error;
-          });
-        } else if (attachmentId !== undefined && path === undefined) {
-          bytes = attachment(attachmentId);
-        } else throw new DomainError('invalid_input', 'Specify exactly one of path or attachmentId');
-        const mimeType = imageType(bytes.subarray(0, 12));
-        signal.throwIfAborted();
-        if (mimeType) {
-          if (bytes.length > 6 * 1024 * 1024) throw new Error('Image exceeds the 6 MiB input limit');
-          return {
-            state: 'finished',
-            content: [{ type: 'image', mimeType, data: bytes.toString('base64') }],
-          };
-        }
         const lines = textFile(bytes).split('\n');
         if (offset > lines.length) throw new Error('Offset exceeds file length (' + lines.length + ' lines)');
         const end = Math.min(lines.length, offset - 1 + limit);
@@ -106,13 +90,32 @@ export const fileTools = {
         );
       },
     }),
+  read_image: (binding: FileToolBinding) =>
+    defineTool({
+      name: 'read_image',
+      access: 'always',
+      label: 'Read image',
+      description: 'Read a PNG, JPEG, GIF or WebP image from a file path or attachment:<upload ID>.',
+      parameters: Type.Object({ path: pathSchema }, { additionalProperties: false }),
+      async execute({ path }, { signal }) {
+        const bytes = await readSource(binding, path, signal);
+        signal.throwIfAborted();
+        const mimeType = imageType(bytes);
+        if (!mimeType) throw new DomainError('invalid_input', 'Unsupported image format');
+        if (bytes.length > 6 * 1024 * 1024) throw new Error('Image exceeds the 6 MiB input limit');
+        return {
+          state: 'finished',
+          content: [{ type: 'image', mimeType, data: bytes.toString('base64') }],
+        };
+      },
+    }),
   write: ({ cwd, access, changed }: FileToolBinding) =>
     defineTool({
       name: 'write',
       access: 'normal',
       label: 'Write',
-      description: 'Create or replace a UTF-8 file inside the workspace. Creates parent directories.',
-      metadata: { guidance: ['Write workspace files'] },
+      description: 'Create or replace a UTF-8 file inside the working directory. Creates parent directories.',
+      metadata: { guidance: ['Write files inside the working directory'] },
       parameters: Type.Object(
         { path: pathSchema, content: Type.String({ maxLength: 2 * 1024 * 1024 }) },
         { additionalProperties: false },
@@ -136,8 +139,8 @@ export const fileTools = {
       access: 'normal',
       label: 'Edit',
       description:
-        'Apply exact text replacements to a workspace file. Each oldText must occur exactly once. All edits are validated before writing.',
-      metadata: { guidance: ['Edit workspace files with exact text replacements'] },
+        'Apply exact text replacements to a file inside the working directory. Each oldText must occur exactly once. All edits are validated before writing.',
+      metadata: { guidance: ['Edit files with exact text replacements'] },
       parameters: Type.Object(
         {
           path: pathSchema,
@@ -176,7 +179,7 @@ export const fileTools = {
       name: 'ls',
       access: 'always',
       label: 'List',
-      description: 'List directory entries by absolute or workspace-relative path.',
+      description: 'List directory entries by absolute or working-directory-relative path.',
       parameters: Type.Object(
         { path: Type.Optional(pathSchema), limit: limitSchema },
         { additionalProperties: false },
@@ -200,8 +203,8 @@ export const fileTools = {
       access: 'always',
       label: 'Find',
       description:
-        'Find workspace-relative paths matching a glob. Directories end with /. Respects .gitignore and skips links.',
-      metadata: { guidance: ['Find files by workspace glob'] },
+        'Find paths relative to the working directory matching a glob. Directories end with /. Respects .gitignore and skips links.',
+      metadata: { guidance: ['Find files by glob'] },
       parameters: Type.Object(
         {
           pattern: Type.String({ minLength: 1, maxLength: 4096 }),
@@ -224,8 +227,8 @@ export const fileTools = {
       access: 'always',
       label: 'Search',
       description:
-        'Search workspace text files with a literal or RE2 pattern. Respects .gitignore and skips links.',
-      metadata: { guidance: ['Search text files in the workspace'] },
+        'Search text files inside the working directory with a literal or RE2 pattern. Respects .gitignore and skips links.',
+      metadata: { guidance: ['Search text files inside the working directory'] },
       parameters: Type.Object(
         {
           pattern: Type.String({ minLength: 1, maxLength: 4096 }),
@@ -247,4 +250,4 @@ export const fileTools = {
         );
       },
     }),
-};
+} satisfies Record<string, (binding: FileToolBinding) => ToolDefinition>;

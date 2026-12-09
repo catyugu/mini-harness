@@ -385,6 +385,7 @@ export function createMessageView(
           if (execution.length) {
             const group = retain('execution:' + row.id, undefined, () => {
               const node = recordRow('Execution details', document.createElement('div'));
+              node.open = true;
               node.classList.add('execution-group');
               return node;
             });

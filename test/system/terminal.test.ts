@@ -131,14 +131,17 @@ test('Shell preserves native workspace and environment', async (t) => {
     else process.env.MINI_HARNESS_TEST_ENV = previous;
   });
   const { id } = await ctx.harnessSessions.create();
+  const { id: unbound } = await ctx.harnessSessions.create({ workspaceId: null });
+  for (const sessionId of [id, unbound]) {
+    const result = await runTool(tool(ctx, sessionId, 'shell'), 'native-environment', {
+      command: 'node -e "console.log(JSON.stringify([process.cwd(), process.env.MINI_HARNESS_TEST_ENV]))"',
+    });
+    assert.equal(result.state, 'finished');
+    const [cwd, value] = JSON.parse(toolJson(result).stdout);
+    assert.equal(await realpath(cwd), await realpath(paths.cwd));
+    assert.equal(value, 'native-environment');
+  }
   const shell = tool(ctx, id, 'shell');
-  const result = await runTool(shell, 'native-environment', {
-    command: 'node -e "console.log(JSON.stringify([process.cwd(), process.env.MINI_HARNESS_TEST_ENV]))"',
-  });
-  assert.equal(result.state, 'finished');
-  const [cwd, value] = JSON.parse(toolJson(result).stdout);
-  assert.equal(await realpath(cwd), await realpath(paths.cwd));
-  assert.equal(value, 'native-environment');
   if (process.platform === 'win32') {
     const name = '中文日本語.txt';
     writeFileSync(join(paths.cwd, name), '');
@@ -324,7 +327,7 @@ test(
     const ctx = app.runtime.ctx;
     const { id } = await ctx.harnessSessions.create();
     ctx.harnessApprovals.setMode(id, 'automatic');
-    const { id: sibling } = await ctx.harnessSessions.create();
+    const { id: sibling } = await ctx.harnessSessions.create({ workspaceId: null });
     ctx.harnessApprovals.setMode(sibling, 'automatic');
     const run = async (message: string) => {
       const {
@@ -352,6 +355,7 @@ test(
 
     const call = (name: string, args = {}) => terminalResult(ctx, id, name, { id: terminal.id, ...args });
     const foreign = await terminalResult(ctx, sibling, 'terminal_open');
+    assert.equal(await realpath(foreign.cwd), await realpath(paths.cwd));
     await assert.rejects(
       runTool(tool(ctx, sibling, 'terminal_read'), 'foreign', { id: terminal.id }),
       /not found/,

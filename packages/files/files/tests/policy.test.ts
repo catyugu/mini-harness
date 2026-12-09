@@ -57,6 +57,13 @@ test('explicit reads use native paths while searches and writes use the workspac
     ToolDenied,
   );
   assert.match(JSON.stringify(await execute('read', { path: 'src/note.txt' })), /marked text/);
+  const gif = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  writeFileSync(join(cwd, 'pixel.gif'), Buffer.from(gif, 'base64'));
+  assert.deepEqual((await execute('read_image', { path: 'pixel.gif' })).content, [
+    { type: 'image', mimeType: 'image/gif', data: gif },
+  ]);
+  await assert.rejects(execute('read', { path: 'pixel.gif' }), /Binary files/);
+  await assert.rejects(execute('read_image', { path: 'src/note.txt' }), /Unsupported image format/);
   assert.match(
     JSON.stringify(await execute('grep', { path: '.', pattern: 'marked text', glob: '*.txt' })),
     /src\/note.txt/,

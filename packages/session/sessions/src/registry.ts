@@ -523,6 +523,10 @@ export class SessionRegistry implements Sessions {
     return workspaces.resolveRoot(workspace.path, workspace.id);
   }
 
+  workingDirectory(id: string) {
+    return this.workspacePath(id) ?? this.ctx.harnessState.paths.cwd;
+  }
+
   ancestors(id: string) {
     const records: SessionRecord[] = [];
     let record = this.get(id);

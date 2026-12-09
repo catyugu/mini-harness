@@ -134,7 +134,8 @@ test(
     });
     const sentAfterChange = JSON.stringify(mock.requests.at(-1));
     assert.match(sentAfterChange, /Mention the verification skill/);
-    assert.match(sentAfterChange, /\/skill:unavailable/);
+    assert.match(sentAfterChange, /instruction\.txt/);
+    assert.doesNotMatch(sentAfterChange, /\/skill:unavailable/);
     assert.doesNotMatch(sentAfterChange, /Changed skill body/);
     const child = await app.runtime.ctx.harnessSessions.create({ ownerId: session.id });
     await sendRun(app.runtime.ctx, child.id, '/skill:unavailable', undefined, { source: 'agent' });

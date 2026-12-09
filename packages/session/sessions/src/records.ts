@@ -65,6 +65,7 @@ export interface Sessions {
   runScope(id: string): ScopeKey | undefined;
   list(workspaceId?: string | null): SessionRecord[];
   workspacePath(id: string): string | undefined;
+  workingDirectory(id: string): string;
   /** Immediate owner first, root last. */
   ancestors(id: string): SessionRecord[];
   descendants(ids: string[]): string[];
