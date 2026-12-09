@@ -111,7 +111,7 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
       streams: {
         ...streams,
         [event.channel]: (
-          (Object.hasOwn(streams, event.channel) ? streams[event.channel] ?? '' : '') + event.text
+          (Object.hasOwn(streams, event.channel) ? (streams[event.channel] ?? '') : '') + event.text
         ).slice(-1048576),
       },
     };
