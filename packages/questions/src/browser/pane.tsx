@@ -53,9 +53,7 @@ function QuestionPage({
   return (
     <fieldset className="question-page ui-stack">
       <legend>{text}</legend>
-      <span className="ui-meta">
-        {answer === null ? 'Skipped' : instruction}
-      </span>
+      <span className="ui-meta">{answer === null ? 'Skipped' : instruction}</span>
       {answer !== null && (
         <>
           <div className="question-options ui-stack">

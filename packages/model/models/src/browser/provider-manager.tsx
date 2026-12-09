@@ -105,9 +105,7 @@ export function ProviderManager({
             <div className="provider-row ui-row">
               <div>
                 <strong>{provider.name}</strong>
-                <small className="provider-state">
-                  {providerStatus(provider)}
-                </small>
+                <small className="provider-state">{providerStatus(provider)}</small>
               </div>
               <div className="ui-actions">
                 <Button
