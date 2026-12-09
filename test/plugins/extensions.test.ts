@@ -171,7 +171,7 @@ export const apply = (ctx) => {
   );
   const messages = conversationHistory(app.runtime.ctx, session.id)
     .timeline.filter(isViewMessage)
-    .filter(({ role }) => role === 'user');
+    .filter((message) => message.role === 'user');
   assert.deepEqual(
     messages.map(({ text }) => text),
     ['Recovered', 'Manual'],
