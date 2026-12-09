@@ -38,8 +38,15 @@ export interface RouteRequest<Path extends string = string> {
   readonly request: IncomingMessage;
   readonly response: ServerResponse;
   readonly signal: AbortSignal;
-  body(max?: number): Promise<any>;
+  body(max?: number): Promise<unknown>;
 }
+/** Decode an object-shaped request before reading its domain fields. */
+export function jsonObject(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new HttpError('invalid_input', 'Expected a JSON object');
+  return value as Record<string, unknown>;
+}
+
 export type RouteHandler<Path extends string = string> = (
   request: RouteRequest<Path>,
 ) => unknown | Promise<unknown>;

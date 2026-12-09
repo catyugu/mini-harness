@@ -26,7 +26,7 @@ const Config: StandardSchemaV1<unknown, Config> = {
 
 export default {
   Config,
-  inject: ['harnessProfile'],
+  inject: ['harnessModels', 'harnessProfile'],
   provide: ['harnessModelPreference'],
   apply(ctx) {
     const { path } = entryAddress(ctx.fiber);
@@ -40,7 +40,7 @@ export default {
       return ctx.parallel('models/recent-changed').catch((error) => ctx.logger.warn(String(error)));
     });
     ctx.on('runs/input-accepted', ({ source, requestedModel, model }: AcceptedInput) => {
-      if (source !== 'user' || !requestedModel || !model) return;
+      if (source !== 'user' || !requestedModel || !model || !ctx.harnessModels.resolve(model)) return;
       return ctx.harnessProfile
         .editConfig(path.at(-1)!, (raw) => ({ ...raw, model }))
         .catch((error) => ctx.logger.warn('Could not save recent model: %s', String(error)));

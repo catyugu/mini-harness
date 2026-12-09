@@ -13,7 +13,7 @@ export const inject = [
   'harnessModels',
   'harnessProfileScopes',
 ];
-import { HttpError } from 'mini-harness/transport';
+import { HttpError, jsonObject } from 'mini-harness/transport';
 import type { Sessions, SessionRecords } from 'mini-harness/sessions';
 import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
 import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
@@ -83,7 +83,7 @@ export function apply(ctx: Context) {
     },
   });
   routes.register('POST', '/api/extensions/task-notes/cancel-follow-up', async ({ body }) => {
-    const { runId } = await body();
+    const { runId } = jsonObject(await body());
     return {
       cancelled: typeof runId === 'string' && (followUps.get(runId)?.() ?? false),
     };
@@ -94,14 +94,14 @@ export function apply(ctx: Context) {
     credential: hasCredential(),
   }));
   routes.register('PUT', '/api/extensions/task-notes/credential', async ({ body }) => {
-    const token = (await body())?.token;
+    const { token } = jsonObject(await body());
     if (typeof token !== 'string' || !token.trim())
       throw new HttpError('invalid_input', 'Enter a service token');
     secrets.write('service-token', token);
     return { credential: hasCredential() };
   });
   routes.register('POST', '/api/extensions/task-notes/follow-up', async ({ body, signal }) => {
-    const { parentId, message } = (await body()) ?? {};
+    const { parentId, message } = jsonObject(await body());
     if (
       typeof parentId !== 'string' ||
       typeof message !== 'string' ||

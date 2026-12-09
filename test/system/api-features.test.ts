@@ -14,6 +14,15 @@ import { parse } from 'yaml';
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish } = await fixture(t);
   const scope = '/workspaces/' + app.runtime.ctx.harnessWorkspaces.defaultId;
+  for (const [path, method, payload] of [
+    ['/sessions', 'POST', []],
+    ['/sessions/delete', 'POST', { ids: [42] }],
+    ['/workspaces', 'POST', { path: 42 }],
+  ] as const) {
+    const response = await request(path, method, payload);
+    assert.equal(response.status, 400, JSON.stringify(response.body));
+    assert.equal(response.body.code, 'invalid_input');
+  }
   const invalidChildModel = await request('/settings', 'PATCH', [
     { id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } },
   ]);

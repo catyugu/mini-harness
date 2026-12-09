@@ -1,5 +1,5 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
-import { HttpError, type RoutePort } from '@mini-harness/transport/routes';
+import { HttpError, jsonObject, type RoutePort } from '@mini-harness/transport/routes';
 import type { ConversationPermissions } from './shared/permissions.ts';
 
 export const metadata = {
@@ -23,7 +23,7 @@ function setupRoutes(ctx: Context) {
     return permissions.effective(params.id);
   });
   routes.register('PATCH', path, async ({ params, body }) => {
-    const permission: unknown = (await body())?.mode;
+    const { mode: permission } = jsonObject(await body());
     if (permission !== 'normal' && permission !== 'readOnly')
       throw new HttpError('invalid_input', 'Choose Normal or Read-only tool access');
     if (permission === 'normal' && permissions.effective(params.id) === 'inheritedReadOnly')

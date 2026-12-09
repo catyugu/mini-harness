@@ -1,5 +1,5 @@
 import { waitFor } from '@mini-harness/platform/wait';
-import { HttpError, HttpReply } from '@mini-harness/transport/routes';
+import { HttpError, HttpReply, jsonObject } from '@mini-harness/transport/routes';
 import type { Context, Plugin } from 'mini-harness/cordis';
 
 export const metadata = {
@@ -22,21 +22,29 @@ function setupRoutes(ctx: Context) {
 
   const requireId = (id: string) => {
     if (!validId.test(id)) throw new HttpError('not_found', 'Workspace not found');
-    workspaces.get(id);
     return id;
   };
   routes.register('GET', '/api/workspaces/directories', ({ url }) =>
     workspaces.browse(url.searchParams.get('path') ?? ''),
   );
   routes.register('GET', '/api/workspaces', () => workspaces.list());
-  routes.register('PUT', '/api/workspaces', async ({ body }) => workspaces.reorder((await body())?.ids));
-  routes.register('POST', '/api/workspaces', async ({ body }) => {
-    const input = await body();
-    return new HttpReply(201, workspaces.register(input?.path, input?.name));
+  routes.register('PUT', '/api/workspaces', async ({ body }) => {
+    const { ids } = jsonObject(await body());
+    if (!Array.isArray(ids) || !ids.every((id: unknown) => typeof id === 'string'))
+      throw new HttpError('invalid_input', 'Order must include every registered workspace');
+    return workspaces.reorder(ids);
   });
-  routes.register('PATCH', '/api/workspaces/:id', async ({ params, body }) =>
-    workspaces.rename(requireId(params.id), (await body())?.name),
-  );
+  routes.register('POST', '/api/workspaces', async ({ body }) => {
+    const { path, name } = jsonObject(await body());
+    if (typeof path !== 'string' || (name !== undefined && typeof name !== 'string'))
+      throw new HttpError('invalid_input', 'Invalid workspace');
+    return new HttpReply(201, workspaces.register(path, name));
+  });
+  routes.register('PATCH', '/api/workspaces/:id', async ({ params, body }) => {
+    const { name } = jsonObject(await body());
+    if (typeof name !== 'string') throw new HttpError('invalid_input', 'Invalid workspace name');
+    return workspaces.rename(requireId(params.id), name);
+  });
   routes.register('DELETE', '/api/workspaces/:id', ({ params, signal }) =>
     waitFor(workspaces.remove(requireId(params.id)), signal),
   );

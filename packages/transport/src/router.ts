@@ -4,7 +4,7 @@ import { RequestWork } from './request-work.ts';
 import { HttpError, HttpReply, type RouteHandler, type RoutePort } from './routes.ts';
 import { json } from './http.ts';
 
-function requestBody(req: IncomingMessage, signal: AbortSignal, max = 1024 * 1024): Promise<any> {
+function requestBody(req: IncomingMessage, signal: AbortSignal, max = 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;

@@ -31,7 +31,7 @@ The [greeting route example](../../docs/examples/greeting-route/plugin.ts) shows
 
 Routes match an HTTP method and literal or named-parameter path. Duplicate method/path registrations are rejected; literal paths take precedence over parameterized paths. Parameters are URL-decoded, and malformed encoding is rejected.
 
-A `RouteRequest` provides the URL, parameters, Node request/response, an abort signal and a bounded JSON `body(max?)` reader. The handler must validate its own payload. An ordinary return value becomes JSON with status 200; `HttpReply` supplies another status and headers. `HttpError` expresses an expected failure using the shared error-code/status mapping. A handler that writes to `response` directly owns that response's framing.
+A `RouteRequest` provides the URL, parameters, Node request/response, an abort signal and a bounded JSON `body(max?)` reader. The body reader returns `unknown`, including arrays or primitives. Use `jsonObject` for object-shaped payloads and validate domain fields before calling typed services. The handler owns its payload contract. An ordinary return value becomes JSON with status 200; `HttpReply` supplies another status and headers. `HttpError` expresses an expected failure using the shared error-code/status mapping. A handler that writes to `response` directly owns that response's framing.
 
 The request signal combines client disconnect, route-work cancellation and application shutdown. Route admission ends as soon as its owning activation begins unloading. Its asynchronous disposer removes the registration, then cancels and drains pending handler work. A handler removing its own route is excluded from that drain to avoid waiting on itself. Keep any dependent resource alive until the disposer resolves.
 

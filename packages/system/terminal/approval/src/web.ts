@@ -1,6 +1,6 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type {} from '@mini-harness/transport/routes';
+import { jsonObject } from '@mini-harness/transport/routes';
 
 export const metadata = { browser: 'packages/system/terminal/approval/src/browser/setup.js' };
 
@@ -17,8 +17,8 @@ function setup(ctx: Context) {
   ctx.on('approval/mode-changed', (id) => changes.invalidate('approval-mode', id));
   routes.register('GET', '/api/approvals', approvals.list);
   routes.register('POST', '/api/approvals', async ({ body }) => {
-    const input = (await body()) as { id?: unknown; choice?: unknown } | null;
-    if (typeof input?.id !== 'string') throw new DomainError('invalid_input', 'Choose an approval decision');
+    const input = jsonObject(await body());
+    if (typeof input.id !== 'string') throw new DomainError('invalid_input', 'Choose an approval decision');
     approvals.decide(input.id, input.choice);
     return { ok: true };
   });
@@ -28,7 +28,7 @@ function setup(ctx: Context) {
     return approvals.getMode(params.id);
   });
   routes.register('PATCH', path, async ({ params, body }) => {
-    const mode: unknown = (await body())?.mode;
+    const { mode } = jsonObject(await body());
     if (mode !== 'standard' && mode !== 'automatic')
       throw new DomainError('invalid_input', 'Choose Standard or Automatic approval');
     approvals.setMode(params.id, mode);
