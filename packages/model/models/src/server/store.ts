@@ -2,7 +2,6 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { getSupportedThinkingLevels, type Credential, type CredentialStore } from '@earendil-works/pi-ai';
 import { DomainError } from '@mini-harness/platform/errors';
-import { readJson, writeJson } from '@mini-harness/platform/json';
 import { CredentialDocument } from './credential-document.ts';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
@@ -11,7 +10,6 @@ import {
   credential,
   endpoint,
   invalid,
-  parseConfiguration,
   parseCustom,
   parseOverride,
   protocol,
@@ -23,7 +21,6 @@ import { discover, protocolOptions } from './protocols.ts';
 import type { CatalogModel, CatalogProvider, ModelStorePort } from './store-api.ts';
 
 export class ModelStore implements ModelStorePort {
-  private readonly file: string;
   private readonly credentialDocument: CredentialDocument;
   private defaults = new Set<readonly CatalogProvider[]>();
   private configuration: ProviderConfiguration = { providers: {}, builtins: {} };
@@ -35,11 +32,15 @@ export class ModelStore implements ModelStorePort {
 
   constructor(
     home: string,
+    configuration: ProviderConfiguration,
+    private readonly editConfiguration: (
+      edit: (current: ProviderConfiguration) => ProviderConfiguration,
+    ) => Promise<void>,
     private readonly changed: (kind: 'catalog' | 'auth') => void = () => {},
     private readonly report: (error: unknown) => void = console.warn,
   ) {
-    this.file = join(home, 'models.json');
     this.credentialDocument = new CredentialDocument(join(home, '.credentials.yaml'));
+    this.configure(configuration);
   }
 
   private credentialValues() {
@@ -104,13 +105,23 @@ export class ModelStore implements ModelStorePort {
     });
   }
 
-  refresh() {
-    return this.enqueue(() => {
-      const configuration = parseConfiguration(readJson(this.file, { providers: {} }));
-      const providers = this.buildCatalog(configuration);
-      this.credentialDocument.reload();
-      this.publishCatalog(configuration, undefined, providers);
-    });
+  configure(configuration: ProviderConfiguration) {
+    if (isDeepStrictEqual(configuration, this.configuration)) return;
+    const previous = this.configuration;
+    const ids = new Set([
+      ...Object.keys(previous.providers),
+      ...Object.keys(previous.builtins),
+      ...Object.keys(configuration.providers),
+      ...Object.keys(configuration.builtins),
+    ]);
+    this.publishCatalog(
+      configuration,
+      [...ids].filter(
+        (id) =>
+          !isDeepStrictEqual(previous.providers[id], configuration.providers[id]) ||
+          !isDeepStrictEqual(previous.builtins[id], configuration.builtins[id]),
+      ),
+    );
   }
 
   private replaceDefaults(next: typeof this.defaults, ids: string[]) {
@@ -147,7 +158,7 @@ export class ModelStore implements ModelStorePort {
 
   private custom(
     id: string,
-    { api, baseUrl, name, headers, apiKey: key, models }: ProviderConfiguration['providers'][string],
+    { api, baseUrl, name, headers, apiKeyEnv, models }: ProviderConfiguration['providers'][string],
   ): CatalogProvider {
     const connection = { id, api, baseUrl };
     return {
@@ -155,7 +166,7 @@ export class ModelStore implements ModelStorePort {
       name,
       canSetKey: true,
       headers,
-      key,
+      apiKeyEnv,
       models: models.map((model) => resolveModel(model, connection)),
     };
   }
@@ -218,7 +229,7 @@ export class ModelStore implements ModelStorePort {
     previous?.controller.abort();
     const check = provider.authStatus;
     if (!check) {
-      this.status.set(id, Boolean(resolveKey(provider, credential)));
+      this.status.set(id, Boolean(this.resolveKey(provider, credential)));
       return;
     }
     this.status.set(id, false);
@@ -346,35 +357,22 @@ export class ModelStore implements ModelStorePort {
     return builtin.models.map((model) => ({ ...definition(model), templateId: model.id }));
   }
 
-  private commit(id: string, configuration: ProviderConfiguration, key?: string | null) {
-    const structural = !isDeepStrictEqual(configuration, this.configuration);
-    const providers = structural ? this.buildCatalog(configuration) : undefined;
-    if (structural) writeJson(this.file, configuration);
-    try {
-      if (key !== undefined) this.writeCredential(id, key === null ? null : { type: 'api_key', key });
-    } catch (error) {
-      try {
-        if (structural) writeJson(this.file, this.configuration);
-      } catch (rollbackError) {
-        throw new AggregateError([error, rollbackError], 'Could not restore provider configuration');
-      }
-      throw error;
-    }
-    if (providers) this.publishCatalog(configuration, [id], providers);
-    else if (key !== undefined) {
+  private saveCredential(id: string, credential: Credential | null) {
+    return this.enqueue(() => {
+      this.writeCredential(id, credential);
       this.refreshStatuses([id]);
       this.notify('auth');
-    }
+    });
   }
 
-  saveProvider(input: unknown) {
-    return this.enqueue(() => {
-      const values = record(input);
-      if (!values) throw invalid('Invalid provider configuration');
-      const id = providerId(values.id);
+  async saveProvider(input: unknown) {
+    const values = record(input);
+    if (!values) throw invalid('Invalid provider configuration');
+    const id = providerId(values.id);
+    const key = credential(values.key);
+    await this.editConfiguration((current) => {
       const builtin = this.defaultProviders().get(id);
-      const key = credential(values.key);
-      const next = structuredClone(this.configuration);
+      const next = structuredClone(current);
       if (builtin) {
         if (values.create) throw new DomainError('conflict', 'A provider with this ID already exists');
         if (key && !builtin.canSetKey) throw invalid('This provider does not accept an API key');
@@ -394,25 +392,27 @@ export class ModelStore implements ModelStorePort {
         if (!values.create && !previous) throw new DomainError('not_found', 'Unknown provider');
         next.providers[id] = parseCustom(id, {
           ...values,
-          apiKey: previous?.apiKey,
+          apiKeyEnv: previous?.apiKeyEnv,
           headers: previous?.headers,
         });
       }
-      this.commit(id, next, key || undefined);
-      return id;
+      return next;
     });
+    if (key) await this.saveCredential(id, { type: 'api_key', key });
+    return id;
   }
 
-  removeProvider(input: unknown) {
-    return this.enqueue(() => {
-      const id = providerId(record(input)?.id);
-      if (!this.effective.get(id)) throw new DomainError('not_found', 'Unknown provider');
-      const next = structuredClone(this.configuration);
+  async removeProvider(input: unknown) {
+    const id = providerId(record(input)?.id);
+    await this.editConfiguration((current) => {
+      if (!this.effective.has(id)) throw new DomainError('not_found', 'Unknown provider');
+      const next = structuredClone(current);
       delete next.providers[id];
       delete next.builtins[id];
-      this.commit(id, next, null);
-      return id;
+      return next;
     });
+    await this.saveCredential(id, null);
+    return id;
   }
 
   async close() {
@@ -421,8 +421,13 @@ export class ModelStore implements ModelStorePort {
     await Promise.all([...this.checks.values()].map(({ work }) => work));
   }
 
+  private resolveKey(provider: CatalogProvider, stored: Credential | undefined) {
+    return (stored?.type === 'api_key' ? stored.key : undefined) ??
+      (provider.apiKeyEnv ? this.credentialDocument.resolve(provider.apiKeyEnv) : undefined);
+  }
+
   async apiKey(provider: CatalogProvider) {
-    return resolveKey(provider, await this.credentials.read(provider.id));
+    return this.resolveKey(provider, await this.credentials.read(provider.id));
   }
 
   async discoverModels(input: unknown, signal: AbortSignal) {
@@ -440,7 +445,7 @@ export class ModelStore implements ModelStorePort {
         key =
           (provider.discoveryKey
             ? await provider.discoveryKey(stored, signal)
-            : resolveKey(provider, stored)) ?? '';
+            : this.resolveKey(provider, stored)) ?? '';
     }
     return discover({ api, baseUrl }, key, signal);
   }
@@ -452,12 +457,4 @@ function definition({ id, name, input, contextWindow, maxTokens, reasoning }: Ca
 
 function capabilities(model: CatalogModel) {
   return { ...definition(model), thinkingLevels: getSupportedThinkingLevels(model) };
-}
-
-function resolveKey(provider: CatalogProvider, stored: Credential | undefined) {
-  return (
-    ((stored?.type === 'api_key' ? stored.key : undefined) ??
-      (provider.key ? (process.env[provider.key] ?? provider.key) : undefined)) ||
-    undefined
-  );
 }

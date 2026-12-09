@@ -61,7 +61,7 @@ export function setup(ctx: Context) {
       Object.keys(config).some((key) => !fields.includes(key))
     )
       throw new DomainError('invalid_input', 'Only public plugin settings can be edited here');
-    await ctx.harnessProfile.patchConfig([id], config as Record<string, unknown>, signal);
+    await ctx.harnessProfile.editConfig([id], (current) => ({ ...current, ...config }), signal);
     return bootstrap();
   });
   ctx.harnessRoutes.register('GET', '/api/changes', ({ response }) => {

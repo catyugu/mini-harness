@@ -32,7 +32,11 @@ export interface ProfileConfigurationStore {
   readonly settings: ProfileConfiguration;
   assertWritable(): void;
   update(patch: unknown, signal?: AbortSignal): Promise<void>;
-  patchConfig(path: readonly string[], fields: Record<string, unknown>, signal?: AbortSignal): Promise<void>;
+  editConfig(
+    path: readonly string[],
+    edit: (current: Record<string, unknown>) => Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<void>;
 }
 
 export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'entries' | 'resources' | 'placement'>> & {

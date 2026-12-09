@@ -21,7 +21,7 @@ export interface ProviderOverride {
 export interface CustomConfig extends ProviderConnection {
   name: string;
   models: ModelConfig[];
-  apiKey?: string;
+  apiKeyEnv?: string;
   headers?: Record<string, string | null>;
 }
 export interface ProviderConfiguration {
@@ -132,8 +132,9 @@ function parseModels<T extends ModelConfig>(value: unknown, parse: (entry: Recor
 export function parseCustom(id: string, value: unknown): CustomConfig {
   const entry = record(value);
   if (!entry) throw invalid('Invalid provider configuration: ' + id);
-  if (entry.apiKey !== undefined && (typeof entry.apiKey !== 'string' || entry.apiKey.startsWith('!')))
-    throw invalid('Provider API keys must be literal values or environment variable names: ' + id);
+  if (Object.hasOwn(entry, 'apiKey') || (entry.apiKeyEnv !== undefined &&
+      (typeof entry.apiKeyEnv !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(entry.apiKeyEnv))))
+    throw invalid('Provider API keys must use a credential reference: ' + id);
   const headers = record(entry.headers);
   if (
     entry.headers !== undefined &&
@@ -148,8 +149,8 @@ export function parseCustom(id: string, value: unknown): CustomConfig {
     api,
     baseUrl: endpoint(entry.baseUrl),
     models,
-    apiKey: entry.apiKey,
-    headers: headers as CustomConfig['headers'],
+    ...(entry.apiKeyEnv === undefined ? {} : { apiKeyEnv: entry.apiKeyEnv }),
+    ...(headers === undefined ? {} : { headers: headers as CustomConfig['headers'] }),
   };
 }
 

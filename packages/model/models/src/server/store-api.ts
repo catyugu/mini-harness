@@ -11,7 +11,7 @@ export interface CatalogProvider extends ProviderConnection {
   name: string;
   canSetKey: boolean;
   models: readonly CatalogModel[];
-  key?: string;
+  apiKeyEnv?: string;
   headers?: Record<string, string | null>;
   /** Must settle on abort, including the store's authentication deadline. */
   authStatus?(signal: AbortSignal): Promise<boolean>;

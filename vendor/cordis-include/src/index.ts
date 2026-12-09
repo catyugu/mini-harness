@@ -1,5 +1,6 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { Check } from 'typebox/value';
 import { parseDocument, stringify } from 'yaml';
@@ -330,7 +331,9 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     const operation = loader.run((composition) =>
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
-        const next = { ...user, layer: edit() };
+        const layer = edit();
+        if (layer === user.layer) return;
+        const next = { ...user, layer };
         const candidate = derive(next);
         await composition.children(ctx, serverEntries(candidate), () => {
           checkRequiredEntries(ctx, candidate);
@@ -382,12 +385,9 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
       const patch = checkLayer(structuredClone(input), compositionSchema);
       return change(() => editEntries(patch.plugins ?? []), signal);
     },
-    async patchConfig(path, fields, signal) {
+    async editConfig(path, edit, signal) {
       signal = callerSignal(this, signal);
       const address = [...path];
-      const values = structuredClone(fields);
-      if (!values || typeof values !== 'object' || Array.isArray(values))
-        throw new DomainError('invalid_input', 'Invalid plugin configuration patch');
       await change(() => {
         let entries: readonly ProfileEntry[] = accepted.plugins;
         let target: ProfileEntry | undefined;
@@ -397,7 +397,10 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
           entries = target.entries ?? [];
         }
         if (!target) throw new DomainError('not_found', 'Plugin entry not found: ' + address.join('/'));
-        let patch: EntryPatch = { id: target.id, config: { ...target.config, ...values } };
+        const previous = target.config ?? {};
+        const config = edit(structuredClone(previous));
+        if (isDeepStrictEqual(config, previous)) return user.layer;
+        let patch: EntryPatch = { id: target.id, config };
         for (const id of address.slice(0, -1).reverse()) patch = { id, entries: [patch] };
         return editEntries([patch]);
       }, signal);
