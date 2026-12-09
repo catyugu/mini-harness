@@ -1,7 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import { waitFor } from '@mini-harness/platform/wait';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
-import { isDeepStrictEqual } from 'node:util';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks/api';
@@ -53,7 +52,7 @@ export async function withExecutionInput(
   }
 
   function commit(
-    { origin, original, images, model: requestedModel }: PreparedInput,
+    { origin, original, model: requestedModel }: PreparedInput,
     { content, selection }: Awaited<ReturnType<PrepareDelivery>>,
     messageId?: string,
     edit?: RevisionSubmission['revision'],
@@ -62,12 +61,7 @@ export async function withExecutionInput(
     const event = messageRecord({
       message,
       runId: task.id,
-      presentation: isDeepStrictEqual(
-        images,
-        content.filter((part) => part.type === 'image'),
-      )
-        ? original
-        : { ...original, images },
+      presentation: original,
       selection,
       messageId,
       origin,

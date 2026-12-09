@@ -4,8 +4,6 @@ import type { NativeAssistantMessage, NativeContent } from '@mini-harness/llm/ap
 
 export type MessageContent = readonly NativeContent[];
 
-export type ViewAttachment = StoredAttachment & { readonly data?: string };
-
 interface MessageFields {
   type: 'message';
   id: string;
@@ -16,7 +14,7 @@ interface MessageFields {
 interface UserViewMessage extends MessageFields {
   role: 'user';
   text: string;
-  attachments: ViewAttachment[];
+  attachments: readonly StoredAttachment[];
   messageId?: string;
   origin: MessageOrigin;
 }

@@ -157,7 +157,7 @@ export function createMessageView(
       renderMessageFooter(wrapper);
   }
 
-  function renderUser(message: Extract<ViewMessage, { role: 'user' }>) {
+  function renderUser(message: Extract<ViewMessage, { role: 'user' }>, sessionId: string) {
     const origin = message.origin;
     const notification = notificationLabel(origin);
     const entry = document.createElement(notification ? 'details' : 'div');
@@ -175,20 +175,25 @@ export function createMessageView(
       summary.append(icon('chevron'), label);
       entry.append(summary);
     }
-    const list = document.createElement('div');
-    list.className = 'message-attachments';
-    list.setAttribute('role', 'group');
-    list.setAttribute('aria-label', 'Attachments');
-    const { workspaceId, sessionId } = current();
-    for (const file of attachments) {
-      const { id, name, mimeType } = file;
-      const resource =
-        workspaceId && sessionId
+    const { workspaceId } = current();
+    if (attachments.length) {
+      const lifetime = new AbortController();
+      resources.set(entry, lifetime);
+      const list = document.createElement('div');
+      list.className = 'message-attachments';
+      list.setAttribute('role', 'group');
+      list.setAttribute('aria-label', 'Attachments');
+      for (const file of attachments) {
+        const { id, name, mimeType } = file;
+        const resource = workspaceId
           ? { kind: 'attachment' as const, workspaceId, sessionId, id, name, mimeType }
           : undefined;
-      list.append(attachmentView(ctx, file, resource));
+        list.append(attachmentView(ctx, file, resource, () =>
+          ctx.miniSessions.readAttachment(sessionId, id, lifetime.signal),
+        ));
+      }
+      bubble.append(list);
     }
-    if (list.childElementCount) bubble.append(list);
     if (text) {
       const body = document.createElement('div');
       if (notification) renderMarkdown(body, text);
@@ -294,7 +299,7 @@ export function createMessageView(
       renderedSessionId = sessionId;
     }
     const { history, run, partial, records } = ctx.miniRunProjection.get();
-    if (!history) {
+    if (!history || !sessionId) {
       reset();
       return;
     }
@@ -318,7 +323,7 @@ export function createMessageView(
         node.dataset.conversationRecord = entry.id;
         resources.set(node, lifetime);
         const shown = extensions.renderRecord(render, entry, {
-          sessionId: sessionId!,
+          sessionId,
           signal: lifetime.signal,
         });
         if (shown) {
@@ -366,7 +371,7 @@ export function createMessageView(
           return retain('run:' + row.id, retry, () => terminalNode(row, retry));
         }
         case 'message':
-          return retain('user:' + row.id, undefined, () => renderUser(row));
+          return retain('user:' + row.id, undefined, () => renderUser(row, sessionId));
         case 'turn': {
           const wrapper = retain('turn:' + row.id, undefined, () => {
             const node = document.createElement('div');

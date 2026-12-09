@@ -1,4 +1,4 @@
-import type { ImagePart, ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 
 /** Browser-safe attachment and image input contract. */
 export interface Attachment {
@@ -17,8 +17,6 @@ export interface StoredAttachment {
 export interface PreparedMessage {
   readonly userText: string;
   readonly attachments: readonly StoredAttachment[];
-  /** Original uploaded images in attachment order when preparation changed the model-visible images. */
-  readonly images?: readonly ImagePart[];
 }
 
 export type InputSource = 'user' | 'agent' | 'plugin' | 'task';

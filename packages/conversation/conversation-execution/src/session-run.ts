@@ -82,7 +82,7 @@ async function runAgent(
       model,
       source: origin.source,
       signal,
-      original: { ...item.original, images: item.images },
+      original: item.original,
       cwd: sessions.workspacePath(id),
     };
     const sender = origin.senderSessionId ? ' from session ' + origin.senderSessionId : '';

@@ -1,5 +1,4 @@
 import {
-  isTextImageContent,
   validateNativeMessage,
   type NativeAssistantMessage,
   type NativeMessage,
@@ -7,9 +6,8 @@ import {
   type NativeUserMessage,
 } from '@mini-harness/llm/api';
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
-import type { MessageOrigin, PreparedMessage, StoredAttachment } from '@mini-harness/input/message';
+import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import { recordIn, type SessionEntry, type StoredData } from '@mini-harness/sessions/log-api';
-import { imageMimeType } from '@mini-harness/input/attachment';
 import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
 import type { PluginRecord } from '@mini-harness/sessions/records';
 
@@ -88,22 +86,9 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
         typeof item.size !== 'number' ||
         !Number.isSafeInteger(item.size) ||
         item.size < 0,
-    ) ||
-    (presentation.images !== undefined &&
-      (!isTextImageContent(presentation.images) || presentation.images.some((part) => part.type !== 'image')))
+    )
   )
     throw new Error('Invalid transcript input presentation');
-  const images =
-    (presentation.images as PreparedMessage['images']) ??
-    (message as unknown as NativeUserMessage).content.filter((part) => part.type === 'image');
-  const uploads = (presentation.attachments as StoredAttachment[]).filter(({ mimeType }) =>
-    imageMimeType.test(mimeType),
-  );
-  if (
-    uploads.length !== images.length ||
-    uploads.some(({ mimeType }, index) => images[index]?.mimeType !== mimeType)
-  )
-    throw new Error('Original images do not match uploaded attachments');
   if (!isInputOrigin(origin) || (messageId !== undefined && (typeof messageId !== 'string' || !messageId)))
     throw new Error('Invalid transcript input origin');
   if (

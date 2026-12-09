@@ -21,15 +21,7 @@ export function prune({ entries }: SessionContext): ContextReplacement[] {
       if (message.role !== 'toolResult') return [];
       const texts = message.content.filter((part) => part.type === 'text');
       if (texts.reduce((sum, part) => sum + part.text.length, 0) <= toolLimit) return [];
-      const paths = [message.displayDetails?.stdoutOverflow, message.displayDetails?.stderrOverflow].filter(
-        (value): value is string => typeof value === 'string',
-      );
-      const diagnostics = typeof message.details?.diagnostics === 'string' ? message.details.diagnostics : '';
-      const note =
-        '\n' +
-        reference(entryId, 'Tool output shortened') +
-        '\n' +
-        [diagnostics, ...paths].join('\n').slice(0, 1500);
+      const note = '\n' + reference(entryId, 'Tool output shortened');
       const limit = Math.floor((toolLimit - note.length) / texts.length);
       let annotated = false;
       const content = message.content.map((part) => {

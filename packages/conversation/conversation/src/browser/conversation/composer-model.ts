@@ -258,10 +258,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const request = AbortSignal.any([signal, caller, selection.signal, controller.signal]);
       try {
         const attachments = await Promise.all(
-          message.attachments.map(async ({ id, data, name, mimeType }) => ({
+          message.attachments.map(async ({ id, name, mimeType }) => ({
             name,
             mimeType,
-            data: data ?? (await sessions.readAttachment(sessionId, id, request)),
+            data: await sessions.readAttachment(sessionId, id, request),
           })),
         );
         if (request.aborted) return;

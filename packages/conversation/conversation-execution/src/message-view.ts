@@ -1,4 +1,3 @@
-import { imageMimeType } from '@mini-harness/input/attachment';
 import type { NativeMessage } from '@mini-harness/llm/api';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import type { ViewMessage } from './shared/message.ts';
@@ -19,19 +18,12 @@ export function displayMessage(
     case 'user': {
       const data = transcriptMessage(entry);
       if (!isUserRecord(data)) throw new Error('Missing user input metadata');
-      const {
-        userText,
-        attachments,
-        images = message.content.filter((part) => part.type === 'image'),
-      } = data.presentation;
-      let imageIndex = 0;
+      const { userText, attachments } = data.presentation;
       return {
         ...fields,
         role: 'user',
         text: userText,
-        attachments: attachments.map((file) =>
-          imageMimeType.test(file.mimeType) ? { ...file, data: images[imageIndex++]!.data } : file,
-        ),
+        attachments,
         messageId: data.messageId,
         origin: data.origin,
       };
