@@ -1,16 +1,44 @@
+import { randomUUID } from 'node:crypto';
 import type { Sessions } from '@mini-harness/sessions/records';
 import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { Attachment } from '@mini-harness/input/message';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { isThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { RetryInput, RevisionInput, RunSubmission } from './api.ts';
+import type { PreparedSubmission, RetryInput, RevisionInput, RunSubmission } from './api.ts';
 import type { RevisionSubmission } from './execution-input.ts';
-import type { RunInfo } from './shared/stream.ts';
-import { isUserRecord, transcriptMessage } from './transcript.ts';
-import { failedSubmission } from './inbox.ts';
+import { messageModes, type MessageMode, type RunInfo } from './shared/stream.ts';
+import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
+import { failedSubmission, inboxRecord } from './inbox.ts';
 
-export function prepareSubmission({
+export function submissionIdentity(input: RunSubmission) {
+  const origin = input.origin ?? { source: 'plugin' };
+  if (!isInputOrigin(origin)) throw new DomainError('invalid_input', 'Invalid input origin');
+  if (input.mode !== undefined && !messageModes.includes(input.mode))
+    throw new DomainError('invalid_input', 'Invalid message mode');
+  const messageId = input.messageId ?? randomUUID();
+  if (typeof messageId !== 'string' || !messageId || messageId.length > 200)
+    throw new DomainError('invalid_input', 'Invalid message ID');
+  return { origin, messageId };
+}
+
+export function prepareInboxSubmission(
+  input: RunSubmission,
+  mode: MessageMode,
+  { origin, messageId }: ReturnType<typeof submissionIdentity>,
+): PreparedSubmission {
+  const { files, ...prepared } = prepareSubmission(input);
+  return {
+    messageId,
+    record: inboxRecord({
+      type: 'enqueue',
+      item: { ...prepared, id: messageId, mode, origin },
+    }),
+    attachments: files,
+  };
+}
+
+function prepareSubmission({
   message,
   attachments,
   model,
