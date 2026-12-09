@@ -28,16 +28,16 @@ Choose a fresh Profile name and initialize it:
 node dist/bin/mini-harness.js docs-example --from-default-profile web --dump-config
 ```
 
-`--from-default-profile` replaces the selected Profile directory. Use a new name or a separate `MINI_HARNESS_HOME` for this exercise. Keep the `include` list in `~/.mini-harness/profiles/docs-example/cordis.yml` and add these entries under `plugins`, using absolute paths to the compiled files.
+`--from-default-profile` replaces the selected Profile directory. Use a new name or a separate `MINI_HARNESS_HOME` for this exercise. Add these insert patches to `~/.mini-harness/profiles/docs-example/cordis.patch.yml`, using absolute paths to the compiled files.
 
 ```yaml
-plugins:
-  - id: greeting-service
-    module: /absolute/path/to/mini-harness/dist/docs/examples/greeting-service/plugin.js
-    config:
-      prefix: Hello
-  - id: greeting-route
-    module: /absolute/path/to/mini-harness/dist/docs/examples/greeting-route/plugin.js
+- insert:
+    - id: greeting-service
+      name: /absolute/path/to/mini-harness/dist/docs/examples/greeting-service/plugin.js
+      config:
+        prefix: Hello
+    - id: greeting-route
+      name: /absolute/path/to/mini-harness/dist/docs/examples/greeting-route/plugin.js
 ```
 
 Start the Profile from the checkout.

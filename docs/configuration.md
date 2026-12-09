@@ -14,6 +14,8 @@ The application uses `~/.mini-harness` (or `MINI_HARNESS_HOME`) for private runt
 | Conversation permissions, records and attachments               | [Sessions](../packages/session/sessions/README.md)                               |
 | Command and terminal execution                                  | [Terminal](../packages/system/terminal/README.md) and [security](../SECURITY.md) |
 
-The built-in [base](../profiles/base.yml) and [Web](../profiles/web.yml) bundles declare the shipped entries. A plugin's native Config schema supplies its actual defaults and validation; read the owning package for semantics. Entry activation and settings updates are coordinated by the Profile, not by independent feature-specific settings files.
+The built-in [base](../profiles/base.patch.yml) and [Web](../profiles/web.patch.yml) bundles declare the shipped entries. A plugin's native Config schema supplies its actual defaults and validation; read the owning package for semantics. Entry activation and settings updates are coordinated by the Profile, not by independent feature-specific settings files.
 
 For UI workflows see [daily use](user/getting-started.md). For authoring a configuration schema and settings controls see the [settings cookbook](cookbook/adding-a-settings-page.md).
+
+Provider definitions and the recent model are ordinary Entry configuration in the patch layers. The shared `.credentials.yaml` document owns credential references and records; it is not a Profile layer. Workspace roots and ordering are domain state in `storages/workspace.json`, not settings patches. Session histories and plugin-owned application data remain domain storage.

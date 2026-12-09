@@ -18,13 +18,13 @@ Use a fresh Profile name because `--from-default-profile` replaces the selected 
 npx mini-harness plugin --profile docs-task-notes add /absolute/path/to/task-notes
 ```
 
-Keep the `include` list in `~/.mini-harness/profiles/docs-task-notes/cordis.yml` and add the plugin entry:
+Add this insert patch to `~/.mini-harness/profiles/docs-task-notes/cordis.patch.yml`:
 
 ```yaml
-plugins:
-  - id: task-notes
-    module: mini-harness-task-notes
-    browser: mini-harness-task-notes/browser
+- insert:
+    - id: task-notes
+      name: mini-harness-task-notes
+      browser: mini-harness-task-notes/browser
 ```
 
 Keep the Entry ID `task-notes` for this example because its server records use that explicit owner. Start with `npx mini-harness --profile docs-task-notes`. Configure a tool-capable model, send a parent conversation message, and ask it to save a task note. Change **Task note label** under Settings → Task notes; new notes use the accepted label. A blank label is rejected.

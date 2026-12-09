@@ -29,7 +29,7 @@ Domain owners register address resolvers through `harnessProfileScopes.register(
 
 Read runtime configuration through the owning Fiber. Profile edits use the validated Profile transaction. `profile/committed` observes transactions after persistence.
 
-The base bundle loads [`mini-harness/plugins/plugin-data`](src/data.ts), which provides `harnessPluginData` and `harnessPluginSecrets`. Data and secrets are namespaced by Entry ID and persistent scope under `plugin-data/` in the application home. Disabling an Entry retains its data. Forgetting a scope removes its data. Private names must start with a lowercase letter and may contain lowercase letters, digits and hyphens, up to 64 characters. Secret values are limited to 16 KiB of UTF-8 and stored in owner-only files on Unix and protected by DPAPI on Windows.
+The base bundle loads [`mini-harness/plugins/plugin-data`](src/data.ts), which provides `harnessPluginData` and `harnessPluginSecrets`. Data is namespaced by Entry ID and persistent scope under `plugin-data/` in the application home. Secrets are namespaced records in the single `.credentials.yaml` document. Disabling an Entry retains its data. Forgetting a scope removes its data. Private names must start with a lowercase letter and may contain lowercase letters, digits and hyphens, up to 64 characters. Secret values are limited to 16 KiB of UTF-8 and stored in the owner-only credential document on Unix. On Windows, restrict access to the application home with filesystem permissions.
 
 ## Internal composition contracts and tests
 
