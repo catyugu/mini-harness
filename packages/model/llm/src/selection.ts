@@ -29,7 +29,8 @@ export function modelCandidates(
   if (requested) return [requested];
   const choices: ModelSelection[] = [];
   if (inherited) choices.push(inherited);
-  if (recent && (recent.provider !== inherited?.provider || recent.id !== inherited?.id)) choices.push(recent);
+  if (recent && (recent.provider !== inherited?.provider || recent.id !== inherited?.id))
+    choices.push(recent);
   return choices;
 }
 
@@ -38,10 +39,11 @@ export function thinkingPreference(explicit?: ThinkingLevel | null, inherited?: 
 }
 
 function supportsThinking(level: ThinkingLevel, capabilities: ProviderModel) {
-  return level === 'off' || (
-    isThinkingLevel(level) &&
-    capabilities.reasoning &&
-    (!capabilities.thinkingLevels || capabilities.thinkingLevels.includes(level))
+  return (
+    level === 'off' ||
+    (isThinkingLevel(level) &&
+      capabilities.reasoning &&
+      (!capabilities.thinkingLevels || capabilities.thinkingLevels.includes(level)))
   );
 }
 
@@ -57,7 +59,10 @@ export function resolveThinking(
   return {};
 }
 
-export function imageInputError(capabilities: Pick<ProviderModel, 'input'>, count: number): string | undefined {
+export function imageInputError(
+  capabilities: Pick<ProviderModel, 'input'>,
+  count: number,
+): string | undefined {
   if (count && !capabilities.input.includes('image'))
     return 'The selected model does not support image input. Choose an image-capable model and retry.';
 }

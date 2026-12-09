@@ -2,7 +2,11 @@ import type { Context } from 'mini-harness/cordis';
 import { modelCandidates, resolveThinking, type ModelSelectionPolicy } from '@mini-harness/llm/selection';
 
 const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
-  const choices = modelCandidates(item.model, previous?.model, ctx.get('harnessModelPreference')?.recent() ?? undefined);
+  const choices = modelCandidates(
+    item.model,
+    previous?.model,
+    ctx.get('harnessModelPreference')?.recent() ?? undefined,
+  );
   for (const choice of choices) {
     const binding = ctx.harnessModels.resolve(choice);
     if (!binding) continue;
