@@ -26,9 +26,10 @@ import {
   type ProfileEntry,
 } from './profile.ts';
 import { applyPatches, type EntryOwner, type PatchOptions } from './patch.ts';
-import { entryDocument, stringifyEntryYaml, writableNode, type NodePath } from './yaml.ts';
+import { entryDocument, stringifyEntryYaml } from './yaml.ts';
+import { writableNode, type NodePath } from '@mini-harness/platform/yaml';
 
-export { applyPatches as applyEntryPatches, type PatchOptions } from './patch.ts';
+export type { PatchOptions } from './patch.ts';
 
 export const PROFILE_PATCH_FILENAME = 'cordis.patch.yml';
 
@@ -174,8 +175,8 @@ function identifyEntries(
 ): ProfileEntry[] {
   for (const row of entries) checkEntry(row);
   for (const { id } of flatten(entries)) if (id) used.add(id);
-  return entries.map((row, index) => {
-    const address = [...path, index];
+  const declare = (rows: ProfileEntry[], prefix: NodePath): ProfileEntry[] => rows.map((row, index) => {
+    const address = [...prefix, index];
     let id = row.id;
     if (!id) {
       let salt = 0;
@@ -196,10 +197,11 @@ function identifyEntries(
       ...(row.browser === undefined ? {} : { browserSource: file }),
       ...(row.styles ? { stylesSource: file } : {}),
       ...(row.group && Array.isArray(row.config)
-        ? { config: identifyEntries(row.config, [...address, 'config'], { file, document }, used) }
+        ? { config: declare(row.config, [...address, 'config']) }
         : {}),
     };
   });
+  return declare(entries, path);
 }
 
 interface Layer {
@@ -252,7 +254,6 @@ function compose(
   );
   const used = new Set<string>();
   const { data: plugins, index } = applyPatches(
-    [],
     origins.map(({ patch }) => patch),
     warn,
     (entries, index, key) => {
@@ -367,19 +368,7 @@ type Layers = ReturnType<typeof readLayers>;
 type Composition = ReturnType<typeof compose>;
 
 function originOf(composition: Composition, owner: EntryOwner) {
-  if (owner.type === 'file') throw new Error('Profile entry has no patch owner');
   return composition.origins[owner.index];
-}
-
-function embeddedPath(entries: readonly ProfileEntry[], path: NodePath, id: string): NodePath | undefined {
-  for (const [position, row] of entries.entries()) {
-    const address = [...path, position];
-    if (row.id === id) return address;
-    if (row.group && Array.isArray(row.config)) {
-      const child = embeddedPath(row.config, [...address, 'config'], id);
-      if (child) return child;
-    }
-  }
 }
 
 function writeValue(document: Document, path: NodePath, previous: unknown, value: unknown) {
@@ -418,14 +407,14 @@ function editRow(layers: Layers, current: Composition, patch: PatchOptions) {
     return;
   }
 
-  const target = flatten(current.settings.plugins).find(({ id }) => id === patch.id);
+  const target = patch.id ? current.index.get(patch.id) : undefined;
   if (!target || (patch.name && patch.name !== target.name) || (target.group && 'config' in patch)) {
     items.add(document.createNode(patch));
     return;
   }
 
   const { id, name, ...changes } = patch;
-  const overrides: PatchOptions = {};
+  const overrides: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(changes)) {
     const previous = Reflect.get(target, key);
     if (isDeepStrictEqual(previous, value)) continue;
@@ -437,12 +426,7 @@ function editRow(layers: Layers, current: Composition, patch: PatchOptions) {
       overrides[key] = value;
       continue;
     }
-    const path =
-      owner.type === 'embedded'
-        ? embeddedPath(document.toJS()[origin.position][owner.key], [origin.position, owner.key], target.id)
-        : [origin.position];
-    if (!path) throw new Error('Profile patch owner not found: ' + target.id);
-    writeValue(document, [...path, key], previous, value);
+    writeValue(document, [origin.position, ...owner.path, key], previous, value);
   }
   if (Object.keys(overrides).length)
     items.add(document.createNode({ id, ...(name === undefined ? {} : { name }), ...overrides }));
@@ -604,7 +588,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     async editConfig(id, edit, signal) {
       signal = callerSignal(this, signal);
       await change((document, current, layers) => {
-        const target = flatten(current.settings.plugins).find((row) => row.id === id);
+        const target = current.index.get(id);
         if (!target || target.group)
           throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
         const previous = target.config ?? {};
@@ -614,7 +598,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         const origin = originOf(current, owner);
         if (layers.higher.includes(origin.layer))
           throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
-        if (owner.type === 'patch' && origin.layer === layers.user) {
+        if (!owner.path.length && origin.layer === layers.user) {
           const declaration = originOf(current, current.index.entry(id));
           const after = declaration.layer === layers.user ? declaration.position : -1;
           const inheritedDocument = document.clone();
@@ -625,8 +609,8 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
               ...layers.user,
               document: inheritedDocument,
             },
-          ]).settings;
-          const base = flatten(inherited.plugins).find((row) => row.id === id)?.config ?? {};
+          ]);
+          const base = inherited.index.get(id)?.config ?? {};
           if (isDeepStrictEqual(config, base)) {
             removeConfigOverrides(document, target, after);
             return;
@@ -649,9 +633,8 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         const groups = new Set(rows.filter(({ group }) => group).map(({ id }) => id));
         removeRows(document, removed, groups);
         const inherited = compose(layers.manifest, [...layers.bundles, layers.user]);
-        const inheritedIds = new Set(flatten(inherited.settings.plugins).map(({ id }) => id));
         for (const id of ids) {
-          if (inheritedIds.has(id)) editRow(layers, inherited, { id, disabled: true });
+          if (inherited.index.get(id)) editRow(layers, inherited, { id, disabled: true });
         }
       }, signal);
     },

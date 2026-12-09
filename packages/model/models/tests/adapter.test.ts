@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { PiLlm } from '../src/server/pi-adapter.ts';
@@ -242,6 +242,23 @@ test('credential updates serialize across providers and survive adapter replacem
     'second-secret',
   );
   await replacement.close();
+
+  const file = join(paths.home, '.credentials.yaml');
+  writeFileSync(file, `version: 1
+records:
+  llm-pi-ai/openai: &shared { kind: api-key, key: first-secret }
+  llm-pi-ai/anthropic: *shared
+`);
+  const document = new CredentialDocument(file);
+  document.write('llm-pi-ai/openai', { kind: 'api-key', key: 'changed-secret' });
+  assert.deepEqual(new CredentialDocument(file).read('llm-pi-ai/anthropic'), {
+    kind: 'api-key',
+    key: 'first-secret',
+  });
+  writeFileSync(file, 'version: 1\nrecords: [must-not-appear-in-diagnostics\n');
+  assert.throws(() => new CredentialDocument(file), (error: Error) =>
+    /Invalid credential YAML/.test(error.message) && !error.message.includes('must-not-appear-in-diagnostics'),
+  );
 });
 
 test('built-in edits retain native routing and credentials, including after restoring the catalog', async (t) => {

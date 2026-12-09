@@ -11,6 +11,7 @@
     "./modules": "./src/modules.ts",
     "./paths": "./src/paths.ts",
     "./runtime-paths": "./src/runtime-paths.ts",
-    "./wait": "./src/wait.ts"
+    "./wait": "./src/wait.ts",
+    "./yaml": "./src/yaml.ts"
   }
 }
