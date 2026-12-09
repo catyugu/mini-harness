@@ -359,8 +359,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private assertAttachmentIdentity({ id, bytes }: HashedBytes) {
-    if (sha256(bytes) !== id)
-      throw new DomainError('invalid_input', 'Invalid attachment content identity');
+    if (sha256(bytes) !== id) throw new DomainError('invalid_input', 'Invalid attachment content identity');
   }
 
   private attachmentBytes(record: SessionRecord, id: string) {
