@@ -1,0 +1,16 @@
+{
+  "name": "@mini-harness/ui-git-diff",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/git-diff-browser": "./src/browser/setup.tsx"
+  },
+  "dependencies": {
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-workspaces": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*",
+    "react": "19.3.1"
+  }
+}

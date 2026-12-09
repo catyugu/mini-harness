@@ -1,0 +1,21 @@
+{
+  "name": "@mini-harness/ui-workspaces",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./browser/api": "./src/browser/api.ts",
+    "./browser/route": "./src/browser/route.ts",
+    "./browser/file-views": "./src/browser/file-views.ts",
+    "./sdk/workspaces/browser": "./src/browser/api.ts",
+    "./browser/file-preview": "./src/browser/file-preview.ts",
+    "./browser/file-navigation": "./src/browser/file-navigation.ts",
+    "./sdk/file-preview": "./src/browser/file-preview.ts",
+    "./plugin/workspaces-browser": "./src/browser/setup.ts"
+  },
+  "dependencies": {
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*",
+    "react": "19.3.1"
+  }
+}

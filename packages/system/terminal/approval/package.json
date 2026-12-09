@@ -9,19 +9,14 @@
     "./plugin/approval": "./src/manifest.ts",
     "./plugin/approval-web": "./src/web.ts",
     "./sdk/approval": "./src/api.ts",
-    "./sdk/approval/browser": "./src/browser/approval-data.ts",
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
-    "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/transport": "workspace:*"
   }
 }

@@ -6,7 +6,7 @@ Provides the Settings dialog, contribution registry and the route for Profile ed
 
 The Web bundle enables `mini-harness/plugins/ui-settings` as `settings`. Its server half injects `harnessProfile` and `harnessRoutes`. Its browser half injects `miniLayout` and `miniSlots`. See the [Web bundle](../../profiles/web.patch.yml).
 
-Browser plugins import [`mini-harness/ui-settings`](src/browser/api.ts):
+Browser plugins import [`mini-harness/ui-settings`](../client/ui-settings/src/browser/api.ts):
 
 | Service                | Contract                                                          |
 | ---------------------- | ----------------------------------------------------------------- |
@@ -25,7 +25,7 @@ Contributions reference `sectionId`, have their own owner-local ID, and optional
 
 The `View` component receives `SettingsContext` with its view lifetime signal and configuration. Use `useSettingsField(context, field)` from `mini-harness/ui-settings/field` for a string setting, or read with `useSyncExternalStore(configuration.subscribe, read)` and write through `configuration.patch`. The hook reads the accepted value, exposes pending writes and errors, and does not maintain a second copy of the committed setting.
 
-Use `miniSettingsRegistry.registerPlugin(browserPluginId(ctx), View)` to own the configuration area on the Entry's Plugins page. The component receives the view's abort signal and renders the whole configuration area. It owns the controls, layout and save interaction. Declare styles with the browser resources and use `browserPluginSettings(ctx)` for validated writes. The [Subagents configuration view](../subagents/src/browser/configuration.tsx) is an example.
+Use `miniSettingsRegistry.registerPlugin(browserPluginId(ctx), View)` to own the configuration area on the Entry's Plugins page. The component receives the view's abort signal and renders the whole configuration area. It owns the controls, layout and save interaction. Import styles from the Client entry and use `browserPluginSettings(ctx)` for validated writes. The [Subagents configuration view](../client/ui-subagents/src/browser/configuration.tsx) is an example.
 
 ## Lifetime and configuration ownership
 

@@ -100,6 +100,8 @@ test('workspace dependencies are acyclic and Host and Client imports are isolate
   const declared = new Map<string, Set<string>>();
   for (const manifest of features) {
     const { name } = manifest;
+    if (!manifest.directory.startsWith('packages/client/'))
+      assert.ok(!existsSync(join(root, manifest.directory, 'src/browser')), manifest.directory);
     const directory = join(root, manifest.directory);
     const actual = new Set<string>();
     for (const file of sources(join(directory, 'src'))) {

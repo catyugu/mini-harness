@@ -1,0 +1,16 @@
+{
+  "name": "@mini-harness/ui-tool-policy",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./sdk/conversation/permissions": "./src/browser/setup.ts",
+    "./plugin/tool-policy-browser": "./src/browser/setup.ts"
+  },
+  "dependencies": {
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/tool-policy": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "react": "19.3.1"
+  }
+}

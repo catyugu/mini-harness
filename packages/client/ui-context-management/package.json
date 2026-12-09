@@ -1,0 +1,20 @@
+{
+  "name": "@mini-harness/ui-context-management",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/context-management-browser": "./src/browser/setup.tsx"
+  },
+  "dependencies": {
+    "@mini-harness/context-management": "workspace:*",
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-markdown": "workspace:*",
+    "@mini-harness/ui-models": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-settings": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "react": "19.3.1"
+  }
+}

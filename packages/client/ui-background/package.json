@@ -1,0 +1,16 @@
+{
+  "name": "@mini-harness/ui-background",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/background-browser": "./src/browser/setup.tsx"
+  },
+  "dependencies": {
+    "@mini-harness/background": "workspace:*",
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1"
+  }
+}

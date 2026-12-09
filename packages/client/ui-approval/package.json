@@ -1,0 +1,18 @@
+{
+  "name": "@mini-harness/ui-approval",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./sdk/approval/browser": "./src/browser/approval-data.ts",
+    "./plugin/approval-browser": "./src/browser/setup.tsx"
+  },
+  "dependencies": {
+    "@mini-harness/approval": "workspace:*",
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1"
+  }
+}

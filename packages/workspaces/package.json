@@ -5,28 +5,19 @@
   "type": "module",
   "exports": {
     "./api": "./src/server/api.ts",
-    "./browser/api": "./src/browser/api.ts",
-    "./browser/route": "./src/browser/route.ts",
     "./record": "./src/shared/record.ts",
     "./path": "./src/shared/path.ts",
     "./file-scope": "./src/server/file-scope.ts",
-    "./browser/file-views": "./src/browser/file-views.ts",
     "./plugin/workspaces": "./src/manifests/workspaces.ts",
     "./plugin/workspaces-web": "./src/server/web.ts",
     "./sdk/workspaces": "./src/server/api.ts",
-    "./sdk/workspaces/browser": "./src/browser/api.ts",
     "./locale/en.json": "./locale/en.json",
-    "./browser/file-preview": "./src/browser/file-preview.ts",
-    "./browser/file-navigation": "./src/browser/file-navigation.ts",
-    "./file-type": "./src/shared/file-type.ts",
-    "./sdk/file-preview": "./src/browser/file-preview.ts"
+    "./file-type": "./src/shared/file-type.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/transport": "workspace:*"
   }
 }

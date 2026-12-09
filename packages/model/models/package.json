@@ -4,21 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser/api": "./src/browser/api.ts",
     "./plugin/model-store": "./src/manifests/store.ts",
     "./plugin/pi-adapter": "./src/manifests/pi-adapter.ts",
     "./plugin/ui-models": "./src/manifests/administration.ts",
-    "./browser/model-picker": "./src/browser/model-picker-view.tsx",
-    "./sdk/models/browser": "./src/browser/api.ts",
-    "./sdk/models/model-picker": "./src/browser/model-picker-view.tsx",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./pi-provider": "./src/shared/pi-provider.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/plugin-api": "workspace:*"
   }
 }

@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/agent-reasoning-browser": {
+      "title": "Agent reasoning UI",
+      "description": "Render reasoning records in the browser."
+    }
+  }
+}

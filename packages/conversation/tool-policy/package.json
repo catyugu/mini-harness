@@ -7,15 +7,11 @@
     "./permissions": "./src/shared/permissions.ts",
     "./plugin/tool-policy": "./src/manifest.ts",
     "./plugin/tool-policy-web": "./src/web.ts",
-    "./sdk/conversation/permissions": "./src/browser/setup.ts",
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
-    "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/transport": "workspace:*"
   }
 }

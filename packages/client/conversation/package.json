@@ -39,6 +39,7 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "react": "19.3.1",
-    "@mini-harness/conversation-controller": "workspace:*"
+    "@mini-harness/conversation-controller": "workspace:*",
+    "@mini-harness/ui-workspaces": "workspace:*"
   }
 }

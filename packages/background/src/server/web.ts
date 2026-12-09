@@ -1,9 +1,5 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 
-export const metadata = {
-  browser: 'packages/background/src/browser/setup.js',
-};
-
 export default {
   inject: ['harnessRoutes', 'harnessChanges', 'harnessBackground'],
   apply: setupRoutes,

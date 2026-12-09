@@ -10,9 +10,6 @@
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/workspaces": "workspace:*"
   }
 }

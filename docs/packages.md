@@ -7,7 +7,7 @@ The source tree keeps related private packages together at any workspace depth. 
 - [host](../packages/app/host/README.md): Profile loading and persistence, Loader setup, and process lifecycle.
 - [plugin-api](../packages/plugins/plugin-api/README.md): Configuration and scope contracts, resource scope bindings, and plugin data and secrets.
 - [plugins](../packages/plugins/plugins/README.md): Optional Web plugin catalog and controls for configured entries.
-- [settings](../packages/settings/README.md): Settings views, configuration contributions and forwarding edits to the Profile.
+- [settings](../packages/settings/README.md): Settings routes and Profile edits.
 - [platform](../packages/platform/README.md): Generic OS, path, JSON and secret-storage helpers.
 
 ## Execution
@@ -40,7 +40,7 @@ The source tree keeps related private packages together at any workspace depth. 
 
 - [process](../packages/system/process/README.md): Subprocess and native PTY lifetimes.
 - [file-access](../packages/files/file-access/README.md): Native and workspace directory access.
-- [files](../packages/files/files/README.md): Workspace file tools and browsing.
+- [files](../packages/files/files/README.md): Workspace file tools and remote directory queries.
 - [terminal](../packages/system/terminal/README.md): Native command construction, timeout and output, persistent terminals.
   - [approval](../packages/system/terminal/approval/README.md): Optional Terminal approval requests, decisions and grants.
 - [skills](../packages/skills/README.md): Skill discovery, loading and prompt contributions.
@@ -68,3 +68,4 @@ The source tree keeps related private packages together at any workspace depth. 
 - [file-preview](../packages/files/file-preview/README.md): Typed resource preview and downloads.
 - [git-diff](../packages/git-diff/README.md): Workspace Git status and diffs.
 - [session-helper](../packages/client/session-helper/README.md): Copy, revision and assistant-turn fork actions.
+- `packages/client/ui-*`: Independently composed feature UIs (Agent, Background, Context Management, Reasoning, Sending Mode, Tool Policy, Files, File Preview, Git Diff, Models, Plugins, Questions, Settings, Skills, Subagents, Approval, Terminal and Workspaces).

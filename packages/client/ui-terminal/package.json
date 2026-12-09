@@ -1,0 +1,16 @@
+{
+  "name": "@mini-harness/ui-terminal",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/terminal-browser": "./src/browser/setup.tsx"
+  },
+  "dependencies": {
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/terminal": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1"
+  }
+}

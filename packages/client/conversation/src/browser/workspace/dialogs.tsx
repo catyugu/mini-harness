@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
-import type { DirectoryListing } from '@mini-harness/workspaces/browser/api';
+import type { DirectoryListing } from '@mini-harness/ui-workspaces/browser/api';
 import { Button, Icon } from '@mini-harness/ui-components';
 
 type AddWorkspace = (record: WorkspaceRecord) => void;

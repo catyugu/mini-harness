@@ -1,10 +1,6 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { RoutePort } from '@mini-harness/transport/routes';
 
-export const metadata = {
-  browser: 'packages/context-management/src/browser/setup.js',
-};
-
 export default {
   inject: ['harnessRoutes', 'harnessChanges', 'harnessContextManagement'],
   apply: setupRoutes,

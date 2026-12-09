@@ -21,7 +21,7 @@ The workspace root must be the repository root. A non-repository, missing Git in
 
 ## Tab and request lifetime
 
-The [browser contribution](src/browser/setup.ts) registers separate change-list and diff tab types. Each belongs to its workspace and survives conversation navigation. Unloading Git Diff removes its panel entry and tabs. Closing a tab or starting a newer refresh cancels the previous request; request cancellation reaches the Git process.
+The [browser contribution](../client/ui-git-diff/src/browser/setup.tsx) registers separate change-list and diff tab types. Each belongs to its workspace and survives conversation navigation. Unloading Git Diff removes its panel entry and tabs. Closing a tab or starting a newer refresh cancels the previous request; request cancellation reaches the Git process.
 
 Views refresh on file invalidations, window focus and tab activation, and expose explicit refresh controls for changes from external programs. They do not continuously watch Git. Server output and displayed lines are bounded; the view marks truncated results. Operational Git failures are reported in the tab with a message suitable for retrying a refresh.
 
@@ -29,4 +29,4 @@ Views refresh on file invalidations, window focus and tab activation, and expose
 
 [Git inspection tests](tests/git.test.ts) cover staged, unstaged and untracked files, repository handling and out-of-scope paths. [File-view tests](../../test/browser/files.spec.ts) cover diff tabs and refreshing after an agent write.
 
-See [Workspaces](../workspaces/README.md), [File Access](../files/file-access/README.md), [UI Layout](../ui/ui-layout/README.md), and [frontend composition](../../docs/subsystems/frontend.md).
+See [Workspaces](../workspaces/README.md), [File Access](../files/file-access/README.md), [UI Layout](../client/ui-layout/README.md), and [frontend composition](../../docs/subsystems/frontend.md).

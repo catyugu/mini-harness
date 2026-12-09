@@ -6,7 +6,7 @@ Previews and downloads workspace files and conversation attachments. It owns pre
 
 The [web Profile](../../../profiles/web.yml) enables `mini-harness/plugins/file-preview` as `file-preview`. It has no configuration. The server injects Routes, Workspaces, Profile Scopes and File Access; the browser injects `miniTabs`, `miniSlots` and `miniProjections`, with file-tree navigation used when available. When the Prompt service is active, File Preview contributes guidance for linking to workspace files in assistant replies.
 
-Browser plugins import [`mini-harness/file-preview`](../../workspaces/src/browser/file-preview.ts) and inject `miniFilePreview`. `open(resource, owner?)` takes a typed resource and an optional workspace for its tab:
+Browser plugins import [`mini-harness/file-preview`](../../client/ui-workspaces/src/browser/file-preview.ts) and inject `miniFilePreview`. `open(resource, owner?)` takes a typed resource and an optional workspace for its tab:
 
 | Resource     | Identity and content owner                                                      |
 | ------------ | ------------------------------------------------------------------------------- |
@@ -28,7 +28,7 @@ The [server routes](src/server/setup.ts) expose `GET /api/workspaces/:id/files/p
 
 Sidebar tabs use the resource name; the preview toolbar shows the workspace-relative path for files and the resource name for attachments and memory resources.
 
-Text previews are bounded, decoded as UTF-8 and marked when truncated. The Markdown toolbar switches between the sanitized rendered view and source. Copy and Download read the original file when clicked, with a 16 MiB limit for workspace files. Copy is available for UTF-8 text and works in either Markdown mode. Images and videos use recognized media types. Unsupported binary content can be downloaded. See [`shared/content.ts`](src/shared/content.ts) for supported formats and byte limits, and [`source.tsx`](src/browser/source.tsx) for display-line limits.
+Text previews are bounded, decoded as UTF-8 and marked when truncated. The Markdown toolbar switches between the sanitized rendered view and source. Copy and Download read the original file when clicked, with a 16 MiB limit for workspace files. Copy is available for UTF-8 text and works in either Markdown mode. Images and videos use recognized media types. Unsupported binary content can be downloaded. See [`shared/content.ts`](src/shared/content.ts) for supported formats and byte limits, and [`source.tsx`](../../client/ui-file-preview/src/browser/source.tsx) for display-line limits.
 
 Rendered document links use the preview container's navigation. Relative paths resolve against the source workspace file, and paths beginning with `/` resolve from the workspace root. External URLs keep their normal browser behavior. Attachments and memory resources have no relative file base. Local file destinations open through the existing preview or directory browser. Document anchors are not supported: fragment-only links display a notice, and links to other files ignore the fragment.
 

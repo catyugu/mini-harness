@@ -1,0 +1,15 @@
+{
+  "name": "@mini-harness/ui-skills",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/skills-browser": "./src/browser/setup.tsx"
+  },
+  "dependencies": {
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-workspaces": "workspace:*",
+    "react": "19.3.1"
+  }
+}

@@ -20,6 +20,7 @@
       browser: mini-harness/plugins/ui-layout
     - id: workspace-web
       name: mini-harness/plugins/workspaces-web
+      browser: mini-harness/plugins/workspaces-browser
       browserFor: workspace
     - id: sessions-web
       name: mini-harness/plugins/sessions-web
@@ -29,9 +30,11 @@
       name: mini-harness/plugins/conversation-execution-web
     - id: tool-policy-web
       name: mini-harness/plugins/tool-policy-web
+      browser: mini-harness/plugins/tool-policy-browser
       browserFor: tool-policy
     - id: approval-web
       name: mini-harness/plugins/approval-web
+      browser: mini-harness/plugins/approval-browser
       browserFor: approval
 - id: tool-presentation
   browser: mini-harness/plugins/tool-presentation-browser
@@ -42,40 +45,51 @@
 - insert:
     - id: context-management-web
       name: mini-harness/plugins/context-management-web
+      browser: mini-harness/plugins/context-management-browser
       browserFor: context-management
     - id: background-web
       name: mini-harness/plugins/background-web
+      browser: mini-harness/plugins/background-browser
       browserFor: background
 - id: subagents
   browser: mini-harness/plugins/subagents-browser
 - insert:
     - id: files-web
       name: mini-harness/plugins/files-web
+      browser: mini-harness/plugins/files-browser
       browserFor: files
     - id: questions
       name: mini-harness/plugins/questions
       browser: mini-harness/plugins/questions-web
     - id: terminal-web
       name: mini-harness/plugins/terminal-web
+      browser: mini-harness/plugins/terminal-browser
       browserFor: terminal
     - id: skills-web
       name: mini-harness/plugins/skills-web
+      browser: mini-harness/plugins/skills-browser
       browserFor: skills
     - id: settings
       name: mini-harness/plugins/ui-settings
+      browser: mini-harness/plugins/settings-browser
     - id: model-admin
       name: mini-harness/plugins/ui-models
+      browser: mini-harness/plugins/models-browser
     - id: plugins
       name: mini-harness/plugins/ui-plugins
+      browser: mini-harness/plugins/plugins-browser
     - id: core:ui
       name: mini-harness/plugins/web-gateway
     - id: file-preview
       name: mini-harness/plugins/file-preview
+      browser: mini-harness/plugins/file-preview-browser
     - id: git-diff
       name: mini-harness/plugins/git-diff
+      browser: mini-harness/plugins/git-diff-browser
     - id: conversation
       browser: mini-harness/plugins/conversation
     - id: sending-mode
       name: mini-harness/plugins/conversation-sending-mode
+      browser: mini-harness/plugins/sending-mode-browser
     - id: session-helper
       browser: mini-harness/plugins/session-helper
