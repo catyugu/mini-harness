@@ -1,3 +1,4 @@
+import './style.css';
 import { useSyncExternalStore } from 'react';
 import { Button, ConfigurationForm } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';

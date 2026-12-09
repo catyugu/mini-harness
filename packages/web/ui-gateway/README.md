@@ -16,9 +16,9 @@ The Web listener uses `harnessGateway.asset(pathname)` to look up published plug
 
 ## Browser publication
 
-An enabled browser-only Profile entry declares a `browser` ESM specifier. An active server entry can use that same explicit override or let Gateway read its optional browser metadata. Gateway resolves explicit browser and stylesheet specifiers relative to their declaring YAML files. Browser modules are imported only by the browser.
+An enabled browser-only Profile entry declares a `browser` ESM specifier. An active server entry can use that same explicit override or let Gateway read its optional browser metadata. Gateway resolves explicit browser specifiers relative to their declaring YAML files. Browser modules are imported only by the browser.
 
-Shipped browser modules use their canonical compiled URLs so their imports share the same Cordis runtime. Gateway publishes only declared built-in stylesheets. External resources use versioned URLs and include the selected entry, ordered styles and the contents of an explicitly named public build directory. Publish dedicated browser output. See the [plugin packaging reference](../../../docs/plugins.md) for the metadata fields.
+Shipped browser modules use their canonical compiled URLs so their imports share the same Cordis runtime. The build extracts ordered CSS imports from built-in browser entry modules; Gateway publishes their stylesheets for the lifetime of those entries. External resources use versioned URLs and include the selected entry, ordered styles and the contents of an explicitly named public build directory. Publish dedicated browser output. See the [plugin packaging reference](../../../docs/plugins.md) for the metadata fields.
 
 Gateway refreshes publication when the Loader settles a composition change or a top-level server entry changes activation state. An asset discovery failure appears as a browser diagnostic for that entry. The server entry can still activate and provide services.
 

@@ -15,6 +15,24 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(mounted.size, snapshot.ui.length);
   assert.ok(snapshot.ui.length);
   assert.equal(snapshot.errors, undefined);
+  assert.deepEqual(
+    mounted.get('core:components')?.styles?.map((path) => path.split('/').at(-1)),
+    [
+      'button.css',
+      'field.css',
+      'dialog.css',
+      'feedback.css',
+      'selection.css',
+      'popover.css',
+      'disclosure.css',
+      'actions.css',
+      'code.css',
+    ],
+  );
+  assert.deepEqual(
+    mounted.get('core:markdown')?.styles?.map((path) => path.split('/').at(-1)),
+    ['style.css', 'katex.min.css'],
+  );
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
   const agent = mounted.get('agent');

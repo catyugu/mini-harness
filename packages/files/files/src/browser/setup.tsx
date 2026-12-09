@@ -1,3 +1,4 @@
+import './style.css';
 import type { WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import type { Context } from 'mini-harness/cordis';

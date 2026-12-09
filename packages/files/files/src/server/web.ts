@@ -4,7 +4,6 @@ import { workspaceFiles } from '@mini-harness/workspaces/file-scope';
 
 export const metadata = {
   browser: 'packages/files/files/src/browser/setup.js',
-  browserStyles: ['packages/files/files/src/browser/style.css'],
 };
 
 export default {

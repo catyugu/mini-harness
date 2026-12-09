@@ -1,3 +1,6 @@
+import './style.css';
+import '../navigation/style.css';
+import '../workspace/style.css';
 import { Button, Icon } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { mountConversationLayout } from './view.tsx';

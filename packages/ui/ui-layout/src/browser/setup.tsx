@@ -1,3 +1,6 @@
+import './frame.css';
+import './responsive.css';
+import './panels.css';
 import { Slot, ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import {
   useLayoutEffect,

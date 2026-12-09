@@ -1,3 +1,4 @@
+import './style.css';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import type { ModelDirectory } from '../shared/pi-provider.ts';

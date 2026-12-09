@@ -110,7 +110,10 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
         if (specifier.startsWith('.')) {
           const target = resolve(dirname(file), specifier);
           assert.ok(target.startsWith(directory + sep), reason);
-          if (!typeOnly) imports.push(target);
+          if (specifier.endsWith('.css')) {
+            assert.equal(area, 'browser', reason);
+            assert.ok(existsSync(join(root, 'dist', relative(root, target))), reason);
+          } else if (!typeOnly) imports.push(target);
           continue;
         }
         if (specifier === 'mini-harness/cordis' || specifier.startsWith('@codemirror/')) continue;

@@ -91,7 +91,6 @@ const fields = new Set([
   'required',
   'browser',
   'browserFor',
-  'styles',
 ]);
 
 function checkEntry(value: unknown, patch = false) {
@@ -100,20 +99,8 @@ function checkEntry(value: unknown, patch = false) {
     if (!fields.has(key) && !(patch && key === 'insert'))
       throw invalid('Invalid Profile entry field: ' + key);
   }
-  const {
-    id,
-    name,
-    group,
-    config,
-    disabled,
-    inject,
-    isolate,
-    intercept,
-    browser,
-    browserFor,
-    styles,
-    required,
-  } = value;
+  const { id, name, group, config, disabled, inject, isolate, intercept, browser, browserFor, required } =
+    value;
   if (id != null && (typeof id !== 'string' || !id || id.includes('/')))
     throw invalid('Invalid Profile entry ID');
   if (name != null && (typeof name !== 'string' || !name)) throw invalid('Invalid Profile plugin name');
@@ -136,8 +123,6 @@ function checkEntry(value: unknown, patch = false) {
   if (browser !== undefined && browser !== false && typeof browser !== 'string')
     throw invalid('Invalid browser module');
   if (browserFor !== undefined && typeof browserFor !== 'string') throw invalid('Invalid browser companion');
-  if (styles !== undefined && (!Array.isArray(styles) || styles.some((file) => typeof file !== 'string')))
-    throw invalid('Invalid browser styles');
   if (required !== undefined && typeof required !== 'boolean') throw invalid('Invalid required option');
   if (group && !patch && !Array.isArray(config)) throw invalid('Group configuration must be an entry list');
   if (group && Array.isArray(config)) for (const row of config) checkEntry(row);
@@ -196,7 +181,6 @@ function identifyEntries(
         id,
         ...(row.name ? { source: file } : {}),
         ...(row.browser === undefined ? {} : { browserSource: file }),
-        ...(row.styles ? { stylesSource: file } : {}),
         ...(row.group && Array.isArray(row.config)
           ? { config: declare(row.config, [...address, 'config']) }
           : {}),
@@ -234,7 +218,6 @@ function declared({ file, document }: Layer): PatchOptions[] {
   return checkPatches(document.toJS()).map((row) => ({
     ...row,
     ...(row.browser === undefined ? {} : { browserSource: file }),
-    ...(row.styles ? { stylesSource: file } : {}),
   }));
 }
 
@@ -305,8 +288,6 @@ function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
     browser: _browser,
     browserFor: _browserFor,
     browserSource: _browserSource,
-    styles: _styles,
-    stylesSource: _stylesSource,
     ...options
   } = entry;
   const id = prefix + localId;
@@ -338,7 +319,7 @@ function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration) {
 }
 
 function exportEntry(entry: ProfileEntry): Record<string, unknown> {
-  const { source, browserSource, stylesSource, id, name, config, ...rest } = entry;
+  const { source, browserSource, id, name, config, ...rest } = entry;
   const printable = (name: string, from?: string) =>
     name.startsWith('./') || name.startsWith('../') ? fileURLToPath(resolveModule(name, from)) : name;
   return {
@@ -346,7 +327,6 @@ function exportEntry(entry: ProfileEntry): Record<string, unknown> {
     ...rest,
     ...(name ? { name: printable(name, source) } : {}),
     ...(rest.browser ? { browser: printable(rest.browser, browserSource) } : {}),
-    ...(rest.styles ? { styles: rest.styles.map((name) => printable(name, stylesSource)) } : {}),
     ...(config === undefined ? {} : { config: rest.group ? config.map(exportEntry) : config }),
   };
 }

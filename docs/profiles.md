@@ -72,7 +72,6 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 | `required`   | Require the server Entry to be active                                  |
 | `browser`    | Browser module specifier or `false` to suppress publication            |
 | `browserFor` | Publish a browser companion under another server Entry ID              |
-| `styles`     | Ordered browser stylesheet specifiers                                  |
 
 A group owns the lifetime of its child Entries.
 
