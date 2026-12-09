@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./content-address": "./src/content-address.ts",
     "./errors": "./src/errors.ts",
     "./json": "./src/json.ts",
     "./local-secret": "./src/local-secret.ts",

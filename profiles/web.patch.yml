@@ -52,6 +52,8 @@
       name: mini-harness/plugins/approval-web
       browserFor: approval
       styles: [../packages/system/terminal/approval/src/browser/style.css]
+- id: tool-presentation
+  browser: mini-harness/plugins/tool-presentation-browser
 - id: agent-reasoning
   browser: mini-harness/plugins/agent-reasoning-browser
   styles: [../packages/conversation/agent-reasoning/src/browser/style.css]

@@ -369,9 +369,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
 
   packages/conversation/model-audit:
     dependencies:

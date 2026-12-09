@@ -2,7 +2,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import { pluginIdPattern, isScopeAddress } from '@mini-harness/cordis-include/profile';
 import { randomBytes } from 'node:crypto';
-import { attachmentIdPattern } from './persistence.ts';
+import { sha256Pattern } from '@mini-harness/platform/content-address';
 import { displayContent } from './projection.ts';
 import {
   entryIdPattern,
@@ -186,7 +186,7 @@ function validateEvent(event: StoredData<LogRecord>) {
       if (
         event.attachments !== undefined &&
         (!Array.isArray(event.attachments) ||
-          event.attachments.some((id) => typeof id !== 'string' || !attachmentIdPattern.test(id)))
+          event.attachments.some((id) => typeof id !== 'string' || !sha256Pattern.test(id)))
       )
         throw new Error('Invalid record attachment references');
       if (event.key !== undefined && (typeof event.key !== 'string' || !event.key))

@@ -34,6 +34,4 @@ Preparation preserves the submitted user text for display independently from aug
 
 ## Testing
 
-Input derives upload IDs using the Sessions content identity contract.
-
 [Input tests](tests/prepare.test.ts) cover encoding, image signatures and attachment limits. [Run execution tests](../conversation-execution/tests/agent-execution.test.ts) cover model-capability handling. [API feature tests](../../../test/system/api-features.test.ts) cover original upload storage and retrieval, including conversations without a workspace. [Session log tests](../../session/sessions/tests/log.test.ts) cover the separation of model input and original presentation.

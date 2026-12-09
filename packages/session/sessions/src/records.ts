@@ -1,5 +1,5 @@
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
-import type { SessionAttachment } from './persistence.ts';
+import type { HashedBytes } from '@mini-harness/platform/content-address';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import type {
   LogRecord,
@@ -38,7 +38,7 @@ export interface SessionInitialization {
   /** Initial records to append after inherited data, in order. */
   records: readonly LogRecord[];
   /** Original uploads supplied with the initialization records. */
-  attachments: readonly SessionAttachment[];
+  attachments: readonly HashedBytes[];
 }
 
 export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 'title'> {
@@ -94,7 +94,7 @@ export interface Sessions {
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data>;
   /** Admit new work with assertAvailable. Active work may use its open log while draining. */
   log(id: string): SessionLogPort;
-  storeAttachments(id: string, files: readonly SessionAttachment[]): void;
+  storeAttachments(id: string, files: readonly HashedBytes[]): void;
   attachmentDirectory(id: string): string | undefined;
   /** Reads original bytes referenced by a committed record in this conversation. */
   readAttachment(id: string, attachmentId: string): Buffer | undefined;

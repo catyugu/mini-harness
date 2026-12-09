@@ -2,10 +2,6 @@ import type { Context } from 'mini-harness/cordis';
 import { toolRecordId } from './shared/tool-record.ts';
 import { projectTool, toolRecord } from './tool-projection.ts';
 
-export const metadata = {
-  browser: 'packages/conversation/conversation/src/browser/tool-record.js',
-};
-
 export default {
   apply(ctx: Context) {
     ctx.on('runs/tool-activity', function ({ sessionId, runId }, activity, records) {

@@ -4,7 +4,7 @@ export type { SessionEvent } from './session-events.ts';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
-import type { SessionAttachment } from '@mini-harness/sessions/persistence';
+import type { HashedBytes } from '@mini-harness/platform/content-address';
 import type { Context } from 'mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
 import type {
@@ -57,7 +57,7 @@ export interface Branches {
 export interface PreparedSubmission {
   messageId: string;
   record: PluginRecord;
-  attachments: readonly SessionAttachment[];
+  attachments: readonly HashedBytes[];
 }
 
 type RunPolicy = Pick<TaskOptions, 'pool'>;

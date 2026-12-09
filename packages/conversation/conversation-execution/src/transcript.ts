@@ -7,7 +7,7 @@ import {
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import { recordIn, type SessionEntry, type StoredData } from '@mini-harness/sessions/log-api';
-import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
+import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions/records';
 
 export const transcriptNamespace = 'conversation/message';
@@ -81,7 +81,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
         typeof item.name !== 'string' ||
         typeof item.mimeType !== 'string' ||
         typeof item.id !== 'string' ||
-        !attachmentIdPattern.test(item.id) ||
+        !sha256Pattern.test(item.id) ||
         typeof item.size !== 'number' ||
         !Number.isSafeInteger(item.size) ||
         item.size < 0,

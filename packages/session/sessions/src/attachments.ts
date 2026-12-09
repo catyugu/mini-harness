@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { syncDirectory, writeAtomic } from '@mini-harness/platform/json';
-import { attachmentIdPattern, type SessionAttachment } from './persistence.ts';
+import { sha256Pattern, type HashedBytes } from '@mini-harness/platform/content-address';
 
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
@@ -42,7 +42,7 @@ export function deleteAttachments(home: string, id: string) {
 }
 
 export function readAttachmentFile(directory: string, id: string): Buffer | undefined {
-  if (!attachmentIdPattern.test(id)) throw new Error('Invalid attachment path identity');
+  if (!sha256Pattern.test(id)) throw new Error('Invalid attachment path identity');
   const file = join(directory, id);
   try {
     const info = lstatSync(file);
@@ -59,7 +59,7 @@ export function readAttachmentFile(directory: string, id: string): Buffer | unde
   }
 }
 
-export function storeAttachments(home: string, sessionId: string, files: readonly SessionAttachment[]) {
+export function storeAttachments(home: string, sessionId: string, files: readonly HashedBytes[]) {
   const directory = attachmentDirectory(home, sessionId, true)!;
   for (const { id, bytes } of files) {
     const existing = readAttachmentFile(directory, id);
