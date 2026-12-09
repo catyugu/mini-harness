@@ -95,7 +95,7 @@ export function setupQuestions(ctx: Context) {
         access: 'always',
         label: 'Ask user',
         description:
-          'Ask the user a batch of multiple-choice questions with recommended options. Returns a JSON outcome. If pending, the user may answer later; continue independent work while waiting.',
+          'Ask the user a batch of multiple-choice questions with recommended options. A pending result means the user may answer in a later message.',
         parameters,
         async execute(args, { callId, executionId, signal }) {
           if (!args.questions.every(validQuestion))
