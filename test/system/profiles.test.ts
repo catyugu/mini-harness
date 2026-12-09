@@ -40,7 +40,10 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'files'));
     assert.equal(loader.get('layout'), undefined);
     assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
-    await profile.update([{ id: 'layout', disabled: true }, { id: 'file-preview', disabled: true }]);
+    await profile.update([
+      { id: 'layout', disabled: true },
+      { id: 'file-preview', disabled: true },
+    ]);
     assert.ok(!app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
     const saved = parse(readFileSync(file, 'utf8'));
     assert.deepEqual(
@@ -75,31 +78,52 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     exports: { './consumer': './consumer.js' },
     miniHarness: { bundle: { patch: './provider.patch.yml' } },
   });
-  writeAtomic(join(bundle, 'provider.mjs'), `
+  writeAtomic(
+    join(bundle, 'provider.mjs'),
+    `
     import { Context } from 'mini-harness/cordis';
     export default function(ctx, config) {
       if (!(ctx instanceof Context)) throw new Error('Duplicated Cordis runtime');
       ctx.provide('profileValue', config.value ?? 'default');
     }
-  `);
+  `,
+  );
   const disabledTrace = join(root, 'disabled.log');
-  writeAtomic(join(bundle, 'disabled.mjs'),
-    `import {writeFileSync} from 'node:fs'; writeFileSync(${JSON.stringify(disabledTrace)}, 'imported'); export default () => {};`);
-  writeAtomic(join(bundle, 'consumer.js'), `
+  writeAtomic(
+    join(bundle, 'disabled.mjs'),
+    `import {writeFileSync} from 'node:fs'; writeFileSync(${JSON.stringify(disabledTrace)}, 'imported'); export default () => {};`,
+  );
+  writeAtomic(
+    join(bundle, 'consumer.js'),
+    `
     export const inject = ['profileValue'];
     export function apply(ctx, config) { ctx.provide('profileResult', ctx.profileValue + config.suffix); }
-  `);
-  writeJson(fragment, [{ insert: [
-    { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
-    { id: 'provider', name: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
-    { id: 'disabled', name: './disabled.mjs', disabled: true },
-    { id: 'group', name: 'cordis:group', group: true, isolate: { profileValue: true, profileResult: true }, config: [
-      { id: 'group-provider', name: './provider.mjs', config: { value: 'group', inheritedOnly: true } },
-      { id: 'nested', name: 'cordis:group', group: true, config: [
-        { id: 'nested-consumer', name: 'profile-bundle/consumer', config: { suffix: '.' } },
-      ] },
-    ] },
-  ] }]);
+  `,
+  );
+  writeJson(fragment, [
+    {
+      insert: [
+        { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
+        { id: 'provider', name: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
+        { id: 'disabled', name: './disabled.mjs', disabled: true },
+        {
+          id: 'group',
+          name: 'cordis:group',
+          group: true,
+          isolate: { profileValue: true, profileResult: true },
+          config: [
+            { id: 'group-provider', name: './provider.mjs', config: { value: 'group', inheritedOnly: true } },
+            {
+              id: 'nested',
+              name: 'cordis:group',
+              group: true,
+              config: [{ id: 'nested-consumer', name: 'profile-bundle/consumer', config: { suffix: '.' } }],
+            },
+          ],
+        },
+      ],
+    },
+  ]);
   writeAtomic(file, '# user declarations\n- id: provider\n  config: { value: user }\n');
   writeJson(join(paths.home, 'cordis.patch.yml'), [{ id: 'provider', config: { value: 'home' } }]);
   const extra = join(root, 'extra.yml');
@@ -113,19 +137,28 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     assert.equal(existsSync(disabledTrace), false);
     assert.equal(allowsDetachment('custom', paths), false);
     const profile = app.ctx.harnessProfile;
-    await assert.rejects(profile.update([{ id: 'provider', config: { value: 'ignored' } }]), /Higher patch overrides plugin/);
+    await assert.rejects(
+      profile.update([{ id: 'provider', config: { value: 'ignored' } }]),
+      /Higher patch overrides plugin/,
+    );
     await profile.update([{ id: 'consumer', config: { suffix: '?' } }]);
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     await profile.update([{ id: 'group-provider', config: { value: 'changed' } }]);
     assert.equal(nested(), 'changed.');
     await profile.update([{ id: 'group-provider', config: {} }]);
     assert.equal(nested(), 'default.');
-    await profile.editConfig('group-provider', current => ({ ...current, note: 'edited' }));
-    const groupConfig = () => profile.settings.plugins.find(({ id }) => id === 'group')?.config.find(({ id }: { id: string }) => id === 'group-provider')?.config;
+    await profile.editConfig('group-provider', (current) => ({ ...current, note: 'edited' }));
+    const groupConfig = () =>
+      profile.settings.plugins
+        .find(({ id }) => id === 'group')
+        ?.config.find(({ id }: { id: string }) => id === 'group-provider')?.config;
     assert.deepEqual(groupConfig(), { note: 'edited' });
     await profile.update([{ insert: [{ id: 'local-only', name: 'cordis:group', group: true, config: [] }] }]);
     await profile.remove(['local-only']);
-    assert.equal(profile.settings.plugins.some(({ id }) => id === 'local-only'), false);
+    assert.equal(
+      profile.settings.plugins.some(({ id }) => id === 'local-only'),
+      false,
+    );
     assert.equal(nested(), 'default.');
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     await profile.update([{ id: 'group', disabled: true }]);
@@ -139,7 +172,12 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   const reopened = await bootProfile('custom', paths, launch);
   try {
     assert.equal(reopened.ctx.get('profileResult'), 'home?');
-    assert.deepEqual(reopened.ctx.harnessProfile.settings.plugins.find(({ id }) => id === 'group')?.config.find(({ id }: { id: string }) => id === 'group-provider')?.config, { note: 'edited' });
+    assert.deepEqual(
+      reopened.ctx.harnessProfile.settings.plugins
+        .find(({ id }) => id === 'group')
+        ?.config.find(({ id }: { id: string }) => id === 'group-provider')?.config,
+      { note: 'edited' },
+    );
   } finally {
     await reopened.close();
   }
@@ -298,7 +336,10 @@ test('launcher exports effective and default YAML without importing plugins', (t
   const cli = (...args: string[]) =>
     execFileSync(process.execPath, ['dist/bin/mini-harness.js', ...args], { env, encoding: 'utf8' });
   const extra = join(root, 'extra.yml');
-  writeJson(extra, [{ id: 'git-diff', disabled: true }, { insert: [{ id: 'missing-server', name: 'not-installed-server' }] }]);
+  writeJson(extra, [
+    { id: 'git-diff', disabled: true },
+    { insert: [{ id: 'missing-server', name: 'not-installed-server' }] },
+  ]);
   const config = cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--dump-config');
   const gitDiff = (yaml: string) => parse(yaml).find(({ id }: { id: string }) => id === 'git-diff');
   assert.equal(gitDiff(config).disabled, true);

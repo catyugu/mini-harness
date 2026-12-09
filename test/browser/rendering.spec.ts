@@ -153,11 +153,15 @@ Below display math`,
     `,
       );
       addWebProfileEntries(paths, [
-        { insert: [{
-          id: 'bad-renderer',
-          name: '../../plugins/bad-renderer/plugin.js',
-          browser: '../../plugins/bad-renderer/web.js',
-        }] },
+        {
+          insert: [
+            {
+              id: 'bad-renderer',
+              name: '../../plugins/bad-renderer/plugin.js',
+              browser: '../../plugins/bad-renderer/web.js',
+            },
+          ],
+        },
       ]);
     },
   });

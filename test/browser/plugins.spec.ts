@@ -207,11 +207,15 @@ export function apply(ctx) {
       });
       addWebProfileEntries(paths, [
         { insert: [{ id: 'replace-new', browser: '../../plugins/replace-new/web.js' }] },
-        { insert: [{
-          id: 'browser-panel',
-          name: '../../plugins/browser-panel/plugin.js',
-          config: { replaceComposer: true },
-        }] },
+        {
+          insert: [
+            {
+              id: 'browser-panel',
+              name: '../../plugins/browser-panel/plugin.js',
+              config: { replaceComposer: true },
+            },
+          ],
+        },
       ]);
     },
   });
