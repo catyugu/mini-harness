@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { fixture } from '../support/api-fixture.ts';
+import { expectPresent } from '../support/required.ts';
 const png =
   'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPUCIhigAEmBiSAmwMAKdYA2gR3lpgAAAAASUVORK5CYII=';
 
@@ -83,7 +84,7 @@ test('conversation edits branch the native session instead of appending and enfo
     headers,
   });
   assert.equal(replay.status, 200);
-  const snapshot = JSON.parse((await replay.text()).trim().split('\n')[0]);
+  const snapshot = JSON.parse(expectPresent((await replay.text()).trim().split('\n')[0], 'replay snapshot'));
   assert.equal(snapshot.type, 'snapshot');
   assert.match(JSON.stringify(snapshot.timeline), /Revised first/);
   assert.doesNotMatch(JSON.stringify(snapshot.timeline), /Original (first|second)/);
@@ -134,7 +135,7 @@ test('conversation edits branch the native session instead of appending and enfo
   }
   assert.equal(execution.history(session.id).leafId, after.leafId);
   assert.deepEqual(execution.queue(session.id), []);
-  const exportFile = app.runtime.ctx.harnessSessions.export([session.id])[0].log;
+  const exportFile = expectPresent(app.runtime.ctx.harnessSessions.export([session.id])[0], 'exported session').log;
   for (const message of ['Original first', 'Original second', 'Revised first'])
     assert.ok(exportFile.includes(message));
   assert.equal(

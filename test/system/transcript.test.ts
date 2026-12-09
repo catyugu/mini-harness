@@ -48,10 +48,10 @@ test('transcript commits normalize once and model context shares the immutable m
   const committed = transcriptMessage(entry)?.message;
   assert.ok(committed?.role === 'assistant');
   assert.deepEqual(committed.providerData, { normalization: 1 });
-  content[0].text = 'caller edit';
+  expectPresent(content[0], 'caller content').text = 'caller edit';
   const context = modelContext(log);
   assert.strictEqual(modelContext(log), context);
-  assert.strictEqual(context.entries[0].message, committed);
+  assert.strictEqual(context.entries[0]?.message, committed);
   assert.ok(Object.isFrozen(context.entries));
   assert.ok(Object.isFrozen(committed.content[0]));
   assert.deepEqual(committed.content, [{ type: 'text', text: 'saved' }]);
@@ -139,7 +139,7 @@ test('compaction and context edits change model context without deleting convers
       { type: 'text', text },
     ]),
   );
-  assert.equal(modelContext(log).entries[1].entryId, keep.id);
+  assert.equal(modelContext(log).entries[1]?.entryId, keep.id);
   const compacted = modelContext(log);
   log.appendAt(
     messageRecord({
@@ -218,9 +218,9 @@ test('tool execution stays auditable while accepted content is stored as a compa
   assert.throws(() => acceptToolResult(log, 'other-run', raw.id, []), /does not belong to this run/);
   const accepted = acceptToolResult(log, 'tool-run', raw.id, [{ type: 'text', text: content + ' redacted' }]);
   assert.equal(storedMessage(log, accepted)?.runId, 'tool-run');
-  assert.ok(sessions.export([id])[0].log.length < 9000, 'Original content should not be duplicated');
+  assert.ok(expectPresent(sessions.export([id])[0], 'exported session').log.length < 9000, 'Original content should not be duplicated');
   assert.equal(modelContext(log).leafId, accepted.id);
-  const before = modelMessages(log)[0];
+  const before = expectPresent(modelMessages(log)[0], 'tool result');
   assert.equal(before.role, 'toolResult');
   assert.ok(Object.isFrozen(before.content[0]));
   assert.strictEqual(modelMessages(log)[0], before);
@@ -327,7 +327,7 @@ test('fork inherits complete context, accepted tool results and original uploads
       data: 'other branch',
       attachments: [unusedId],
     },
-    log.branch()[0].id,
+    expectPresent(log.branch()[0], 'branch root').id,
     leaf.id,
   );
 
@@ -401,6 +401,7 @@ test('fork inherits complete context, accepted tool results and original uploads
 
   const live = app.runtime.ctx;
   const [exported] = live.harnessSessions.export([fork.id]);
+  assert.ok(exported);
   assert.deepEqual(exported.origin, fork.origin);
   assert.deepEqual(exported.attachments, { [contentId]: attachment.data });
   assert.deepEqual(

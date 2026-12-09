@@ -74,6 +74,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     for (const { literal, typeOnly } of moduleReferences(source)) {
       if (typeOnly) continue;
       const specifier = Object.hasOwn(imports, literal.text) ? imports[literal.text] : literal.text;
+      assert.ok(specifier);
       assert.ok(
         specifier.startsWith('.') || specifier.startsWith('/'),
         'Unbundled browser import in ' + path + ': ' + literal.text,

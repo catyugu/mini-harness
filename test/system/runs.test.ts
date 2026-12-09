@@ -244,7 +244,7 @@ test(
         event.type === 'branch' &&
         event.entries.some((entry) => entry.type === 'message' && entry.role === 'user')
       ) {
-        inputIdentities.push({ leafId: event.leafId, inputEntryId: execution.info(id)?.inputEntryId });
+        inputIdentities.push({ leafId: event.leafId, inputEntryId: expectPresent(execution.info(id), 'running execution').inputEntryId });
       }
       events.push(event);
     });
@@ -252,7 +252,9 @@ test(
     detach();
     assert.equal(executions, 0);
     assert.equal(inputIdentities.length, 1);
-    assert.equal(inputIdentities[0].inputEntryId, inputIdentities[0].leafId);
+    const [input] = inputIdentities;
+    assert.ok(input);
+    assert.equal(input.inputEntryId, input.leafId);
     const entries = events.flatMap((event) => (event.type === 'branch' ? event.entries : []));
     assert.deepEqual(
       entries.map((entry) => (entry.type === 'record' ? entry.kind : entry.role)),

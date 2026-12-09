@@ -244,9 +244,11 @@ test('foreground Shell streams live output and commits one final result', async 
     assert.deepEqual(completed.records, []);
     const results = toolRecords(completed.timeline);
     assert.equal(results.length, 1);
-    assert.equal(results[0].id, active.records[0].id);
-    assert.deepEqual(results[0].content.details, { exitCode: 0, timeoutMs: 15000 });
-    assert.match(JSON.stringify(results[0].content.content), /final-shell-output/);
+    const [result] = results;
+    assert.ok(result);
+    assert.equal(result.id, active.records[0].id);
+    assert.deepEqual(result.content.details, { exitCode: 0, timeoutMs: 15000 });
+    assert.match(JSON.stringify(result.content.content), /final-shell-output/);
   } finally {
     release();
     await work.catch(() => {});
@@ -492,7 +494,7 @@ test(
       ({ sessionId, message }) => sessionId === session.id && message !== command,
     );
     assert.equal(parentTerminals.length, 2);
-    await decideApproval(request, parentTerminals[0].id, 'session');
+    await decideApproval(request, expectPresent(parentTerminals[0], 'parent terminal approval').id, 'session');
     const stillPending = approvals.filter((approval) => !parentTerminals.includes(approval));
     assert.deepEqual((await request('/approvals')).body, stillPending);
     for (const { id } of stillPending) await decideApproval(request, id, 'deny');
@@ -575,13 +577,13 @@ test(
     const read = (terminalId: string, accept: (output: string) => boolean) =>
       readUntil(ctx, id, terminalId, ({ output }) => accept(output));
 
-    const scripts: Record<string, string> = {
+    const scripts = {
       bash: `export MH_PTY_TEST='中文'; printf 'SCOPE-%s\\n' "$MH_PTY_TEST"`,
       pwsh: "$env:MH_PTY_TEST = '中文'; [Console]::WriteLine('SCOPE-' + $env:MH_PTY_TEST)",
     };
-    scripts.powershell = scripts.pwsh;
+    const commands: Record<string, string> = { ...scripts, powershell: scripts.pwsh };
     for (const { id: shell, executable } of await shellCatalog(request)) {
-      const script = scripts[shell];
+      const script = commands[shell];
       if (!executable || !script) continue;
       const { id } = await call('terminal_open', { shell });
       if (shell !== 'bash') await read(id, (output) => /PS [^\r\n]*>/.test(output));

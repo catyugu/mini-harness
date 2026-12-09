@@ -119,11 +119,13 @@ test(
     assert.equal(titleOf(session.id), 'report.txt');
     assert.equal(observedTitles.get(session.id), 'report.txt');
     assert.equal(requests.length, 1);
-    assert.deepEqual(requests[0].model, model);
-    assert.equal(requests[0].tools, undefined);
-    assert.equal(requests[0].thinkingLevel, 'low');
+    const [first] = requests;
+    assert.ok(first);
+    assert.deepEqual(first.model, model);
+    assert.equal(first.tools, undefined);
+    assert.equal(first.thinkingLevel, 'low');
     assert.deepEqual(
-      requests[0].messages.map(({ content }) => content),
+      first.messages.map(({ content }) => content),
       [[{ type: 'text', text: 'report.txt' }]],
     );
     title('Report summary');
@@ -208,7 +210,7 @@ test(
     await sendRun(ctx, disabled.id, 'Disable title plugin', undefined, { model });
     assert.equal(requests.length, 6);
     await toggle(true);
-    assert.ok(requests[5].signal.aborted);
+    assert.ok(requests[5]?.signal.aborted);
     assert.equal(titleOf(disabled.id), 'Disable title plugin');
     await sendRun(ctx, disabled.id, 'Continue after disabling', undefined, { model });
     assert.equal(requests.length, 6);
