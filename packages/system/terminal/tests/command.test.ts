@@ -54,15 +54,9 @@ test('each stream preserves Unicode across chunks and spills complete characters
     'setTimeout(() => { process.stdout.write(bytes.subarray(2)); process.stderr.write("한글abc"); }, 30);';
   const live = { stdout: '', stderr: '' };
   const runShellCommand = createShellRunner(6, 'gbk');
-  const result = await runShellCommand(
-    execution,
-    node(code),
-    10000,
-    undefined,
-    (text, channel) => {
-      live[channel] += text;
-    },
-  );
+  const result = await runShellCommand(execution, node(code), 10000, undefined, (text, channel) => {
+    live[channel] += text;
+  });
   assert.equal(result.code, 0);
   assert.equal(result.truncated, true);
   assert.equal(result.stdout, 'a中');
@@ -89,15 +83,9 @@ test('shell decodes legacy stderr independently of UTF-8 stdout and spills decod
     'setTimeout(() => process.stderr.write(bytes.subarray(5)), 30);';
   const live = { stdout: '', stderr: '' };
   const runShellCommand = createShellRunner(10, 'gbk');
-  const result = await runShellCommand(
-    execution,
-    node(code),
-    10000,
-    undefined,
-    (text, channel) => {
-      live[channel] += text;
-    },
-  );
+  const result = await runShellCommand(execution, node(code), 10000, undefined, (text, channel) => {
+    live[channel] += text;
+  });
   assert.equal(result.code, 0);
   assert.equal(result.stdout, '中文😀');
   assert.equal(result.stderr, 'error: 系');
