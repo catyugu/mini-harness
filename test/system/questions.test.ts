@@ -132,7 +132,7 @@ test(
   { timeout: 20000 },
   async (t) => {
     const { app, request } = await fixture(t, reply);
-    await app.runtime.configuration.update({ plugins: [{ id: 'questions', config: { waitSeconds: 1 } }] });
+    await app.runtime.configuration.update([{ id: 'questions', config: { waitSeconds: 1 } }]);
     const ctx = app.runtime.ctx;
     const sessions = ctx.harnessSessions;
     const execution = ctx.harnessConversationExecution;
@@ -165,7 +165,7 @@ test(
     assert.equal((await request(forkPath)).body.batches[0].state, 'closed');
     assert.equal((await request(forkPath, 'POST', valid)).status, 409);
 
-    await app.runtime.configuration.update({ plugins: [{ id: 'questions', config: { waitSeconds: 20 } }] });
+    await app.runtime.configuration.update([{ id: 'questions', config: { waitSeconds: 20 } }]);
     execution.send(id, { message: 'Ask', origin: { source: 'user' } });
     const stopped = expectPresent(execution.currentRun(id), 'second question Run');
     await waitUntil(

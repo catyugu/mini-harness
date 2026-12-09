@@ -5,27 +5,29 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
-import type { ProfileConfiguration, ProfileEntry } from '@mini-harness/plugin-api/configuration';
+import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import { createFixturePaths, createMockProvider } from './mock-provider.ts';
 
 function webProfileFile(paths: { home: string }) {
-  return join(paths.home, 'profiles', 'web', 'cordis.yml');
+  return join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
 }
 
 function readProfile(paths: { home: string }) {
-  return parse(readFileSync(webProfileFile(paths), 'utf8')) as Partial<ProfileConfiguration> & {
-    include?: string[];
-  };
+  return parse(readFileSync(webProfileFile(paths), 'utf8')) as Array<
+    ProfileEntry & { insert?: ProfileEntry[] }
+  >;
 }
 
 export function readWebProfile(paths: { home: string }) {
-  const { plugins = [] } = readProfile(paths);
-  return { configuration: (id: string) => plugins.find((item) => item.id === id)?.config };
+  const patches = readProfile(paths);
+  return { configuration: (id: string) => [...patches].reverse().find((item) => item.id === id)?.config };
 }
 
-export function addWebProfileEntries(paths: { home: string }, plugins: ProfileEntry[]) {
-  const profile = readProfile(paths);
-  writeJson(webProfileFile(paths), { ...profile, plugins: [...(profile.plugins ?? []), ...plugins] });
+export function addWebProfileEntries(
+  paths: { home: string },
+  patches: Array<Partial<ProfileEntry> & { insert?: ProfileEntry[] }>,
+) {
+  writeJson(webProfileFile(paths), [...readProfile(paths), ...patches]);
 }
 
 async function availablePort(): Promise<number> {

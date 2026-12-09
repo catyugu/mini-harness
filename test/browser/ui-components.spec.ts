@@ -51,7 +51,7 @@ export function apply(ctx) {
 `,
       );
       addWebProfileEntries(paths, [
-        { id: 'primitive-fixture', browser: '../../plugins/primitive-fixture/web.js' },
+        { insert: [{ id: 'primitive-fixture', browser: '../../plugins/primitive-fixture/web.js' }] },
       ]);
     },
   });

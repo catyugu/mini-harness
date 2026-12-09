@@ -45,7 +45,7 @@ function approvalTool(ctx: Context, id: string) {
 
 test('Approval owns decisions, grants, expiry and cancellation without Terminal', async (t) => {
   const { app, request } = await fixture(t);
-  await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: true }] });
+  await app.runtime.configuration.update([{ id: 'terminal', disabled: true }]);
   const ctx = app.runtime.ctx;
   t.after(registerApprovalTool(ctx));
   const sessions = ctx.harnessSessions;
@@ -86,7 +86,7 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   assert.equal((await runTool(stale, 'denied', {})).state, 'denied');
   ctx.harnessConversationPermissions.set(id, 'normal');
   ctx.harnessApprovals.setMode(id, 'standard');
-  await app.runtime.configuration.update({ plugins: [{ id: 'approval', config: { timeoutMs: 50 } }] });
+  await app.runtime.configuration.update([{ id: 'approval', config: { timeoutMs: 50 } }]);
   const expired = await invoke(id, 'expired-operation');
   assert.equal(expired.state, 'denied');
   assert.match(JSON.stringify(expired.content), /approval expired/i);
@@ -106,9 +106,7 @@ test('the configured default applies only to new conversations', async (t) => {
     { signal: AbortSignal.timeout(5000) },
   );
   const approval = await pendingApproval(request);
-  await app.runtime.configuration.update({
-    plugins: [{ id: 'approval', config: { defaultMode: 'automatic' } }],
-  });
+  await app.runtime.configuration.update([{ id: 'approval', config: { defaultMode: 'automatic' } }]);
   assert.equal(ctx.harnessApprovals.getMode(existing.id), 'standard');
   await decideApproval(request, approval.id, 'once');
   assert.equal((await pending).state, 'finished');
@@ -144,9 +142,7 @@ test('the configured default applies only to new conversations', async (t) => {
   assert.deepEqual(published, [{ id: created.body.id, mode: 'standard', access: 'readOnly' }]);
   const oldFork = await sessions.fork({ sessionId: existing.id, entryId: null });
   assert.equal(ctx.harnessApprovals.getMode(oldFork.id), 'standard');
-  await app.runtime.configuration.update({
-    plugins: [{ id: 'approval', config: { defaultMode: 'standard' } }],
-  });
+  await app.runtime.configuration.update([{ id: 'approval', config: { defaultMode: 'standard' } }]);
   assert.equal(ctx.harnessApprovals.getMode(fresh.id), 'automatic');
   const fork = await sessions.fork({ sessionId: fresh.id, entryId: null });
   assert.equal(ctx.harnessApprovals.getMode(fork.id), 'automatic');

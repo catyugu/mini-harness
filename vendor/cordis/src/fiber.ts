@@ -17,6 +17,7 @@ declare module './context.ts' {
 export interface FiberEntry {
   readonly options: { id: string, inject?: Inject }
   prepare?(ctx: Context): void | Promise<void>
+  resolveConfig?(ctx: Context, config: unknown): unknown
   activate?(ctx: Context): void
 }
 
@@ -735,7 +736,8 @@ export class Fiber {
    */
   resolveConfig(config: unknown): unknown {
     const fiber = this.ctx.fiber
-    return fiber.context.waterfall('internal/config', fiber, () => config)
+    return fiber.context.waterfall('internal/config', fiber, () =>
+      fiber.entry?.resolveConfig ? fiber.entry.resolveConfig(fiber.ctx, config) : config)
   }
 
   private async _reload() {

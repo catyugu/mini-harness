@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { EntryTree, EntryOptions } from 'mini-harness/cordis';
+import { DomainError } from '@mini-harness/platform/errors';
 
 /** Persistent address in a Profile, not a runtime scope key. */
 export type ScopeAddress = `${string}:${string}`;
@@ -31,13 +32,17 @@ export async function runProfileLifecycle<T>(loader: EntryTree, work: () => Prom
 export interface ProfileConfigurationStore {
   readonly settings: ProfileConfiguration;
   assertWritable(): void;
-  update(patch: unknown, signal?: AbortSignal): Promise<void>;
-  patchConfig(path: readonly string[], fields: Record<string, unknown>, signal?: AbortSignal): Promise<void>;
+  update(patches: unknown, signal?: AbortSignal): Promise<void>;
+  remove(ids: readonly string[], signal?: AbortSignal): Promise<void>;
+  editConfig(
+    id: string,
+    edit: (current: Record<string, unknown>) => Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<void>;
 }
 
-export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'entries' | 'resources' | 'placement'>> & {
+export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'resources' | 'placement'>> & {
   id: string;
-  entries?: readonly ProfileEntry[];
   required?: boolean;
   browser?: string | false;
   browserFor?: string;
@@ -59,4 +64,12 @@ declare module 'mini-harness/cordis' {
   interface Events {
     'profile/committed'(): void;
   }
+}
+
+/** Runtime settings values are data, never executable YAML expressions. */
+export function assertData(value: unknown): void {
+  if (!value || typeof value !== 'object') return;
+  if (Object.hasOwn(value, '__jsExpr'))
+    throw new DomainError('invalid_input', 'JavaScript expressions are only allowed in local profile files');
+  for (const item of Object.values(value)) assertData(item);
 }

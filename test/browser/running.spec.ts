@@ -64,7 +64,7 @@ export function apply(ctx) {
 `,
       );
       addWebProfileEntries(paths, [
-        { id: 'stream-observer', browser: '../../plugins/stream-observer/web.js' },
+        { insert: [{ id: 'stream-observer', browser: '../../plugins/stream-observer/web.js' }] },
       ]);
     },
   });
@@ -237,14 +237,12 @@ test('an open tab recovers credentials and reconnects to the same instance after
   expect(changeTheme.ok()).toBe(true);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await host.stop();
-  const file = join(paths.home, 'profiles', 'web', 'cordis.yml');
-  const profile = parse(readFileSync(file, 'utf8')) as { plugins: ProfileEntry[] };
-  writeJson(file, {
-    ...profile,
-    plugins: profile.plugins.map((entry) =>
-      entry.id === 'theme' ? { ...entry, config: { appearance: 'dark' } } : entry,
-    ),
-  });
+  const file = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
+  const profile = parse(readFileSync(file, 'utf8')) as ProfileEntry[];
+  writeJson(
+    file,
+    profile.map((entry) => (entry.id === 'theme' ? { ...entry, config: { appearance: 'dark' } } : entry)),
+  );
   const restarted = await startIsolatedHost(paths, Number(new URL(host.url).port));
   try {
     expect(restarted.token).toBe(host.token);

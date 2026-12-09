@@ -1,0 +1,69 @@
+- insert:
+    - id: core:plugin-data
+      name: mini-harness/plugins/plugin-data
+    - id: core:profile-scopes
+      name: mini-harness/plugins/profile-scopes
+      group: true
+      config: []
+    - id: workspace
+      name: mini-harness/plugins/workspaces
+    - id: tool-policy
+      name: mini-harness/plugins/tool-policy
+    - id: approval
+      name: mini-harness/plugins/approval
+    - id: session-fs
+      name: mini-harness/plugins/session-fs
+    - id: sessions
+      name: mini-harness/plugins/sessions
+    - id: core:tasks
+      name: mini-harness/plugins/tasks
+    - id: agent
+      name: mini-harness/plugins/agent
+    - id: tool-executor
+      name: mini-harness/plugins/tool-executor
+    - id: context-management
+      name: mini-harness/plugins/context-management
+    - id: prompt
+      name: mini-harness/plugins/agent-prompt
+    - id: prompt-defaults
+      name: mini-harness/plugins/prompt-defaults
+    - id: model-store
+      name: mini-harness/plugins/model-store
+    - id: model-runtime
+      name: mini-harness/plugins/llm
+    - id: pi-adapter
+      name: mini-harness/plugins/pi-adapter
+    - id: model-selection
+      name: mini-harness/plugins/model-selection
+    - id: conversation-execution
+      name: mini-harness/plugins/conversation-execution
+    - id: run-execution
+      name: mini-harness/plugins/run-execution
+    - id: model-audit
+      name: mini-harness/plugins/model-audit
+    - id: tool-presentation
+      name: mini-harness/plugins/tool-presentation
+    - id: agent-reasoning
+      name: mini-harness/plugins/agent-reasoning
+    - id: default-conversation-title
+      name: mini-harness/plugins/default-conversation-title
+    - id: conversation-title
+      name: mini-harness/plugins/conversation-title
+    - id: recent-model
+      name: mini-harness/plugins/models
+    - id: file-access
+      name: mini-harness/plugins/file-access
+    - id: files
+      name: mini-harness/plugins/files
+    - id: skills
+      name: mini-harness/plugins/skills
+    - id: background
+      name: mini-harness/plugins/background
+    - id: subagents
+      name: mini-harness/plugins/subagents
+    - id: terminal
+      name: mini-harness/plugins/terminal
+    - id: process
+      name: mini-harness/plugins/process
+    - id: tools
+      name: mini-harness/plugins/tools

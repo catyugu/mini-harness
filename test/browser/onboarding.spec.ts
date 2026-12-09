@@ -1,6 +1,5 @@
 import { expect } from '@playwright/test';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readModelConfiguration, writeModelConfiguration } from '../support/mock-provider.ts';
 import { browserTest as test, chooseModel } from '../support/browser.ts';
 
 test('create and edit a provider, reconcile its discovered catalog, and use the saved model', async ({
@@ -10,14 +9,13 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
   const cost = { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 };
   const { host, mock, paths } = await launch({
     prepare(paths) {
-      const file = join(paths.home, 'models.json');
-      const config = JSON.parse(readFileSync(file, 'utf8'));
+      const config = readModelConfiguration(paths.home);
       Object.assign(config.providers['local-mock'].models[0], {
         compat: { requiresToolResultName: true },
         thinkingLevelMap: { high: 'high' },
         cost,
       });
-      writeFileSync(file, JSON.stringify(config));
+      writeModelConfiguration(paths.home, config);
     },
   });
   await page.setViewportSize({ width: 420, height: 780 });
@@ -78,7 +76,7 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
     .getByRole('button', { name: 'Save changes' })
     .click();
   await expect(settings.getByText('Provider saved.', { exact: true })).toBeVisible();
-  const saved = JSON.parse(readFileSync(join(paths.home, 'models.json'), 'utf8')).providers['local-mock'];
+  const saved = readModelConfiguration(paths.home).providers['local-mock'];
   expect(saved.api).toBe('google-generative-ai');
   expect(saved.models[0].cost).toEqual(cost);
   expect(saved.models[0]).not.toHaveProperty('compat');

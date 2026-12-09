@@ -12,11 +12,11 @@ test('the web Profile runs end to end with a replacement session backend', async
       new URL('../support/session-persistence.js', import.meta.url),
       join(profile, 'memory-sessions.js'),
     );
-    const file = join(profile, 'cordis.yml');
+    const file = join(profile, 'cordis.patch.yml');
     const settings = JSON.parse(readFileSync(file, 'utf8'));
-    settings.plugins.push(
+    settings.push(
       { id: 'session-fs', disabled: true },
-      { id: 'memory-sessions', module: './memory-sessions.js' },
+      { insert: [{ id: 'memory-sessions', name: './memory-sessions.js' }] },
     );
     writeFileSync(file, JSON.stringify(settings));
   });

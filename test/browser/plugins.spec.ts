@@ -41,7 +41,7 @@ export function apply(ctx) {
 `,
       );
       addWebProfileEntries(paths, [
-        { id: 'ui-example', browser: '../../plugins/ui-example/web.js' },
+        { insert: [{ id: 'ui-example', browser: '../../plugins/ui-example/web.js' }] },
         { id: 'session-helper', disabled: true },
       ]);
     },
@@ -145,8 +145,8 @@ export function apply(ctx) {
 `,
       );
       addWebProfileEntries(paths, [
-        { id: 'retry-ui', module: '../../plugins/retry-ui/plugin.mjs', disabled: true },
-        { id: 'retry-dependent', browser: '../../plugins/retry-dependent/web.js' },
+        { insert: [{ id: 'retry-ui', name: '../../plugins/retry-ui/plugin.mjs', disabled: true }] },
+        { insert: [{ id: 'retry-dependent', browser: '../../plugins/retry-dependent/web.js' }] },
       ]);
     },
   });
@@ -164,7 +164,7 @@ export function apply(ctx) {
   const retry = await fetch(host.url + '/api/settings', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plugins: [{ id: 'retry-ui', config: { ready: true } }] }),
+    body: JSON.stringify([{ id: 'retry-ui', config: { ready: true } }]),
   });
   expect(retry.status, await retry.text()).toBe(200);
   await page.getByRole('button', { name: 'New conversation' }).click();
@@ -206,11 +206,15 @@ export function apply(ctx) {
         recursive: true,
       });
       addWebProfileEntries(paths, [
-        { id: 'replace-new', browser: '../../plugins/replace-new/web.js' },
+        { insert: [{ id: 'replace-new', browser: '../../plugins/replace-new/web.js' }] },
         {
-          id: 'browser-panel',
-          module: '../../plugins/browser-panel/plugin.js',
-          config: { replaceComposer: true },
+          insert: [
+            {
+              id: 'browser-panel',
+              name: '../../plugins/browser-panel/plugin.js',
+              config: { replaceComposer: true },
+            },
+          ],
         },
       ]);
     },
@@ -242,12 +246,10 @@ export function apply(ctx) {
   const settings = await fetch(host.url + '/api/settings', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      plugins: [
-        { id: 'replace-new', disabled: true },
-        { id: 'browser-panel', disabled: true },
-      ],
-    }),
+    body: JSON.stringify([
+      { id: 'replace-new', disabled: true },
+      { id: 'browser-panel', disabled: true },
+    ]),
   });
   expect(settings.status).toBe(200);
   await expect(page.getByRole('dialog', { name: 'Example preview' })).toHaveCount(0);

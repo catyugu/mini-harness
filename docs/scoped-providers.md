@@ -11,18 +11,19 @@ At the application level, disable the existing provider and enable its replaceme
 The shipped base Profile includes `mini-harness/plugins/profile-scopes`. Include this entry in custom Profiles that use scoped composition. Declare resource groups under the scope binding Entry with the actual workspace or session ID, and use `isolate` for the services the child overrides.
 
 ```yaml
-plugins:
-  - id: core:profile-scopes
-    entries:
-      - id: workspace:0123456789abcdef0123456789abcdef
-        module: cordis:group
-        isolate: [exampleGreeting]
-        entries:
-          - id: workspace-greeting
-            module: '@example/greeting'
+- id: core:profile-scopes
+  group: true
+  config:
+    - id: workspace:0123456789abcdef0123456789abcdef
+      name: cordis:group
+      group: true
+      isolate: { exampleGreeting: true }
+      config:
+        - id: workspace-greeting
+          name: '@example/greeting'
 ```
 
-Inheritance follows application → workspace → ancestor session → session. Only the named services are masked. If an isolated replacement is unavailable, the child does not fall back to its parent; removing the isolation declaration restores inheritance. Sibling scopes are unaffected. The `entries` list follows the same Entry and layer rules as the top-level `plugins` list. See [Profiles](profiles.md#compose-bundles-and-entries).
+Inheritance follows application → workspace → ancestor session → session. Only the named services are masked. If an isolated replacement is unavailable, the child does not fall back to its parent; removing the isolation declaration restores inheritance. Sibling scopes are unaffected. The `config` list follows the same Entry and layer rules as the top-level `plugins` list. See [Profiles](profiles.md#compose-bundles-and-entries).
 
 The scope plugin binds configured resource addresses to Cordis groups. A scoped Entry's runtime ID follows its declaration path, including the scope binding Entry and resource address. Runtime ancestry follows session ownership and workspace membership. Fork provenance does not participate in scope resolution. Only configured scopes and the resource bindings they depend on are tracked. A rejected update reconciles the groups back to the accepted configuration.
 

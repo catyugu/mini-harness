@@ -1,6 +1,7 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
 import { providerId } from './provider-settings.ts';
+import { assertData } from '@mini-harness/plugin-api/configuration';
 
 export function setupAdministration(ctx: Context) {
   const changes = ctx.harnessChanges;
@@ -33,6 +34,7 @@ export function setupAdministration(ctx: Context) {
   for (const method of ['PUT', 'DELETE']) {
     ctx.harnessRoutes.register(method, '/api/providers', async ({ body, signal }) => {
       const input: unknown = await body();
+      assertData(input);
       signal.throwIfAborted();
       const store = admin();
       const id = await (method === 'PUT' ? store.saveProvider(input) : store.removeProvider(input));

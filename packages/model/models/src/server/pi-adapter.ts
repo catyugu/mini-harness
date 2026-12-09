@@ -37,12 +37,19 @@ const preferredProtocols: Readonly<Record<string, string>> = {
 export class PiLlm implements LlmAdapter {
   private readonly builtin;
   constructor(private readonly store: ModelStorePort) {
-    this.builtin = builtinModels({ credentials: store.credentials });
+    this.builtin = builtinModels({ credentials: store.credentials, authContext: this.authContext() });
+  }
+
+  private authContext() {
+    return {
+      ...defaultProviderAuthContext(),
+      env: async (name: string) => this.store.resolveReference(name),
+    };
   }
 
   registerModels() {
     const runtime = this.builtin;
-    const authContext = defaultProviderAuthContext();
+    const authContext = this.authContext();
     return this.store.registerDefaults(
       runtime.getProviders().map((provider) => {
         const models = runtime.getModels(provider.id);
@@ -112,7 +119,7 @@ export class PiLlm implements LlmAdapter {
     let runtime = this.builtin;
     if (native && provider.endpointOverride) {
       const baseUrl = provider.endpointOverride;
-      runtime = createModels({ credentials: store.credentials });
+      runtime = createModels({ credentials: store.credentials, authContext: this.authContext() });
       runtime.setProvider({
         ...native,
         baseUrl,

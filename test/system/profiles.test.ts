@@ -23,9 +23,9 @@ test('Web runs with management disabled and persists edits to the sole user laye
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const file = join(paths.home, 'profiles', 'web', 'cordis.yml');
+  const file = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
   const supplied = parse(readFileSync(file, 'utf8'));
-  supplied.plugins.push({ id: 'plugins', disabled: true });
+  supplied.push({ id: 'plugins', disabled: true });
   writeJson(file, supplied);
   const app = await bootProfile('web', paths, launch);
   try {
@@ -33,25 +33,22 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.equal(loader.get('plugins')?.fiber, undefined);
     assert.ok(app.ctx.get('harnessWeb'));
     await assert.rejects(
-      profile.update({ plugins: [{ id: 'core:transport', disabled: true }] }),
+      profile.update([{ id: 'core:transport', disabled: true }]),
       /Required plugin core:web-server is inactive/,
     );
     assert.ok(app.ctx.get('harnessWeb'));
     assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'files'));
     assert.equal(loader.get('layout'), undefined);
     assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
-    await profile.update({
-      plugins: [
-        { id: 'layout', disabled: true },
-        { id: 'file-preview', disabled: true },
-      ],
-    });
+    await profile.update([
+      { id: 'layout', disabled: true },
+      { id: 'file-preview', disabled: true },
+    ]);
     assert.ok(!app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
     const saved = parse(readFileSync(file, 'utf8'));
-    assert.deepEqual(saved.include, supplied.include);
     assert.deepEqual(
-      saved.plugins.map(({ id }: { id: string }) => id),
-      ['conversation-title', 'plugins', 'layout', 'file-preview'],
+      saved.map(({ id }: { id: string }) => id),
+      ['conversation-title', 'model-store', 'recent-model', 'plugins', 'layout', 'file-preview'],
     );
   } finally {
     await app.close();
@@ -66,19 +63,20 @@ test('Web runs with management disabled and persists edits to the sole user laye
   }
 });
 
-test('YAML includes use npm exports and declaring-file paths while CLI overrides stay temporary', async (t) => {
+test('bundle and home patches use declaration paths while CLI overrides stay temporary', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-profile-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
   ensurePaths(paths);
-  const directory = initializeProfile('custom', paths);
-  const file = join(directory, 'cordis.yml');
+  const directory = initializeProfile('custom', paths, ['profile-bundle']);
+  const file = join(directory, 'cordis.patch.yml');
   const bundle = join(directory, 'node_modules', 'profile-bundle');
-  const fragment = join(bundle, 'provider.yml');
+  const fragment = join(bundle, 'provider.patch.yml');
   writeJson(join(bundle, 'package.json'), {
     name: 'profile-bundle',
     type: 'module',
-    exports: { './default.yml': './provider.yml', './consumer': './consumer.js' },
+    exports: { './consumer': './consumer.js' },
+    miniHarness: { bundle: { patch: './provider.patch.yml' } },
   });
   writeAtomic(
     join(bundle, 'provider.mjs'),
@@ -102,44 +100,37 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
     export function apply(ctx, config) { ctx.provide('profileResult', ctx.profileValue + config.suffix); }
   `,
   );
-  writeJson(fragment, {
-    plugins: [
-      {
-        id: 'removable',
-        module: 'cordis:group',
-        isolate: ['profileValue'],
-        entries: [{ id: 'provider', module: './provider.mjs', config: { value: 'scoped' } }],
-      },
-      { id: 'consumer', module: 'profile-bundle/consumer', config: { suffix: '!' } },
-      { id: 'provider', module: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
-      { id: 'disabled', module: './disabled.mjs', disabled: true },
-      {
-        id: 'group',
-        module: 'cordis:group',
-        isolate: ['profileValue', 'profileResult'],
-        entries: [
-          { id: 'provider', module: './provider.mjs', config: { value: 'group', inheritedOnly: true } },
-          {
-            id: 'nested',
-            module: 'cordis:group',
-            entries: [{ id: 'consumer', module: 'profile-bundle/consumer', config: { suffix: '.' } }],
-          },
-        ],
-      },
-    ],
-  });
-  writeJson(file, {
-    include: ['profile-bundle/default.yml'],
-    plugins: [{ id: 'provider', config: { value: 'user' } }],
-  });
+  writeJson(fragment, [
+    {
+      insert: [
+        { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
+        { id: 'provider', name: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
+        { id: 'disabled', name: './disabled.mjs', disabled: true },
+        {
+          id: 'group',
+          name: 'cordis:group',
+          group: true,
+          isolate: { profileValue: true, profileResult: true },
+          config: [
+            { id: 'group-provider', name: './provider.mjs', config: { value: 'group', inheritedOnly: true } },
+            {
+              id: 'nested',
+              name: 'cordis:group',
+              group: true,
+              config: [{ id: 'nested-consumer', name: 'profile-bundle/consumer', config: { suffix: '.' } }],
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+  writeAtomic(file, '# user declarations\n- id: provider\n  config: { value: user }\n');
+  writeJson(join(paths.home, 'cordis.patch.yml'), [{ id: 'provider', config: { value: 'home' } }]);
   const extra = join(root, 'extra.yml');
-  writeJson(extra, { plugins: [{ id: 'provider', config: { value: 'temporary' } }] });
+  writeJson(extra, [{ id: 'provider', config: { value: 'temporary' } }]);
   const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
   try {
     assert.equal(app.ctx.get('profileResult'), 'temporary!');
-    assert.deepEqual(app.ctx.harnessProfile.settings.plugins.find(({ id }) => id === 'provider')?.config, {
-      value: 'temporary',
-    });
     const loader = app.ctx.harnessLoader;
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');
@@ -147,77 +138,202 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
     assert.equal(allowsDetachment('custom', paths), false);
     const profile = app.ctx.harnessProfile;
     await assert.rejects(
-      profile.update({ plugins: [{ id: 'provider', disabled: true }] }),
-      /CLI patch overrides plugin/,
+      profile.update([{ id: 'provider', config: { value: 'ignored' } }]),
+      /Higher patch overrides plugin/,
     );
-    await profile.update({ plugins: [{ id: 'consumer', config: { suffix: '?' } }] });
+    await assert.rejects(
+      profile.update([{ id: 'provider', config: { value: 'user' } }]),
+      /Higher patch overrides plugin/,
+    );
+    await profile.update([{ id: 'consumer', config: { suffix: '?' } }]);
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
-    const scopeEdit = { entries: [{ id: 'provider', config: { value: 'local' } }] };
-    await profile.update({ plugins: [{ id: 'removable', ...scopeEdit }] });
+    await profile.update([{ id: 'group-provider', config: { value: 'changed' } }]);
+    assert.equal(nested(), 'changed.');
+    await profile.update([{ id: 'group-provider', config: {} }]);
+    assert.equal(nested(), 'default.');
+    await profile.editConfig('group-provider', (current) => ({ ...current, note: 'edited' }));
+    const groupConfig = () =>
+      profile.settings.plugins
+        .find(({ id }) => id === 'group')
+        ?.config.find(({ id }: { id: string }) => id === 'group-provider')?.config;
+    assert.deepEqual(groupConfig(), { note: 'edited' });
+    await profile.update([{ insert: [{ id: 'local-only', name: 'cordis:group', group: true, config: [] }] }]);
+    await profile.remove(['local-only']);
     assert.equal(
-      profile.settings.plugins.find(({ id }) => id === 'removable')?.entries?.[0].module,
-      './provider.mjs',
-    );
-    assert.deepEqual(
-      parse(readFileSync(file, 'utf8')).plugins.find(({ id }: { id: string }) => id === 'removable'),
-      { id: 'removable', ...scopeEdit },
-    );
-    await profile.update({ plugins: [{ id: 'removable', remove: true }] });
-    assert.equal(
-      profile.settings.plugins.some(({ id }) => id === 'removable'),
+      profile.settings.plugins.some(({ id }) => id === 'local-only'),
       false,
     );
-    assert.equal(loader.get('removable/provider'), undefined);
-    assert.deepEqual(
-      parse(readFileSync(file, 'utf8')).plugins.find(({ id }: { id: string }) => id === 'removable'),
-      { id: 'removable', remove: true },
-    );
-    await profile.update({ plugins: [{ id: 'local-only', module: 'cordis:group' }] });
-    await profile.update({ plugins: [{ id: 'local-only', remove: true }] });
-    assert.equal(
-      parse(readFileSync(file, 'utf8')).plugins.find(({ id }: { id: string }) => id === 'local-only'),
-      undefined,
-    );
-
-    const groupConfig = () =>
-      profile.settings.plugins.find(({ id }) => id === 'group')?.entries?.find(({ id }) => id === 'provider')
-        ?.config;
-    await profile.update({
-      plugins: [{ id: 'group', entries: [{ id: 'provider', config: { value: 'changed' } }] }],
-    });
-    assert.deepEqual(groupConfig(), { value: 'changed' });
-    assert.equal(nested(), 'changed.');
-    await profile.update({ plugins: [{ id: 'group', entries: [{ id: 'provider', config: {} }] }] });
-    assert.equal(nested(), 'default.');
-    await profile.patchConfig(['group', 'provider'], { note: 'edited' });
-    assert.deepEqual(groupConfig(), { note: 'edited' });
     assert.equal(nested(), 'default.');
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
-    await profile.update({ plugins: [{ id: 'group', disabled: true }] });
-    assert.equal(loader.get('group/nested/consumer'), undefined);
+    await profile.update([{ id: 'group', disabled: true }]);
+    assert.equal(loader.get('group/nested/nested-consumer'), undefined);
     assert.equal(nested(), undefined);
+    assert.match(readFileSync(file, 'utf8'), /# user declarations/);
     assert.doesNotMatch(readFileSync(file, 'utf8'), /temporary/);
   } finally {
     await app.close();
   }
   const reopened = await bootProfile('custom', paths, launch);
   try {
-    assert.equal(reopened.ctx.get('profileResult'), 'user?');
-    assert.equal(
-      reopened.ctx.harnessProfile.settings.plugins.some(({ id }) => id === 'removable'),
-      false,
-    );
+    assert.equal(reopened.ctx.get('profileResult'), 'home?');
     assert.deepEqual(
       reopened.ctx.harnessProfile.settings.plugins
         .find(({ id }) => id === 'group')
-        ?.entries?.find(({ id }) => id === 'provider')?.config,
+        ?.config.find(({ id }: { id: string }) => id === 'group-provider')?.config,
       { note: 'edited' },
     );
   } finally {
     await reopened.close();
   }
-  writeJson(fragment, { include: ['./provider.yml'] });
-  await assert.rejects(bootProfile('custom', paths, launch), /Cyclic Profile include/);
+});
+
+test('native patches replace group children, preserve expressions and serialize configuration edits', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mini-harness-native-patch-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
+  ensurePaths(paths);
+  const directory = initializeProfile('native', paths);
+  const file = join(directory, 'cordis.patch.yml');
+  writeAtomic(
+    join(directory, 'fixture.mjs'),
+    `
+    export default function(ctx, config) {
+      ctx.provide('patchValue', config.value);
+    }
+  `,
+  );
+  writeAtomic(
+    file,
+    `# User patch
+- insert:
+    - id: group
+      name: cordis:group
+      group: true
+      config: []
+    - name: ./fixture.mjs
+      disabled: !!js "true"
+- id: group
+  insert:
+    - id: child
+      name: ./fixture.mjs
+      config:
+        value: !!js "'initial'"
+- id: child
+  name: ./fixture.mjs
+  config:
+    value: !!js "'asserted'" # Keep the expression
+- id: child
+  name: wrong-module
+  config: { value: ignored }
+`,
+  );
+  const app = await bootProfile('native', paths, launch);
+  try {
+    const { harnessProfile: profile, harnessLoader: loader } = app.ctx;
+    const value = () => loader.get('group')?.fiber?.ctx.get('patchValue');
+    assert.equal(value(), 'asserted');
+    const anonymous = profile.settings.plugins.find((row) => row.id !== 'group')?.id;
+    assert.ok(anonymous);
+    assert.equal(loader.get(anonymous)?.fiber, undefined);
+    await Promise.all([
+      profile.editConfig('child', (config) => ({ ...config, first: 1 })),
+      profile.editConfig('child', (config) => ({ ...config, second: 2 })),
+    ]);
+    const saved = readFileSync(file, 'utf8');
+    assert.match(saved, /# User patch/);
+    assert.match(saved, /!!js/);
+    assert.match(saved, /# Keep the expression/);
+    assert.match(saved, /first: 1/);
+    assert.match(saved, /second: 2/);
+    assert.equal(value(), 'asserted');
+    await profile.update([
+      {
+        id: 'group',
+        config: [{ id: 'replacement', name: './fixture.mjs', config: { value: 'replacement' } }],
+      },
+    ]);
+    assert.equal(loader.get('group/child'), undefined);
+    assert.equal(value(), 'replacement');
+    await profile.update([{ id: 'replacement', config: { value: 'updated' } }]);
+    assert.equal(value(), 'updated');
+    await profile.update([
+      { id: 'group', config: [{ id: 'child', name: './fixture.mjs', config: { value: 'reintroduced' } }] },
+    ]);
+    await profile.update([{ id: 'child', name: './fixture.mjs', config: { value: 'edited' } }]);
+    assert.equal(value(), 'edited');
+    await profile.remove(['child']);
+    assert.equal(loader.get('group/child'), undefined);
+    assert.equal(value(), undefined);
+    assert.ok(profile.settings.plugins.some(({ id }) => id === anonymous));
+  } finally {
+    await app.close();
+  }
+});
+
+test('YAML aliases are independent declarations when edited or removed', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mini-harness-alias-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
+  ensurePaths(paths);
+  const directory = initializeProfile('alias', paths);
+  const file = join(directory, 'cordis.patch.yml');
+  writeAtomic(join(directory, 'fixture.mjs'), 'export default () => {};');
+  writeAtomic(
+    file,
+    `- insert:
+    - id: original
+      name: ./fixture.mjs
+      config: &shared
+        value: !!js "'initial'"
+        untouched: 1
+    - id: consumer
+      name: ./fixture.mjs
+      config: *shared
+    - id: another
+      name: ./fixture.mjs
+      config: *shared
+    - id: group
+      name: cordis:group
+      group: true
+      config: &children
+        - id: child
+          name: ./fixture.mjs
+          config: *shared
+- id: group
+  config: *children
+`,
+  );
+  const app = await bootProfile('alias', paths, launch);
+  try {
+    const { harnessProfile: profile, harnessLoader: loader } = app.ctx;
+    const config = (id: string) => loader.get(id)?.fiber?.effectiveConfig;
+    await profile.editConfig('consumer', (raw) => ({ ...raw, untouched: 2 }));
+    assert.deepEqual(config('consumer'), { value: 'initial', untouched: 2 });
+    assert.deepEqual(config('original'), { value: 'initial', untouched: 1 });
+    assert.ok(readFileSync(file, 'utf8').includes('config: *shared'));
+    await profile.editConfig('original', (raw) => ({ ...raw, untouched: 3 }));
+    assert.deepEqual(config('original'), { value: 'initial', untouched: 3 });
+    assert.deepEqual(config('another'), { value: 'initial', untouched: 1 });
+    await profile.editConfig('child', (raw) => ({ ...raw, untouched: 4 }));
+    assert.deepEqual(config('group/child'), { value: 'initial', untouched: 4 });
+    await profile.remove(['original', 'child']);
+    assert.equal(loader.get('original'), undefined);
+    assert.equal(loader.get('group/child'), undefined);
+    assert.deepEqual(config('another'), { value: 'initial', untouched: 1 });
+    assert.match(readFileSync(file, 'utf8'), /!!js/);
+  } finally {
+    await app.close();
+  }
+  const reopened = await bootProfile('alias', paths, launch);
+  try {
+    assert.equal(reopened.ctx.harnessLoader.get('group/child'), undefined);
+    assert.deepEqual(reopened.ctx.harnessLoader.get('another')?.fiber?.effectiveConfig, {
+      value: 'initial',
+      untouched: 1,
+    });
+  } finally {
+    await reopened.close();
+  }
 });
 
 test('a third-party plugin uses tools, models and subprocesses from a Profile without Pi or Sessions', async (t) => {
@@ -229,20 +345,20 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
   });
   const directory = initializeProfile('capabilities', paths);
   writeAtomic(
-    join(directory, 'cordis.yml'),
-    `plugins:
-  - id: tasks
-    module: mini-harness/plugins/tasks
-  - id: tools
-    module: mini-harness/plugins/tools
-  - id: llm
-    module: mini-harness/plugins/llm
-  - id: process
-    module: mini-harness/plugins/process
-  - id: agent
-    module: mini-harness/plugins/agent
-  - id: consumer
-    module: ./consumer.mjs
+    join(directory, 'cordis.patch.yml'),
+    `- insert:
+    - id: tasks
+      name: mini-harness/plugins/tasks
+    - id: tools
+      name: mini-harness/plugins/tools
+    - id: llm
+      name: mini-harness/plugins/llm
+    - id: process
+      name: mini-harness/plugins/process
+    - id: agent
+      name: mini-harness/plugins/agent
+    - id: consumer
+      name: ./consumer.mjs
 `,
   );
   writeAtomic(
@@ -373,18 +489,16 @@ test('launcher exports effective and default YAML without importing plugins', (t
   const cli = (...args: string[]) =>
     execFileSync(process.execPath, ['dist/bin/mini-harness.js', ...args], { env, encoding: 'utf8' });
   const extra = join(root, 'extra.yml');
-  writeJson(extra, {
-    plugins: [
-      { id: 'git-diff', disabled: true },
-      { id: 'missing-server', module: 'not-installed-server' },
-    ],
-  });
+  writeJson(extra, [
+    { id: 'git-diff', disabled: true },
+    { insert: [{ id: 'missing-server', name: 'not-installed-server' }] },
+  ]);
   const config = cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--dump-config');
-  const gitDiff = (yaml: string) => parse(yaml).plugins.find(({ id }: { id: string }) => id === 'git-diff');
+  const gitDiff = (yaml: string) => parse(yaml).find(({ id }: { id: string }) => id === 'git-diff');
   assert.equal(gitDiff(config).disabled, true);
   assert.notEqual(gitDiff(cli('rescue', '--dump-default-config')).disabled, true);
-  assert.equal(JSON.parse(cli('--dump-config-schema')).properties.plugins.type, 'array');
-  const file = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'cordis.yml');
+  assert.equal(JSON.parse(cli('--dump-config-schema')).type, 'array');
+  const file = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'cordis.patch.yml');
   assert.doesNotMatch(readFileSync(file, 'utf8'), /git-diff/);
   writeAtomic(file, 'not: a valid layer');
   assert.throws(() => cli('rescue', '--dump-config'), /Invalid Profile configuration/);

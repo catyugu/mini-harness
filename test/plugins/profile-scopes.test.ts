@@ -16,11 +16,16 @@ import {
   tagScope,
 } from '@mini-harness/plugin-api/scopes';
 
-const scopePlugin: EntryOptions = { id: 'profile-scopes', module: 'mini-harness/plugins/profile-scopes' };
+const scopePlugin: EntryOptions = {
+  id: 'profile-scopes',
+  name: 'mini-harness/plugins/profile-scopes',
+  group: true,
+  config: [],
+};
 
 function fixture(t: TestContext, modules: Record<string, Plugin>, entries: EntryOptions[] = []) {
   const ctx = new Context();
-  const tree = new EntryTree(ctx, async ({ module }) => {
+  const tree = new EntryTree(ctx, async ({ name: module }) => {
     if (modules[module]) return { plugin: modules[module] };
     const namespace = await import(module);
     return { plugin: pluginModule(namespace) };
@@ -31,18 +36,22 @@ function fixture(t: TestContext, modules: Record<string, Plugin>, entries: Entry
     await ctx.fiber.dispose();
   });
   const root = [scopePlugin, ...entries];
-  type Groups = Record<string, { isolate?: string[]; entries?: EntryOptions[] }>;
+  type Groups = Record<string, { isolate?: Record<string, true | string>; config?: EntryOptions[] }>;
   const declaration = (groups: Groups, entries: EntryOptions[]) =>
     entries.map((entry) =>
       entry.id !== scopePlugin.id
         ? entry
         : {
             ...entry,
-            entries: Object.entries(groups).map(([id, group]) => ({
+            config: Object.entries(groups).map(([id, group]) => ({
               id: `profile-scopes/${id}`,
-              module: 'cordis:group',
+              name: 'cordis:group',
+              group: true,
               ...group,
-              entries: group.entries?.map((child) => ({ ...child, id: `profile-scopes/${id}/${child.id}` })),
+              config: (group.config ?? []).map((child) => ({
+                ...child,
+                id: `profile-scopes/${id}/${child.id}`,
+              })),
             })),
           },
     );
@@ -75,8 +84,8 @@ const greeting: Plugin.Object<{ value: string; fail?: boolean }> = {
 };
 
 const replacement = (value: string, fail = false) => ({
-  isolate: ['greeting'],
-  entries: [{ id: 'greeting', module: 'greeting', config: { value, fail } }],
+  isolate: { greeting: true as const },
+  config: [{ id: 'greeting', name: 'greeting', config: { value, fail } }],
 });
 
 test('scope groups inherit the nearest configured ancestor and roll back a failed replacement', async (t) => {
@@ -111,8 +120,8 @@ test('scope groups inherit the nearest configured ancestor and roll back a faile
       }),
     },
     [
-      { id: 'workspace', module: 'workspace' },
-      { id: 'session', module: 'session' },
+      { id: 'workspace', name: 'workspace' },
+      { id: 'session', name: 'session' },
     ],
   );
   ctx.provide('greeting', 'root');
@@ -121,7 +130,7 @@ test('scope groups inherit the nearest configured ancestor and roll back a faile
     'workspace:one': replacement('workspace'),
     'session:parent': replacement('parent'),
     'session:child': {
-      entries: [{ id: 'check', module: 'checked', config: { expected: 'parent' } }],
+      config: [{ id: 'check', name: 'checked', config: { expected: 'parent' } }],
     },
   };
   await configure(configured);
@@ -143,14 +152,14 @@ test('scope groups inherit the nearest configured ancestor and roll back a faile
   await assert.rejects(
     configure({
       ...configured,
-      'session:child': { entries: [{ id: 'check', module: 'checked', config: { expected: 'root' } }] },
+      'session:child': { config: [{ id: 'check', name: 'checked', config: { expected: 'root' } }] },
     }),
     /Wrong inherited greeting/,
   );
   await configure({ 'workspace:one': configured['workspace:one'], 'session:parent': {} });
   assert.equal(tree.get('profile-scopes/session:parent/greeting'), undefined);
   assert.equal(childContext().get('greeting'), 'workspace');
-  await configure({ 'workspace:one': { isolate: ['greeting'] } });
+  await configure({ 'workspace:one': { isolate: { greeting: true as const } } });
   assert.equal(childContext().get('greeting'), undefined);
   await configure({});
   assert.equal(childContext().get('greeting'), 'root');
@@ -162,11 +171,11 @@ test('late members and namespace owners mount configured descendants without rem
   const resources = new Map([['beta', beta]]);
   const effects: string[] = [];
   const configured = {
-    'project:alpha': { entries: [{ id: 'nested', module: 'nested' }] },
+    'project:alpha': { config: [{ id: 'nested', name: 'nested' }] },
     'project:beta': replacement('sibling'),
-    'task:child': { isolate: ['greeting'], entries: [{ id: 'local', module: 'local' }] },
+    'task:child': { isolate: { greeting: true as const }, config: [{ id: 'local', name: 'local' }] },
   };
-  const source: EntryOptions = { id: 'source', module: 'source' };
+  const source: EntryOptions = { id: 'source', name: 'source' };
   const { ctx, tree, start, configure } = fixture(
     t,
     {
@@ -250,7 +259,7 @@ test(
     const home = mkdtempSync(join(tmpdir(), 'mini-scope-lifecycle-'));
     t.after(() => rmSync(home, { recursive: true, force: true }));
     const paths = getPaths(home, { MINI_HARNESS_HOME: home });
-    const file = join(initializeProfile('test', paths), 'cordis.yml');
+    const file = join(initializeProfile('test', paths), 'cordis.patch.yml');
     const records = new Map<string, object>();
     const effects: string[] = [];
     const { ctx, tree } = fixture(
@@ -263,7 +272,7 @@ test(
         profileWriter: {
           inject: ['harnessProfile'],
           apply(owner) {
-            owner.provide('profileWriter', () => owner.harnessProfile.update({ plugins: [] }));
+            owner.provide('profileWriter', () => owner.harnessProfile.update([]));
           },
         },
         scoped: {
@@ -280,26 +289,33 @@ test(
         },
       },
       [
-        { id: 'source', module: 'source' },
-        { id: 'writer', module: 'profileWriter' },
+        { id: 'source', name: 'source' },
+        { id: 'writer', name: 'profileWriter' },
       ],
     );
-    writeJson(file, {
-      plugins: [
-        {
-          ...scopePlugin,
-          entries: [
-            { id: 'resource:one', module: 'cordis:group', entries: [{ id: 'scoped', module: 'scoped' }] },
-          ],
-        },
-        { id: 'source', module: 'source' },
-        { id: 'writer', module: 'profileWriter' },
-      ],
-    });
+    writeJson(file, [
+      {
+        insert: [
+          {
+            ...scopePlugin,
+            config: [
+              {
+                id: 'resource:one',
+                name: 'cordis:group',
+                group: true,
+                config: [{ id: 'scoped', name: 'scoped' }],
+              },
+            ],
+          },
+          { id: 'source', name: 'source' },
+          { id: 'writer', name: 'profileWriter' },
+        ],
+      },
+    ]);
     await tree.update([
       {
         id: '@profile',
-        module: 'mini-harness/plugins/profile-include',
+        name: 'mini-harness/plugins/profile-include',
         config: { file, patches: [] },
       },
     ]);

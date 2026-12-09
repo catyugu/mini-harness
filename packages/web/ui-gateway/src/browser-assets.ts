@@ -17,7 +17,7 @@ function localPath(url: string) {
   return join(realpathSync(dirname(path)), basename(path));
 }
 
-const baseProfile = localPath(import.meta.resolve('mini-harness/profiles/base.yml'));
+const baseProfile = localPath(import.meta.resolve('mini-harness/profiles/base.patch.yml'));
 export const distribution = dirname(dirname(baseProfile));
 export const distributionManifest = join(distribution, 'package.json');
 export const compiledBrowserPath = /^packages\/(?:(?!src\/)[^/]+\/)+src\/(?:browser|shared)\//;
@@ -189,13 +189,13 @@ export function browserPublication(ctx: Context) {
   const loader = ctx.harnessLoader;
   for (const plugin of plugins) {
     const id = plugin.browserFor ?? plugin.id;
-    if (plugin.disabled || plugin.browser === false || paired.has(plugin.id)) continue;
+    if (plugin.disabled === true || plugin.browser === false || paired.has(plugin.id)) continue;
     const provider = byId.get(id)!;
-    if (provider.disabled || provider.browser === false) continue;
+    if (provider.disabled === true || provider.browser === false) continue;
     const entry = loader.get(plugin.id);
-    if (plugin.module && !entry?.active) continue;
+    if (plugin.name && !entry?.active) continue;
     const owner = loader.get(id);
-    if (provider.module && !owner?.active) continue;
+    if (provider.name && !owner?.active) continue;
     try {
       const published = locateBrowser({ ...plugin, id }, entry?.module);
       if (!published) continue;

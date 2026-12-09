@@ -8,14 +8,15 @@ import { runTool } from '@mini-harness/tools/execution';
 import type { AddressInfo } from 'node:net';
 
 import { fixture } from '../support/api-fixture.ts';
-import { recentModelFile } from '../support/mock-provider.ts';
+import { fixtureProfileFile } from '../support/mock-provider.ts';
+import { parse } from 'yaml';
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish } = await fixture(t);
   const scope = '/workspaces/' + app.runtime.ctx.harnessWorkspaces.defaultId;
-  const invalidChildModel = await request('/settings', 'PATCH', {
-    plugins: [{ id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } }],
-  });
+  const invalidChildModel = await request('/settings', 'PATCH', [
+    { id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } },
+  ]);
   assert.equal(invalidChildModel.status, 400, JSON.stringify(invalidChildModel.body));
   assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
   writeFileSync(join(paths.cwd, 'note.md'), 'workspace note');
@@ -34,7 +35,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
       await request(
         scope +
           '/files/preview?path=' +
-          encodeURIComponent(join(paths.home, 'profiles', 'web', 'cordis.yml')),
+          encodeURIComponent(join(paths.home, 'profiles', 'web', 'cordis.patch.yml')),
       )
     ).status,
     403,
@@ -42,12 +43,10 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal((await request(scope + '/files/tree?path=..')).status, 403);
   assert.equal(
     (
-      await request('/settings', 'PATCH', {
-        plugins: [
-          { id: 'files', disabled: true },
-          { id: 'skills', disabled: true },
-        ],
-      })
+      await request('/settings', 'PATCH', [
+        { id: 'files', disabled: true },
+        { id: 'skills', disabled: true },
+      ])
     ).status,
     200,
   );
@@ -104,7 +103,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   );
   const bootstrap = await request('/bootstrap');
   assert.equal(JSON.stringify(bootstrap.body).includes('gui-private-key'), false);
-  assert.ok(readFileSync(join(paths.home, 'auth.json'), 'utf8').includes('gui-private-key'));
+  assert.ok(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8').includes('gui-private-key'));
   const { body: session } = await request('/sessions', 'POST', {});
   const png =
     'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPUCIhigAEmBiSAmwMAKdYA2gR3lpgAAAAASUVORK5CYII=';
@@ -178,12 +177,20 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     failObserver();
   }
   assert.deepEqual((await request('/models')).body.recent, null);
-  assert.deepEqual(JSON.parse(readFileSync(recentModelFile(paths.home), 'utf8')), model);
+  assert.deepEqual(
+    parse(readFileSync(fixtureProfileFile(paths.home), 'utf8')).find(
+      (row: { id: string }) => row.id === 'recent-model',
+    ).config.model,
+    model,
+  );
   assert.equal(
     (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),
     false,
   );
-  assert.equal(readFileSync(join(paths.home, 'auth.json'), 'utf8').includes('gui-private-key'), false);
+  assert.equal(
+    readFileSync(join(paths.home, '.credentials.yaml'), 'utf8').includes('gui-private-key'),
+    false,
+  );
   const afterHistory = await request('/sessions/' + session.id + '/history');
   assert.equal(afterHistory.status, 200);
   assert.deepEqual(afterHistory.body.timeline, history.timeline);

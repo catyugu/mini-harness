@@ -11,7 +11,7 @@ export interface CatalogProvider extends ProviderConnection {
   name: string;
   canSetKey: boolean;
   models: readonly CatalogModel[];
-  key?: string;
+  apiKeyEnv?: string;
   headers?: Record<string, string | null>;
   /** Must settle on abort, including the store's authentication deadline. */
   authStatus?(signal: AbortSignal): Promise<boolean>;
@@ -34,6 +34,7 @@ export interface ModelStorePort extends ModelSource, ProviderAdministrationPort 
   available(): Promise<ModelSummary[]>;
   requestModel(choice: ModelChoice): { provider: CatalogProvider; model: CatalogModel } | undefined;
   readonly credentials: CredentialStore;
+  resolveReference(ref: string): string | undefined;
   apiKey(provider: CatalogProvider): Promise<string | undefined>;
   registerDefaults(providers: readonly CatalogProvider[]): Promise<() => Promise<void>>;
 }

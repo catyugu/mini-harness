@@ -10,12 +10,14 @@ import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/ap
 import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Type } from 'typebox';
 import { defineTool } from '@mini-harness/tools/api';
 import { validateRequestSnapshot } from '@mini-harness/llm/api';
-import { checkpointFixture } from '../support/mock-provider.ts';
+import {
+  checkpointFixture,
+  readModelConfiguration,
+  writeModelConfiguration,
+} from '../support/mock-provider.ts';
 import { fixture } from '../support/api-fixture.ts';
 import { conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
@@ -54,7 +56,7 @@ function assertPaired(log: SessionLogPort, mock: MockProvider) {
 
 test('provider input usage calibrates requests without audit or compounding previous estimates', async (t) => {
   const { app, request } = await fixture(t, () => withUsage('Done', 1600));
-  await app.runtime.configuration.update({ plugins: [{ id: 'model-audit', disabled: true }] });
+  await app.runtime.configuration.update([{ id: 'model-audit', disabled: true }]);
   const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   for (const text of ['First', 'Second', 'Third']) await sendRun(ctx, session.id, text);
@@ -191,10 +193,9 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
       return 'Done';
     },
     (paths) => {
-      const file = join(paths.home, 'models.json');
-      const models = JSON.parse(readFileSync(file, 'utf8'));
+      const models = readModelConfiguration(paths.home);
       models.providers['local-mock'].models[0].input.push('image');
-      writeFileSync(file, JSON.stringify(models));
+      writeModelConfiguration(paths.home, models);
     },
   );
   const ctx = app.runtime.ctx;
@@ -310,9 +311,7 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   assert.equal((await request(path + '/context', 'PUT', { ...settings, targetRatio: 0.85 })).status, 400);
   assert.equal((await request(path + '/context', 'PUT', { autoCompact: false })).status, 400);
   assert.equal((await request(path + '/context', 'PUT', { ...settings, autoCompact: false })).status, 200);
-  await app.runtime.configuration.update({
-    plugins: [{ id: 'context-management', config: { triggerRatio: 0.9 } }],
-  });
+  await app.runtime.configuration.update([{ id: 'context-management', config: { triggerRatio: 0.9 } }]);
   const { body: configured } = await request(path + '/context');
   assert.equal(configured.customized, true);
   assert.deepEqual(configured.settings, { ...settings, autoCompact: false });
@@ -353,14 +352,13 @@ test('switching to a smaller window uses the configured summary model and segmen
     t,
     ({ messages }) => (summary(messages.at(-1)?.content) ? checkpointFixture : 'Done'),
     (paths) => {
-      const file = join(paths.home, 'models.json');
-      const models = JSON.parse(readFileSync(file, 'utf8'));
+      const models = readModelConfiguration(paths.home);
       const catalog = models.providers['local-mock'].models;
       catalog.push(
         { ...catalog[0], id: 'smaller', name: 'Smaller model', contextWindow: 9000 },
         { ...catalog[0], id: 'summary', name: 'Summary model', contextWindow: 5500, maxTokens: 512 },
       );
-      writeFileSync(file, JSON.stringify(models));
+      writeModelConfiguration(paths.home, models);
     },
   );
   const ctx = app.runtime.ctx;
@@ -395,10 +393,9 @@ test('request recovery offloads historical images and preserves pending input an
       return 'Done';
     },
     (paths) => {
-      const file = join(paths.home, 'models.json');
-      const models = JSON.parse(readFileSync(file, 'utf8'));
+      const models = readModelConfiguration(paths.home);
       models.providers['local-mock'].models[0].input.push('image');
-      writeFileSync(file, JSON.stringify(models));
+      writeModelConfiguration(paths.home, models);
     },
   );
   const ctx = app.runtime.ctx;
@@ -482,9 +479,7 @@ test('unloading Context Management during a manual checkpoint releases the lane 
     ]);
     assert.equal((await compact()).status, 409);
     assert.equal(ctx.harnessConversationExecution.currentRun(session.id), undefined);
-    const disabled = await request('/settings', 'PATCH', {
-      plugins: [{ id: 'context-management', disabled: true }],
-    });
+    const disabled = await request('/settings', 'PATCH', [{ id: 'context-management', disabled: true }]);
     assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
     assert.deepEqual(await running, {
       status: 503,
@@ -504,19 +499,16 @@ test('manual compaction preserves message identities and reports usage without m
     ({ messages }) =>
       summary(messages.at(-1)?.content) ? withUsage(checkpointFixture, 800) : withUsage('Done', 1600),
     (paths) => {
-      const file = join(paths.home, 'models.json');
-      const models = JSON.parse(readFileSync(file, 'utf8'));
+      const models = readModelConfiguration(paths.home);
       const catalog = models.providers[summaryModel.provider].models;
       catalog.push({ ...catalog[0], id: summaryModel.id, name: 'Summary' });
-      writeFileSync(file, JSON.stringify(models));
+      writeModelConfiguration(paths.home, models);
     },
   );
-  await app.runtime.configuration.update({
-    plugins: [
-      { id: 'context-management', config: { autoCompact: false, summaryModel } },
-      { id: 'model-audit', disabled: true },
-    ],
-  });
+  await app.runtime.configuration.update([
+    { id: 'context-management', config: { autoCompact: false, summaryModel } },
+    { id: 'model-audit', disabled: true },
+  ]);
   const { body: session } = await request('/sessions', 'POST', {});
   const compact = () => request('/sessions/' + session.id + '/compact', 'POST');
   const small = await compact();

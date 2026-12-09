@@ -93,7 +93,7 @@ test('Approval can be disabled and re-enabled independently of Terminal', async 
 
   const pending = assert.rejects(run(), { name: 'AbortError' });
   await pendingApproval(request);
-  await app.runtime.configuration.update({ plugins: [{ id: 'approval', disabled: true }] });
+  await app.runtime.configuration.update([{ id: 'approval', disabled: true }]);
   await pending;
   assert.ok(existsSync(target));
   assert.equal((await run()).state, 'finished');
@@ -104,7 +104,7 @@ test('Approval can be disabled and re-enabled independently of Terminal', async 
   ctx.harnessConversationPermissions.set(id, 'normal');
   assert.equal((await open()).state, 'finished');
 
-  await app.runtime.configuration.update({ plugins: [{ id: 'approval', disabled: false }] });
+  await app.runtime.configuration.update([{ id: 'approval', disabled: false }]);
   assert.deepEqual(await terminalResult(ctx, id, 'terminal_list'), []);
   const opening = open();
   await decideApproval(request, (await pendingApproval(request)).id, 'deny');
@@ -184,9 +184,7 @@ test('Shell preserves native workspace and environment', async (t) => {
 test('independent shell calls use one task, retain output channels and do not duplicate process output', async (t) => {
   const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
-  await app.runtime.configuration.update({
-    plugins: [{ id: 'terminal', disabled: false, config: { timeoutMs: 1000 } }],
-  });
+  await app.runtime.configuration.update([{ id: 'terminal', disabled: false, config: { timeoutMs: 1000 } }]);
   const session = await ctx.harnessSessions.create();
   ctx.harnessApprovals.setMode(session.id, 'automatic');
   seedInboxPause(ctx.harnessSessions.log(session.id));
@@ -377,16 +375,14 @@ test(
       export function apply(ctx) { ctx.provide('harnessProcess', processProvider('ordinary process')); }
     `,
     );
-    await app.runtime.configuration.update({
-      plugins: [
-        scopeComposition({
-          [scoped]: {
-            isolate: ['harnessProcess'],
-            entries: [{ id: 'pipes-only', module: '../../plugins/pipes-only/plugin.js' }],
-          },
-        }),
-      ],
-    });
+    await app.runtime.configuration.update([
+      scopeComposition({
+        [scoped]: {
+          isolate: { harnessProcess: true },
+          config: [{ id: 'pipes-only', name: '../../plugins/pipes-only/plugin.js' }],
+        },
+      }),
+    ]);
     await ctx.harnessProfileScopes.resolve(scoped);
     assert.ok(!terminalNames(ctx, id).includes('terminal_open'));
 
@@ -532,8 +528,8 @@ test(
     const other = await ctx.harnessSessions.create();
     ctx.harnessApprovals.setMode(other.id, 'automatic');
     assert.equal((await open(other.id)).state, 'finished');
-    await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: true }] });
-    await app.runtime.configuration.update({ plugins: [{ id: 'terminal', disabled: false }] });
+    await app.runtime.configuration.update([{ id: 'terminal', disabled: true }]);
+    await app.runtime.configuration.update([{ id: 'terminal', disabled: false }]);
     assert.deepEqual(await list(other.id), []);
     assert.equal((await open(other.id)).state, 'finished');
     assert.deepEqual(await list(fork.id), []);

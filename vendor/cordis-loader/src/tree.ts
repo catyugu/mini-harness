@@ -37,9 +37,17 @@ export class EntryTree {
   private tail: Promise<unknown> = Promise.resolve()
   private closed = false
   private readonly root: Entries = new Map()
+  private readonly realms = new Map<string, symbol>()
   reconciling = false
 
   constructor(readonly context: Context, private readonly resolveModule: ModuleResolver) {}
+
+  isolation(name: string, label: string) {
+    const key = JSON.stringify([name, label])
+    let realm = this.realms.get(key)
+    if (!realm) this.realms.set(key, realm = Symbol(name + '@' + label))
+    return realm
+  }
 
   get(id: string) {
     if (this.root.has(id)) return this.root.get(id)
@@ -138,10 +146,13 @@ export class EntryTree {
   private async reconcile(entries: Entries, context: Context, options: readonly EntryOptions[]) {
     const ids = new Set<string>()
     function validate(options: readonly EntryOptions[]) {
-      for (const { id, entries } of options) {
+      for (const { id, group, config } of options) {
         if (ids.has(id)) throw new Error('Duplicate loader entry ID: ' + id)
         ids.add(id)
-        if (entries) validate(entries)
+        if (group) {
+          if (!Array.isArray(config)) throw new Error('Group configuration must be an entry list: ' + id)
+          validate(config)
+        }
       }
     }
     validate(options)
@@ -157,7 +168,7 @@ export class EntryTree {
     for (const [id, entry] of entries) {
       const next = desired.get(id)
       if (next && entry.matches(next)) {
-        if (!entry.composer) this.prune(entry.children, next.entries ?? [], removed)
+        if (!entry.composer) this.prune(entry.children, next.group ? next.config : [], removed)
       } else {
         entries.delete(id)
         removed.push(entry)
@@ -166,7 +177,7 @@ export class EntryTree {
   }
 
   private readonly resolve: ModuleResolver = options =>
-    options.module === 'cordis:group' ? { plugin: group } : this.resolveModule(options)
+    options.name === 'cordis:group' ? { plugin: group } : this.resolveModule(options)
 
   private async apply(entries: Entries, context: Context, options: readonly EntryOptions[]) {
     if (context.fiber.signal.aborted) return
@@ -189,9 +200,8 @@ export class EntryTree {
   }
 
   async mountChildren(entry: Entry, owner: Context) {
-    if (entry.composer) return entry.composer(entry.options.entries ?? [], this.composition)
-    if (entry.options.module !== 'cordis:group') throw new Error('Entry has children but no composer: ' + entry.options.id)
-    await this.composition.children(owner, entry.options.entries ?? [])
+    if (entry.composer) return entry.composer(entry.entries, this.composition)
+    await this.composition.children(owner, entry.entries)
   }
 
   private failures(entries: Entries) {

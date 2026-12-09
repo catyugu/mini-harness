@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 export async function startTestProfile(paths: Paths, name: string, plugins: readonly ProfileEntry[]) {
   const directory = initializeProfile(name, paths);
-  writeJson(join(directory, 'cordis.yml'), { plugins });
+  writeJson(join(directory, 'cordis.patch.yml'), [{ insert: plugins }]);
   return bootProfile(name, paths, { interactive: false, shutdown() {} });
 }
 
@@ -51,17 +51,18 @@ export async function createMiniHarnessServer(paths: Paths) {
 export function scopeComposition(
   groups: Record<
     string,
-    { isolate?: string[]; entries?: readonly (ProfileEntry & { remove?: true })[] } | null
+    { isolate?: Record<string, true | string>; config?: readonly ProfileEntry[] } | null
   >,
 ) {
   return {
     id: 'core:profile-scopes',
-    entries: Object.entries(groups).map(([id, group]) =>
-      group === null ? { id, remove: true as const } : { id, module: 'cordis:group', ...group },
+    group: true,
+    config: Object.entries(groups).flatMap(([id, group]) =>
+      group === null ? [] : [{ id, name: 'cordis:group', group: true, config: [], ...group }],
     ),
   };
 }
 
-export function scopeDeclarations(settings: { plugins: readonly ProfileEntry[] }) {
-  return settings.plugins.find(({ id }) => id === 'core:profile-scopes')?.entries ?? [];
+export function scopeDeclarations(settings: { plugins: readonly ProfileEntry[] }): ProfileEntry[] {
+  return settings.plugins.find(({ id }) => id === 'core:profile-scopes')?.config ?? [];
 }

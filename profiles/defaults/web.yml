@@ -1,3 +1,4 @@
-include:
-  - mini-harness/profiles/base.yml
-  - mini-harness/profiles/web.yml
+bundles:
+  - mini-harness/profiles/base.patch.yml
+  - mini-harness/profiles/web.patch.yml
+detached: true

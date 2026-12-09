@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readJson, writeJson } from '@mini-harness/platform/json';
+import { readModelConfiguration, writeModelConfiguration } from '../support/mock-provider.ts';
 import {
   addWebProfileEntries,
   browserTest as test,
@@ -101,7 +101,7 @@ test('the model picker filters providers and restores an accepted choice after r
 }) => {
   const { host, mock } = await launch({
     prepare(paths) {
-      const models = readJson<any>(join(paths.home, 'models.json'), {});
+      const models = readModelConfiguration(paths.home);
       const first = models.providers['local-mock'].models[0];
       models.providers['local-mock'].models.push({
         ...first,
@@ -114,7 +114,7 @@ test('the model picker filters providers and restores an accepted choice after r
         api: 'openai-completions',
         models: [{ ...first, id: 'private-only', name: 'Private Only' }],
       };
-      writeJson(join(paths.home, 'models.json'), models);
+      writeModelConfiguration(paths.home, models);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);
@@ -230,7 +230,7 @@ export function apply(ctx) {
       );
       addWebProfileEntries(paths, [
         { id: 'conversation', disabled: true },
-        { id: 'simple-conversation', browser: '../../plugins/simple-conversation/web.js' },
+        { insert: [{ id: 'simple-conversation', browser: '../../plugins/simple-conversation/web.js' }] },
       ]);
     },
   });
@@ -271,20 +271,20 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
 
   const approvalDisabled = await page.request.patch(host.url + '/api/settings', {
     headers,
-    data: { plugins: [{ id: 'approval', disabled: true }] },
+    data: [{ id: 'approval', disabled: true }],
   });
   expect(approvalDisabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
   const approvalEnabled = await page.request.patch(host.url + '/api/settings', {
     headers,
-    data: { plugins: [{ id: 'approval', disabled: false }] },
+    data: [{ id: 'approval', disabled: false }],
   });
   expect(approvalEnabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
   const disabled = await page.request.patch(host.url + '/api/settings', {
     headers,
-    data: { plugins: [{ id: 'terminal', disabled: true }] },
+    data: [{ id: 'terminal', disabled: true }],
   });
   expect(disabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();

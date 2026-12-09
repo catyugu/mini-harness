@@ -3,21 +3,26 @@ import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import { runTool } from '@mini-harness/tools/execution';
 import assert from 'node:assert/strict';
-import { mkdirSync, renameSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { writeAtomic } from '@mini-harness/platform/json';
 import { MiniHarnessRuntime } from '../support/profile.ts';
-import { readJson, writeJson } from '@mini-harness/platform/json';
-import { createFixturePaths, createMockProvider, recentModelFile } from '../support/mock-provider.ts';
+import {
+  createFixturePaths,
+  createMockProvider,
+  fixtureProfileFile,
+  readModelConfiguration,
+  writeModelConfiguration,
+} from '../support/mock-provider.ts';
 
 test('recent main model survives child overrides and a restart through the native agent', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
-  const config = readJson<any>(join(paths.home, 'models.json'), {});
+  const config = readModelConfiguration(paths.home);
   config.providers['local-mock'].models.push({
     ...config.providers['local-mock'].models[0],
     id: 'second-model',
   });
-  writeJson(join(paths.home, 'models.json'), config);
+  writeModelConfiguration(paths.home, config);
   let runtime = new MiniHarnessRuntime(paths);
   t.after(async () => {
     await runtime.stop();
@@ -40,9 +45,9 @@ test('recent main model survives child overrides and a restart through the nativ
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   await sendRun(runtime.ctx, (await runtime.ctx.harnessSessions.create()).id, 'Use the application model');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
-  await runtime.configuration.update({
-    plugins: [{ id: 'subagents', config: { model: { provider: 'local-mock', id: 'mock-model' } } }],
-  });
+  await runtime.configuration.update([
+    { id: 'subagents', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
+  ]);
   const spawn = expectPresent(
     runtime.ctx.harnessTools
       .list({ resourceId: old.id, scope: runtime.ctx.harnessSessions.runScope(old.id) })
@@ -82,20 +87,17 @@ test('recent main model survives child overrides and a restart through the nativ
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   await sendRun(runtime.ctx, old.id, 'After restart');
   assert.equal(mock.requests.at(-1)?.model, 'mock-model');
-  await runtime.configuration.update({ plugins: [{ id: 'pi-adapter', disabled: true }] });
+  await runtime.configuration.update([{ id: 'pi-adapter', disabled: true }]);
   assert.deepEqual(runtime.ctx.harnessModelPreference.recent(), null);
 });
 
 test('a failed recent-model write does not delay accepted input or terminate execution', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
-  const file = join(paths.home, 'models.json');
-  const catalog = readJson<{ providers: Record<string, { models: { id: string }[] }> }>(file, {
-    providers: {},
-  });
+  const catalog = readModelConfiguration(paths.home);
   const models = catalog.providers['local-mock'].models;
   models.push({ ...models[0], id: 'second-model' });
-  writeJson(file, catalog);
+  writeModelConfiguration(paths.home, catalog);
   const runtime = new MiniHarnessRuntime(paths);
   t.after(async () => {
     await runtime.stop();
@@ -106,7 +108,7 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   const context = runtime.ctx;
   const { harnessSessions: registry, harnessConversationExecution: execution } = context;
   const session = await registry.create();
-  const config = recentModelFile(paths.home);
+  const config = fixtureProfileFile(paths.home);
   const old = config + '.original';
   renameSync(config, old);
   mkdirSync(config);
@@ -118,23 +120,25 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     });
     assert.equal(execution.info(session.id)?.state, 'queued');
     await execution.currentRun(session.id)?.result;
-    assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
+    await runtime.loader.idle();
+    assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'mock-model');
     await sendRun(
       context,
       (await registry.create()).id,
-      'Use the current preference despite the failed write',
+      'Use the accepted preference after the failed write',
     );
     assert.equal(execution.info(session.id)?.state, 'completed');
-    assert.equal(mock.requests.at(-1)?.model, 'second-model');
-    await context.harnessModelStore.saveProvider({
-      id: 'local-mock',
-      name: 'Local mock',
-      api: 'openai-completions',
-      baseUrl: mock.url,
-      models: [models[0]],
-    });
-    assert.equal(context.harnessModels.resolve({ provider: 'local-mock', id: 'second-model' }), undefined);
-    assert.deepEqual(context.harnessModelPreference.recent(), null);
+    assert.equal(mock.requests.at(-1)?.model, 'mock-model');
+    await assert.rejects(
+      context.harnessModelStore.saveProvider({
+        id: 'local-mock',
+        name: 'Local mock',
+        api: 'openai-completions',
+        baseUrl: mock.url,
+        models: [models[0]],
+      }),
+    );
+    assert.ok(context.harnessModels.resolve({ provider: 'local-mock', id: 'second-model' }));
   } finally {
     rmSync(config, { recursive: true, force: true });
     renameSync(old, config);
@@ -157,10 +161,83 @@ test('explicit and stored models work without the recent-model plugin', async (t
     rmSync(root, { recursive: true, force: true });
   });
   await runtime.start();
-  await runtime.configuration.update({ plugins: [{ id: 'recent-model', disabled: true }] });
+  await runtime.configuration.update([{ id: 'recent-model', disabled: true }]);
   const ctx = runtime.ctx;
   const session = await ctx.harnessSessions.create();
   const model = { provider: 'local-mock', id: 'mock-model' };
   assert.equal(await sendRun(ctx, session.id, 'Explicit', undefined, { model }), 'Mock response');
   assert.equal(await sendRun(ctx, session.id, 'Stored'), 'Mock response');
+});
+
+test('provider administration preserves expressions through edits, model reordering and restart', async (t) => {
+  const mock = await createMockProvider();
+  const { root, paths } = createFixturePaths(mock.url);
+  const config = readModelConfiguration(paths.home);
+  const models = config.providers['local-mock'].models;
+  models.push({ ...models[0], id: 'second-model', name: 'Second Model' });
+  writeModelConfiguration(paths.home, config);
+  const file = fixtureProfileFile(paths.home);
+  const source = readFileSync(file, 'utf8')
+    .replace(
+      'baseUrl: ' + mock.url,
+      'baseUrl: !!js ' + JSON.stringify(JSON.stringify(mock.url)) + ' # Keep endpoint',
+    )
+    .replace('name: Mock Model', 'name: !!js ' + JSON.stringify(JSON.stringify('Mock Model')))
+    .replace(
+      /^( +)apiKeyEnv: LOCAL_MOCK_API_KEY$/m,
+      (_, indent: string) =>
+        indent +
+        'apiKeyEnv: !!js ' +
+        JSON.stringify(JSON.stringify('LOCAL_MOCK_API_KEY')) +
+        '\n' +
+        indent +
+        'headers: !!js \'({ "X-Test": harnessCredentials.resolve("LOCAL_MOCK_API_KEY") })\'',
+    );
+  assert.equal((source.match(/!!js/g) ?? []).length, 4);
+  writeAtomic(file, source);
+  let runtime = new MiniHarnessRuntime(paths);
+  t.after(async () => {
+    await runtime.stop();
+    await mock.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  await runtime.start();
+  const store = runtime.ctx.harnessModelStore;
+  const provider = expectPresent(
+    store.providers().find(({ id }) => id === 'local-mock'),
+    'local mock',
+  );
+  await Promise.all([
+    store.saveProvider({
+      id: provider.id,
+      name: 'Renamed provider',
+      api: provider.api,
+      baseUrl: provider.baseUrl,
+      models: [...provider.models].reverse(),
+    }),
+    store.saveProvider({ id: 'openai', key: 'test-credential' }),
+  ]);
+  const saved = readFileSync(file, 'utf8');
+  assert.equal((saved.match(/!!js/g) ?? []).length, 4);
+  assert.match(saved, /# Keep endpoint/);
+  assert.doesNotMatch(saved, /local-test-only|test-credential/);
+  await runtime.stop();
+  runtime = new MiniHarnessRuntime(paths);
+  await runtime.start();
+  const reopened = expectPresent(
+    runtime.ctx.harnessModelStore.providers().find(({ id }) => id === provider.id),
+    'reopened local mock',
+  );
+  assert.equal(reopened.name, 'Renamed provider');
+  assert.deepEqual(
+    reopened.models.map(({ id, name }) => [id, name]),
+    [
+      ['second-model', 'Second Model'],
+      ['mock-model', 'Mock Model'],
+    ],
+  );
+  assert.equal(
+    await sendRun(runtime.ctx, (await runtime.ctx.harnessSessions.create()).id, 'After provider edit'),
+    'Mock response',
+  );
 });

@@ -120,7 +120,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     return 'Started';
   });
   const ctx = app.runtime.ctx;
-  await app.runtime.configuration.update({ plugins: [{ id: 'subagents', disabled: true }] });
+  await app.runtime.configuration.update([{ id: 'subagents', disabled: true }]);
   ctx.harnessTools.register({
     name: 'fixture_work',
     access: 'normal',

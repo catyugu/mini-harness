@@ -5,13 +5,13 @@ import { Service } from 'mini-harness/cordis';
 import { pluginEntryFiber } from './shared/plugin-configuration.ts';
 import { entryAddress } from './entry-address.ts';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
-import { protectLocal } from '@mini-harness/platform/local-secret';
+import { CredentialDocument } from './credentials.ts';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import type { ScopeAddress } from './configuration.ts';
 import type { PluginData, PluginSecrets } from './services.ts';
 import type { Context } from 'mini-harness/cordis';
 
-function storagePath(service: object, directory: string, name: string, secret = false) {
+function storagePath(service: object, directory: string, name: string) {
   const ctx = Service.caller(service);
   const { id, scope } = entryAddress(pluginEntryFiber(ctx));
   ctx.fiber.signal.throwIfAborted();
@@ -19,18 +19,7 @@ function storagePath(service: object, directory: string, name: string, secret = 
   const instance = scope ? createHash('sha256').update(scope).digest('hex') : 'application';
   const root = join(directory, encodeURIComponent(id), instance);
   mkdirSync(root, { recursive: true, mode: 0o700 });
-  const file = join(root, (secret ? '.' : '') + name + '.json');
-  if (secret) {
-    if (relative(root, realpathSync(root))) throw new Error('Plugin data directory was redirected');
-    const entry = lstatSync(file, { throwIfNoEntry: false });
-    if (
-      entry &&
-      (!entry.isFile() ||
-        entry.nlink !== 1 ||
-        (process.platform !== 'win32' && (entry.uid !== process.getuid?.() || (entry.mode & 0o077) !== 0)))
-    )
-      throw new Error('Invalid protected plugin data file');
-  }
+  const file = join(root, name + '.json');
   return file;
 }
 
@@ -48,37 +37,54 @@ function pluginData(directory: string): PluginData {
   });
 }
 
-function pluginSecrets(directory: string): PluginSecrets {
-  const windows = process.platform === 'win32';
+function credentialScope(scope?: ScopeAddress) {
+  return 'plugin-' + (scope ? createHash('sha256').update(scope).digest('hex') : 'application');
+}
+
+function secretKey(service: object, name: string) {
+  const ctx = Service.caller(service);
+  const { id, scope } = entryAddress(pluginEntryFiber(ctx));
+  ctx.fiber.signal.throwIfAborted();
+  if (!/^[a-z][a-z0-9-]{0,63}$/.test(name)) throw new Error('Invalid private data name');
+  return credentialScope(scope) + '/p' + createHash('sha256').update(id).digest('hex') + '-' + name;
+}
+
+function pluginSecrets(credentials: CredentialDocument): PluginSecrets {
   return Service.track({
     read(name) {
-      const value = readJson<unknown>(storagePath(this, directory, name, true), undefined);
-      if (value === undefined) return;
-      if (typeof value !== 'string') throw new Error('Invalid protected plugin data');
-      return windows ? protectLocal('Unprotect', Buffer.from(value, 'base64')).toString('utf8') : value;
+      const record = credentials.read(secretKey(this, name));
+      if (record === undefined) return;
+      if (record.kind !== 'grant' || typeof record.payload !== 'string')
+        throw new Error('Invalid plugin credential');
+      return record.payload;
     },
     write(name, value) {
       if (typeof value !== 'string' || Buffer.byteLength(value) > 16384)
-        throw new Error('Invalid protected plugin data');
-      writeJson(
-        storagePath(this, directory, name, true),
-        windows ? protectLocal('Protect', Buffer.from(value)).toString('base64') : value,
-      );
+        throw new Error('Invalid plugin credential');
+      credentials.write(secretKey(this, name), { kind: 'grant', payload: value });
     },
     remove(name) {
-      rmSync(storagePath(this, directory, name, true), { force: true });
+      credentials.write(secretKey(this, name), undefined);
     },
   });
 }
 
 export default {
   inject: ['harnessState'],
-  provide: ['harnessPluginData', 'harnessPluginSecrets'],
+  provide: ['harnessPluginData', 'harnessPluginSecrets', 'harnessCredentials'],
   apply(ctx: Context & { harnessState: { paths: Paths } }) {
     const directory = join(ctx.harnessState.paths.home, 'plugin-data');
+    const credentials = new CredentialDocument(join(ctx.harnessState.paths.home, '.credentials.yaml'));
+    ctx.provide('harnessCredentials', credentials);
     ctx.provide('harnessPluginData', pluginData(directory));
-    ctx.provide('harnessPluginSecrets', pluginSecrets(directory));
-    ctx.on('profile/scopes-forgotten', (keys) => removeScopeData(directory, keys));
+    ctx.provide('harnessPluginSecrets', pluginSecrets(credentials));
+    ctx.on('profile/scopes-forgotten', (keys) => {
+      removeScopeData(directory, keys);
+      for (const key of keys) {
+        const scope = credentialScope(key);
+        for (const id of credentials.records(scope).keys()) credentials.write(scope + '/' + id, undefined);
+      }
+    });
   },
 };
 

@@ -1,0 +1,108 @@
+- insert:
+    - id: core:transport
+      name: mini-harness/plugins/transport-runtime
+    - id: core:web-auth
+      name: mini-harness/plugins/web-authentication
+    - id: core:web-server
+      name: mini-harness/plugins/web-server
+      required: true
+      config:
+        port: 3837
+    - id: core:slots
+      browser: mini-harness/plugins/ui-slots
+    - id: theme
+      name: mini-harness/plugins/ui-theme
+    - id: core:components
+      browser: mini-harness/plugins/ui-components
+      styles:
+        - ../packages/ui/ui-components/src/browser/button.css
+        - ../packages/ui/ui-components/src/browser/field.css
+        - ../packages/ui/ui-components/src/browser/dialog.css
+        - ../packages/ui/ui-components/src/browser/feedback.css
+        - ../packages/ui/ui-components/src/browser/selection.css
+        - ../packages/ui/ui-components/src/browser/popover.css
+        - ../packages/ui/ui-components/src/browser/disclosure.css
+        - ../packages/ui/ui-components/src/browser/actions.css
+        - ../packages/ui/ui-components/src/browser/code.css
+    - id: core:markdown
+      browser: mini-harness/plugins/ui-markdown
+      styles:
+        - ../packages/ui/ui-markdown/src/browser/style.css
+        - ../packages/ui/ui-markdown/src/browser/vendor/katex.min.css
+    - id: layout
+      browser: mini-harness/plugins/ui-layout
+      styles:
+        - ../packages/ui/ui-layout/src/browser/frame.css
+        - ../packages/ui/ui-layout/src/browser/responsive.css
+        - ../packages/ui/ui-layout/src/browser/panels.css
+    - id: workspace-web
+      name: mini-harness/plugins/workspaces-web
+      browserFor: workspace
+    - id: sessions-web
+      name: mini-harness/plugins/sessions-web
+    - id: conversation-services
+      name: mini-harness/plugins/conversation-services
+    - id: conversation-execution-web
+      name: mini-harness/plugins/conversation-execution-web
+    - id: tool-policy-web
+      name: mini-harness/plugins/tool-policy-web
+      browserFor: tool-policy
+      styles: [../packages/conversation/tool-policy/src/browser/style.css]
+    - id: approval-web
+      name: mini-harness/plugins/approval-web
+      browserFor: approval
+      styles: [../packages/system/terminal/approval/src/browser/style.css]
+- id: agent-reasoning
+  browser: mini-harness/plugins/agent-reasoning-browser
+  styles: [../packages/conversation/agent-reasoning/src/browser/style.css]
+- id: agent
+  browser: mini-harness/plugins/agent-web
+  styles: [../packages/agent/agent/src/browser/style.css]
+- insert:
+    - id: context-management-web
+      name: mini-harness/plugins/context-management-web
+      browserFor: context-management
+    - id: background-web
+      name: mini-harness/plugins/background-web
+      browserFor: background
+- id: subagents
+  browser: mini-harness/plugins/subagents-browser
+  styles: [../packages/subagents/src/browser/style.css]
+- insert:
+    - id: files-web
+      name: mini-harness/plugins/files-web
+      browserFor: files
+    - id: questions
+      name: mini-harness/plugins/questions
+      browser: mini-harness/plugins/questions-web
+      styles: [../packages/questions/src/browser/style.css]
+    - id: terminal-web
+      name: mini-harness/plugins/terminal-web
+      browserFor: terminal
+      styles: [../packages/system/terminal/src/browser/style.css]
+    - id: skills-web
+      name: mini-harness/plugins/skills-web
+      browserFor: skills
+    - id: settings
+      name: mini-harness/plugins/ui-settings
+    - id: model-admin
+      name: mini-harness/plugins/ui-models
+      styles: [../packages/model/models/src/browser/style.css]
+    - id: plugins
+      name: mini-harness/plugins/ui-plugins
+    - id: core:ui
+      name: mini-harness/plugins/web-gateway
+    - id: file-preview
+      name: mini-harness/plugins/file-preview
+    - id: git-diff
+      name: mini-harness/plugins/git-diff
+    - id: conversation
+      browser: mini-harness/plugins/conversation
+      styles:
+        - ../packages/conversation/conversation/src/browser/conversation/style.css
+        - ../packages/conversation/conversation/src/browser/navigation/style.css
+        - ../packages/conversation/conversation/src/browser/workspace/style.css
+    - id: sending-mode
+      name: mini-harness/plugins/conversation-sending-mode
+    - id: session-helper
+      browser: mini-harness/plugins/session-helper

@@ -4,7 +4,7 @@ Provides the Settings dialog, contribution registry and the route for Profile ed
 
 ## Activation and public API
 
-The Web bundle enables `mini-harness/plugins/ui-settings` as `settings`. Its server half injects `harnessProfile` and `harnessRoutes`. Its browser half injects `miniLayout` and `miniSlots`. See the [Web bundle](../../profiles/web.yml).
+The Web bundle enables `mini-harness/plugins/ui-settings` as `settings`. Its server half injects `harnessProfile` and `harnessRoutes`. Its browser half injects `miniLayout` and `miniSlots`. See the [Web bundle](../../profiles/web.patch.yml).
 
 Browser plugins import [`mini-harness/ui-settings`](src/browser/api.ts):
 

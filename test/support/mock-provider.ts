@@ -1,9 +1,10 @@
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync } from 'node:fs';
+import { parse, stringify } from 'yaml';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { writeJson } from '@mini-harness/platform/json';
+import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 
 export interface MockProvider {
   url: string;
@@ -174,8 +175,20 @@ export async function createMockProvider(
   };
 }
 
-export function recentModelFile(home: string) {
-  return join(home, 'plugin-data', 'recent-model', 'application', 'recent-model.json');
+export function fixtureProfileFile(home: string) {
+  return join(home, 'profiles', 'web', 'cordis.patch.yml');
+}
+
+export function readModelConfiguration(home: string) {
+  const profile = parse(readFileSync(fixtureProfileFile(home), 'utf8'));
+  return profile.find((entry: { id: string }) => entry.id === 'model-store').config;
+}
+
+export function writeModelConfiguration(home: string, configuration: unknown) {
+  const file = fixtureProfileFile(home);
+  const profile = parse(readFileSync(file, 'utf8'));
+  profile.find((entry: { id: string }) => entry.id === 'model-store').config = configuration;
+  writeAtomic(file, stringify(profile));
 }
 
 export function createFixturePaths(mockUrl: string) {
@@ -184,12 +197,12 @@ export function createFixturePaths(mockUrl: string) {
   mkdirSync(cwd);
   const paths = getPaths(cwd, { MINI_HARNESS_HOME: join(root, 'home') });
   ensurePaths(paths);
-  writeJson(join(paths.home, 'models.json'), {
+  const configuration = {
     providers: {
       'local-mock': {
         baseUrl: mockUrl,
         api: 'openai-completions',
-        apiKey: 'local-test-only',
+        apiKeyEnv: 'LOCAL_MOCK_API_KEY',
         models: [
           {
             id: 'mock-model',
@@ -202,17 +215,30 @@ export function createFixturePaths(mockUrl: string) {
         ],
       },
     },
-  });
-  writeJson(recentModelFile(paths.home), { provider: 'local-mock', id: 'mock-model' });
-  const profile = join(paths.home, 'profiles', 'web');
-  writeJson(join(profile, 'package.json'), {
-    name: 'mini-harness-profile-web',
-    private: true,
-    type: 'module',
-  });
-  writeJson(join(profile, 'cordis.yml'), {
-    include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml'],
-    plugins: [{ id: 'conversation-title', disabled: true }],
-  });
+  };
+  writeAtomic(
+    join(paths.home, '.credentials.yaml'),
+    'version: 1\nrefs:\n  LOCAL_MOCK_API_KEY: local-test-only\n',
+  );
+  const shared = [
+    { id: 'conversation-title', disabled: true },
+    { id: 'model-store', config: configuration },
+    { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
+  ];
+  for (const name of ['web', 'headless']) {
+    const profile = join(paths.home, 'profiles', name);
+    writeJson(join(profile, 'package.json'), {
+      name: 'mini-harness-profile-' + name,
+      private: true,
+      type: 'module',
+      miniHarness: {
+        profile: {
+          bundles: ['mini-harness/profiles/base.patch.yml', 'mini-harness/profiles/' + name + '.patch.yml'],
+          detached: name === 'web',
+        },
+      },
+    });
+    writeJson(join(profile, 'cordis.patch.yml'), shared);
+  }
   return { root, paths };
 }

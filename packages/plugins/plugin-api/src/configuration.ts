@@ -84,3 +84,5 @@ function configDefaults(schema: Record<string, any>, value: any): any {
   }
   return value;
 }
+
+export { assertData } from '@mini-harness/cordis-include/profile';

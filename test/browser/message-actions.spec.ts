@@ -1,20 +1,17 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { readJson, writeJson } from '@mini-harness/platform/json';
+import { resolve } from 'node:path';
+import { readModelConfiguration, writeModelConfiguration } from '../support/mock-provider.ts';
 import { browserTest as test, chooseModel } from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
 const picture = resolve('packages/web/ui-gateway/src/assets/icon-192.png');
 
 function addVisionModel({ home }: { home: string }) {
-  const file = join(home, 'models.json');
-  const config = readJson<{ providers: { 'local-mock': { models: Record<string, unknown>[] } } }>(file, {
-    providers: { 'local-mock': { models: [] } },
-  });
+  const config = readModelConfiguration(home);
   const models = config.providers['local-mock'].models;
   models.push({ ...models[0], id: 'vision-model', input: ['text', 'image'] });
-  writeJson(file, config);
+  writeModelConfiguration(home, config);
 }
 
 test('editing and forking preserve the selected attachments', async ({ page, launch }) => {

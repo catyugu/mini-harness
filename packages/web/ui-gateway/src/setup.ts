@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
+import { assertData } from '@mini-harness/plugin-api/configuration';
 import type { BrowserProfile } from '@mini-harness/ui-runtime/bootstrap';
 import type { Context, Fiber } from 'mini-harness/cordis';
 import { eventStream } from '@mini-harness/transport/http';
@@ -53,6 +54,7 @@ export function setup(ctx: Context) {
     if (!publication.bootstrap.ui.some((entry) => entry.id === id) || !loader.get(id)?.module?.plugin.Config)
       throw new DomainError('not_found', 'Plugin settings are unavailable');
     const config: unknown = await body();
+    assertData(config);
     const fields = publicConfig(loader.get(id)?.module?.metadata);
     if (
       !config ||
@@ -61,7 +63,7 @@ export function setup(ctx: Context) {
       Object.keys(config).some((key) => !fields.includes(key))
     )
       throw new DomainError('invalid_input', 'Only public plugin settings can be edited here');
-    await ctx.harnessProfile.patchConfig([id], config as Record<string, unknown>, signal);
+    await ctx.harnessProfile.editConfig(id, (current) => ({ ...current, ...config }), signal);
     return bootstrap();
   });
   ctx.harnessRoutes.register('GET', '/api/changes', ({ response }) => {

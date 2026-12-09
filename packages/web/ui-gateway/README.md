@@ -4,7 +4,7 @@ Publishes the browser composition derived from the Profile and its active server
 
 ## Activation and endpoints
 
-The [Web Profile](../../../profiles/web.yml) enables the Gateway as `core:ui`. The [manifest](src/manifest.ts) injects the Profile, Loader, routes and revision notifications.
+The [Web Profile](../../../profiles/web.patch.yml) enables the Gateway as `core:ui`. The [manifest](src/manifest.ts) injects the Profile, Loader, routes and revision notifications.
 
 | Endpoint                          | Response                                                                                                                   |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
