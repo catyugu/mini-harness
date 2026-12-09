@@ -7,12 +7,9 @@ export interface PackedArtifact {
 
 export function parseNpmPackResult(output: string): PackedArtifact {
   const decoded: unknown = JSON.parse(output);
-  const keyed = !Array.isArray(decoded) && decoded !== null && typeof decoded === 'object';
-  const entries: [string | undefined, unknown][] = Array.isArray(decoded)
-    ? decoded.map((entry) => [undefined, entry])
-    : keyed
-      ? Object.entries(decoded)
-      : [];
+  let entries: [string | undefined, unknown][] = [];
+  if (Array.isArray(decoded)) entries = decoded.map((entry) => [undefined, entry]);
+  else if (decoded !== null && typeof decoded === 'object') entries = Object.entries(decoded);
   const [entry] = entries;
   if (entries.length !== 1 || !entry?.[1] || typeof entry[1] !== 'object')
     throw new Error('Unexpected npm pack output: expected one artifact');

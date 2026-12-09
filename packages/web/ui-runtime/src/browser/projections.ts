@@ -29,12 +29,9 @@ export class BrowserProjections implements BrowserProjectionPort {
     const updates: Promise<void>[] = [];
     for (const [domain, listeners] of this.subscribers) {
       if (event.type === 'change' && event.domain !== domain) continue;
-      const revision =
-        event.type === 'change'
-          ? event.revision
-          : Object.hasOwn(event.revisions, domain)
-            ? (event.revisions[domain] ?? 0)
-            : 0;
+      let revision = 0;
+      if (event.type === 'change') revision = event.revision;
+      else if (Object.hasOwn(event.revisions, domain)) revision = event.revisions[domain] ?? 0;
       for (const lease of listeners)
         updates.push(
           lease.owner

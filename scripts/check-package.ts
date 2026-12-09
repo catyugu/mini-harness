@@ -337,20 +337,17 @@ async function checkPackage() {
     const additional = [];
     for (const id of runtimeExamples) {
       const directory = join(examples, id);
+      let exports: string | Record<string, string> = './plugin.js';
+      if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
+      else if (id === 'browser-panel') exports = { '.': './plugin.js', './browser': './web.js' };
+      else if (id === 'workbench') exports = { './browser': './web.js' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
           name: 'mini-harness-sdk-' + id,
           version: '1.0.0',
           type: 'module',
-          exports:
-            id === 'model-provider'
-              ? { '.': './plugin.js', './transport': './transport.js' }
-              : id === 'browser-panel'
-                ? { '.': './plugin.js', './browser': './web.js' }
-                : id === 'workbench'
-                  ? { './browser': './web.js' }
-                  : './plugin.js',
+          exports,
           peerDependencies: { 'mini-harness': '^0.4.0' },
         }),
       );

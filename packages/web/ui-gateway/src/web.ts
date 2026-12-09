@@ -84,8 +84,9 @@ const plugin: Plugin.Object = {
         launch.announce?.(address);
       } else (launch.announce ?? console.log)('mini-harness listening at ' + address);
       if (open) {
-        const command =
-          process.platform === 'win32' ? 'rundll32' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+        let command = 'xdg-open';
+        if (process.platform === 'win32') command = 'rundll32';
+        else if (process.platform === 'darwin') command = 'open';
         const child = spawn(
           command,
           process.platform === 'win32' ? ['url.dll,FileProtocolHandler', address] : [address],

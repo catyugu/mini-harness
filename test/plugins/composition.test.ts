@@ -485,11 +485,9 @@ test('native file and shell tools use scoped file and process services without c
   const { app, paths, request } = await fixture(t, ({ messages }) => {
     const last = expectPresent(messages.at(-1), 'model input');
     if (last.content.startsWith('[agent ')) return 'Observed child update';
-    return last.role === 'tool'
-      ? 'Completed'
-      : last.content.startsWith('read')
-        ? { tool: 'read', args: { path: 'note.txt' } }
-        : { tool: 'shell', args: { command: 'requested command' } };
+    if (last.role === 'tool') return 'Completed';
+    if (last.content.startsWith('read')) return { tool: 'read', args: { path: 'note.txt' } };
+    return { tool: 'shell', args: { command: 'requested command' } };
   });
   writeFileSync(join(paths.cwd, 'note.txt'), 'application file');
   writeFileSync(join(paths.home, 'scoped.txt'), 'scoped file');

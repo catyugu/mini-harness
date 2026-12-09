@@ -110,21 +110,22 @@ test(
     ) {
       const cwd = join(root, 'fixture-' + name.split('/').at(-1) + '-' + version);
       mkdirSync(cwd);
+      let exports: string | Record<string, string> = './index.js';
+      if (!files['index.js']) {
+        exports = {};
+        if (files['server/entry.mjs']) exports['.'] = './server/entry.mjs';
+        if (files['web/main.js']) exports['./client'] = './web/main.js';
+        if (files['locale/en.json']) {
+          exports['./locale/en.json'] = './locale/en.json';
+          if (files['web/main.js']) exports['./client/locale/en.json'] = './locale/en.json';
+        }
+      }
       const manifest = {
         name,
         version,
         type: 'module',
         dependencies,
-        exports: files['index.js']
-          ? './index.js'
-          : {
-              ...(files['server/entry.mjs'] ? { '.': './server/entry.mjs' } : {}),
-              ...(files['web/main.js'] ? { './client': './web/main.js' } : {}),
-              ...(files['locale/en.json'] ? { './locale/en.json': './locale/en.json' } : {}),
-              ...(files['locale/en.json'] && files['web/main.js']
-                ? { './client/locale/en.json': './locale/en.json' }
-                : {}),
-            },
+        exports,
         scripts: { postinstall: "node -e \"require('node:fs').writeFileSync('installed-by-npm', 'yes')\"" },
       };
       writeJson(join(cwd, 'package.json'), manifest);

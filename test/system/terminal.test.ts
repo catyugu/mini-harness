@@ -156,12 +156,9 @@ test('Shell preserves native workspace and environment', async (t) => {
   const dialects = await shellCatalog(request);
   const available = dialects.filter(({ executable }) => executable).map(({ id }) => id);
   for (const id of available) {
-    const command =
-      id === 'cmd'
-        ? 'node -e "process.stdout.write(process.argv[1])" "中文 word"'
-        : id === 'pwsh' || id === 'powershell'
-          ? "Write-Output ('中文' + ' word')"
-          : "printf '%s %s' 中文 'word'";
+    let command = "printf '%s %s' 中文 'word'";
+    if (id === 'cmd') command = 'node -e "process.stdout.write(process.argv[1])" "中文 word"';
+    else if (id === 'pwsh' || id === 'powershell') command = "Write-Output ('中文' + ' word')";
     const output = await runTool(shell, 'dialect-' + id, { shell: id, command });
     assert.equal(output.state, 'finished', JSON.stringify(output.content));
     assert.match(toolJson(output).stdout, /中文 word/, 'Interpreter ' + id);
