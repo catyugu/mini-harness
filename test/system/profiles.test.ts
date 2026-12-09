@@ -190,12 +190,17 @@ test('native patches replace group children, preserve expressions and serialize 
   ensurePaths(paths);
   const directory = initializeProfile('native', paths);
   const file = join(directory, 'cordis.patch.yml');
-  writeAtomic(join(directory, 'fixture.mjs'), `
+  writeAtomic(
+    join(directory, 'fixture.mjs'),
+    `
     export default function(ctx, config) {
       ctx.provide('patchValue', config.value);
     }
-  `);
-  writeAtomic(file, `# User patch
+  `,
+  );
+  writeAtomic(
+    file,
+    `# User patch
 - insert:
     - id: group
       name: cordis:group
@@ -212,7 +217,8 @@ test('native patches replace group children, preserve expressions and serialize 
 - id: child
   name: wrong-module
   config: { value: ignored }
-`);
+`,
+  );
   const app = await bootProfile('native', paths, launch);
   try {
     const { harnessProfile: profile, harnessLoader: loader } = app.ctx;
@@ -231,9 +237,12 @@ test('native patches replace group children, preserve expressions and serialize 
     assert.match(saved, /first: 1/);
     assert.match(saved, /second: 2/);
     assert.equal(value(), 'initial');
-    await profile.update([{ id: 'group', config: [
-      { id: 'replacement', name: './fixture.mjs', config: { value: 'replacement' } },
-    ] }]);
+    await profile.update([
+      {
+        id: 'group',
+        config: [{ id: 'replacement', name: './fixture.mjs', config: { value: 'replacement' } }],
+      },
+    ]);
     assert.equal(loader.get('group/child'), undefined);
     assert.equal(value(), 'replacement');
     await profile.update([{ id: 'replacement', config: { value: 'updated' } }]);

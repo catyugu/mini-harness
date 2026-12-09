@@ -106,7 +106,8 @@ export function applyPatches(
   data: EntryOptions[],
   patches: PatchOptions[] | undefined,
   warn: Warn = () => {},
-  prepare: (entries: EntryOptions[], index: number, key: 'insert' | 'config') => EntryOptions[] = (entries) => entries,
+  prepare: (entries: EntryOptions[], index: number, key: 'insert' | 'config') => EntryOptions[] = (entries) =>
+    entries,
 ): PatchResult {
   data = structuredClone(data);
   const entries = new Map<string, EntryOptions>();

@@ -168,7 +168,12 @@ function readDocument(file: string, optional: boolean) {
 }
 
 /** Assign IDs only to entry lists identified by the native patch evaluator. */
-function identifyEntries(entries: ProfileEntry[], path: (string | number)[], { file, document }: Layer, used: Set<string>) {
+function identifyEntries(
+  entries: ProfileEntry[],
+  path: (string | number)[],
+  { file, document }: Layer,
+  used: Set<string>,
+) {
   const reserve = (rows: ProfileEntry[]) => {
     for (const row of rows) {
       if (row.id) used.add(row.id);
@@ -267,10 +272,15 @@ function compose(
     declared(layer).map((patch, position) => ({ layer, patch, position })),
   );
   const used = new Set<string>();
-  const { data: plugins } = applyPatches([], origins.map(({ patch }) => patch), warn, (entries, index, key) => {
-    const { layer, position } = origins[index];
-    return identifyEntries(entries, [position, key], layer, used);
-  });
+  const { data: plugins } = applyPatches(
+    [],
+    origins.map(({ patch }) => patch),
+    warn,
+    (entries, index, key) => {
+      const { layer, position } = origins[index];
+      return identifyEntries(entries, [position, key], layer, used);
+    },
+  );
   const ids = new Set<string>();
   for (const row of flatten(plugins)) {
     if (!row.id || ids.has(row.id)) throw invalid('Duplicate Profile entry ID: ' + row.id);
