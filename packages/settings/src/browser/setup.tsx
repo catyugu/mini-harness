@@ -6,7 +6,7 @@ import { SettingsRegistry } from './registry.ts';
 import type { SettingsContribution, SettingsContext } from './api.ts';
 
 interface DialogState {
-  selected?: string;
+  selected: string | undefined;
   detail: boolean;
   lifetime: AbortController;
 }

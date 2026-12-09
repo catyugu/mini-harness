@@ -144,7 +144,7 @@ export class SkillLoader {
   }
   async invocation(cwd: string, text: string) {
     const match = /(?<!\S)\/skill:([a-z0-9-]+)(?=\s|$)/.exec(text);
-    if (!match) return;
+    if (!match?.[1]) return;
     const skill = await this.load(cwd, match[1]);
     const before = text.slice(0, match.index).trimEnd();
     const after = text.slice(match.index + match[0].length).trimStart();

@@ -61,7 +61,7 @@ export function setup(ctx: Context) {
             args: dialect.command(args.command, env),
             cwd,
             env,
-            windowsVerbatimArguments: dialect.windowsVerbatimArguments,
+            ...(dialect.windowsVerbatimArguments === undefined ? {} : { windowsVerbatimArguments: dialect.windowsVerbatimArguments }),
           };
           const timeoutMs = args.timeoutMs ?? options.timeoutMs;
           assertAllowed();

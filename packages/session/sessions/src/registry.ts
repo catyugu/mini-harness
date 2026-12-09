@@ -112,7 +112,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private notify(id: string, commit?: SessionCommit) {
-    void this.ctx.parallel('session/changed', { id, commit }).catch((error) => this.ctx.logger.error(error));
+    void this.ctx.parallel('session/changed', { id, ...(commit === undefined ? {} : { commit }) }).catch((error) => this.ctx.logger.error(error));
   }
 
   list(workspaceId?: string | null) {

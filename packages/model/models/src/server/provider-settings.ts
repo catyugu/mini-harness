@@ -153,7 +153,7 @@ export function parseCustom(id: string, value: unknown): CustomConfig {
     baseUrl: endpoint(entry.baseUrl),
     models,
     ...(entry.apiKeyEnv === undefined ? {} : { apiKeyEnv: entry.apiKeyEnv }),
-    ...(headers === undefined ? {} : { headers: headers as CustomConfig['headers'] }),
+    ...(headers === undefined ? {} : { headers: headers as Record<string, string | null> }),
   };
 }
 
