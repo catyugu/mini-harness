@@ -99,19 +99,8 @@ function checkEntry(value: unknown, patch = false) {
     if (!fields.has(key) && !(patch && key === 'insert'))
       throw invalid('Invalid Profile entry field: ' + key);
   }
-  const {
-    id,
-    name,
-    group,
-    config,
-    disabled,
-    inject,
-    isolate,
-    intercept,
-    browser,
-    browserFor,
-    required,
-  } = value;
+  const { id, name, group, config, disabled, inject, isolate, intercept, browser, browserFor, required } =
+    value;
   if (id != null && (typeof id !== 'string' || !id || id.includes('/')))
     throw invalid('Invalid Profile entry ID');
   if (name != null && (typeof name !== 'string' || !name)) throw invalid('Invalid Profile plugin name');

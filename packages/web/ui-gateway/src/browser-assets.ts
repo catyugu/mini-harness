@@ -163,11 +163,7 @@ function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
     : readPluginPackage(path);
   const metadata = { ...staticMetadata, ...record(loaded?.metadata) };
   const entry = explicit ? relativePath(root, path) : metadata.browser;
-  if (
-    entry === undefined &&
-    metadata.browserDirectory === undefined &&
-    metadata.browserStyles === undefined
-  )
+  if (entry === undefined && metadata.browserDirectory === undefined && metadata.browserStyles === undefined)
     return;
   if (typeof entry !== 'string') throw new Error('Expected a browser entry for its declared assets');
   if (compiled) return compiledAssets(entry);
