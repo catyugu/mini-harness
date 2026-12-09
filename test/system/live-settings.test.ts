@@ -39,9 +39,9 @@ test('appearance, parallelism and child defaults update without interrupting a r
   await waiting;
   const original = runtime.ctx.harnessSessions.log(item.id);
   await runtime.configuration.update([
-      { id: 'theme', config: { appearance: 'dark' } },
-      { id: 'subagents', config: { maxParallel: 2 } },
-    ]);
+    { id: 'theme', config: { appearance: 'dark' } },
+    { id: 'subagents', config: { maxParallel: 2 } },
+  ]);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
   assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.maxParallel, 2);
@@ -69,9 +69,9 @@ test('appearance, parallelism and child defaults update without interrupting a r
   assert.equal(await pending, 'Done');
   const firstMessage = conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0].id;
   await runtime.configuration.update([
-      { id: 'files', disabled: true },
-      { id: 'session-helper', disabled: true },
-    ]);
+    { id: 'files', disabled: true },
+    { id: 'session-helper', disabled: true },
+  ]);
   await sendRun(runtime.ctx, item.id, 'After the policy changes');
   assert.equal(conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0].id, firstMessage);
   assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);
@@ -135,13 +135,13 @@ test(
     const other = await runtime.ctx.harnessSessions.create({ workspaceId: otherWorkspace.id });
     const workspace = `workspace:${target.workspaceId}` as const;
     const updating = runtime.configuration.update([
-        scopeComposition({
-          [workspace]: {
-            config: [{ id: 'staged', name: '../../plugins/staged/plugin.js', disabled: false }],
-          },
-          [obsoleteScope]: obsoleteConfig,
-        }),
-      ]);
+      scopeComposition({
+        [workspace]: {
+          config: [{ id: 'staged', name: '../../plugins/staged/plugin.js', disabled: false }],
+        },
+        [obsoleteScope]: obsoleteConfig,
+      }),
+    ]);
     let targetRun: Promise<string>;
     let sibling: Promise<string>;
     let deletion: Promise<string[]>;

@@ -376,13 +376,13 @@ test(
     `,
     );
     await app.runtime.configuration.update([
-        scopeComposition({
-          [scoped]: {
-            isolate: {'harnessProcess': true},
-            config: [{ id: 'pipes-only', name: '../../plugins/pipes-only/plugin.js' }],
-          },
-        }),
-      ]);
+      scopeComposition({
+        [scoped]: {
+          isolate: { harnessProcess: true },
+          config: [{ id: 'pipes-only', name: '../../plugins/pipes-only/plugin.js' }],
+        },
+      }),
+    ]);
     await ctx.harnessProfileScopes.resolve(scoped);
     assert.ok(!terminalNames(ctx, id).includes('terminal_open'));
 

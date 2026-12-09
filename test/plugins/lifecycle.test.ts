@@ -21,14 +21,18 @@ test('server plugin activation does not depend on display metadata', async (t) =
   writeFileSync(join(paths.plugins, 'invalid-metadata', 'plugin.json'), '{');
   const { configuration, loader } = app.runtime;
   await assert.rejects(
-    configuration.update([{ insert: [{ id: 'invalid-module', name: '../../plugins/invalid-module/plugin.js' }] }]),
+    configuration.update([
+      { insert: [{ id: 'invalid-module', name: '../../plugins/invalid-module/plugin.js' }] },
+    ]),
     /Expected a Cordis plugin/,
   );
   assert.equal(
     storedProfile(paths).plugins.find(({ id }) => id === 'invalid-module'),
     undefined,
   );
-  await configuration.update([{ insert: [{ id: 'invalid-metadata', name: '../../plugins/invalid-metadata/plugin.js' }] }]);
+  await configuration.update([
+    { insert: [{ id: 'invalid-metadata', name: '../../plugins/invalid-metadata/plugin.js' }] },
+  ]);
   assert.equal(loader.get('invalid-metadata')?.active, true);
 });
 
@@ -92,7 +96,9 @@ export const apply = (ctx) => {
 `,
   );
   await runtime.start();
-  await runtime.configuration.update([{ insert: [{ id: 'schema', name: '../../plugins/schema/plugin.js', disabled: false }] }]);
+  await runtime.configuration.update([
+    { insert: [{ id: 'schema', name: '../../plugins/schema/plugin.js', disabled: false }] },
+  ]);
   const item = await runtime.ctx.harnessSessions.create();
   const tool = expectPresent(
     runtime.ctx.harnessTools
@@ -170,9 +176,9 @@ export const apply = (ctx, config) => {
   }
   await runtime.start();
   await runtime.configuration.update([
-      { insert: [{ id: 'base', name: '../../plugins/base/plugin.js' }] },
-      { insert: [{ id: 'dependent', name: '../../plugins/dependent/plugin.js' }] },
-    ]);
+    { insert: [{ id: 'base', name: '../../plugins/base/plugin.js' }] },
+    { insert: [{ id: 'dependent', name: '../../plugins/dependent/plugin.js' }] },
+  ]);
   await assert.rejects(
     runtime.configuration.update([{ id: 'base', config: { fail: true } }]),
     /Partial setup failed/,
@@ -238,9 +244,9 @@ test('cyclic services stay waiting without activating either plugin', async (t) 
   }
   await runtime.start();
   await runtime.configuration.update([
-      { insert: [{ id: 'first', name: '../../plugins/first/plugin.js' }] },
-      { insert: [{ id: 'second', name: '../../plugins/second/plugin.js' }] },
-    ]);
+    { insert: [{ id: 'first', name: '../../plugins/first/plugin.js' }] },
+    { insert: [{ id: 'second', name: '../../plugins/second/plugin.js' }] },
+  ]);
   for (const id of ['first', 'second']) {
     assert.equal(runtime.loader.get(id)?.active, false);
     assert.equal(runtime.loader.get(id)?.error, undefined);
@@ -257,8 +263,8 @@ test('disabled optional builtins cannot block boot or reload because their confi
     rmSync(root, { recursive: true, force: true });
   });
   writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), [
-      ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')),
-      { id: 'subagents', disabled: true, config: { maxDepth: 100 } },
+    ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')),
+    { id: 'subagents', disabled: true, config: { maxDepth: 100 } },
   ]);
   const restored = new MiniHarnessRuntime(paths);
   t.after(() => restored.stop());
@@ -272,7 +278,9 @@ test('disabled optional builtins cannot block boot or reload because their confi
   await restored.configuration.update([{ id: 'theme', config: { appearance: 'dark' } }]);
   const conversation = await restored.ctx.harnessSessions.create();
   assert.equal(await sendRun(restored.ctx, conversation.id, 'Main agent still works'), 'Mock response');
-  await restored.configuration.update([{ id: 'subagents', disabled: false, config: { maxDepth: 2, model: null } }]);
+  await restored.configuration.update([
+    { id: 'subagents', disabled: false, config: { maxDepth: 2, model: null } },
+  ]);
   assert.ok(
     restored.ctx.harnessTools
       .list({
@@ -292,8 +300,16 @@ test('an optional plugin that fails at startup reports its state without blockin
   writeFileSync(join(folder, 'web.js'), 'export default () => {};');
   writeFileSync(join(folder, 'plugin.json'), JSON.stringify({}));
   writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), [
-      ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')),
-      { insert: [{ id: 'fails-to-start', name: '../../plugins/fails-to-start/plugin.js', browser: '../../plugins/fails-to-start/web.js', }] },
+    ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')),
+    {
+      insert: [
+        {
+          id: 'fails-to-start',
+          name: '../../plugins/fails-to-start/plugin.js',
+          browser: '../../plugins/fails-to-start/web.js',
+        },
+      ],
+    },
   ]);
   const restarted = new MiniHarnessRuntime(paths);
   t.after(async () => {
@@ -368,15 +384,15 @@ export const apply = (ctx) => {
   const scope = `session:${session.id}` as const;
   const toggle = (active: boolean) =>
     request('/settings', 'PATCH', [
-        active ? { insert: [{ id: 'drain', name: '../../plugins/drain/plugin.js' }] } : { id: 'drain', disabled: true },
-        scopeComposition({
-          [scope]: {
-            config: [
-              { id: 'scoped-drain', name: '../../plugins/scoped-drain/plugin.js', disabled: !active },
-            ],
-          },
-        }),
-      ]);
+      active
+        ? { insert: [{ id: 'drain', name: '../../plugins/drain/plugin.js' }] }
+        : { id: 'drain', disabled: true },
+      scopeComposition({
+        [scope]: {
+          config: [{ id: 'scoped-drain', name: '../../plugins/scoped-drain/plugin.js', disabled: !active }],
+        },
+      }),
+    ]);
   assert.equal((await toggle(true)).status, 200);
   await app.runtime.ctx.harnessProfileScopes.resolve(scope);
   const current = request('/extensions/drain/wait');
@@ -465,7 +481,9 @@ test('an update cannot await another Profile transaction from a live callback', 
   `,
   );
   const { configuration, loader } = app.runtime;
-  await configuration.update([{ insert: [{ id: 'reentrant', name: '../../plugins/reentrant/plugin.js', config: { value: 1 } }] }]);
+  await configuration.update([
+    { insert: [{ id: 'reentrant', name: '../../plugins/reentrant/plugin.js', config: { value: 1 } }] },
+  ]);
   await assert.rejects(
     configuration.update([{ id: 'reentrant', config: { recursive: true } }]),
     /cannot wait for its own Profile update/,
