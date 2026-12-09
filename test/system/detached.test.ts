@@ -61,7 +61,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     }).catch(() => {});
     await waitUntil(bootstrap, (response) => response?.ok === true);
     assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pid, state.pid);
-    assert.doesNotMatch(readFileSync(join(home, 'profiles', 'web', 'cordis.yml'), 'utf8'), /core:transport/);
+    assert.doesNotMatch(readFileSync(join(home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'), /core:transport/);
     assert.match((await command('status')).stdout, new RegExp(String(state.pid)));
     const otherPort = await unusedPort();
     await assert.rejects(command('--cwd', cwd, '--port', String(otherPort)), /already running/);
@@ -92,7 +92,8 @@ test('--detached supports a Profile with no Web entries', { timeout: 50000 }, as
   const profile = join(home, 'profiles', 'independent');
   mkdirSync(home, { mode: 0o700 });
   mkdirSync(profile, { recursive: true, mode: 0o700 });
-  writeFileSync(join(profile, 'cordis.yml'), 'detached: true\nplugins: []\n');
+  writeFileSync(join(profile, 'package.json'), JSON.stringify({ miniHarness: { profile: { bundles: [], detached: true } } }));
+  writeFileSync(join(profile, 'cordis.patch.yml'), '[]\n');
   const command = (...args: string[]) =>
     execute(process.execPath, [resolve('dist/bin/mini-harness.js'), ...args], {
       env: { ...process.env, MINI_HARNESS_HOME: home },
@@ -116,10 +117,8 @@ test('--detached supports a Profile with no Web entries', { timeout: 50000 }, as
     "export const inject = ['missingService']; export function apply() {}",
   );
   writeFileSync(
-    join(profile, 'cordis.yml'),
-    ['detached: true', 'plugins:', '  - id: entry', '    module: ./entry.mjs', '    required: true'].join(
-      '\n',
-    ),
+    join(profile, 'cordis.patch.yml'),
+    JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs', required: true }] }]),
   );
   await assert.rejects(command('independent', '--detached'), /Required plugin entry is inactive/);
   await assert.rejects(command('status'), { code: 1 });

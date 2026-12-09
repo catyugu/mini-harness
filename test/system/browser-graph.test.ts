@@ -26,10 +26,10 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(files);
   const filesProvider = app.runtime.loader.get('files')?.fiber;
   assert.ok(filesProvider);
-  await app.runtime.configuration.update({ plugins: [{ id: 'files-web', disabled: true }] });
+  await app.runtime.configuration.update([{ id: 'files-web', disabled: true }]);
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
   assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'files'));
-  await app.runtime.configuration.update({ plugins: [{ id: 'files-web', disabled: false }] });
+  await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
   const declaredStyle = files.styles?.[0];
   assert.ok(declaredStyle);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
@@ -80,12 +80,10 @@ test('the composed browser graph serves its runtime dependencies and excludes se
 
   assert.equal(
     (
-      await request('/settings', 'PATCH', {
-        plugins: [
+      await request('/settings', 'PATCH', [
           { id: 'files', disabled: true },
           { id: 'terminal', disabled: false },
-        ],
-      })
+        ])
     ).status,
     200,
   );
@@ -107,7 +105,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(sheet.status, 200);
   assert.match(sheet.headers.get('content-type') ?? '', /^text\/css/);
   assert.equal(
-    (await request('/settings', 'PATCH', { plugins: [{ id: 'terminal', disabled: true }] })).status,
+    (await request('/settings', 'PATCH', [{ id: 'terminal', disabled: true }])).status,
     200,
   );
   assert.equal((await fetch(base + conversationStyle)).status, 200);
@@ -119,14 +117,12 @@ test('native configuration rejects a browser settings proposal before publishing
   assert.equal(agent.status, 200);
   const saved = await request('/settings/plugins/theme', 'PATCH', { appearance: 'dark' });
   assert.equal(saved.status, 200);
-  const profileFile = join(paths.home, 'profiles', 'web', 'cordis.yml');
+  const profileFile = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
   const previous = readFileSync(profileFile, 'utf8');
-  const rejected = await request('/settings', 'PATCH', {
-    plugins: [
+  const rejected = await request('/settings', 'PATCH', [
       { id: 'theme', config: { appearance: 'light' } },
       { id: 'sending-mode', config: { messageMode: 'invalid' } },
-    ],
-  });
+    ]);
   assert.equal(rejected.status, 400);
   assert.equal(readFileSync(profileFile, 'utf8'), previous);
   assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
@@ -169,24 +165,16 @@ test('browser publication is independent of server activation and limits externa
     );
     writeFileSync(join(output, 'style.css'), 'body { color: red; }');
     writeFileSync(join(profile, 'metadata-free.mjs'), 'export function apply() {}');
-    writeFileSync(
-      join(profile, 'browser.yml'),
-      JSON.stringify({
-        plugins: [{ id: 'standalone', browser: './asset-fixture/web/standalone.mjs' }],
-      }),
-    );
-    writeFileSync(
-      join(profile, 'cordis.yml'),
-      JSON.stringify({
-        include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml', './browser.yml'],
-        plugins: [
-          ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.yml'), 'utf8')).plugins,
-          { id: 'paired', module: './asset-fixture/paired.mjs' },
-          { id: 'invalid-assets', module: './asset-fixture/server.mjs' },
-          { id: 'metadata-free', module: './metadata-free.mjs' },
-        ],
-      }),
-    );
+    const file = join(profile, 'cordis.patch.yml');
+    writeFileSync(file, JSON.stringify([
+      ...parse(readFileSync(file, 'utf8')),
+      { insert: [
+        { id: 'standalone', browser: './asset-fixture/web/standalone.mjs' },
+        { id: 'paired', name: './asset-fixture/paired.mjs' },
+        { id: 'invalid-assets', name: './asset-fixture/server.mjs' },
+        { id: 'metadata-free', name: './metadata-free.mjs' },
+      ] },
+    ]));
   });
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
@@ -208,7 +196,7 @@ test('browser publication is independent of server activation and limits externa
     assert.equal((await fetch(new URL('../local.json', base + entry.browser))).status, 404);
   }
   const standalone = published.ui.find(({ id }) => id === 'standalone')!;
-  const response = await request('/settings', 'PATCH', { plugins: [{ id: 'standalone', disabled: true }] });
+  const response = await request('/settings', 'PATCH', [{ id: 'standalone', disabled: true }]);
   assert.equal(response.status, 200);
   assert.equal((await fetch(base + standalone.browser)).status, 404);
 });

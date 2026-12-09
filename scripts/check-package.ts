@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
-import type { ProfileConfiguration, ProfileEntry } from '@mini-harness/plugin-api/configuration';
+import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import { parseNpmPackResult } from './npm-pack.ts';
 import { workspaceExport, workspacePackages } from './workspace.ts';
 import { toolRecords } from '../test/support/runs.ts';
@@ -353,27 +353,27 @@ async function checkPackage() {
       );
       additional.push({ ...packed, id });
     }
-    const webDump: ProfileConfiguration = parse(
+    const fixturePatches = parse(await readFile(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'));
+    const modelConfig = readModelConfiguration(paths.home);
+    const webDump: ProfileEntry[] = parse(
       (await cli('web', '--from-default-profile', 'web', '--dump-config')).stdout,
     );
-    assert.ok(webDump.plugins.some(({ module }) => module === 'mini-harness/plugins/web-server'));
-    const headlessDump: ProfileConfiguration = parse(
+    assert.ok(webDump.some(({ name }) => name === 'mini-harness/plugins/web-server'));
+    const headlessDump: ProfileEntry[] = parse(
       (await cli('headless', '--from-default-profile', 'headless', '--dump-config')).stdout,
     );
-    assert.ok(headlessDump.plugins.some(({ module }) => module === 'mini-harness/plugins/headless'));
+    assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/headless'));
     assert.ok(
-      headlessDump.plugins.some(({ module }) => module === 'mini-harness/plugins/conversation-execution'),
+      headlessDump.some(({ name }) => name === 'mini-harness/plugins/conversation-execution'),
     );
-    assert.ok(headlessDump.plugins.every(({ browser, id }) => !browser && id !== 'core:web-server'));
+    assert.ok(headlessDump.every(({ browser, id }) => !browser && id !== 'core:web-server'));
     const headlessHome = join(work, 'headless-home');
     await mkdir(headlessHome, { mode: 0o700 });
     await cp(join(paths.home, '.credentials.yaml'), join(headlessHome, '.credentials.yaml'));
     const headlessPatch = join(headlessHome, 'models.yml');
     await writeFile(
       headlessPatch,
-      stringify({
-        plugins: [{ id: 'model-store', config: readModelConfiguration(paths.home) }],
-      }),
+      stringify([{ id: 'model-store', config: modelConfig }]),
     );
     const headless = await cliWithHome(
       headlessHome,
@@ -407,28 +407,21 @@ async function checkPackage() {
     const profileManifest = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
     assert.ok(profileManifest.dependencies[pluginPack.name]);
     await access(join(profileDirectory, 'node_modules', pluginPack.name, 'plugin.js'));
-    const profileFile = join(profileDirectory, 'cordis.yml');
-    const template: { include: string[]; plugins: ProfileEntry[] } = parse(
-      await readFile(profileFile, 'utf8'),
-    );
-    await writeFile(
-      profileFile,
-      stringify({
-        include: template.include,
-        plugins: [
-          ...template.plugins,
-          { id: 'session-fs', disabled: true },
-          { id: persistence, module: './' + persistence + '.js' },
-          { id: 'task-notes', module: pluginPack.name, browser: pluginPack.name + '/browser' },
-          ...additional.map(({ id, name }) => {
-            if (id === 'browser-panel')
-              return { id, module: name, browser: name + '/browser', config: { replaceComposer: true } };
-            if (id === 'workbench') return { id, browser: name + '/browser', disabled: true };
-            return { id, module: name, disabled: true };
-          }),
-        ],
-      }),
-    );
+    const profileFile = join(profileDirectory, 'cordis.patch.yml');
+    await writeFile(profileFile, stringify([
+      ...fixturePatches,
+      { id: 'session-fs', disabled: true },
+      { insert: [
+        { id: persistence, name: './' + persistence + '.js' },
+        { id: 'task-notes', name: pluginPack.name, browser: pluginPack.name + '/browser' },
+        ...additional.map(({ id, name }) => {
+          if (id === 'browser-panel')
+            return { id, name, browser: name + '/browser', config: { replaceComposer: true } };
+          if (id === 'workbench') return { id, browser: name + '/browser', disabled: true };
+          return { id, name, disabled: true };
+        }),
+      ] },
+    ]));
     const port = await availablePort();
     const launch = await cli('--detached', '--cwd', paths.cwd, '--port', String(port));
     assert.match(launch.stdout, /started independently/);
@@ -533,42 +526,35 @@ async function checkPackage() {
     assert.equal(prompt.status, 'output', JSON.stringify(prompt));
     assert.ok(prompt.revision > 0);
     assert.equal((await runTerminal(terminalClosePrompt + terminal.id)).status, 'closed');
-    await configure({ plugins: [{ id: 'terminal', disabled: true }] });
-    await configure({
-      plugins: [
+    await configure([{ id: 'terminal', disabled: true }]);
+    await configure([
         scopeComposition({
           [scope]: {
-            isolate: ['harnessRunExecution'],
-            entries: [{ id: 'run-strategy', module: 'mini-harness-sdk-run-strategy' }],
+            isolate: { harnessRunExecution: true },
+            config: [{ id: 'run-strategy', name: 'mini-harness-sdk-run-strategy' }],
           },
         }),
-      ],
-    });
+      ]);
     const scopedRun = await runIn(scopedId, { message: 'Installed run strategy' });
     assert.match(scopedRun, /Scoped echo: Installed run strategy/);
     assert.match(scopedRun, /Echo complete/);
-    await configure({
-      plugins: [
+    await configure([
         { id: 'model-provider', disabled: false },
         scopeComposition({
           [scope]: {
-            isolate: [],
-            entries: [
-              { id: 'run-strategy', remove: true },
-              { id: 'model-transport', module: 'mini-harness-sdk-model-provider/transport' },
+            isolate: {},
+            config: [
+              { id: 'model-transport', name: 'mini-harness-sdk-model-provider/transport' },
             ],
           },
         }),
-      ],
-    });
+      ]);
     assert.match(
       await runIn(scopedId, { message: 'Override adapter', model: { provider: 'example', id: 'echo' } }),
       /Scoped model transport/,
     );
     if (process.argv.includes('--browser')) {
-      await configure({
-        plugins: [scopeComposition({ [scope]: null }), { id: 'model-provider', disabled: true }],
-      });
+      await configure([scopeComposition({ [scope]: null }), { id: 'model-provider', disabled: true }]);
       await runIn(scopedId, {
         message: 'Select the mock model for the browser',
         model: { provider: 'local-mock', id: 'mock-model' },
@@ -591,14 +577,12 @@ async function checkPackage() {
           )
           .toBe(true);
         await replacement.fill('Preserve this draft');
-        await configure({
-          plugins: [
+        await configure([
             { id: 'browser-panel', disabled: true },
             { id: 'conversation', disabled: true },
             { id: 'layout', disabled: true },
             { id: 'workbench', disabled: false },
-          ],
-        });
+          ]);
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
         const workbench = page.getByRole('textbox', { name: 'Workbench input' });
         await expect(workbench).toHaveValue('Preserve this draft');
