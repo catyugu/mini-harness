@@ -31,7 +31,10 @@ test('attachments enforce encoding, format and byte limits without creating file
   assert.doesNotMatch(prepared.text, /An attached note/);
   const [header, ...index] = prepared.text.split('\n');
   assert.equal(header, 'Attachments (upload order):');
-  assert.deepEqual(index.map((line) => JSON.parse(line)), prepared.original.attachments);
+  assert.deepEqual(
+    index.map((line) => JSON.parse(line)),
+    prepared.original.attachments,
+  );
   assert.throws(
     () => prepareInput('a', [{ name: 'fake.png', mimeType: 'image/png', data: 'eA==' }]),
     /Invalid image/,

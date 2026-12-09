@@ -264,15 +264,17 @@ test('unbound conversations can read committed attachments without workspace too
   const list = (id: string) => tools.list({ resourceId: id, scope: sessions.runScope(id) });
   const read = list(session.id).find(({ name }) => name === 'read');
   assert.ok(read);
-  assert.ok(!list(session.id).some(({ name }) => ['write', 'edit', 'ls', 'find', 'grep', 'shell'].includes(name)));
-  await assert.rejects(runTool(read, 'path', { path: 'note.txt' }), /Conversation workspace not found/);
-  await assert.rejects(
-    runTool(read, 'ambiguous', { path: 'note.txt', attachmentId }),
-    /Specify exactly one/,
+  assert.ok(
+    !list(session.id).some(({ name }) => ['write', 'edit', 'ls', 'find', 'grep', 'shell'].includes(name)),
   );
+  await assert.rejects(runTool(read, 'path', { path: 'note.txt' }), /Conversation workspace not found/);
+  await assert.rejects(runTool(read, 'ambiguous', { path: 'note.txt', attachmentId }), /Specify exactly one/);
   const { body: sibling } = await request('/sessions', 'POST', { workspaceId: null });
   const siblingRead = list(sibling.id).find(({ name }) => name === 'read');
   assert.ok(siblingRead);
-  await assert.rejects(runTool(siblingRead, 'foreign-upload', { attachmentId }), /Missing uploaded attachment/);
+  await assert.rejects(
+    runTool(siblingRead, 'foreign-upload', { attachmentId }),
+    /Missing uploaded attachment/,
+  );
   assert.equal((await request('/sessions/delete', 'POST', { ids: [session.id, sibling.id] })).status, 200);
 });

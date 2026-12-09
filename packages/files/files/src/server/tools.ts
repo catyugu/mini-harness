@@ -57,7 +57,9 @@ export const fileTools = {
       label: 'Read',
       description:
         'Read UTF-8 text or an image. Specify exactly one of path (requires a workspace) or attachmentId (a committed upload in this conversation). Text offsets are 1-based line numbers.',
-      metadata: { guidance: ['Read files by absolute or workspace-relative path, or uploaded attachment ID'] },
+      metadata: {
+        guidance: ['Read files by absolute or workspace-relative path, or uploaded attachment ID'],
+      },
       parameters: Type.Object(
         {
           path: Type.Optional(pathSchema),

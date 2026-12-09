@@ -45,7 +45,8 @@ export function setup(ctx: Context) {
         const { root, workspaceId } = workspace(id);
         return bind({
           cwd: root,
-          access: () => rootedFileAccess(access(caller), root, { exclude: (path) => containsPath(state, path) }),
+          access: () =>
+            rootedFileAccess(access(caller), root, { exclude: (path) => containsPath(state, path) }),
           explicit: () => explicitFileReader(access(caller), root),
           changed: () => ctx.emit('workspace/files-changed', workspaceId),
         });
