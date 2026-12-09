@@ -315,7 +315,7 @@ export function createMessageView(
       return node;
     }
 
-    function record(entry: LiveRecord) {
+    const record = (entry: LiveRecord) => {
       const render = extensions.recordRenderer(entry.plugin, entry.kind);
       const node = retain('record:' + entry.id, render, (previous) => {
         if (previous) remove(previous);
@@ -344,7 +344,7 @@ export function createMessageView(
       });
       recordUpdates.get(node)!(entry);
       return node;
-    }
+    };
 
     function renderPart(
       part: Extract<ReturnType<typeof groupHistory>[number], { type: 'turn' }>['parts'][number],

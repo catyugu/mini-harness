@@ -39,9 +39,21 @@ const selection = Type.Object(
 );
 const answers = Type.Array(Type.Union([Type.Null(), selection]), { maxItems: 12 });
 
+const outcome = Type.Union([
+  Type.Object({ status: Type.Literal('pending') }, strict),
+  Type.Object({ status: Type.Literal('answered'), reply: Type.String() }, strict),
+]);
+
+export type QuestionOutcome = Static<typeof outcome>;
 export type Question = Static<typeof question>;
 /** Null means the user explicitly skipped this question. */
 export type Answer = Static<typeof answers>[number];
+
+export function readOutcome(text: string): QuestionOutcome {
+  const value: unknown = JSON.parse(text);
+  if (!Check(outcome, value)) throw new Error('Invalid question outcome');
+  return value;
+}
 
 export function validQuestion({ text, selection, recommended, options }: Question) {
   return (

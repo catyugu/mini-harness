@@ -4,7 +4,7 @@ import type { SessionEntry } from '@mini-harness/sessions/log-api';
 import type { RunInfo, QueueEntry } from '@mini-harness/conversation-execution/api';
 import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
 import { callKey, type QuestionBatch, toolName } from '../shared/questions.ts';
-import { readQuestions } from '../shared/schema.ts';
+import { readOutcome, readQuestions } from '../shared/schema.ts';
 
 export const replyOwner = 'questions';
 
@@ -60,12 +60,17 @@ export function projectQuestions(
       const key = callKey({ runId, callId: message.toolCallId });
       const batch = batches.get(key);
       if (!batch || batch.state === 'answered') continue;
-      const status = message.state === 'finished' ? message.details?.status : undefined;
-      if (status === 'answered') {
-        const reply = message.content[0]?.type === 'text' ? message.content[0].text : '';
-        batches.set(key, { ...batch, state: 'answered', reply });
+      if (message.state !== 'finished') {
+        batches.set(key, { ...batch, state: 'closed' });
+        continue;
+      }
+      const [part] = message.content;
+      if (message.content.length !== 1 || part?.type !== 'text') throw new Error('Invalid question outcome content');
+      const outcome = readOutcome(part.text);
+      if (outcome.status === 'answered') {
+        batches.set(key, { ...batch, state: 'answered', reply: outcome.reply });
       } else {
-        const pending = status === 'pending' && (settlements.has(runId) || activeRun === runId);
+        const pending = settlements.has(runId) || activeRun === runId;
         batches.set(key, { ...batch, state: pending ? 'pending' : 'closed' });
       }
     }

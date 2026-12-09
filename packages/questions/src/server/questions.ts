@@ -4,18 +4,12 @@ import type {} from '@mini-harness/transport/routes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
 import { callKey, type QuestionsSnapshot, toolName } from '../shared/questions.ts';
-import { parameters, readAnswers, validQuestion, type Answer, type Question } from '../shared/schema.ts';
+import { parameters, readAnswers, validQuestion, type Answer, type Question, type QuestionOutcome } from '../shared/schema.ts';
 import { projectQuestions, questionRecord, replyOwner } from './projection.ts';
 
-const pendingResult = JSON.stringify({
-  status: 'pending',
-  message: 'The user may answer later. Continue independent work while waiting.',
-});
-
-const result = (status: 'pending' | 'answered', text: string): ToolResult => ({
+const result = (outcome: QuestionOutcome): ToolResult => ({
   state: 'finished',
-  details: { status },
-  content: [{ type: 'text', text }],
+  content: [{ type: 'text', text: JSON.stringify(outcome) }],
 });
 
 function formatReply(questions: Question[], answers: Answer[]) {
@@ -74,7 +68,7 @@ export function setupQuestions(ctx: Context) {
         clearTimeout(timer);
         signal.removeEventListener('abort', abort);
         if (signal.aborted) reject(signal.reason);
-        else resolve(reply === undefined ? result('pending', pendingResult) : result('answered', reply));
+        else resolve(result(reply === undefined ? { status: 'pending' } : { status: 'answered', reply }));
         notify();
       };
       const abort = () => finish();
@@ -94,7 +88,7 @@ export function setupQuestions(ctx: Context) {
         access: 'always',
         label: 'Ask user',
         description:
-          'Ask the user a batch of multiple-choice questions with recommended options. A pending result means the user may answer in a later message.',
+          'Ask the user a batch of multiple-choice questions with recommended options. Returns a JSON outcome. If pending, the user may answer later; continue independent work while waiting.',
         parameters,
         async execute(args, { callId, executionId, signal }) {
           if (!args.questions.every(validQuestion))

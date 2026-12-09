@@ -343,7 +343,6 @@ test('foreground tool records preserve replay and detail boundaries when present
         async execute(_args, { update }) {
           update({
             content: [{ type: 'text', text: 'Progress' }],
-            details: { internal: 'private-progress' },
           });
           await hold;
           update({ content: [{ type: 'text', text: 'Progress after unload' }] });
@@ -351,7 +350,6 @@ test('foreground tool records preserve replay and detail boundaries when present
             state: 'finished',
             content: [{ type: 'text', text: 'Result' }],
             displayDetails: { count: 1 },
-            details: { internal: 'private-final' },
           };
         },
       }),
@@ -368,7 +366,6 @@ test('foreground tool records preserve replay and detail boundaries when present
     const active = (await request('/sessions/' + id + '/history')).body;
     assert.equal(active.records.length, 1);
     assert.match(JSON.stringify(active.records[0]), /Progress/);
-    assert.doesNotMatch(JSON.stringify(active), /private-progress/);
     await app.runtime.configuration.update({ plugins: [{ id: 'tool-presentation', disabled: true }] });
     t.after(
       ctx.on('conversation/tool-projection', ({ content }) => {
@@ -384,14 +381,13 @@ test('foreground tool records preserve replay and detail boundaries when present
     assert.equal(result.id, active.records[0].id);
     assert.deepEqual(result.content.arguments, { query: 'example' });
     assert.deepEqual(result.content.details, { count: 1 });
-    assert.doesNotMatch(JSON.stringify(saved), /private-final/);
     assert.deepEqual(result.content.content, [{ type: 'text', text: 'Result' }]);
     assert.deepEqual(
       events.flatMap((event) => (event.type === 'branch' ? toolRecords(event.entries) : [])),
       [result],
     );
     assert.deepEqual(saved.records, []);
-    assert.doesNotMatch(JSON.stringify(events), /private-(?:progress|final)|Progress after unload/);
+    assert.doesNotMatch(JSON.stringify(events), /Progress after unload/);
   } finally {
     finish();
     await work.catch(() => {});

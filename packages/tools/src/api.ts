@@ -8,15 +8,12 @@ import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 
 export interface ToolUpdate {
   content?: (TextPart | ImagePart)[];
-  details?: Record<string, unknown>;
 }
 export interface ToolResult {
   content: (TextPart | ImagePart)[];
   /** Compact description for consumers that display or retain the result separately. */
   summary?: string;
   state: ToolResultState;
-  /** Server-only metadata for domain consumers. */
-  details?: Record<string, unknown>;
   /** Compact, explicitly public presentation metadata. */
   displayDetails?: Record<string, unknown>;
   elapsedMs?: number;

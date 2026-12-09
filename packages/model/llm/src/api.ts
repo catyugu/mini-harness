@@ -119,8 +119,6 @@ export interface NativeToolMessage {
   readonly content: readonly (TextPart | ImagePart)[];
   readonly timestamp: number;
   readonly state: ToolResultState;
-  /** Server-only metadata for domain consumers. */
-  readonly details?: Readonly<Record<string, unknown>>;
   /** Compact, explicitly public presentation metadata. */
   readonly displayDetails?: Readonly<Record<string, unknown>>;
   readonly elapsedMs?: number;
