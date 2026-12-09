@@ -19,7 +19,7 @@ import type { ConversationExecutionPort } from 'mini-harness/conversation-execut
 import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
 import type { PromptPort } from 'mini-harness/agent/prompt';
 import type { ToolDefinition } from 'mini-harness/tools';
-import type { ModelCatalogPort } from 'mini-harness/models';
+import type { ModelCatalogPort } from 'mini-harness/llm';
 import type { RoutePort } from 'mini-harness/transport';
 declare module 'mini-harness/cordis' {
   interface Context {

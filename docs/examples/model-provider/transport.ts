@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ModelCatalogPort } from 'mini-harness/models';
+import type { ModelCatalogPort } from 'mini-harness/llm';
 
 export const inject = ['harnessModels'];
 

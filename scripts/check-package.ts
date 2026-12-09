@@ -208,7 +208,7 @@ async function checkPackage() {
       import type { ProcessPort } from 'mini-harness/process';
       import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
       import type { InputContext } from 'mini-harness/conversation-execution/events';
-      import type { ModelSelectionPolicy } from 'mini-harness/models';
+      import type { ModelSelectionPolicy } from 'mini-harness/llm/selection';
       import type { ComponentType } from 'react';
       import type { SlotViewProps } from 'mini-harness/ui-slots';
       import type { ComposerModel } from 'mini-harness/conversation/composer';

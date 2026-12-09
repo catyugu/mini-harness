@@ -35,7 +35,7 @@ In a runtime handler, wait for the requested address to settle before using its 
 import type { Context } from 'mini-harness/cordis';
 import type { ScopeAddress } from 'mini-harness/configuration';
 import type { ModelChoice } from 'mini-harness/llm/vocabulary';
-import type { ModelCatalogPort } from 'mini-harness/models';
+import type { ModelCatalogPort } from 'mini-harness/llm';
 
 export async function resolveModel(
   ctx: Context,

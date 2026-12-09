@@ -4,14 +4,14 @@ Models owns model discovery, the default provider and credential store, and the 
 
 ## Model contributions
 
-[`mini-harness/models`](src/server/api.ts) exposes `ModelSource`, `ModelCatalogPort` and `ModelPreference`. A source lists discoverable models and resolves a choice together with its capabilities; optional `available()` can wait for asynchronous availability information. [`mini-harness/models/catalog`](src/shared/catalog.ts) defines catalog and capability records.
+[`mini-harness/llm`](../llm/src/api.ts) exposes `ModelSource` and `ModelCatalogPort`. A source lists discoverable models and resolves a choice together with its capabilities; optional `available()` can wait for asynchronous availability information. [`mini-harness/models/catalog`](src/shared/catalog.ts) defines catalog and capability records.
 
 Inject `harnessModels` and register a source with its matching [LLM adapter](../llm/README.md):
 
 ```ts
 import type { Context } from 'mini-harness/cordis';
 import type { LlmAdapter } from 'mini-harness/llm';
-import type { ModelSource } from 'mini-harness/models';
+import type { ModelSource } from 'mini-harness/llm';
 
 export function registerProvider(ctx: Context, source: ModelSource, adapter: LlmAdapter) {
   ctx.harnessModels.register(source, adapter);
@@ -38,9 +38,9 @@ Saved keys belong to the DSH-style `.credentials.yaml` credential document (`ver
 
 ## Model selection and preferences
 
-[`mini-harness/models/selection`](src/server/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
+[`mini-harness/llm/selection`](../llm/src/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
 
-The `model-selection` entry provides `harnessModelSelection` through `ModelSelectionPolicy` from `mini-harness/models`. Selection prefers explicit options, then the selected branch's model, then the application preference. The policy returns the resolved model binding and thinking level, or a reason why the selection is unavailable. Conversation Execution consumes this policy rather than owning it.
+The `model-selection` entry provides `harnessModelSelection` through `ModelSelectionPolicy` from `mini-harness/llm/selection`. Selection prefers explicit options, then the selected branch's model, then the application preference. The policy returns the resolved model binding and thinking level, or a reason why the selection is unavailable. Conversation Execution consumes this policy rather than owning it.
 
 The optional `harnessModelPreference` tracks the recent application choice. It observes `runs/input-accepted` and remembers the effective model only for an explicit user selection; inherited choices and programmatic inputs do not overwrite it. The browser reads the current preference, which the plugin persists as its native Config. The catalog publishes source and adapter changes directly. The preference is available only while its selected model resolves in the application catalog; transient catalog changes do not erase a user choice. Observation failures are logged without failing the committed operation. A rejected preference update leaves the previous accepted choice and does not fail an accepted run.
 
