@@ -1,11 +1,14 @@
 // Adapted from DSH vendor/loader/src/config/utils.ts (da0d9842537f4ce472691d53ad9467eaa5a0b0a8).
-// eslint-disable-next-line no-new-func
-/** Evaluate a JavaScript expression against a loader context scope. */
-export const evaluate = new Function('ctx', 'expr', `
-  with (ctx) {
-    return eval(expr)
-  }
-`) as ((ctx: object, expr: string) => any)
+/** Evaluate trusted local YAML only when an expression is encountered. */
+export function evaluate(ctx: object, expr: string) {
+  // The browser also imports the loader under a CSP that forbids dynamic code.
+  // eslint-disable-next-line no-new-func
+  return new Function('ctx', 'expr', `
+    with (ctx) {
+      return eval(expr)
+    }
+  `)(ctx, expr)
+}
 
 /** Recursively replace YAML `!!js` expression nodes with evaluated values. */
 export function interpolate(ctx: object, value: any): any {
