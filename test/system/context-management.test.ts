@@ -251,6 +251,7 @@ test('context overflow repairs the current request and leaves raw tool results r
     if (calls === 2 && !overflowed) {
       overflowed = true;
       assert.match(last?.content ?? '', /Tool output shortened/);
+      assert.doesNotMatch(last?.content ?? '', /(?:private|display) metadata marker/);
       return { overflow: 'context' };
     }
     if (last?.content === 'Read back the full diagnostic') {
@@ -269,7 +270,12 @@ test('context overflow repairs the current request and leaves raw tool results r
         parameters: Type.Object({}),
         async execute() {
           calls++;
-          return { state: 'finished', content: [{ type: 'text', text: payload }] };
+          return {
+            state: 'finished',
+            content: [{ type: 'text', text: payload }],
+            details: { diagnostics: 'private metadata marker' },
+            displayDetails: { stdoutOverflow: 'display metadata marker' },
+          };
         },
       }),
     ),

@@ -812,10 +812,11 @@ test('request recovery composes with prepared parameters and repeatable message 
 
 test('text models see historical placeholders in the request and audit snapshot, while new images are rejected', async (t) => {
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
+  const modelImage = { ...image, data: 'iVBORw0KGgoA' };
   const { agent, ctx, record, sessions } = await fixture(t, {
     async *stream(request) {
       assert.match(JSON.stringify(request.messages), /Image unavailable to this model/);
-      assert.doesNotMatch(JSON.stringify(request.messages), /iVBORw0KGgo=/);
+      assert.doesNotMatch(JSON.stringify(request.messages), /iVBORw0KGgo/);
       yield { type: 'done', message: answer() };
     },
   });
@@ -827,11 +828,12 @@ test('text models see historical placeholders in the request and audit snapshot,
   log.append(
     messageRecord({
       runId: 'historical-run',
-      message: { role: 'user', content: [image], timestamp: 1 },
+      message: { role: 'user', content: [modelImage], timestamp: 1 },
       presentation: original,
       origin: { source: 'user' },
     }),
   );
+  assert.deepEqual(modelMessages(log)[0]?.content, [modelImage]);
   const choice = { ...model, id: 'text-only' },
     signal = new AbortController().signal;
   await agent.prompt(ctx, record, 'Continue with text', () => {}, { signal, choice });
@@ -839,9 +841,12 @@ test('text models see historical placeholders in the request and audit snapshot,
     modelAuditEntries(log).find(({ type }) => type === 'model-request'),
     'recorded model request',
   );
-  assert.doesNotMatch(JSON.stringify(requestSnapshot(log, request.id)), /iVBORw0KGgo=/);
+  assert.doesNotMatch(JSON.stringify(requestSnapshot(log, request.id)), /iVBORw0KGgo/);
   assert.match(JSON.stringify(requestSnapshot(log, request.id)), /Image unavailable/);
-  assert.match(JSON.stringify(projectTimeline(log).timeline.filter(isViewMessage)), /iVBORw0KGgo=/);
+  const [historical] = projectTimeline(log).timeline.filter(isViewMessage);
+  assert.ok(historical?.role === 'user');
+  assert.deepEqual(historical.attachments, original.attachments);
+  assert.equal(sessions.readAttachment(record.id, original.attachments[0].id)?.toString('base64'), image.data);
   const previous = projectTimeline(log);
   await assert.rejects(
     agent.prompt(ctx, record, 'New image', () => {}, { signal, choice, images: [image] }),

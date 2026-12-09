@@ -86,8 +86,7 @@ Model requests may record measured input counts, the input budget and the uncali
 
 Each user message retains its original input presentation and origin alongside the accepted model input. The message ID identifies the accepted input independently of the execution that queued it. An input origin can include a plugin and record key to correlate the queued and admitted input with a prior interaction. Model selection is optional. Assistant messages and tool results carry no user input metadata. Transcript validates writes and checks loaded entries on first interpretation. Preparation can
 change the model-visible content while the interface keeps the submitted text and
-attachment labels. When preparation changes images, the presentation retains the
-original uploaded images in attachment order for display and editing. Accepted skill instructions are stored with
+attachment labels. Original bytes for display and editing come from Sessions by content identity, independently of model-visible images. Accepted skill instructions are stored with
 the model-visible input, so changing a skill file leaves prior turns intact. Assistant reasoning signatures, tool call
 signatures, usage and opaque provider continuation metadata survive round trips
 through the log.
