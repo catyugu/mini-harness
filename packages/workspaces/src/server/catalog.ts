@@ -9,7 +9,9 @@ import { type getPaths, containsPath } from '@mini-harness/platform/paths';
 import type { WorkspaceRecord } from '../shared/record.ts';
 import { canonicalWorkspacePath, workspaceId } from './identity.ts';
 interface CatalogState {
-  records: WorkspaceRecord[];
+  unit: { name: 'workspace'; version: 1 };
+  global: { workspaceIds: string[] };
+  tables: { workspaces: Record<string, Omit<WorkspaceRecord, 'id'>> };
 }
 
 // Resource identity lasts for the Profile, not for an activation of its service.
@@ -38,22 +40,46 @@ export class WorkspaceCatalog {
   ) {
     this.runtimeScopes = profileScopes.get(paths) ?? new Map();
     profileScopes.set(paths, this.runtimeScopes);
-    this.file = join(paths.home, 'workspaces.json');
+    this.file = join(paths.home, 'storages', 'workspace.json');
     mkdirSync(paths.home, { recursive: true, mode: 0o700 });
     this.stateRoot = canonicalWorkspacePath(paths.home);
     const cwd = this.directory(paths.cwd);
     this.startupId = workspaceId(cwd);
     const saved = readJson<CatalogState | null>(this.file, null);
-    if (saved !== null && !Array.isArray(saved?.records)) throw new Error('Invalid workspace index');
-    this.records = saved?.records ?? [];
     if (saved === null) {
       this.records = [{ id: this.startupId, path: cwd, name: basename(cwd) || cwd }];
-      writeJson(this.file, { records: this.records });
+      this.persist(this.records);
+    } else {
+      const ids = saved.global?.workspaceIds;
+      const table = saved.tables?.workspaces;
+      if (
+        saved.unit?.name !== 'workspace' ||
+        saved.unit.version !== 1 ||
+        !Array.isArray(ids) ||
+        !table ||
+        Array.isArray(table) ||
+        new Set(ids).size !== Object.keys(table).length ||
+        ids.length !== Object.keys(table).length ||
+        ids.some((id) => !Object.hasOwn(table, id))
+      )
+        throw new Error('Invalid workspace storage unit');
+      this.records = ids.map((id) => ({ ...table[id], id }));
     }
   }
 
+  private persist(records: WorkspaceRecord[]) {
+    const unit: CatalogState = {
+      unit: { name: 'workspace', version: 1 },
+      global: { workspaceIds: records.map(({ id }) => id) },
+      tables: {
+        workspaces: Object.fromEntries(records.map(({ id, ...record }) => [id, record])),
+      },
+    };
+    writeJson(this.file, unit);
+  }
+
   private save(records: WorkspaceRecord[]) {
-    writeJson(this.file, { records });
+    this.persist(records);
     this.records = records;
     this.lifecycle.change();
   }

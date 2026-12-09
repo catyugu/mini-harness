@@ -12,7 +12,7 @@ open or write session files.
 contains `id`, `workspaceId`, `ownerId`, `origin`, `title`, `titleSource` and `createdAt`.
 `ownerId` identifies the owning conversation in the same workspace. It controls scope inheritance and recursive deletion.
 `origin` is immutable provenance for a fork and holds the source `sessionId` and `entryId`. A null entry ID denotes empty history. The source may be deleted after creation.
-Workspace identity is stored separately in `workspaces.json`. An unbound conversation has `workspaceId: null`.
+Workspace identity is stored in the workspace domain unit at `storages/workspace.json`. An unbound conversation has `workspaceId: null`.
 
 Each conversation has one native JSONL file under
 `~/.mini-harness/sessions/<workspace-hash>/<conversation-id>.jsonl`. Session FS resolves this path from catalog identity. Sessions owns the writer lifetime and exposes durable record operations through `SessionLogPort`. Unbound conversations use the `sessions/unbound/` directory. Session directories must remain

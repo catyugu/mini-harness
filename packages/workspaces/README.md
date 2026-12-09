@@ -25,7 +25,7 @@ The base bundle loads `mini-harness/plugins/workspaces` as `workspace`. The `wor
 
 The adapter maps committed catalog changes to the `workspaces` projection and workspace file changes to the `files` projection. Membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
 
-There is no plugin-specific Config schema. The registry persists to `workspaces.json` under the application home. On first creation it registers the startup working directory; later starts preserve the saved catalog. `defaultId` prefers the startup directory if registered, then the first saved workspace.
+There is no plugin-specific Config schema. The registry persists its domain unit at `storages/workspace.json` under the application home, following the DSH single-unit storage layout (unit identity, global order, and keyed workspace records). It is domain data, not plugin configuration. Sessions retain ownership of conversation membership. On first creation it registers the startup working directory; later starts preserve the saved catalog. `defaultId` prefers the startup directory if registered, then the first saved workspace.
 
 ## Removal and lifetime
 
