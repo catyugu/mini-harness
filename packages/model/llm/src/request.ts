@@ -38,7 +38,9 @@ function failedMessage(
     model: model.id,
     stopReason: signal.aborted ? 'aborted' : 'error',
     errorMessage: error instanceof Error ? error.message : String(error),
-    ...(!signal.aborted && error instanceof ModelStreamError ? { errorKind: error.kind } : {}),
+    ...(!signal.aborted && error instanceof ModelStreamError && error.kind
+      ? { errorKind: error.kind }
+      : {}),
     ...(usage === undefined ? {} : { usage }),
   };
 }
@@ -86,19 +88,21 @@ export async function requestModel(
           }
         }
       });
-      if (!message) throw new Error('The model stream ended without a final message');
-      validateNativeMessage(message);
     } catch (error) {
+      if (!signal.aborted && !(error instanceof ModelStreamError)) throw error;
       const content: NativeAssistantMessage['content'][number][] = [];
       if (thinking) content.push({ type: 'thinking', thinking });
       if (partial) content.push({ type: 'text', text: partial });
       message = failedMessage(request, error, content, message?.usage);
+    } finally {
+      recordAttempt?.({
+        elapsedMs: performance.now() - started,
+        ...(firstTokenMs === undefined ? {} : { firstTokenMs }),
+        ...(message?.usage === undefined ? {} : { usage: message.usage }),
+      });
     }
-    recordAttempt?.({
-      elapsedMs: performance.now() - started,
-      ...(firstTokenMs === undefined ? {} : { firstTokenMs }),
-      ...(message.usage === undefined ? {} : { usage: message.usage }),
-    });
+    if (!message) throw new Error('The model stream ended without a final message');
+    validateNativeMessage(message);
     if (
       message.stopReason !== 'error' ||
       firstTokenMs !== undefined ||
@@ -123,18 +127,19 @@ export async function requestModel(
       recordAttempt = openVersion(snapshot);
       continue;
     }
+    const custom = await options.retry?.(failure);
+    const delay =
+      custom ??
+      (message.errorKind === 'transient'
+        ? 1000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 250)
+        : undefined);
+    if (delay === undefined) return message;
+    if (!Number.isSafeInteger(delay) || delay < 0 || delay > 2_147_483_647)
+      throw new Error('Invalid model retry delay');
     try {
-      const custom = await options.retry?.(failure);
-      const delay =
-        custom ??
-        (message.errorKind === 'transient'
-          ? 1000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 250)
-          : undefined);
-      if (delay === undefined) return message;
-      if (!Number.isSafeInteger(delay) || delay < 0 || delay > 2_147_483_647)
-        throw new Error('Invalid model retry delay');
       if (delay) await sleep(delay, undefined, { signal });
     } catch (error) {
+      if (!signal.aborted) throw error;
       return failedMessage(request, error);
     }
   }

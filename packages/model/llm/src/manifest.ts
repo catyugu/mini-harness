@@ -26,8 +26,8 @@ async function* streamAdapter(adapter: LlmAdapter, request: LlmRequest) {
     yield* adapter.stream(request);
   } catch (error) {
     request.signal.throwIfAborted();
-    const kind = adapter.classifyError?.(error);
-    throw kind ? new ModelStreamError(error, kind) : error;
+    if (error instanceof ModelStreamError) throw error;
+    throw new ModelStreamError(error, adapter.classifyError?.(error));
   }
 }
 

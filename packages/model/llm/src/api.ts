@@ -61,7 +61,7 @@ export type ModelErrorKind = 'context-overflow' | 'image-limit' | 'transient' | 
 export class ModelStreamError extends Error {
   constructor(
     cause: unknown,
-    readonly kind: ModelErrorKind,
+    readonly kind: ModelErrorKind | undefined,
   ) {
     super(cause instanceof Error ? cause.message : String(cause), { cause });
   }
@@ -248,6 +248,7 @@ export interface ModelSource {
 /** One request's selected model definition and transport. Never persist or cache bindings across turns. */
 export interface ModelBinding extends ResolvedModel {
   countInputTokens(request: LlmRequest): Promise<InputTokenCounts | undefined>;
+  /** Adapter failures throw ModelStreamError; consumer and protocol defects propagate unchanged. */
   stream(request: LlmRequest, emit: (event: LlmEvent) => void): Promise<void>;
 }
 

@@ -31,7 +31,7 @@ export async function withExecutionInput(
 ): Promise<void> {
   const submissions = new AbortController();
   const signal = AbortSignal.any([submissions.signal, task.signal]);
-  const assertActive = () => submissions.signal.throwIfAborted();
+  const assertActive = () => signal.throwIfAborted();
   let pendingRevision = revision;
   const inbox = new Inbox(log);
 
@@ -105,18 +105,17 @@ export async function withExecutionInput(
           if (item && inbox.next(mode)?.id !== item.id) return;
           try {
             const value = await prepare(input, item?.mode);
-            if (typeof value === 'string')
-              return { kind: 'failed', error: new DomainError('invalid_input', value) } as const;
-            return { kind: 'prepared', value } as const;
+            return value;
           } catch (error) {
-            return { kind: 'failed', error } as const;
+            signal.throwIfAborted();
+            return error instanceof Error ? error : new Error(String(error));
           }
         });
-        if (!outcome) continue;
+        if (outcome === undefined) continue;
         const delivered = await atDelivery(() => {
-          if (outcome.kind === 'failed') {
-            if (!item) throw outcome.error;
-            failure = outcome.error instanceof Error ? outcome.error : new Error(String(outcome.error));
+          if (typeof outcome === 'string' || outcome instanceof Error) {
+            failure = typeof outcome === 'string' ? new DomainError('invalid_input', outcome) : outcome;
+            if (!item) throw failure;
             inbox.fail(item, task.id, failure.message);
             return;
           }
@@ -124,7 +123,7 @@ export async function withExecutionInput(
             if (pendingRevision !== revision) throw new Error('Revision was already delivered');
             assertNoPendingInput(log);
           } else if (inbox.next(mode)?.id !== item?.id) return;
-          commit(input, outcome.value, item?.id, revision?.revision);
+          commit(input, outcome, item?.id, revision?.revision);
           pendingRevision = undefined;
           return input;
         });

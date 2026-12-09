@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { requestModel } from '../src/request.ts';
+import { ModelStreamError } from '../src/api.ts';
 import type { LlmRequest, ModelBinding, ModelAttemptMetrics, NativeAssistantMessage } from '../src/api.ts';
 
 function request(signal: AbortSignal): LlmRequest {
@@ -127,4 +128,39 @@ test('transient failures retry the original request up to five attempts', async 
   );
   assert.equal(attempts, 5);
   assert.equal(result.stopReason, 'error');
+});
+
+test('only adapter failures become failed assistant messages', async () => {
+  const input = request(new AbortController().signal);
+  const defect = new Error('Consumer defect');
+  const failure = await requestModel(
+    {
+      async stream(_request, emit) {
+        emit({ type: 'text-delta', text: 'Partial' });
+        throw new ModelStreamError(new Error('Provider failed'), 'transient');
+      },
+    },
+    input,
+    {},
+  );
+  assert.equal(failure.stopReason, 'error');
+  assert.equal(failure.errorKind, 'transient');
+  assert.deepEqual(failure.content, [{ type: 'text', text: 'Partial' }]);
+
+  await assert.rejects(
+    requestModel(
+      {
+        async stream(_request, emit) {
+          emit({ type: 'text-delta', text: 'Partial' });
+        },
+      },
+      input,
+      { delta() { throw defect; } },
+    ),
+    (error: unknown) => error === defect,
+  );
+  await assert.rejects(
+    requestModel({ async stream() {} }, input, {}),
+    /ended without a final message/,
+  );
 });

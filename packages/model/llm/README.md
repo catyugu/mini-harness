@@ -30,7 +30,7 @@ The LLM service publishes `models/catalog-changed` when model or adapter contrib
 
 `accepts` must be a pure predicate on the model choice. It must not re-enter aggregate model or adapter selection, which would recurse. Use provider/model identifiers or the adapter's own source.
 
-Removing a registration prevents future selection. `harnessModels.resolve(choice)` binds capabilities and transport for a logical request. Its `countInputTokens` and `stream(request, emit)` use the same selection. Streaming consumes the adapter iterator and emits events under the registering Fiber. Provider unload aborts the request and waits for iteration and cleanup. Adapters must cooperate with the request signal.
+Removing a registration prevents future selection. `harnessModels.resolve(choice)` binds capabilities and transport for a logical request. Its `countInputTokens` and `stream(request, emit)` use the same selection. Streaming consumes the adapter iterator and emits events under the registering Fiber. Adapter exceptions are normalized to `ModelStreamError` (with a classification when available). Request execution converts those failures and request cancellation to assistant termination messages; consumer callbacks, invalid retry decisions, and broken stream contracts throw instead of being mistaken for model failures. Provider unload aborts the request and waits for iteration and cleanup. Adapters must cooperate with the request signal.
 
 ## Native protocol
 
