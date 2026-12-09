@@ -31,17 +31,17 @@ export async function runProfileLifecycle<T>(loader: EntryTree, work: () => Prom
 export interface ProfileConfigurationStore {
   readonly settings: ProfileConfiguration;
   assertWritable(): void;
-  update(patch: unknown, signal?: AbortSignal): Promise<void>;
+  update(patches: unknown, signal?: AbortSignal): Promise<void>;
+  remove(ids: readonly string[], signal?: AbortSignal): Promise<void>;
   editConfig(
-    path: readonly string[],
+    id: string,
     edit: (current: Record<string, unknown>) => Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<void>;
 }
 
-export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'entries' | 'resources' | 'placement'>> & {
+export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'resources' | 'placement'>> & {
   id: string;
-  entries?: readonly ProfileEntry[];
   required?: boolean;
   browser?: string | false;
   browserFor?: string;

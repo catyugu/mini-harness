@@ -1,265 +1,244 @@
-import { readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { fileURLToPath } from 'node:url';
-import { Check } from 'typebox/value';
-import { parseDocument, stringify } from 'yaml';
+import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
 import {
-  EntryUpdateError,
-  FiberState,
-  Service,
-  type Context,
-  type EntryOptions,
-  type Plugin,
+  EntryUpdateError, FiberState, Service, isJsExpr,
+  type Context, type EntryOptions, type Plugin,
 } from 'mini-harness/cordis';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeAtomic } from '@mini-harness/platform/json';
 import { resolveModule } from '@mini-harness/platform/modules';
 import {
-  inProfileLifecycle,
-  runProfileLifecycle,
-  pluginIdPattern,
-  scopeAddressPattern,
-  type ProfileConfigurationStore,
-  type ProfileConfiguration,
-  type ProfileEntry,
+  inProfileLifecycle, runProfileLifecycle,
+  type ProfileConfigurationStore, type ProfileConfiguration, type ProfileEntry,
 } from './profile.ts';
+import { applyPatches, ensureIds, ensureInsertIds, type PatchOptions } from './patch.ts';
+import { entryDocument, stringifyEntryYaml } from './yaml.ts';
 
-const text = { type: 'string', pattern: '\\S' };
-const entryId = { type: 'string', pattern: pluginIdPattern.source };
-const serverFields = {
-  module: text,
-  disabled: { type: 'boolean' },
-  inject: { type: 'array', items: text },
-  isolate: { type: 'array', items: text },
-  entries: { type: 'array', items: { $ref: '#/$defs/serverEntry' } },
-  config: { type: 'object' },
-  remove: { const: true },
-};
-function entriesSchema(properties: object, id = entryId) {
-  return {
-    type: 'array',
-    items: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['id'],
-      properties: { id, ...properties },
-    },
-  };
-}
-const definitions = {
-  serverEntry: entriesSchema(serverFields, {
-    type: 'string',
-    pattern:
-      '^(?:' + pluginIdPattern.source.slice(1, -1) + '|' + scopeAddressPattern.source.slice(1, -1) + ')$',
-  }).items,
-};
-const compositionFields = {
-  plugins: entriesSchema({
-    ...serverFields,
-    browser: { anyOf: [text, { const: false }] },
-    browserFor: entryId,
-    required: { type: 'boolean' },
-    styles: { type: 'array', items: text },
-  }),
-};
-const compositionSchema = {
-  $defs: definitions,
-  type: 'object',
-  additionalProperties: false,
-  properties: compositionFields,
-};
+export { applyPatches as applyEntryPatches, type PatchOptions } from './patch.ts';
+
+export const PROFILE_PATCH_FILENAME = 'cordis.patch.yml';
+
 export const profileSchema = {
-  ...compositionSchema,
   $schema: 'https://json-schema.org/draft/2020-12/schema',
-  properties: {
-    include: { type: 'array', items: text },
-    detached: { type: 'boolean' },
-    ...compositionFields,
-  },
+  type: 'array',
+  items: { type: 'object', anyOf: [{ required: ['id'] }, { required: ['insert'] }] },
 };
 
-type EntryPatch = Omit<ProfileEntry, 'entries'> & {
-  entries?: readonly EntryPatch[];
-  remove?: true;
-};
-type Layer = { include?: string[]; detached?: boolean; plugins?: EntryPatch[] };
-type Declaration = { file: string; layer: Layer };
+export interface ProfileManifest {
+  bundles: string[];
+  detached?: boolean;
+}
 
-function checkLayer(input: unknown, schema: typeof compositionSchema): Layer {
-  if (!Check(schema, input)) throw new DomainError('invalid_input', 'Invalid Profile configuration');
-  const layer = input as Layer;
-  function checkIds(entries: readonly EntryPatch[] = []) {
-    const ids = new Set<string>();
-    for (const row of entries) {
-      const { id, entries: children } = row;
-      if (row.remove && Object.keys(row).length !== 2)
-        throw new DomainError('invalid_input', 'A removed entry declares only its ID: ' + id);
-      if (ids.has(id)) throw new DomainError('invalid_input', 'Duplicate plugin entry: ' + id);
-      ids.add(id);
-      checkIds(children);
+export function readProfileManifest(directory: string): ProfileManifest {
+  const file = join(directory, 'package.json');
+  const value = JSON.parse(readFileSync(file, 'utf8')).miniHarness?.profile;
+  if (!value || !Array.isArray(value.bundles) ||
+      value.bundles.some((name: unknown) => typeof name !== 'string' || !name) ||
+      (value.detached !== undefined && typeof value.detached !== 'boolean'))
+    throw new Error('Invalid Profile manifest: ' + file);
+  return value;
+}
+
+function bundleFiles(name: string, source: string): string[] {
+  // The single npm distribution exports its shipped bundles as patch files.
+  if (name.startsWith('mini-harness/profiles/') && name.endsWith('.patch.yml'))
+    return [fileURLToPath(resolveModule(name, source))];
+  const locations = createRequire(source).resolve.paths(name) ?? [];
+  const manifest = locations.map(directory => join(directory, name, 'package.json')).find(existsSync);
+  if (!manifest) throw new Error('Profile bundle not installed: ' + name);
+  const patch = JSON.parse(readFileSync(manifest, 'utf8')).miniHarness?.bundle?.patch;
+  const paths = typeof patch === 'string' ? [patch] : patch;
+  if (!Array.isArray(paths) || !paths.length || paths.some(file => typeof file !== 'string'))
+    throw new Error('Invalid bundle patch declaration: ' + name);
+  return paths.map(file => resolve(dirname(manifest), file));
+}
+
+function invalid(message: string) {
+  return new DomainError('invalid_input', message);
+}
+
+function mapping(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && !isJsExpr(value);
+}
+
+const fields = new Set(['id', 'name', 'config', 'group', 'disabled', 'inject', 'isolate',
+  'intercept', 'required', 'browser', 'browserFor', 'styles']);
+
+function checkEntry(value: unknown, patch = false) {
+  if (!mapping(value)) throw invalid('Invalid Profile entry: expected a mapping');
+  for (const key of Object.keys(value)) {
+    if (!fields.has(key) && !(patch && key === 'insert'))
+      throw invalid('Invalid Profile entry field: ' + key);
+  }
+  const { id, name, group, config, disabled, inject, isolate, intercept, browser, browserFor, styles, required } = value;
+  if (id != null && (typeof id !== 'string' || !id || id.includes('/')))
+    throw invalid('Invalid Profile entry ID');
+  if (name != null && (typeof name !== 'string' || !name))
+    throw invalid('Invalid Profile plugin name');
+  if (!patch && !name && !browser) throw invalid('Profile entry requires a plugin name or browser module');
+  if (group != null && typeof group !== 'boolean') throw invalid('Invalid group option');
+  if (disabled != null && typeof disabled !== 'boolean' && !isJsExpr(disabled))
+    throw invalid('Invalid disabled option');
+  if (inject != null && !mapping(inject) && !(Array.isArray(inject) && inject.every(key => typeof key === 'string')))
+    throw invalid('Invalid inject option');
+  if (isolate != null && (!mapping(isolate) || Object.values(isolate).some(label => label !== true && typeof label !== 'string')))
+    throw invalid('Invalid isolate option');
+  if (intercept != null && !mapping(intercept)) throw invalid('Invalid intercept option');
+  if (browser !== undefined && browser !== false && typeof browser !== 'string') throw invalid('Invalid browser module');
+  if (browserFor !== undefined && typeof browserFor !== 'string') throw invalid('Invalid browser companion');
+  if (styles !== undefined && (!Array.isArray(styles) || styles.some(file => typeof file !== 'string')))
+    throw invalid('Invalid browser styles');
+  if (required !== undefined && typeof required !== 'boolean') throw invalid('Invalid required option');
+  if (group && !patch && !Array.isArray(config)) throw invalid('Group configuration must be an entry list');
+  if (group && Array.isArray(config)) for (const row of config) checkEntry(row);
+}
+
+function checkPatches(input: unknown): PatchOptions[] {
+  if (!Array.isArray(input)) throw invalid('Invalid Profile configuration: expected a top-level patch list');
+  for (const row of input) {
+    checkEntry(row, true);
+    if ('insert' in row) {
+      if (!Array.isArray(row.insert)) throw invalid('Patch insert must be an entry list');
+      for (const child of row.insert) checkEntry(child);
+    } else if (!row.id) throw invalid('Patch requires an id or insert');
+  }
+  return input;
+}
+
+function readDocument(file: string, optional: boolean) {
+  let text: string;
+  try { text = readFileSync(file, 'utf8'); }
+  catch (error) {
+    if (!optional || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    text = '[]\n';
+  }
+  const document = entryDocument(text);
+  checkPatches(document.toJS());
+  return document;
+}
+
+/** Assign ids to native entry lists in the owning document before composition. */
+function documentPatches(document: Document, used = new Set<string>()): PatchOptions[] {
+  const patches = checkPatches(document.toJS());
+  const reserve = (entries: ProfileEntry[]) => {
+    for (const entry of entries) {
+      if (entry.id) used.add(entry.id);
+      if (entry.group && Array.isArray(entry.config)) reserve(entry.config);
     }
-  }
-  checkIds(layer.plugins);
-  return layer;
-}
-
-function readLayers(file: string, ancestors: readonly string[] = []): Declaration[] {
-  const physical = realpathSync(file);
-  if (ancestors.includes(physical))
-    throw new Error('Cyclic Profile include: ' + [...ancestors, physical].join(' -> '));
-  try {
-    const yaml = parseDocument(readFileSync(file, 'utf8'), {
-      schema: 'core',
-      strict: true,
-      uniqueKeys: true,
-    });
-    const issues = [...yaml.errors, ...yaml.warnings];
-    if (issues.length) throw new Error(issues.map(({ message }) => message).join('\n'));
-    const layer = checkLayer(yaml.toJS({ maxAliasCount: 0 }) ?? {}, profileSchema);
-    return [
-      ...(layer.include ?? []).flatMap((name) =>
-        readLayers(fileURLToPath(resolveModule(name, physical)), [...ancestors, physical]),
-      ),
-      { file: physical, layer },
-    ];
-  } catch (error) {
-    throw new Error(file + ': ' + (error instanceof Error ? error.message : String(error)), { cause: error });
-  }
-}
-
-function declared(patch: EntryPatch, file: string): EntryPatch {
-  return {
-    ...patch,
-    ...(patch.module ? { source: file } : {}),
-    ...(patch.browser === undefined ? {} : { browserSource: file }),
-    ...(patch.styles ? { stylesSource: file } : {}),
-    ...(patch.entries ? { entries: patch.entries.map((row) => declared(row, file)) } : {}),
   };
-}
-
-function mergeEntries(previous: readonly EntryPatch[], next: readonly EntryPatch[]) {
-  const entries = new Map(previous.map((row) => [row.id, row]));
-  for (const row of next) {
-    if (row.remove) {
-      entries.set(row.id, row);
-      continue;
+  for (const row of patches) {
+    if (row.insert) reserve(row.insert);
+    if (row.group && Array.isArray(row.config)) reserve(row.config);
+  }
+  ensureInsertIds(patches, id => used.has(id));
+  const assign = (entries: ProfileEntry[], path: (string | number)[]) => {
+    for (const [index, entry] of entries.entries()) {
+      if (!entry.id) ensureIds([entry], id => used.has(id));
+      used.add(entry.id);
+      if (!document.getIn([...path, index, 'id'])) document.setIn([...path, index, 'id'], entry.id);
+      if (entry.group && Array.isArray(entry.config)) assign(entry.config, [...path, index, 'config']);
     }
-    const current = entries.get(row.id);
-    const prior = current?.remove ? undefined : current;
-    entries.set(row.id, {
-      ...prior,
-      ...row,
-      ...(row.entries ? { entries: mergeEntries(prior?.entries ?? [], row.entries) } : {}),
-    });
+  };
+  for (const [index, row] of patches.entries()) {
+    if (row.insert) assign(row.insert, [index, 'insert']);
+    if (row.group && Array.isArray(row.config)) assign(row.config, [index, 'config']);
   }
-  return [...entries.values()];
+  return patches;
 }
 
-/** Keep removal declarations only when they mask a lower layer. */
-function compact(entries: readonly EntryPatch[], inherited: readonly EntryPatch[]): EntryPatch[] {
-  const base = new Map(inherited.map((row) => [row.id, row]));
-  return entries.flatMap((row) => {
-    const prior = base.get(row.id);
-    if (row.remove) return prior && !prior.remove ? [row] : [];
-    return [row.entries ? { ...row, entries: compact(row.entries, prior?.entries ?? []) } : row];
-  });
+interface Layer { file: string; document: Document; patches: PatchOptions[] }
+
+function layer(file: string, optional = false, used = new Set<string>()): Layer {
+  const document = readDocument(file, optional);
+  return { file, document, patches: documentPatches(document, used) };
 }
 
-function resolved(entries: readonly EntryPatch[]): ProfileEntry[] {
-  return entries.flatMap(({ remove, entries, ...entry }) =>
-    remove ? [] : [{ ...entry, ...(entries ? { entries: resolved(entries) } : {}) }],
-  );
+function readLayers(file: string, overlays: readonly string[], defaults = false) {
+  const directory = dirname(file);
+  const manifest = readProfileManifest(directory);
+  const used = new Set<string>();
+  const bundles = manifest.bundles.flatMap(name => bundleFiles(name, join(directory, 'package.json')))
+    .map(path => layer(path, false, used));
+  const user = defaults ? undefined : layer(file, true, used);
+  const higher = defaults ? [] : [
+    layer(join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME), true, used),
+    ...overlays.map(path => layer(resolve(path), false, used)),
+  ];
+  return { manifest, bundles, user, higher };
 }
 
-function assertNotOverridden(patch: readonly EntryPatch[], overlay: readonly EntryPatch[], prefix = '') {
-  const locked = new Map(overlay.map((row) => [row.id, row]));
-  for (const row of patch) {
-    const prior = locked.get(row.id);
-    if (!prior) continue;
-    if (
-      Object.keys(prior).some((key) => key !== 'id' && key !== 'entries') ||
-      Object.keys(row).some((key) => key !== 'id' && key !== 'entries')
-    )
-      throw new DomainError('conflict', 'CLI patch overrides plugin: ' + prefix + row.id);
-    assertNotOverridden(row.entries ?? [], prior.entries ?? [], prefix + row.id + '/');
+function declare(entries: ProfileEntry[], file: string): ProfileEntry[] {
+  return entries.map(row => ({
+    ...row,
+    ...(row.name ? {
+      name: isAbsolute(row.name) || row.name.startsWith('./') || row.name.startsWith('../')
+        ? pathToFileURL(resolve(dirname(file), row.name)).href : row.name,
+      source: file,
+    } : {}),
+    ...(row.browser === undefined ? {} : { browserSource: file }),
+    ...(row.styles ? { stylesSource: file } : {}),
+    ...(row.group && Array.isArray(row.config) ? { config: declare(row.config, file) } : {}),
+  }));
+}
+
+function declared({ file, patches }: Layer): PatchOptions[] {
+  return patches.map(row => ({
+    ...row,
+    ...(row.insert ? { insert: declare(row.insert, file) } : {}),
+    ...(Array.isArray(row.config) ? { config: declare(row.config, file) } : {}),
+    ...(row.browser === undefined ? {} : { browserSource: file }),
+    ...(row.styles ? { stylesSource: file } : {}),
+  }));
+}
+
+function flatten(entries: readonly ProfileEntry[]): ProfileEntry[] {
+  return entries.flatMap(entry => [
+    entry,
+    ...(entry.group && Array.isArray(entry.config) ? flatten(entry.config) : []),
+  ]);
+}
+
+function compose(manifest: ProfileManifest, layers: readonly Layer[], warn: (message: string, ...args: any[]) => void = console.warn): ProfileConfiguration {
+  const { data: plugins } = applyPatches([], layers.flatMap(declared), warn);
+  const ids = new Set<string>();
+  for (const row of flatten(plugins)) {
+    if (!row.id || ids.has(row.id)) throw invalid('Duplicate Profile entry ID: ' + row.id);
+    ids.add(row.id);
+    if (!row.name && !row.browser) throw invalid('Profile entry requires a plugin name or browser module: ' + row.id);
+    if (row.group && (!row.name || !Array.isArray(row.config)))
+      throw invalid('Group configuration must be an entry list: ' + row.id);
   }
-}
-
-function compose(declarations: readonly Declaration[]): ProfileConfiguration {
-  let entries: EntryPatch[] = [];
-  let detached: boolean | undefined;
-  for (const { layer, file } of declarations) {
-    entries = mergeEntries(
-      entries,
-      (layer.plugins ?? []).map((row) => declared(row, file)),
-    );
-    if (layer.detached !== undefined) detached = layer.detached;
-  }
-  const plugins = resolved(entries);
-  const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
-  const browserTargets = new Set<string>();
+  const byId = new Map(plugins.map(plugin => [plugin.id, plugin]));
+  const targets = new Set<string>();
   for (const plugin of plugins) {
-    if (!(plugin.module || plugin.browser))
-      throw new DomainError(
-        'invalid_input',
-        'Profile entry requires a module or a browser entry: ' + plugin.id,
-      );
-    if (!plugin.module && (plugin.entries || plugin.isolate || plugin.inject))
-      throw new DomainError('invalid_input', 'Cordis composition requires a server module: ' + plugin.id);
-    if (plugin.required && (!plugin.module || plugin.disabled))
-      throw new DomainError(
-        'invalid_input',
-        'Required plugin must have an enabled server module: ' + plugin.id,
-      );
+    if (plugin.required && !plugin.name) throw invalid('Required plugin must have a server module: ' + plugin.id);
     if (plugin.browserFor) {
       const target = byId.get(plugin.browserFor);
-      if (
-        !target?.module ||
-        target.id === plugin.id ||
-        target.browserFor ||
-        target.browser ||
-        browserTargets.has(target.id)
-      )
-        throw new DomainError('invalid_input', 'Invalid browser companion target: ' + plugin.browserFor);
-      browserTargets.add(target.id);
+      if (!target?.name || target.id === plugin.id || target.browserFor || target.browser || targets.has(target.id))
+        throw invalid('Invalid browser companion target: ' + plugin.browserFor);
+      targets.add(target.id);
     }
   }
-  const settings = { ...(detached === undefined ? {} : { detached }), plugins };
-  serverEntries(settings);
-  return settings;
+  return { detached: manifest.detached, plugins };
 }
 
 function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
-  const { id: localId, module, source, disabled, inject, config, isolate, entries } = entry;
+  const { id: localId, name, source, disabled, inject, config, isolate, intercept, group } = entry;
   const id = prefix + localId;
-  if (!module) throw new DomainError('invalid_input', 'Server entry requires a module: ' + id);
-  if (module === 'cordis:group') {
-    if (config || inject || entry.browser || entry.browserFor || entry.styles)
-      throw new DomainError('invalid_input', 'A Cordis group declares child entries and isolation: ' + id);
-    return {
-      id,
-      module,
-      disabled,
-      isolate,
-      entries: (entries ?? []).map((child) => serverEntry(child, id + '/')),
-    };
-  }
+  if (!name) throw invalid('Server entry requires a name: ' + id);
   return {
-    id,
-    module,
-    source,
-    disabled,
-    inject,
-    config,
-    isolate,
-    entries: entries?.map((child) => serverEntry(child, id + '/')),
+    id, name, source, disabled, inject, isolate, intercept, group,
+    config: group ? config.map((child: ProfileEntry) => serverEntry(child, id + '/')) : config,
   };
 }
 
 function serverEntries(settings: ProfileConfiguration): EntryOptions[] {
-  return settings.plugins.filter(({ module }) => module).map((entry) => serverEntry(entry));
+  return settings.plugins.filter(({ name }) => name).map(entry => serverEntry(entry));
 }
 
 function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration) {
@@ -267,56 +246,96 @@ function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration) {
     if (!required) continue;
     const entry = ctx.harnessLoader.get(id);
     if (!entry?.active || entry.error !== undefined)
-      throw new DomainError(
-        'invalid_input',
-        'Required plugin ' +
-          id +
-          ' is inactive' +
-          (entry?.error === undefined ? '' : ': ' + String(entry.error)),
-        { cause: entry?.error },
-      );
+      throw invalid('Required plugin ' + id + ' is inactive' + (entry?.error === undefined ? '' : ': ' + String(entry.error)));
   }
 }
 
 function exportEntry(entry: ProfileEntry): Record<string, unknown> {
-  const { source, browserSource, stylesSource, id, entries, ...rest } = entry;
+  const { source, browserSource, stylesSource, id, config, ...rest } = entry;
   const printable = (name: string, from?: string) =>
     name.startsWith('./') || name.startsWith('../') ? fileURLToPath(resolveModule(name, from)) : name;
   return {
-    id,
-    ...rest,
-    ...(rest.module ? { module: printable(rest.module, source) } : {}),
+    id, ...rest,
     ...(rest.browser ? { browser: printable(rest.browser, browserSource) } : {}),
-    ...(rest.styles ? { styles: rest.styles.map((name) => printable(name, stylesSource)) } : {}),
-    ...(entries ? { entries: entries.map(exportEntry) } : {}),
+    ...(rest.styles ? { styles: rest.styles.map(name => printable(name, stylesSource)) } : {}),
+    ...(config === undefined ? {} : { config: rest.group ? config.map(exportEntry) : config }),
   };
 }
 
 export function readProfile(file: string, patches: readonly string[] = [], defaults = false) {
-  const layers = readLayers(file);
-  return compose(
-    defaults ? layers.slice(0, -1) : [...layers, ...patches.flatMap((patch) => readLayers(resolve(patch)))],
-  );
+  const { manifest, bundles, user, higher } = readLayers(file, patches, defaults);
+  return compose(manifest, [...bundles, ...(user ? [user] : []), ...higher]);
 }
 
 export function exportProfile(configuration: ProfileConfiguration) {
-  return stringify({
-    ...configuration,
-    plugins: configuration.plugins.map(exportEntry),
-  });
+  return stringifyEntryYaml(configuration.plugins.map(exportEntry));
 }
 
-/** The writable layer owns its declarations. The Loader serializes accepted changes. */
+/** The AST, not the effective tree, owns persistent profile declarations. */
+function deleteItem(document: Document, items: YAMLSeq, index: number) {
+  const [item] = items.items.splice(index, 1);
+  const comment = isNode(item) && item.commentBefore;
+  if (!comment) return;
+  const next = items.items[index];
+  if (isNode(next)) next.commentBefore = next.commentBefore ? comment + '\n' + next.commentBefore : comment;
+  else if (!items.items.length) items.commentBefore = comment;
+  else document.comment = document.comment ? comment + '\n' + document.comment : comment;
+}
+
+function editRow(document: Document, patch: PatchOptions) {
+  const items = document.contents;
+  if (!isSeq(items)) throw invalid('Profile patch must be a YAML sequence');
+  if (patch.insert || Array.isArray(patch.config)) {
+    items.add(document.createNode(patch));
+    return;
+  }
+  const index = items.items.findLastIndex(item =>
+    isMap(item) && item.get('id') === patch.id && !item.has('insert') &&
+    (!item.has('name') || item.get('name') === patch.name));
+  if (index < 0) items.add(document.createNode(patch));
+  else for (const [key, value] of Object.entries(patch)) {
+    if (key !== 'id') document.setIn([index, key], document.createNode(value));
+  }
+}
+
+function removeConfigOverrides(document: Document, id: string) {
+  const items = document.contents;
+  if (!isSeq(items)) throw invalid('Profile patch must be a YAML sequence');
+  for (let index = items.items.length - 1; index >= 0; index--) {
+    const item = items.items[index];
+    if (!isMap(item) || item.get('id') !== id || item.has('insert')) continue;
+    item.delete('config');
+    if (item.items.length === Number(item.has('id')) + Number(item.has('name')))
+      deleteItem(document, items, index);
+  }
+}
+
+function removeRows(document: Document, ids: ReadonlySet<string>) {
+  const items = document.contents;
+  if (!isSeq(items)) throw invalid('Profile patch must be a YAML sequence');
+  function remove(list: YAMLSeq) {
+    for (let index = list.items.length - 1; index >= 0; index--) {
+      const row = list.items[index];
+      if (!isMap(row)) continue;
+      if (ids.has(row.get('id') as string)) {
+        deleteItem(document, list, index);
+        continue;
+      }
+      for (const key of ['insert', 'config']) {
+        const children = row.get(key);
+        if (isSeq(children)) {
+          remove(children);
+          if (key === 'insert' && !children.items.length) deleteItem(document, list, index);
+        }
+      }
+    }
+  }
+  remove(items);
+}
+
 function profileStore(file: string, ctx: Context, patches: readonly string[]) {
-  const layers = readLayers(file);
-  let user = layers.pop()!;
-  const overlays = patches.flatMap((patch) => readLayers(resolve(patch)));
-  const inherited = layers.reduce<EntryPatch[]>(
-    (entries, { layer }) => mergeEntries(entries, layer.plugins ?? []),
-    [],
-  );
-  const derive = (candidate: Declaration) => compose([...layers, candidate, ...overlays]);
-  let accepted = derive(user);
+  const initial = readLayers(file, patches);
+  let accepted = compose(initial.manifest, [...initial.bundles, initial.user!, ...initial.higher], ctx.logger.warn);
   let closing = false;
 
   function assertWritable() {
@@ -325,31 +344,54 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     if (closing) throw new DomainError('unavailable', 'Profile is closing');
   }
 
-  function change(edit: () => Layer, signal?: AbortSignal) {
+  type Layers = ReturnType<typeof readLayers>;
+  function change(edit: (document: Document, current: ProfileConfiguration, layers: Layers) => void, signal?: AbortSignal) {
     assertWritable();
     const loader = ctx.harnessLoader;
-    const operation = loader.run((composition) =>
+    const operation = loader.run(composition =>
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
-        const layer = edit();
-        if (layer === user.layer) return;
-        const next = { ...user, layer };
-        const candidate = derive(next);
+        const layers = readLayers(file, patches);
+        const user = layers.user!;
+        const current = compose(layers.manifest, [...layers.bundles, user, ...layers.higher], ctx.logger.warn);
+        const before = String(user.document);
+        edit(user.document, current, layers);
+        if (String(user.document) === before) return;
+        user.patches = documentPatches(user.document);
+        const lower = compose(layers.manifest, [...layers.bundles, user], ctx.logger.warn);
+        const candidate = compose(layers.manifest, [...layers.bundles, user, ...layers.higher], ctx.logger.warn);
+        const lowerRows = new Map(flatten(lower.plugins).map(row => [row.id, row]));
+        const candidateRows = new Map(flatten(candidate.plugins).map(row => [row.id, row]));
+        const originalUser = { ...user, document: entryDocument(before), patches: checkPatches(entryDocument(before).toJS()) };
+        const priorLower = new Map(flatten(compose(layers.manifest, [...layers.bundles, originalUser]).plugins).map(row => [row.id, row]));
+        for (const id of new Set([...priorLower.keys(), ...lowerRows.keys()])) {
+          const prior = priorLower.get(id);
+          const next = lowerRows.get(id);
+          const effective = candidateRows.get(id);
+          if (isDeepStrictEqual(prior, next)) continue;
+          if (!next || !prior) {
+            if (!!next !== !!effective) throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
+            continue;
+          }
+          for (const key of new Set([...Object.keys(prior), ...Object.keys(next)])) {
+            if (key === 'source' || key === 'browserSource' || key === 'stylesSource') continue;
+            const oldValue = Reflect.get(prior, key);
+            const value = Reflect.get(next, key);
+            if (!isDeepStrictEqual(oldValue, value) &&
+                (!effective || !isDeepStrictEqual(Reflect.get(effective, key), value)))
+              throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
+          }
+        }
         await composition.children(ctx, serverEntries(candidate), () => {
           checkRequiredEntries(ctx, candidate);
-          writeAtomic(user.file, stringify(next.layer));
-          user = next;
+          writeAtomic(file, String(user.document));
           accepted = candidate;
         });
-        void ctx.parallel('profile/committed').catch((error) => ctx.logger.error(error));
+        void ctx.parallel('profile/committed').catch(error => ctx.logger.error(error));
       }),
     );
     return waitFor(operation, signal).catch((error: unknown) => {
-      if (
-        error instanceof AggregateError &&
-        error.errors.length === 1 &&
-        error.errors[0] instanceof DomainError
-      )
+      if (error instanceof AggregateError && error.errors.length === 1 && error.errors[0] instanceof DomainError)
         throw error.errors[0];
       if (error instanceof EntryUpdateError) {
         if (error.cause instanceof DomainError) throw error.cause;
@@ -367,43 +409,37 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     return signal ?? fiber.signal;
   }
 
-  function editEntries(entries: readonly EntryPatch[]): Layer {
-    for (const { layer } of overlays) assertNotOverridden(entries, layer.plugins ?? []);
-    return {
-      ...user.layer,
-      plugins: compact(mergeEntries(user.layer.plugins ?? [], entries), inherited),
-    };
-  }
-
   const profile = Service.track<ProfileConfigurationStore>({
     assertWritable,
-    get settings() {
-      return structuredClone(accepted);
-    },
+    get settings() { return structuredClone(accepted); },
     async update(input, signal) {
       signal = callerSignal(this, signal);
-      const patch = checkLayer(structuredClone(input), compositionSchema);
-      return change(() => editEntries(patch.plugins ?? []), signal);
+      const edits = checkPatches(structuredClone(input));
+      await change(document => {
+        for (const patch of edits) editRow(document, patch);
+      }, signal);
     },
-    async editConfig(path, edit, signal) {
+    async editConfig(id, edit, signal) {
       signal = callerSignal(this, signal);
-      const address = [...path];
-      await change(() => {
-        let entries: readonly ProfileEntry[] = accepted.plugins;
-        let target: ProfileEntry | undefined;
-        for (const id of address) {
-          target = entries.find((entry) => entry.id === id);
-          if (!target) break;
-          entries = target.entries ?? [];
-        }
-        if (!target) throw new DomainError('not_found', 'Plugin entry not found: ' + address.join('/'));
+      await change((document, current, layers) => {
+        const target = flatten(current.plugins).find(row => row.id === id);
+        if (!target || target.group) throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
         const previous = target.config ?? {};
         const config = edit(structuredClone(previous));
-        if (isDeepStrictEqual(config, previous)) return user.layer;
-        let patch: EntryPatch = { id: target.id, config };
-        for (const id of address.slice(0, -1).reverse()) patch = { id, entries: [patch] };
-        return editEntries([patch]);
+        if (isDeepStrictEqual(config, previous)) return;
+        const inheritedDocument = document.clone();
+        removeConfigOverrides(inheritedDocument, id);
+        const inherited = compose(layers.manifest, [...layers.bundles, {
+          ...layers.user!, document: inheritedDocument, patches: documentPatches(inheritedDocument),
+        }]);
+        const base = flatten(inherited.plugins).find(row => row.id === id)?.config ?? {};
+        if (isDeepStrictEqual(config, base)) removeConfigOverrides(document, id);
+        else editRow(document, { id, name: target.name, config });
       }, signal);
+    },
+    async remove(ids, signal) {
+      signal = callerSignal(this, signal);
+      await change(document => removeRows(document, new Set(ids)), signal);
     },
   });
   ctx.on('harness/drain', () => {
@@ -418,7 +454,6 @@ interface IncludeConfig {
   patches: readonly string[];
 }
 
-/** Own the writable Profile and mount its declarations as one Loader subtree. */
 export default {
   inject: ['harnessLoader'],
   provide: ['harnessProfile'],

@@ -1,0 +1,8 @@
+- id: conversation-title
+  disabled: true
+- id: terminal
+  disabled: true
+- insert:
+    - id: headless
+      name: mini-harness/plugins/headless
+      required: true
