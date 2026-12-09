@@ -409,14 +409,12 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
     }
     return last?.role === 'tool' ? 'Leaf finished' : 'Notice acknowledged';
   });
-  await app.runtime.configuration.update({
-    plugins: [
+  await app.runtime.configuration.update([
       {
         id: 'subagents',
         config: { maxDepth: 2, maxParallel: 1, model: { provider: 'local-mock', id: 'mock-model' } },
       },
-    ],
-  });
+    ]);
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
   const root = await sessions.create();
@@ -512,7 +510,7 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
   });
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
-  await app.runtime.configuration.update({ plugins: [{ id: 'subagents', config: { maxParallel: 1 } }] });
+  await app.runtime.configuration.update([{ id: 'subagents', config: { maxParallel: 1 } }]);
   const parent = await sessions.create();
   seedInboxPause(sessions.log(parent.id));
   const first = await spawn(ctx, parent.id, 'First child');
@@ -540,9 +538,9 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
   assert.equal(execution.currentRun(cancelled.sessionId), undefined);
   assert.ok(execution.queue(cancelled.sessionId).some(({ summary }) => summary === 'Stay queued'));
 
-  await app.runtime.configuration.update({ plugins: [{ id: 'subagents', config: { maxParallel: 2 } }] });
+  await app.runtime.configuration.update([{ id: 'subagents', config: { maxParallel: 2 } }]);
   await secondEntered.promise;
-  await app.runtime.configuration.update({ plugins: [{ id: 'subagents', config: { maxParallel: 1 } }] });
+  await app.runtime.configuration.update([{ id: 'subagents', config: { maxParallel: 1 } }]);
   assert.equal(firstRun.snapshot().state, 'running');
   assert.equal(secondRun.snapshot().state, 'running');
   held.release();
@@ -730,7 +728,7 @@ test(
     const child = await spawn(ctx, parent.id, 'Start before disabling');
     await entered.promise;
     const childRun = expectPresent(execution.currentRun(child.sessionId), 'initial child run');
-    await runtime.configuration.update({ plugins: [{ id: 'subagents', disabled: true }] });
+    await runtime.configuration.update([{ id: 'subagents', disabled: true }]);
     assert.equal(childRun.signal.aborted, false);
     held.release();
     await childRun.result;
@@ -744,7 +742,7 @@ test(
     assert.deepEqual(inputs(ctx, parent.id), []);
     assert.deepEqual(execution.queue(parent.id), []);
 
-    await runtime.configuration.update({ plugins: [{ id: 'subagents', disabled: false }] });
+    await runtime.configuration.update([{ id: 'subagents', disabled: false }]);
     const [notice] = await waitUntil(
       () => inputs(ctx, parent.id),
       (messages) => messages.length === 1,

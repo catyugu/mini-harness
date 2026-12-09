@@ -56,7 +56,7 @@ function assertPaired(log: SessionLogPort, mock: MockProvider) {
 
 test('provider input usage calibrates requests without audit or compounding previous estimates', async (t) => {
   const { app, request } = await fixture(t, () => withUsage('Done', 1600));
-  await app.runtime.configuration.update({ plugins: [{ id: 'model-audit', disabled: true }] });
+  await app.runtime.configuration.update([{ id: 'model-audit', disabled: true }]);
   const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   for (const text of ['First', 'Second', 'Third']) await sendRun(ctx, session.id, text);
@@ -311,9 +311,7 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   assert.equal((await request(path + '/context', 'PUT', { ...settings, targetRatio: 0.85 })).status, 400);
   assert.equal((await request(path + '/context', 'PUT', { autoCompact: false })).status, 400);
   assert.equal((await request(path + '/context', 'PUT', { ...settings, autoCompact: false })).status, 200);
-  await app.runtime.configuration.update({
-    plugins: [{ id: 'context-management', config: { triggerRatio: 0.9 } }],
-  });
+  await app.runtime.configuration.update([{ id: 'context-management', config: { triggerRatio: 0.9 } }]);
   const { body: configured } = await request(path + '/context');
   assert.equal(configured.customized, true);
   assert.deepEqual(configured.settings, { ...settings, autoCompact: false });
@@ -481,9 +479,7 @@ test('unloading Context Management during a manual checkpoint releases the lane 
     ]);
     assert.equal((await compact()).status, 409);
     assert.equal(ctx.harnessConversationExecution.currentRun(session.id), undefined);
-    const disabled = await request('/settings', 'PATCH', {
-      plugins: [{ id: 'context-management', disabled: true }],
-    });
+    const disabled = await request('/settings', 'PATCH', [{ id: 'context-management', disabled: true }]);
     assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
     assert.deepEqual(await running, {
       status: 503,
@@ -509,12 +505,10 @@ test('manual compaction preserves message identities and reports usage without m
       writeModelConfiguration(paths.home, models);
     },
   );
-  await app.runtime.configuration.update({
-    plugins: [
+  await app.runtime.configuration.update([
       { id: 'context-management', config: { autoCompact: false, summaryModel } },
       { id: 'model-audit', disabled: true },
-    ],
-  });
+    ]);
   const { body: session } = await request('/sessions', 'POST', {});
   const compact = () => request('/sessions/' + session.id + '/compact', 'POST');
   const small = await compact();

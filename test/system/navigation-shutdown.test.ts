@@ -72,9 +72,7 @@ test(
       const reader = response.body.getReader();
       try {
         assert.equal((await reader.read()).done, false);
-        await app.runtime.configuration.update({
-          plugins: [{ id: 'conversation-services', disabled: true }],
-        });
+        await app.runtime.configuration.update([{ id: 'conversation-services', disabled: true }]);
         while (!(await reader.read()).done) {}
         assert.equal(app.runtime.ctx.harnessConversationExecution.info(id)?.state, 'running');
       } finally {

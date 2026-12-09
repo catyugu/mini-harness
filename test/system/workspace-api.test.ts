@@ -156,10 +156,10 @@ test('workspace removal requires the authoritative session provider', async (t) 
   const workspaces = ctx.harnessWorkspaces;
   const workspaceId = expectPresent(workspaces.defaultId, 'startup workspace');
   const session = await ctx.harnessSessions.create({ workspaceId });
-  await app.runtime.configuration.update({ plugins: [{ id: 'sessions', disabled: true }] });
+  await app.runtime.configuration.update([{ id: 'sessions', disabled: true }]);
   await assert.rejects(workspaces.remove(workspaceId), /Session removal authority is unavailable/);
   assert.equal(workspaces.get(workspaceId).id, workspaceId);
-  await app.runtime.configuration.update({ plugins: [{ id: 'sessions', disabled: false }] });
+  await app.runtime.configuration.update([{ id: 'sessions', disabled: false }]);
   assert.equal(ctx.harnessSessions.get(session.id)?.workspaceId, workspaceId);
   assert.deepEqual((await workspaces.remove(workspaceId)).deleted, [session.id]);
   assert.equal(ctx.harnessSessions.get(session.id), undefined);

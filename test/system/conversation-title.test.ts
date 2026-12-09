@@ -84,7 +84,7 @@ test(
       },
     );
     const toggle = (disabled: boolean) =>
-      app.runtime.configuration.update({ plugins: [{ id: 'conversation-title', disabled }] });
+      app.runtime.configuration.update([{ id: 'conversation-title', disabled }]);
     const titleOf = (id: string) => sessions.get(id)?.title;
     const observedTitles = new Map<string, string | undefined>();
     ctx.on('runs/input-accepted', (event) => {

@@ -26,9 +26,7 @@ export const apply = (ctx) => {
 `,
   );
   const toggle = (enabled: boolean) =>
-    request('/settings', 'PATCH', {
-      plugins: [{ id: 'records', module: '../../plugins/records/plugin.js', disabled: !enabled }],
-    });
+    request('/settings', 'PATCH', [{ insert: [{ id: 'records', name: '../../plugins/records/plugin.js', disabled: !enabled }] }]);
   assert.equal((await toggle(true)).status, 200);
   const { body: session } = await request('/sessions', 'POST', {});
   await sendRun(app.runtime.ctx, session.id, 'Persist this conversation');

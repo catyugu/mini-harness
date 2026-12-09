@@ -14,9 +14,7 @@ import { parse } from 'yaml';
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish } = await fixture(t);
   const scope = '/workspaces/' + app.runtime.ctx.harnessWorkspaces.defaultId;
-  const invalidChildModel = await request('/settings', 'PATCH', {
-    plugins: [{ id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } }],
-  });
+  const invalidChildModel = await request('/settings', 'PATCH', [{ id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } }]);
   assert.equal(invalidChildModel.status, 400, JSON.stringify(invalidChildModel.body));
   assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
   writeFileSync(join(paths.cwd, 'note.md'), 'workspace note');
@@ -35,7 +33,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
       await request(
         scope +
           '/files/preview?path=' +
-          encodeURIComponent(join(paths.home, 'profiles', 'web', 'cordis.yml')),
+          encodeURIComponent(join(paths.home, 'profiles', 'web', 'cordis.patch.yml')),
       )
     ).status,
     403,
@@ -43,12 +41,10 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal((await request(scope + '/files/tree?path=..')).status, 403);
   assert.equal(
     (
-      await request('/settings', 'PATCH', {
-        plugins: [
+      await request('/settings', 'PATCH', [
           { id: 'files', disabled: true },
           { id: 'skills', disabled: true },
-        ],
-      })
+        ])
     ).status,
     200,
   );
@@ -180,7 +176,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   }
   assert.deepEqual((await request('/models')).body.recent, null);
   assert.deepEqual(
-    parse(readFileSync(fixtureProfileFile(paths.home), 'utf8')).plugins.find(
+    parse(readFileSync(fixtureProfileFile(paths.home), 'utf8')).find(
       (row: { id: string }) => row.id === 'recent-model',
     ).config.model,
     model,
