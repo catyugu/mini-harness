@@ -14,27 +14,25 @@ import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
-import type { PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
+import type { FilePreviewPort, PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
 import type { DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
 function DraftFile({
-  ctx,
   file,
-  index,
   signal,
   visit,
-  previewAvailable,
+  owner,
+  preview,
+  remove,
 }: {
-  ctx: Context;
   file: DraftAttachment;
-  index: number;
   signal: AbortSignal;
   visit: AbortSignal;
-  previewAvailable: boolean;
+  owner: string | undefined;
+  preview: FilePreviewPort | undefined;
+  remove(): void;
 }) {
-  const { miniComposer: model, miniSelection: selection } = ctx;
-  const owner = selection.selectedWorkspace;
   const lifetime = useRef<AbortController>(null);
   useLayoutEffect(
     () => () => {
@@ -58,11 +56,11 @@ function DraftFile({
         file={{ ...file, size }}
         signal={visit}
         readData={readData}
-        popup={ctx.get('miniFilePreview')?.target(resource, owner).kind === 'tab' ? undefined : 'dialog'}
+        popup={preview?.target(resource, owner).kind === 'tab' ? undefined : 'dialog'}
         open={
-          previewAvailable
+          preview
             ? () =>
-                ctx.get('miniFilePreview')?.open(
+                preview.open(
                   {
                     ...resource,
                     signal: AbortSignal.any([
@@ -76,7 +74,7 @@ function DraftFile({
             : undefined
         }
       />
-      <IconButton name="close" label={'Remove ' + file.name} onClick={() => model.removeAttachment(index)} />
+      <IconButton name="close" label={'Remove ' + file.name} onClick={remove} />
     </div>
   );
 }
@@ -173,9 +171,7 @@ export function registerComposer(ctx: Context) {
       const attachments = useSyncExternalStore(model.subscribe, () => model.draft().attachments);
       const revision = useSyncExternalStore(model.subscribe, () => model.draft().revision);
       const visit = useSyncExternalStore(subscribeSelection, () => selection.signal);
-      const previewAvailable = useSyncExternalStore(subscribePreview, () =>
-        Boolean(ctx.get('miniFilePreview')),
-      );
+      const preview = useSyncExternalStore(subscribePreview, () => ctx.get('miniFilePreview'));
       const run = useSyncExternalStore(subscribeRun, runs.get);
       const form = useRef<HTMLFormElement>(null);
       const suggestions = useRef<HTMLDivElement>(null);
@@ -266,12 +262,12 @@ export function registerComposer(ctx: Context) {
             {attachments.map((file, index) => (
               <DraftFile
                 key={file.key}
-                ctx={ctx}
                 file={file}
-                index={index}
                 signal={signal}
                 visit={visit}
-                previewAvailable={previewAvailable}
+                owner={selection.selectedWorkspace}
+                preview={preview}
+                remove={() => model.removeAttachment(index)}
               />
             ))}
           </div>

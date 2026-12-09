@@ -16,11 +16,13 @@ export type PreviewResource =
 
 export type PreviewTarget = { kind: 'tab'; owner: string } | { kind: 'media' | 'dialog' };
 
+export interface FilePreviewPort {
+  target(resource: PreviewResource, owner?: string): PreviewTarget;
+  open(resource: PreviewResource, owner?: string): void;
+}
+
 declare module 'mini-harness/cordis' {
   interface Context {
-    miniFilePreview: {
-      target(resource: PreviewResource, owner?: string): PreviewTarget;
-      open(resource: PreviewResource, owner?: string): void;
-    };
+    miniFilePreview: FilePreviewPort;
   }
 }

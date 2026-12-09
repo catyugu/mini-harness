@@ -5,7 +5,8 @@ These rules apply to built-in and installed plugins on both server and browser. 
 ## Services and behavior
 
 - Declare required services with `inject` and supplied services with `provide`. Let Cordis control activation. Use `ctx.get()` only for optional or runtime-selected capabilities; reject missing required providers at admission. Never poll for injection, import another plugin's private implementation or silently fall back to a parent provider.
-- Service contracts expose domain operations and readonly state. Provider, contract and consumer are roles, not a requirement for separate packages or forwarding services. Built-in and external plugins use the same contracts.
+- Separate the service definition, provider and consumer. Put the definition in the owning capability's public contract module; providers implement it, and consumers depend on it through injection, never on a concrete provider. Do not split packages or add forwarding services just to separate the roles. Built-in and external plugins use the same contracts.
+- Business capabilities declare and register their own contributions. Infrastructure must not import or branch on the implementation, names or private data of individual consumers. A new distinction must have a domain purpose before choosing its owner.
 
 | Interaction                                                 | Mechanism                       |
 | ----------------------------------------------------------- | ------------------------------- |
@@ -33,13 +34,14 @@ These rules apply to built-in and installed plugins on both server and browser. 
 
 - Every mutable state, listener, timer, process, pending operation and render resource has one authoritative owner and the smallest relevant lifetime. Mutate through that owner's operations. Expose readonly snapshots, not writable internal references.
 - Use `ctx.fiber.run(work, requestSignal)` for activation-owned asynchronous work. Seal admission, cancel, await settlement, then release dependencies. A concurrent cleanup joins work already in progress. Failed setup releases acquired resources without publishing partial state. Do not create a second task or lifecycle manager.
+- Do not obtain services or install listeners through the Cordis root context. Framework code that explicitly implements application-wide service placement or scope resolution is the only boundary exception; use the caller's Context for ordinary capability access. A service or instance owns application-wide state; a module-level active/current field is not a substitute.
 - Domain deletion waits for the selected resources, not the full plugin lifecycle. A plugin retains its deletion participation until its own resources settle. Browser disconnection and view replacement do not cancel independently owned server work. Durable records and external effects survive plugin unload.
 - Validate external input at the authoritative boundary and rely on internal invariants. Nullable fields and flags express domain semantics. Read accepted configuration from the Fiber rather than copying it through update listeners. Caches and projections define their source, invalidation and reconstruction.
 
 ## Cross-domain transactions and facts
 
 - The transaction owner defines admission, preconditions, concurrency, required participation, commit, publication and failure or recovery. Core invariants and security checks cannot depend on optional observers or incidental activation order. Use explicit required participants; do not introduce a generic application coordinator or repository layer.
-- Commands request operations; facts describe committed occurrences. Complete required state updates synchronously or await them before dependent work proceeds. Publish observations after commit, using synchronous notification by default; isolate errors where listener failures must not prevent other participants or make a committed operation appear uncommitted.
+- Commands request operations; facts describe committed occurrences. Complete required state updates synchronously or await them before dependent work proceeds. Publish observations after commit, using synchronous notification by default; isolate errors where listener failures must not prevent other participants or make a committed operation appear uncommitted. Do not treat a shared busy/idle interval as completion of a particular command; expose the actual operation's completion.
 - Runtime events are not durable records. Feature owners interpret their own record payloads and provide presentation; generic record infrastructure does not. Projections are derived views, not business authorities.
 
 ## Verification
