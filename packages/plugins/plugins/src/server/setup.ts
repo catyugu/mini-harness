@@ -57,7 +57,7 @@ export function setup(ctx: Context) {
 
   ctx.harnessRoutes.register('GET', '/api/plugins/diagnostics', () =>
     [...loader.values()].flatMap(({ active, options, fiber }) => {
-      if (!active || !fiber || options.id.startsWith('@') || options.module === 'cordis:group') return [];
+      if (!active || !fiber || options.id.startsWith('@') || options.name === 'cordis:group') return [];
       return [
         {
           id: options.id,
@@ -69,7 +69,7 @@ export function setup(ctx: Context) {
           ),
           provides: [...fiber.provisions].map(({ name }) => name),
           scope: entryAddress(fiber).scope?.split(':')[0] ?? 'application',
-          source: options.module.startsWith('mini-harness/plugins/') ? 'built-in' : 'local',
+          source: options.name.startsWith('mini-harness/plugins/') ? 'built-in' : 'local',
         },
       ];
     }),

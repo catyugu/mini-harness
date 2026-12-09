@@ -20,7 +20,7 @@ import { scopeEntryPath } from './entry-address.ts';
 const sourcePrefix = 'scope-source:';
 
 function hasComposition(scope: EntryOptions | undefined): scope is EntryOptions {
-  return !!scope && !scope.disabled && (!!scope.entries?.length || !!scope.isolate?.length);
+  return !!scope && !scope.disabled && (!!scope.config?.length || !!Object.keys(scope.isolate ?? {}).length);
 }
 
 export default {
@@ -69,14 +69,14 @@ export default {
             if (!hasComposition(scope)) continue;
             let entries = groups.get(address);
             if (!entries) {
-              entries = [...(scope.entries ?? [])];
+              entries = [...(scope.config ?? [])];
               children.push({
                 ...scope,
                 placement: {
                   key,
                   extend: (parent) => tagScope(parent.extend({ [scopeEntryPath]: scope.id }), key),
                 },
-                entries,
+                config: entries,
               });
               groups.set(address, entries);
             }
@@ -119,7 +119,7 @@ export default {
       const next = new Map<ScopeAddress, EntryOptions>();
       for (const entry of entries) {
         const address = entry.id.slice(prefix.length);
-        if (!isScopeAddress(address) || entry.module !== 'cordis:group')
+        if (!isScopeAddress(address) || entry.name !== 'cordis:group')
           throw new DomainError('invalid_input', 'Scope binding requires a named Cordis group: ' + entry.id);
         next.set(address, entry);
       }

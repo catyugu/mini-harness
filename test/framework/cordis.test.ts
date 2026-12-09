@@ -20,11 +20,11 @@ declare module 'mini-harness/cordis' {
 test('Cordis activates consumers after their provider and drains them before it leaves', async () => {
   const context = new Context();
   const effects: string[] = [];
-  const consumer: EntryOptions = { id: 'consumer', module: 'consumer' };
-  const provider = (value: string): EntryOptions => ({ id: 'provider', module: value });
-  const tree = new EntryTree(context, ({ module }) => ({
+  const consumer: EntryOptions = { id: 'consumer', name: 'consumer' };
+  const provider = (value: string): EntryOptions => ({ id: 'provider', name: value });
+  const tree = new EntryTree(context, ({ name }) => ({
     plugin:
-      module === 'consumer'
+      name === 'consumer'
         ? {
             inject: ['fixtureService'],
             apply(ctx: Context) {
@@ -106,7 +106,7 @@ test('EntryTree distinguishes configuration, dependency changes and failed setup
       },
     },
   }));
-  const entry = { id: 'test', module: 'test', config: { a: 1, b: 2 } };
+  const entry = { id: 'test', name: 'test', config: { a: 1, b: 2 } };
   await tree.update([entry]);
   await assert.rejects(tree.update([entry, entry]), /Duplicate loader entry ID/);
   await tree.update([{ ...entry, config: { b: 2, a: 1 } }]);
@@ -125,9 +125,9 @@ test('EntryTree distinguishes configuration, dependency changes and failed setup
 test('Entry children follow dependency-driven activation and reactivation without another tree update', async () => {
   const ctx = new Context();
   const effects: string[] = [];
-  const tree = new EntryTree(ctx, ({ module }) => ({
+  const tree = new EntryTree(ctx, ({ name }) => ({
     plugin:
-      module === 'parent'
+      name === 'parent'
         ? {
             inject: ['fixtureService'],
             apply(owner: Context) {
@@ -152,8 +152,8 @@ test('Entry children follow dependency-driven activation and reactivation withou
     await tree.update([
       {
         id: 'parent',
-        module: 'parent',
-        entries: [{ id: 'parent/child', module: 'child' }],
+        name: 'parent',
+        group: true, config: [{ id: 'parent/child', name: 'child' }],
       },
     ]);
     const parent = tree.get('parent')!.fiber!;
@@ -205,7 +205,7 @@ test('EntryTree waits for an import and the lifecycle work it starts', async () 
       },
     };
   });
-  const update = tree.update([{ id: 'test', module: 'test' }]);
+  const update = tree.update([{ id: 'test', name: 'test' }]);
   await importing;
   let settled = false;
   const settlement = tree.settle(['test']).then(() => {
@@ -223,15 +223,15 @@ test('EntryTree waits for an import and the lifecycle work it starts', async () 
 
 test('EntryTree classifies failed candidates and restores the previous entry', async () => {
   const reason = new Error('cannot import plugin');
-  const tree = new EntryTree(new Context(), ({ module }) => {
-    if (module === 'missing') throw reason;
+  const tree = new EntryTree(new Context(), ({ name }) => {
+    if (name === 'missing') throw reason;
     return { plugin: () => {} };
   });
-  const previous = { id: 'test', module: 'available' };
+  const previous = { id: 'test', name: 'available' };
   await tree.update([previous]);
   const hooks: string[] = [];
   await assert.rejects(
-    tree.update([{ ...previous, module: 'missing' }], () => {
+    tree.update([{ ...previous, name: 'missing' }], () => {
       hooks.push('commit');
     }),
     (error) => error instanceof EntryUpdateError && error.entryId === previous.id && error.cause === reason,

@@ -1,5 +1,6 @@
 import { FiberState, Inject, isObject, type Context, type Fiber, type FiberEntry, type Plugin } from '@mini-harness/cordis'
 import type { EntryComposition, EntryTree } from './tree.ts'
+import { evaluate, interpolate, isJsExpr, type JsExpr } from './expression.ts'
 
 // Profile configs are data. Object key order has no effect on activation.
 export function sameData(left: unknown, right: unknown): boolean {
@@ -15,12 +16,13 @@ export function sameData(left: unknown, right: unknown): boolean {
 }
 
 export type EntryOptions = FiberEntry['options'] & {
-  module: string
+  name: string
   source?: string
-  disabled?: boolean
-  config?: Record<string, unknown>
-  isolate?: readonly string[]
-  entries?: readonly EntryOptions[]
+  disabled?: boolean | JsExpr | null
+  group?: boolean | null
+  config?: any
+  isolate?: Record<string, true | string> | null
+  intercept?: Record<string, unknown> | null
   resources?: readonly string[]
   placement?: { key: object, extend(ctx: Context): Context }
 }
@@ -47,8 +49,25 @@ export class Entry implements FiberEntry {
   readonly context: Context
 
   constructor(public options: EntryOptions, parent: Context, readonly tree: EntryTree) {
-    const context = (options.isolate ?? []).reduce((ctx, name) => ctx.isolate(name), parent)
+    let context = parent
+    for (const [name, label] of Object.entries(options.isolate ?? {}))
+      context = context.isolate(name, label === true ? undefined : tree.isolation(name, label))
+    for (const [name, value] of Object.entries(options.intercept ?? {}))
+      context = context.intercept(name, value)
     this.context = options.placement?.extend(context) ?? context
+  }
+
+  get disabled() {
+    const value = this.options.disabled
+    return isJsExpr(value) ? Boolean(evaluate(this.context, value.__jsExpr)) : Boolean(value)
+  }
+
+  get entries(): readonly EntryOptions[] {
+    return this.options.group ? this.options.config ?? [] : []
+  }
+
+  resolveConfig(ctx: Context, config: unknown) {
+    return this.options.group ? config : interpolate(ctx, config)
   }
 
   get active() {
@@ -76,7 +95,7 @@ export class Entry implements FiberEntry {
   }
 
   refreshChildren(ctx: Context): Promise<void> | undefined {
-    if (!this.composer && this.options.module !== 'cordis:group' && !this.options.entries) return
+    if (!this.composer && !this.options.group) return
     if (this._compositionTask) return this._compositionTask
     const signal = ctx.fiber.signal
     this.compositionFailure = undefined
@@ -95,15 +114,16 @@ export class Entry implements FiberEntry {
 
   matches(options: EntryOptions) {
     const previous = this.options
-    return previous.module === options.module && previous.source === options.source &&
-      Boolean(previous.disabled) === Boolean(options.disabled) &&
+    return previous.name === options.name && previous.source === options.source &&
+      sameData(previous.disabled, options.disabled) && previous.group === options.group &&
       previous.placement?.key === options.placement?.key &&
-      sameData(previous.isolate, options.isolate) && sameData(previous.resources, options.resources) &&
+      sameData(previous.isolate, options.isolate) && sameData(previous.intercept, options.intercept) &&
+      sameData(previous.resources, options.resources) &&
       sameData(Inject.resolve(previous.inject), Inject.resolve(options.inject))
   }
 
   async start(resolve: ModuleResolver) {
-    if (this.options.disabled || this.fiber) return
+    if (this.disabled || this.fiber) return
     try {
       await (this._initTask ??= this._init(resolve))
     } finally {
@@ -126,7 +146,7 @@ export class Entry implements FiberEntry {
   async update(options: EntryOptions, resolve: ModuleResolver) {
     const previous = this.options
     this.options = options
-    if (options.disabled || sameData(previous.config, options.config)) return
+    if (this.disabled || options.group || sameData(previous.config, options.config)) return
     if (!this.fiber) return this.start(resolve)
     const config = options.config ?? {}
     this.failure = undefined

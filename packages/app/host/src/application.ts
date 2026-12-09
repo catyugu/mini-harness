@@ -7,8 +7,8 @@ import { profileFile } from './profile.ts';
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
   const releaseSdk = bindSdk();
-  const loader = new EntryTree(ctx, async ({ module, source }) => {
-    const url = resolveModule(module, source);
+  const loader = new EntryTree(ctx, async ({ name, source }) => {
+    const url = resolveModule(name, source);
     const namespace = await import(url);
     return {
       url,
@@ -42,7 +42,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     const errors = await loader.update([
       {
         id: '@profile',
-        module: 'mini-harness/plugins/profile-include',
+        name: 'mini-harness/plugins/profile-include',
         config: { file: profileFile(name, paths), patches: launch.patches ?? [] },
       },
     ]);

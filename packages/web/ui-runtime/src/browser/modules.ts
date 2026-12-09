@@ -27,12 +27,12 @@ function stylesheet(href: string, ctx: Context) {
 }
 
 function entry({ id, browser, styles, config }: BrowserEntry): EntryOptions {
-  return { id, config, module: browser, resources: styles };
+  return { id, config, name: browser, resources: styles };
 }
 
 export function browserModules(ctx: Context) {
-  const entries = new EntryTree(ctx, async ({ module, resources = [] }) => ({
-    plugin: pluginModule(await import(module)),
+  const entries = new EntryTree(ctx, async ({ name, resources = [] }) => ({
+    plugin: pluginModule(await import(name)),
     async prepare(context) {
       await Promise.all(resources.map((href) => stylesheet(href, context)));
     },
