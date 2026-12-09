@@ -64,7 +64,7 @@ export interface ToolContext {
   write(text: string, channel?: string): void;
   report?(message: string): void;
   /** For a serial tool, wait on behalf of the enclosing execution. */
-  waitFor?(id: string): Promise<void>;
+  waitFor?(id: string, cancellation?: AbortSignal): Promise<void>;
 }
 
 /** A policy or explicit approval refusal, not an execution failure. */

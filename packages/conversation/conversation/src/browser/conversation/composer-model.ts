@@ -323,6 +323,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const visit = selection.signal;
       const version = current.version;
       await withSubmission(owner, current, async () => {
+        if (run.inputEntryId !== null) {
+          await submit({ message: 'Continue.' }, current.options);
+          return;
+        }
         const input = await readFailedInput(ctx, id, run.id, visit);
         if (visit.aborted) return;
         const state = runs.get();
