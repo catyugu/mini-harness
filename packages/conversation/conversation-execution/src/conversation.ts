@@ -446,7 +446,10 @@ export class ConversationExecution implements ConversationExecutionPort {
           const unfinished = runs?.unfinished();
           const inbox = inboxProjection(log);
           const interrupted = unfinished && this.interruptedRun(log, unfinished);
-          return { interrupted, wake: !inbox.paused && (inbox.pending.size > 0 || pendingEvents(log).length > 0) };
+          return {
+            interrupted,
+            wake: !inbox.paused && (inbox.pending.size > 0 || pendingEvents(log).length > 0),
+          };
         });
         if (interrupted) {
           recordRun(this.registry, interrupted);

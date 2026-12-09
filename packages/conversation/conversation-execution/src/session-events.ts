@@ -1,4 +1,9 @@
-import { recordIn, type SessionEntry, type SessionLogReader, type SessionLogPort } from '@mini-harness/sessions/log-api';
+import {
+  recordIn,
+  type SessionEntry,
+  type SessionLogReader,
+  type SessionLogPort,
+} from '@mini-harness/sessions/log-api';
 import type { NativeUserMessage } from '@mini-harness/llm/api';
 import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 
@@ -11,7 +16,8 @@ export interface SessionEvent {
 
 const namespace = 'runs/event';
 const deliveryNamespace = 'runs/event-delivery';
-const eventKey = (event: Pick<SessionEvent, 'namespace' | 'key'>) => JSON.stringify([event.namespace, event.key]);
+const eventKey = (event: Pick<SessionEvent, 'namespace' | 'key'>) =>
+  JSON.stringify([event.namespace, event.key]);
 
 export function sessionEvent(entry: SessionEntry | undefined) {
   return recordIn<SessionEvent>(entry, namespace)?.data;
@@ -28,12 +34,14 @@ export function postEvent(log: SessionLogPort, event: SessionEvent) {
     namespace,
     key: eventKey(event),
     data: event,
-    displays: [{
-      owner: { pluginId: event.namespace, instanceId: event.namespace },
-      kind: 'event',
-      title: event.title,
-      source: ['data', 'text'],
-    }],
+    displays: [
+      {
+        owner: { pluginId: event.namespace, instanceId: event.namespace },
+        kind: 'event',
+        title: event.title,
+        source: ['data', 'text'],
+      },
+    ],
   });
 }
 

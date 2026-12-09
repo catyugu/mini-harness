@@ -219,7 +219,13 @@ export class Background {
           };
           save(sessions.log(id), namespace, work.id, work);
         }
-        if (!this.ctx.harnessConversationExecution.hasEvent(id, { namespace: 'background', key: work.id + ':settled' })) this.notify(id, work);
+        if (
+          !this.ctx.harnessConversationExecution.hasEvent(id, {
+            namespace: 'background',
+            key: work.id + ':settled',
+          })
+        )
+          this.notify(id, work);
       }
     }
   }
