@@ -23,22 +23,22 @@ function parseCredentialKey(value: string) {
 }
 
 function describeYamlError(error: YAMLError): string {
-  const at = error.linePos?.[0]
-  const where = at === undefined ? '' : ` at line ${String(at.line)}, column ${String(at.col)}`
-  return `${error.code}${where}`
+  const at = error.linePos?.[0];
+  const where = at === undefined ? '' : ` at line ${String(at.line)}, column ${String(at.col)}`;
+  return `${error.code}${where}`;
 }
 
 /** The document layout this build reads and writes. */
-export const DOCUMENT_VERSION = 1
+export const DOCUMENT_VERSION = 1;
 
 /** One parsed credentials document: the two key spaces it stores, keyed as written, plus the top-level keys it does not read. */
 export interface CredentialsDocument {
   /** Reference entries, keyed by {@link CredentialRef}. */
-  refs: Map<string, string>
+  refs: Map<string, string>;
   /** Stored records, keyed by {@link CredentialKey}. */
-  records: Map<string, CredentialRecord>
+  records: Map<string, CredentialRecord>;
   /** Top-level keys this build does not read; they stay on disk and resolve nothing. */
-  ignoredKeys: string[]
+  ignoredKeys: string[];
 }
 
 /**
@@ -60,10 +60,13 @@ export function parseCredentialsDocument(text: string, filename: string): Creden
   // that line is a secret. Only the code and position leave this function, and
   // the same rule governs every other diagnostic here — a key name is safe to
   // print, a value is not.
-  const document = parseDocument(text, { prettyErrors: true, uniqueKeys: true })
+  const document = parseDocument(text, { prettyErrors: true, uniqueKeys: true });
   if (document.errors.length > 0 || document.warnings.length > 0) {
-    throw new Error(`credentials-local: invalid document at ${filename}: ${
-      [...document.errors, ...document.warnings].map(describeYamlError).join('; ')}`)
+    throw new Error(
+      `credentials-local: invalid document at ${filename}: ${[...document.errors, ...document.warnings]
+        .map(describeYamlError)
+        .join('; ')}`,
+    );
   }
   let root: unknown;
   try {
@@ -72,122 +75,129 @@ export function parseCredentialsDocument(text: string, filename: string): Creden
     throw new Error(`credentials-local: invalid document at ${filename}`);
   }
   if (typeof root !== 'object' || root === null || Array.isArray(root)) {
-    throw new TypeError(`credentials-local: ${filename} must be a mapping`)
+    throw new TypeError(`credentials-local: ${filename} must be a mapping`);
   }
-  const fields = root as Record<string, unknown>
-  const keys = Object.keys(fields)
+  const fields = root as Record<string, unknown>;
+  const keys = Object.keys(fields);
   // An empty (or comment-only) document is the empty store and needs no
   // version: there is nothing in it a later layout could have meant.
-  if (keys.length === 0) return { refs: new Map(), records: new Map(), ignoredKeys: [] }
+  if (keys.length === 0) return { refs: new Map(), records: new Map(), ignoredKeys: [] };
   if (fields['version'] !== DOCUMENT_VERSION) {
     throw new Error(
-      `credentials-local: ${filename} has an unsupported document version;`
-      + ` this build reads version ${DOCUMENT_VERSION}`,
-    )
+      `credentials-local: ${filename} has an unsupported document version;` +
+        ` this build reads version ${DOCUMENT_VERSION}`,
+    );
   }
   return {
     refs: parseRefs(fields['refs'], filename),
     records: parseRecords(fields['records'], filename),
-    ignoredKeys: keys.filter(key => key !== 'version' && key !== 'refs' && key !== 'records'),
-  }
+    ignoredKeys: keys.filter((key) => key !== 'version' && key !== 'refs' && key !== 'records'),
+  };
 }
 
 function parseRefs(section: unknown, filename: string): Map<string, string> {
-  const entries = new Map<string, string>()
+  const entries = new Map<string, string>();
   for (const [key, value] of Object.entries(asSection(section, 'refs', filename))) {
     // credentialRef throws on anything that is not a POSIX identifier, which
     // is exactly the constraint a stored reference must satisfy to be
     // addressable through the seam.
-    credentialRef(key)
+    credentialRef(key);
     // The key name is quoted, never the value: a wrong-typed entry is still a
     // secret the user meant to store.
     if (typeof value !== 'string') {
-      throw new TypeError(`credentials-local: the value for "${key}" in ${filename} must be a string`)
+      throw new TypeError(`credentials-local: the value for "${key}" in ${filename} must be a string`);
     }
     if (value.length === 0) {
-      throw new Error(`credentials-local: the value for "${key}" in ${filename} is empty; remove the key instead`)
+      throw new Error(
+        `credentials-local: the value for "${key}" in ${filename} is empty; remove the key instead`,
+      );
     }
-    entries.set(key, value)
+    entries.set(key, value);
   }
-  return entries
+  return entries;
 }
 
 /** Admit a `records` section: `<scope>/<id>` keys over tagged record mappings. */
 function parseRecords(section: unknown, filename: string): Map<string, CredentialRecord> {
-  const entries = new Map<string, CredentialRecord>()
+  const entries = new Map<string, CredentialRecord>();
   for (const [key, value] of Object.entries(asSection(section, 'records', filename))) {
-    parseCredentialKey(key)
-    entries.set(key, parseRecord(key, value, filename))
+    parseCredentialKey(key);
+    entries.set(key, parseRecord(key, value, filename));
   }
-  return entries
+  return entries;
 }
 
 function asSection(section: unknown, name: string, filename: string): Record<string, unknown> {
-  if (section === undefined || section === null) return {}
+  if (section === undefined || section === null) return {};
   if (typeof section !== 'object' || Array.isArray(section)) {
-    throw new TypeError(`credentials-local: "${name}" in ${filename} must be a mapping`)
+    throw new TypeError(`credentials-local: "${name}" in ${filename} must be a mapping`);
   }
-  return section as Record<string, unknown>
+  return section as Record<string, unknown>;
 }
 
 /** Admit one record entry, rejecting an unknown tag or field rather than dropping it. */
 function parseRecord(key: string, value: unknown, filename: string): CredentialRecord {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new TypeError(`credentials-local: record "${key}" in ${filename} must be a mapping`)
+    throw new TypeError(`credentials-local: record "${key}" in ${filename} must be a mapping`);
   }
-  const fields = value as Record<string, unknown>
-  const kind = fields['kind']
+  const fields = value as Record<string, unknown>;
+  const kind = fields['kind'];
   if (kind === 'api-key') {
-    assertFields(key, fields, ['kind', 'key', 'env'], filename)
-    const apiKey = fields['key']
+    assertFields(key, fields, ['kind', 'key', 'env'], filename);
+    const apiKey = fields['key'];
     if (apiKey !== undefined && (typeof apiKey !== 'string' || apiKey.length === 0)) {
-      throw new TypeError(`credentials-local: record "${key}" in ${filename} has a non-string or empty key`)
+      throw new TypeError(`credentials-local: record "${key}" in ${filename} has a non-string or empty key`);
     }
-    const env = parseRecordEnv(key, fields['env'], filename)
+    const env = parseRecordEnv(key, fields['env'], filename);
     return {
       kind: 'api-key',
-      ...apiKey === undefined ? {} : { key: apiKey },
-      ...env === undefined ? {} : { env },
-    }
+      ...(apiKey === undefined ? {} : { key: apiKey }),
+      ...(env === undefined ? {} : { env }),
+    };
   }
   if (kind === 'grant') {
-    assertFields(key, fields, ['kind', 'payload'], filename)
+    assertFields(key, fields, ['kind', 'payload'], filename);
     if (!('payload' in fields)) {
-      throw new Error(`credentials-local: record "${key}" in ${filename} has no payload`)
+      throw new Error(`credentials-local: record "${key}" in ${filename} has no payload`);
     }
-    assertJsonValue(`record "${key}" payload in ${filename}`, fields['payload'], new Set())
-    return { kind: 'grant', payload: fields['payload'] }
+    assertJsonValue(`record "${key}" payload in ${filename}`, fields['payload'], new Set());
+    return { kind: 'grant', payload: fields['payload'] };
   }
-  if (kind === undefined) throw new Error(`credentials-local: record "${key}" in ${filename} has no kind`)
-  throw new Error(`credentials-local: record "${key}" in ${filename} has an unknown kind`)
+  if (kind === undefined) throw new Error(`credentials-local: record "${key}" in ${filename} has no kind`);
+  throw new Error(`credentials-local: record "${key}" in ${filename} has an unknown kind`);
 }
 
 /** Reject a field the tag does not define, so a typo is not silently dropped. */
-function assertFields(key: string, fields: Record<string, unknown>, allowed: string[], filename: string): void {
+function assertFields(
+  key: string,
+  fields: Record<string, unknown>,
+  allowed: string[],
+  filename: string,
+): void {
   for (const field of Object.keys(fields)) {
     if (!allowed.includes(field)) {
-      throw new Error(`credentials-local: record "${key}" in ${filename} has unknown field "${field}"`)
+      throw new Error(`credentials-local: record "${key}" in ${filename} has unknown field "${field}"`);
     }
   }
 }
 
 /** Admit an api-key record's provider environment: POSIX names over non-empty strings. */
 function parseRecordEnv(key: string, env: unknown, filename: string): Record<string, string> | undefined {
-  if (env === undefined) return undefined
+  if (env === undefined) return undefined;
   if (typeof env !== 'object' || env === null || Array.isArray(env)) {
-    throw new TypeError(`credentials-local: record "${key}" in ${filename} has a non-mapping env`)
+    throw new TypeError(`credentials-local: record "${key}" in ${filename} has a non-mapping env`);
   }
-  const parsed: Record<string, string> = {}
+  const parsed: Record<string, string> = {};
   for (const [name, value] of Object.entries(env as Record<string, unknown>)) {
-    credentialRef(name)
+    credentialRef(name);
     if (typeof value !== 'string' || value.length === 0) {
       throw new TypeError(
         `credentials-local: record "${key}" env "${name}" in ${filename} must be a non-empty string`,
-      )
+      );
     }
-    parsed[name] = value
+    parsed[name] = value;
   }
-  return parsed
+  return parsed;
 }
 
 /**
@@ -203,21 +213,21 @@ function parseRecordEnv(key: string, env: unknown, filename: string): Record<str
  * @throws TypeError naming `where` when the value cannot round-trip.
  */
 function assertJsonValue(where: string, value: unknown, seen: Set<object>): void {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
   if (typeof value === 'number') {
-    if (Number.isFinite(value)) return
-    throw new TypeError(`credentials-local: ${where} holds a non-finite number`)
+    if (Number.isFinite(value)) return;
+    throw new TypeError(`credentials-local: ${where} holds a non-finite number`);
   }
   if (typeof value === 'object') {
-    if (seen.has(value)) throw new TypeError(`credentials-local: ${where} is cyclic`)
+    if (seen.has(value)) throw new TypeError(`credentials-local: ${where} is cyclic`);
     if (Object.getPrototypeOf(value) === Object.prototype || Array.isArray(value)) {
-      seen.add(value)
-      for (const nested of Object.values(value)) assertJsonValue(where, nested, seen)
-      seen.delete(value)
-      return
+      seen.add(value);
+      for (const nested of Object.values(value)) assertJsonValue(where, nested, seen);
+      seen.delete(value);
+      return;
     }
   }
-  throw new TypeError(`credentials-local: ${where} holds a value JSON cannot represent`)
+  throw new TypeError(`credentials-local: ${where} holds a value JSON cannot represent`);
 }
 
 /**
@@ -231,19 +241,19 @@ function mutableDocument(text: string | undefined): Document {
   // `text` only ever caches content that parsed successfully, so this re-parse
   // for the mutable comment-preserving tree cannot fail. `intAsBigInt` keeps an
   // integer beyond 2^53 in a foreign top-level entry exact when re-serialized.
-  const document = text === undefined ? new Document({}) : parseDocument(text, { intAsBigInt: true })
+  const document = text === undefined ? new Document({}) : parseDocument(text, { intAsBigInt: true });
   // Stamped on every edit so a document this provider creates is readable by
   // the same parser that admitted the one it edits; an existing stamp is
   // rewritten to the identical value.
-  document.setIn(['version'], DOCUMENT_VERSION)
-  return document
+  document.setIn(['version'], DOCUMENT_VERSION);
+  return document;
 }
 
 export function renderRef(text: string | undefined, ref: CredentialRef, value: string | undefined): string {
-  const document = mutableDocument(text)
-  if (value === undefined) deleteSectionEntry(document, 'refs', ref)
-  else document.setIn(['refs', ref], value)
-  return document.toString()
+  const document = mutableDocument(text);
+  if (value === undefined) deleteSectionEntry(document, 'refs', ref);
+  else document.setIn(['refs', ref], value);
+  return document.toString();
 }
 
 /**
@@ -255,11 +265,15 @@ export function renderRef(text: string | undefined, ref: CredentialRef, value: s
  * @param record - the new record, or `undefined` to delete it.
  * @returns the text to persist.
  */
-export function renderRecord(text: string | undefined, key: CredentialKey, record: CredentialRecord | undefined): string {
-  const document = mutableDocument(text)
-  if (record === undefined) deleteSectionEntry(document, 'records', key)
-  else document.setIn(['records', key], record)
-  return document.toString()
+export function renderRecord(
+  text: string | undefined,
+  key: CredentialKey,
+  record: CredentialRecord | undefined,
+): string {
+  const document = mutableDocument(text);
+  if (record === undefined) deleteSectionEntry(document, 'records', key);
+  else document.setIn(['records', key], record);
+  return document.toString();
 }
 
 /**
@@ -273,19 +287,19 @@ export function renderRecord(text: string | undefined, key: CredentialKey, recor
  * @param key - the entry to remove.
  */
 function deleteSectionEntry(document: Document, section: 'refs' | 'records', key: string): void {
-  const map: unknown = document.get(section, true)
+  const map: unknown = document.get(section, true);
   /* v8 ignore next -- both callers render a delete only for an entry they just
      found in the parsed snapshot, so the section it lives in is always a map;
      the guard is what narrows `get`'s `unknown`. */
   if (isMap(map)) {
-    const first = map.items[0]
+    const first = map.items[0];
     /* v8 ignore next -- a map that holds the entry has a first item, and the
        parser admits only scalar keys, so only the identity test can be false. */
     if (first !== undefined && isScalar(first.key) && first.key.value === key) {
-      map.commentBefore = null
+      map.commentBefore = null;
     }
   }
-  document.deleteIn([section, key])
+  document.deleteIn([section, key]);
 }
 
 const prefix = 'llm-pi-ai/';
@@ -321,11 +335,7 @@ export class CredentialDocument {
   private load() {
     const info = lstatSync(this.filename, { throwIfNoEntry: false });
     if (!info) return { text: undefined, data: parseCredentialsDocument('', this.filename) };
-    if (
-      !info.isFile() ||
-      info.nlink !== 1 ||
-      (process.platform !== 'win32' && (info.mode & 0o077) !== 0)
-    )
+    if (!info.isFile() || info.nlink !== 1 || (process.platform !== 'win32' && (info.mode & 0o077) !== 0))
       throw new Error('Credential document must be an owner-only regular file: ' + this.filename);
     const text = readFileSync(this.filename, 'utf8');
     return { text, data: parseCredentialsDocument(text, this.filename) };

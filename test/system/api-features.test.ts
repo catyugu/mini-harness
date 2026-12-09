@@ -183,7 +183,10 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),
     false,
   );
-  assert.equal(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8').includes('gui-private-key'), false);
+  assert.equal(
+    readFileSync(join(paths.home, '.credentials.yaml'), 'utf8').includes('gui-private-key'),
+    false,
+  );
   const afterHistory = await request('/sessions/' + session.id + '/history');
   assert.equal(afterHistory.status, 200);
   assert.deepEqual(afterHistory.body.timeline, history.timeline);

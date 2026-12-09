@@ -196,7 +196,8 @@ test('credential updates serialize across providers and survive adapter replacem
   const saved = parse(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8'));
   assert.equal(saved.records['llm-pi-ai/openai'].key, 'first-secret');
   assert.equal(saved.records['llm-pi-ai/anthropic'].key, 'second-secret');
-  if (process.platform !== 'win32') assert.equal(statSync(join(paths.home, '.credentials.yaml')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32')
+    assert.equal(statSync(join(paths.home, '.credentials.yaml')).mode & 0o777, 0o600);
   assert.doesNotMatch(JSON.stringify(adapter.providers()), /first-secret|second-secret/);
   const replacement = new ModelStore(paths.home);
   await replacement.refresh();
@@ -205,7 +206,10 @@ test('credential updates serialize across providers and survive adapter replacem
   const openai = replacement.providers().find(({ id }) => id === 'openai');
   assert.ok(openai?.configured && openai.storedCredential);
   await replacement.removeProvider({ id: 'openai' });
-  assert.equal(parse(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8')).records['llm-pi-ai/openai'], undefined);
+  assert.equal(
+    parse(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8')).records['llm-pi-ai/openai'],
+    undefined,
+  );
   assert.equal(
     parse(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8')).records['llm-pi-ai/anthropic'].key,
     'second-secret',
