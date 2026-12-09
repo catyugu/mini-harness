@@ -1,68 +1,23 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import { fileRoute, useFileRead, type WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
-import { browserRequest } from '@mini-harness/ui-runtime/http';
+import { Fragment, useCallback, useEffect, useReducer, useState } from 'react';
+import { useFileRead } from '@mini-harness/workspaces/browser/file-views';
+import { codeExtensions } from '@mini-harness/workspaces/file-type';
+import type { DirectoryEntry as Entry } from './directory.ts';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
-import type { Context } from 'mini-harness/cordis';
 import type { BrowserProjectionPort } from '@mini-harness/ui-runtime/projection-api';
-
-interface FileEntry {
-  name: string;
-  directory: boolean;
-}
-
-export async function readDirectory(ctx: Context, scope: WorkspaceView, path: string, signal?: AbortSignal) {
-  const entries = await browserRequest<FileEntry[]>(
-    ctx,
-    fileRoute(scope, '/files/tree', { path }),
-    signal === undefined ? {} : { signal },
-  );
-  return entries
-    .sort((a, b) => Number(b.directory) - Number(a.directory))
-    .map(({ name, directory }) => ({
-      name,
-      directory,
-      path: path === '.' ? name : path + '/' + name,
-    }));
-}
 
 const base = (path: string) => path.split('/').at(-1) ?? '';
 const extension = (path: string) => (base(path).split('.').at(-1) ?? '').toLowerCase();
-const code = new Set([
-  'ts',
-  'tsx',
-  'js',
-  'jsx',
-  'mjs',
-  'py',
-  'rs',
-  'go',
-  'c',
-  'cpp',
-  'h',
-  'hpp',
-  'java',
-  'cs',
-  'css',
-  'html',
-  'json',
-  'yaml',
-  'yml',
-  'toml',
-  'sh',
-  'sql',
-]);
 const images = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']);
 const documents = new Set(['md', 'markdown', 'txt', 'rst', 'log']);
 
 function fileIcon(path: string) {
   const ext = extension(path);
   if (images.has(ext)) return 'file-image';
-  if (code.has(ext)) return 'file-code';
+  if (codeExtensions.has(ext)) return 'file-code';
   if (documents.has(ext)) return 'file-text';
   return 'file';
 }
 
-type Entry = Awaited<ReturnType<typeof readDirectory>>[number];
 type Tree = {
   expanded: Set<string>;
   signal: AbortSignal;
@@ -101,7 +56,8 @@ function TreeRows({ entries, tree }: { entries: readonly Entry[]; tree: Tree }) 
 }
 
 function Directory({ entry, tree }: { entry: Entry; tree: Tree }) {
-  const [open, setOpen] = useState(tree.expanded.has(entry.path));
+  const open = tree.expanded.has(entry.path);
+  const [, render] = useReducer((revision: number) => revision + 1, 0);
   const [branch, setBranch] = useState<{ root: readonly Entry[]; entries: Entry[] }>();
   const [error, setError] = useState('');
   useEffect(() => {
@@ -125,10 +81,11 @@ function Directory({ entry, tree }: { entry: Entry; tree: Tree }) {
     <details
       open={open}
       onToggle={({ currentTarget }) => {
-        const changed = currentTarget.open;
-        if (changed) tree.expanded.add(entry.path);
+        const expanded = currentTarget.open;
+        if (expanded === tree.expanded.has(entry.path)) return;
+        if (expanded) tree.expanded.add(entry.path);
         else tree.expanded.delete(entry.path);
-        setOpen(changed);
+        render();
       }}
     >
       <summary title={entry.path}>

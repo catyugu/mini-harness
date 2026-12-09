@@ -1,4 +1,4 @@
-import { fileRoute } from '@mini-harness/workspaces/browser/file-views';
+import { fileRoute } from '@mini-harness/workspaces/browser/route';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import { decodeText, mediaType, textLimit, type PreviewContent } from '../shared/content.ts';

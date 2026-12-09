@@ -1,17 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { workspaceRoute } from './route.ts';
+import type { WorkspaceView } from './route.ts';
 import type { BrowserProjectionPort } from '@mini-harness/ui-runtime/projection-api';
-
-export interface WorkspaceView {
-  workspaceId: string;
-  sessionId?: string;
-}
-
-export function fileRoute(scope: WorkspaceView, route: string, query: Record<string, string> = {}) {
-  const params = new URLSearchParams(query);
-  if (scope.sessionId) params.set('sessionId', scope.sessionId);
-  return workspaceRoute(scope.workspaceId, route) + '?' + params;
-}
 
 export function useFileRead<T>(
   projections: BrowserProjectionPort,

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
-import { fileRoute, useFileRead } from '@mini-harness/workspaces/browser/file-views';
+import { fileRoute } from '@mini-harness/workspaces/browser/route';
+import { useFileRead } from '@mini-harness/workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { Button, DiffBlock, IconButton, type DiffPart } from '@mini-harness/ui-components';
 import { browserRequest } from '@mini-harness/ui-runtime/http';

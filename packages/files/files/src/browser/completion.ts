@@ -1,8 +1,8 @@
-import { fileRoute } from '@mini-harness/workspaces/browser/file-views';
+import { fileRoute } from '@mini-harness/workspaces/browser/route';
 import type { Suggestion } from '@mini-harness/conversation/browser/composer-api';
 import { browserRequest, wait } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
-import { readDirectory } from './tree.tsx';
+import { readDirectory } from './directory.ts';
 
 export function fileCompletion(ctx: Context) {
   const selection = ctx.miniSelection;

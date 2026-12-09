@@ -1,9 +1,10 @@
 import { useCallback } from 'react';
-import type { WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
+import type { WorkspaceView } from '@mini-harness/workspaces/browser/route';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import type { Context } from 'mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
-import { FileTree, readDirectory } from './tree.tsx';
+import { FileTree } from './tree.tsx';
+import { readDirectory } from './directory.ts';
 import { registerMutationRecords } from './mutation-records.tsx';
 
 function setup(ctx: Context) {
