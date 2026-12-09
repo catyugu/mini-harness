@@ -54,7 +54,12 @@ function setup(ctx: Context) {
   const signal = ctx.fiber.signal;
   const events = new EventTarget();
   const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/background';
-  type Snapshot = { active: string | undefined; tasks: readonly Work[]; notice: string; request?: { id: string } };
+  type Snapshot = {
+    active: string | undefined;
+    tasks: readonly Work[];
+    notice: string;
+    request?: { id: string };
+  };
   let snapshot: Snapshot = { active: undefined, tasks: [], notice: '' };
   let refreshRequest: AbortController | undefined;
   const read = () => snapshot;
