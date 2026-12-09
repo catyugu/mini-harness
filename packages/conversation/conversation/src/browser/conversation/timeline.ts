@@ -10,7 +10,7 @@ export const textOf = (content: MessageContent = []) =>
 
 export function hasContent(entry: RunHistoryEntry) {
   if (entry.type !== 'message') return true;
-  if (entry.role === 'user' && entry.attachments.length) return true;
+  if (entry.role === 'user') return Boolean(entry.text || entry.attachments.length);
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 

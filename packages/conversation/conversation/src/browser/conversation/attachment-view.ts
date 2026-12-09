@@ -4,7 +4,11 @@ import type { Context } from 'mini-harness/cordis';
 import { fileCard } from './attachment-card.ts';
 import { imageMimeType } from '@mini-harness/input/attachment';
 
-export function attachmentView(ctx: Context, file: ViewAttachment, resource?: PreviewResource) {
+export function attachmentView(
+  ctx: Context,
+  file: Pick<ViewAttachment, 'name' | 'mimeType' | 'size' | 'data'>,
+  resource?: PreviewResource,
+) {
   const preview = resource && ctx.get('miniFilePreview');
   let node: HTMLElement;
   if (file.data && imageMimeType.test(file.mimeType)) {

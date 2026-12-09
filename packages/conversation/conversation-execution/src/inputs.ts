@@ -8,7 +8,6 @@ import type { RetryInput, RevisionInput, RunSubmission } from './api.ts';
 import type { RevisionSubmission } from './execution-input.ts';
 import type { RunInfo } from './shared/stream.ts';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
-import { originalAttachments } from './original-attachments.ts';
 import { failedSubmission } from './inbox.ts';
 
 export function prepareSubmission({
@@ -39,11 +38,7 @@ function revisionTarget(log: SessionLogReader, sourceEntryId: string) {
   const data = transcriptMessage(source);
   if (!source || !isUserRecord(data))
     throw new DomainError('invalid_input', 'User message not found on active branch');
-  const attachments = originalAttachments(data.message.content, data.presentation);
-  return {
-    parentId: source.parentId,
-    images: attachments.flatMap(({ name, mimeType, data }) => (data ? [{ name, mimeType, data }] : [])),
-  };
+  return source.parentId;
 }
 
 export function prepareRevision(
@@ -51,21 +46,12 @@ export function prepareRevision(
   log: SessionLogReader,
   input: RevisionInput,
 ): RevisionSubmission {
-  const target = revisionTarget(log, input.sourceEntryId);
-  const removed = input.removedImages ?? [];
-  if (
-    !Array.isArray(removed) ||
-    removed.some((index) => !Number.isInteger(index) || index < 0 || index >= target.images.length)
-  )
-    throw new DomainError('invalid_input', 'Invalid original image selection');
-  const attached = input.attachments ?? [];
-  if (!Array.isArray(attached)) throw new DomainError('invalid_input', 'Invalid attachments');
-  const attachments = [...target.images.filter((_, index) => !removed.includes(index)), ...attached];
-  const { files, ...prepared } = prepareSubmission({ ...input, attachments });
+  const parentId = revisionTarget(log, input.sourceEntryId);
+  const { files, ...prepared } = prepareSubmission(input);
   registry.storeAttachments(log.sessionId, files);
   return {
     input: { ...prepared, origin: { source: 'user' } },
-    revision: { parentId: target.parentId, expectedLeafId: input.expectedLeafId },
+    revision: { parentId, expectedLeafId: input.expectedLeafId },
   };
 }
 

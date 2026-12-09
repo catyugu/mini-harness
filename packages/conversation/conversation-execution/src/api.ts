@@ -34,9 +34,7 @@ export interface RevisionTarget {
   expectedLeafId: string | null;
 }
 
-export interface RevisionInput extends MessageInput, ModelOptions, RevisionTarget {
-  removedImages?: number[];
-}
+export interface RevisionInput extends MessageInput, ModelOptions, RevisionTarget {}
 
 export interface RetryInput extends MessageInput, ModelOptions {
   attachments: Attachment[];

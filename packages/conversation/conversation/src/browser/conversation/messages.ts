@@ -8,7 +8,7 @@ import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/file-pr
 import { attachmentView } from './attachment-view.ts';
 import { renderReferences } from './file-references.ts';
 import type { MessageContributions } from '../history-api.ts';
-import { groupHistory, splitTurn, textOf } from './timeline.ts';
+import { groupHistory, splitTurn } from './timeline.ts';
 import { notificationLabel } from './notification.ts';
 
 export function createMessageView(
@@ -162,8 +162,7 @@ export function createMessageView(
     const notification = notificationLabel(origin);
     const entry = document.createElement(notification ? 'details' : 'div');
     entry.className = notification ? 'async-message ui-record ui-disclosure' : 'message-row user';
-    const text = textOf(message.content);
-    const attachments = message.attachments;
+    const { text, attachments } = message;
     const bubble = document.createElement('article');
     bubble.className = notification ? 'async-message-body' : 'message user';
     if (notification) {
@@ -181,22 +180,12 @@ export function createMessageView(
     list.setAttribute('role', 'group');
     list.setAttribute('aria-label', 'Attachments');
     const { workspaceId, sessionId } = current();
-    for (const [index, file] of attachments.entries()) {
-      const { id, data, name, mimeType } = file;
-      const resource = !workspaceId
-        ? undefined
-        : id && sessionId
-          ? { kind: 'attachment' as const, workspaceId, sessionId, id, name, mimeType }
-          : data && {
-              kind: 'memory' as const,
-              workspaceId,
-              key: message.id + ':' + index,
-              data,
-              name,
-              mimeType,
-              signal,
-            };
-      list.append(attachmentView(ctx, file, resource || undefined));
+    for (const file of attachments) {
+      const { id, name, mimeType } = file;
+      const resource = workspaceId && sessionId
+        ? { kind: 'attachment' as const, workspaceId, sessionId, id, name, mimeType }
+        : undefined;
+      list.append(attachmentView(ctx, file, resource));
     }
     if (list.childElementCount) bubble.append(list);
     if (text) {

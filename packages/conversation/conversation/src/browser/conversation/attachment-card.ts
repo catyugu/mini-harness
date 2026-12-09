@@ -27,8 +27,7 @@ export function fileCard(file: Pick<ViewAttachment, 'name' | 'mimeType' | 'size'
   name.title = file.name;
   const detail = document.createElement('small');
   const extension = file.name.match(/\.([a-z0-9]{1,10})$/i)?.[1].toUpperCase();
-  detail.textContent =
-    (pdf ? 'PDF' : (extension ?? 'FILE')) + (file.size === undefined ? '' : ' · ' + sizeLabel(file.size));
+  detail.textContent = (pdf ? 'PDF' : (extension ?? 'FILE')) + ' · ' + sizeLabel(file.size);
   meta.append(name, detail);
   card.append(symbol, meta);
   return card;

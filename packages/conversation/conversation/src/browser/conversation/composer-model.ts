@@ -1,5 +1,5 @@
 import { Service, type Context } from 'mini-harness/cordis';
-import { attachmentLimits, decodedSize, imageMimeType } from '@mini-harness/input/attachment';
+import { attachmentLimits, decodedSize } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
@@ -9,9 +9,9 @@ import type { Completer, ComposerCommand, ComposerDraft, ComposerModel } from '.
 
 interface Draft {
   text: string;
-  attachments: (Attachment & { originalIndex?: number })[];
+  attachments: Attachment[];
   options: ModelOptions;
-  revision?: { target: RevisionTarget; imageCount: number; missingAttachments: readonly string[] };
+  revision?: Readonly<RevisionTarget>;
   cursor?: { start: number; end: number };
   version: number;
   loading: number;
@@ -83,7 +83,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   async function submit(
     input: RunSubmission,
     options: ModelOptions,
-    revision?: RevisionTarget & { removedImages: number[] },
+    revision?: RevisionTarget,
   ) {
     let id = selection.activeConversation;
     const visit = selection.signal;
@@ -138,22 +138,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const current = owner.edit ?? owner.input;
     if (busy() || current.loading) return;
     pendingEdit?.controller.abort();
-    const { revision, version, text } = current;
-    const attachments = current.attachments
-      .filter(({ originalIndex }) => originalIndex === undefined)
-      .map(({ name, mimeType, data }) => ({ name, mimeType, data }));
-    const originalImages = current.attachments.flatMap(({ originalIndex }) =>
-      originalIndex === undefined ? [] : [originalIndex],
-    );
-    const removedImages = revision
-      ? Array.from({ length: revision.imageCount }, (_, index) => index).filter(
-          (index) => !originalImages.includes(index),
-        )
-      : [];
-    if (!text.trim() && !attachments.length && (revision?.imageCount ?? 0) === removedImages.length) return;
+    const { revision, version, text, attachments } = current;
+    if (!text.trim() && !attachments.length) return;
     const input = { message: text, attachments };
     await withSubmission(owner, current, async () => {
-      const run = await submit(input, current.options, revision && { ...revision.target, removedImages });
+      const run = await submit(input, current.options, revision);
       if (!run || run.inputEntryId !== null) clearAccepted(owner, current, version);
       else if (version === current.version && run.state === 'failed') current.failedRun = run.id;
     });
@@ -165,10 +154,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (snapshot?.owner === current) return snapshot.value;
       const value = Object.freeze({
         text: current.text,
-        revision: current.revision && {
-          expectedLeafId: current.revision.target.expectedLeafId,
-          missingAttachments: current.revision.missingAttachments,
-        },
+        revision: current.revision,
         loading: current.loading > 0,
         awaitingAcceptance: Boolean(entry().submitting),
         attachmentError: current.attachmentError,
@@ -262,7 +248,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       delete entry().edit;
       change(true);
     },
-    async beginEdit({ sessionId, message, text, expectedLeafId }, caller) {
+    async beginEdit({ sessionId, message, expectedLeafId }, caller) {
       if (selection.activeConversation !== sessionId) return;
       function assertEditable() {
         if (runs.running() || busy()) throw new Error('Wait for the current operation to finish.');
@@ -275,28 +261,20 @@ export function createComposerModel(ctx: Context): ComposerModel {
       pendingEdit = { controller, leafId: expectedLeafId };
       const request = AbortSignal.any([signal, caller, selection.signal, controller.signal]);
       try {
-        const missingAttachments: string[] = [];
-        let imageCount = 0;
         const attachments = await Promise.all(
-          message.attachments.flatMap(({ id, data, name, mimeType }) => {
-            if (imageMimeType.test(mimeType)) {
-              return data ? [Promise.resolve({ name, mimeType, data, originalIndex: imageCount++ })] : [];
-            }
-            if (id)
-              return [
-                sessions.readAttachment(sessionId, id, request).then((data) => ({ name, mimeType, data })),
-              ];
-            missingAttachments.push(name);
-            return [];
-          }),
+          message.attachments.map(async ({ id, data, name, mimeType }) => ({
+            name,
+            mimeType,
+            data: data ?? (await sessions.readAttachment(sessionId, id, request)),
+          })),
         );
         if (request.aborted) return;
         assertEditable();
         entry().edit = {
           ...blank(),
-          text,
+          text: message.text,
           attachments,
-          revision: { target: { sourceEntryId: message.id, expectedLeafId }, imageCount, missingAttachments },
+          revision: Object.freeze({ sourceEntryId: message.id, expectedLeafId }),
         };
         change(true);
       } catch (error) {

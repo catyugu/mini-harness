@@ -17,7 +17,7 @@ export interface StoredAttachment {
 export interface PreparedMessage {
   readonly userText: string;
   readonly attachments: readonly StoredAttachment[];
-  /** Original images when preparation changed the model-visible images. */
+  /** Original uploaded images in attachment order when preparation changed the model-visible images. */
   readonly images?: readonly ImagePart[];
 }
 
