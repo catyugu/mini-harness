@@ -177,7 +177,12 @@ function setup(ctx: Context) {
           if (request === current) close();
         };
         return (
-          <ModalDialog key={current.id} title={title} close={dismiss} {...(className === undefined ? {} : { className })}>
+          <ModalDialog
+            key={current.id}
+            title={title}
+            close={dismiss}
+            {...(className === undefined ? {} : { className })}
+          >
             <View data={current.data} signal={lifetime} close={dismiss} />
           </ModalDialog>
         );

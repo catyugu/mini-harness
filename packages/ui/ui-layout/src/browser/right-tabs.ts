@@ -86,7 +86,14 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   let emptyOpen = false;
   let nextId = 0;
   const listeners = new Set<() => void>();
-  let snapshot: PanelView = { scope: undefined, tabs: [], active: undefined, entries: [], open: false, focus: 0 };
+  let snapshot: PanelView = {
+    scope: undefined,
+    tabs: [],
+    active: undefined,
+    entries: [],
+    open: false,
+    focus: 0,
+  };
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
