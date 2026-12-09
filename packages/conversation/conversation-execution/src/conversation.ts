@@ -572,7 +572,12 @@ export class ConversationExecution implements ConversationExecutionPort {
     if (run?.id !== runId || run.state !== 'failed' || run.inputEntryId === null)
       throw new DomainError('conflict', 'No accepted failed Run to continue');
     new Inbox(log).resume();
-    this.postEvent(id, { namespace: 'conversation', key: 'retry:' + runId, title: 'Retry', text: 'Continue.' });
+    this.postEvent(id, {
+      namespace: 'conversation',
+      key: 'retry:' + runId,
+      title: 'Retry',
+      text: 'Continue.',
+    });
   }
 
   retryInput(id: string, runId: string) {

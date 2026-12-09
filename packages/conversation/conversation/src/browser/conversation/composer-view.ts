@@ -70,10 +70,11 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
     const banner = element('draftMode');
     banner.hidden = !current.revision;
     if (current.revision) {
-      required(banner.querySelector('span')).textContent =
-        !state.history?.timeline.some(({ id }) => id === current.revision?.sourceEntryId)
-          ? 'History changed. Copy your edits or cancel editing.'
-          : 'Editing message · creates a new conversation branch';
+      required(banner.querySelector('span')).textContent = !state.history?.timeline.some(
+        ({ id }) => id === current.revision?.sourceEntryId,
+      )
+        ? 'History changed. Copy your edits or cancel editing.'
+        : 'Editing message · creates a new conversation branch';
     }
     element<'button'>('stop').hidden = !running;
     element<'button'>('stop').disabled = state.status === 'cancelling';
