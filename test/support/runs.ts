@@ -3,6 +3,7 @@ import type { RunSubmission } from '@mini-harness/conversation-execution/api';
 import type { RunHistoryEntry, StreamEvent } from '@mini-harness/conversation-execution/stream';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
 import type { SessionLogPort } from '@mini-harness/sessions/records';
+import type { ToolResult } from '@mini-harness/tools/api';
 import type { InputSource } from '@mini-harness/input/message';
 
 export async function sendRun(
@@ -36,6 +37,12 @@ export function toolRecords(entries: readonly RunHistoryEntry[]) {
       ? [{ ...entry, content: entry.content as ToolDisplay }]
       : [],
   );
+}
+
+export function toolJson(result: Pick<ToolResult, 'content'>) {
+  const part = result.content[0];
+  if (part?.type !== 'text') throw new Error('Expected JSON tool output');
+  return JSON.parse(part.text);
 }
 
 export function activeRunCount(ctx: Pick<Context, 'harnessConversationExecution' | 'harnessSessions'>) {

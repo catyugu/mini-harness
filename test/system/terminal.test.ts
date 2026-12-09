@@ -1,7 +1,7 @@
 import { scopeComposition } from '../support/profile.ts';
 import type { Context } from 'mini-harness/cordis';
 import { runTool } from '@mini-harness/tools/execution';
-import { seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';
+import { seedInboxPause, sendRun, toolJson, toolRecords } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
 import { pendingApproval, decideApproval } from '../support/approval.ts';
 import { writePlugin } from '../support/plugin-fixture.ts';
@@ -136,7 +136,7 @@ test('Shell preserves native workspace and environment', async (t) => {
     command: 'node -e "console.log(JSON.stringify([process.cwd(), process.env.MINI_HARNESS_TEST_ENV]))"',
   });
   assert.equal(result.state, 'finished');
-  const [cwd, value] = JSON.parse(String(result.details?.stdout));
+  const [cwd, value] = JSON.parse(toolJson(result).stdout);
   assert.equal(await realpath(cwd), await realpath(paths.cwd));
   assert.equal(value, 'native-environment');
   if (process.platform === 'win32') {
@@ -144,8 +144,8 @@ test('Shell preserves native workspace and environment', async (t) => {
     writeFileSync(join(paths.cwd, name), '');
     const native = await runTool(shell, 'native-unicode', { command: 'chcp && where ' + name });
     assert.equal(native.state, 'finished');
-    assert.match(String(native.details?.stdout), /65001/);
-    assert.ok(String(native.details?.stdout).includes(name));
+    assert.match(toolJson(native).stdout, /65001/);
+    assert.ok(toolJson(native).stdout.includes(name));
   }
   const dialects = await shellCatalog(request);
   const available = dialects.filter(({ executable }) => executable).map(({ id }) => id);
@@ -158,7 +158,7 @@ test('Shell preserves native workspace and environment', async (t) => {
           : "printf '%s %s' 中文 'word'";
     const output = await runTool(shell, 'dialect-' + id, { shell: id, command });
     assert.equal(output.state, 'finished', JSON.stringify(output.content));
-    assert.match(String(output.details?.stdout), /中文 word/, 'Interpreter ' + id);
+    assert.match(toolJson(output).stdout, /中文 word/, 'Interpreter ' + id);
   }
   const unavailable = dialects.find(({ executable }) => !executable);
   if (unavailable)

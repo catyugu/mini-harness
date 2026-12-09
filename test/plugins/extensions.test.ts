@@ -173,8 +173,8 @@ export const apply = (ctx) => {
     .timeline.filter(isViewMessage)
     .filter(({ role }) => role === 'user');
   assert.deepEqual(
-    messages.map(({ content }) => content),
-    ['Recovered', 'Manual'].map((text) => [{ type: 'text', text }]),
+    messages.map(({ text }) => text),
+    ['Recovered', 'Manual'],
   );
 
   const edit = await ctx.harnessConversationExecution.reviseAndStart(session.id, {
@@ -350,8 +350,8 @@ test('foreground tool records preserve replay and detail boundaries when present
           return {
             state: 'finished',
             content: [{ type: 'text', text: 'Result' }],
-            details: { count: 1, internal: 'private-final' },
-            detailKeys: ['count'],
+            details: { count: 1 },
+            privateDetails: { internal: 'private-final' },
           };
         },
       }),
@@ -384,6 +384,7 @@ test('foreground tool records preserve replay and detail boundaries when present
     assert.equal(result.id, active.records[0].id);
     assert.deepEqual(result.content.arguments, { query: 'example' });
     assert.deepEqual(result.content.details, { count: 1 });
+    assert.doesNotMatch(JSON.stringify(saved), /private-final/);
     assert.deepEqual(result.content.content, [{ type: 'text', text: 'Result' }]);
     assert.deepEqual(
       events.flatMap((event) => (event.type === 'branch' ? toolRecords(event.entries) : [])),

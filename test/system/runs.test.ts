@@ -565,7 +565,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
       conversationHistory(app.runtime.ctx, session.id)
         .timeline.filter(isViewMessage)
         .filter((message) => message.role === 'user')
-        .map(({ content }) => content[0]?.text),
+        .map(({ text }) => text),
       ['Accepted retry'],
     );
     assert.equal((await readSummary()).logError, undefined);
@@ -864,7 +864,7 @@ test(
       timeline
         .filter(isViewMessage)
         .filter((entry) => entry.role === 'user')
-        .map(({ content }) => content[0]?.text),
+        .map(({ text }) => text),
       ['Hold tool', 'Interrupt one', 'Interrupt two'],
     );
   },
