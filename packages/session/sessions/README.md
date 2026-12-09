@@ -42,7 +42,7 @@ Sessions owns metadata queries, creation, rename, diagnostics, attachments, expo
 
 ## Lifecycle and dependencies
 
-The shipped `sessions` entry requires `harnessProfileScopes`, `harnessProfile`, `harnessLoader` and `harnessSessionPersistence`. Workspaces is optional: bound conversations derive their root from that provider, while unbound conversations remain valid. Session scope ancestry follows `ownerId` and then the workspace. Conversation activity uses the latest committed entry’s timestamp with creation time as the lower bound.
+The shipped `sessions` entry requires `harnessProfileScopes`, `harnessProfile`, `harnessSessionPersistence` and `harnessState`. Workspaces is optional. `workspacePath(id)` describes the optional workspace; `workingDirectory(id)` resolves that path or the application's startup directory for tool execution. Session scope ancestry follows `ownerId` and then the workspace. Conversation activity uses the latest committed entry’s timestamp with creation time as the lower bound.
 
 `scope(id)` identifies the resource's standing composition; `runScope(id)` is its child identity used for execution contributions and observations. Callers should obtain these keys from Sessions rather than constructing an independent identity for the same conversation.
 

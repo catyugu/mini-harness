@@ -4,26 +4,27 @@ Files supplies agent file tools, a browser directory tree and `@` path completio
 
 ## Usage and activation
 
-The shipped Profile enables the `files` entry. Users can disable it in Plugins. `read` accepts committed uploads in any conversation. The other tools and path-based reads require a workspace:
+The shipped Profile enables the `files` entry. Users can disable it in Plugins. All tools work with or without a workspace. Relative paths resolve from the conversation's working directory (the workspace root or the application's startup directory):
 
 | Tool    | Observable behavior                                                                                                                                                        |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read`  | Read UTF-8 text or a supported image by path or attachment ID, with 1-based text line offsets. Directories direct the caller to `ls`.                                      |
+| `read` | Read UTF-8 text by path or attachment reference, with 1-based line offsets. Directories direct the caller to `ls`. |
+| `read_image` | Read a supported image by path or attachment reference. |
 | `write` | Create or replace a UTF-8 file and create missing parent directories.                                                                                                      |
 | `edit`  | Apply an ordered list of exact replacements. Each `oldText` must occur exactly once in the current intermediate text; all replacements are checked before the final write. |
 | `ls`    | List directory entries.                                                                                                                                                    |
 | `find`  | Find workspace-relative paths by glob.                                                                                                                                     |
 | `grep`  | Search UTF-8 files with a literal or RE2 pattern.                                                                                                                          |
 
-The [tool definitions](src/server/tools.ts) own the argument schemas and limits. For example, `read` accepts `{ "path": "README.md", "offset": 1, "limit": 80 }` or `{ "attachmentId": "<upload ID>" }`, and `edit` accepts `{ "path": "notes.txt", "edits": [{ "oldText": "draft", "newText": "reviewed" }] }`. `write` and `edit` declare `access: 'normal'`; read and search tools are available in both modes.
+The [tool definitions](src/server/tools.ts) own the argument schemas and limits. For example, `read` accepts `{ "path": "README.md", "offset": 1, "limit": 80 }` or `{ "path": "attachment:<upload ID>" }`, and `edit` accepts `{ "path": "notes.txt", "edits": [{ "oldText": "draft", "newText": "reviewed" }] }`. `write` and `edit` declare `access: 'normal'`; read and search tools are available in both modes.
 
 The browser entry registers a workspace-owned directory tab, composer path completion, and conversation cards for `write` and `edit`. Successful cards show the submitted text or a preview of the ordered replacements from the recorded arguments, including on history replay. The edit preview reads at most 16,384 UTF-16 code units from the submitted replacements. Failed cards show the attempted arguments with the tool error. Open tabs and their lifetime are handled by [UI Layout](../../ui/ui-layout/README.md). Files does not own the selected conversation or a second workspace catalog.
 
 ## Policy and extension points
 
-The base plugin requires File Access, application paths, Sessions and Tools. Workspace operations resolve the conversation's workspace and look up `harnessFileAccess` through the caller's scoped Context. Attachment reads use the current conversation's committed uploads through Sessions.
+The base plugin requires File Access, application paths, Sessions and Tools. File operations resolve the working directory and look up `harnessFileAccess` through the caller's scoped Context. Attachment reads use the current conversation's committed uploads through Sessions.
 
-Agent `read` and `ls` use the selected provider's native filesystem access. Absolute paths are accepted, and relative paths resolve from the workspace. Writes, edits, search, the browser tree and path completion use a workspace view that excludes the application's private state directory. Search respects `.gitignore`, skips link traversal and uses bounded traversal and output. [File Access](../file-access/README.md) defines link behavior. UTF-8 text validation, supported image detection, truncation and search budgets live in [tools.ts](src/server/tools.ts) and [search.ts](src/server/search.ts).
+Agent `read`, `read_image` and `ls` use the selected provider's native filesystem access. Absolute paths are accepted. Writes, edits and search stay inside the working directory and exclude the application's private state directory. The browser tree and path completion retain their workspace view. Search respects `.gitignore`, skips link traversal and uses bounded traversal and output. [File Access](../file-access/README.md) defines link behavior. UTF-8 text validation, supported image detection, truncation and search budgets live in [tools.ts](src/server/tools.ts) and [search.ts](src/server/search.ts).
 
 The `files-web` adapter consumes the Files service. It serves `/api/workspaces/:id/files/tree` and `/api/workspaces/:id/files/search` and publishes the browser module. The routes use the same prepared workspace/session scope and File Access provider as other workspace views. Successful mutations emit `workspace/files-changed`. The Workspaces Web adapter turns those events into `files` projection revisions.
 
