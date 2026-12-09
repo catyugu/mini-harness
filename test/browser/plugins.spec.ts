@@ -18,23 +18,22 @@ test('plugin settings keep their identity when renamed and disappear on disable'
         `
 export const inject = ['miniSlots', 'miniSettings', 'miniSettingsRegistry'];
 import { browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
+import { jsx, jsxs } from 'react/jsx-runtime';
 import * as ui from 'mini-harness/ui-components';
 export function apply(ctx) {
   const { miniSettingsRegistry: registry } = ctx;
   const update = registry.registerSection({ id: 'example', title: 'Example settings' });
-  const start = ui.button('Open example settings');
-  start.onclick = () => ctx.miniSettings.open('example');
-  ctx.miniSlots.register('sidebar.actions', start);
+  ctx.miniSlots.register('sidebar.actions', () => jsx(ui.Button, {
+    children: 'Open example settings', onClick: () => ctx.miniSettings.open('example'),
+  }));
   registry.register('ui-example', {
     id: 'preferences',
     sectionId: 'example',
-    render() {
-      const name = document.createElement('input');
-      const rename = ui.button('Translate section');
-      rename.onclick = () => update({ title: 'Translated settings' });
-      const content = document.createElement('div');
-      content.append(ui.field('Display name', name), rename);
-      return content;
+    View() {
+      return jsxs('div', { children: [
+        jsxs('label', { className: 'ui-field', children: [jsx('span', { children: 'Display name' }), jsx('input', {})] }),
+        jsx(ui.Button, { onClick: () => update({ title: 'Translated settings' }), children: 'Translate section' }),
+      ] });
     },
   }, browserPluginSettings(ctx));
 }
@@ -110,19 +109,22 @@ export function apply() {}
       writeFileSync(
         join(folder, 'web.js'),
         `
+    import { jsx } from "react/jsx-runtime";
     export const inject = ["miniSlots"];
 export const provide = ["retryFixture"];
 
     export const apply = (ctx, config) => {
+        const state = { active: true, label: 'Recovered UI' };
         ctx.effect(() => {
           document.body.dataset.retryEffect = 'mounted';
-          return () => { document.body.dataset.retryEffect = 'released'; };
+          return () => {
+            state.active = false;
+            document.body.dataset.retryEffect = 'released';
+          };
         });
-        const node = document.createElement('button');
-        node.textContent = 'Recovered UI';
-        ctx.miniSlots.register('conversation.composer', node);
+        ctx.miniSlots.register('conversation.composer', () => jsx('button', { children: state.label }));
         if (!config.ready) throw new Error('Not ready');
-    ctx.provide('retryFixture', node);
+        ctx.provide('retryFixture', state);
       };
     `,
       );
@@ -132,14 +134,14 @@ export const provide = ["retryFixture"];
       writeFileSync(
         join(dependent, 'web.js'),
         `
-import { button } from 'mini-harness/ui-components';
+import { jsx } from 'react/jsx-runtime';
+import { Button } from 'mini-harness/ui-components';
 export const inject = ['miniSlots', 'retryFixture'];
 export function apply(ctx) {
   const source = ctx.retryFixture;
-  ctx.miniSlots.register('sidebar.actions',
-    button('Depends on ' + source.textContent));
+  ctx.miniSlots.register('sidebar.actions', () => jsx(Button, { children: 'Depends on ' + source.label }));
   ctx.effect(() => () => {
-    document.body.dataset.retryDependent = source.isConnected ? 'released first' : 'released late';
+    document.body.dataset.retryDependent = source.active ? 'released first' : 'released late';
   });
 }
 `,
@@ -189,15 +191,23 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
       writeFileSync(
         join(folder, 'web.js'),
         `
-import { button as createButton } from 'mini-harness/ui-components';
+import { useEffect } from 'react';
+import { jsx } from 'react/jsx-runtime';
+import { Button } from 'mini-harness/ui-components';
 export const inject = ['miniSlots'];
 export function apply(ctx) {
-  ctx.miniSlots.register('sidebar.primary', signal => {
-    const button = createButton('Replacement conversation', 'quiet');
-    window.addEventListener('slot-test', () => {
-      document.body.dataset.slotEvents = String(Number(document.body.dataset.slotEvents ?? 0) + 1);
-    }, { signal });
-    return { node: button, dispose() { document.body.dataset.slotDisposed = 'yes'; } };
+  ctx.miniSlots.register('sidebar.primary', function Replacement({ signal }) {
+    useEffect(() => {
+      const controller = new AbortController();
+      window.addEventListener('slot-test', () => {
+        document.body.dataset.slotEvents = String(Number(document.body.dataset.slotEvents ?? 0) + 1);
+      }, { signal: AbortSignal.any([signal, controller.signal]) });
+      return () => {
+        controller.abort();
+        document.body.dataset.slotDisposed = 'yes';
+      };
+    }, [signal]);
+    return jsx(Button, { variant: 'quiet', children: 'Replacement conversation' });
   }, { key: 'new-conversation', priority: 1 });
 }
 `,
