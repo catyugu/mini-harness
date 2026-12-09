@@ -1,3 +1,4 @@
+import './style.css';
 import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';

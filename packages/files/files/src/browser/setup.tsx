@@ -1,3 +1,4 @@
+import './style.css';
 import { useCallback } from 'react';
 import type { WorkspaceView } from '@mini-harness/workspaces/browser/route';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';

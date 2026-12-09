@@ -14,7 +14,23 @@ function rewrite(file: string) {
   const output = declaration ? 'dist/types' : 'dist';
   const ast = ts.createSourceFile(file, original, ts.ScriptTarget.Latest, true);
   const edits: { from: number; to: number; value: string }[] = [];
+  const styles: string[] = [];
   for (const { literal } of moduleReferences(ast)) {
+    if (literal.text.endsWith('.css')) {
+      const statement = literal.parent;
+      const target = resolve(dirname(file), literal.text);
+      const asset = relative(output, target).split(sep).join('/');
+      if (
+        !ts.isImportDeclaration(statement) ||
+        statement.importClause ||
+        !literal.text.startsWith('.') ||
+        !/^packages\/(?:(?!src\/)[^/]+\/)+src\/browser\//.test(asset)
+      )
+        throw new Error('Invalid client stylesheet import: ' + literal.text + ' in ' + file);
+      styles.push(asset);
+      edits.push({ from: statement.getStart(ast), to: statement.end, value: '' });
+      continue;
+    }
     if (literal.text.startsWith('.') && /\.tsx?$/.test(literal.text)) {
       edits.push({
         from: literal.getStart(ast),
@@ -42,6 +58,7 @@ function rewrite(file: string) {
   for (const { from, to, value } of edits.reverse())
     content = content.slice(0, from) + value + content.slice(to);
   if (edits.length) writeFileSync(file, content);
+  if (!declaration && styles.length) writeFileSync(file + '.styles.json', JSON.stringify(styles));
 }
 
 function emit(directory: string) {

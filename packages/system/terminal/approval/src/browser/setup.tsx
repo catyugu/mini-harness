@@ -1,3 +1,4 @@
+import './style.css';
 import { useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { ChoicePicker, ConfigurationForm, Icon } from '@mini-harness/ui-components';

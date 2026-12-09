@@ -3,7 +3,6 @@ import { setup } from './server/setup.ts';
 
 export const metadata = {
   browser: 'packages/git-diff/src/browser/setup.js',
-  browserStyles: ['packages/git-diff/src/browser/style.css'],
 };
 
 const plugin: Plugin.Object = {

@@ -1,3 +1,4 @@
+import './style.css';
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { ConfigurationForm } from '@mini-harness/ui-components';

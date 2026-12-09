@@ -1,3 +1,4 @@
+import './style.css';
 import { useCallback } from 'react';
 import { fileRoute } from '@mini-harness/workspaces/browser/route';
 import { useFileRead } from '@mini-harness/workspaces/browser/file-views';

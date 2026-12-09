@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, realpathSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
@@ -116,7 +116,7 @@ function readBrowserAssets(
   };
 }
 
-function compiledAssets(entry: string, styles: readonly string[]) {
+function compiledAssets(entry: string) {
   if (
     !publicPath(entry) ||
     !compiledBrowserPath.test(entry) ||
@@ -125,6 +125,10 @@ function compiledAssets(entry: string, styles: readonly string[]) {
   )
     throw new Error('Invalid compiled browser entry: ' + entry);
   fileAsset(distribution, entry);
+  const manifest = join(distribution, entry + '.styles.json');
+  const styles: string[] = lstatSync(manifest, { throwIfNoEntry: false })
+    ? JSON.parse(readFileSync(manifest, 'utf8'))
+    : [];
   const assets = new Map<string, Asset>();
   for (const file of styles) {
     if (!publicPath(file) || !compiledBrowserPath.test(file) || extname(file) !== '.css')
@@ -142,7 +146,7 @@ function stylesheetPaths(value: unknown): string[] | undefined {
 }
 
 function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
-  const { id, browser, browserSource, styles, stylesSource } = plugin;
+  const { id, browser, browserSource } = plugin;
   const explicit = typeof browser === 'string';
   const source = explicit ? resolveModule(browser, browserSource) : loaded?.url;
   if (!source) return;
@@ -162,16 +166,12 @@ function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
   if (
     entry === undefined &&
     metadata.browserDirectory === undefined &&
-    metadata.browserStyles === undefined &&
-    styles === undefined
+    metadata.browserStyles === undefined
   )
     return;
   if (typeof entry !== 'string') throw new Error('Expected a browser entry for its declared assets');
-  const sheets =
-    styles?.map((file) => relativePath(root, localPath(resolveModule(file, stylesSource)))) ??
-    stylesheetPaths(metadata.browserStyles);
-  if (compiled) return compiledAssets(entry, sheets ?? []);
-  return readBrowserAssets(id, root, entry, metadata, sheets);
+  if (compiled) return compiledAssets(entry);
+  return readBrowserAssets(id, root, entry, metadata, stylesheetPaths(metadata.browserStyles));
 }
 
 export function publicConfig(metadata: unknown): readonly string[] {

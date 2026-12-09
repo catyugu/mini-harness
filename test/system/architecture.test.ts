@@ -124,6 +124,11 @@ test('workspace dependencies are acyclic and Host and Client imports are isolate
           const target = resolve(dirname(file), specifier);
           assert.ok(target.startsWith(directory + sep), reason);
           checkFace(sourceFace, face(directory, target), reason);
+          if (specifier.endsWith('.css')) {
+            assert.equal(sourceFace, 'client', reason);
+            assert.ok(existsSync(join(root, 'dist', relative(root, target))), reason);
+            continue;
+          }
           if (!typeOnly) imports.push(target);
           continue;
         }

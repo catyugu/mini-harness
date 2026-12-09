@@ -1,3 +1,4 @@
+import './style.css';
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
 import { registerConfiguration } from './configuration.tsx';
