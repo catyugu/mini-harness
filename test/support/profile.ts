@@ -49,7 +49,10 @@ export async function createMiniHarnessServer(paths: Paths) {
 }
 
 export function scopeComposition(
-  groups: Record<string, { isolate?: Record<string, true | string>; config?: readonly ProfileEntry[] } | null>,
+  groups: Record<
+    string,
+    { isolate?: Record<string, true | string>; config?: readonly ProfileEntry[] } | null
+  >,
 ) {
   return {
     id: 'core:profile-scopes',

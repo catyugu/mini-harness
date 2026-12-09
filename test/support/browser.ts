@@ -13,15 +13,20 @@ function webProfileFile(paths: { home: string }) {
 }
 
 function readProfile(paths: { home: string }) {
-  return parse(readFileSync(webProfileFile(paths), 'utf8')) as Array<ProfileEntry & { insert?: ProfileEntry[] }>;
+  return parse(readFileSync(webProfileFile(paths), 'utf8')) as Array<
+    ProfileEntry & { insert?: ProfileEntry[] }
+  >;
 }
 
 export function readWebProfile(paths: { home: string }) {
   const patches = readProfile(paths);
-  return { configuration: (id: string) => patches.findLast(item => item.id === id)?.config };
+  return { configuration: (id: string) => patches.findLast((item) => item.id === id)?.config };
 }
 
-export function addWebProfileEntries(paths: { home: string }, patches: Array<Partial<ProfileEntry> & { insert?: ProfileEntry[] }>) {
+export function addWebProfileEntries(
+  paths: { home: string },
+  patches: Array<Partial<ProfileEntry> & { insert?: ProfileEntry[] }>,
+) {
   writeJson(webProfileFile(paths), [...readProfile(paths), ...patches]);
 }
 

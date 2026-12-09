@@ -225,15 +225,17 @@ export function createFixturePaths(mockUrl: string) {
     name: 'mini-harness-profile-web',
     private: true,
     type: 'module',
-    miniHarness: { profile: {
-      bundles: ['mini-harness/profiles/base.patch.yml', 'mini-harness/profiles/web.patch.yml'],
-      detached: true,
-    } },
+    miniHarness: {
+      profile: {
+        bundles: ['mini-harness/profiles/base.patch.yml', 'mini-harness/profiles/web.patch.yml'],
+        detached: true,
+      },
+    },
   });
   writeJson(join(profile, 'cordis.patch.yml'), [
-      { id: 'conversation-title', disabled: true },
-      { id: 'model-store', config: configuration },
-      { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
+    { id: 'conversation-title', disabled: true },
+    { id: 'model-store', config: configuration },
+    { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
   ]);
   return { root, paths };
 }
