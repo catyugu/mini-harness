@@ -36,9 +36,15 @@ test('catalog startup rejects old formats, invalid identity and ownership, and m
     version: 2,
     sessions: [record(null, { ownerId: '22222222-2222-4222-8222-222222222222' })],
   });
-  assert.throws(() => new SessionRegistry(new Context(), persistence, paths), /Invalid conversation ancestry/);
+  assert.throws(
+    () => new SessionRegistry(new Context(), persistence, paths),
+    /Invalid conversation ancestry/,
+  );
   persistence.commitCatalog({ version: 2, sessions: [record(null)], pendingCleanup: [record(null)] });
-  assert.throws(() => new SessionRegistry(new Context(), persistence, paths), /Invalid session cleanup journal/);
+  assert.throws(
+    () => new SessionRegistry(new Context(), persistence, paths),
+    /Invalid session cleanup journal/,
+  );
 });
 
 test('journaled subtree deletion resumes after partial cleanup', async (t) => {
@@ -276,11 +282,19 @@ test('snapshot initialization failures are cleaned and an uncertain publication 
   class InterruptedSnapshot extends MemorySessionPersistence {
     failWrite = false;
     failPublication = false;
-    override openWriter(session: SessionRecord, validate: Parameters<MemorySessionPersistence['openWriter']>[1]) {
+    override openWriter(
+      session: SessionRecord,
+      validate: Parameters<MemorySessionPersistence['openWriter']>[1],
+    ) {
       const writer = super.openWriter(session, validate);
       if (!this.failWrite) return writer;
       destination = session;
-      return { ...writer, append() { throw new Error('Interrupted snapshot write'); } };
+      return {
+        ...writer,
+        append() {
+          throw new Error('Interrupted snapshot write');
+        },
+      };
     }
     override commitCatalog(catalog: SessionCatalog) {
       super.commitCatalog(catalog);

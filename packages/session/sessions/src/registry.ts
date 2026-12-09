@@ -10,7 +10,12 @@ import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
-import { attachmentDirectory, readAttachmentFile, storeAttachments, deleteAttachments } from './attachments.ts';
+import {
+  attachmentDirectory,
+  readAttachmentFile,
+  storeAttachments,
+  deleteAttachments,
+} from './attachments.ts';
 import { randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
 import type {
