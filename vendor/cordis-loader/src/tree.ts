@@ -11,7 +11,7 @@ type Entries = Map<string, Entry>
 
 /** The candidate introduced a failure importing, activating or updating an entry. */
 export class EntryUpdateError extends Error {
-  name = 'EntryUpdateError'
+  override name = 'EntryUpdateError'
 
   constructor(readonly entryId: string, cause: unknown) {
     super('Plugin ' + entryId + ': ' + (cause instanceof Error ? cause.message : String(cause)), { cause })
