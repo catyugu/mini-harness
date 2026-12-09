@@ -181,7 +181,8 @@ export function createPane(batch: QuestionBatch, draft: Draft, submit: (answers:
       blocked = restricted;
       const single = questions.length === 1;
       const label = questions.length + (single ? ' question' : ' questions');
-      heading.textContent = label +
+      heading.textContent =
+        label +
         (next.state === 'waiting' ? (single ? ' awaiting an answer' : ' awaiting answers') : ' to answer');
       status.textContent = blocked ? 'Finish the approval or stop the response to submit an answer.' : '';
       status.hidden = !status.textContent;

@@ -139,7 +139,8 @@ export function setupQuestions(ctx: Context) {
     if (!selections) throw new DomainError('invalid_input', 'Provide one valid answer or skip each question');
     const closed = selections.every((answer) => !answer);
     const title = closed ? 'Question closed' : 'Question answered';
-    const reply = (closed ? 'Questions closed without an answer.\n\n' : '') + formatReply(batch.questions, selections);
+    const reply =
+      (closed ? 'Questions closed without an answer.\n\n' : '') + formatReply(batch.questions, selections);
     if (batch.state === 'waiting') {
       const current = waiting.get(key)!;
       if (Date.now() >= current.deadline) {

@@ -186,7 +186,10 @@ test(
       (await request(path)).body.batches.map(({ state }: { state: string }) => state),
       ['answered', 'closed'],
     );
-    execution.selectBranch(id, {leafId,expectedLeafId:expectPresent(sessions.historyPosition(id)?.leafId,'closed branch')});
+    execution.selectBranch(id, {
+      leafId,
+      expectedLeafId: expectPresent(sessions.historyPosition(id)?.leafId, 'closed branch'),
+    });
     const unansweredLeaf = leafId;
 
     await app.runtime.stop();

@@ -294,9 +294,13 @@ export function setup(ctx: Context) {
         key: messageId,
         title: 'Subagent finished',
         text:
-          'Child run ' + run.state +
+          'Child run ' +
+          run.state +
           (outcome ? ': ' + outcome.slice(0, 4000) : '.') +
-          '\nSession: ' + sessionId + '\nRun: ' + runId,
+          '\nSession: ' +
+          sessionId +
+          '\nRun: ' +
+          runId,
       });
     } catch (error) {
       if (!(error instanceof DomainError && ['conflict', 'not_found', 'unavailable'].includes(error.code)))

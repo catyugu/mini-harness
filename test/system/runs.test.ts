@@ -789,11 +789,20 @@ test('retry looks up the failed delivery by its native entry identity', async (t
   );
   assert.equal(execution.retryInput(session.id, acceptedId), undefined);
   assert.throws(() => execution.retryInput(session.id, failedId), /no longer the failed conversation run/);
-  const beforeRetry = execution.history(session.id).timeline.filter(isViewMessage).filter((message) => message.role === 'user');
+  const beforeRetry = execution
+    .history(session.id)
+    .timeline.filter(isViewMessage)
+    .filter((message) => message.role === 'user');
   execution.retry(session.id, acceptedId, log.leafId);
   await expectPresent(execution.currentRun(session.id), 'continuation run').result;
-  assert.deepEqual(execution.history(session.id).timeline.filter(isViewMessage).filter((message) => message.role === 'user'),beforeRetry);
-  assert.equal(execution.info(session.id)?.state,'completed');
+  assert.deepEqual(
+    execution
+      .history(session.id)
+      .timeline.filter(isViewMessage)
+      .filter((message) => message.role === 'user'),
+    beforeRetry,
+  );
+  assert.equal(execution.info(session.id)?.state, 'completed');
 });
 
 test(

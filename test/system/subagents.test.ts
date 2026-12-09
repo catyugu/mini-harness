@@ -49,10 +49,12 @@ async function spawn(ctx: Context, ownerId: string, task: string) {
 }
 
 function notices(ctx: Context, id: string) {
-  return ctx.harnessSessions.inspectLog(id, (log) => log.branch().flatMap((entry) => {
-    const event = sessionEvent(entry);
-    return event?.namespace === 'subagents' ? [event] : [];
-  }));
+  return ctx.harnessSessions.inspectLog(id, (log) =>
+    log.branch().flatMap((entry) => {
+      const event = sessionEvent(entry);
+      return event?.namespace === 'subagents' ? [event] : [];
+    }),
+  );
 }
 
 function inputs(ctx: Context, id: string) {
@@ -297,7 +299,7 @@ test('reopening a log after a failed settlement does not replay accepted input',
     );
     assert.equal(mock.requests.length, 2);
     assert.deepEqual(
-      notices(ctx,parent.id).map(({ key }) => key),
+      notices(ctx, parent.id).map(({ key }) => key),
       [child.runId + ':settled'],
     );
   } finally {
@@ -345,7 +347,7 @@ test('startup delivers an initial Inbox input after uncertain session publicatio
     assert.deepEqual(execution.queue(child.id), []);
     assert.equal(inputs(runtime.ctx, child.id).length, 1);
     const events = await waitUntil(
-      () => notices(runtime.ctx,parent.id),
+      () => notices(runtime.ctx, parent.id),
       (items) => items.length === 1,
     );
     assert.equal(events[0].key, run.id + ':settled');
@@ -666,7 +668,10 @@ test(
     await current.result;
     assert.equal(execution.result(receiver.sessionId, current.id)?.answer, 'Follow-up answer');
     assert.equal(inputs(ctx, receiver.sessionId).at(-1)?.origin.senderSessionId, niece.id);
-    assert.equal(execution.hasEvent(parent.id, {namespace:'subagents',key:current.id + ':settled'}), false);
+    assert.equal(
+      execution.hasEvent(parent.id, { namespace: 'subagents', key: current.id + ':settled' }),
+      false,
+    );
   },
 );
 
@@ -702,13 +707,16 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
   held.release();
   await childRun.result;
   const [notice] = await waitUntil(
-    () => notices(ctx,parentId),
+    () => notices(ctx, parentId),
     (events) => events.length === 1,
   );
   assert.equal(notice.key, child.runId + ':settled');
   assert.match(notice.text, /^Child run completed: Child done/);
   assert.ok(notice.text.includes(child.sessionId));
-  assert.deepEqual(inputs(ctx,parentId).map(({text}) => text), ['Work started']);
+  assert.deepEqual(
+    inputs(ctx, parentId).map(({ text }) => text),
+    ['Work started'],
+  );
   assert.deepEqual(execution.queue(parentId), []);
 });
 
@@ -856,7 +864,7 @@ test(
     await runtime.start();
     const restored = runtime.ctx.harnessConversationExecution;
     assert.equal(restored.result(child.sessionId, child.runId)?.run.state, 'interrupted');
-    const events = notices(runtime.ctx,parent.id);
+    const events = notices(runtime.ctx, parent.id);
     assert.equal(events.length, 1);
     assert.ok(events[0].text.includes(child.sessionId));
     assert.equal(events[0].key, child.runId + ':settled');
