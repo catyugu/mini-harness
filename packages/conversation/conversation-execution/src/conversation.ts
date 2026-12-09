@@ -480,19 +480,43 @@ export class ConversationExecution implements ConversationExecutionPort {
   }
 
   async reviseAndStart(id: string, input: RevisionInput) {
-    const revision = this.withHistoryChange(id, input.expectedLeafId, (log) => {
-      this.assertInputAllowed(id);
-      return prepareRevision(this.registry, log, input);
-    });
-    return new Promise<RunInfo>((resolve, reject) => {
-      const task = this.launch(id, { revision, accepted: resolve });
+    this.assertOpen();
+    this.registry.assertAvailable(id);
+    this.assertInputAllowed(id);
+    const log = this.registry.log(id);
+    assertHistoryPointer(input.expectedLeafId);
+    assertNoPendingInput(log);
+    if (!log.branch().some(({ id }) => id === input.expectedLeafId))
+      throw new DomainError('conflict', 'Conversation branch changed; refresh before editing');
+    const active = this.currentRun(id);
+    if (!active) this.assertIdle(id);
+    if (this.waking.has(id)) throw new DomainError('conflict', 'Conversation operation is in progress');
+    const revision = prepareRevision(this.registry, log, input);
+    this.waking.add(id);
+    try {
+      if (active) {
+        active.cancel(interruptReason);
+        try {
+          await active.result;
+        } catch (error) {
+          if (error !== active.signal.reason) throw error;
+        }
+      }
+      this.assertIdle(id);
+      assertNoPendingInput(log);
+      const result = Promise.withResolvers<RunInfo>();
+      const task = this.launch(id, { revision, accepted: result.resolve });
       const settle = () => {
         const info = this.settlement(id, task.id);
         if (!info) throw new Error('Revision settlement could not be saved');
-        resolve(info);
+        result.resolve(info);
       };
-      void task.result.then(settle, settle).catch(reject);
-    });
+      void task.result.then(settle, settle).catch(result.reject);
+      return result.promise;
+    } finally {
+      this.waking.delete(id);
+      if (!this.currentRun(id)) this.wake(id);
+    }
   }
 
   private withHistoryChange<T>(
@@ -536,6 +560,19 @@ export class ConversationExecution implements ConversationExecutionPort {
       }
       throw new DomainError('not_found', 'Tool call not found in active conversation history');
     });
+  }
+
+  retry(id: string, runId: string, expectedLeafId: string | null) {
+    this.assertIdle(id);
+    this.assertInputAllowed(id);
+    const log = this.registry.log(id);
+    if (log.leafId !== expectedLeafId)
+      throw new DomainError('conflict', 'Conversation changed; refresh before retrying');
+    const run = this.info(id);
+    if (run?.id !== runId || run.state !== 'failed' || run.inputEntryId === null)
+      throw new DomainError('conflict', 'No accepted failed Run to continue');
+    new Inbox(log).resume();
+    this.postEvent(id, { namespace: 'conversation', key: 'retry:' + runId, title: 'Retry', text: 'Continue.' });
   }
 
   retryInput(id: string, runId: string) {

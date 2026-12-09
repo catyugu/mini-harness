@@ -71,7 +71,7 @@ function mountComposer(ctx: Context, signal: AbortSignal) {
     banner.hidden = !current.revision;
     if (current.revision) {
       required(banner.querySelector('span')).textContent =
-        current.revision.expectedLeafId !== state.history?.leafId
+        !state.history?.timeline.some(({ id }) => id === current.revision?.sourceEntryId)
           ? 'History changed. Copy your edits or cancel editing.'
           : 'Editing message · creates a new conversation branch';
     }

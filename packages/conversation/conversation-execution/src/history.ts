@@ -1,3 +1,4 @@
+import { eventDelivery } from './session-events.ts';
 import { storedMessage } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
 import type { HistoryEntry } from './shared/message.ts';
@@ -86,5 +87,5 @@ export function projectEntry(
         runId,
       });
   }
-  return { entries, selection: data?.selection };
+  return { entries, selection: data?.selection ?? eventDelivery(entry)?.selection };
 }

@@ -45,14 +45,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const entry = () => entryFor(key());
   const draft = () => entry().edit ?? entry().input;
   const busy = () => runs.get().status === 'loading' || runs.get().mutating || entry().submitting;
-  let pendingEdit: { controller: AbortController; leafId: string | null } | undefined;
-  runs.subscribe(
-    ['history'],
-    () => {
-      if (pendingEdit && pendingEdit.leafId !== runs.get().history?.leafId) pendingEdit.controller.abort();
-    },
-    signal,
-  );
+  let pendingEdit: AbortController | undefined;
   let snapshot: { owner: Draft; value: ComposerDraft } | undefined;
   function change(focus = false) {
     snapshot = undefined;
@@ -85,8 +78,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const visit = selection.signal;
     const workspace = selection.selectedWorkspace;
     const { run, history } = runs.get();
-    if (revision && isRunning(run)) throw new Error('Wait for the current operation to finish.');
-    if (revision && history?.leafId !== revision.expectedLeafId)
+    if (revision && !history?.timeline.some(({ id }) => id === revision.sourceEntryId))
       throw new Error('History changed; copy your edits or cancel editing.');
     if (id && !history) throw new Error('Conversation history is unavailable.');
     const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
@@ -133,7 +125,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const owner = entry();
     const current = owner.edit ?? owner.input;
     if (busy() || current.loading) return;
-    pendingEdit?.controller.abort();
+    pendingEdit?.abort();
     const { revision, version, text, attachments } = current;
     if (!text.trim() && !attachments.length) return;
     const input = { message: text, attachments };
@@ -240,21 +232,21 @@ export function createComposerModel(ctx: Context): ComposerModel {
       }
     },
     cancelEdit() {
-      pendingEdit?.controller.abort();
+      pendingEdit?.abort();
       delete entry().edit;
       change(true);
     },
     async beginEdit({ sessionId, message, expectedLeafId }, caller) {
       if (selection.activeConversation !== sessionId) return;
       function assertEditable() {
-        if (runs.running() || busy()) throw new Error('Wait for the current operation to finish.');
-        if (runs.get().history?.leafId !== expectedLeafId)
+        if (busy()) throw new Error('Wait for the current operation to finish.');
+        if (!runs.get().history?.timeline.some(({ id }) => id === message.id))
           throw new Error('Conversation changed; refresh before editing.');
       }
       assertEditable();
-      pendingEdit?.controller.abort();
+      pendingEdit?.abort();
       const controller = new AbortController();
-      pendingEdit = { controller, leafId: expectedLeafId };
+      pendingEdit = controller;
       const request = AbortSignal.any([signal, caller, selection.signal, controller.signal]);
       try {
         const attachments = await Promise.all(
@@ -276,7 +268,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       } catch (error) {
         if (!request.aborted) throw error;
       } finally {
-        if (pendingEdit?.controller === controller) pendingEdit = undefined;
+        if (pendingEdit === controller) pendingEdit = undefined;
       }
     },
     matchCommands(query) {
@@ -324,7 +316,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const version = current.version;
       await withSubmission(owner, current, async () => {
         if (run.inputEntryId !== null) {
-          await submit({ message: 'Continue.' }, current.options);
+          await runs.retry(id, run.id, history.leafId);
           return;
         }
         const input = await readFailedInput(ctx, id, run.id, visit);

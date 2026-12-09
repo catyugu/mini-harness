@@ -12,6 +12,7 @@ import {
   readProjection,
   readQueue,
   reviseInput,
+  retryRun,
   selectBranch,
   sendInput,
   stopRun,
@@ -253,6 +254,9 @@ export function createRunProjection(ctx: Context): RunProjection {
       await mutate(id, () => sendInput(id, input));
     },
     revise: (id, input) => mutate(id, () => reviseInput(id, input)),
+    async retry(id, runId, expectedLeafId) {
+      await mutate(id, () => retryRun(id, runId, expectedLeafId));
+    },
     async selectBranch(id, input) {
       await mutate(id, () => selectBranch(id, input));
     },

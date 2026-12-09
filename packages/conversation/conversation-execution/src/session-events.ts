@@ -78,7 +78,7 @@ export function eventMessage(log: SessionLogReader, entry: SessionEntry): Native
   const content = delivery.eventIds.map((id) => {
     const event = sessionEvent(log.entry(id));
     if (!event) throw new Error('Missing conversation event: ' + id);
-    return { type: 'text' as const, text: '[' + event.title + '] ' + event.text };
+    return { type: 'text' as const, text: event.text };
   });
   return { role: 'user', content, timestamp: Date.parse(entry.timestamp) };
 }

@@ -61,6 +61,13 @@ function setupRoutes(ctx: Context) {
     '/api/sessions/:id/runs/:run/input',
     ({ params }) => execution.retryInput(params.id, params.run) ?? null,
   );
+  routes.register('POST', '/api/sessions/:id/runs/:run/retry', async ({ params, body }) => {
+    const input = await body();
+    if (!input || !Object.hasOwn(input, 'expectedLeafId'))
+      throw new HttpError('invalid_input', 'History position is required');
+    execution.retry(params.id, params.run, input.expectedLeafId);
+    return { ok: true };
+  });
   routes.register('GET', '/api/sessions/:id/runs', ({ params }) => ({
     run: execution.info(params.id) ?? null,
   }));

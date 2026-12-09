@@ -89,7 +89,9 @@ export interface ConversationExecutionPort {
   /** Pause the Inbox and cancel only the matching live Run. */
   stop(id: string, runId: string): boolean;
   reviseAndStart(id: string, input: RevisionInput): Promise<RunInfo>;
-  /** Recover the current failed Run's effective submission for explicit resubmission. */
+  /** Continue an accepted Run on its existing history without resubmitting user input. */
+  retry(id: string, runId: string, expectedLeafId: string | null): void;
+  /** Recover an input that failed before admission, for explicit resubmission. */
   retryInput(id: string, runId: string): RetryInput | undefined;
   selectBranch(id: string, input: BranchSelectionInput): void;
   /** Read the history position immediately before the Assistant message that issued a tool call. */

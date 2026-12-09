@@ -66,7 +66,10 @@ export async function withExecutionInput(
       messageId,
       origin,
     });
-    const entry = edit ? log.appendAt(event, edit.parentId, edit.expectedLeafId) : log.append(event);
+    if (edit && !log.branch().some(({ id }) => id === edit.expectedLeafId))
+      throw new Error('Conversation branch changed before revision was committed');
+    const entry = edit ? log.appendAt(event, edit.parentId, log.leafId) : log.append(event);
+    if (edit) inbox.resume();
     void ctx
       .parallel(scopeTarget(ctx), 'runs/input-accepted', {
         sessionId: log.sessionId,
