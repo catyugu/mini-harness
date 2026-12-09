@@ -82,21 +82,31 @@ function setupRoutes(ctx: Context) {
   });
   routes.register('POST', '/api/sessions/:id/branches/select', async ({ params: { id }, body }) => {
     const { leafId, expectedLeafId } = jsonObject(await body());
-    execution.selectBranch(id, { leafId: historyPointer(leafId), expectedLeafId: historyPointer(expectedLeafId) });
+    execution.selectBranch(id, {
+      leafId: historyPointer(leafId),
+      expectedLeafId: historyPointer(expectedLeafId),
+    });
     return sessions.inspectLog(id, (log) => ({ leafId: log.leafId, heads: log.heads() }));
   });
   routes.register('POST', '/api/sessions/:id/fork', async ({ params: { id }, body }) => {
     const input = jsonObject(await body());
-    if (Object.hasOwn(input, 'ownerId'))
-      throw new HttpError('invalid_input', 'Invalid fork request');
+    if (Object.hasOwn(input, 'ownerId')) throw new HttpError('invalid_input', 'Invalid fork request');
     const { sourceEntryId, title } = input;
-    if (title !== undefined && typeof title !== 'string') throw new HttpError('invalid_input', 'Invalid title');
-    return new HttpReply(201, await sessions.fork({ sessionId: id, entryId: historyPointer(sourceEntryId) }, title === undefined ? {} : { title }));
+    if (title !== undefined && typeof title !== 'string')
+      throw new HttpError('invalid_input', 'Invalid title');
+    return new HttpReply(
+      201,
+      await sessions.fork(
+        { sessionId: id, entryId: historyPointer(sourceEntryId) },
+        title === undefined ? {} : { title },
+      ),
+    );
   });
   routes.register('GET', '/api/sessions/:id/queue', ({ params }) => execution.queue(params.id));
   routes.register('POST', '/api/sessions/:id/revise', async ({ params, body }) => {
     const input = jsonObject(await body(20 * 1024 * 1024));
-    if (typeof input.sourceEntryId !== 'string') throw new HttpError('invalid_input', 'Invalid revision request');
+    if (typeof input.sourceEntryId !== 'string')
+      throw new HttpError('invalid_input', 'Invalid revision request');
     return execution.reviseAndStart(params.id, {
       ...messageInput(input),
       sourceEntryId: input.sourceEntryId,
