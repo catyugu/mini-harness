@@ -38,9 +38,9 @@ test('Cordis activates consumers after their provider and drains them before it 
           }
         : {
             apply(ctx: Context) {
-              ctx.provide('fixtureService', module);
+              ctx.provide('fixtureService', name);
               ctx.effect(() => () => {
-                effects.push('release provider:' + module);
+                effects.push('release provider:' + name);
               });
             },
           },

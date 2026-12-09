@@ -183,12 +183,7 @@ export default {
       },
       async forget(keys, signal) {
         const caller = Service.caller(this);
-        type Edit = { id: string; remove?: true; entries?: Edit[] };
-        if (keys.length) {
-          let entries: Edit[] = keys.map((id) => ({ id, remove: true }));
-          for (const parent of id.split('/').reverse()) entries = [{ id: parent, entries }];
-          await caller.harnessProfile.update({ plugins: entries }, signal);
-        }
+        if (keys.length) await caller.harnessProfile.remove(keys, signal);
         ctx.emit('profile/scopes-forgotten', keys);
       },
     });

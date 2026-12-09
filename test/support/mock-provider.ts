@@ -176,18 +176,18 @@ export async function createMockProvider(
 }
 
 export function fixtureProfileFile(home: string) {
-  return join(home, 'profiles', 'web', 'cordis.yml');
+  return join(home, 'profiles', 'web', 'cordis.patch.yml');
 }
 
 export function readModelConfiguration(home: string) {
   const profile = parse(readFileSync(fixtureProfileFile(home), 'utf8'));
-  return profile.plugins.find((entry: { id: string }) => entry.id === 'model-store').config;
+  return profile.find((entry: { id: string }) => entry.id === 'model-store').config;
 }
 
 export function writeModelConfiguration(home: string, configuration: unknown) {
   const file = fixtureProfileFile(home);
   const profile = parse(readFileSync(file, 'utf8'));
-  profile.plugins.find((entry: { id: string }) => entry.id === 'model-store').config = configuration;
+  profile.find((entry: { id: string }) => entry.id === 'model-store').config = configuration;
   writeAtomic(file, stringify(profile));
 }
 
@@ -225,14 +225,15 @@ export function createFixturePaths(mockUrl: string) {
     name: 'mini-harness-profile-web',
     private: true,
     type: 'module',
+    miniHarness: { profile: {
+      bundles: ['mini-harness/profiles/base.patch.yml', 'mini-harness/profiles/web.patch.yml'],
+      detached: true,
+    } },
   });
-  writeJson(join(profile, 'cordis.yml'), {
-    include: ['mini-harness/profiles/base.yml', 'mini-harness/profiles/web.yml'],
-    plugins: [
+  writeJson(join(profile, 'cordis.patch.yml'), [
       { id: 'conversation-title', disabled: true },
       { id: 'model-store', config: configuration },
       { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
-    ],
-  });
+  ]);
   return { root, paths };
 }

@@ -42,7 +42,7 @@ export default {
     ctx.on('runs/input-accepted', ({ source, requestedModel, model }: AcceptedInput) => {
       if (source !== 'user' || !requestedModel || !model || !ctx.harnessModels.resolve(model)) return;
       return ctx.harnessProfile
-        .editConfig(path, (raw) => ({ ...raw, model }))
+        .editConfig(path.at(-1)!, (raw) => ({ ...raw, model }))
         .catch((error) => ctx.logger.warn('Could not save recent model: %s', String(error)));
     });
     ctx.provide('harnessModelPreference', {

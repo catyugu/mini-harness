@@ -9,18 +9,18 @@ import { entryAddress } from '@mini-harness/plugin-api/entry-address';
 import type { PluginMetadata } from '../shared/metadata.ts';
 
 function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?: string } {
-  const { id, module, browser, source, browserSource } = declaration;
+  const { id, name, browser, source, browserSource } = declaration;
   const fallback = {
     title: id.replace(/(^|[-:])(\w)/g, (_, prefix, letter) => (prefix ? ' ' : '') + letter.toUpperCase()),
     description: '',
   };
-  const specifier = module ?? browser;
+  const specifier = name ?? browser;
   if (!specifier || specifier.startsWith('.') || isAbsolute(specifier) || specifier.includes(':'))
     return fallback;
   try {
     let url: string;
     try {
-      url = resolveModule(specifier + '/locale/en.json', module ? source : browserSource);
+      url = resolveModule(specifier + '/locale/en.json', name ? source : browserSource);
     } catch (error) {
       if (
         ['ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_MODULE_NOT_FOUND'].includes(
@@ -78,8 +78,9 @@ export function setup(ctx: Context) {
     const { ui, errors } = gateway.bootstrap();
     const published = new Set(ui.map(({ id }) => id));
     return profile.settings.plugins.map((declaration) => {
-      const { id, disabled, module, browser } = declaration;
+      const { id, name: module, browser } = declaration;
       const entry = loader.get(id);
+      const disabled = entry ? entry.disabled : declaration.disabled === true;
       const error = entry?.error !== undefined ? String(entry.error) : errors?.[id];
       const { title, description, icon, metadataError } = presentation(declaration);
       return {

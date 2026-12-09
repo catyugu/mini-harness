@@ -32,7 +32,7 @@ const plugin: Plugin.Object<ProviderConfiguration> = {
       ctx.harnessState.paths.home,
       config,
       (edit) =>
-        ctx.harnessProfile.editConfig(path, (raw) => {
+        ctx.harnessProfile.editConfig(path.at(-1)!, (raw) => {
           const current = parseConfiguration(raw);
           const next = edit(current);
           return isDeepStrictEqual(current, next) ? raw : { ...next };

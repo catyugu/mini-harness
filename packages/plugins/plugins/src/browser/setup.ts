@@ -144,7 +144,7 @@ function pluginCatalog(ctx: Context, snapshot: () => CatalogPlugin[], refresh: (
             browserRequest<BrowserProfile>(
               ctx,
               '/settings',
-              payload('PATCH', { plugins: [{ id: plugin.id, disabled: !next }] }),
+              payload('PATCH', [{ id: plugin.id, disabled: !next }]),
             ),
           (error) => {
             outcome.textContent = error.message;
