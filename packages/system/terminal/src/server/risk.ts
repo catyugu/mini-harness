@@ -111,7 +111,8 @@ function detectGit(args: string[]) {
   const rest = args.slice(i + 1);
   let valueOptions = ['--pathspec-from-file'];
   if (subcommand === 'clean') valueOptions = ['-e', '--exclude'];
-  else if (subcommand === 'push') valueOptions = ['-o', '--push-option', '--receive-pack', '--exec', '--repo'];
+  else if (subcommand === 'push')
+    valueOptions = ['-o', '--push-option', '--receive-pack', '--exec', '--repo'];
   const flags = options(rest, valueOptions);
   if (flags.includes('--help') || flags.includes('-h')) return;
   if (subcommand === 'reset' && flags.includes('--hard')) return 'hard reset';
