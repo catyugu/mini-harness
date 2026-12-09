@@ -66,7 +66,8 @@ export function applyPatches(
       if (id && !target) return warn('patch insert: entry %C not found', id);
       if (target && !target.row.group) return warn('patch insert: entry %C is not a group', id);
       const rows = structuredClone(prepare(insert, index, 'insert'));
-      const list = target ? (target.row.config ??= []) : data;
+      if (target && !Array.isArray(target.row.config)) target.row.config = [];
+      const list = target ? target.row.config : data;
       list.push(...rows);
       mount(rows, index, ['insert']);
       return;

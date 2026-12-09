@@ -151,8 +151,8 @@ export class CredentialDocument {
         map.commentBefore = null;
       document.deleteIn(path);
     } else {
-      if (document.get('records') == null) document.set('records', {});
-      document.setIn(path, parseRecord(record));
+      if (document.get('records') == null) document.set('records', document.createNode({}));
+      document.setIn(path, document.createNode(parseRecord(record), { aliasDuplicateObjects: false }));
     }
     const next = decode(document);
     writeAtomic(this.filename, document.toString());

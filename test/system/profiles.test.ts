@@ -310,7 +310,7 @@ test('YAML aliases are independent declarations when edited or removed', async (
     await profile.editConfig('consumer', (raw) => ({ ...raw, untouched: 2 }));
     assert.deepEqual(config('consumer'), { value: 'initial', untouched: 2 });
     assert.deepEqual(config('original'), { value: 'initial', untouched: 1 });
-    assert.match(readFileSync(file, 'utf8'), /config: \\*shared/);
+    assert.ok(readFileSync(file, 'utf8').includes('config: *shared'));
     await profile.editConfig('original', (raw) => ({ ...raw, untouched: 3 }));
     assert.deepEqual(config('original'), { value: 'initial', untouched: 3 });
     assert.deepEqual(config('another'), { value: 'initial', untouched: 1 });
