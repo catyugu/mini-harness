@@ -26,10 +26,10 @@ export function readJson<T>(file: string, fallback: T): T {
 }
 
 export function writeJson(file: string, value: unknown) {
-  writeText(file, JSON.stringify(value, null, 2) + '\n');
+  writeAtomic(file, JSON.stringify(value, null, 2) + '\n');
 }
 
-export function writeText(file: string, value: string) {
+export function writeAtomic(file: string, value: string | Uint8Array) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const temp = file + '.' + randomUUID() + '.tmp';
   const handle = openSync(temp, 'wx', 0o600);

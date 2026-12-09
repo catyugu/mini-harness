@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
-import { writeText, writeJson } from '@mini-harness/platform/json';
+import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 import { allowsDetachment, initializeProfile } from '@mini-harness/host/profile';
 import { bootProfile } from '@mini-harness/host/application';
@@ -80,7 +80,7 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
     type: 'module',
     exports: { './default.yml': './provider.yml', './consumer': './consumer.js' },
   });
-  writeText(
+  writeAtomic(
     join(bundle, 'provider.mjs'),
     `
     import { Context } from 'mini-harness/cordis';
@@ -91,11 +91,11 @@ test('YAML includes use npm exports and declaring-file paths while CLI overrides
   `,
   );
   const disabledTrace = join(root, 'disabled.log');
-  writeText(
+  writeAtomic(
     join(bundle, 'disabled.mjs'),
     `import {writeFileSync} from 'node:fs'; writeFileSync(${JSON.stringify(disabledTrace)}, 'imported'); export default () => {};`,
   );
-  writeText(
+  writeAtomic(
     join(bundle, 'consumer.js'),
     `
     export const inject = ['profileValue'];
@@ -228,7 +228,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     rmSync(root, { recursive: true, force: true });
   });
   const directory = initializeProfile('capabilities', paths);
-  writeText(
+  writeAtomic(
     join(directory, 'cordis.yml'),
     `plugins:
   - id: tasks
@@ -245,7 +245,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     module: ./consumer.mjs
 `,
   );
-  writeText(
+  writeAtomic(
     join(directory, 'consumer.mjs'),
     `
     import { defineTool } from 'mini-harness/tools';
@@ -386,7 +386,7 @@ test('launcher exports effective and default YAML without importing plugins', (t
   assert.equal(JSON.parse(cli('--dump-config-schema')).properties.plugins.type, 'array');
   const file = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'cordis.yml');
   assert.doesNotMatch(readFileSync(file, 'utf8'), /git-diff/);
-  writeText(file, 'not: a valid layer');
+  writeAtomic(file, 'not: a valid layer');
   assert.throws(() => cli('rescue', '--dump-config'), /Invalid Profile configuration/);
   assert.throws(() => cli('--profile', extra, '--dump-config'), /Invalid Profile name/);
 });

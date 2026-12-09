@@ -1,18 +1,6 @@
-import {
-  closeSync,
-  fsyncSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
-import { syncDirectory } from '@mini-harness/platform/json';
+import { syncDirectory, writeAtomic } from '@mini-harness/platform/json';
 import { attachmentIdPattern, type SessionAttachment } from './persistence.ts';
 
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
@@ -79,19 +67,7 @@ export function storeAttachments(home: string, sessionId: string, files: readonl
       if (!existing.equals(bytes)) throw new Error('Stored attachment content does not match its identity');
       continue;
     }
-    const temporary = join(directory, randomUUID() + '.tmp');
-    try {
-      const fd = openSync(temporary, 'wx', 0o600);
-      try {
-        writeFileSync(fd, bytes);
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
-      renameSync(temporary, join(directory, id));
-    } finally {
-      rmSync(temporary, { force: true });
-    }
+    writeAtomic(join(directory, id), bytes);
   }
   syncDirectory(directory);
   syncDirectory(dirname(directory));
