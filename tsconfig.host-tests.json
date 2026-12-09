@@ -1,0 +1,34 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "dist/.tsbuildinfo/host-tests.tsbuildinfo",
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "packages/**/tests/**/*.ts",
+    "test/**/*.ts",
+    "scripts/check-package.ts"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules",
+    "packages/client/**/tests/**",
+    "test/browser/**",
+    "test/support/browser.ts"
+  ],
+  "references": [
+    {
+      "path": "./tsconfig.shared.json"
+    },
+    {
+      "path": "./tsconfig.host.json"
+    }
+  ]
+}
