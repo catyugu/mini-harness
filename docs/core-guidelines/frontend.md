@@ -5,6 +5,7 @@ English | [中文](frontend.zh.md)
 Rules for client packages and apps that render the Web and Desktop UI.
 
 <a id="f1"></a>
+
 ## F.1: Use CSS and browser mechanisms for layout and animation instead of real-time JS calibration
 
 ### Reason
@@ -17,9 +18,13 @@ Rules for client packages and apps that render the Web and Desktop UI.
 ### Example, bad
 
 ```tsx ignore-check
-useLayoutEffect(() => setCollapsed(list.scrollHeight > list.clientHeight), [items])
-const width = useObservedWidth(containerRef)
-const tick = () => { x += 2; el.style.transform = `translateX(${x}px)`; requestAnimationFrame(tick) }
+useLayoutEffect(() => setCollapsed(list.scrollHeight > list.clientHeight), [items]);
+const width = useObservedWidth(containerRef);
+const tick = () => {
+  x += 2;
+  el.style.transform = `translateX(${x}px)`;
+  requestAnimationFrame(tick);
+};
 ```
 
 All three move work into JS that layout or CSS animation could do: a reflow and extra re-render, a width subscription, and a frame-by-frame main-thread loop; the need itself is met by a constraint and an animation.
@@ -28,13 +33,25 @@ All three move work into JS that layout or CSS animation could do: a reflow and 
 
 ```css
 /* Width range handled by the layout engine */
-.panel { width: clamp(300px, calc((100% - var(--content-width)) / 2 - 48px), 360px); }
+.panel {
+  width: clamp(300px, calc((100% - var(--content-width)) / 2 - 48px), 360px);
+}
 /* The parent gives the container its height; reveal driven by scroll position */
-.container { container-type: size; block-size: 100%; }
-.steps { max-height: 100cqh; }
-.fade-in { animation: fade linear both; animation-timeline: view(); }
+.container {
+  container-type: size;
+  block-size: 100%;
+}
+.steps {
+  max-height: 100cqh;
+}
+.fade-in {
+  animation: fade linear both;
+  animation-timeline: view();
+}
 /* A marquee moves only transform, on the compositor */
-.marquee { animation: marquee 12s linear infinite; }
+.marquee {
+  animation: marquee 12s linear infinite;
+}
 ```
 
 The component keeps only data and classes: it no longer measures, holds no size state and runs no effect.

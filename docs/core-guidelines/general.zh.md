@@ -5,6 +5,7 @@
 适用于本仓库全部代码以及本准则本身的规则。
 
 <a id="g1"></a>
+
 ## G.1：每条规则都按标准格式编写
 
 ### 原因
@@ -25,11 +26,15 @@ Callbacks caused bugs before, so prefer other designs where possible.
 
 ```md
 <a id="g9"></a>
+
 ## G.9: <One imperative sentence>
 
 ### Reason
+
 ### Example, bad
+
 ### Example
+
 ### Enforcement
 ```
 
@@ -58,6 +63,7 @@ Callbacks caused bugs before, so prefer other designs where possible.
 审查：标记偏离此格式的规则。审查同时要求两种语言版本的规则编号及章节结构一致。
 
 <a id="g2"></a>
+
 ## G.2：避免在公共接口参数中使用回调
 
 ### 原因
@@ -68,13 +74,16 @@ Callbacks caused bugs before, so prefer other designs where possible.
 ### 反例
 
 ```ts
-export interface UploadProgress { readonly loaded: number; readonly total?: number }
+export interface UploadProgress {
+  readonly loaded: number;
+  readonly total?: number;
+}
 
 /** Upload `data`; `onProgress` runs for each chunk. */
 export declare function upload(
   data: Uint8Array,
   onProgress?: (progress: UploadProgress) => void,
-): Promise<string>
+): Promise<string>;
 ```
 
 `onProgress` 会不会在 promise 落定后运行？它抛异常时会怎样？签名没有说明。
@@ -84,13 +93,13 @@ export declare function upload(
 ```ts
 export type UploadEvent =
   | { readonly type: 'progress'; readonly loaded: number; readonly total?: number }
-  | { readonly type: 'done'; readonly fileId: string }
+  | { readonly type: 'done'; readonly fileId: string };
 
 /**
  * Upload `data`. Yields one `progress` per chunk, then one `done`.
  * A failure rejects the next read; leaving the loop cancels the upload.
  */
-export declare function upload(data: Uint8Array): AsyncIterable<UploadEvent>
+export declare function upload(data: Uint8Array): AsyncIterable<UploadEvent>;
 ```
 
 顺序、失败和取消都遵循迭代协议。调用方的异常留在调用方自己的循环里。
@@ -117,6 +126,7 @@ export declare function upload(data: Uint8Array): AsyncIterable<UploadEvent>
 审查：在新增或修改的公共接口中，标记任何不属于例外的函数类型参数，或选项参数中的函数类型字段。
 
 <a id="g3"></a>
+
 ## G.3：新增规则如果能用脚本检查，同时加上门禁
 
 ### 原因
@@ -161,6 +171,7 @@ Review: flag a direct assertion to `unknown`.
 审查：标记能用脚本检查却没有门禁的新增规则。标记向门禁列表添加条目的变更。
 
 <a id="g4"></a>
+
 ## G.4：只存储状态，用函数或方法计算派生值
 
 ### 原因
@@ -174,22 +185,22 @@ Review: flag a direct assertion to `unknown`.
 ```ts
 /** Tool calls of one turn. */
 export class ToolCalls {
-  private readonly finished = new Map<string, boolean>()
-  private pendingCount = 0
+  private readonly finished = new Map<string, boolean>();
+  private pendingCount = 0;
 
   start(id: string): void {
-    this.finished.set(id, false)
-    this.pendingCount++
+    this.finished.set(id, false);
+    this.pendingCount++;
   }
 
   finish(id: string): void {
-    this.finished.set(id, true)
-    this.pendingCount--
+    this.finished.set(id, true);
+    this.pendingCount--;
   }
 
   /** Number of started calls that have not finished. */
   pending(): number {
-    return this.pendingCount
+    return this.pendingCount;
   }
 }
 ```
@@ -201,19 +212,19 @@ export class ToolCalls {
 ```ts
 /** Tool calls of one turn. */
 export class ToolCalls {
-  private readonly finished = new Map<string, boolean>()
+  private readonly finished = new Map<string, boolean>();
 
   start(id: string): void {
-    this.finished.set(id, false)
+    this.finished.set(id, false);
   }
 
   finish(id: string): void {
-    this.finished.set(id, true)
+    this.finished.set(id, true);
   }
 
   /** Number of started calls that have not finished. */
   pending(): number {
-    return [...this.finished.values()].filter(done => !done).length
+    return [...this.finished.values()].filter((done) => !done).length;
   }
 }
 ```
@@ -258,6 +269,7 @@ export class ToolCalls {
 审查：标记新增或修改的、属于派生值且没有例外覆盖的存储值。标记没有单一所有者、无法判断它反映哪次输入，或陈旧结果到达了不处理它的读取方的缓存。一个值是否派生需要判断，因此没有门禁检查这条规则（[G.3](#g3)）。
 
 <a id="g5"></a>
+
 ## G.5：不要嵌套条件表达式，操作数保持字面量级别
 
 ### 原因
@@ -267,10 +279,10 @@ export class ToolCalls {
 ### 反例
 
 ```ts
-export type Status = 'ok' | 'warn' | 'error'
+export type Status = 'ok' | 'warn' | 'error';
 
 export function statusLabel(status: Status): string {
-  return status === 'ok' ? 'ok' : status === 'warn' ? 'warn' : 'error'
+  return status === 'ok' ? 'ok' : status === 'warn' ? 'warn' : 'error';
 }
 ```
 
@@ -279,12 +291,12 @@ export function statusLabel(status: Status): string {
 ### 示例
 
 ```ts
-export type Status = 'ok' | 'warn' | 'error'
+export type Status = 'ok' | 'warn' | 'error';
 
 export function statusLabel(status: Status): string {
-  if (status === 'ok') return 'ok'
-  if (status === 'warn') return 'warn'
-  return 'error'
+  if (status === 'ok') return 'ok';
+  if (status === 'warn') return 'warn';
+  return 'error';
 }
 ```
 
@@ -314,6 +326,7 @@ export function statusLabel(status: Status): string {
 现有验证路径必须拒绝新增嵌套条件表达式；基线策略见 G.3。审查：标记超出注解所列形式的操作数。
 
 <a id="g6"></a>
+
 ## G.6：不在基础设施中实现特定业务的诉求
 
 ### 原因
@@ -323,14 +336,14 @@ export function statusLabel(status: Status): string {
 ### 反例
 
 ```ts
-export declare function prepareForBusinessA(source: string): void
-export declare function renderNode(node: unknown, options: { businessACompact?: boolean }): void
-export declare const businessAPublisher: { onSessionArchived(id: string): Promise<void> }
+export declare function prepareForBusinessA(source: string): void;
+export declare function renderNode(node: unknown, options: { businessACompact?: boolean }): void;
+export declare const businessAPublisher: { onSessionArchived(id: string): Promise<void> };
 
 export async function handle(source: string, id: string, node: unknown): Promise<void> {
-  if (source === 'business-a') prepareForBusinessA(source)
-  await businessAPublisher.onSessionArchived(id)
-  renderNode(node, { businessACompact: true })
+  if (source === 'business-a') prepareForBusinessA(source);
+  await businessAPublisher.onSessionArchived(id);
+  renderNode(node, { businessACompact: true });
 }
 ```
 
@@ -339,14 +352,16 @@ export async function handle(source: string, id: string, node: unknown): Promise
 ### 示例
 
 ```ts
-export interface Publisher { onSessionArchived(id: string): Promise<void> }
-export declare const ctx: {
-  effect(setup: () => () => void): () => void
-  session: { registerPublisher(publisher: Publisher): () => void }
+export interface Publisher {
+  onSessionArchived(id: string): Promise<void>;
 }
-export declare const publisherA: Publisher
+export declare const ctx: {
+  effect(setup: () => () => void): () => void;
+  session: { registerPublisher(publisher: Publisher): () => void };
+};
+export declare const publisherA: Publisher;
 
-ctx.effect(() => ctx.session.registerPublisher(publisherA))
+ctx.effect(() => ctx.session.registerPublisher(publisherA));
 ```
 
 基础设施提供注册面或事件，业务在加载时经 ctx.effect 接入、随 disposer 移除；客户端 Slot、事件与服务注册表都是这种依赖反转的形式。
@@ -371,6 +386,7 @@ ctx.effect(() => ctx.session.registerPublisher(publisherA))
 审查：标记基础设施中按业务来源或名称分支的判断、直接调用业务模块或成员的新依赖，以及只为单一业务新增的控制参数或开关；注册面与事件的实现不算。
 
 <a id="g7"></a>
+
 ## G.7：在集成处将外部数据转换为领域类型
 
 ### 原因
@@ -380,10 +396,10 @@ ctx.effect(() => ctx.session.registerPublisher(publisherA))
 ### 反例
 
 ```ts
-export type Server = { url: string; disabled?: 'Y' | 'N' }
+export type Server = { url: string; disabled?: 'Y' | 'N' };
 
 export function isEnabled(server: Server): boolean {
-  return server.disabled !== 'Y'
+  return server.disabled !== 'Y';
 }
 ```
 
@@ -392,11 +408,11 @@ export function isEnabled(server: Server): boolean {
 ### 示例
 
 ```ts
-type VendorServer = { url: string; disabled?: 'Y' | 'N' }
-export type Server = { url: string; enabled: boolean }
+type VendorServer = { url: string; disabled?: 'Y' | 'N' };
+export type Server = { url: string; enabled: boolean };
 
 export function fromVendor(server: VendorServer): Server {
-  return { url: server.url, enabled: server.disabled !== 'Y' }
+  return { url: server.url, enabled: server.disabled !== 'Y' };
 }
 ```
 
@@ -411,6 +427,7 @@ export function fromVendor(server: VendorServer): Server {
 审查：标记暴露来源专属字段的领域类型，以及解释来源专属状态码或默认值的领域代码。把来源标识当作数据传递，例如用于诊断，不违反此规则。
 
 <a id="g8"></a>
+
 ## G.8：让类型无法表示无效状态
 
 ### 原因
@@ -420,7 +437,7 @@ export function fromVendor(server: VendorServer): Server {
 ### 反例
 
 ```ts
-export type Upload = { phase: 'idle' | 'running'; abort?: AbortController }
+export type Upload = { phase: 'idle' | 'running'; abort?: AbortController };
 ```
 
 上传任务可以处于 `running` 阶段，却没有 `abort` 控制器。
@@ -430,7 +447,7 @@ export type Upload = { phase: 'idle' | 'running'; abort?: AbortController }
 ```ts
 export type Upload =
   | { readonly phase: 'idle' }
-  | { readonly phase: 'running'; readonly abort: AbortController }
+  | { readonly phase: 'running'; readonly abort: AbortController };
 ```
 
 `running` 变体要求有控制器。转换时替换整个变体，而不是原地改标签。

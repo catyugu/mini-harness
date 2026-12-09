@@ -5,6 +5,7 @@
 适用于渲染 Web 和 Desktop UI 的客户端包与应用的规则。
 
 <a id="f1"></a>
+
 ## F.1：布局和动画优先用 CSS 与浏览器机制，不用 JS 实时标定
 
 ### 原因
@@ -17,9 +18,13 @@
 ### 反例
 
 ```tsx ignore-check
-useLayoutEffect(() => setCollapsed(list.scrollHeight > list.clientHeight), [items])
-const width = useObservedWidth(containerRef)
-const tick = () => { x += 2; el.style.transform = `translateX(${x}px)`; requestAnimationFrame(tick) }
+useLayoutEffect(() => setCollapsed(list.scrollHeight > list.clientHeight), [items]);
+const width = useObservedWidth(containerRef);
+const tick = () => {
+  x += 2;
+  el.style.transform = `translateX(${x}px)`;
+  requestAnimationFrame(tick);
+};
 ```
 
 三处都把 CSS 或排版引擎能完成的工作放进了 JS：分别引入重排与额外重渲染、宽度订阅，以及逐帧占用主线程；需求本身用约束和动画即可满足。
@@ -28,13 +33,25 @@ const tick = () => { x += 2; el.style.transform = `translateX(${x}px)`; requestA
 
 ```css
 /* Width range handled by the layout engine */
-.panel { width: clamp(300px, calc((100% - var(--content-width)) / 2 - 48px), 360px); }
+.panel {
+  width: clamp(300px, calc((100% - var(--content-width)) / 2 - 48px), 360px);
+}
 /* The parent gives the container its height; reveal driven by scroll position */
-.container { container-type: size; block-size: 100%; }
-.steps { max-height: 100cqh; }
-.fade-in { animation: fade linear both; animation-timeline: view(); }
+.container {
+  container-type: size;
+  block-size: 100%;
+}
+.steps {
+  max-height: 100cqh;
+}
+.fade-in {
+  animation: fade linear both;
+  animation-timeline: view();
+}
 /* A marquee moves only transform, on the compositor */
-.marquee { animation: marquee 12s linear infinite; }
+.marquee {
+  animation: marquee 12s linear infinite;
+}
 ```
 
 组件只保留数据与 class，不再测量、不持有尺寸状态，也不需要 effect。

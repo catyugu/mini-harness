@@ -5,6 +5,7 @@ English | [中文](general.zh.md)
 Rules for all code in this repository, and for these guidelines.
 
 <a id="g1"></a>
+
 ## G.1: Write every rule in the standard format
 
 ### Reason
@@ -25,11 +26,15 @@ No ID. No imperative title. The requirement is buried in the rationale, and noth
 
 ```md
 <a id="g9"></a>
+
 ## G.9: <One imperative sentence>
 
 ### Reason
+
 ### Example, bad
+
 ### Example
+
 ### Enforcement
 ```
 
@@ -58,6 +63,7 @@ Write short, direct sentences.
 Review: flag a rule that deviates from this format. Review also requires both language versions to have matching rule IDs and section structure.
 
 <a id="g2"></a>
+
 ## G.2: Avoid callbacks in public interface parameters
 
 ### Reason
@@ -68,13 +74,16 @@ Review: flag a rule that deviates from this format. Review also requires both la
 ### Example, bad
 
 ```ts
-export interface UploadProgress { readonly loaded: number; readonly total?: number }
+export interface UploadProgress {
+  readonly loaded: number;
+  readonly total?: number;
+}
 
 /** Upload `data`; `onProgress` runs for each chunk. */
 export declare function upload(
   data: Uint8Array,
   onProgress?: (progress: UploadProgress) => void,
-): Promise<string>
+): Promise<string>;
 ```
 
 Can `onProgress` run after the promise settles? What happens when it throws? The signature does not say.
@@ -84,13 +93,13 @@ Can `onProgress` run after the promise settles? What happens when it throws? The
 ```ts
 export type UploadEvent =
   | { readonly type: 'progress'; readonly loaded: number; readonly total?: number }
-  | { readonly type: 'done'; readonly fileId: string }
+  | { readonly type: 'done'; readonly fileId: string };
 
 /**
  * Upload `data`. Yields one `progress` per chunk, then one `done`.
  * A failure rejects the next read; leaving the loop cancels the upload.
  */
-export declare function upload(data: Uint8Array): AsyncIterable<UploadEvent>
+export declare function upload(data: Uint8Array): AsyncIterable<UploadEvent>;
 ```
 
 Order, failure, and cancellation follow the iteration protocol. The caller's exceptions stay in the caller's loop.
@@ -117,6 +126,7 @@ A public interface is a package entry-point export, a Cordis service method, a `
 Review: flag a function-typed parameter, or a function-typed field of an options parameter, in a new or changed public interface that no exception covers.
 
 <a id="g3"></a>
+
 ## G.3: Add a gate with every new rule that a script can check
 
 ### Reason
@@ -161,6 +171,7 @@ For a TypeScript or JavaScript syntax form, prefer an existing type-aware lint r
 Review: flag a new rule that a script can check but that has no gate. Flag a change that adds an entry to a gate's list.
 
 <a id="g4"></a>
+
 ## G.4: Store only state, and compute derived values with a function or method
 
 ### Reason
@@ -174,22 +185,22 @@ Review: flag a new rule that a script can check but that has no gate. Flag a cha
 ```ts
 /** Tool calls of one turn. */
 export class ToolCalls {
-  private readonly finished = new Map<string, boolean>()
-  private pendingCount = 0
+  private readonly finished = new Map<string, boolean>();
+  private pendingCount = 0;
 
   start(id: string): void {
-    this.finished.set(id, false)
-    this.pendingCount++
+    this.finished.set(id, false);
+    this.pendingCount++;
   }
 
   finish(id: string): void {
-    this.finished.set(id, true)
-    this.pendingCount--
+    this.finished.set(id, true);
+    this.pendingCount--;
   }
 
   /** Number of started calls that have not finished. */
   pending(): number {
-    return this.pendingCount
+    return this.pendingCount;
   }
 }
 ```
@@ -201,19 +212,19 @@ export class ToolCalls {
 ```ts
 /** Tool calls of one turn. */
 export class ToolCalls {
-  private readonly finished = new Map<string, boolean>()
+  private readonly finished = new Map<string, boolean>();
 
   start(id: string): void {
-    this.finished.set(id, false)
+    this.finished.set(id, false);
   }
 
   finish(id: string): void {
-    this.finished.set(id, true)
+    this.finished.set(id, true);
   }
 
   /** Number of started calls that have not finished. */
   pending(): number {
-    return [...this.finished.values()].filter(done => !done).length
+    return [...this.finished.values()].filter((done) => !done).length;
   }
 }
 ```
@@ -258,6 +269,7 @@ Related work:
 Review: flag a new or changed stored value that is derived and that no Exception covers. Flag a cache with no single owner, with no way to tell the inputs it reflects, or whose stale result reaches a reader that does not handle it. Whether a value is derived needs judgment, so no gate checks this rule ([G.3](#g3)).
 
 <a id="g5"></a>
+
 ## G.5: Never nest a conditional expression, and keep its operands literal-level
 
 ### Reason
@@ -267,10 +279,10 @@ A conditional expression reads at a glance because it pairs one test with two va
 ### Example, bad
 
 ```ts
-export type Status = 'ok' | 'warn' | 'error'
+export type Status = 'ok' | 'warn' | 'error';
 
 export function statusLabel(status: Status): string {
-  return status === 'ok' ? 'ok' : status === 'warn' ? 'warn' : 'error'
+  return status === 'ok' ? 'ok' : status === 'warn' ? 'warn' : 'error';
 }
 ```
 
@@ -279,12 +291,12 @@ The second test is the first expression's false branch, so the reader meets it o
 ### Example
 
 ```ts
-export type Status = 'ok' | 'warn' | 'error'
+export type Status = 'ok' | 'warn' | 'error';
 
 export function statusLabel(status: Status): string {
-  if (status === 'ok') return 'ok'
-  if (status === 'warn') return 'warn'
-  return 'error'
+  if (status === 'ok') return 'ok';
+  if (status === 'warn') return 'warn';
+  return 'error';
 }
 ```
 
@@ -314,6 +326,7 @@ An operand past these forms is a judgment about reading: review decides whether 
 The existing verification path must reject newly introduced nested conditional expressions; see G.3 for baseline policy. Review: flag an operand past the forms the Note allows.
 
 <a id="g6"></a>
+
 ## G.6: Do not implement a specific business need inside infrastructure
 
 ### Reason
@@ -323,14 +336,14 @@ Infrastructure is shared by every business, so a branch, call or parameter added
 ### Example, bad
 
 ```ts
-export declare function prepareForBusinessA(source: string): void
-export declare function renderNode(node: unknown, options: { businessACompact?: boolean }): void
-export declare const businessAPublisher: { onSessionArchived(id: string): Promise<void> }
+export declare function prepareForBusinessA(source: string): void;
+export declare function renderNode(node: unknown, options: { businessACompact?: boolean }): void;
+export declare const businessAPublisher: { onSessionArchived(id: string): Promise<void> };
 
 export async function handle(source: string, id: string, node: unknown): Promise<void> {
-  if (source === 'business-a') prepareForBusinessA(source)
-  await businessAPublisher.onSessionArchived(id)
-  renderNode(node, { businessACompact: true })
+  if (source === 'business-a') prepareForBusinessA(source);
+  await businessAPublisher.onSessionArchived(id);
+  renderNode(node, { businessACompact: true });
 }
 ```
 
@@ -339,14 +352,16 @@ The three lines branch on a business source, call a business member directly and
 ### Example
 
 ```ts
-export interface Publisher { onSessionArchived(id: string): Promise<void> }
-export declare const ctx: {
-  effect(setup: () => () => void): () => void
-  session: { registerPublisher(publisher: Publisher): () => void }
+export interface Publisher {
+  onSessionArchived(id: string): Promise<void>;
 }
-export declare const publisherA: Publisher
+export declare const ctx: {
+  effect(setup: () => () => void): () => void;
+  session: { registerPublisher(publisher: Publisher): () => void };
+};
+export declare const publisherA: Publisher;
 
-ctx.effect(() => ctx.session.registerPublisher(publisherA))
+ctx.effect(() => ctx.session.registerPublisher(publisherA));
 ```
 
 Infrastructure provides a registration surface or an event; the business attaches at load time through ctx.effect and leaves with its disposer. A client Slot, an event and a service registry are all forms of this dependency inversion.
@@ -371,6 +386,7 @@ Infrastructure means modules shared by several businesses whose behaviour every 
 Review: flag decisions in infrastructure that branch on a business source or name, new dependencies that call a business module or member directly, and control parameters or switches added for a single business. Implementations of registration surfaces and events do not count.
 
 <a id="g7"></a>
+
 ## G.7: Translate external data into domain types at the integration point
 
 ### Reason
@@ -380,10 +396,10 @@ An external system can change its fields, status values, or defaults without cha
 ### Example, bad
 
 ```ts
-export type Server = { url: string; disabled?: 'Y' | 'N' }
+export type Server = { url: string; disabled?: 'Y' | 'N' };
 
 export function isEnabled(server: Server): boolean {
-  return server.disabled !== 'Y'
+  return server.disabled !== 'Y';
 }
 ```
 
@@ -392,11 +408,11 @@ The shared `Server` type exposes the vendor’s flag even to callers that use `i
 ### Example
 
 ```ts
-type VendorServer = { url: string; disabled?: 'Y' | 'N' }
-export type Server = { url: string; enabled: boolean }
+type VendorServer = { url: string; disabled?: 'Y' | 'N' };
+export type Server = { url: string; enabled: boolean };
 
 export function fromVendor(server: VendorServer): Server {
-  return { url: server.url, enabled: server.disabled !== 'Y' }
+  return { url: server.url, enabled: server.disabled !== 'Y' };
 }
 ```
 
@@ -411,6 +427,7 @@ Convert back to the external format at the same integration point when writing t
 Review: flag domain types that expose source-specific fields, and domain code that interprets source-specific codes or defaults. Passing a source identifier as data, for example for diagnostics, does not violate this rule.
 
 <a id="g8"></a>
+
 ## G.8: Make invalid states unrepresentable
 
 ### Reason
@@ -420,7 +437,7 @@ When a type admits invalid combinations, every consumer has to know which ones t
 ### Example, bad
 
 ```ts
-export type Upload = { phase: 'idle' | 'running'; abort?: AbortController }
+export type Upload = { phase: 'idle' | 'running'; abort?: AbortController };
 ```
 
 An upload can be `running` without an `abort` controller.
@@ -430,7 +447,7 @@ An upload can be `running` without an `abort` controller.
 ```ts
 export type Upload =
   | { readonly phase: 'idle' }
-  | { readonly phase: 'running'; readonly abort: AbortController }
+  | { readonly phase: 'running'; readonly abort: AbortController };
 ```
 
 The `running` variant requires a controller. A transition replaces the variant instead of changing its tag in place.

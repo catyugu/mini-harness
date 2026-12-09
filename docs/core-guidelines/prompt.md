@@ -5,6 +5,7 @@ English | [中文](prompt.zh.md)
 Rules for model-visible text, such as [system prompt sections](../subsystems/execution.md) and tool descriptions.
 
 <a id="p1"></a>
+
 ## P.1: Describe a tool in its schema description, not in a system prompt section
 
 ### Reason
@@ -16,19 +17,19 @@ Rules for model-visible text, such as [system prompt sections](../subsystems/exe
 ### Example, bad
 
 ```ts
-import type { Context } from '@deepseek-ai/cordis'
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/dsh-system-prompt'
+import type { Context } from '@deepseek-ai/cordis';
+import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
+import type {} from '@deepseek-ai/dsh-system-prompt';
 
-declare const lspTool: Omit<ToolDefinition, 'description'>
+declare const lspTool: Omit<ToolDefinition, 'description'>;
 
 export function apply(ctx: Context): void {
   ctx.systemPrompt.section({
     name: 'tool:lsp',
     order: ctx.systemPrompt.getSectionOrder('TOOL_LSP'),
     text: 'Positions are one-based line and character (UTF-16). findReferences includes the declaration.',
-  })
-  ctx.tools.register({ ...lspTool, description: 'Query a language server for precise code navigation.' })
+  });
+  ctx.tools.register({ ...lspTool, description: 'Query a language server for precise code navigation.' });
 }
 ```
 
@@ -37,16 +38,17 @@ The section describes only the `lsp` tool. It needs its own name, order, and lif
 ### Example
 
 ```ts
-import type { Context } from '@deepseek-ai/cordis'
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
+import type { Context } from '@deepseek-ai/cordis';
+import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
 
-declare const lspTool: Omit<ToolDefinition, 'description'>
+declare const lspTool: Omit<ToolDefinition, 'description'>;
 
 export function apply(ctx: Context): void {
   ctx.tools.register({
     ...lspTool,
-    description: 'Query a language server for precise code navigation. line and character are one-based UTF-16 cursor coordinates. findReferences includes the declaration.',
-  })
+    description:
+      'Query a language server for precise code navigation. line and character are one-based UTF-16 cursor coordinates. findReferences includes the declaration.',
+  });
 }
 ```
 

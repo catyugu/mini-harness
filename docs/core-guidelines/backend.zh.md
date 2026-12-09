@@ -5,6 +5,7 @@
 适用于 Host 端包的规则：agent（智能体）运行时、服务、工具和进程管理。
 
 <a id="b1"></a>
+
 ## B.1：用生命周期事件驱动插件工作，而不是用轮询 Agent 状态的循环
 
 ### 原因
@@ -17,23 +18,23 @@
 ### 反例
 
 ```ts
-import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { Agent } from '@deepseek-ai/dsh-agent';
 
-declare function publishSummary(agent: Agent): Promise<void>
+declare function publishSummary(agent: Agent): Promise<void>;
 
 /** Publish a summary after each completed turn. */
 export function watchSummaries(agent: Agent): void {
   void (async () => {
-    let published = agent.session.seq
+    let published = agent.session.seq;
     while (true) {
-      await agent.whenIdle()
+      await agent.whenIdle();
       if (agent.session.seq !== published) {
-        published = agent.session.seq
-        await publishSummary(agent)
+        published = agent.session.seq;
+        await publishSummary(agent);
       }
-      await new Promise(resolve => setTimeout(resolve, 100))
+      await new Promise((resolve) => setTimeout(resolve, 100));
     }
-  })()
+  })();
 }
 ```
 
@@ -42,18 +43,18 @@ export function watchSummaries(agent: Agent): void {
 ### 示例
 
 ```ts
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { Session } from '@deepseek-ai/dsh-session'
+import type { Agent } from '@deepseek-ai/dsh-agent';
+import type { Session } from '@deepseek-ai/dsh-session';
 
-declare function publishSummary(session: Session, turn: number): void
+declare function publishSummary(session: Session, turn: number): void;
 
 /** Publish a summary after each completed turn. */
 export function watchSummaries(agent: Agent): void {
   agent.ctx.on('session/event', (session, event) => {
     if (event.type === 'turn/end' && event.data.reason.kind === 'completed') {
-      publishSummary(session, event.data.turn)
+      publishSummary(session, event.data.turn);
     }
-  })
+  });
 }
 ```
 
@@ -83,6 +84,7 @@ export function watchSummaries(agent: Agent): void {
 审查：在包源码中，标记新增或修改的、每次迭代都 await `whenIdle()` 或读取 Agent 或 Session 运行时状态以决定是否行动的循环。
 
 <a id="b2"></a>
+
 ## B.2：通过注册表注册独立条目，不要把它们列在单个插件的配置中
 
 ### 原因

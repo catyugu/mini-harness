@@ -5,6 +5,7 @@
 适用于模型可见文本的规则，例如[系统提示词段落](../subsystems/execution.md)和工具描述。
 
 <a id="p1"></a>
+
 ## P.1：把工具说明写进它的 schema 描述，不要写进系统提示词段落
 
 ### 原因
@@ -16,19 +17,19 @@
 ### 反例
 
 ```ts
-import type { Context } from '@deepseek-ai/cordis'
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/dsh-system-prompt'
+import type { Context } from '@deepseek-ai/cordis';
+import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
+import type {} from '@deepseek-ai/dsh-system-prompt';
 
-declare const lspTool: Omit<ToolDefinition, 'description'>
+declare const lspTool: Omit<ToolDefinition, 'description'>;
 
 export function apply(ctx: Context): void {
   ctx.systemPrompt.section({
     name: 'tool:lsp',
     order: ctx.systemPrompt.getSectionOrder('TOOL_LSP'),
     text: 'Positions are one-based line and character (UTF-16). findReferences includes the declaration.',
-  })
-  ctx.tools.register({ ...lspTool, description: 'Query a language server for precise code navigation.' })
+  });
+  ctx.tools.register({ ...lspTool, description: 'Query a language server for precise code navigation.' });
 }
 ```
 
@@ -37,16 +38,17 @@ export function apply(ctx: Context): void {
 ### 示例
 
 ```ts
-import type { Context } from '@deepseek-ai/cordis'
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
+import type { Context } from '@deepseek-ai/cordis';
+import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
 
-declare const lspTool: Omit<ToolDefinition, 'description'>
+declare const lspTool: Omit<ToolDefinition, 'description'>;
 
 export function apply(ctx: Context): void {
   ctx.tools.register({
     ...lspTool,
-    description: 'Query a language server for precise code navigation. line and character are one-based UTF-16 cursor coordinates. findReferences includes the declaration.',
-  })
+    description:
+      'Query a language server for precise code navigation. line and character are one-based UTF-16 cursor coordinates. findReferences includes the declaration.',
+  });
 }
 ```
 

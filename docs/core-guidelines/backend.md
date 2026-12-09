@@ -5,6 +5,7 @@ English | [中文](backend.zh.md)
 Rules for Host-side packages: agent runtime, services, tools, and process management.
 
 <a id="b1"></a>
+
 ## B.1: Drive plugin work from lifecycle events, not loops that poll Agent state
 
 ### Reason
@@ -17,23 +18,23 @@ Rules for Host-side packages: agent runtime, services, tools, and process manage
 ### Example, bad
 
 ```ts
-import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { Agent } from '@deepseek-ai/dsh-agent';
 
-declare function publishSummary(agent: Agent): Promise<void>
+declare function publishSummary(agent: Agent): Promise<void>;
 
 /** Publish a summary after each completed turn. */
 export function watchSummaries(agent: Agent): void {
   void (async () => {
-    let published = agent.session.seq
+    let published = agent.session.seq;
     while (true) {
-      await agent.whenIdle()
+      await agent.whenIdle();
       if (agent.session.seq !== published) {
-        published = agent.session.seq
-        await publishSummary(agent)
+        published = agent.session.seq;
+        await publishSummary(agent);
       }
-      await new Promise(resolve => setTimeout(resolve, 100))
+      await new Promise((resolve) => setTimeout(resolve, 100));
     }
-  })()
+  })();
 }
 ```
 
@@ -42,18 +43,18 @@ A follow-up can start a turn between `whenIdle()` and the `seq` read, so the sum
 ### Example
 
 ```ts
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { Session } from '@deepseek-ai/dsh-session'
+import type { Agent } from '@deepseek-ai/dsh-agent';
+import type { Session } from '@deepseek-ai/dsh-session';
 
-declare function publishSummary(session: Session, turn: number): void
+declare function publishSummary(session: Session, turn: number): void;
 
 /** Publish a summary after each completed turn. */
 export function watchSummaries(agent: Agent): void {
   agent.ctx.on('session/event', (session, event) => {
     if (event.type === 'turn/end' && event.data.reason.kind === 'completed') {
-      publishSummary(session, event.data.turn)
+      publishSummary(session, event.data.turn);
     }
-  })
+  });
 }
 ```
 
@@ -83,6 +84,7 @@ A loop that polls Agent state is a `while`, `for`, or self-rescheduling callback
 Review: flag a new or changed loop in package source that awaits `whenIdle()` or reads Agent or Session runtime state on each iteration to decide whether to act.
 
 <a id="b2"></a>
+
 ## B.2: Register independent entries through a registry instead of listing them in one plugin's config
 
 ### Reason
