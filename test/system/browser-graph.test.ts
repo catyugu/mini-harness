@@ -29,10 +29,10 @@ test('the composed browser graph serves its runtime dependencies and excludes se
       'code.css',
     ],
   );
-  assert.deepEqual(mounted.get('core:markdown')?.styles?.map((path) => path.split('/').at(-1)), [
-    'style.css',
-    'katex.min.css',
-  ]);
+  assert.deepEqual(
+    mounted.get('core:markdown')?.styles?.map((path) => path.split('/').at(-1)),
+    ['style.css', 'katex.min.css'],
+  );
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
   const agent = mounted.get('agent');

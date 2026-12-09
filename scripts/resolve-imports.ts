@@ -25,7 +25,11 @@ function rewrite(file: string) {
       )
         throw new Error('Expected a browser stylesheet side-effect import: ' + file);
       if (!declaration)
-        styles.push(relative(resolve(output), resolve(dirname(file), literal.text)).split(sep).join('/'));
+        styles.push(
+          relative(resolve(output), resolve(dirname(file), literal.text))
+            .split(sep)
+            .join('/'),
+        );
       edits.push({ from: statement.getFullStart(), to: statement.end, value: '' });
       continue;
     }
