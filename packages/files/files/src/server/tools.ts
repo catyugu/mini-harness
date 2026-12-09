@@ -2,7 +2,6 @@ import { dirname, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { Type } from 'typebox';
 import { defineTool, type ToolDefinition, type ToolResult } from '@mini-harness/tools/api';
-import { attachmentIdPattern } from '@mini-harness/sessions/persistence';
 import { FileTypeError, type FileReader, type RootedFileAccess } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { WorkspaceSearch, readLimited } from './search.ts';
@@ -41,18 +40,12 @@ interface FileToolBinding {
   cwd: string;
   access(): RootedFileAccess;
   explicit(): FileReader;
-  attachment(id: string): Buffer;
   changed(): void;
 }
 
-async function readSource({ explicit, attachment }: FileToolBinding, path: string, signal: AbortSignal) {
+async function readSource(files: FileReader, path: string, signal: AbortSignal) {
   signal.throwIfAborted();
-  if (path.startsWith('attachment:')) {
-    const id = path.slice('attachment:'.length);
-    if (!attachmentIdPattern.test(id)) throw new DomainError('invalid_input', 'Invalid attachment ID');
-    return attachment(id);
-  }
-  return readLimited(explicit(), path, undefined, signal).catch((error: unknown) => {
+  return readLimited(files, path, undefined, signal).catch((error: unknown) => {
     if (error instanceof FileTypeError && error.kind === 'directory')
       throw new DomainError(
         'invalid_input',
@@ -64,7 +57,7 @@ async function readSource({ explicit, attachment }: FileToolBinding, path: strin
 }
 
 export const fileTools = {
-  read: (binding: FileToolBinding) =>
+  read: ({ explicit }: FileToolBinding) =>
     defineTool({
       name: 'read',
       access: 'always',
@@ -76,7 +69,7 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute({ path, offset = 1, limit = 2000 }, { signal }) {
-        const bytes = await readSource(binding, path, signal);
+        const bytes = await readSource(explicit(), path, signal);
         signal.throwIfAborted();
         const lines = textFile(bytes).split('\n');
         if (offset > lines.length) throw new Error('Offset exceeds file length (' + lines.length + ' lines)');
@@ -90,7 +83,7 @@ export const fileTools = {
         );
       },
     }),
-  read_image: (binding: FileToolBinding) =>
+  read_image: ({ explicit }: FileToolBinding) =>
     defineTool({
       name: 'read_image',
       access: 'always',
@@ -98,7 +91,7 @@ export const fileTools = {
       description: 'Read a PNG, JPEG, GIF or WebP image from a file path or attachment:<upload ID>.',
       parameters: Type.Object({ path: pathSchema }, { additionalProperties: false }),
       async execute({ path }, { signal }) {
-        const bytes = await readSource(binding, path, signal);
+        const bytes = await readSource(explicit(), path, signal);
         signal.throwIfAborted();
         const mimeType = imageType(bytes);
         if (!mimeType) throw new DomainError('invalid_input', 'Unsupported image format');
