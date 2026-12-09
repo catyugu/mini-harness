@@ -228,7 +228,7 @@ test('an unsettled Run recovers unanswered calls and answers committed before to
     type: 'plugin-record',
     category: 'execution',
     namespace: 'runs/history',
-    key: 'active:' + runId,
+    key: runId,
     data: {
       id: runId,
       sessionId: id,

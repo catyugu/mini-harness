@@ -280,7 +280,10 @@ test('reopening a log after a failed settlement does not replay accepted input',
         if (
           entry.type === 'plugin-record' &&
           entry.namespace === 'runs/history' &&
-          entry.key?.startsWith('settled:')
+          typeof entry.data === 'object' &&
+          entry.data !== null &&
+          'state' in entry.data &&
+          (entry.data.state === 'completed' || entry.data.state === 'failed' || entry.data.state === 'cancelled' || entry.data.state === 'interrupted')
         )
           throw new Error('Could not save settlement');
         writer.append(entry);

@@ -69,7 +69,7 @@ test('conversation edits branch the native session instead of appending and enfo
     type: 'plugin-record',
     namespace: 'runs/history',
     category: 'execution',
-    key: 'settled:discarded-run',
+    key: 'discarded-run',
     data: { ...priorRun, id: 'discarded-run', state: 'cancelled' },
   });
   assert.equal(execution.history(session.id, before.leafId)?.timeline.at(-1)?.id, 'discarded-run');

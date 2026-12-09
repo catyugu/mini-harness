@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ModelBinding, NativeMessage } from './api.ts';
+import type { ModelBinding, NativeMessage } from '../api.ts';
 import {
   isThinkingLevel,
   type ModelChoice,

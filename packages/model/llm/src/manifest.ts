@@ -9,7 +9,7 @@ import {
   type ModelSource,
   type ResolvedModel,
 } from './api.ts';
-import type { ModelChoice, ModelSummary } from './vocabulary.ts';
+import type { ModelChoice, ModelSummary } from './shared/vocabulary.ts';
 
 type ContributionInput = {
   priority: number;

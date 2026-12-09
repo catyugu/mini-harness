@@ -1,15 +1,12 @@
 import {
   recordIn,
   type PluginEntry,
-  type PluginRecord,
   type SessionEntry,
 } from '@mini-harness/sessions/log-api';
 import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
 import { transcriptMessage } from './transcript.ts';
 import { isRunning, type RunInfo } from './shared/stream.ts';
 
-const activePrefix = 'active:';
-const settledPrefix = 'settled:';
 export const runNamespace = 'runs/history';
 export function runRecord(entry: SessionEntry) {
   return recordIn<RunInfo>(entry, runNamespace);
@@ -24,7 +21,8 @@ export class RunHistory {
   }
 
   remember(record: PluginEntry<RunInfo>) {
-    this.records.set(record.key ?? record.id, record);
+    this.records.delete(record.data.id);
+    this.records.set(record.data.id, record);
     delete this.selected;
   }
 
@@ -34,7 +32,8 @@ export class RunHistory {
   }
 
   settlement(runId: string) {
-    return this.records.get(settledPrefix + runId)?.data;
+    const run = this.records.get(runId)?.data;
+    if (run && !isRunning(run)) return run;
   }
 
   settlements(branch?: { leafId: string | null; contains: (id: string) => boolean }) {
@@ -69,16 +68,12 @@ export function runAnswer(sessions: Sessions, run: RunInfo): string | undefined 
     return message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('');
 }
 
-function runStateRecord(run: RunInfo): PluginRecord<RunInfo> {
-  return {
+export function recordRun(sessions: Sessions, run: RunInfo) {
+  sessions.log(run.sessionId).append({
     type: 'plugin-record',
     namespace: runNamespace,
     category: 'execution',
-    key: (isRunning(run) ? activePrefix : settledPrefix) + run.id,
+    key: run.id,
     data: run,
-  };
-}
-
-export function recordRun(sessions: Sessions, run: RunInfo) {
-  sessions.log(run.sessionId).append(runStateRecord(run));
+  });
 }

@@ -406,7 +406,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
     type: 'plugin-record',
     namespace: 'runs/history',
     category: 'execution',
-    key: 'active:fixture-run',
+    key: 'fixture-run',
     data: {
       id: 'fixture-run',
       inputEntryId: null,

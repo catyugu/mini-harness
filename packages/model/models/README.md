@@ -4,7 +4,7 @@ Models owns model discovery, the default provider and credential store, and the 
 
 ## Model contributions
 
-[`mini-harness/llm`](../llm/src/api.ts) exposes `ModelSource` and `ModelCatalogPort`. A source lists discoverable models and resolves a choice together with its capabilities; optional `available()` can wait for asynchronous availability information. [`mini-harness/llm/vocabulary`](../llm/src/vocabulary.ts) defines model choices and capability records.
+[`mini-harness/llm`](../llm/src/api.ts) exposes `ModelSource` and `ModelCatalogPort`. A source lists discoverable models and resolves a choice together with its capabilities; optional `available()` can wait for asynchronous availability information. [`mini-harness/llm/vocabulary`](../llm/src/shared/vocabulary.ts) defines model choices and capability records.
 
 Inject `harnessModels` and register a source with its matching [LLM adapter](../llm/README.md):
 
@@ -38,7 +38,7 @@ Saved keys belong to the DSH-style `.credentials.yaml` credential document (`ver
 
 ## Model selection and preferences
 
-[`mini-harness/llm/selection`](../llm/src/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
+[`mini-harness/llm/selection`](../llm/src/shared/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
 
 The `model-selection` entry provides `harnessModelSelection` through `ModelSelectionPolicy` from `mini-harness/llm/selection`. Selection prefers explicit options, then the selected branch's model, then the application preference. The policy returns the resolved model binding and thinking level, or a reason why the selection is unavailable. Conversation Execution consumes this policy rather than owning it.
 
