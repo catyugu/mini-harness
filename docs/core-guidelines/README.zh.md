@@ -1,6 +1,6 @@
 # DSH 核心准则
 
-移植自 [DSH Core Guidelines](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/core-guidelines)，遵循 [MIT 许可证](LICENSE)。保留规则编号及要求；DSH 专用示例用于说明原始设计，实际实现使用 mini-harness 对应契约。外部链接指向固定的上游参考，而非本地已实现机制。
+移植自 [DSH Core Guidelines](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/core-guidelines)，遵循 [MIT 许可证](LICENSE)。保留规则编号；G.3 要求修复存量违规，不记录豁免。DSH 专用示例用于说明原始设计，实际实现使用 mini-harness 对应契约。外部链接指向固定的上游参考，而非本地已实现机制。
 
 [English](README.md) | 中文
 
@@ -42,6 +42,6 @@
 
 开始写代码之前，先阅读[通用](general.zh.md)规则以及变更涉及的每个方面对应的分组，并在编写时遵守它们。
 
-完成变更之前，对照本准则的每条规则审查该变更新增或修改的代码。修复每处违规，或在变更中说明该规则为何不适用。变更不必迁移它本来不改动的已有代码，包括门禁已记录的已有违规（[G.3](general.zh.md#g3)）。
+完成变更之前，对照本准则的每条规则审查该变更新增或修改的代码。修复每处违规，或在变更中说明该规则为何不适用。仅依靠审查的规则不要求迁移未改动的代码；可自动检查的规则适用于整个仓库（[G.3](general.zh.md#g3)）。
 
 按编号引用规则，例如“违反 G.2”。同样需要阅读所修改产物对应的[防御性模式](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/defensive-patterns/README.zh.md)。

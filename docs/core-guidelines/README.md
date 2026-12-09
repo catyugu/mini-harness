@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Adapted from [DSH Core Guidelines](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/core-guidelines), under the [MIT license](LICENSE). Rule IDs and requirements are preserved. DSH-specific examples illustrate the original designs; use the corresponding mini-harness contracts, not DSH imports. External links refer to the pinned upstream reference, not locally implemented mechanisms.
+Adapted from [DSH Core Guidelines](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/core-guidelines), under the [MIT license](LICENSE). Rule IDs are preserved. G.3 requires fixing existing violations instead of recording exemptions. DSH-specific examples illustrate the original designs; use the corresponding mini-harness contracts, not DSH imports. External links refer to the pinned upstream reference, not locally implemented mechanisms.
 
 ## Summary
 
@@ -42,6 +42,6 @@ Skills and other free-form instructions often describe a principle at a level to
 
 Before you write code, read the [General](general.md) rules and the section for each area the change touches, and follow them as you write.
 
-Before you finish a change, review the code it adds or modifies against every rule in these guidelines. Fix each violation, or state in the change why the rule does not apply. A change does not have to migrate existing code it does not otherwise touch, including existing violations that a gate records ([G.3](general.md#g3)).
+Before you finish a change, review the code it adds or modifies against every rule in these guidelines. Fix each violation, or state in the change why the rule does not apply. Review-only rules do not require migrating untouched code. Mechanically checked rules apply repository-wide ([G.3](general.md#g3)).
 
 Cite a rule by its ID, for example "violates G.2". Read the [defensive patterns](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/defensive-patterns/README.md) for the artifacts you change as well.
