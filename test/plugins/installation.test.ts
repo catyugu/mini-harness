@@ -181,13 +181,20 @@ export const apply = (ctx) => { ctx.harnessRoutes.register('GET', '/api/extensio
     assert.equal(lock.packages['node_modules/' + name].version, '1.1.0');
     assert.ok(!existsSync(join(directory, 'node_modules', name, 'installed-by-npm')));
     assert.deepEqual(parse(readFileSync(profileFile, 'utf8')), original);
-    writeJson(profileFile, [...original, { insert: [{
-          id,
-          name: name,
-          browser: name + '/client',
-          disabled: true,
-          config: { greeting: 'preserved' },
-        }] }]);
+    writeJson(profileFile, [
+      ...original,
+      {
+        insert: [
+          {
+            id,
+            name: name,
+            browser: name + '/client',
+            disabled: true,
+            config: { greeting: 'preserved' },
+          },
+        ],
+      },
+    ]);
 
     app = await createMiniHarnessServer(paths);
     const port = await app.listen(0);
@@ -221,16 +228,17 @@ export const apply = (ctx) => { ctx.harnessRoutes.register('GET', '/api/extensio
       await (await asset(entry.browser.replace(/main\.js$/, 'chunks/feature.mjs'))).text(),
       files['web/chunks/feature.mjs'],
     );
-    assert.equal(
-      (await request('/settings', 'PATCH', [{ id: id, disabled: true }])).status,
-      200,
-    );
+    assert.equal((await request('/settings', 'PATCH', [{ id: id, disabled: true }])).status, 200);
     assert.equal((await asset(entry.browser)).status, 404);
     assert.equal((await asset(entry.styles[0])).status, 404);
     const standalone = 'npm-client';
     assert.equal(
       (
-        await request('/settings', 'PATCH', [{ insert: [{ id: standalone, browser: name + '/client', config: { label: 'independent client' } }] }])
+        await request('/settings', 'PATCH', [
+          {
+            insert: [{ id: standalone, browser: name + '/client', config: { label: 'independent client' } }],
+          },
+        ])
       ).status,
       200,
     );
@@ -249,7 +257,9 @@ export const apply = (ctx) => { ctx.harnessRoutes.register('GET', '/api/extensio
     await run('remove', name, '--no-audit', '--no-fund');
     // npm dependency operations do not mutate the explicit Profile composition.
     assert.equal(
-      parse(readFileSync(profileFile, 'utf8')).flatMap((row: { insert?: { id: string; name: string }[] }) => row.insert ?? []).find((entry: { id: string }) => entry.id === id).name,
+      parse(readFileSync(profileFile, 'utf8'))
+        .flatMap((row: { insert?: { id: string; name: string }[] }) => row.insert ?? [])
+        .find((entry: { id: string }) => entry.id === id).name,
       name,
     );
     const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
@@ -280,12 +290,16 @@ export function apply(ctx, config) {
   assert.equal(
     (
       await request('/settings', 'PATCH', [
-          { insert: [{
-            id,
-            name: '../../plugins/local-module/plugin.js',
-            browser: '../../plugins/local-module/web.js',
-          }] },
-        ])
+        {
+          insert: [
+            {
+              id,
+              name: '../../plugins/local-module/plugin.js',
+              browser: '../../plugins/local-module/web.js',
+            },
+          ],
+        },
+      ])
     ).status,
     200,
   );
@@ -327,12 +341,16 @@ test('browser entries receive and edit only their public configuration', async (
   assert.equal(
     (
       await request('/settings', 'PATCH', [
-          { insert: [{
-            id: 'config-visibility',
-            name: '../../plugins/config-visibility/plugin.js',
-            browser: '../../plugins/config-visibility/web.js',
-          }] },
-        ])
+        {
+          insert: [
+            {
+              id: 'config-visibility',
+              name: '../../plugins/config-visibility/plugin.js',
+              browser: '../../plugins/config-visibility/web.js',
+            },
+          ],
+        },
+      ])
     ).status,
     200,
   );
@@ -340,7 +358,9 @@ test('browser entries receive and edit only their public configuration', async (
     (await request('/bootstrap')).body.ui.find(({ id }: { id: string }) => id === 'config-visibility');
   assert.deepEqual((await entry()).config, { label: 'Visible' });
   assert.equal((await request('/settings')).status, 404);
-  const update = await request('/settings', 'PATCH', [{ id: 'config-visibility', config: { detail: 'Host-only data' } }]);
+  const update = await request('/settings', 'PATCH', [
+    { id: 'config-visibility', config: { detail: 'Host-only data' } },
+  ]);
   assert.equal(update.status, 200);
   assert.doesNotMatch(JSON.stringify(update.body), /Host-only data/);
   assert.deepEqual(update.body.ui.find(({ id }: { id: string }) => id === 'config-visibility')?.config, {

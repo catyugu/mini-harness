@@ -239,9 +239,10 @@ test('an open tab recovers credentials and reconnects to the same instance after
   await host.stop();
   const file = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
   const profile = parse(readFileSync(file, 'utf8')) as ProfileEntry[];
-  writeJson(file, profile.map((entry) =>
-      entry.id === 'theme' ? { ...entry, config: { appearance: 'dark' } } : entry,
-    ));
+  writeJson(
+    file,
+    profile.map((entry) => (entry.id === 'theme' ? { ...entry, config: { appearance: 'dark' } } : entry)),
+  );
   const restarted = await startIsolatedHost(paths, Number(new URL(host.url).port));
   try {
     expect(restarted.token).toBe(host.token);

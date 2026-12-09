@@ -61,7 +61,10 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     }).catch(() => {});
     await waitUntil(bootstrap, (response) => response?.ok === true);
     assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pid, state.pid);
-    assert.doesNotMatch(readFileSync(join(home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'), /core:transport/);
+    assert.doesNotMatch(
+      readFileSync(join(home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
+      /core:transport/,
+    );
     assert.match((await command('status')).stdout, new RegExp(String(state.pid)));
     const otherPort = await unusedPort();
     await assert.rejects(command('--cwd', cwd, '--port', String(otherPort)), /already running/);
@@ -92,7 +95,10 @@ test('--detached supports a Profile with no Web entries', { timeout: 50000 }, as
   const profile = join(home, 'profiles', 'independent');
   mkdirSync(home, { mode: 0o700 });
   mkdirSync(profile, { recursive: true, mode: 0o700 });
-  writeFileSync(join(profile, 'package.json'), JSON.stringify({ miniHarness: { profile: { bundles: [], detached: true } } }));
+  writeFileSync(
+    join(profile, 'package.json'),
+    JSON.stringify({ miniHarness: { profile: { bundles: [], detached: true } } }),
+  );
   writeFileSync(join(profile, 'cordis.patch.yml'), '[]\n');
   const command = (...args: string[]) =>
     execute(process.execPath, [resolve('dist/bin/mini-harness.js'), ...args], {

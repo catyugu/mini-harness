@@ -16,7 +16,12 @@ import {
   tagScope,
 } from '@mini-harness/plugin-api/scopes';
 
-const scopePlugin: EntryOptions = { id: 'profile-scopes', name: 'mini-harness/plugins/profile-scopes', group: true, config: [] };
+const scopePlugin: EntryOptions = {
+  id: 'profile-scopes',
+  name: 'mini-harness/plugins/profile-scopes',
+  group: true,
+  config: [],
+};
 
 function fixture(t: TestContext, modules: Record<string, Plugin>, entries: EntryOptions[] = []) {
   const ctx = new Context();
@@ -40,7 +45,8 @@ function fixture(t: TestContext, modules: Record<string, Plugin>, entries: Entry
             ...entry,
             config: Object.entries(groups).map(([id, group]) => ({
               id: `profile-scopes/${id}`,
-              name: 'cordis:group', group: true,
+              name: 'cordis:group',
+              group: true,
               ...group,
               config: group.config?.map((child) => ({ ...child, id: `profile-scopes/${id}/${child.id}` })),
             })),
@@ -284,16 +290,25 @@ test(
         { id: 'writer', name: 'profileWriter' },
       ],
     );
-    writeJson(file, [{ insert: [
-        {
-          ...scopePlugin,
-          config: [
-            { id: 'resource:one', name: 'cordis:group', group: true, config: [{ id: 'scoped', name: 'scoped' }] },
-          ],
-        },
-        { id: 'source', name: 'source' },
-        { id: 'writer', name: 'profileWriter' },
-      ] }]);
+    writeJson(file, [
+      {
+        insert: [
+          {
+            ...scopePlugin,
+            config: [
+              {
+                id: 'resource:one',
+                name: 'cordis:group',
+                group: true,
+                config: [{ id: 'scoped', name: 'scoped' }],
+              },
+            ],
+          },
+          { id: 'source', name: 'source' },
+          { id: 'writer', name: 'profileWriter' },
+        ],
+      },
+    ]);
     await tree.update([
       {
         id: '@profile',

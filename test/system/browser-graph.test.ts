@@ -81,9 +81,9 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(
     (
       await request('/settings', 'PATCH', [
-          { id: 'files', disabled: true },
-          { id: 'terminal', disabled: false },
-        ])
+        { id: 'files', disabled: true },
+        { id: 'terminal', disabled: false },
+      ])
     ).status,
     200,
   );
@@ -104,10 +104,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const sheet = await fetch(base + conversationStyle);
   assert.equal(sheet.status, 200);
   assert.match(sheet.headers.get('content-type') ?? '', /^text\/css/);
-  assert.equal(
-    (await request('/settings', 'PATCH', [{ id: 'terminal', disabled: true }])).status,
-    200,
-  );
+  assert.equal((await request('/settings', 'PATCH', [{ id: 'terminal', disabled: true }])).status, 200);
   assert.equal((await fetch(base + conversationStyle)).status, 200);
 });
 
@@ -120,9 +117,9 @@ test('native configuration rejects a browser settings proposal before publishing
   const profileFile = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
   const previous = readFileSync(profileFile, 'utf8');
   const rejected = await request('/settings', 'PATCH', [
-      { id: 'theme', config: { appearance: 'light' } },
-      { id: 'sending-mode', config: { messageMode: 'invalid' } },
-    ]);
+    { id: 'theme', config: { appearance: 'light' } },
+    { id: 'sending-mode', config: { messageMode: 'invalid' } },
+  ]);
   assert.equal(rejected.status, 400);
   assert.equal(readFileSync(profileFile, 'utf8'), previous);
   assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
@@ -166,15 +163,20 @@ test('browser publication is independent of server activation and limits externa
     writeFileSync(join(output, 'style.css'), 'body { color: red; }');
     writeFileSync(join(profile, 'metadata-free.mjs'), 'export function apply() {}');
     const file = join(profile, 'cordis.patch.yml');
-    writeFileSync(file, JSON.stringify([
-      ...parse(readFileSync(file, 'utf8')),
-      { insert: [
-        { id: 'standalone', browser: './asset-fixture/web/standalone.mjs' },
-        { id: 'paired', name: './asset-fixture/paired.mjs' },
-        { id: 'invalid-assets', name: './asset-fixture/server.mjs' },
-        { id: 'metadata-free', name: './metadata-free.mjs' },
-      ] },
-    ]));
+    writeFileSync(
+      file,
+      JSON.stringify([
+        ...parse(readFileSync(file, 'utf8')),
+        {
+          insert: [
+            { id: 'standalone', browser: './asset-fixture/web/standalone.mjs' },
+            { id: 'paired', name: './asset-fixture/paired.mjs' },
+            { id: 'invalid-assets', name: './asset-fixture/server.mjs' },
+            { id: 'metadata-free', name: './metadata-free.mjs' },
+          ],
+        },
+      ]),
+    );
   });
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
