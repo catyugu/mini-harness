@@ -120,7 +120,13 @@ export interface LlmAdapter {
   classifyError?(error: unknown): ModelErrorKind | undefined;
 }
 
-import type { ModelOptions, ModelSelection, ModelSummary, ProviderModel, ResolvedModelOptions } from './shared/vocabulary.ts';
+import type {
+  ModelOptions,
+  ModelSelection,
+  ModelSummary,
+  ProviderModel,
+  ResolvedModelOptions,
+} from './shared/vocabulary.ts';
 
 export interface ResolvedModel {
   model: ModelChoice;
