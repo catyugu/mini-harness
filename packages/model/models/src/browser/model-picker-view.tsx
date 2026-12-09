@@ -177,7 +177,8 @@ export function ModelPicker({
               const index = highlighted === undefined ? 0 : keys.indexOf(highlighted);
               const next = keys[(index + (event.key === 'ArrowDown' ? 1 : -1) + keys.length) % keys.length];
               setCursor(next);
-              if (next !== undefined) document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' });
+              if (next !== undefined)
+                document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' });
             }
           }}
         />

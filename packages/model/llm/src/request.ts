@@ -94,7 +94,11 @@ export async function requestModel(
       if (partial) content.push({ type: 'text', text: partial });
       message = failedMessage(request, error, content, message?.usage);
     }
-    recordAttempt?.({ elapsedMs: performance.now() - started, ...(firstTokenMs === undefined ? {} : { firstTokenMs }), ...(message.usage === undefined ? {} : { usage: message.usage }) });
+    recordAttempt?.({
+      elapsedMs: performance.now() - started,
+      ...(firstTokenMs === undefined ? {} : { firstTokenMs }),
+      ...(message.usage === undefined ? {} : { usage: message.usage }),
+    });
     if (
       message.stopReason !== 'error' ||
       firstTokenMs !== undefined ||

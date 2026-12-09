@@ -71,7 +71,9 @@ function QuestionPage({
                     if (currentTarget.checked) selected.push(index);
                     const text = single && customOpen ? '' : custom;
                     setAnswer(
-                      selected.length || customOpen ? { options: selected, ...(text === undefined ? {} : { custom: text }) } : undefined,
+                      selected.length || customOpen
+                        ? { options: selected, ...(text === undefined ? {} : { custom: text }) }
+                        : undefined,
                     );
                   }}
                 />
