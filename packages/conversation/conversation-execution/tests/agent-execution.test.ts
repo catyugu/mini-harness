@@ -849,7 +849,9 @@ test('text models see historical placeholders in the request and audit snapshot,
   assert.ok(historical?.role === 'user');
   assert.deepEqual(historical.attachments, original.attachments);
   assert.equal(
-    sessions.readAttachment(record.id, expectPresent(original.attachments[0], 'original attachment').id)?.toString('base64'),
+    sessions
+      .readAttachment(record.id, expectPresent(original.attachments[0], 'original attachment').id)
+      ?.toString('base64'),
     image.data,
   );
   const previous = projectTimeline(log);

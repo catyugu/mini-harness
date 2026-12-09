@@ -74,7 +74,10 @@ test('appearance, parallelism and child defaults update without interrupting a r
     { id: 'session-helper', disabled: true },
   ]);
   await sendRun(runtime.ctx, item.id, 'After the policy changes');
-  assert.equal(conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0]?.id, firstMessage.id);
+  assert.equal(
+    conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage)[0]?.id,
+    firstMessage.id,
+  );
   assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);
   const advertised = mock.requests.at(-1)?.tools as { function: { name: string } }[];
   assert.equal(

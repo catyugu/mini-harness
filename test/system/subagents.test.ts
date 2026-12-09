@@ -45,7 +45,10 @@ function receipt(result: Pick<ToolDisplay, 'state' | 'content' | 'details'>) {
 
 async function spawn(ctx: Context, ownerId: string, task: string) {
   const result = await runTool(agentTool(ctx, ownerId, 'spawn'), task, { task, provider: 'local-mock' });
-  return receipt({ ...result, ...(result.displayDetails === undefined ? {} : { details: result.displayDetails }) });
+  return receipt({
+    ...result,
+    ...(result.displayDetails === undefined ? {} : { details: result.displayDetails }),
+  });
 }
 
 function notices(ctx: Context, id: string) {
