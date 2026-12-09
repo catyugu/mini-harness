@@ -2,7 +2,7 @@
 export interface BrowserEntry {
   id: string;
   browser: string;
-  styles?: string[];
+  styles: string[];
   config: Record<string, unknown>;
 }
 

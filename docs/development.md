@@ -29,7 +29,7 @@ Choose the suite according to [test ownership](code-style/testing.md) and follow
 
 ## Compiler boundaries
 
-The root [TypeScript solution](../tsconfig.json) has no source files. Host and Client are separate composite projects with separate Cordis service and event augmentations. Both reference the shared project, which emits the platform-neutral contracts and Cordis runtime once. The Host uses Node ambient types and no DOM library; the Client uses browser libraries without automatically loading Node types. Client unit tests and browser end-to-end drivers have separate test projects, so their Node test tooling does not enter the Client production compilation.
+The root [TypeScript solution](../tsconfig.json) has no source files. Host and Client are separate composite projects with separate Cordis service and event augmentations. Both reference the shared project, which emits the platform-neutral contracts and Cordis runtime once. The Host uses Node ambient types and no DOM library; the Client uses browser libraries without automatically loading Node types. Host tests, Client unit tests and browser end-to-end drivers have separate test projects, so test tooling and DOM types do not enter the production Host compilation, and Node test tooling does not enter the Client production compilation.
 
 `pnpm run typecheck` builds this project graph; `pnpm run build` cleans it first, resolves workspace imports, stages assets and creates the single installed npm package. No aggregate Host/Client program is permitted. No additional CI job is needed.
 

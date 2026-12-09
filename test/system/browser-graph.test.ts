@@ -23,7 +23,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
       (file) => '/packages/client/ui-layout/src/browser/' + file,
     ),
   );
-  for (const style of layout.styles ?? []) {
+  for (const style of layout.styles) {
     const response = await fetch(base + style);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type') ?? '', /^text\/css/);
@@ -43,7 +43,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
   assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'files'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
-  const declaredStyle = files.styles?.[0];
+  const declaredStyle = files.styles[0];
   assert.ok(declaredStyle);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
 
@@ -124,7 +124,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal((await fetch(base + terminal.browser)).status, 200);
   const conversation = changed.ui.find(({ id }) => id === 'conversation');
   assert.ok(conversation);
-  const conversationStyle = conversation?.styles?.[0];
+  const conversationStyle = conversation.styles[0];
   assert.ok(conversationStyle);
   const sheet = await fetch(base + conversationStyle);
   assert.equal(sheet.status, 200);
@@ -218,8 +218,8 @@ test('browser publication is independent of server activation and limits externa
     assert.ok(entry);
     assert.match(entry.browser, new RegExp('^/plugin-assets/' + id + '/'));
     assert.equal((await fetch(base + entry.browser)).status, 200);
-    assert.equal(entry.styles?.length, 1);
-    assert.equal((await fetch(base + entry.styles![0])).status, 200);
+    assert.equal(entry.styles.length, 1);
+    assert.equal((await fetch(base + entry.styles[0])).status, 200);
     assert.equal((await fetch(new URL('../local.json', base + entry.browser))).status, 404);
   }
   const standalone = published.ui.find(({ id }) => id === 'standalone')!;
