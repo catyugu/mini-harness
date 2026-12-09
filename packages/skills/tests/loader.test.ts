@@ -83,6 +83,7 @@ test('root, parent and directory links are followed once per file, including Win
     (await loader.list(root)).map(({ name }) => name),
     ['linked'],
   );
+  assert.ok(skill);
   assert.equal(skill.root, roots[1]);
   assert.equal(skill.content, 'External instructions');
   if (process.platform !== 'win32') {
@@ -90,6 +91,7 @@ test('root, parent and directory links are followed once per file, including Win
     mkdirSync(fileLink);
     symlinkSync(join(outside, 'nested', 'SKILL.md'), join(fileLink, 'SKILL.md'), 'file');
     const [linked] = await loaderFrom(...roots, fileLink).discover(root);
+    assert.ok(linked);
     assert.equal(linked.file, skill.file);
     assert.equal(linked.root, fileLink);
   }
