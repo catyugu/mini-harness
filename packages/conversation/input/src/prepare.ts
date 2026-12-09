@@ -39,7 +39,8 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
     files.push({ id, bytes });
     metadata.push({ name: file.name, mimeType: file.mimeType, id, size: bytes.length });
     if (imageMimeType.test(file.mimeType)) {
-      if (detectImageMimeType(bytes) !== file.mimeType) throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
+      if (detectImageMimeType(bytes) !== file.mimeType)
+        throw new DomainError('invalid_input', 'Invalid image: ' + file.name);
       images.push({ type: 'image', mimeType: file.mimeType, data: file.data });
     }
   }
@@ -53,5 +54,9 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
 }
 
 export function attachmentLocation(directory: string) {
-  return 'Original uploads are stored in ' + JSON.stringify(directory) + '. Each indexed hash is the filename. Use ordinary filesystem paths. Do not modify original uploads.';
+  return (
+    'Original uploads are stored in ' +
+    JSON.stringify(directory) +
+    '. Each indexed hash is the filename. Use ordinary filesystem paths. Do not modify original uploads.'
+  );
 }
