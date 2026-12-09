@@ -62,8 +62,8 @@ export async function withExecutionInput(
       message,
       runId: task.id,
       presentation: original,
-      selection,
-      messageId,
+      ...(selection ? { selection } : {}),
+      ...(messageId === undefined ? {} : { messageId }),
       origin,
     });
     if (edit && !log.branch().some(({ id }) => id === edit.expectedLeafId))

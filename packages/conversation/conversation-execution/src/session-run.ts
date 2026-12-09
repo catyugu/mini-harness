@@ -75,7 +75,7 @@ async function runAgent(
 
   const prepare = async (
     item: PreparedInput,
-    { binding: { model, capabilities }, thinkingLevel }: ReturnType<typeof selection>,
+    { binding: { model, capabilities }, ...settings }: ReturnType<typeof selection>,
   ) => {
     const { origin } = item;
     const context: InputContext = {
@@ -101,7 +101,7 @@ async function runAgent(
     assertImageInput(capabilities, preparedImages.length);
     signal.throwIfAborted();
     sessions.assertAvailable(id);
-    return { selection: { model, thinkingLevel }, content };
+    return { selection: { model, ...settings }, content };
   };
 
   const prepareInput = (item: PreparedInput) => prepare(item, selection(item));
@@ -117,8 +117,8 @@ async function runAgent(
     if (!pendingEvents(log).length) return false;
     signal.throwIfAborted();
     const previous = transcriptSelection(log);
-    const { binding, thinkingLevel } = ctx.harnessModelSelection(ctx, {}, previous);
-    return deliverEvents(log, runId, { model: binding.model, thinkingLevel });
+    const { binding, ...settings } = ctx.harnessModelSelection(ctx, {}, previous);
+    return deliverEvents(log, runId, { model: binding.model, ...settings });
   };
   deliverPendingEvents();
   const audit = ctx.get('harnessModelAudit');
@@ -147,8 +147,8 @@ async function runAgent(
       name,
       description,
       parameters,
-      label,
-      metadata,
+      ...(label === undefined ? {} : { label }),
+      ...(metadata === undefined ? {} : { metadata }),
     }));
     const systemPrompt =
       (await ctx

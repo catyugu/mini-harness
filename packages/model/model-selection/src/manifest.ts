@@ -15,10 +15,8 @@ const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
       ? 'Unknown model: ' + item.model.provider + (item.model.id === undefined ? '' : '/' + item.model.id)
       : undefined,
   );
-  return {
-    binding,
-    thinkingLevel: resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel),
-  };
+  const thinkingLevel = resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel);
+  return { binding, ...(thinkingLevel === undefined ? {} : { thinkingLevel }) };
 };
 
 export default {

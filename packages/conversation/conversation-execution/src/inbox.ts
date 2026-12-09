@@ -25,19 +25,14 @@ type InboxEvent =
 export const inboxNamespace = 'runs/inbox';
 
 export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
-  return {
-    type: 'plugin-record',
-    namespace: inboxNamespace,
-    category: 'execution',
-    key:
-      event.type === 'enqueue'
-        ? 'input:' + event.item.id
-        : event.type === 'fail'
-          ? 'failure:' + event.runId
-          : undefined,
-    data: event,
-    attachments: event.type === 'enqueue' ? event.item.original.attachments.map(({ id }) => id) : undefined,
-  };
+  const record: PluginRecord<InboxEvent> = { type: 'plugin-record', namespace: inboxNamespace, category: 'execution', data: event };
+  if (event.type === 'enqueue') {
+    record.key = 'input:' + event.item.id;
+    record.attachments = event.item.original.attachments.map(({ id }) => id);
+  } else if (event.type === 'fail') {
+    record.key = 'failure:' + event.runId;
+  }
+  return record;
 }
 
 export function failedSubmission(log: SessionLogReader, runId: string) {

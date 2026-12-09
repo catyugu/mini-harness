@@ -28,7 +28,11 @@ export function prepareSubmission({
       (model.id !== undefined && (typeof model.id !== 'string' || !model.id || model.id.length > 160)))
   )
     throw new DomainError('invalid_input', 'Invalid model choice');
-  return { ...prepareInput(message, attachments), model, thinkingLevel };
+  return {
+    ...prepareInput(message, attachments),
+    ...(model === undefined ? {} : { model }),
+    ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
+  };
 }
 
 function revisionTarget(log: SessionLogReader, sourceEntryId: string) {
