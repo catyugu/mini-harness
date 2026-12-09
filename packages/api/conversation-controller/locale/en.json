@@ -1,9 +1,5 @@
 {
   "meta": {
-    "mini-harness/plugins/conversation": {
-      "title": "Conversation",
-      "description": "Display the selected conversation and its controls"
-    },
     "mini-harness/plugins/conversation-services": {
       "title": "Conversation services",
       "description": "Expose conversation history, state and updates to the browser."

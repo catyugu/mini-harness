@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/conversation": {
+      "title": "Conversation",
+      "description": "Display the selected conversation and its controls"
+    }
+  }
+}

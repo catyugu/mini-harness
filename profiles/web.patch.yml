@@ -101,9 +101,9 @@
     - id: conversation
       browser: mini-harness/plugins/conversation
       styles:
-        - ../packages/conversation/conversation/src/browser/conversation/style.css
-        - ../packages/conversation/conversation/src/browser/navigation/style.css
-        - ../packages/conversation/conversation/src/browser/workspace/style.css
+        - ../packages/client/conversation/src/browser/conversation/style.css
+        - ../packages/client/conversation/src/browser/navigation/style.css
+        - ../packages/client/conversation/src/browser/workspace/style.css
     - id: sending-mode
       name: mini-harness/plugins/conversation-sending-mode
     - id: session-helper

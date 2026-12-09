@@ -1,0 +1,17 @@
+{
+  "name": "@mini-harness/conversation-controller",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./types": "./src/shared/api.ts",
+    "./plugin/conversation-services": "./src/manifests/session-data.ts",
+    "./locale/en.json": "./locale/en.json"
+  },
+  "dependencies": {
+    "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
+  }
+}

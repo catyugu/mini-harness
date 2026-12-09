@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import type { Context } from 'mini-harness/cordis';
-import type { SessionSummary } from '../shared/api.ts';
+import type { SessionSummary } from '@mini-harness/conversation-controller/types';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { SessionsData } from './session-data/api.ts';
 import { Button, Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';

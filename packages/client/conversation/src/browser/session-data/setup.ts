@@ -1,6 +1,6 @@
 import { api, browserRequest, data, payload } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
-import type { SessionSummary } from '../../shared/api.ts';
+import type { SessionSummary } from '@mini-harness/conversation-controller/types';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
 import { workspaceRoute } from '@mini-harness/workspaces/browser/route';
 import type { SessionsData } from './api.ts';

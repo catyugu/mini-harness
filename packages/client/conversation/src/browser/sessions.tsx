@@ -1,6 +1,6 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import { Button, IconButton } from '@mini-harness/ui-components';
-import type { SessionSummary } from '../shared/api.ts';
+import type { SessionSummary } from '@mini-harness/conversation-controller/types';
 
 function highlight(text: string, start: number, end: number) {
   return (

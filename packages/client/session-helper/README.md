@@ -1,6 +1,6 @@
 # Session Helper
 
-Session Helper contributes copy, edit and fork actions to conversation messages. [Conversation](../conversation/README.md) owns shared message and composer state; [Sessions](../../session/sessions/README.md) validates branch identity, and [Conversation Execution](../conversation-execution/README.md) admits the replacement run.
+Session Helper contributes copy, edit and fork actions to conversation messages. [Conversation](../conversation/README.md) owns shared message and composer state; [Sessions](../../session/sessions/README.md) validates branch identity, and [Conversation Execution](../../conversation/conversation-execution/README.md) admits the replacement run.
 
 ## Usage and contributions
 

@@ -16,7 +16,7 @@ The npm tarball includes the framework notices under `vendor/`. The licenses for
 
 The shared browser runtime bundles React, React DOM, and Scheduler (MIT). Their licenses are in `vendor/react/` in the tarball.
 
-The prompt editor bundles CodeMirror and its browser dependencies. Their notices are included in `packages/conversation/conversation/src/browser/vendor/` in the tarball. Profile parsing uses the `yaml` npm package (ISC).
+The prompt editor bundles CodeMirror and its browser dependencies. Their notices are included in `packages/client/conversation/src/browser/vendor/` in the tarball. Profile parsing uses the `yaml` npm package (ISC).
 
 Native terminal support uses the `@lydell/node-pty` distribution of Microsoft node-pty (MIT). Its license is provided by the npm packages.
 
