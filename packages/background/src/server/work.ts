@@ -229,14 +229,14 @@ export class Background {
   }
 }
 
-function projectResult({ content, summary, state, details, detailKeys }: ToolResult) {
+function projectResult({ content, summary, state, details }: ToolResult) {
   return {
     content:
       typeof summary === 'string'
         ? [summary.slice(0, 4000)]
         : content.flatMap((part) => (part.type === 'text' ? [part.text.slice(0, 4000)] : [])),
     toolState: state,
-    details: Object.fromEntries(Object.entries(details ?? {}).filter(([key]) => detailKeys?.includes(key))),
+    details,
   };
 }
 

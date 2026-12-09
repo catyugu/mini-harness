@@ -111,8 +111,12 @@ export function setup(ctx: Context) {
                     : output.reason || output.code !== 0
                       ? 'error'
                       : 'finished',
-                detailKeys: ['exitCode', 'timeoutMs', 'stdoutOverflow', 'stderrOverflow'],
-                details: { ...output, timeoutMs, exitCode: output.code },
+                details: {
+                  exitCode: output.code,
+                  timeoutMs,
+                  stdoutOverflow: output.stdoutOverflow,
+                  stderrOverflow: output.stderrOverflow,
+                },
                 elapsedMs: performance.now() - startedAt,
               };
             } finally {

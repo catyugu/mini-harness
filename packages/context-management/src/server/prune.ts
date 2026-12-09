@@ -24,7 +24,7 @@ export function prune({ entries }: SessionContext): ContextReplacement[] {
       const paths = [message.details?.stdoutOverflow, message.details?.stderrOverflow].filter(
         (value): value is string => typeof value === 'string',
       );
-      const diagnostics = typeof message.details?.diagnostics === 'string' ? message.details.diagnostics : '';
+      const diagnostics = typeof message.privateDetails?.diagnostics === 'string' ? message.privateDetails.diagnostics : '';
       const note =
         '\n' +
         reference(entryId, 'Tool output shortened') +

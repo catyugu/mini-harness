@@ -36,7 +36,7 @@ export function setup(ctx: Context) {
         async execute(args, { callId, signal }) {
           signal.throwIfAborted();
           const receipt = work.start(id, args.tool, args.arguments, callId);
-          return { ...json(receipt), details: receipt, detailKeys: ['workId', 'state'] };
+          return { ...json(receipt), details: receipt };
         },
       }),
   });

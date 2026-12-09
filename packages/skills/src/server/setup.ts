@@ -51,7 +51,6 @@ export function setup(ctx: Context) {
           return {
             state: 'finished',
             content: [{ type: 'text', text: skillInstruction(skill) }],
-            details: { skill: skill.name },
           };
         },
       }),

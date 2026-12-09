@@ -136,7 +136,7 @@ export function setup(ctx: Context) {
           isConcurrencySafe: () => true,
           async execute(request, context) {
             const receipt = await createChild(ownerId, name, request, context);
-            return { ...response(receipt), details: { ...receipt }, detailKeys: ['sessionId', 'runId'] };
+            return { ...response(receipt), details: receipt };
           },
         }),
     });
