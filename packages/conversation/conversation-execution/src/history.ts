@@ -34,7 +34,14 @@ export function projectTimeline(
     for (let settlement; (settlement = settlements[index]) && settlement.seq < before; index++) {
       const { id, state, error, createdAt, finishedAt } = settlement.data;
       if (state === 'failed' || state === 'cancelled' || state === 'interrupted')
-        timeline.push({ type: 'termination', id, state, createdAt, ...(error === undefined ? {} : { error }), ...(finishedAt === undefined ? {} : { finishedAt }) });
+        timeline.push({
+          type: 'termination',
+          id,
+          state,
+          createdAt,
+          ...(error === undefined ? {} : { error }),
+          ...(finishedAt === undefined ? {} : { finishedAt }),
+        });
     }
   }
   for (const entry of branch) {

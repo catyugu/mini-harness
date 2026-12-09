@@ -25,7 +25,12 @@ type InboxEvent =
 export const inboxNamespace = 'runs/inbox';
 
 export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
-  const record: PluginRecord<InboxEvent> = { type: 'plugin-record', namespace: inboxNamespace, category: 'execution', data: event };
+  const record: PluginRecord<InboxEvent> = {
+    type: 'plugin-record',
+    namespace: inboxNamespace,
+    category: 'execution',
+    data: event,
+  };
   if (event.type === 'enqueue') {
     record.key = 'input:' + event.item.id;
     record.attachments = event.item.original.attachments.map(({ id }) => id);
