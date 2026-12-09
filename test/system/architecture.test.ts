@@ -222,7 +222,9 @@ test('Core Guidelines reject nested conditionals, unknown assertions and root ac
             ts.isPropertyAccessExpression(node.expression) &&
             node.expression.expression.getText(source) === 'Symbol' &&
             node.expression.name.text === 'for' &&
-            node.arguments.some((argument) => ts.isStringLiteral(argument) && argument.text === 'cordis.root')))
+            node.arguments.some(
+              (argument) => ts.isStringLiteral(argument) && argument.text === 'cordis.root',
+            )))
       )
         rule = 'cordis-root';
       if (rule) {

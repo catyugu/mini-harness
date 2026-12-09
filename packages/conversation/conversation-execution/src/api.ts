@@ -19,7 +19,17 @@ import type {
 } from './shared/stream.ts';
 
 export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts';
-export type { BranchSelectionInput, Branches, MessageMode, QueueEntry, RevisionInput, RevisionTarget, RetryInput, RunInfo, RunSubmission } from './shared/stream.ts';
+export type {
+  BranchSelectionInput,
+  Branches,
+  MessageMode,
+  QueueEntry,
+  RevisionInput,
+  RevisionTarget,
+  RetryInput,
+  RunInfo,
+  RunSubmission,
+} from './shared/stream.ts';
 
 export interface PreparedSubmission {
   messageId: string;
