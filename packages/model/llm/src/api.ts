@@ -264,7 +264,8 @@ export interface ModelCatalogPort {
   ): () => void;
 }
 
-export function validateNativeMessage(message: NativeMessage) {
+export function validateNativeMessage(value: unknown) {
+  const message = value as NativeMessage;
   if (
     !message ||
     !['user', 'assistant', 'toolResult'].includes(message.role) ||

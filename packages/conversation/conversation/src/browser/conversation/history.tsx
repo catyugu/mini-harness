@@ -161,12 +161,9 @@ function RecordView({
 
 function Termination({ run, retry }: { run: RunTermination; retry: (() => void) | undefined }) {
   const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.createdAt)) / 1000;
-  const title =
-    run.state === 'failed'
-      ? 'Run failed' + (run.error ? ': ' + run.error : '')
-      : run.state === 'interrupted' || run.error === 'Interrupted by a new message'
-        ? 'Run interrupted'
-        : 'Run cancelled' + (seconds >= 1 ? ' after ' + Math.round(seconds) + ' s' : '');
+  let title = 'Run cancelled' + (seconds >= 1 ? ' after ' + Math.round(seconds) + ' s' : '');
+  if (run.state === 'failed') title = 'Run failed' + (run.error ? ': ' + run.error : '');
+  else if (run.state === 'interrupted' || run.error === 'Interrupted by a new message') title = 'Run interrupted';
   return (
     <div className="run-termination" data-state={run.state}>
       <div className={run.state === 'failed' ? 'message error' : 'hint'}>{title}</div>

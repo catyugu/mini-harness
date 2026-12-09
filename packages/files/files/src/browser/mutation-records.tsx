@@ -34,7 +34,10 @@ function replacement(before: string, after: string): DiffPart[] {
 
   const normalize = (text: string) => text.replace(/\r\n/g, '\n').replace(/\n$/, '');
   const showEndings = normalize(before) === normalize(after);
-  const endingMark = (ending: string) => (showEndings ? (ending === '\r\n' ? ' ␍␊' : ' ␊') : '');
+  const endingMark = (ending: string) => {
+    if (!showEndings) return '';
+    return ending === '\r\n' ? ' ␍␊' : ' ␊';
+  };
   const format = (lines: string[], prefix: string) =>
     lines
       .slice(start)

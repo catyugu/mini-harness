@@ -220,12 +220,9 @@ function setup(ctx: Context) {
     const [cancelling, setCancelling] = useState(false);
     const title = label(task);
     const name = title + ' · ' + statusLabel(task);
-    const tone =
-      task.cancellationRequested && live(task)
-        ? 'warning'
-        : task.state === 'completed' && failedTool(task)
-          ? 'danger'
-          : statusTone[task.state];
+    let tone = statusTone[task.state];
+    if (task.cancellationRequested && live(task)) tone = 'warning';
+    else if (task.state === 'completed' && failedTool(task)) tone = 'danger';
     return (
       <div className="task-item">
         <div className="task-line ui-list-row">

@@ -99,7 +99,9 @@ function SuggestionList({
       ref={host}
       hidden={!entries.length && !emptyText}
     >
-      {entries.map((entry, index) => (
+      {entries.map((entry, index) => {
+        const action = entry.expanded ? ', collapse folder' : ', expand folder';
+        return (
         <button
           type="button"
           tabIndex={-1}
@@ -111,7 +113,7 @@ function SuggestionList({
           aria-label={
             entry.expanded === undefined
               ? undefined
-              : entry.label + (entry.expanded ? ', collapse folder' : ', expand folder')
+              : entry.label + action
           }
           style={
             entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
@@ -128,7 +130,8 @@ function SuggestionList({
           {entry.group && <small className="suggestion-group">{entry.group}</small>}
           {entry.description && <small className="suggestion-description">{entry.description}</small>}
         </button>
-      ))}
+        );
+      })}
       {!entries.length && emptyText && (
         <p className="suggestions-empty hint" role="status">
           {emptyText}

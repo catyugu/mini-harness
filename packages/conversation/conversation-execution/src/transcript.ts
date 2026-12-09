@@ -61,7 +61,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
   if (!object(data) || !object(data.message)) throw new Error('Invalid transcript message');
   const { message, presentation, origin, messageId, selection, runId } = data;
   if (typeof runId !== 'string' || !runId) throw new Error('Invalid transcript run ID');
-  validateNativeMessage(message as unknown as NativeMessage);
+  validateNativeMessage(message);
   if (message.role !== 'user') {
     if (
       presentation !== undefined ||

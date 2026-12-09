@@ -175,13 +175,11 @@ function setup(ctx: Context) {
             return { state: 'finished', content: [part] };
           }
           const text = parts
-            .flatMap((part, index) =>
-              part.type === 'text'
-                ? [part.text]
-                : part.type === 'image'
-                  ? ['[Image ' + (index + 1) + ']']
-                  : [],
-            )
+            .flatMap((part, index) => {
+              if (part.type === 'text') return [part.text];
+              if (part.type === 'image') return ['[Image ' + (index + 1) + ']'];
+              return [];
+            })
             .join('\n');
           const end = Math.min(offset + limit, text.length);
           return {

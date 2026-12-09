@@ -49,15 +49,14 @@ export function createComposer(
   type Token = { start: number; end: number; query: string; kind: string };
   let token: Token | undefined;
   function show(entries: Suggestion[], emptyText = '') {
-    setSuggestions((previous) =>
-      entries.length || emptyText
-        ? {
-            entries,
-            selected: entries.length ? Math.min(Math.max(previous.selected, 0), entries.length - 1) : -1,
-            emptyText,
-          }
-        : emptySuggestions,
-    );
+    setSuggestions((previous) => {
+      if (!entries.length && !emptyText) return emptySuggestions;
+      return {
+        entries,
+        selected: entries.length ? Math.min(Math.max(previous.selected, 0), entries.length - 1) : -1,
+        emptyText,
+      };
+    });
   }
 
   function currentToken(): Token | undefined {
