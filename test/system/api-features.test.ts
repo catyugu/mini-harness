@@ -129,9 +129,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.match(JSON.stringify(mock.requests.at(-1)), /ATTACHED CONTENT/);
   assert.match(JSON.stringify(mock.requests.at(-1)), /image_url/);
   const history = (await request('/sessions/' + session.id + '/history')).body;
-  const user = history.timeline.find(
-    (message: { role: string }) => message.role === 'user',
-  );
+  const user = history.timeline.find((message: { role: string }) => message.role === 'user');
   assert.doesNotMatch(JSON.stringify(user), new RegExp(png.slice(0, 32)));
   assert.deepEqual(
     user.attachments.map(({ name, mimeType }: { name: string; mimeType: string }) => ({ name, mimeType })),

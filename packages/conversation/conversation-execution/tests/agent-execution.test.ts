@@ -846,7 +846,10 @@ test('text models see historical placeholders in the request and audit snapshot,
   const [historical] = projectTimeline(log).timeline.filter(isViewMessage);
   assert.ok(historical?.role === 'user');
   assert.deepEqual(historical.attachments, original.attachments);
-  assert.equal(sessions.readAttachment(record.id, original.attachments[0].id)?.toString('base64'), image.data);
+  assert.equal(
+    sessions.readAttachment(record.id, original.attachments[0].id)?.toString('base64'),
+    image.data,
+  );
   const previous = projectTimeline(log);
   await assert.rejects(
     agent.prompt(ctx, record, 'New image', () => {}, { signal, choice, images: [image] }),
