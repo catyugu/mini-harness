@@ -7,18 +7,3 @@
 .tool-exit-code[data-failed='true'] {
   color: var(--danger);
 }
-
-.shell-config {
-  --gap: var(--space-4);
-  margin-block-start: var(--space-6);
-}
-.shell-config input[type='number'] {
-  max-inline-size: 16rem;
-}
-.shell-config input[type='text'] {
-  max-inline-size: 32rem;
-}
-.shell-config > .ui-button {
-  align-self: start;
-  margin-block-start: var(--space);
-}

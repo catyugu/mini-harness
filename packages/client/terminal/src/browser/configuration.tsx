@@ -1,6 +1,8 @@
+import './configuration.css';
 import { useEffect, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { ConfigurationForm } from '@mini-harness/ui-components';
 import {
   defaultShell,
@@ -17,8 +19,7 @@ function registerConfiguration(ctx: Context) {
     useEffect(() => {
       const lifetime = new AbortController();
       const own = AbortSignal.any([signal, lifetime.signal]);
-      void ctx
-        .miniTerminalDialects(own)
+      void browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal: own })
         .then((shells) => {
           if (!own.aborted) setData({ shells });
         })
@@ -106,6 +107,6 @@ function registerConfiguration(ctx: Context) {
 }
 
 export default {
-  inject: ['miniSettingsRegistry', 'miniTerminalDialects'],
+  inject: ['miniSettingsRegistry'],
   apply: registerConfiguration,
 };

@@ -5,14 +5,6 @@ import {
   type ToolView,
 } from '@mini-harness/client-conversation/browser/tool-record';
 import type { Context } from 'mini-harness/cordis';
-import { browserRequest } from '@mini-harness/ui-runtime/http';
-import type { ShellInfo } from '@mini-harness/terminal/dialects';
-
-declare module 'mini-harness/cordis' {
-  interface Context {
-    miniTerminalDialects(signal: AbortSignal): Promise<ShellInfo[]>;
-  }
-}
 
 function outputBlock(text: string) {
   return <pre className="code-block">{text}</pre>;
@@ -90,11 +82,7 @@ function registerToolViews(ctx: Context) {
 }
 
 export default {
-  provide: ['miniTerminalDialects'],
   apply(ctx: Context) {
-    ctx.provide('miniTerminalDialects', (signal: AbortSignal) =>
-      browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal }),
-    );
     ctx.inject(['miniMessages'], registerToolViews);
   },
 };
